@@ -1,0 +1,64 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+
+import { readComparison } from "../server/comparison";
+import { comparisonRpc } from "../shared/comparison";
+import { commit } from "./commits";
+import { runGit } from "./repository";
+
+// Reads the comparison of what's picked, if anything, as the RPC's schemas take and give it.
+export async function compare(
+  directory: string,
+  { base = null, head = null }: { base?: string | null; head?: string | null } = {},
+): ReturnType<typeof readComparison> {
+  const comparison = await readComparison(comparisonRpc.input.parse({ directory, base, head }));
+
+  return comparisonRpc.output.parse(comparison);
+}
+
+// A commit's hash as git abbreviates it.
+export function shortOf(repository: string, revision: string): string {
+  return runGit(repository, ["rev-parse", "--short", revision]).trim();
+}
+
+// Writes what Paseo keeps of a worktree it made, in the worktree's git directory.
+export function keepForPaseo(repository: string, kept: string): void {
+  const path = resolve(
+    repository,
+    runGit(repository, ["rev-parse", "--git-path", "paseo/worktree.json"]).trim(),
+  );
+
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, kept);
+}
+
+// Has Paseo keep the branch, by its full name, as the worktree's base.
+export function keepPaseoBase(repository: string, baseRef: string): void {
+  keepForPaseo(repository, JSON.stringify({ version: 2, baseRefName: "kept", baseRef }));
+}
+
+// The branches a default base can be, in the order they're tried: the one Paseo keeps, the one the
+// remote's HEAD names, and the usual ones.
+export const baseCandidates = [
+  "refs/remotes/origin/kept-by-paseo",
+  "refs/remotes/origin/trunk",
+  "refs/remotes/origin/main",
+  "refs/remotes/origin/master",
+  "refs/heads/main",
+  "refs/heads/master",
+];
+
+// Sets up a repository with the branches at commits of their own, `work` checked out, Paseo keeping
+// the first of the candidates as the worktree's base, and the remote's HEAD naming the second.
+export function withCandidates(repository: string, branches: readonly string[]): void {
+  runGit(repository, ["symbolic-ref", "HEAD", "refs/heads/work"]);
+  commit(repository, "Shared");
+
+  for (const ref of branches) {
+    runGit(repository, ["update-ref", ref, commit(repository, ref)]);
+  }
+
+  runGit(repository, ["reset", "--quiet", "--hard", `HEAD~${branches.length}`]);
+  keepPaseoBase(repository, "refs/remotes/origin/kept-by-paseo");
+  runGit(repository, ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"]);
+}

@@ -332,7 +332,7 @@ function HunksShown({
     <LinesBefore
       key="before"
       lines={unchanged.before}
-      path={file.path}
+      open={file}
       file={commented}
       view={view}
       fileIndex={fileIndex}

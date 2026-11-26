@@ -7,7 +7,7 @@ import { startTransition, useCallback, useContext, useEffect, useMemo, useState 
 import type { diffRpc } from "../shared/diff";
 import { hasComments, linesCommented } from "./commenting";
 import type { NumberedFile } from "./comments";
-import { groups } from "./groups";
+import { uncommittedSide } from "./groups";
 import type { OpenFile } from "./groups";
 import { aboveHunks, belowHunks, unchangedLines } from "./lines";
 import type { Above, Below, Unchanged } from "./lines";
@@ -240,13 +240,14 @@ function useUnchangedShown(
   };
 }
 
-// The diff of the file a group lists, while its lines can be commented on.
+// The diff of the file a group lists, while its lines can be commented on: an uncommitted one.
 function useCommented({ group, path }: OpenFile): CommentedFile | undefined {
   const commented = useContext(ReviewContext) !== undefined;
+  const diff = uncommittedSide(group);
 
   return useMemo(
-    () => (commented ? { diff: groups[group].side, path } : undefined),
-    [commented, group, path],
+    () => (commented && diff !== undefined ? { diff, path } : undefined),
+    [commented, diff, path],
   );
 }
 

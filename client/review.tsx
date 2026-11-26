@@ -11,7 +11,7 @@ import type { ReviewChange } from "../shared/review";
 import { bothDiffs } from "./attachment";
 import { restored, saved } from "./comments";
 import type { Editing, ReviewComment, SentReview } from "./comments";
-import type { GroupName, OpenFile } from "./groups";
+import type { OpenFile, WorktreeGroup } from "./groups";
 import { fileKey } from "./numbering";
 import type { CommentedFile } from "./numbering";
 import {
@@ -30,7 +30,7 @@ import { useLatest } from "./web";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
-type Listed = Readonly<Record<GroupName, readonly string[]>>;
+type Listed = Readonly<Record<WorktreeGroup, readonly string[]>>;
 
 // Both diffs of each of the files at the paths, which comments are on, or being written on, with
 // every line of the file, as the unchanged lines around the hunks can be commented on, and the

@@ -2,6 +2,9 @@ import type { PluginCleanup } from "@getpaseo/plugin";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 
 import { listChanges, readVersion, watchChanges } from "./server/changes";
+import { listCommits, readCommit, readDistance, resolveCommit } from "./server/commits";
+import { listCommittedFiles, readCommittedDiff, readCommittedDiffs } from "./server/committed";
+import { listBranches, readComparison } from "./server/comparison";
 import { readContents } from "./server/contents";
 import { applyFile, applyLines, applyMode, readDiff } from "./server/diff";
 import { applyGroup, readGroup } from "./server/groups";
@@ -10,6 +13,17 @@ import { ignore, readExcludesFile, readPatterns } from "./server/ignore";
 import { reviewsKept } from "./server/reviews";
 import { unsubscribeAll } from "./server/subscribers";
 import { changesRpc, versionRpc, watchRpc } from "./shared/changes";
+import {
+  branchesRpc,
+  commitRpc,
+  commitsRpc,
+  committedDiffRpc,
+  committedDiffsRpc,
+  committedFilesRpc,
+  comparisonRpc,
+  distanceRpc,
+  resolveRpc,
+} from "./shared/comparison";
 import { contentsRpc } from "./shared/contents";
 import {
   applyFileRpc,
@@ -42,6 +56,15 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(excludesFileRpc, readExcludesFile);
   server.handle(ignoreRpc, ignore);
   server.handle(syntaxColorsRpc, syntaxColors);
+  server.handle(comparisonRpc, readComparison);
+  server.handle(branchesRpc, listBranches);
+  server.handle(distanceRpc, readDistance);
+  server.handle(resolveRpc, resolveCommit);
+  server.handle(commitsRpc, listCommits);
+  server.handle(commitRpc, readCommit);
+  server.handle(committedFilesRpc, listCommittedFiles);
+  server.handle(committedDiffRpc, readCommittedDiff);
+  server.handle(committedDiffsRpc, readCommittedDiffs);
   server.handle(reviewWatchRpc, reviews.watch);
   server.handle(reviewChangeRpc, reviews.change);
 

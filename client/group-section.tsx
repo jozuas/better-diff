@@ -13,7 +13,7 @@ import { useStyles } from "./sidebar-styles";
 interface GroupSectionProps {
   group: SidebarGroup;
   // Its files that are submodules, or repositories inside the worktree.
-  repositories: Repositories[SidebarGroup["name"]];
+  repositories: Repositories[keyof Repositories];
   open: Open | undefined;
   onOpenGroup: () => void;
   expanded: boolean;
@@ -46,6 +46,8 @@ export function GroupSection({
     <View style={styles.group}>
       <GroupHeading
         group={group}
+        shows={group.name}
+        files={group.files}
         open={isGroupOpen(open, group.name)}
         onOpen={onOpenGroup}
         expanded={expanded}

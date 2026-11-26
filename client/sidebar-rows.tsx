@@ -5,12 +5,12 @@ import { memo, useContext, useId, useLayoutEffect, useMemo, useRef, useState } f
 import { Pressable, Text, View } from "react-native";
 
 import type { diffRpc } from "../shared/diff";
-import { groupActions, rowActions } from "./actions";
+import { rowActions } from "./actions";
 import type { Controls } from "./actions";
 import { FileLabel } from "./file-label";
 import { KeyboardFocusContext } from "./focus";
-import { groups as kinds, isOpen, isReached } from "./groups";
-import type { GroupName, Open, OpenFile, SidebarGroup } from "./groups";
+import { isOpen, isReached } from "./groups";
+import type { GroupName, Open, OpenFile, SectionName } from "./groups";
 import { Hoverable } from "./hoverable";
 import { handled, heard } from "./key-events";
 import { hintsIn } from "./key-hints";
@@ -204,7 +204,13 @@ function RowOfFile({
 export const FileRow = memo(RowOfFile);
 
 interface GroupHeadingProps extends Pick<StopHandlers, "onHeadingKey" | "onHold"> {
-  group: SidebarGroup;
+  // The group, of files or of commits: its name, what it's called, and its heading.
+  group: { name: SectionName; title: string; heading: string };
+  // The group of files its view shows: its own, or for a group of commits, the committed files.
+  shows: GroupName;
+  // All of the files of the group it shows, which its actions act on, while it has any and lists
+  // them all. None for a group of commits.
+  files: string[] | undefined;
   open: boolean;
   onOpen: () => void;
   expanded: boolean;
@@ -219,7 +225,9 @@ interface GroupHeadingProps extends Pick<StopHandlers, "onHeadingKey" | "onHold"
 // through the sidebar, ← and → collapse and expand the group, → once it's expanded opens it with
 // focus in its diff, and Shift+Enter and Shift+Backspace run its actions, as its buttons do.
 export function GroupHeading({
-  group: { name, heading, files },
+  group: { name, title, heading },
+  shows,
+  files,
   open,
   onOpen,
   expanded,
@@ -248,14 +256,18 @@ export function GroupHeading({
     [focus, name],
   );
 
-  const bar = groupBar(name, files, () => {
+  const bar = groupBar(shows, files, () => {
     if (focused) {
       onHold({ group: name });
     }
   });
 
   useCommands(id, "heading", (command, _own, repeat) =>
-    onHeadingKey(command, { stop: { group: name }, bar, expanded, open, onToggle, onOpen }, repeat),
+    onHeadingKey(
+      command,
+      { stop: { group: name }, shows, bar, expanded, open, onToggle, onOpen },
+      repeat,
+    ),
   );
 
   return (
@@ -267,7 +279,7 @@ export function GroupHeading({
       <Pressable tabIndex={-1} style={[styles.headingRow, styles[look]]} {...reveal}>
         <Hoverable
           accessibilityRole="button"
-          accessibilityLabel={kinds[name].title}
+          accessibilityLabel={title}
           aria-expanded={expanded}
           style={styles.toggle}
           onPress={onToggle}
@@ -300,7 +312,7 @@ export function GroupHeading({
       </Pressable>
       {bar === undefined ? null : (
         <SidebarButtons
-          actions={groupActions[name]}
+          actions={[...bar.actions]}
           row={bar.bar}
           place="heading"
           level="file"

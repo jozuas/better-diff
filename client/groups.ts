@@ -3,37 +3,77 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import type { changesRpc } from "../shared/changes";
 import type { diffRpc, groupRpc } from "../shared/diff";
 
-// The files changes.list lists in each group.
-type Changes = Omit<RpcOutput<typeof changesRpc>, "repositories" | "version">;
+// The files changes.list lists in each of the worktree's groups.
+type WorktreeChanges = Omit<RpcOutput<typeof changesRpc>, "repositories" | "version">;
 
-// Each group's files that are submodules, or repositories inside the worktree, with the kinds of
-// their diffs there.
+// The groups of the worktree's uncommitted files, whose changes can be staged, unstaged or
+// discarded.
+export type WorktreeGroup = keyof WorktreeChanges;
+
+// The groups of files: the worktree's, and the one of the files the commits compared change.
+export type GroupName = WorktreeGroup | "committed";
+
+// The groups of commits: those the head has that the base hasn't, or its newest where it has none,
+// and those the base has that the head hasn't.
+export type CommitGroup = "commits" | "newOnBase";
+
+// What the sidebar has a heading for, which collapses it.
+export type SectionName = GroupName | CommitGroup;
+
+// The files each group lists: the worktree's, as changes.list lists them, and the committed ones,
+// where a comparison has some.
+export type Changes = WorktreeChanges & { committed?: string[] };
+
+// The files the group lists.
+function filesIn(changes: Changes, group: GroupName): string[] {
+  return changes[group] ?? [];
+}
+
+// Each of the worktree's groups' files that are submodules, or repositories inside the worktree,
+// with the kinds of their diffs there.
 export type Repositories = RpcOutput<typeof changesRpc>["repositories"];
 
 type Diff = RpcOutput<typeof diffRpc>;
 
 type GroupRead = RpcOutput<typeof groupRpc>;
 
-export type GroupName = keyof Changes;
-
 interface Group {
   title: string;
   // The file bar's status for a file opened from the group.
   status: string;
-  // The diff a file opened from the group shows.
-  side: RpcInput<typeof diffRpc>["side"];
+  // The diff a file opened from the group shows: of the worktree's uncommitted changes, unstaged or
+  // staged, or between two commits.
+  side: RpcInput<typeof diffRpc>["side"] | "committed";
 }
 
 export const groups: Record<GroupName, Group> = {
   modified: { title: "MODIFIED FILES", status: "MODIFIED", side: "unstaged" },
   untracked: { title: "UNTRACKED FILES", status: "UNTRACKED", side: "unstaged" },
   staged: { title: "STAGED FILES", status: "STAGED", side: "staged" },
+  committed: { title: "COMMITTED FILES", status: "COMMITTED", side: "committed" },
 };
 
-const order: GroupName[] = ["modified", "untracked", "staged"];
+// The worktree's groups, in the sidebar's order.
+export const worktreeGroups: readonly WorktreeGroup[] = ["modified", "untracked", "staged"];
+
+// Every group of files, in the sidebar's order.
+export const fileGroups: readonly GroupName[] = [...worktreeGroups, "committed"];
+
+// The diff of the worktree's uncommitted changes that a file opened from the group shows, if it's
+// one of the worktree's groups.
+export function uncommittedSide(group: GroupName): RpcInput<typeof diffRpc>["side"] | undefined {
+  const { side } = groups[group];
+
+  return side === "committed" ? undefined : side;
+}
+
+const order = fileGroups;
 
 export interface SidebarGroup {
   name: GroupName;
+  // What it's called: its title, but for the committed files, which are called by what narrows
+  // them.
+  title: string;
   // The group's title and its number of files, and how many of them it lists if that's fewer.
   heading: string;
   // Those that match the filter.
@@ -48,16 +88,25 @@ function matches(path: string, filter: string): boolean {
   return path.toLowerCase().includes(filter.toLowerCase());
 }
 
-export function sidebarGroups(changes: Changes, filter = ""): SidebarGroup[] {
-  return order.map((name) => {
-    const all = changes[name];
+// The sidebar's groups of files, those named, under the filter, the committed files' called by the
+// title given.
+export function sidebarGroups(
+  changes: Changes,
+  filter = "",
+  names: readonly GroupName[] = order,
+  committed = groups.committed.title,
+): SidebarGroup[] {
+  return names.map((name) => {
+    const all = filesIn(changes, name);
     const paths = all.filter((path) => matches(path, filter));
     const listsAll = paths.length === all.length;
     const count = listsAll ? all.length : `${paths.length} of ${all.length}`;
+    const title = name === "committed" ? committed : groups[name].title;
 
     return {
       name,
-      heading: `${groups[name].title} (${count})`,
+      title,
+      heading: `${title} (${count})`,
       paths,
       files: listsAll && all.length > 0 ? all : undefined,
     };
@@ -66,21 +115,25 @@ export function sidebarGroups(changes: Changes, filter = ""): SidebarGroup[] {
 
 // The groups collapsed once the group's triangle is pressed, which collapses it, or expands it if
 // it's collapsed.
-export function toggled(collapsed: GroupName[], name: GroupName): GroupName[] {
+export function toggled(collapsed: SectionName[], name: SectionName): SectionName[] {
   return collapsed.includes(name)
     ? collapsed.filter((other) => other !== name)
     : [...collapsed, name];
 }
 
 // What shows in place of a diff while no file is open: nothing until the changes are listed, then
-// that there are none, or else to open a file.
+// that there are none, uncommitted or committed, or none uncommitted, or else to open a file.
 export function placeholder(changes?: Changes): string {
   if (changes === undefined) {
     return "";
   }
 
-  return order.every((name) => changes[name].length === 0)
-    ? "No changes"
+  if (order.every((name) => filesIn(changes, name).length === 0)) {
+    return "No changes";
+  }
+
+  return worktreeGroups.every((name) => changes[name].length === 0)
+    ? "No uncommitted changes"
     : "Select a file to see its changes.";
 }
 
@@ -110,7 +163,7 @@ export type Open = OpenFile | OpenGroup | OpenFiles;
 // groups collapsed.
 export interface Hidden {
   filter: string;
-  collapsed: readonly GroupName[];
+  collapsed: readonly SectionName[];
 }
 
 // The file the sidebar lists first, of the groups', with what it hides hidden, which opens once the
@@ -123,7 +176,7 @@ function firstFile(
   const [first] = listing.flatMap((group) =>
     collapsed.includes(group)
       ? []
-      : changes[group].flatMap((path) => (matches(path, filter) ? [{ group, path }] : [])),
+      : filesIn(changes, group).flatMap((path) => (matches(path, filter) ? [{ group, path }] : [])),
   );
 
   return first;
@@ -241,7 +294,7 @@ export function selectedBy(
 // None past either end, or if the sidebar doesn't list the file.
 export function listedBy(
   sidebar: readonly SidebarGroup[],
-  collapsed: readonly GroupName[],
+  collapsed: readonly SectionName[],
   file: OpenFile,
   step: 1 | -1,
 ): OpenFile | undefined {
@@ -254,10 +307,18 @@ export function listedBy(
   return index === -1 ? undefined : listed[index + step];
 }
 
+// Those of the files that the sidebar lists under the filter.
+export function underFilter<File extends { path: string }>(
+  files: readonly File[],
+  filter: string,
+): File[] {
+  return files.filter(({ path }) => matches(path, filter));
+}
+
 // The files of the group's read that the sidebar lists under the filter, each with its diff or why
 // it can't be read.
 export function listedFiles(read: GroupRead, filter: string): GroupRead["files"] {
-  return read.files.filter(({ path }) => matches(path, filter));
+  return underFilter(read.files, filter);
 }
 
 // The file's diff, if the group's read could read it.
@@ -290,7 +351,7 @@ function stillOpen(open: Open, listed: readonly string[]): Open | undefined {
 // what's still open of it, or else the first file the sidebar lists, as when nothing was shown.
 function reopened(shown: Open | undefined, changes: Changes, hidden: Hidden): Open | undefined {
   return (
-    (shown === undefined ? undefined : stillOpen(shown, changes[shown.group])) ??
+    (shown === undefined ? undefined : stillOpen(shown, filesIn(changes, shown.group))) ??
     firstFile(changes, hidden)
   );
 }
@@ -301,7 +362,8 @@ function reopened(shown: Open | undefined, changes: Changes, hidden: Hidden): Op
 // it lists now. A group collapsed is moved on in all the same, as it hides its files only to tidy
 // the sidebar, while the filter picks the files worked on. Once the group lists none, the first file
 // the sidebar lists in a group after it, with what it hides hidden, or else the first it lists, as
-// on opening Better Diff. None if it lists none.
+// on opening Better Diff. None if it lists none. From the worktree's groups, it's the uncommitted
+// changes that are worked through, so never one of the committed files.
 function movedOn(
   group: GroupName,
   paths: readonly string[],
@@ -309,9 +371,9 @@ function movedOn(
   after: Changes,
   hidden: Hidden,
 ): OpenFile | undefined {
-  const previous = before[group];
+  const previous = filesIn(before, group);
   const last = Math.max(...paths.map((path) => previous.indexOf(path)));
-  const listed = after[group].filter((path) => matches(path, hidden.filter));
+  const listed = filesIn(after, group).filter((path) => matches(path, hidden.filter));
 
   // Searched after the files that follow the last one, which are gone by then, the reversed list
   // finds the closest one before it.
@@ -319,9 +381,14 @@ function movedOn(
     (candidate) => listed.includes(candidate),
   );
 
-  return path === undefined
-    ? (firstFile(after, hidden, order.slice(order.indexOf(group) + 1)) ?? firstFile(after, hidden))
-    : { group, path };
+  if (path !== undefined) {
+    return { group, path };
+  }
+
+  // The worktree's groups after the group, in the sidebar's order: none after the committed files.
+  const later = worktreeGroups.slice(order.indexOf(group) + 1);
+
+  return firstFile(after, hidden, later) ?? firstFile(after, hidden, worktreeGroups);
 }
 
 // What to show once the changes are listed, from what was open and the lists before, if they were
@@ -346,7 +413,7 @@ export function openAfter(
     return undefined;
   }
 
-  const kept = stillOpen(open, after[open.group]);
+  const kept = stillOpen(open, filesIn(after, open.group));
 
   if (kept !== undefined) {
     return kept;
@@ -373,7 +440,7 @@ export function fileAfter(
     group,
     [path],
     changes,
-    { ...changes, [group]: changes[group].filter((other) => other !== path) },
+    { ...changes, [group]: filesIn(changes, group).filter((other) => other !== path) },
     hidden,
   );
 }

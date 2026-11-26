@@ -32,7 +32,7 @@ export async function readEach<T, R>(
   return results;
 }
 
-interface ListedFile {
+export interface ListedFile {
   path: string;
   listing: Listing;
 }
@@ -62,7 +62,7 @@ function pathsOf({ path, listing }: ListedFile): string[] {
 async function diffOf(
   directory: string,
   batch: Batch,
-  side: Side,
+  between: readonly string[],
   paths: string[],
   added: string[],
   options: readonly string[],
@@ -77,7 +77,7 @@ async function diffOf(
       : await git(
           directory,
           "diff",
-          [...diffOptions[side], ...(batch === "own" ? ["--no-renames"] : []), ...options],
+          [...between, ...(batch === "own" ? ["--no-renames"] : []), ...options],
           paths,
         );
 
@@ -95,7 +95,7 @@ interface Diffs {
 async function diffsOf(
   directory: string,
   batch: Batch,
-  side: Side,
+  between: readonly string[],
   files: readonly ListedFile[],
   hideWhitespace: boolean | undefined,
 ): Promise<Diffs | undefined> {
@@ -105,9 +105,9 @@ async function diffsOf(
 
   try {
     const [diff, withoutWhitespace] = await Promise.all([
-      diffOf(directory, batch, side, paths, added, []),
+      diffOf(directory, batch, between, paths, added, []),
       hideWhitespace === true
-        ? diffOf(directory, batch, side, paths, added, ignoringWhitespace)
+        ? diffOf(directory, batch, between, paths, added, ignoringWhitespace)
         : undefined,
     ]);
 
@@ -237,12 +237,12 @@ function changesIn(
 // Each file's changes that the diffs of several read.
 async function readBatch(
   directory: string,
-  side: Side,
+  between: readonly string[],
   batch: Batch,
   files: readonly ListedFile[],
   hideWhitespace: boolean | undefined,
 ): Promise<[string, Changes][]> {
-  const diffs = await diffsOf(directory, batch, side, files, hideWhitespace);
+  const diffs = await diffsOf(directory, batch, between, files, hideWhitespace);
 
   return diffs === undefined ? [] : changesIn(diffs, files);
 }
@@ -253,17 +253,17 @@ function chunksOf<T>(items: readonly T[]): T[][] {
   return items.length === 0 ? [] : [items.slice(0, 50), ...chunksOf(items.slice(50))];
 }
 
-// The changes on the side of each of the files, by path, that diffs of several read, with their diffs
-// with whitespace changes hidden where they're to be hidden. They're the changes the file's diff on
-// its own would read: a file left out has to be read on its own.
-export async function batchedChanges(
+// The changes of each of the files, as listed, by path, that diffs of several read, of what
+// `git diff` takes the diffs to go between, a side's options or two commits, with their diffs with
+// whitespace changes hidden where they're to be hidden.
+// They're the changes the file's diff on its own would read: a file left out has to be read on its
+// own.
+export async function batchedFiles(
   directory: string,
-  listings: ReadonlyMap<string, readonly Entry[]>,
-  side: Side,
+  files: readonly ListedFile[],
+  between: readonly string[],
   hideWhitespace?: boolean,
 ): Promise<Map<string, Changes>> {
-  const files = [...listings].map(([path, listed]) => ({ path, listing: listingOf(listed, side) }));
-
   const batches = (["own", "renamed", "moved"] as const).flatMap((batch) =>
     chunksOf(files.filter(({ listing }) => batchOf(listing) === batch)).map((chunk) => ({
       batch,
@@ -272,10 +272,24 @@ export async function batchedChanges(
   );
 
   const read = await readEach(batches, async ({ batch, chunk }) => {
-    const changes = await readBatch(directory, side, batch, chunk, hideWhitespace);
+    const changes = await readBatch(directory, between, batch, chunk, hideWhitespace);
 
     return changes;
   });
 
   return new Map(read.flat());
+}
+
+// The changes on the side of each of the files, by path, as git status lists them, that diffs of
+// several read, as batchedFiles reads them.
+export async function batchedChanges(
+  directory: string,
+  listings: ReadonlyMap<string, readonly Entry[]>,
+  side: Side,
+  hideWhitespace?: boolean,
+): Promise<Map<string, Changes>> {
+  const files = [...listings].map(([path, listed]) => ({ path, listing: listingOf(listed, side) }));
+  const changes = await batchedFiles(directory, files, diffOptions[side], hideWhitespace);
+
+  return changes;
 }

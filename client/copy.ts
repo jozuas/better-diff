@@ -6,7 +6,13 @@ import type { contentsRpc } from "../shared/contents";
 // What a file's menu copies of it.
 export type CopyItem = "full path" | "relative path" | "filename" | "file contents";
 
-export const copyItems: CopyItem[] = ["full path", "relative path", "filename", "file contents"];
+const copyItems: CopyItem[] = ["full path", "relative path", "filename", "file contents"];
+
+// What a file's menu copies, by whether the file is a committed one, whose menu doesn't copy its
+// contents: they'd be the worktree's, not the commit's.
+export function copyItemsOf(committed: boolean): CopyItem[] {
+  return copyItems.filter((item) => !committed || item !== "file contents");
+}
 
 export function copyLabel(item: CopyItem): string {
   return `Copy ${item}`;

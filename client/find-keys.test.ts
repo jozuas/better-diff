@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { collapsedText, countText, findCommand, findKeyText } from "./find-keys";
+import { countText, findCommand, findKeyText, notSearched } from "./find-keys";
 import type { Find } from "./find-store";
 
 // What commands in the find bar did, with Match case on or off: each thing they asked for, in order.
@@ -8,7 +8,15 @@ function findBar(matchCase: boolean) {
   const done: string[] = [];
 
   const find: Pick<Find, "state" | "step" | "setMatchCase"> = {
-    state: () => ({ open: true, text: "a", matchCase, count: 2, current: 0, collapsed: 0 }),
+    state: () => ({
+      open: true,
+      text: "a",
+      matchCase,
+      count: 2,
+      current: 0,
+      collapsed: 0,
+      left: 0,
+    }),
     step: (by) => {
       done.push(`step ${String(by)}`);
     },
@@ -69,8 +77,17 @@ test("the find bar shows which match is current, of how many, or that there are 
   expect(countText({ text: "", count: 0, current: undefined })).toBe("");
 });
 
-test("the find bar says how many collapsed files it doesn't find in, if any", () => {
-  expect(collapsedText(0)).toBeUndefined();
-  expect(collapsedText(1)).toBe("1 collapsed file not searched");
-  expect(collapsedText(2)).toBe("2 collapsed files not searched");
-});
+test.each<[number, number, string[]]>([
+  [0, 0, []],
+  [1, 0, ["1 collapsed file not searched"]],
+  [2, 0, ["2 collapsed files not searched"]],
+  [0, 1, ["1 file not searched"]],
+  [0, 240, ["240 files not searched"]],
+  [1, 2, ["1 collapsed file not searched", "2 files not searched"]],
+  [3, 1, ["3 collapsed files not searched", "1 file not searched"]],
+])(
+  "with %i collapsed files, and %i files its views leave out, the find bar says of the files it doesn't find in: %j",
+  (collapsed, left, notes) => {
+    expect(notSearched({ collapsed, left })).toStrictEqual(notes);
+  },
+);

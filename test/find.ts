@@ -29,6 +29,8 @@ export interface Shown {
   index: number;
   sections: readonly (readonly string[])[];
   collapsed?: boolean;
+  // How many files the view leaves out, where it stands for them.
+  left?: number;
   offsets?: readonly (readonly (number | undefined)[])[];
 }
 
@@ -63,6 +65,7 @@ export function testView(): TestView {
         index: shown.index,
         sections: shown.sections,
         collapsed: shown.collapsed ?? false,
+        left: shown.left ?? 0,
         reveal: (section, line) => {
           revealed.push({ index: shown.index, section, line });
         },

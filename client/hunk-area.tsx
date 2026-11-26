@@ -83,7 +83,8 @@ function useUnchangedCommenting(
 interface LinesBeforeProps {
   // The file's lines before its first hunk, while they show.
   lines: NumberedLine[];
-  path: string;
+  // The file, as opened from its group.
+  open: OpenFile;
   // The file whose diff they're in, with how the review numbers its lines, or undefined while they
   // can't be commented on.
   file: NumberedFile | undefined;
@@ -103,7 +104,7 @@ interface LinesBeforeProps {
 // and which a selection reaching into the hunk shows the bar over the hunk's lines for.
 export function LinesBefore({
   lines,
-  path,
+  open,
   file,
   view,
   fileIndex,
@@ -119,7 +120,7 @@ export function LinesBefore({
 
   return (
     <LinesArea
-      path={path}
+      open={open}
       commentOn={commentOn}
       passOn={passOn}
       ceiling={ceiling}
@@ -235,7 +236,7 @@ export function HunkArea({
 
   return (
     <LinesArea
-      path={open.path}
+      open={open}
       commentOn={commentOn}
       lines={lines}
       onRequest={onRequest}

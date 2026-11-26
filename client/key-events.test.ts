@@ -20,7 +20,17 @@ function keyed(key: string, change: Partial<KeyEvent> = {}): KeyEvent {
   return { ...plain, key, ...change };
 }
 
-const places: Place[] = ["row", "heading", "bar", "lines", "menu", "panel", "nowhere", "question"];
+const places: Place[] = [
+  "row",
+  "heading",
+  "commit",
+  "bar",
+  "lines",
+  "menu",
+  "panel",
+  "nowhere",
+  "question",
+];
 
 // Elements that take text typed in them, as the page has them.
 const textFields = [
@@ -31,10 +41,14 @@ const textFields = [
 ];
 
 test("a key gives the command it does in the place", () => {
-  expect(heard("bar", keyed("Enter"), false)).toBe("stage");
-  expect(heard("panel", keyed("/"), false)).toBe("filter");
-  expect(heard("filter", keyed("Escape"), false)).toBe("clear");
-  expect(heard("question", keyed("Escape"), false)).toBe("cancel");
+  expect([
+    heard("bar", keyed("Enter"), false),
+    heard("panel", keyed("/"), false),
+    heard("filter", keyed("Escape"), false),
+    heard("question", keyed("Escape"), false),
+    heard("commit", keyed("Escape"), false),
+    heard("panel", keyed("b"), false),
+  ]).toStrictEqual(["stage", "filter", "clear", "cancel", "none", "base"]);
   expect(heard("bar", keyed("x"), false)).toBeUndefined();
 });
 
@@ -43,20 +57,26 @@ test("a key held down whose command runs once is held, and one whose command run
   expect(heard("bar", keyed("ArrowDown", { repeat: true }), false)).toBe("down");
 });
 
-test("keys typed into a text field give no command, but in the filter and the find bar", () => {
+test("keys typed into a text field give no command, but in the filter, the find bar and a picker of the base or the head", () => {
   fc.assert(
     fc.property(
       fc.constantFrom(...places),
       fc.constantFrom(...textFields),
-      fc.constantFrom("w", "/", "Escape", "Enter", "ArrowDown", "e"),
+      fc.constantFrom("w", "/", "Escape", "Enter", "ArrowDown", "e", "b", "h", "r"),
       (place, target, key) => {
         expect(heard(place, keyed(key, { target }), false)).toBeUndefined();
       },
     ),
   );
 
-  expect(heard("filter", keyed("Enter", { target: { tagName: "INPUT" } }), false)).toBe("first");
-  expect(heard("find", keyed("Enter", { target: { tagName: "INPUT" } }), false)).toBe("next");
+  const input = { target: { tagName: "INPUT" } };
+
+  expect([
+    heard("filter", keyed("Enter", input), false),
+    heard("find", keyed("Enter", input), false),
+    heard("picker", keyed("ArrowDown", input), false),
+    heard("picker", keyed("ArrowUp", input), false),
+  ]).toStrictEqual(["first", "next", "down", "up"]);
 });
 
 test("a key with Cmd or Ctrl, which types nothing, gives its command in a text field too", () => {

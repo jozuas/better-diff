@@ -119,6 +119,8 @@ export interface FindableFile {
   sections: readonly (readonly string[])[];
   // Whether its diff is collapsed, its lines left out until they're asked for.
   collapsed: boolean;
+  // How many files the view leaves out, where it stands for them, after the files it shows.
+  left: number;
   // Scrolls the view to show the line at the index in the section, in the middle of the view,
   // unless it shows it already.
   reveal: (section: number, line: number) => void;
@@ -173,6 +175,7 @@ export function findableLines({
     index,
     sections,
     collapsed: false,
+    left: 0,
     reveal: (section, line) => {
       const { unchanged, margin } = now();
       const shown = sectionLine(container, unchanged, section, line);
@@ -205,8 +208,15 @@ export function collapsedFile(view: string, index: number): FindableFile {
     index,
     sections: [],
     collapsed: true,
+    left: 0,
     reveal: () => {},
     offsetOf: () => {},
     inView: () => false,
   };
+}
+
+// The files a view leaves out, as many as `left`, after those it shows, at the index among them,
+// as a file the find bar counts them by, and doesn't find in.
+export function leftOutFiles(view: string, index: number, left: number): FindableFile {
+  return { ...collapsedFile(view, index), collapsed: false, left };
 }

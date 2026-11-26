@@ -267,4 +267,146 @@ Plugins can't read Paseo's own font size settings, so the plugin has two of its 
 ### Open questions
 
 - HEEx: Paseo's highlighter knows Elixir (`.ex`, `.exs`) but not HEEx, so a `.heex` file shows without highlighting.
-- Commit, history, branches, stash and push: confirm they're out of scope? (Paseo already has commit built in.)
+
+## Version 2: commits and branches
+
+Steps 1 to 3 are built, and step 4 isn't yet. Version 1 shows only what's uncommitted, so once an agent commits its work the panel shows "No changes". Version 2 shows what's committed too: what a branch has done since it left its base, what the base has done since, and the same between any two branches. Where in doubt, it does as Magit does, and where git has a command that says it, it shows what the command says rather than working it out. It only reads commits and branches, and changes none (see Out of scope for version 2). It's built in four steps, each usable without the next: the branch's changes, its commits one by one with what's new on the base, comparing any two, and last comments on committed changes. Seeing commits and branches comes first, as it's what version 2 is for, and only reads git. The last lets more lines be commented on, and leaves how a review is kept and sent, the most intricate part of version 1, as it is. What would change that, or is the most to build, is left for later, with why (see Later, after version 2).
+
+Nothing in it asks which git it is: each branch's commits are counted as Magit counts them, with a `git rev-list` of its own, rather than with the `%(ahead-behind)` that git 2.41 brought, and a committed file's attributes are the worktree's, as `git diff` reads them, rather than read from a commit with 2.41's `--attr-source`.
+
+### Comparisons
+
+Step 1 has the bar, step 2 the base's picker, and step 3 the head's.
+
+- What the panel shows is a comparison, of a base with a head. The head is the workspace's worktree, with its uncommitted changes and the commits HEAD has, or from step 3, a branch or a commit. The base is a branch, or from step 3, a commit.
+- A comparison starts from the merge base of the two, as GitHub's does, and `git diff base...head`: its changes are what the head has done since it left the base, whatever the base has done since. Where the two have several merge bases, it starts from the one `git diff base...head` does. Where they have none, as with unrelated histories, `git diff base...head` fails, and there's nothing the head has done since it left the base: the bar says "No common history" after their names, COMMITTED FILES lists none, and shows "No common history" when opened, and so, from step 2, does NEW ON BASE's heading. The commits' groups list their commits all the same, and a commit selected shows its files.
+- Both are kept in the tab, as what's open is: a tab shows its two again once Paseo reloads, a new one starts with the default base and the worktree, and from step 3, one tab can stage while another compares other branches. Neither is kept on the workspace or in git's config, so no tab changes what another compares, and git and other tools see no change.
+- A branch picked is kept by its full name, as `refs/remotes/origin/main`, and the comparison follows it as it moves. A commit is kept by its hash.
+- A base or head the repository no longer has is forgotten: the base is then the default one, and the head is the worktree.
+- While HEAD has no commit, as in a new repository or on an orphan branch, there's nothing to compare: the bar names the branch alone, and the sidebar has only the worktree's groups.
+- Until a base is picked, it's the default one: the first of these the repository has, other than the branch checked out, worked out again as they change:
+  1. The base Paseo keeps for a worktree it made: the branch it made it from, or the one picked as its base in Paseo since, which Paseo's own diff compares with. Paseo's API gives plugins none of it, so it's read from the file Paseo keeps it in, `paseo/worktree.json` in the worktree's git directory, by its full name there, as `refs/remotes/origin/main` (see Open questions for version 2). A worktree Paseo didn't make, as the main checkout, has none.
+  2. The remote's default branch, the one `origin/HEAD` names.
+  3. `origin/main`, then `origin/master`, then the local `main`, then `master`.
+
+  So a branch Paseo made from another than the default one compares with that one, rather than listing its commits as its own, and the main checkout, on `main`, compares with `origin/main`, as Magit's status compares `main` with its upstream.
+
+- A bar at the top of the sidebar, above the filter, names the two, the base and then the head, as git writes a range: "origin/main...fix-login". While the head is the worktree, it's named by the branch checked out, or by HEAD's short hash while HEAD is detached. Without a base, the base's name reads "No base". Each name has half the bar's room, and what the other leaves of its half. One too long for it is cut short at its start, as it's their ends that tell branches apart, and shows whole once the pointer rests on it.
+- From step 2, the base's name is a button that opens its picker: first Default, with the default base, as "Default: origin/main", which forgets the base picked, so the base follows the list above again; and then the repository's branches, local and remote ones in one list, a remote one named with its remote, as `origin/main`, but for a remote's `HEAD`, which only names another. It leaves out the head, which would be compared with itself: while the head is the worktree, the branch checked out. The most recently committed to come first, so the branches agents are at work on do, under a field that lists only those with what's typed in them, whatever its case. At most 100 show, and then how many more there are. It opens with focus in the field, ↓ and ↑ move between the items, Enter picks one, and Escape closes it.
+- A picker's row says what's going on in its branch, as Magit's list of refs (`y`) shows each branch against the current one, with its last commit beside it. It's two lines, as VS Code's picker has a detail under a label, so a branch's name keeps the row's width:
+  - At the end of its name's line, how far it is from the other of the two, HEAD while that's the worktree, as lazygit marks it: "↑7 ↓3", the commits it has that the other hasn't, and those the other has that it hasn't. They're counted for each branch the picker lists, as Magit's list of refs counts them, with a `git rev-list --count --left-right` of its own: a row shows without them until they're read, and the picker opens no later for them.
+  - Under its name, dimmed, its last commit's subject, and how long ago it was committed, and for a local branch a worktree has checked out, after them, the name of the worktree's directory. `git for-each-ref` lists the branches with all three, in the picker's order.
+- A picker opens under the bar, over the file list and the diff, as wide as its longest row, up to the panel's width, rather than as wide as the file list, which is too narrow for its rows.
+- Better Diff still makes no network requests: a remote branch is as it was last fetched, by Paseo or anything else.
+
+### Step 1: the branch's changes
+
+As Magit's status buffer has its changes first, and under them the commits not merged and not pulled, the sidebar has two more groups under STAGED FILES, and from step 2 a third, while the head is the worktree: the committed files, with the other files, and then the commits, so however many those are, the files are still in sight.
+
+- "COMMITTED FILES (23)": the files the branch's commits change, from the merge base to HEAD, as `git diff base...HEAD` lists them, a renamed one once, by its new path, where git finds the rename. Not the uncommitted changes, which the groups above have: a file committed and changed again since is in both, as a partly staged file is in MODIFIED and STAGED. Where HEAD has no commits the base hasn't, it's "COMMITTED FILES (0)", and shows "No commits since origin/main" when opened, by the base's name, or without a base, "No base branch".
+- "COMMITS (7)": the commits HEAD has that the base hasn't, as `git log base..HEAD` lists them, the newest first, as Magit's "Unmerged into". Each row has the commit's subject, and at its end its author's name, as Magit's log has it in its margin, its short hash and how long ago it was committed, as the review's menu of agents writes it: "3h ago". The subject keeps half the row at least, and the name is cut short at its end for it. The newest 100 are listed, and then a row, "Show more commits", that lists 100 more.
+
+Where HEAD has no commits the base hasn't, as in the main checkout with nothing unpushed, or there's no base, COMMITS is "RECENT COMMITS" instead, as Magit's status shows recent commits where nothing is unmerged: HEAD's newest 10, and then "Show more commits". So what's landed on `main` lately is a glance away there.
+
+COMMITTED FILES is a group as the others are: its heading opens all its files' diffs in one view, a file's row opens the file's, the filter filters it, and Shift-clicking selects files in it. Its rows and its heading have no actions (see Committed diffs). The filter filters only files: the commits' groups list all their commits.
+
+Until step 2, a commit's row is only read: pressing it does nothing, and it takes no focus. The commits' group's heading shows all the branch's committed files in one view, as COMMITTED FILES's does, and as it does from step 2 with no commit selected.
+
+Version 1's rules for what opens keep to the worktree's groups, as it's the uncommitted changes that are being worked through:
+
+- Opening Better Diff opens the first file the sidebar lists, as before, and so a committed one where nothing's uncommitted.
+- Once the open file leaves the worktree's groups, the view moves on to another file in them as before, but never on to COMMITTED FILES: with none left, it opens none, and says "No uncommitted changes". "No changes" is for a panel with neither uncommitted nor committed changes.
+
+### Committed diffs
+
+A committed file's diff is read and shown as an uncommitted one's: from git itself, syntax highlighted, changed words highlighted, inline or side by side, with its unchanged lines shown or not, found in by the find bar, collapsed where it's generated or large, and with whitespace changes hidden where they're hidden. But nothing in it can be changed:
+
+| Diff shown | File bar | Hunk bar | Line actions |
+| ---------- | -------- | -------- | ------------ |
+| Committed  | none     | none     | none         |
+
+- Its file bar says COMMITTED, and its row in the sidebar has no buttons. The row's menu has the items that copy its paths and its name, and neither Copy file contents, which copies the worktree's file rather than the commit's, nor the ignore items.
+- A hunk's bar still shows and hides the unchanged lines, and the entire file. The bar over selected lines, and the lines' menu, have only Copy, and from step 4, Comment before it, where the lines can be commented on.
+- Enter and Backspace do nothing in a committed file's row, bars or lines, nor on a commit's row, and the strip of keys names only the keys that move.
+- A mode change shows in its bar, without buttons. A renamed, deleted, new, empty or binary file, a symlink and a submodule show as they do uncommitted. There are no merge conflicts to show.
+- A file's attributes, every one git reads for a diff, as the `linguist-generated` that collapses it, are the worktree's, as `git diff` of any two commits reads them, and as an uncommitted file's are.
+- The diff of the same two commits changes only with Hide whitespace, the user's git config, as its `diff.algorithm` and `diff.renameLimit`, and those attributes. As HEAD or the base moves, the comparison is between other commits, and its groups and diffs follow (see Refreshing commits and branches).
+- A view of more than 100 committed files shows the diffs of the first 100, in the order the sidebar lists them, and under them a line that says how many it left out, and where they are: "240 more files: open them from the file list". A comparison can change thousands of files, as one with an old tag does, where uncommitted changes rarely do, and a view reads every diff it shows. The sidebar lists every file, and opens any of them, the filter brings others into the view, as it shows only the files the sidebar lists, and the find bar says how many files it left out, as it says of collapsed ones: "240 files not searched".
+
+### Step 2: commit by commit, and what's new on the base
+
+Step 1 shows the branch's changes as one, and only lists its commits. Step 2 shows them commit by commit, as an agent's work is often best read, with what the base has done meanwhile, and has the base's picker (see Comparisons). While the head is the worktree, the sidebar has a third group, under COMMITS:
+
+- "NEW ON BASE (3)": the commits the base has that HEAD hasn't, as `git log HEAD..base` lists them, as Magit's "Unpulled from": what's landed on the base since the branch left it. Its rows are as COMMITS's are. It starts collapsed, as it isn't about the branch, and can be long. Without a base, it shows "No base branch" when opened.
+
+The commits' groups narrow COMMITTED FILES, as "Changes from" does in a GitHub pull request, and its heading names what it lists:
+
+- Clicking a commit's row selects the commit, in place of the one selected: COMMITTED FILES then lists only the files it changes, as "FILES IN a1b2c3d (4)", and the diff shows them all in one view, each from the commit's parent: its first parent for a merge commit, as GitHub shows one, and nothing at all for a commit without a parent, whose files are all new. Above the first file's bar, a bar of the commit has its whole message, its author, when it was committed, and its hash, with a button that copies it. It's above the file's bar too once one of those files is opened on its own.
+- A commit in NEW ON BASE or RECENT COMMITS is selected the same way. One commit is selected at a time, and Shift-clicking another does as clicking it does.
+- A commits' group's heading shows all of its group in one view, as a files' group's does. COMMITS's shows all the branch's commits, with none selected, as "COMMITTED FILES (23)", as a tab starts. NEW ON BASE's shows all of its: what the base has done since the merge base, as "FILES NEW ON BASE (12)". RECENT COMMITS's, whose commits are only HEAD's newest, selects none, as COMMITS's does. Enter in one of these headings does as a click on it does, and Escape in a commit's row as COMMITS's heading does.
+- The selected commit's row is highlighted as the open file's is, and what's selected is kept in the tab, as what's open is.
+
+### Step 3: comparing any two
+
+As GitHub's compare page, and lazygit's diffing mode, compare any two:
+
+- The head's name in the bar is a button too, which opens a picker as the base's is, whose Default is the worktree, and which leaves out no branch, as the base itself can be the head (see below). Both pickers also take a commit: what's typed that names one, as `git rev-parse` reads it, as a hash, a tag or `HEAD~3` does, is offered under the branches as "Commit a1b2c3d", with its subject, and the bar names it by its short hash.
+- A head other than the worktree leaves the sidebar with COMMITTED FILES, COMMITS and NEW ON BASE, of that head in HEAD's place, without the worktree's groups. Picking the branch the worktree has checked out picks the worktree.
+- A head with no commits the base hasn't, as the base itself, lists its newest commits as RECENT COMMITS, as the worktree does. So in a workspace whose base is `origin/main`, picking it as the head shows what's landed on it lately.
+- Between the two names, a button swaps them, as git diff's `-R` does, so the base's changes since the head left it show as the comparison's own. Swapping a worktree head compares its branch as committed, and swapping back picks the worktree again.
+- A head other than the worktree takes no comments, though from step 4 the worktree's committed diffs do: no agent in the workspace is at work on it. Comments pending in the workspace stay pending, and the bar under the diff still has Review.
+
+### Step 4: comments on committed changes
+
+So that what an agent committed can be reviewed as what it left uncommitted is. A comment here is on a line HEAD or the worktree has, as version 1's are, and is kept, listed and sent as version 1's are: only where one can be made changes.
+
+- An added or unchanged line in a diff whose newer side is HEAD, as the branch's, or that of a selected commit that HEAD is at, is a line of HEAD, so it's the line version 1 comments on already: the worktree's, or HEAD's where the uncommitted changes remove it.
+- A comment made on any of these is that line's, whichever diff it's made in: it shows under the line in each diff that has it, committed or not, follows the line as before, and is listed and counted once. As in version 1, a run of unchanged lines with a line commented on shows in each of those diffs, the worktree's included.
+- A committed file's row says how many comments are pending on the file, as the other groups' rows do.
+- The review lists a comment on a file with uncommitted changes as version 1 does: with the uncommitted diff that changes its line, where one does, and else as an unchanged line of them. One on a file without any, as a line an agent committed in a worktree that's clean since, is listed as an unchanged line is too, under its file, with up to three of the lines either side of it.
+- All of them are sent as version 1 sends them, in the one review of the worktree's uncommitted changes: a comment on a file without any goes as one on an unchanged line does, under a header of the lines sent with it. The agent finds the line by its file, its number, which HEAD and the file it reads share, and those lines. It isn't told the branch added it (see Later, after version 2).
+- So a comment on uncommitted work stays in the review, and is still sent, once the work's committed, where in version 1 its file then has no diff to show it in.
+- Pressing one in the review opens a diff that has its line: an uncommitted one where one does, or else, while the head is the worktree, the branch's, with no commit selected. Where neither has it, as for a line of a commit in RECENT COMMITS, it opens none.
+- No other line of a committed diff has a comment button: a removed line, and every line of the diff of a selected commit that HEAD isn't at, of NEW ON BASE's diffs, or of a comparison whose head isn't the worktree.
+
+### Keyboard for commits and branches
+
+- Show more commits takes focus as a file's row does, and Enter presses it. From step 2, a commit's row takes focus too. ↓ and ↑ moving focus to a commit's row selects the commit, once the key is let go, → moves focus into the diff, to its first file's first hunk, and Escape selects none again. Alt+↓ and Alt+↑ move focus to the next group's heading or the one before, as before, leaving the selection, so from a commit, Alt+↑ reaches the headings above it, COMMITS's and then COMMITTED FILES's, and ↓ from that one, the commit's files.
+- From step 2, B opens the base's picker from anywhere in the panel but a text field, and from step 3, H opens the head's, and R swaps the two.
+- The strip of keys names them where they work, and Better Diff's settings page lists them.
+
+### Refreshing commits and branches
+
+- The commits' groups refresh as HEAD moves, as by a commit, an amend or a rebase, within a second or so, as the worktree's groups do, which refresh as it moves already.
+- A base, or a head other than the worktree, that something else moves, as a commit in another worktree or a fetch does, is a change nothing tells of (see Refreshing): the groups follow it once Paseo's window regains focus, or within half a minute. So does a default base that changes, as once another is picked in Paseo.
+- A selected commit its group no longer lists, as once it's amended or rebased, is no longer selected, and all of the branch's commits show again.
+- Once the open file leaves COMMITTED FILES, the view moves on to the next file in it, as in the other groups, and the line at the top of the view stays in place as its diff changes.
+
+### Later, after version 2
+
+Each of these was left out of version 2 to keep it small, with what it would take:
+
+- Changes since the last review, as GitHub's "Changes since your last review", so each round of an agent's work after a review can be read on its own. A cheap start: the commit HEAD was at as the last review was sent, offered in the base's picker, which is exact where the worktree was clean then. The whole of it starts from the worktree as it was reviewed, which no commit has: that's kept as a tree, of every file git doesn't ignore, in an object store of Better Diff's own in the worktree's git directory, and compared with the worktree as it is now, written as a tree too, as `git diff` of a tree with the worktree leaves out the files untracked now. Not in the repository's own objects, where `git gc` prunes a tree no ref names, nor under a ref, as Magit's wip mode keeps one under `refs/wip/`, which `git log --all` and every tool that lists refs would show.
+- Comments on more lines: an added or unchanged line of an earlier commit that HEAD still has, numbered in HEAD by the diff from that commit to it; a removed line of the branch's diff, which is a line of the merge base, a third version for a comment to be on and follow; a line HEAD no longer has; and a comparison whose head is another branch, sent to an agent in that branch's workspace.
+- Comments on committed lines sent as a review of the branch against its base, as Paseo's review attachment has in its `base` mode, so the agent is told the branch added them. It takes a base that every tab shares, and two attachments in one message, which hasn't been tried with each provider's agent.
+- A base kept for the branch, on the workspace, for every tab and client, as Magit keeps a branch's upstream with the branch.
+- Selecting several commits with Shift, as "Changes from" does in a GitHub pull request, and comparing two as they are, without the merge base, as `..` does in GitHub's compare, which two without common history need.
+- Tags listed in the pickers, as branches are, and each remote's branches under a heading of its own, as Magit's list of refs has them.
+- Copy file contents for a committed file, as its commit has it, and more than 100 committed files in one view.
+- The base branch of the workspace's pull request as the default base, and in a picker's row, the Paseo workspace of the branch's worktree: its name, whether it has uncommitted changes, its pull request's number, and a button that opens it. They wait on what Paseo gives plugins of a workspace: it has the pull request and the uncommitted changes only once it has read the worktree's git state, and the pull request only while it's signed in to GitHub.
+- How long ago a remote was last fetched, by the `FETCH_HEAD` each worktree has, and a mark on the commits the branch's remote branch hasn't, as Magit's "Unpushed to".
+- Following a base or a head as a fetch or another worktree moves it, within a second or so, by watching every ref.
+- A committed file's attributes as its commit has them, with git 2.41's `--attr-source`, rather than as the worktree does.
+- The uncommitted changes of a branch another worktree has checked out, which the branch itself doesn't have.
+- The branch's diff with the uncommitted changes in it, from the merge base to the worktree, in one view, as the review attachment's `all` mode has it.
+- A commit graph, and the history of one file, as Magit's log shows them.
+
+### Out of scope for version 2
+
+- Fetch, pull and push: Better Diff makes no network requests.
+- Anything that changes commits or branches: commit, which Paseo has built in, amend, checkout, merge, rebase, cherry-pick, revert, stash, and making, renaming or deleting a branch, or setting its upstream, as Magit does to pick what a branch is compared with: the base is kept in the tab instead.
+
+### Open questions for version 2
+
+- Paseo keeps the base of a worktree it made in `paseo/worktree.json` in the worktree's git directory, as `"baseRef": "refs/remotes/origin/main"`, beside `"baseRefName": "main"` and `"version": 2`, and its API gives plugins neither that nor the checkout status that has it. A worktree Paseo 0.16.0 made has been seen to have the file so. The file isn't documented, so an update of Paseo can move or reshape it: one that isn't as version 2 has it gives no base, and the next in the list does. Changing the base in Paseo, as a plugin can too with a workspace's `setBaseBranch`, rewrites both in the file, in Paseo 0.16's source, so Better Diff's default base follows Paseo's own, and it refuses a worktree Paseo didn't make. To try in a running Paseo before step 1. If Paseo drops the file, the `baseRef` its `worktree.create.before` hook is given does instead, for worktrees made while Better Diff is installed, and once Paseo's API has the checkout status, that does.
+- The oldest git that will do has never been said, for version 1 either, nor tried: devenv has only nixpkgs' newest, so the tests run against no other. Version 2 is written to ask nothing newer of it than version 1 does, so that no test needs another git. To settle before step 1: the oldest to support, as Debian 12's 2.39.

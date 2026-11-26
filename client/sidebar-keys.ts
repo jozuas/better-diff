@@ -1,14 +1,23 @@
 import { groupActions } from "./actions";
-import type { Controls, RowActions } from "./actions";
+import type { Controls, IconAction, RowActions } from "./actions";
 import { settled } from "./focus";
 import type { KeyboardFocus } from "./focus";
 import { isOpen, reachedFile, selectedBy } from "./groups";
-import type { GroupName, Open, OpenFile, OpenFiles, SidebarGroup } from "./groups";
+import type { GroupName, Open, OpenFile, OpenFiles, SectionName, SidebarGroup } from "./groups";
 import type { CommandIn } from "./keymap";
 import { runsAction, runShortcut } from "./shortcuts";
 import type { ActionCommand, Bar } from "./shortcuts";
-import { firstRow, openRow, openStop, stopBy, stopInPlace } from "./sidebar-stops";
+import {
+  commitOfStop,
+  fileOfStop,
+  firstRow,
+  openRow,
+  openStop,
+  stopBy,
+  stopInPlace,
+} from "./sidebar-stops";
 import type { SidebarStop } from "./sidebar-stops";
+import type { Narrowed, SelectedIn } from "./tab-state";
 
 // What the sidebar lists, and what's open.
 export interface SidebarList {
@@ -19,6 +28,11 @@ export interface SidebarList {
   onOpen: (open: OpenFile | OpenFiles) => void;
   // Opens the file once keys stop moving focus past it, as they do while one is held down.
   onPass: (file: OpenFile) => void;
+  // What narrows the committed files, and what narrows them to a commit selected, or to nothing,
+  // and opens them: at once, or once keys stop moving focus past the commit's row.
+  narrowed?: Narrowed | undefined;
+  onNarrow?: (narrowed?: Narrowed) => void;
+  onPassCommit?: (commit: SelectedIn) => void;
 }
 
 type SidebarFocus = Pick<KeyboardFocus, "toRow" | "toStop" | "toFilter" | "toFile" | "toGroup">;
@@ -42,7 +56,9 @@ export interface RowKeys {
 
 // What keys in a group's heading act with.
 export interface HeadingKeys {
-  stop: { group: GroupName };
+  stop: { group: SectionName };
+  // The group of files its view shows: its own, or for a group of commits, the committed files.
+  shows: GroupName;
   // Its actions, while it has any.
   bar: Bar | undefined;
   expanded: boolean;
@@ -52,17 +68,28 @@ export interface HeadingKeys {
   onOpen: () => void;
 }
 
-// Moves focus to the stop, opening its file if it's a row, once keys stop moving focus past it
-// while the key is held down, or up past the first heading, to the filter.
-function moveTo(stop: SidebarStop | undefined, step: 1 | -1, { list, focus, repeat }: Sidebar) {
-  if (stop?.path !== undefined) {
-    const file = { group: stop.group, path: stop.path };
+// Opens the file whose row the stop is, or selects the commit whose row it is: at once, or while
+// the key is held down, once keys stop moving focus past it.
+function reach(stop: SidebarStop, { list, repeat }: Sidebar): void {
+  const file = fileOfStop(stop);
+  const commit = commitOfStop(stop);
 
-    if (repeat) {
-      list.onPass(file);
-    } else {
-      list.onOpen(file);
-    }
+  if (file !== undefined) {
+    (repeat ? list.onPass : list.onOpen)(file);
+  }
+
+  if (commit !== undefined) {
+    (repeat ? list.onPassCommit : list.onNarrow)?.(commit);
+  }
+}
+
+// Moves focus to the stop, opening its file or selecting its commit if it's a row, once keys stop
+// moving focus past it while the key is held down, or up past the first heading, to the filter.
+function moveTo(stop: SidebarStop | undefined, step: 1 | -1, sidebar: Sidebar) {
+  const { focus } = sidebar;
+
+  if (stop !== undefined) {
+    reach(stop, sidebar);
   }
 
   if (stop === undefined && step === -1) {
@@ -74,7 +101,7 @@ function moveTo(stop: SidebarStop | undefined, step: 1 | -1, { list, focus, repe
 
 // Moves focus on through the sidebar from the row or heading, a stop at a time, or with
 // `headings`, a heading at a time, opening the file of a row it reaches.
-function moving(step: 1 | -1, headings: boolean) {
+export function moving(step: 1 | -1, headings: boolean) {
   return ({ stop, ...sidebar }: { stop: SidebarStop } & Sidebar): boolean => {
     moveTo(stopBy(sidebar.list.stops, stop, step, headings), step, sidebar);
 
@@ -97,7 +124,7 @@ function actingOnFile(command: ActionCommand) {
 }
 
 // The files the sidebar lists of the group.
-export function listed({ groups }: Pick<SidebarList, "groups">, group: GroupName): string[] {
+export function listed({ groups }: Pick<SidebarList, "groups">, group: SectionName): string[] {
   return groups.find(({ name }) => name === group)?.paths ?? [];
 }
 
@@ -164,7 +191,14 @@ export function rowKey(command: CommandIn<"row">, row: RowKeys, sidebar: Sidebar
 
 // → in a group's heading: expands the group, or once it's expanded, opens it, with focus in its
 // diff once it shows.
-function expand({ stop, expanded, open, onToggle, onOpen, focus }: HeadingKeys & Sidebar): boolean {
+function expand({
+  shows,
+  expanded,
+  open,
+  onToggle,
+  onOpen,
+  focus,
+}: HeadingKeys & Sidebar): boolean {
   if (!expanded) {
     onToggle();
 
@@ -175,7 +209,7 @@ function expand({ stop, expanded, open, onToggle, onOpen, focus }: HeadingKeys &
     onOpen();
   }
 
-  focus.toGroup(stop.group, open);
+  focus.toGroup(shows, open);
 
   return true;
 }
@@ -286,7 +320,7 @@ export function groupBar(
   group: GroupName,
   files: string[] | undefined,
   onRun: () => void,
-): Bar | undefined {
+): Bar<IconAction> | undefined {
   return files === undefined
     ? undefined
     : {

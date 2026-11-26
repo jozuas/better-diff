@@ -2,7 +2,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 
-import { copyItems, copyLabel } from "./copy";
+import { copyItemsOf, copyLabel } from "./copy";
 import type { CopyItem } from "./copy";
 import type { OpenFile } from "./groups";
 import { ignoreItems } from "./ignore";
@@ -24,8 +24,8 @@ interface FileMenuProps {
   theme: PluginTheme;
 }
 
-// A file's right-click menu, which copies what it names of the file, and for an untracked file, has
-// the places a rule ignoring it can go.
+// A file's right-click menu, which copies what it names of the file, but for a committed file's
+// contents, and for an untracked file, has the places a rule ignoring it can go.
 export function FileMenu({
   file,
   point,
@@ -54,7 +54,7 @@ export function FileMenu({
       label={file.path}
       point={point}
       sections={[
-        copyItems.map((item) => ({
+        copyItemsOf(file.group === "committed").map((item) => ({
           label: copyLabel(item),
           icon: "Copy",
           disabled: false,

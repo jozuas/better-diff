@@ -12,7 +12,7 @@ function codeOf(letter: string): string {
   return `Key${letter.toUpperCase()}`;
 }
 
-const latin = fc.constantFrom("a", "e", "w", "z");
+const latin = fc.constantFrom("a", "b", "e", "h", "r", "w", "z");
 
 // Letters of other scripts, as keyboards for them type: Cyrillic in either case, Greek, Hebrew, and
 // a Latin letter a US keyboard doesn't type.

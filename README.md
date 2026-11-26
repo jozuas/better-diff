@@ -4,7 +4,7 @@ A [Paseo](https://paseo.sh) plugin: a Sublime Merge-style diff and staging view 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/side-by-side-dark.png">
-  <img alt="Better Diff in Paseo: the worktree's modified, untracked and staged files on the left, and a TypeScript file's diff side by side on the right, syntax highlighted, with changed words highlighted within lines, and along the bottom the keys that work on the hunk" src="docs/screenshots/side-by-side-light.png">
+  <img alt="Better Diff in Paseo: the worktree's modified, untracked and staged files on the left, under a bar naming origin/main...main, and the branch's recent commits under them, and a TypeScript file's diff side by side on the right, syntax highlighted, with changed words highlighted within lines, and along the bottom the keys that work on the hunk" src="docs/screenshots/side-by-side-light.png">
 </picture>
 
 > [!WARNING]
@@ -32,6 +32,15 @@ Comment on a line, or on several, as you read. Comments stay pending, as in a Gi
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-dark.png">
   <img alt="A review of three pending comments on two files, each with the line it's on, a message for the agent above them, and Send feedback" src="docs/screenshots/review-light.png">
+</picture>
+
+### See what a branch did
+
+Under the uncommitted changes, the sidebar lists the files the branch's commits change since it left its base, and the commits themselves, as a pull request does. Select a commit to read it on its own, or see what's landed on the base meanwhile. The bar at the top names what's compared, and picks any two: another base, another branch or a commit as the head, or the two swapped. It only reads commits and branches, and changes none.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/branches-dark.png">
+  <img alt="A branch three commits ahead of origin/main, named in the bar at the top of the sidebar, with one of its commits selected: the files it changes listed in the sidebar, and above their diffs its message, author and hash" src="docs/screenshots/branches-light.png">
 </picture>
 
 ### Find in the diff
@@ -65,7 +74,7 @@ paseo plugin add npm:@jozuas/better-diff
 
 ## What it reads and changes
 
-Better Diff runs git in the workspace's worktree, on the host Paseo's daemon runs on. Staging and unstaging change the index, and discarding changes the worktree's files, which git can't bring back. Its only other writes are the ignore rules you add, to the file you pick, and a copy of the index it makes in the system's temporary directory and deletes again. Copy file contents reads a file from the worktree to the clipboard.
+Better Diff runs git in the workspace's worktree, on the host Paseo's daemon runs on. It reads the repository's commits and branches, and the base Paseo keeps for a worktree it made, and changes none of them. Staging and unstaging change the index, and discarding changes the worktree's files, which git can't bring back. Its only other writes are the ignore rules you add, to the file you pick, and a copy of the index it makes in the system's temporary directory and deletes again. Copy file contents reads a file from the worktree to the clipboard.
 
 Pending review comments and the review's message are kept on the workspace by Paseo's daemon. A review goes only to the agent you pick when you send it, as a message with each comment and the lines around it, and so to that agent's provider, as any message to it does. A new agent started for it takes the provider, model and mode of the agent last active.
 
@@ -74,7 +83,8 @@ Better Diff makes no network requests of its own.
 ## Limitations
 
 - Paseo's mobile app isn't supported.
-- No history, branches or other git operations beyond staging: planned for v2. Commit from Paseo itself.
+- No git operations beyond staging: no commit, checkout, merge, rebase, fetch or push. Commit from Paseo itself. A remote branch is as it was last fetched.
+- No commit graph, tags in the pickers, or history of one file.
 - No GitHub pull request reviews: planned for v3.
 - Review comments have no keys yet: they take the pointer.
 - Merge conflicts aren't handled: a conflicted file shows "Merge conflicts" instead of its diff.

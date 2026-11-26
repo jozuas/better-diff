@@ -32,6 +32,9 @@ export const keyList: readonly KeySection[] = [
         commands: ["findNext", "findPrevious"],
         does: "Move to the next match, or the one before, while the find bar is open",
       },
+      { place: "panel", commands: ["base"], does: "Pick the base to compare with" },
+      { place: "panel", commands: ["head"], does: "Pick the head to compare" },
+      { place: "panel", commands: ["swap"], does: "Swap the base and the head" },
       {
         place: "nowhere",
         commands: ["open"],
@@ -180,6 +183,33 @@ export const keyList: readonly KeySection[] = [
         place: "lines",
         commands: ["moreFile"],
         does: "Show the entire file, or only its modified hunks",
+      },
+    ],
+  },
+  {
+    title: "Keys in a commit's row",
+    lines: [
+      {
+        place: "commit",
+        commands: ["down", "up"],
+        does: "Move to the next row or heading, or the one before, selecting the commit of a row",
+      },
+      {
+        place: "commit",
+        commands: ["groupDown", "groupUp"],
+        does: "Move to the next group's heading, or the one before",
+      },
+      { place: "commit", commands: ["into"], does: "Move into the commit's files' diffs" },
+      { place: "commit", commands: ["none"], does: "Select no commit, and show them all" },
+    ],
+  },
+  {
+    title: "Keys in a picker of the base or the head",
+    lines: [
+      {
+        place: "picker",
+        commands: ["down", "up"],
+        does: "Move to the next branch, or the one before",
       },
     ],
   },

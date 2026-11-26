@@ -1,8 +1,9 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
 import type { PluginTab } from "@getpaseo/plugin/client";
-import { useRpc, useTabState } from "@getpaseo/plugin/client";
+import { useRpc } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import { notifyManager, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -11,6 +12,8 @@ import { changesRpc, versionRpc } from "../shared/changes";
 import { applyFileRpc, applyGroupRpc, applyLinesRpc, applyModeRpc, diffRpc } from "../shared/diff";
 import type { Controls } from "./actions";
 import type { Server, Where } from "./apply";
+import { committedIn, comparisonIn, listingIn } from "./compared-model";
+import { compareTargets } from "./comparison";
 import { confirmation } from "./confirmation";
 import { applyAndTell, controlsStore, runBusy } from "./controls";
 import type { Layout } from "./diff-style";
@@ -18,8 +21,9 @@ import { DiffView } from "./diff-view";
 import { DiffWithFind } from "./find-bar";
 import { usePanelFind } from "./find-page";
 import { KeyboardFocusContext, keyboardFocus } from "./focus";
-import { fileAfter, openAfter, placeholder, toggled } from "./groups";
-import type { Hidden, Open } from "./groups";
+import { fileAfter, placeholder } from "./groups";
+import { KeptPanel } from "./kept-panel";
+import type { KeptPanelState } from "./kept-panel";
 import { WithKeyStrip } from "./key-strip";
 import { useFocusOnOpen, usePanelKeys } from "./keyboard";
 import { readAt, refreshOf } from "./refresh";
@@ -29,8 +33,6 @@ import { pendingCounts } from "./review-list";
 import { whileShown } from "./shown";
 import { ShownDiffsContext, shownFileKey } from "./shown-diffs";
 import { Sidebar } from "./sidebar";
-import type { SidebarState } from "./sidebar";
-import { startingTab, tabState } from "./tab-state";
 import { clearSelection } from "./text-selection";
 import { RefreshOnChanges } from "./watching";
 import { useLatest } from "./web";
@@ -110,52 +112,6 @@ function useControls(
   );
 }
 
-// What's open, from what the tab kept: once the changes are first listed, what's still open of it,
-// or else the first file the sidebar lists, with what it hides hidden, and after that, moved on from
-// the open file whenever the changes are listed again and its group no longer lists it, as after an
-// action on it or an agent's change: past a hunk acted on, the next one is where it was.
-function useOpen(kept: Open | undefined, changes: Listed | undefined, hidden: Hidden) {
-  const [open, setOpen] = useState(kept);
-  const [listed, setListed] = useState<Listed>();
-
-  if (changes !== undefined && changes !== listed) {
-    setListed(changes);
-    setOpen(openAfter(open, listed, changes, hidden));
-  }
-
-  return [open, setOpen] as const;
-}
-
-// What the sidebar shows, with what changes it, as the tab kept it before Paseo reloaded, if it
-// did, and kept in the tab whenever it changes, so that the tab shows it again once Paseo reloads.
-function useKeptState(tab: PluginTab, changes: Listed | undefined) {
-  const [kept, keep] = useTabState(tab, tabState, startingTab);
-  const [filter, setFilter] = useState(kept.filter);
-  const [collapsed, setCollapsed] = useState(kept.collapsed);
-  const [open, setOpen] = useOpen(kept.open ?? undefined, changes, { filter, collapsed });
-  const [width, setWidth] = useState(kept.fileListWidth);
-  const latestKeep = useLatest(keep);
-
-  useEffect(() => {
-    latestKeep.current({ fileListWidth: width, open: open ?? null, collapsed, filter });
-  }, [latestKeep, width, open, collapsed, filter]);
-
-  const sidebar: SidebarState = {
-    open,
-    onOpen: setOpen,
-    filter,
-    onFilter: setFilter,
-    collapsed,
-    onToggle: (group) => {
-      setCollapsed((current) => toggled(current, group));
-    },
-    width,
-    onWidth: setWidth,
-  };
-
-  return sidebar;
-}
-
 export interface ChangesProps {
   // The workspace's ID, whose agents review comments are sent to.
   workspace: string;
@@ -169,28 +125,25 @@ export interface ChangesProps {
   theme: PluginTheme;
 }
 
-export function Changes({
+interface ChangesViewProps extends Omit<ChangesProps, "tab"> {
+  // The worktree's changes, as listed.
+  changes: UseQueryResult<Listed>;
+  // What the panel shows of its tab, and what the tab compares, as read.
+  kept: KeptPanelState;
+}
+
+function ChangesView({
   workspace,
   directory,
   layout,
   hideWhitespace,
   review,
-  tab,
   theme,
-}: ChangesProps): ReactElement {
-  const listChanges = useRpc(changesRpc);
+  changes,
+  kept: { sidebar, compared, comparison },
+}: ChangesViewProps): ReactElement {
   const queryClient = useQueryClient();
-
-  const changes = useQuery({
-    queryKey: [directory, "changes"],
-    queryFn: async () => {
-      const listed = await listChanges({ directory });
-
-      return listed;
-    },
-  });
-
-  const sidebar = useKeptState(tab, changes.data);
+  const listing = listingIn(compared);
   const pending = useMemo(() => pendingCounts(review.comments), [review.comments]);
   const [panelWidth, setPanelWidth] = useState(Number.POSITIVE_INFINITY);
   const shownDiffs = useMemo(() => new Map<string, Diff>(), []);
@@ -200,8 +153,8 @@ export function Changes({
   const { filter, collapsed } = sidebar;
 
   const next = useMemo(
-    () => fileAfter(sidebar.open, { filter, collapsed }, changes.data),
-    [sidebar.open, filter, collapsed, changes.data],
+    () => fileAfter(sidebar.open, { filter, collapsed }, listing),
+    [sidebar.open, filter, collapsed, listing],
   );
 
   const readVersion = useRpc(versionRpc);
@@ -232,14 +185,15 @@ export function Changes({
   const id = useId();
   const findBar = usePanelFind(id);
 
-  usePanelKeys(id, focus, controls, findBar.keys, sidebar.open);
-  useFocusOnOpen(
-    requests,
-    { workspace, panel: id },
+  usePanelKeys(
+    id,
     focus,
+    controls,
+    findBar.keys,
+    compareTargets(comparisonIn(compared), sidebar.onPicking, sidebar.onPick),
     sidebar.open,
-    changes.data !== undefined,
   );
+  useFocusOnOpen(requests, { workspace, panel: id }, focus, sidebar.open, listing !== undefined);
 
   const styles = useMemo(
     () =>
@@ -274,6 +228,8 @@ export function Changes({
             {...sidebar}
             directory={directory}
             changes={changes}
+            compared={compared}
+            comparison={comparison}
             controls={controls}
             refresh={refreshNow}
             panelWidth={panelWidth}
@@ -294,7 +250,8 @@ export function Changes({
                 <ShownDiffsContext value={shownDiffs}>
                   <DiffView
                     open={sidebar.open}
-                    placeholder={placeholder(changes.data)}
+                    placeholder={placeholder(listing)}
+                    committed={committedIn(compared)}
                     layout={layout}
                     directory={directory}
                     next={next}
@@ -310,5 +267,27 @@ export function Changes({
         </WithKeyStrip>
       </KeyboardFocusContext>
     </View>
+  );
+}
+
+// The workspace's changed files, uncommitted and committed, and the diff of the one opened, as the
+// tab kept what it shows and compares.
+export function Changes({ tab, ...panel }: ChangesProps): ReactElement {
+  const listChanges = useRpc(changesRpc);
+  const { directory } = panel;
+
+  const changes = useQuery({
+    queryKey: [directory, "changes"],
+    queryFn: async () => {
+      const listed = await listChanges({ directory });
+
+      return listed;
+    },
+  });
+
+  return (
+    <KeptPanel tab={tab} directory={directory} changes={changes.data}>
+      {(kept) => <ChangesView {...panel} changes={changes} kept={kept} />}
+    </KeptPanel>
   );
 }

@@ -49,6 +49,7 @@ test("the find bar starts closed, with nothing typed, Match case off, and nothin
     count: 0,
     current: undefined,
     collapsed: 0,
+    left: 0,
   });
 
   find.open();
@@ -123,6 +124,23 @@ test("the find bar counts the collapsed files shown, which it doesn't find in", 
   remove();
 
   expect(find.state().collapsed).toBe(1);
+});
+
+test("the find bar counts the files its views leave out, all of them together, which it doesn't find in, nor counts as collapsed", () => {
+  const { find, add } = testView();
+
+  add({ index: 0, sections: [["a"]] });
+  add({ index: 1, sections: [], left: 240 });
+
+  const remove = add({ index: 1, sections: [], left: 3 }, "other");
+
+  find.open();
+
+  expect(find.state()).toMatchObject({ collapsed: 0, left: 243 });
+
+  remove();
+
+  expect(find.state()).toMatchObject({ collapsed: 0, left: 240 });
 });
 
 test("what the find bar shows stays the same while nothing changes", () => {

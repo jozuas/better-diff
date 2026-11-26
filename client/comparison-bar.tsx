@@ -1,0 +1,291 @@
+import type { PluginTheme } from "@getpaseo/plugin";
+import type { ReactElement, RefObject } from "react";
+import { useContext, useEffect, useId, useMemo, useRef } from "react";
+import { StyleSheet, Text, View } from "react-native";
+
+import { BranchPicker } from "./branch-picker";
+import type { BarShown } from "./compared-model";
+import { barNames, swapped } from "./comparison";
+import type { Comparison, Picked } from "./comparison";
+import { useStartEllipsis } from "./ellipsis";
+import { FontSizesContext } from "./fonts";
+import { Hoverable, TintLayer } from "./hoverable";
+import { IconButton } from "./icon-button";
+import { restMark } from "./key-events";
+import { menuPosition } from "./menu";
+import { compareKeyText, pickedWith, pickerLabels } from "./picker";
+import type { Picking } from "./picker";
+import { Popup } from "./popup";
+import { Failed } from "./queried";
+import { NameTip, ShortcutTip } from "./shortcut-tip";
+import { onMac, pointUnder } from "./web";
+
+function useStyles(theme: PluginTheme) {
+  const fonts = useContext(FontSizesContext);
+
+  return useMemo(
+    () =>
+      StyleSheet.create({
+        bar: { margin: 8, marginBottom: 0, gap: 2 },
+        names: { flexDirection: "row", alignItems: "center", gap: 4 },
+        // Half the bar's room, and what the other leaves of its half.
+        name: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, borderRadius: 6 },
+        face: {
+          minHeight: fonts.button,
+          justifyContent: "center",
+          paddingHorizontal: 6,
+          borderRadius: 6,
+          overflow: "hidden",
+        },
+        text: { fontSize: fonts.text, fontWeight: "600", color: theme.colors.foreground },
+        note: { paddingHorizontal: 6, fontSize: fonts.small, color: theme.colors.foregroundMuted },
+      }),
+    [theme, fonts],
+  );
+}
+
+type Styles = ReturnType<typeof useStyles>;
+
+interface NameProps {
+  // What moves focus to it.
+  buttonRef: RefObject<View | null>;
+  // Which of the two it names, as "Base".
+  label: string;
+  name: string;
+  // How the key that opens its picker is written.
+  shortcut: string | undefined;
+  onPress: () => void;
+  styles: Styles;
+  theme: PluginTheme;
+}
+
+// One of the two names, which opens its picker. One too long for its room is cut short at its
+// start, as it's their ends that tell branches apart, and shows whole once the pointer rests on it.
+// With focus on it, as once its picker closes, the arrows move focus to what's open, as they do
+// with focus nowhere keys act on.
+function Name({
+  buttonRef,
+  label,
+  name,
+  shortcut,
+  onPress,
+  styles,
+  theme,
+}: NameProps): ReactElement {
+  const id = useId();
+  const text = useId();
+
+  useStartEllipsis(text, id);
+
+  return (
+    <Hoverable
+      ref={buttonRef}
+      nativeID={id}
+      dataSet={restMark}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${name}`}
+      style={styles.name}
+      onPress={onPress}
+    >
+      {({ hovered, pressed }) => (
+        <View style={styles.face}>
+          <TintLayer color={theme.colors.foreground} hovered={hovered} pressed={pressed} filled />
+          <Text nativeID={text} selectable={false} numberOfLines={1} style={styles.text}>
+            {/* Read left to right, though it's cut short at its start. */}
+            {`‎${name}`}
+          </Text>
+          <NameTip name={name} resting={hovered && !pressed} theme={theme} />
+          <ShortcutTip shortcut={shortcut} resting={hovered && !pressed} theme={theme} />
+        </View>
+      )}
+    </Hoverable>
+  );
+}
+
+interface SwapProps {
+  // What's picked once the two are swapped, if there's a base to swap with.
+  swap: Picked | undefined;
+  onPick: (picked: Picked) => void;
+  theme: PluginTheme;
+}
+
+// The button between the two names, which swaps them, while there's a base to swap with.
+function Swap({ swap, onPick, theme }: SwapProps): ReactElement | null {
+  return swap === undefined ? null : (
+    <IconButton
+      label="Swap base and head"
+      name="Swap base and head"
+      icon="ArrowLeftRight"
+      shortcut={compareKeyText("swap", onMac())}
+      onPress={() => {
+        onPick(swap);
+      }}
+      theme={theme}
+    />
+  );
+}
+
+interface PickingProps {
+  directory: string;
+  comparison: Comparison;
+  // Which of the two is being picked, if either is, and what hears a picker open or close.
+  picking: Picking | undefined;
+  onPicking: (picking?: Picking) => void;
+  // What the tab picked of the two, and what hears it pick another.
+  picked: Picked;
+  onPick: (picked: Picked) => void;
+  // How wide the panel is, which a picker is no wider than.
+  panelWidth: number;
+  theme: PluginTheme;
+}
+
+interface PickerPopupProps extends PickingProps {
+  // The id of the bar it opens under.
+  bar: string;
+}
+
+// The picker of one of the two, while it's being picked, under the bar, over the file list and the
+// diff, as wide as its longest row, up to the panel's width.
+function PickerPopup({
+  bar,
+  directory,
+  comparison,
+  picking,
+  onPicking,
+  picked,
+  onPick,
+  panelWidth,
+  theme,
+}: PickerPopupProps): ReactElement | null {
+  return picking === undefined ? null : (
+    <Popup
+      role="dialog"
+      label={pickerLabels[picking]}
+      point={pointUnder(bar)}
+      place={menuPosition}
+      maxWidth={panelWidth}
+      onClose={() => {
+        onPicking();
+      }}
+      theme={theme}
+    >
+      <BranchPicker
+        directory={directory}
+        picking={picking}
+        comparison={comparison}
+        onPick={(pick) => {
+          onPicking();
+          onPick(pickedWith(picked, picking, pick));
+        }}
+        theme={theme}
+      />
+    </Popup>
+  );
+}
+
+// Once the picker of one of the two closes, moves focus back to that one's name, so that keys still
+// reach the panel.
+function useFocusOnClose(
+  picking: Picking | undefined,
+  base: RefObject<View | null>,
+  head: RefObject<View | null>,
+): void {
+  useEffect(() => {
+    const name = picking === "head" ? head : base;
+
+    if (picking === undefined) {
+      return () => {};
+    }
+
+    return () => {
+      setTimeout(() => {
+        name.current?.focus();
+      }, 0);
+    };
+  }, [picking, base, head]);
+}
+
+interface TwoNamesProps extends PickingProps {
+  base: string;
+  head: string;
+  unrelated: boolean;
+  styles: Styles;
+}
+
+// The two names, the base and then the head, as git writes a range. Each opens its picker, and the
+// button between them swaps the two. After them, that the two have no common history, where they
+// haven't.
+function TwoNames({ base, head, unrelated, styles, ...picking }: TwoNamesProps): ReactElement {
+  const id = useId();
+  const { comparison, onPicking, onPick, theme } = picking;
+  const baseRef = useRef<View>(null);
+  const headRef = useRef<View>(null);
+
+  useFocusOnClose(picking.picking, baseRef, headRef);
+
+  return (
+    <View nativeID={id} role="group" accessibilityLabel={`${base}...${head}`} style={styles.bar}>
+      <View style={styles.names}>
+        <Name
+          buttonRef={baseRef}
+          label="Base"
+          name={base}
+          shortcut={compareKeyText("base", onMac())}
+          onPress={() => {
+            onPicking("base");
+          }}
+          styles={styles}
+          theme={theme}
+        />
+        <Swap swap={swapped(comparison)} onPick={onPick} theme={theme} />
+        <Name
+          buttonRef={headRef}
+          label="Head"
+          name={head}
+          shortcut={compareKeyText("head", onMac())}
+          onPress={() => {
+            onPicking("head");
+          }}
+          styles={styles}
+          theme={theme}
+        />
+      </View>
+      {unrelated ? <Text style={styles.note}>No common history</Text> : null}
+      <PickerPopup bar={id} {...picking} />
+    </View>
+  );
+}
+
+// The bar at the top of the sidebar, which names what the panel compares. While there's nothing to
+// compare, as while HEAD has no commit, it names the branch alone.
+function ComparisonBar(picking: PickingProps): ReactElement {
+  const styles = useStyles(picking.theme);
+  const { base, head, unrelated } = barNames(picking.comparison);
+
+  return base === undefined ? (
+    <View role="group" accessibilityLabel={head} style={styles.bar}>
+      <View style={styles.face}>
+        <Text numberOfLines={1} style={styles.text}>
+          {head}
+        </Text>
+      </View>
+    </View>
+  ) : (
+    <TwoNames base={base} head={head} unrelated={unrelated} styles={styles} {...picking} />
+  );
+}
+
+interface SidebarBarProps extends Omit<PickingProps, "comparison"> {
+  // What the sidebar has above its filter.
+  shown: BarShown;
+}
+
+// What the sidebar has above its filter: the bar that names what's compared, or why the comparison
+// can't be read, which leaves the worktree's groups, and nothing until it's read.
+export function SidebarBar({ shown, ...picking }: SidebarBarProps): ReactElement | null {
+  if (shown.kind === "bar") {
+    return <ComparisonBar comparison={shown.comparison} {...picking} />;
+  }
+
+  return shown.kind === "failed" ? <Failed message={shown.message} theme={picking.theme} /> : null;
+}

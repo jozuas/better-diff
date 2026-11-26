@@ -137,15 +137,10 @@ async function diffWithoutWhitespace(
   directory: string,
   path: string,
   { diff, renamedFrom, paths, untracked }: Changes,
-  side: Side,
+  between: readonly string[],
 ): Promise<Buffer> {
   if (!untracked) {
-    const hidden = await git(
-      directory,
-      "diff",
-      [...diffOptions[side], ...ignoringWhitespace],
-      paths,
-    );
+    const hidden = await git(directory, "diff", [...between, ...ignoringWhitespace], paths);
 
     return hidden;
   }
@@ -163,19 +158,20 @@ async function diffWithoutWhitespace(
   return moved;
 }
 
-// The changes, with their diff with whitespace changes hidden where they're to be hidden.
-async function hiding(
+// The changes, with their diff with whitespace changes hidden where they're to be hidden, read of
+// what `git diff` takes their diff to go between: a side's options, or two commits.
+export async function hiding(
   directory: string,
   path: string,
   changes: Changes,
-  side: Side,
+  between: readonly string[],
   hideWhitespace: boolean | undefined,
 ): Promise<Changes> {
   if (hideWhitespace !== true) {
     return changes;
   }
 
-  const withoutWhitespace = await diffWithoutWhitespace(directory, path, changes, side);
+  const withoutWhitespace = await diffWithoutWhitespace(directory, path, changes, between);
 
   return { ...changes, withoutWhitespace };
 }
@@ -223,7 +219,7 @@ export async function changesIn(
   }
 
   const changes = await listedChanges(directory, listing, path, side);
-  const shown = await hiding(directory, path, changes, side, hideWhitespace);
+  const shown = await hiding(directory, path, changes, diffOptions[side], hideWhitespace);
 
   return shown;
 }

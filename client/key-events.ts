@@ -31,7 +31,7 @@ export function atRest(target: KeyTarget | null, own: boolean): boolean {
 const textFields = new Set<string | undefined>(["INPUT", "TEXTAREA", "SELECT"]);
 
 // The places that are text fields, whose keys give commands though they're typed into one.
-const typedIn: ReadonlySet<Place> = new Set<Place>(["filter", "find"]);
+const typedIn: ReadonlySet<Place> = new Set<Place>(["filter", "find", "picker"]);
 
 // Whether the element takes text typed in it, as a text field does.
 export function takesText(element: KeyTarget | null): boolean {

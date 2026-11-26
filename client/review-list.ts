@@ -5,7 +5,7 @@ import { placedByFile } from "./attachment";
 import type { PlacedComment, Unsent } from "./attachment";
 import { rangeNumbers } from "./comments";
 import type { CommentTarget, ReviewComment } from "./comments";
-import type { GroupName, OpenFile } from "./groups";
+import type { OpenFile, WorktreeGroup } from "./groups";
 import type { NumberedLine } from "./lines";
 import { numberIn } from "./numbering";
 import type { CommentedFile } from "./numbering";
@@ -73,9 +73,9 @@ export function reviewList(comments: readonly ReviewComment[], diffOf: DiffOf): 
 // diff's in MODIFIED, or else UNTRACKED. Undefined if no group lists it.
 export function openFileOf(
   { diff, path }: CommentedFile,
-  listed: Readonly<Record<GroupName, readonly string[]>>,
+  listed: Readonly<Record<WorktreeGroup, readonly string[]>>,
 ): OpenFile | undefined {
-  const names: GroupName[] = diff === "staged" ? ["staged"] : ["modified", "untracked"];
+  const names: WorktreeGroup[] = diff === "staged" ? ["staged"] : ["modified", "untracked"];
   const group = names.find((name) => listed[name].includes(path));
 
   return group === undefined ? undefined : { group, path };

@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 
 import type { Controls } from "./actions";
 import { lineBarOf } from "./bar-commands";
-import { actionItems } from "./menu-items";
+import { actionItems, commentItems, withActions } from "./menu-items";
 
 const hunk = {
   oldStart: 1,
@@ -79,4 +79,33 @@ test("a menu offers no actions on lines while none are selected", () => {
   const press = vi.fn<Controls["press"]>();
 
   expect(actionItems(undefined, undefined, { press })).toStrictEqual([]);
+});
+
+const comment = {
+  label: "Comment",
+  icon: "MessageCircle",
+  onPress: () => {},
+};
+
+test.each([
+  ["modified", false, 1],
+  ["modified", true, 1],
+  ["staged", true, 1],
+  ["committed", false, 1],
+  ["committed", true, 0],
+] as const)(
+  "the menu of a %s diff's lines has Comment, disabled: %s, %i times",
+  (group, disabled, count) => {
+    const item = { ...comment, disabled };
+
+    expect(commentItems(group, item)).toStrictEqual(Array.from({ length: count }, () => item));
+  },
+);
+
+test("the bar over selected lines has their actions while they have any", () => {
+  const lines = linesOf("modified");
+
+  expect(withActions(lines)).toBe(lines);
+  expect(withActions({ ...lines, actions: [] })).toBeUndefined();
+  expect(withActions()).toBeUndefined();
 });

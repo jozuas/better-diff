@@ -1,0 +1,227 @@
+import { mostCommittedFiles } from "../shared/comparison";
+import type { CommittedFile } from "../shared/comparison";
+import { commitSections } from "./commit-lists";
+import type { CommitRange } from "./commit-lists";
+import { headOf } from "./comparison";
+import type { Comparison, SelectedCommit } from "./comparison";
+import { groups, underFilter } from "./groups";
+import type { CommitGroup, GroupName, OpenFile } from "./groups";
+import type { Narrowed } from "./tab-state";
+
+// What narrows the committed files, once the commit selected is read: nothing, all that's new on
+// the base, or the commit, which its group still lists.
+export type Narrowing =
+  | { kind: "all"; commit?: undefined }
+  | { kind: "newOnBase"; commit?: undefined }
+  | { kind: "commit"; group: CommitGroup; commit: SelectedCommit };
+
+// What narrows the committed files, from what the tab keeps, and the commit it keeps selected as
+// read: nothing once the commit's group no longer lists it, as once it's amended or rebased.
+function narrowingOf(narrowed: Narrowed | undefined, selected: SelectedCommit | null): Narrowing {
+  if (narrowed === undefined) {
+    return { kind: "all" };
+  }
+
+  if (narrowed === "newOnBase") {
+    return { kind: "newOnBase" };
+  }
+
+  return selected === null
+    ? { kind: "all" }
+    : { kind: "commit", group: narrowed.group, commit: selected };
+}
+
+// The commits a committed diff goes between: from none, every file the other has is new.
+export interface Between {
+  from: string | null;
+  to: string;
+}
+
+// What the committed files' diffs go between, as narrowed: a commit's, from its first parent to it,
+// and else from where the comparison starts, to the head, or to the base for what's new on it. None
+// where the comparison starts nowhere, as without a base or common history.
+function betweenOf(comparison: Comparison, narrowing: Narrowing): Between | undefined {
+  if (narrowing.kind === "commit") {
+    return { from: narrowing.commit.parent, to: narrowing.commit.hash };
+  }
+
+  const { mergeBase, base } = comparison;
+  const to = narrowing.kind === "all" ? headOf(comparison).commit : (base?.commit ?? null);
+
+  return mergeBase === null || to === null ? undefined : { from: mergeBase, to };
+}
+
+// What the committed files' group is called, as narrowed.
+function committedTitle(narrowing: Narrowing): string {
+  if (narrowing.kind === "commit") {
+    return `FILES IN ${narrowing.commit.short}`;
+  }
+
+  return narrowing.kind === "all" ? groups.committed.title : "FILES NEW ON BASE";
+}
+
+// What the committed files' view says while it lists none, as narrowed.
+function emptyCommitted(comparison: Comparison, narrowing: Narrowing): string {
+  const { base, mergeBase, ahead, behind } = comparison;
+
+  if (narrowing.kind === "commit") {
+    return "No changes";
+  }
+
+  if (base === null) {
+    return "No base branch";
+  }
+
+  if (mergeBase === null) {
+    return "No common history";
+  }
+
+  if (narrowing.kind === "newOnBase") {
+    return behind === 0 ? `No new commits on ${base.name}` : "No changes";
+  }
+
+  return ahead === 0 ? `No commits since ${base.name}` : "No changes";
+}
+
+// The committed files, as the sidebar lists them and the view shows their diffs.
+export interface Committed {
+  title: string;
+  // What their view says while there are none.
+  empty: string;
+  // What their diffs go between, if anything.
+  between: Between | undefined;
+  files: readonly CommittedFile[];
+  // The commit selected, if one is, whose bar shows above its files.
+  commit: SelectedCommit | undefined;
+}
+
+export function committedOf(
+  comparison: Comparison,
+  narrowing: Narrowing,
+  files: readonly CommittedFile[],
+): Committed {
+  return {
+    title: committedTitle(narrowing),
+    empty: emptyCommitted(comparison, narrowing),
+    between: betweenOf(comparison, narrowing),
+    files,
+    commit: narrowing.commit,
+  };
+}
+
+// The files whose diffs one view shows, of those listed: the first so many, and how many it leaves
+// out.
+// The committed files a view shows, and how many it leaves out.
+interface Viewed {
+  shown: CommittedFile[];
+  left: number;
+}
+
+function viewed(files: readonly CommittedFile[], most: number): Viewed {
+  return { shown: files.slice(0, most), left: Math.max(0, files.length - most) };
+}
+
+// The committed files whose diffs a view shows: those selected, at the paths, whatever the filter,
+// or else those the sidebar lists under the filter, the first so many, in the order it lists them,
+// and how many it leaves out.
+export function committedView(
+  committed: Pick<Committed, "files"> | undefined,
+  selected: readonly string[] | undefined,
+  filter: string,
+): Viewed {
+  const files = committed?.files ?? [];
+
+  const listed =
+    selected === undefined
+      ? underFilter(files, filter)
+      : files.filter(({ path }) => selected.includes(path));
+
+  return viewed(listed, mostCommittedFiles);
+}
+
+// The file at the path, as the committed files list it, or else as one that's neither renamed nor
+// a submodule.
+function committedFile(files: readonly CommittedFile[], path: string): CommittedFile {
+  return files.find((file) => file.path === path) ?? { path, renamedFrom: null, submodule: false };
+}
+
+// What a view says of the files it leaves out, and where they are.
+export function leftOutText(left: number): string {
+  return left === 1
+    ? "1 more file: open it from the file list"
+    : `${left} more files: open them from the file list`;
+}
+
+// What reading the commit the tab keeps selected takes: its hash, and the commits its group lists.
+// None while no commit is selected, the comparison isn't read, or its group lists none.
+export function selectedRead(
+  comparison: Comparison | undefined,
+  narrowed: Narrowed | undefined,
+): (CommitRange & { hash: string }) | undefined {
+  // Stryker disable next-line ConditionalExpression,StringLiteral: all that's new on the base has no group, so no group's commits are found for it all the same.
+  if (comparison === undefined || narrowed === undefined || narrowed === "newOnBase") {
+    return undefined;
+  }
+
+  const range = commitSections(comparison).find(({ group }) => group === narrowed.group)?.range;
+
+  return range === undefined ? undefined : { hash: narrowed.hash, ...range };
+}
+
+// Whether the tab keeps a commit selected that its group no longer lists, as read.
+export function selectionGone(
+  selected: SelectedCommit | null | undefined,
+  narrowed: Narrowed | undefined,
+): boolean {
+  return selected === null && narrowed !== undefined && narrowed !== "newOnBase";
+}
+
+// What a committed file's bar, opened on its own, has above it: the commit selected, if one is.
+export function commitAbove(
+  group: GroupName,
+  committed: Committed | undefined,
+): SelectedCommit | undefined {
+  return group === "committed" ? committed?.commit : undefined;
+}
+
+// What tells a view of one file apart from the views of others: its group and its path, and for a
+// committed file, the commits its diff goes between.
+export function fileViewKey({ group, path }: OpenFile, committed: Committed | undefined): string {
+  return JSON.stringify([group, path, group === "committed" ? committed?.between : undefined]);
+}
+
+// What reading the committed files takes: what their diffs go between, once the comparison is read
+// and what narrows them is known, where they go between anything.
+export function betweenRead(
+  comparison: Comparison | undefined,
+  narrowing: Narrowing | undefined,
+): Between | undefined {
+  return comparison === undefined || narrowing === undefined
+    ? undefined
+    : betweenOf(comparison, narrowing);
+}
+
+// What narrows the committed files, once the commit the tab keeps selected is read, null where none
+// is, or its group no longer lists it: unknown until then.
+export function narrowingRead(
+  narrowed: Narrowed | undefined,
+  selected: SelectedCommit | null | undefined,
+): Narrowing | undefined {
+  return selected === undefined ? undefined : narrowingOf(narrowed, selected);
+}
+
+// What tells the queries of the committed files' diffs apart: the commits the diffs go between.
+export function betweenKey(committed: Committed | undefined): string {
+  return JSON.stringify(committed?.between ?? null);
+}
+
+// What reading the diff of the committed file at the path takes: the commits it goes between, and
+// the file as listed. None while the committed files' diffs go between nothing.
+export function committedInput(
+  committed: Committed | undefined,
+  path: string,
+): (Between & { file: CommittedFile }) | undefined {
+  return committed?.between === undefined
+    ? undefined
+    : { ...committed.between, file: committedFile(committed.files, path) };
+}

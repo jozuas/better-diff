@@ -31,6 +31,7 @@ test("offers discarding and staging a modified file, deleting and staging an unt
       { operation: "stage", label: "Stage", icon: "Plus" },
     ],
     staged: [{ operation: "unstage", label: "Unstage", icon: "Minus" }],
+    committed: [],
   });
 });
 
@@ -55,6 +56,7 @@ test("offers discarding and staging all modified files, deleting and staging all
       { operation: "stage", label: "Stage All", icon: "Plus" },
     ],
     staged: [{ operation: "unstage", label: "Unstage All", icon: "Minus" }],
+    committed: [],
   });
 });
 
@@ -212,6 +214,7 @@ test("offers discarding and staging a modified or untracked file's hunk, and uns
     modified: discardOrStage,
     untracked: discardOrStage,
     staged: [{ operation: "unstage", label: "Unstage Hunk" }],
+    committed: [],
   });
 });
 
@@ -230,6 +233,7 @@ test("offers discarding and staging a modified or untracked file's selected line
     modified: discardOrStage,
     untracked: discardOrStage,
     staged: [{ operation: "unstage", label: "Unstage Lines", icon: "Minus" }],
+    committed: [],
   });
 });
 
@@ -243,6 +247,7 @@ test("offers discarding and staging a modified file's mode change, and unstaging
     modified: discardOrStage,
     untracked: discardOrStage,
     staged: [{ operation: "unstage", label: "Unstage Mode Change" }],
+    committed: [],
   });
 });
 

@@ -14,6 +14,8 @@ export interface FindState {
   current: number | undefined;
   // How many of the files shown are collapsed, which it doesn't find in.
   collapsed: number;
+  // How many files the views leave out, which it doesn't find in either.
+  left: number;
 }
 
 // A match in a file a view shows, at the container, by its section, its line's index in it, and
@@ -239,6 +241,7 @@ export function findStore(): Find {
           count: matches.length,
           current,
           collapsed: open ? [...entries.values()].filter(({ file }) => file.collapsed).length : 0,
+          left: open ? [...entries.values()].reduce((left, { file }) => left + file.left, 0) : 0,
           version,
         };
       }

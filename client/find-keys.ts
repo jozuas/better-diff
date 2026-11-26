@@ -53,11 +53,26 @@ export function countText({
   return current === undefined ? "No results" : `${current + 1} of ${count}`;
 }
 
+// How many files the find bar leaves out because the view does, if any.
+function leftOutNote(left: number): string | undefined {
+  if (left === 0) {
+    return undefined;
+  }
+
+  return `${left} ${left === 1 ? "file" : "files"} not searched`;
+}
+
 // How many collapsed files the find bar leaves out, if any.
-export function collapsedText(collapsed: number): string | undefined {
+function collapsedText(collapsed: number): string | undefined {
   if (collapsed === 0) {
     return undefined;
   }
 
   return `${collapsed} collapsed ${collapsed === 1 ? "file" : "files"} not searched`;
+}
+
+// What the find bar says of the files it doesn't find in: the collapsed ones, and those the view
+// leaves out.
+export function notSearched({ collapsed, left }: Pick<FindState, "collapsed" | "left">): string[] {
+  return [collapsedText(collapsed), leftOutNote(left)].flatMap((note) => note ?? []);
 }

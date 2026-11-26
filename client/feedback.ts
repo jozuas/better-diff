@@ -134,7 +134,7 @@ const day = 24 * hour;
 
 // How long ago something was, `elapsed` milliseconds ago: under a minute as just now, and else in
 // whole minutes, hours or days.
-function agoLabel(elapsed: number): string {
+export function agoLabel(elapsed: number): string {
   if (elapsed < minute) {
     return "Just now";
   }

@@ -30,6 +30,16 @@ export async function repositoryOf(directory: string): Promise<Repository> {
   return { top, git: gitDirectory, common };
 }
 
+// The path of what the name names in the worktree's git directory, or the one its repository's
+// worktrees share, as git has it.
+export async function gitPathOf(directory: string, name: string): Promise<string> {
+  // git prints the path, and then the `--` that ends the options.
+  const output = await git(directory, "rev-parse", ["--git-path", name]);
+  const printed = output.toString();
+
+  return resolve(directory, printed.slice(0, printed.indexOf("\n")));
+}
+
 // Whether the path is in the directory, and isn't the directory itself. Of directories, the root
 // alone ends in a separator, as `/` does.
 export function isIn(path: string, directory: string): boolean {

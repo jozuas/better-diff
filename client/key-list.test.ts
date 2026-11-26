@@ -22,6 +22,9 @@ test("each line has its commands' keys, each in turn", () => {
     "/",
     "⌘F",
     "⌘G  ⇧⌘G",
+    "B",
+    "H",
+    "R",
     "↓  ↑  ←  →",
     "Esc",
   ]);
@@ -29,6 +32,9 @@ test("each line has its commands' keys, each in turn", () => {
     "/",
     "Ctrl+F",
     "F3  Shift+F3",
+    "B",
+    "H",
+    "R",
     "↓  ↑  ←  →",
     "Esc",
   ]);

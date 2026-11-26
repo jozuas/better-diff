@@ -1,0 +1,154 @@
+import { execFileSync } from "node:child_process";
+
+import type { Locator, Page } from "@playwright/test";
+
+import { branchAt, commit, remoteBranch, startOn } from "../test/commits";
+import { runGit, worktreeFile, writeFile } from "../test/repository";
+import { group } from "./panel";
+
+// What git prints, a line each.
+export function gitLines(repository: string, args: readonly string[]): string[] {
+  return runGit(repository, args)
+    .split("\n")
+    .filter((printed) => printed !== "");
+}
+
+// The commit's hash as git abbreviates it.
+export function shortOf(repository: string, revision = "HEAD"): string {
+  return runGit(repository, ["rev-parse", "--short", revision]).trim();
+}
+
+// When a commit made so many hours ago was committed, in seconds since 1970, a minute earlier, so
+// that it's still as many hours ago once the page shows it.
+export function hoursAgo(hours: number): number {
+  return Math.floor(Date.now() / 1000) - hours * 3600 - 60;
+}
+
+// Writes the file, and commits it with the subject. Gives the commit's hash.
+export function commitFile(
+  repository: string,
+  path: string,
+  content: string,
+  subject = `Change ${path}`,
+): string {
+  writeFile(repository, path, content);
+
+  return commit(repository, subject);
+}
+
+// Starts the repository on `main` with what its worktree has committed, and `a.txt` unless it has
+// one, has `origin/main` there, as a fetch leaves it, and checks out a new branch, `fix-login`.
+export function branchOff(repository: string): void {
+  startOn(repository, "main");
+  commitFile(repository, "a.txt", worktreeFile(repository, "a.txt")?.toString() ?? "a\n", "Start");
+  remoteBranch(repository, "origin/main");
+  branchAt(repository, "fix-login");
+}
+
+// Commits a change to another file on `main`, has `origin/main` follow it, and checks the branch
+// out again, so that the base has a commit the branch hasn't.
+export function commitOnBase(repository: string, branch: string, path = "base.txt"): void {
+  runGit(repository, ["checkout", "--quiet", "main"]);
+  commitFile(repository, path, `${path}\n`, `Add ${path} on main`);
+  remoteBranch(repository, "origin/main");
+  runGit(repository, ["checkout", "--quiet", branch]);
+}
+
+// Commits on the branch checked out, with nothing changed in them, with the subjects "<name> 1" to
+// "<name> <count>", the last the newest.
+export function emptyCommits(repository: string, name: string, count: number): void {
+  const branch = runGit(repository, ["symbolic-ref", "HEAD"]).trim();
+  const person = "Test <test@example.com> 946684800 +0000";
+
+  const commits = Array.from({ length: count }, (_, index) => {
+    const subject = `${name} ${index + 1}`;
+
+    return [
+      `commit ${branch}`,
+      `author ${person}`,
+      `committer ${person}`,
+      `data ${Buffer.byteLength(subject)}`,
+      subject,
+      ...(index === 0 ? [`from ${branch}^0`] : []),
+      "",
+    ].join("\n");
+  });
+
+  runGit(repository, ["fast-import", "--quiet"], commits.join(""));
+}
+
+// The bar at the top of the sidebar, by the two it names, as "origin/main...fix-login".
+export function comparisonBar(page: Page, name: string): Locator {
+  return page.getByRole("group", { name, exact: true });
+}
+
+const pickers = { base: "Compare with base", head: "Compare head" };
+
+// The picker of the base or the head.
+export function picker(page: Page, picking: keyof typeof pickers): Locator {
+  return page.getByRole("dialog", { name: pickers[picking], exact: true });
+}
+
+// The field of the picker of the base or the head.
+export function pickerField(page: Page, picking: keyof typeof pickers): Locator {
+  return page.getByRole("textbox", { name: pickers[picking], exact: true });
+}
+
+// A row of a commits' group, by the group's heading and the commit's subject.
+export function commitRow(page: Page, heading: string, subject: string): Locator {
+  return group(page, heading).getByRole("button", { name: new RegExp(` ${subject}$`, "u") });
+}
+
+// The bar of the commit selected, above its files' diffs.
+export function commitBar(page: Page, short: string): Locator {
+  return page.getByRole("group", { name: `Commit ${short}`, exact: true });
+}
+
+// The bars of the committed files whose diffs show, each by its status and its path.
+export function committedBars(page: Page): Locator {
+  return page.getByRole("group", { name: /^COMMITTED /u });
+}
+
+// What the diff view says in place of diffs.
+export function saying(page: Page, text: string): Locator {
+  return page.getByText(text, { exact: true });
+}
+
+// Has the ref at a new commit after the revision, with the subject and nothing changed, made
+// without checking anything out, as a fetch or another worktree leaves a branch. Gives its hash.
+export function commitOnto(
+  repository: string,
+  ref: string,
+  revision: string,
+  subject: string,
+  committed = 946_684_800,
+): string {
+  const hash = execFileSync(
+    "git",
+    ["commit-tree", `${revision}^{tree}`, "-p", revision, "-m", subject],
+    {
+      cwd: repository,
+      encoding: "utf8",
+      env: { ...process.env, GIT_COMMITTER_DATE: `@${committed} +0000` },
+    },
+  ).trim();
+
+  runGit(repository, ["update-ref", ref, hash]);
+
+  return hash;
+}
+
+// The strip of keys along the bottom of the panel.
+export function strip(page: Page): Locator {
+  return page.getByRole("note", { name: "Keys", exact: true });
+}
+
+// A hint in the strip, by its keys, as a Mac writes them or as other computers do, and what they do.
+export function hint(page: Page, keys: string, does: string): Locator {
+  return strip(page).getByText(new RegExp(`^(?:${keys}) ${does}$`, "u"));
+}
+
+// A row of the picker of the base or the head, by what it's called.
+export function pickerRow(page: Page, picking: keyof typeof pickers, name: string): Locator {
+  return picker(page, picking).getByRole("button", { name, exact: true });
+}

@@ -1,10 +1,15 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { changes, groupName } from "../test/changes";
+import {
+  collapsedSections,
+  comparedChanges,
+  fileGroup,
+  listedCommitGroups,
+} from "../test/committed-changes";
 import { filePath } from "../test/file-names";
 import { sidebarGroups } from "./groups";
-import type { GroupName, Open, OpenFile, SidebarGroup } from "./groups";
+import type { Open, OpenFile, SectionName, SidebarGroup } from "./groups";
 import {
   firstRow,
   indexOfStop,
@@ -16,13 +21,13 @@ import {
 } from "./sidebar-stops";
 import type { SidebarStop } from "./sidebar-stops";
 
-// The sidebar's groups as changes.list lists them, and those of them collapsed.
+// The sidebar's groups of files as changes.list lists them, the sections collapsed, and the groups
+// of commits it lists.
 const sidebar = fc.tuple(
-  changes.map((listed) => sidebarGroups(listed)),
-  fc.uniqueArray(groupName),
+  comparedChanges.map((listed) => sidebarGroups(listed)),
+  collapsedSections,
+  listedCommitGroups,
 );
-
-const order: GroupName[] = ["modified", "untracked", "staged"];
 
 test("the sidebar's stops are each group's heading followed by the rows of the files it lists while it's expanded", () => {
   expect(
@@ -36,6 +41,34 @@ test("the sidebar's stops are each group's heading followed by the rows of the f
     { group: "untracked" },
     { group: "staged" },
     { group: "staged", path: "d" },
+    { group: "committed" },
+  ]);
+});
+
+test("after the groups of files, the sidebar's stops are each group of commits' heading followed by its commits' rows, and the row that lists more, while it's expanded", () => {
+  const files = sidebarGroups({ modified: [], untracked: [], staged: [], committed: ["a"] }, "", [
+    "committed",
+  ]);
+
+  const commits = [
+    { group: "commits" as const, rows: ["a1b2c3d", "e4f5a6b", "more"] },
+    { group: "newOnBase" as const, rows: ["c7d8e9f"] },
+  ];
+
+  expect(sidebarStops(files, ["newOnBase"], commits)).toStrictEqual([
+    { group: "committed" },
+    { group: "committed", path: "a" },
+    { group: "commits" },
+    { group: "commits", path: "a1b2c3d" },
+    { group: "commits", path: "e4f5a6b" },
+    { group: "commits", path: "more" },
+    { group: "newOnBase" },
+  ]);
+  expect(sidebarStops(files, ["committed", "commits"], commits)).toStrictEqual([
+    { group: "committed" },
+    { group: "commits" },
+    { group: "newOnBase" },
+    { group: "newOnBase", path: "c7d8e9f" },
   ]);
 });
 
@@ -50,8 +83,8 @@ function walked(
 
 test("↓ from the first stop reaches each stop once, in order, and ↑ from the last each going back up", () => {
   fc.assert(
-    fc.property(sidebar, ([groups, collapsed]) => {
-      const stops = sidebarStops(groups, collapsed);
+    fc.property(sidebar, ([groups, collapsed, commits]) => {
+      const stops = sidebarStops(groups, collapsed, commits);
 
       expect(walked(stops, stops[0], 1)).toStrictEqual(stops);
       expect(walked(stops, stops.at(-1), -1)).toStrictEqual(stops.toReversed());
@@ -59,40 +92,43 @@ test("↓ from the first stop reaches each stop once, in order, and ↑ from the
   );
 });
 
-// The heading of the group after the stop's.
-function headingAfter({ group }: SidebarStop): SidebarStop | undefined {
+// The heading of the section after the stop's, of the sections in order.
+function headingAfter(order: readonly SectionName[], { group }: SidebarStop) {
   const next = order[order.indexOf(group) + 1];
 
   return next === undefined ? undefined : { group: next };
 }
 
-// The heading before the stop: its own group's for a row, and the group before's for a heading.
-function headingBefore({ group, path }: SidebarStop): SidebarStop | undefined {
+// The heading before the stop: its own section's for a row, and the section before's for a
+// heading.
+function headingBefore(order: readonly SectionName[], { group, path }: SidebarStop) {
   const previous = path === undefined ? order[order.indexOf(group) - 1] : group;
 
   return previous === undefined ? undefined : { group: previous };
 }
 
-// The sidebar's stops, and one of them.
-const someStop = sidebar.chain(([groups, collapsed]) => {
-  const stops = sidebarStops(groups, collapsed);
+// The sidebar's stops, one of them, and its sections in order: the groups of files, and then those
+// of commits.
+const someStop = sidebar.chain(([groups, collapsed, commits]) => {
+  const stops = sidebarStops(groups, collapsed, commits);
+  const order = [...groups.map(({ name }) => name), ...commits.map(({ group }) => group)];
 
-  return fc.tuple(fc.constant(stops), fc.constantFrom(...stops));
+  return fc.tuple(fc.constant(stops), fc.constantFrom(...stops), fc.constant(order));
 });
 
-test("with Alt, ↓ moves from any stop to the next group's heading, and ↑ to the heading before it, its own group's from a row", () => {
+test("with Alt, ↓ moves from any stop to the next group's heading, and ↑ to the heading before it, its own group's from a row, through the groups of files and then those of commits", () => {
   fc.assert(
-    fc.property(someStop, ([stops, from]) => {
-      expect(stopBy(stops, from, 1, true)).toStrictEqual(headingAfter(from));
-      expect(stopBy(stops, from, -1, true)).toStrictEqual(headingBefore(from));
+    fc.property(someStop, ([stops, from, order]) => {
+      expect(stopBy(stops, from, 1, true)).toStrictEqual(headingAfter(order, from));
+      expect(stopBy(stops, from, -1, true)).toStrictEqual(headingBefore(order, from));
     }),
   );
 });
 
 test("keys move from a stop the sidebar doesn't have to none", () => {
   fc.assert(
-    fc.property(sidebar, filePath, fc.boolean(), ([groups, collapsed], path, headings) => {
-      const stops = sidebarStops(groups, collapsed);
+    fc.property(sidebar, filePath, fc.boolean(), ([groups, collapsed, commits], path, headings) => {
+      const stops = sidebarStops(groups, collapsed, commits);
       const missing = { group: "modified" as const, path: `${path}/missing` };
 
       expect(stopBy(stops, missing, 1, headings)).toBeUndefined();
@@ -142,7 +178,7 @@ test("what's open has the stop of the open file's row, of the row of the file th
 // A file the sidebar lists in the groups, mostly, or another.
 function someFile(groups: readonly SidebarGroup[]): fc.Arbitrary<OpenFile> {
   const rows = groups.flatMap(({ name, paths }) => paths.map((path) => ({ group: name, path })));
-  const other = fc.record({ group: groupName, path: filePath });
+  const other = fc.record({ group: fileGroup, path: filePath });
 
   return rows.length === 0
     ? other
@@ -155,7 +191,7 @@ function someOpen(groups: readonly SidebarGroup[]): fc.Arbitrary<Open | undefine
 
   return fc.option(
     fc.oneof(
-      groupName.map((group) => ({ group })),
+      fileGroup.map((group) => ({ group })),
       file,
       fc
         .tuple(file, fc.array(filePath, { minLength: 1, maxLength: 2 }))
@@ -169,7 +205,7 @@ function someOpen(groups: readonly SidebarGroup[]): fc.Arbitrary<Open | undefine
 // lists it.
 function rowShown(
   groups: readonly SidebarGroup[],
-  collapsed: readonly GroupName[],
+  collapsed: readonly SectionName[],
   open: Open | undefined,
 ): SidebarStop | undefined {
   const path = open !== undefined && "paths" in open ? open.paths.at(-1) : open?.path;
@@ -187,11 +223,16 @@ function rowShown(
 test("the open row is the open file's, or that of the file the files selected reach, while its group is expanded and lists it, and none while a group or nothing is open", () => {
   fc.assert(
     fc.property(
-      sidebar.chain(([groups, collapsed]) =>
-        fc.tuple(fc.constant(groups), fc.constant(collapsed), someOpen(groups)),
+      sidebar.chain(([groups, collapsed, commits]) =>
+        fc.tuple(
+          fc.constant(groups),
+          fc.constant(collapsed),
+          fc.constant(commits),
+          someOpen(groups),
+        ),
       ),
-      ([groups, collapsed, open]) => {
-        expect(openRow(sidebarStops(groups, collapsed), open)).toStrictEqual(
+      ([groups, collapsed, commits, open]) => {
+        expect(openRow(sidebarStops(groups, collapsed, commits), open)).toStrictEqual(
           rowShown(groups, collapsed, open),
         );
       },

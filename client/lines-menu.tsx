@@ -16,9 +16,10 @@ import { View } from "react-native";
 import type { Controls, IconAction } from "./actions";
 import { BarHostContext, nextTicket } from "./bar-layer";
 import type { CommentTarget } from "./comments";
+import type { OpenFile } from "./groups";
 import { useContextMenu, useSelecting } from "./keyboard";
 import type { LetGo, Point } from "./menu";
-import { actionItems } from "./menu-items";
+import { actionItems, commentItems } from "./menu-items";
 import { Menu } from "./popup";
 import { ReviewContext } from "./review-context";
 import type { Bar } from "./shortcuts";
@@ -41,8 +42,8 @@ interface Opened {
 }
 
 interface LinesMenuProps {
-  // The path of the file whose lines it's of, which names it.
-  path: string;
+  // The file whose lines it's of, as opened from its group, whose path names it.
+  open: OpenFile;
   // Undefined while it's closed.
   opened: Opened | undefined;
   // The selected lines' actions, while lines of the hunk are selected.
@@ -59,7 +60,7 @@ interface LinesMenuProps {
 // does, and then, after a line, starts a comment, where it can, and copies the text selected, while
 // there is some.
 function LinesMenu({
-  path,
+  open,
   opened,
   lines,
   onComment,
@@ -79,12 +80,12 @@ function LinesMenu({
 
   return (
     <Menu
-      label={path}
+      label={open.path}
       point={point}
       sections={[
         actionItems(lines, armed, controls),
         [
-          {
+          ...commentItems(open.group, {
             label: "Comment",
             icon: "MessageCircle",
             disabled: onComment === undefined,
@@ -95,7 +96,7 @@ function LinesMenu({
                 onComment?.();
               }, 0);
             },
-          },
+          }),
           {
             label: "Copy",
             icon: "Copy",
@@ -122,8 +123,8 @@ interface Shown extends LetGo {
 }
 
 interface LinesAreaProps extends Pick<ViewProps, "dataSet"> {
-  // The path of the file whose lines they are.
-  path: string;
+  // The file whose lines they are, as opened from its group.
+  open: OpenFile;
   // What a comment started on them is on, if it can be on any: from their menu, `clicked`, or from
   // the bar a selection of them shows.
   commentOn: (clicked: boolean) => CommentTarget | undefined;
@@ -152,7 +153,7 @@ interface LinesAreaProps extends Pick<ViewProps, "dataSet"> {
 // pressed in them again, or once Comment is pressed. Starting a comment from either clears the
 // selection.
 export function LinesArea({
-  path,
+  open,
   commentOn,
   lines,
   onRequest,
@@ -264,7 +265,7 @@ export function LinesArea({
     <View nativeID={id} dataSet={dataSet} style={style}>
       {children}
       <LinesMenu
-        path={path}
+        open={open}
         opened={opened}
         lines={lines}
         onComment={starter(opened?.target)}

@@ -42,6 +42,18 @@ const commandOptions = {
   // Paths read from its input and printed NUL-terminated, and never quoted.
   "check-ignore": ["-z", "--stdin"],
   config: [],
+  // Each commit's fields NUL-terminated, in UTF-8 whatever i18n.logOutputEncoding says, and without
+  // the signature's check that log.showSignature prints before each.
+  log: ["-z", "--no-show-signature", "--encoding=UTF-8"],
+  // Each file in a directory on its own, with its path NUL-terminated and never quoted, and a
+  // renamed one's two paths together, as `git diff` has them.
+  "diff-tree": ["-r", "-z", "--find-renames"],
+  "rev-list": [],
+  "merge-base": [],
+  // Stryker disable next-line ArrayDeclaration: what follows its options are patterns, any of which a ref matches, so one more matches no fewer.
+  "for-each-ref": [],
+  "symbolic-ref": [],
+  "hash-object": [],
 };
 
 // Commands that read their paths from their input: as arguments, as many as a group of files can
@@ -50,6 +62,16 @@ const readsPaths = new Set<keyof typeof commandOptions>(["add", "reset", "restor
 
 // Commands that take no paths: `git config` reads a `--` after its options as a value to look for.
 const takesNoPaths = new Set<keyof typeof commandOptions>(["config"]);
+
+// Commands that exit with 1 to answer: `git check-ignore` when it ignores none of the paths,
+// `git config` when the config doesn't set what it looks for, `git merge-base` when the commits
+// have no common history, and `git symbolic-ref` when HEAD names a commit.
+const answersWithOne = new Set<keyof typeof commandOptions>([
+  "check-ignore",
+  "config",
+  "merge-base",
+  "symbolic-ref",
+]);
 
 // The pathspecs that name exactly the file at the path: never a pattern, such as `*` or `:!x`, and
 // never the files in a directory of the same name, which git takes the path to name too, as where a
@@ -177,10 +199,11 @@ export async function git(
   await once(child, "close");
 
   // `git diff --no-index` exits with 1 when the files differ, as --exit-code makes `git diff`, and
-  // when a file is gone, which leaves the diff empty. `git check-ignore` exits with 1 when it
-  // ignores none of the paths, and `git config` when the config doesn't set what it looks for.
+  // when a file is gone, which leaves the diff empty, and `git rev-parse --verify` when what it's
+  // given names nothing.
   const answered =
-    (noIndex || command === "check-ignore" || command === "config") && child.exitCode === 1;
+    (noIndex || answersWithOne.has(command) || options.includes("--verify")) &&
+    child.exitCode === 1;
 
   if (child.exitCode !== 0 && !answered) {
     throw new Error(`git ${command} failed: ${Buffer.concat(stderr).toString()}`);

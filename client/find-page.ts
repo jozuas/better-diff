@@ -4,7 +4,7 @@ import { useContext, useId, useLayoutEffect, useMemo, useRef, useSyncExternalSto
 import { Platform } from "react-native";
 
 import type { diffRpc } from "../shared/diff";
-import { collapsedFile, findableLines, revealDistance, sectionsOf } from "./find";
+import { collapsedFile, findableLines, leftOutFiles, revealDistance, sectionsOf } from "./find";
 import type { LinePage } from "./find";
 import { FindContext, findStore } from "./find-store";
 import type { Find } from "./find-store";
@@ -220,4 +220,18 @@ export function usePanelFind(panel: string): PanelFind {
       step: find.step,
     },
   };
+}
+
+// Has the find bar count the files the view leaves out, as many as `left`, after the `shown` it
+// shows, among those it doesn't find in.
+export function useLeftOutFiles(view: string, shown: number, left: number): void {
+  const find = useContext(FindContext);
+
+  useLayoutEffect(() => {
+    if (left === 0) {
+      return () => {};
+    }
+
+    return find.add(fileId(view, shown), leftOutFiles(view, shown, left));
+  }, [find, view, shown, left]);
 }

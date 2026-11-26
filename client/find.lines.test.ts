@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { hunksAndUnchanged, sectionLinesOf } from "../test/find";
 import type { Hunks } from "../test/find";
-import { collapsedFile, findableLines, sectionsOf } from "./find";
+import { collapsedFile, findableLines, leftOutFiles, sectionsOf } from "./find";
 import type { FindableFile, LinePage } from "./find";
 import type { Unchanged } from "./lines";
 import { shownFileOf } from "./place";
@@ -183,11 +183,40 @@ test("a diff's lines are a file the find bar finds in, at its index in its view,
   const { file } = onPage([], { before: [], after: [] }, new Map(), 0);
   const collapsed = collapsedFile("view", 2);
 
-  expect(file).toMatchObject({ view: "view", index: 1, sections: [[]], collapsed: false });
-  expect(collapsed).toMatchObject({ view: "view", index: 2, sections: [], collapsed: true });
+  expect(file).toMatchObject({
+    view: "view",
+    index: 1,
+    sections: [[]],
+    collapsed: false,
+    left: 0,
+  });
+  expect(collapsed).toMatchObject({
+    view: "view",
+    index: 2,
+    sections: [],
+    collapsed: true,
+    left: 0,
+  });
   expect(collapsed.offsetOf(0, 0)).toBeUndefined();
   expect(collapsed.inView(0, 0)).toBe(false);
   expect(() => {
     collapsed.reveal(0, 0);
+  }).not.toThrow();
+});
+
+test("the files a view leaves out are a file the find bar counts them by, after the files it shows, and neither finds in nor counts as collapsed", () => {
+  const left = leftOutFiles("view", 100, 240);
+
+  expect(left).toMatchObject({
+    view: "view",
+    index: 100,
+    sections: [],
+    collapsed: false,
+    left: 240,
+  });
+  expect(left.offsetOf(0, 0)).toBeUndefined();
+  expect(left.inView(0, 0)).toBe(false);
+  expect(() => {
+    left.reveal(0, 0);
   }).not.toThrow();
 });

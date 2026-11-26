@@ -1,5 +1,6 @@
 import { buttonOf, buttonText } from "./actions";
 import type { Controls, IconAction } from "./actions";
+import type { GroupName } from "./groups";
 import type { MenuItem } from "./menu";
 import type { Bar } from "./shortcuts";
 
@@ -31,4 +32,17 @@ export function actionItems(
       },
     };
   });
+}
+
+// The item of a diff's lines' menu that starts a comment, as it's given, where the menu has it: an
+// uncommitted diff's always, disabled where what it was opened on can't be commented on, and a
+// committed diff's only where it can be.
+export function commentItems(group: GroupName, comment: MenuItem): MenuItem[] {
+  return group === "committed" && comment.disabled ? [] : [comment];
+}
+
+// The selected lines' actions, while there are any: none in a committed diff, which nothing can
+// change.
+export function withActions<Of extends IconAction>(lines?: Bar<Of>): Bar<Of> | undefined {
+  return lines?.actions.length === 0 ? undefined : lines;
 }

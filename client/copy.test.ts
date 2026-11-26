@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
 
-import { copy, copyItems, copyLabel } from "./copy";
+import { copy, copyItemsOf, copyLabel } from "./copy";
 import type { Copier, CopyItem } from "./copy";
 
 type Contents = Awaited<ReturnType<Copier["readContents"]>>;
@@ -38,12 +38,16 @@ const name = fc.string({
 });
 
 test("names each item the menu copies", () => {
-  expect(copyItems.map(copyLabel)).toStrictEqual([
+  expect(copyItemsOf(false).map(copyLabel)).toStrictEqual([
     "Copy full path",
     "Copy relative path",
     "Copy filename",
     "Copy file contents",
   ]);
+});
+
+test("a committed file's menu copies its paths and its name, and not its contents, which would be the worktree's", () => {
+  expect(copyItemsOf(true)).toStrictEqual(["full path", "relative path", "filename"]);
 });
 
 test("copies the path in the directory as the full path", async () => {

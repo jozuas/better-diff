@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { changes, groupName, hidden, modified, nothingHidden } from "../test/changes";
 import { filePath } from "../test/file-names";
 import { fileAfter, openAfter, sidebarGroups } from "./groups";
-import type { GroupName, Hidden, OpenFile } from "./groups";
+import type { WorktreeGroup, Hidden, OpenFile } from "./groups";
 
 type Listed = ReturnType<typeof modified>;
 
@@ -75,13 +75,13 @@ test("no file is after a group or files selected, nor while nothing is open or t
 // which lists those the filter shows, collapsed or not, and the path, if it lists it.
 function shownUnder(
   listed: Listed,
-  group: GroupName,
+  group: WorktreeGroup,
   path: string,
   { filter, collapsed }: Hidden,
 ): Listed {
   const sidebar = sidebarGroups(listed, filter);
 
-  function shown(name: GroupName): string[] {
+  function shown(name: WorktreeGroup): string[] {
     const paths = sidebar.find((each) => each.name === name)?.paths ?? [];
 
     return name === group || !collapsed.includes(name) ? paths : [];

@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { changes, groupName, hidden, modified, nothingHidden } from "../test/changes";
 import { filePath } from "../test/file-names";
 import { openAfter, sidebarGroups } from "./groups";
-import type { GroupName, Hidden, OpenFile } from "./groups";
+import type { WorktreeGroup, Hidden, OpenFile } from "./groups";
 
 type Listed = ReturnType<typeof modified>;
 
@@ -88,11 +88,11 @@ test("opens no file once no group lists any", () => {
   ).toBeUndefined();
 });
 
-const groupNames: GroupName[] = ["modified", "untracked", "staged"];
+const groupNames: readonly string[] = ["modified", "untracked", "staged"];
 
 // The changes once the open file at the path leaves the group, with the group listing only the
 // files the filter hides of it.
-function noneShownIn(listed: Listed, group: GroupName, path: string, filter: string): Listed {
+function noneShownIn(listed: Listed, group: WorktreeGroup, path: string, filter: string): Listed {
   const shown = sidebarGroups(listed, filter).find(({ name }) => name === group)?.paths ?? [];
 
   return {
@@ -105,7 +105,7 @@ function noneShownIn(listed: Listed, group: GroupName, path: string, filter: str
 // first.
 function firstBelow(
   listed: Listed,
-  group: GroupName,
+  group: WorktreeGroup,
   { filter, collapsed }: Hidden,
 ): OpenFile | undefined {
   const shown = sidebarGroups(listed, filter)

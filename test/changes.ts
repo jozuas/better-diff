@@ -1,7 +1,7 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 import * as fc from "fast-check";
 
-import type { GroupName, Hidden } from "../client/groups";
+import type { Hidden, WorktreeGroup } from "../client/groups";
 import type { changesRpc } from "../shared/changes";
 import { filePath } from "./file-names";
 
@@ -12,7 +12,8 @@ export const changes = fc.record({
   staged: fc.uniqueArray(filePath),
 });
 
-export const groupName = fc.constantFrom<GroupName>("modified", "untracked", "staged");
+// One of the worktree's groups.
+export const groupName = fc.constantFrom<WorktreeGroup>("modified", "untracked", "staged");
 
 // What a sidebar hides that has nothing in its filter and no group collapsed: nothing.
 export const nothingHidden: Hidden = { filter: "", collapsed: [] };
@@ -28,7 +29,7 @@ const typed = fc.oneof(
 // collapsed.
 export const hidden: fc.Arbitrary<Hidden> = fc.record({
   filter: typed,
-  collapsed: fc.subarray<GroupName>(["modified", "untracked", "staged"]),
+  collapsed: fc.subarray<WorktreeGroup>(["modified", "untracked", "staged"]),
 });
 
 // The changes of only modified files, at the paths.

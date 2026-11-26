@@ -1,100 +1,36 @@
-import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
-import { useRpc } from "@getpaseo/plugin/client";
-import { keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { UseQueryOptions } from "@tanstack/react-query";
+import type { PluginTheme } from "@getpaseo/plugin";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { memo, useCallback, useContext, useEffect, useMemo } from "react";
+import { memo, useContext, useEffect, useMemo } from "react";
 import { StyleSheet, Text } from "react-native";
 
-import { diffRpc, groupRpc } from "../shared/diff";
 import type { Controls } from "./actions";
-import type { Where } from "./apply";
+import { CommitBar } from "./commit-bar";
+import { commitAbove, committedView, fileViewKey } from "./committed-files";
+import type { Committed } from "./committed-files";
+import type { SelectedCommit } from "./comparison";
+import { DiffQueries } from "./diff-queries";
+import type { DiffQueriesOf } from "./diff-queries";
 import type { Layout } from "./diff-style";
 import { FileDiff } from "./file-diff";
 import { FontSizesContext } from "./fonts";
 import { GroupDiff } from "./group-diff";
-import { groups } from "./groups";
-import type { GroupName, Open, OpenFile } from "./groups";
+import type { Open, OpenFile } from "./groups";
+import { viewOf } from "./views";
+import type { View } from "./views";
 
-type Diff = RpcOutput<typeof diffRpc>;
-
-type GroupRead = RpcOutput<typeof groupRpc>;
-
-// The queries of a file's diff, as opened from its group, collapsed or not, with every line of the
-// file or only what its hunks take, and of the diffs of all of a group's files or of those of them
-// at the paths, with whitespace changes hidden or not. What one read last stays shown while it
-// reads another, as once whitespace changes are hidden or shown, but for every line of the file,
-// which shows the hunks of the diff it was read with: only the hunks show until it's read.
-function useDiffQueries({ directory, hideWhitespace }: Where) {
-  const readDiff = useRpc(diffRpc);
-  const readGroup = useRpc(groupRpc);
-
-  return useMemo(
-    () => ({
-      groupQuery: (group: GroupName, paths?: readonly string[]) =>
-        queryOptions({
-          queryKey: [directory, "group", group, hideWhitespace, ...(paths ?? [])],
-          queryFn: async () => {
-            const read = await readGroup({ directory, group, paths, hideWhitespace });
-
-            return read;
-          },
-          placeholderData: keepPreviousData,
-        }),
-      query: (file: OpenFile, expand: boolean, entire = false) =>
-        queryOptions({
-          queryKey: [
-            directory,
-            "diff",
-            groups[file.group].side,
-            file.path,
-            expand,
-            entire,
-            hideWhitespace,
-          ],
-          queryFn: async () => {
-            const read = await readDiff({
-              directory,
-              path: file.path,
-              side: groups[file.group].side,
-              expand,
-              entire,
-              hideWhitespace,
-            });
-
-            return read;
-          },
-          placeholderData: (previous) => (entire ? undefined : previous),
-        }),
-    }),
-    [directory, hideWhitespace, readDiff, readGroup],
-  );
-}
-
-interface ShownDiffProps {
-  open: Open;
+// What every view of what's open is shown with.
+interface Shown {
   layout: Layout;
-  // The query of a file's diff, collapsed or not, and with every line of the file or not.
-  fileQuery: (
-    file: OpenFile,
-    expand: boolean,
-    entire?: boolean,
-  ) => UseQueryOptions<Diff, Error, Diff, (string | boolean)[]>;
-  // The query of the diffs of all of a group's files, or of those of them at the paths.
-  groupQuery: (
-    group: GroupName,
-    paths?: readonly string[],
-  ) => UseQueryOptions<GroupRead, Error, GroupRead, (string | boolean)[]>;
-  // The file that opens once the open file leaves its group, if any.
-  next: OpenFile | undefined;
-  // What the sidebar's files are filtered by.
-  filter: string;
+  queries: DiffQueriesOf;
+  // The committed files, as the comparison has them, if it has any.
+  committed: Committed | undefined;
   controls: Controls;
   theme: PluginTheme;
 }
 
 interface ReadAheadProps {
-  query: ShownDiffProps["fileQuery"];
+  query: DiffQueriesOf["fileQuery"];
   open: OpenFile;
   next: OpenFile | undefined;
 }
@@ -119,74 +55,160 @@ function ReadAhead({ query, open, next }: ReadAheadProps): null {
   return null;
 }
 
-function ShownDiff({
-  open,
-  fileQuery,
-  groupQuery,
+interface HintProps {
+  text: string;
+  theme: PluginTheme;
+}
+
+// What shows in place of a diff.
+function Hint({ text, theme }: HintProps): ReactElement {
+  const fonts = useContext(FontSizesContext);
+
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        hint: { padding: 16, fontSize: fonts.text, color: theme.colors.foregroundMuted },
+      }),
+    [theme, fonts],
+  );
+
+  return <Text style={styles.hint}>{text}</Text>;
+}
+
+interface CommitAboveProps {
+  commit: SelectedCommit | undefined;
+  theme: PluginTheme;
+}
+
+// The bar of the commit selected, if one is, above its files' diffs.
+function CommitAbove({ commit, theme }: CommitAboveProps): ReactElement | null {
+  return commit === undefined ? null : <CommitBar commit={commit} theme={theme} />;
+}
+
+interface OpenFileDiffProps extends Shown {
+  file: OpenFile;
+  // The file that opens once the open file leaves its group, if any.
+  next: OpenFile | undefined;
+}
+
+// The open file's diff, the same while it stays open, so neither its diff nor its hunks' bars are
+// rendered again with each of the panel's renders, under the bar of the commit selected, for a
+// committed file, if one is.
+function OpenFileDiff({
+  file,
   next,
-  filter,
+  queries,
+  committed,
   layout,
   controls,
   theme,
-}: ShownDiffProps): ReactElement {
-  const { group } = open;
-
-  const expanded = useCallback(
-    (file: OpenFile, entire?: boolean) => fileQuery(file, true, entire),
-    [fileQuery],
-  );
-
-  if ("paths" in open) {
-    // All of them, whatever the filter, as the open file shows.
-    return (
-      <GroupDiff
-        key={`${group}:${JSON.stringify(open.paths)}`}
-        query={groupQuery(group, open.paths)}
-        expanded={expanded}
-        group={group}
-        open={open}
-        filter=""
-        layout={layout}
-        controls={controls}
-        theme={theme}
-      />
-    );
-  }
-
-  if (open.path === undefined) {
-    return (
-      <GroupDiff
-        key={group}
-        query={groupQuery(group)}
-        expanded={expanded}
-        group={group}
-        open={open}
-        filter={filter}
-        layout={layout}
-        controls={controls}
-        theme={theme}
-      />
-    );
-  }
-
-  // The open file itself, the same while it stays open, so neither its diff nor its hunks' bars are
-  // rendered again with each of the panel's renders.
+}: OpenFileDiffProps): ReactElement {
   return (
     <>
       <FileDiff
-        key={`${group}:${open.path}`}
-        query={fileQuery}
-        file={open}
+        key={fileViewKey(file, committed)}
+        query={queries.fileQuery}
+        file={file}
+        above={<CommitAbove commit={commitAbove(file.group, committed)} theme={theme} />}
         layout={layout}
         controls={controls}
         theme={theme}
       />
-      <ReadAhead query={fileQuery} open={open} next={next} />
+      <ReadAhead query={queries.fileQuery} open={file} next={next} />
     </>
   );
 }
 
-interface DiffViewProps extends Omit<ShownDiffProps, "open" | "fileQuery" | "groupQuery"> {
+interface CommittedDiffProps extends Shown {
+  open: Open;
+  // The files selected, if files are.
+  selected: readonly string[] | undefined;
+  // What the sidebar's files are filtered by.
+  filter: string;
+}
+
+// The diffs of the committed files, of those selected or of those the sidebar lists under the
+// filter, as many as one view reads, under the bar of the commit selected, if one is. That there
+// are no changes, where the comparison can't be read.
+function CommittedDiff({
+  open,
+  selected,
+  filter,
+  queries,
+  committed,
+  layout,
+  controls,
+  theme,
+}: CommittedDiffProps): ReactElement {
+  const { shown, left } = useMemo(
+    () => committedView(committed, selected, filter),
+    [committed, selected, filter],
+  );
+
+  return committed === undefined ? (
+    <Hint text="No changes" theme={theme} />
+  ) : (
+    <GroupDiff
+      key={`committed:${JSON.stringify([committed.between, selected])}`}
+      query={queries.committedGroupQuery(shown)}
+      expanded={queries.expandedQuery}
+      group="committed"
+      open={open}
+      filter=""
+      empty={committed.empty}
+      left={left}
+      above={<CommitAbove commit={committed.commit} theme={theme} />}
+      layout={layout}
+      controls={controls}
+      theme={theme}
+    />
+  );
+}
+
+interface ShownDiffProps extends Shown {
+  open: Open;
+  // The file that opens once the open file leaves its group, if any.
+  next: OpenFile | undefined;
+  // What the sidebar's files are filtered by.
+  filter: string;
+}
+
+interface OtherViewProps extends Omit<ShownDiffProps, "next"> {
+  view: Exclude<View, { kind: "file" }>;
+}
+
+// The diffs of the files a group lists, or of the files selected in it, in one view.
+function OtherView({ view, open, filter, ...shown }: OtherViewProps): ReactElement {
+  const { queries, layout, controls, theme } = shown;
+
+  return view.kind === "committed" ? (
+    <CommittedDiff open={open} selected={view.selected} filter={filter} {...shown} />
+  ) : (
+    <GroupDiff
+      key={view.key}
+      query={queries.groupQuery(view.group, view.paths)}
+      expanded={queries.expandedQuery}
+      group={view.group}
+      open={open}
+      filter={view.filter}
+      layout={layout}
+      controls={controls}
+      theme={theme}
+    />
+  );
+}
+
+function ShownDiff({ open, next, filter, ...shown }: ShownDiffProps): ReactElement {
+  const view = viewOf(open, filter);
+
+  return view.kind === "file" ? (
+    <OpenFileDiff file={view.file} next={next} {...shown} />
+  ) : (
+    <OtherView view={view} open={open} filter={filter} {...shown} />
+  );
+}
+
+interface DiffViewProps extends Omit<ShownDiffProps, "open" | "queries"> {
   // The worktree's.
   directory: string;
   open: Open | undefined;
@@ -205,22 +227,13 @@ function ViewOfDiff({
   hideWhitespace,
   ...shown
 }: DiffViewProps): ReactElement {
-  const fonts = useContext(FontSizesContext);
-  const diffs = useDiffQueries({ directory, hideWhitespace });
-
-  const styles = useMemo(
-    () =>
-      StyleSheet.create({
-        hint: { padding: 16, fontSize: fonts.text, color: shown.theme.colors.foregroundMuted },
-      }),
-    [shown.theme, fonts],
+  return open === undefined ? (
+    <Hint text={placeholder} theme={shown.theme} />
+  ) : (
+    <DiffQueries directory={directory} hideWhitespace={hideWhitespace} committed={shown.committed}>
+      {(queries) => <ShownDiff open={open} queries={queries} {...shown} />}
+    </DiffQueries>
   );
-
-  if (open === undefined) {
-    return <Text style={styles.hint}>{placeholder}</Text>;
-  }
-
-  return <ShownDiff open={open} fileQuery={diffs.query} groupQuery={diffs.groupQuery} {...shown} />;
 }
 
 // Rendered again only once what it's rendered with changes, and not each time the panel is, as for

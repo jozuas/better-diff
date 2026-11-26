@@ -98,19 +98,23 @@ test("each line's matches are where the text is in it, and only the current matc
   );
 });
 
-test("closed, the find bar finds nothing and counts no collapsed files, and opened, finds what's typed from the top of the view", () => {
+test("closed, the find bar finds nothing and counts no collapsed files, nor files left out, and opened, finds what's typed from the top of the view", () => {
   fc.assert(
     fc.property(shownFiles, storeText, (files, text) => {
       const { find, revealed, add } = testView();
 
-      for (const file of [...files, { index: files.length, sections: [], collapsed: true }]) {
+      for (const file of [
+        ...files,
+        { index: files.length, sections: [], collapsed: true },
+        { index: files.length + 1, sections: [], left: 7 },
+      ]) {
         add(file);
       }
 
       find.search(text);
 
       const places = placesIn(files, text);
-      const closed = { open: false, text, count: 0, current: undefined, collapsed: 0 };
+      const closed = { open: false, text, count: 0, current: undefined, collapsed: 0, left: 0 };
       const nothing = sectionsIn(files).map(() => new Map());
 
       function found() {
@@ -122,7 +126,7 @@ test("closed, the find bar finds nothing and counts no collapsed files, and open
       find.open();
 
       expect([find.state(), revealed]).toMatchObject([
-        { open: true, count: places.length, current: firstOf(places), collapsed: 1 },
+        { open: true, count: places.length, current: firstOf(places), collapsed: 1, left: 7 },
         lineAt(places, firstOf(places)),
       ]);
 

@@ -58,9 +58,16 @@ function acting(
     );
 }
 
-// The keys that work anywhere in the panel.
+// The keys that work anywhere in the panel: those that filter and find, and then those that pick
+// what's compared.
 function anywhere(mac: boolean): Hint[] {
-  return [...keyed("panel", ["filter"], "Filter", mac), ...keyed("panel", ["find"], "Find", mac)];
+  return [
+    ...keyed("panel", ["filter"], "Filter", mac),
+    ...keyed("panel", ["find"], "Find", mac),
+    ...keyed("panel", ["base"], "Base", mac),
+    ...keyed("panel", ["head"], "Head", mac),
+    ...keyed("panel", ["swap"], "Swap", mac),
+  ];
 }
 
 // What a file's bar's keys act on: its actions, once its diff is read, and whether it's collapsed.
@@ -113,6 +120,21 @@ export const hintsIn = {
       : keyed("heading", ["expand"], "Expand", mac)),
     ...keyed("heading", ["down", "up"], "Move", mac),
     ...keyed("heading", ["groupDown", "groupUp"], "Group", mac),
+    ...anywhere(mac),
+  ],
+  // A commit's row.
+  commit: (mac: boolean): Hint[] => [
+    ...keyed("commit", ["down", "up"], "Move", mac),
+    ...keyed("commit", ["into"], "Diff", mac),
+    ...keyed("commit", ["none"], "All commits", mac),
+    ...keyed("commit", ["groupDown", "groupUp"], "Group", mac),
+    ...anywhere(mac),
+  ],
+  // The row that lists more of a group's commits.
+  moreCommits: (mac: boolean): Hint[] => [
+    { keys: chordText({ key: "Enter" }, mac), does: "Show more" },
+    ...keyed("commit", ["down", "up"], "Move", mac),
+    ...keyed("commit", ["groupDown", "groupUp"], "Group", mac),
     ...anywhere(mac),
   ],
   // The filter, empty or not.

@@ -23,7 +23,7 @@ export type RepositoryKind = (typeof repositoryKinds)[number];
 
 // Whether to hide changes only to whitespace, as `git diff --ignore-all-space` hides them: a line
 // whose only change is to whitespace is unchanged, as the new version has it.
-const hideWhitespace = z.boolean().optional();
+export const hideWhitespace = z.boolean().optional();
 
 const lineKind = z.enum(["context", "removed", "added"]);
 
@@ -40,7 +40,7 @@ const review = z.object({
   ),
 });
 
-const diff = z.object({
+export const diff = z.object({
   // Changes whenever the diff does, so an action can tell the diff it was chosen from is out of
   // date, and with whitespace changes hidden or shown, which shows other lines.
   version: z.string(),

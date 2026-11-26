@@ -63,6 +63,8 @@ interface FileDiffProps {
     entire?: boolean,
   ) => UseQueryOptions<Diff, Error, Diff, (string | boolean)[]>;
   file: OpenFile;
+  // What shows above the file's bar, as the bar of the commit the file is of.
+  above?: ReactElement | undefined;
   layout: Layout;
   controls: Controls;
   theme: PluginTheme;
@@ -74,7 +76,7 @@ interface FileDiffProps {
 // start, and focus moves on to it if it was in the hunk's bar. Keys move focus past its first bar or
 // its last to the file the sidebar lists before it or after it, and a press of the pointer on a
 // hunk's lines to the hunk's bar.
-function DiffOfFile({ query, file, layout, controls, theme }: FileDiffProps): ReactElement {
+function DiffOfFile({ query, file, above, layout, controls, theme }: FileDiffProps): ReactElement {
   const view = useId();
   const pressed = useId();
   const [expand, setExpand] = useState(false);
@@ -95,6 +97,7 @@ function DiffOfFile({ query, file, layout, controls, theme }: FileDiffProps): Re
 
   return (
     <View nativeID={pressed} style={styles.file}>
+      {above}
       <FileBar
         file={file}
         index={0}

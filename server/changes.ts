@@ -1,6 +1,6 @@
 import { copyFile, lstat, mkdtemp, rm, stat, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
 import type { RpcInput, RpcOutput, SubscriptionEvent, SubscriptionInput } from "@getpaseo/plugin";
 import type { PluginSubscriptionContext } from "@getpaseo/plugin/server";
@@ -8,8 +8,10 @@ import type { PluginSubscriptionContext } from "@getpaseo/plugin/server";
 import { changesRpc } from "../shared/changes";
 import type { versionRpc, watchRpc } from "../shared/changes";
 import type { RepositoryKind } from "../shared/diff";
+import { comparedSources } from "./comparison";
 import { git } from "./git";
 import { groupsOf, repositoriesOf } from "./grouping";
+import { gitPathOf } from "./repository";
 import { subscribe } from "./subscribers";
 import { versionOf } from "./version";
 import { watchRepository } from "./watch";
@@ -97,14 +99,6 @@ export function* entriesOf(fields: ArrayIterator<string>): Generator<Entry> {
 // one answer, in the order they asked.
 const indexes = new Map<string, Promise<string>>();
 
-async function askIndexOf(directory: string): Promise<string> {
-  // git prints the path, and then the `--` that ends the options.
-  const output = await git(directory, "rev-parse", ["--git-path", "index"]);
-  const printed = output.toString();
-
-  return resolve(directory, printed.slice(0, printed.indexOf("\n")));
-}
-
 // Forgets the directory's index where git couldn't name it, so that git is asked again.
 async function forgetFailed(directory: string, index: Promise<string>): Promise<void> {
   try {
@@ -115,7 +109,7 @@ async function forgetFailed(directory: string, index: Promise<string>): Promise<
 }
 
 export async function indexOf(directory: string): Promise<string> {
-  const index = indexes.get(directory) ?? askIndexOf(directory);
+  const index = indexes.get(directory) ?? gitPathOf(directory, "index");
 
   indexes.set(directory, index);
   await forgetFailed(directory, index);
@@ -200,10 +194,15 @@ interface Status {
 }
 
 async function statusOf(directory: string, index?: string, signal?: AbortSignal): Promise<Status> {
-  const status = await git(directory, "status", ["--porcelain=v2", "--untracked-files=all"], [], {
-    index,
-    signal,
-  });
+  // With the branch checked out and the commit HEAD is at, which the version changes with, and
+  // without how far the branch is from its upstream, which takes git long to count.
+  const status = await git(
+    directory,
+    "status",
+    ["--porcelain=v2", "--untracked-files=all", "--branch", "--no-ahead-behind"],
+    [],
+    { index, signal },
+  );
 
   const output = status.toString();
 
@@ -336,11 +335,15 @@ export async function readStatus(directory: string): Promise<Entry[]> {
 }
 
 // Changes whenever the files listed, or their diffs, could have: with what git status says, or the
-// content of a file it lists. Not with the config, such as diff.algorithm.
+// content of a file it lists. Not with the config, such as diff.algorithm. And whenever the commits
+// compared could have: with the commit HEAD is at, which git status says, or a branch's.
 async function versionFrom(directory: string, status: Status): Promise<string> {
-  const sources = await sourcesOf(directory, status, () => true);
+  const [sources, compared] = await Promise.all([
+    sourcesOf(directory, status, () => true),
+    comparedSources(directory),
+  ]);
 
-  return versionOf(sources);
+  return versionOf(JSON.stringify([sources, compared]));
 }
 
 // The version now. git status stops once the signal says to.

@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { changes, groupName } from "../test/changes";
 import { sidebarOf } from "../test/sidebar-keys";
 import type { StopCommand } from "../test/sidebar-keys";
-import { selectedBy, sidebarGroups } from "./groups";
+import { selectedBy, sidebarGroups, worktreeGroups } from "./groups";
 import type { Open } from "./groups";
 import type { CommandIn } from "./keymap";
 import { filterKey, headingKey, listed, rowKey, settledStop } from "./sidebar-keys";
@@ -74,7 +74,9 @@ test("with Alt, ↓ and ↑ move focus from heading to heading, opening nothing"
 });
 
 test("↓ on the last stop moves focus nowhere, and not to the filter", () => {
-  const { done, key } = sidebarOf(sidebarGroups({ modified: ["a"], untracked: [], staged: [] }));
+  const { done, key } = sidebarOf(
+    sidebarGroups({ modified: ["a"], untracked: [], staged: [] }, "", worktreeGroups),
+  );
 
   expect(key({ group: "staged" }, "down")).toBe(true);
   expect(done).toStrictEqual([{ stop: undefined }]);
@@ -181,7 +183,12 @@ test("in the filter, Escape clears it, or once it's empty moves focus to what's 
 });
 
 // MODIFIED's heading, a's and b's rows, and the other groups' headings.
-const twoFiles = sidebarGroups({ modified: ["a", "b"], untracked: [], staged: [] });
+const twoFiles = sidebarGroups(
+  { modified: ["a", "b"], untracked: [], staged: [] },
+  "",
+  worktreeGroups,
+);
+
 const rowA = { group: "modified", path: "a" } as const;
 const rowB = { group: "modified", path: "b" } as const;
 

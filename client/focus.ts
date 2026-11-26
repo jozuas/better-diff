@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-import type { GroupName, Open, OpenFile } from "./groups";
+import type { GroupName, Open, OpenFile, SectionName } from "./groups";
 import { shownFileKey } from "./shown-diffs";
 import type { SidebarStop } from "./sidebar-stops";
 
@@ -33,6 +33,13 @@ interface Stop extends Focusable {
   bare?: boolean;
 }
 
+// A row of the sidebar: a file's, in its group, or in a group of commits, a commit's, by its hash,
+// or the one that lists more.
+interface Row {
+  group: SectionName;
+  path: string;
+}
+
 // The files the sidebar lists, in which keys open the next file from a view of one.
 interface ListedFiles {
   // The file listed after the file, 1, or before it, -1, if any.
@@ -43,8 +50,8 @@ interface ListedFiles {
 // Where keys move focus to in a panel: the sidebar's filter, headings and rows, and the bars of the
 // diffs it shows, as they're added until the functions adding them return are called.
 export interface KeyboardFocus {
-  addRow: (file: OpenFile, row: Focusable) => () => void;
-  addHeading: (group: GroupName, heading: Focusable) => () => void;
+  addRow: (file: Row, row: Focusable) => () => void;
+  addHeading: (group: SectionName, heading: Focusable) => () => void;
   addFilter: (filter: Focusable) => () => void;
   addListed: (listed: ListedFiles) => () => void;
   addStop: (stop: Stop) => () => void;
@@ -52,8 +59,8 @@ export interface KeyboardFocus {
   // one file.
   addCrossing: () => () => void;
   // Moves focus to the file's row, or while the sidebar doesn't list it, to its group's heading.
-  toRow: (file: OpenFile) => void;
-  toHeading: (group: GroupName) => void;
+  toRow: (file: Row) => void;
+  toHeading: (group: SectionName) => void;
   // Moves focus to the heading, or the row, if there's one.
   toStop: (stop: SidebarStop | undefined) => void;
   toFilter: () => void;
@@ -169,7 +176,7 @@ function ofGroup(view: Open, group: GroupName): boolean {
 
 export function keyboardFocus(): KeyboardFocus {
   const rows = new Map<string, Focusable>();
-  const headings = new Map<GroupName, Focusable>();
+  const headings = new Map<SectionName, Focusable>();
   const filters = new Set<Focusable>();
   const listings = new Set<ListedFiles>();
   const stops = new Set<Stop>();
@@ -226,14 +233,14 @@ export function keyboardFocus(): KeyboardFocus {
     }
   }
 
-  function toHeading(group: GroupName): void {
+  function toHeading(group: SectionName): void {
     pending = undefined;
     headings.get(group)?.focus();
   }
 
   // To the file's row, or while the sidebar doesn't list it, as while its group is collapsed or the
   // filter hides it, to its group's heading.
-  function toRow(file: OpenFile): void {
+  function toRow(file: Row): void {
     const row = rows.get(shownFileKey(file));
 
     pending = undefined;

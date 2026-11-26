@@ -14,6 +14,7 @@ import { IconButton } from "./icon-button";
 import { useKeptSelection } from "./keyboard";
 import { barPosition } from "./menu";
 import type { LetGo, Size } from "./menu";
+import { withActions } from "./menu-items";
 import { NameTip } from "./shortcut-tip";
 import { buttonShortcut, nameTip } from "./shortcuts";
 import type { Bar } from "./shortcuts";
@@ -133,8 +134,10 @@ interface LineActionsProps {
   theme: PluginTheme;
 }
 
-// The selected lines' actions, and a line after them, while lines are selected.
-function LineActions({ lines, ...shown }: LineActionsProps): ReactElement | null {
+// The selected lines' actions, and a line after them, while lines are selected and they have any.
+function LineActions({ lines: selected, ...shown }: LineActionsProps): ReactElement | null {
+  const lines = withActions(selected);
+
   return lines === undefined ? null : (
     <>
       {lines.actions.map((action) => (

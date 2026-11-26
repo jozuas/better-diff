@@ -3,10 +3,11 @@ import { expect, test } from "vitest";
 import type { Open } from "./groups";
 import { openCommand, panelCommand } from "./panel-keys";
 import type { FindTargets } from "./panel-keys";
+import type { Picking } from "./picker";
 
-// What a command anywhere in the panel did, with the find bar open or closed: each thing it asked
-// for, in order.
-function targets(open: boolean) {
+// What a command anywhere in the panel did, with the find bar open or closed, and something to
+// compare or nothing: each thing it asked for, in order.
+function targets(open: boolean, comparable = true) {
   const done: string[] = [];
 
   const find: FindTargets = {
@@ -28,6 +29,18 @@ function targets(open: boolean) {
         },
       },
       find,
+      compare: {
+        pick: (picking: Picking) => {
+          done.push(`pick ${picking}`);
+
+          return comparable;
+        },
+        swap: () => {
+          done.push("swap");
+
+          return comparable;
+        },
+      },
     },
   };
 }
@@ -93,4 +106,25 @@ test.each<[string, Open | undefined, unknown[]]>([
     }),
   ).toBe(true);
   expect(done).toStrictEqual(moved);
+});
+
+test("the keys B and H anywhere in the panel open the base's picker and the head's, and R swaps the two", () => {
+  const { done, targets: panel } = targets(false);
+
+  expect([
+    panelCommand("base", panel),
+    panelCommand("head", panel),
+    panelCommand("swap", panel),
+  ]).toStrictEqual([true, true, true]);
+  expect(done).toStrictEqual(["pick base", "pick head", "swap"]);
+});
+
+test("the keys B, H and R do nothing while there's nothing to compare, and the page hears them", () => {
+  const { targets: panel } = targets(false, false);
+
+  expect([
+    panelCommand("base", panel),
+    panelCommand("head", panel),
+    panelCommand("swap", panel),
+  ]).toStrictEqual([false, false, false]);
 });

@@ -1,0 +1,79 @@
+import { expect, test } from "vitest";
+
+import { hintsIn } from "./key-hints";
+import type { Hint } from "./key-hints";
+
+// Each hint as the strip shows it: its keys, and what they do.
+function said(hints: readonly Hint[]): string[] {
+  return hints.map(({ keys, does }) => `${keys}: ${does}`);
+}
+
+test.each<[boolean, string[]]>([
+  [
+    false,
+    [
+      "↓ ↑: Move",
+      "→: Diff",
+      "Esc: All commits",
+      "Alt+↓ Alt+↑: Group",
+      "/: Filter",
+      "Ctrl+F: Find",
+      "B: Base",
+      "H: Head",
+      "R: Swap",
+    ],
+  ],
+  [
+    true,
+    [
+      "↓ ↑: Move",
+      "→: Diff",
+      "Esc: All commits",
+      "⌥↓ ⌥↑: Group",
+      "/: Filter",
+      "⌘F: Find",
+      "B: Base",
+      "H: Head",
+      "R: Swap",
+    ],
+  ],
+])(
+  "a commit's row, on a Mac: %s, has the keys that move focus, select none and pick what's compared, and none that act",
+  (mac, hints) => {
+    expect(said(hintsIn.commit(mac))).toStrictEqual(hints);
+  },
+);
+
+test.each<[boolean, string[]]>([
+  [
+    false,
+    [
+      "Enter: Show more",
+      "↓ ↑: Move",
+      "Alt+↓ Alt+↑: Group",
+      "/: Filter",
+      "Ctrl+F: Find",
+      "B: Base",
+      "H: Head",
+      "R: Swap",
+    ],
+  ],
+  [
+    true,
+    [
+      "↩: Show more",
+      "↓ ↑: Move",
+      "⌥↓ ⌥↑: Group",
+      "/: Filter",
+      "⌘F: Find",
+      "B: Base",
+      "H: Head",
+      "R: Swap",
+    ],
+  ],
+])(
+  "the row that lists more commits, on a Mac: %s, has Enter, which presses it, and the keys that move focus",
+  (mac, hints) => {
+    expect(said(hintsIn.moreCommits(mac))).toStrictEqual(hints);
+  },
+);

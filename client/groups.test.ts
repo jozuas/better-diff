@@ -20,23 +20,52 @@ import {
   sidebarGroups,
   toggled,
 } from "./groups";
-import type { GroupName, Open, OpenFile } from "./groups";
+import type { GroupName, Open, OpenFile, SectionName } from "./groups";
 
-test("heads each group with its title and number of files: modified, then untracked, then staged, and acts on all the files of each that has some", () => {
+test("heads each group with its title and number of files: modified, then untracked, then staged, then committed, and acts on all the files of each that has some", () => {
   expect(sidebarGroups({ modified: ["a", "b/c"], untracked: ["d"], staged: [] })).toStrictEqual([
-    { name: "modified", heading: "MODIFIED FILES (2)", paths: ["a", "b/c"], files: ["a", "b/c"] },
-    { name: "untracked", heading: "UNTRACKED FILES (1)", paths: ["d"], files: ["d"] },
-    { name: "staged", heading: "STAGED FILES (0)", paths: [], files: undefined },
+    {
+      name: "modified",
+      title: "MODIFIED FILES",
+      heading: "MODIFIED FILES (2)",
+      paths: ["a", "b/c"],
+      files: ["a", "b/c"],
+    },
+    {
+      name: "untracked",
+      title: "UNTRACKED FILES",
+      heading: "UNTRACKED FILES (1)",
+      paths: ["d"],
+      files: ["d"],
+    },
+    {
+      name: "staged",
+      title: "STAGED FILES",
+      heading: "STAGED FILES (0)",
+      paths: [],
+      files: undefined,
+    },
+    {
+      name: "committed",
+      title: "COMMITTED FILES",
+      heading: "COMMITTED FILES (0)",
+      paths: [],
+      files: undefined,
+    },
   ]);
 });
 
 test("lists only the files that match the filter, and heads a group that lists fewer with how many of its files it lists, and no action on all its files", () => {
   expect(
-    sidebarGroups({ modified: ["src/a", "docs/b"], untracked: ["SRC/c"], staged: ["d"] }, "src"),
+    sidebarGroups(
+      { modified: ["src/a", "docs/b"], untracked: ["SRC/c"], staged: ["d"], committed: ["src/e"] },
+      "src",
+    ).map(({ name, heading, paths, files }) => ({ name, heading, paths, files })),
   ).toStrictEqual([
     { name: "modified", heading: "MODIFIED FILES (1 of 2)", paths: ["src/a"], files: undefined },
     { name: "untracked", heading: "UNTRACKED FILES (1)", paths: ["SRC/c"], files: ["SRC/c"] },
     { name: "staged", heading: "STAGED FILES (0 of 1)", paths: [], files: undefined },
+    { name: "committed", heading: "COMMITTED FILES (1)", paths: ["src/e"], files: ["src/e"] },
   ]);
 });
 
@@ -81,16 +110,20 @@ test("hides a file when filtered by something with a character its path hasn't",
   );
 });
 
-test("opens a file from modified or untracked files on its unstaged diff, and from staged files on its staged one", () => {
+test("opens a file from modified or untracked files on its unstaged diff, from staged files on its staged one, and from committed files on its committed one", () => {
   expect(groups).toStrictEqual({
     modified: { title: "MODIFIED FILES", status: "MODIFIED", side: "unstaged" },
     untracked: { title: "UNTRACKED FILES", status: "UNTRACKED", side: "unstaged" },
     staged: { title: "STAGED FILES", status: "STAGED", side: "staged" },
+    committed: { title: "COMMITTED FILES", status: "COMMITTED", side: "committed" },
   });
 });
 
-test('says "No changes" in place of a diff once no group lists a file', () => {
+test('says "No changes" in place of a diff once no group lists a file, uncommitted or committed', () => {
   expect(placeholder({ modified: [], untracked: [], staged: [] })).toBe("No changes");
+  expect(placeholder({ modified: [], untracked: [], staged: [], committed: [] })).toBe(
+    "No changes",
+  );
 });
 
 test.each(["modified", "untracked", "staged"] as const)(
@@ -297,7 +330,7 @@ test("a group's read has the diff of a file it could read, and none of one it co
 test("collapses each group whose triangle is pressed an odd number of times, and expands the others", () => {
   fc.assert(
     fc.property(fc.array(groupName), (presses) => {
-      let collapsed: GroupName[] = [];
+      let collapsed: SectionName[] = [];
 
       for (const press of presses) {
         collapsed = toggled(collapsed, press);

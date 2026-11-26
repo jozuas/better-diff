@@ -1,27 +1,35 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { useMutation } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useId, useState } from "react";
 import { View } from "react-native";
 
 import type { changesRpc } from "../shared/changes";
+import { commitsRpc } from "../shared/comparison";
 import { contentsRpc } from "../shared/contents";
 import { excludesFileRpc, ignoreRpc, patternsRpc } from "../shared/ignore";
 import type { Controls } from "./actions";
+import { limited, listedSection, moreListed, noCommits } from "./commit-lists";
+import type { CommitSection, ListedSection } from "./commit-lists";
+import { barShown, groupsOf, sectionsOf } from "./compared-model";
+import type { Compared } from "./compared-model";
+import type { Comparison, Picked } from "./comparison";
+import { SidebarBar } from "./comparison-bar";
 import { copy } from "./copy";
 import type { CopyItem } from "./copy";
 import { FileList } from "./file-list";
-import { sidebarGroups } from "./groups";
-import type { GroupName, Open } from "./groups";
+import type { Open, SectionName } from "./groups";
 import { linkedMessage } from "./ignore";
 import type { Place } from "./ignore";
 import type { Ignoring } from "./ignore-prompt";
+import type { Picking } from "./picker";
 import { Queried } from "./queried";
 import { fileListWidth } from "./resize";
 import { Separator } from "./separator";
+import type { Narrowed } from "./tab-state";
 import { fittingWidth } from "./web";
 
 type Listed = RpcOutput<typeof changesRpc>;
@@ -34,11 +42,20 @@ export interface SidebarState {
   filter: string;
   onFilter: (filter: string) => void;
   // The groups whose files are hidden, and what collapses a group, or expands it if it's collapsed.
-  collapsed: readonly GroupName[];
-  onToggle: (group: GroupName) => void;
+  collapsed: readonly SectionName[];
+  onToggle: (group: SectionName) => void;
   // The file list's width as it was last let go of, and what hears it each time it's let go.
   width: number;
   onWidth: (width: number) => void;
+  // What narrows the committed files, if anything, and what narrows them, and opens them.
+  narrowed: Narrowed | undefined;
+  onNarrow: (narrowed?: Narrowed) => void;
+  // What the tab picked of the base and the head, and what hears it pick another.
+  picked: Picked;
+  onPick: (picked: Picked) => void;
+  // Which of the two is being picked, if either is, and what hears a picker open or close.
+  picking: Picking | undefined;
+  onPicking: (picking?: Picking) => void;
 }
 
 // Copies what a file's menu item names of the file at the path, and says why where it copies
@@ -142,9 +159,45 @@ function useFileListWidth(
   };
 }
 
+// Each of the groups of commits with the commits it lists, the newest first, read while it's
+// expanded: as many as it lists at first, and a hundred more each time it's asked for more, until
+// it lists other commits, as of another base.
+function useListedSections(
+  directory: string,
+  sections: readonly CommitSection[],
+  collapsed: readonly SectionName[],
+): ListedSection[] {
+  const listCommits = useRpc(commitsRpc);
+  const [limits, setLimits] = useState<ReadonlyMap<string, number>>(new Map());
+  const keyed = sections.map((section) => limited(section, limits));
+
+  const lists = useQueries({
+    queries: keyed.map(({ section: { group, range }, limit }) => ({
+      queryKey: [directory, "commits", group, JSON.stringify(range), limit],
+      queryFn: async () => {
+        const listed =
+          range === undefined ? noCommits : await listCommits({ directory, ...range, limit });
+
+        return { commits: listed.commits, more: listed.more, readAt: Date.now() };
+      },
+      enabled: !collapsed.includes(group),
+      placeholderData: keepPreviousData,
+    })),
+  });
+
+  return keyed.map((entry, index) =>
+    listedSection(entry, lists[index]?.data, collapsed, () => {
+      setLimits((current) => moreListed(current, entry));
+    }),
+  );
+}
+
 interface SidebarProps extends SidebarState {
   directory: string;
   changes: UseQueryResult<Listed>;
+  // What the tab compares, as read, once it is, and the read of the comparison itself.
+  compared: Compared | undefined;
+  comparison: UseQueryResult<Comparison>;
   // How many review comments are pending on each file's diff, by its key.
   pending: ReadonlyMap<string, number>;
   controls: Controls;
@@ -159,6 +212,14 @@ interface SidebarProps extends SidebarState {
 export function Sidebar({
   directory,
   changes,
+  compared,
+  comparison,
+  narrowed,
+  onNarrow,
+  picked,
+  onPick,
+  picking,
+  onPicking,
   open,
   onOpen,
   filter,
@@ -184,13 +245,30 @@ export function Sidebar({
     panelWidth,
   );
 
+  const sections = useListedSections(directory, sectionsOf(compared), collapsed);
+
   return (
     <>
       <View nativeID={fileList} style={{ width }}>
         <Queried query={changes} theme={theme}>
           {(data) => (
             <FileList
-              groups={sidebarGroups(data, filter)}
+              bar={
+                <SidebarBar
+                  shown={barShown(compared, comparison.error)}
+                  directory={directory}
+                  picking={picking}
+                  onPicking={onPicking}
+                  picked={picked}
+                  onPick={onPick}
+                  panelWidth={panelWidth}
+                  theme={theme}
+                />
+              }
+              groups={groupsOf(compared, filter)}
+              sections={sections}
+              narrowed={narrowed}
+              onNarrow={onNarrow}
               repositories={data.repositories}
               open={open}
               onOpen={onOpen}

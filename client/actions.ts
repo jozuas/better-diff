@@ -64,11 +64,13 @@ const discardMode: Action = {
   confirmation: "Confirm discard?",
 };
 
-// Discarding staged changes is left out: they can only be unstaged.
+// Discarding staged changes is left out: they can only be unstaged. Nothing committed can be
+// changed.
 export const fileActions: Record<GroupName, IconAction[]> = {
   modified: [discardFile, stageFile],
   untracked: [deleteFile, stageFile],
   staged: [{ operation: "unstage", label: "Unstage", icon: "Minus" }],
+  committed: [],
 };
 
 // On a group's heading, acting on all its files.
@@ -82,6 +84,7 @@ export const groupActions: Record<GroupName, IconAction[]> = {
     { ...stageFile, label: "Stage All" },
   ],
   staged: [{ operation: "unstage", label: "Unstage All", icon: "Minus" }],
+  committed: [],
 };
 
 // On the rows of the files selected in a group, acting on all of them.
@@ -95,6 +98,7 @@ const selectionActions: Record<GroupName, IconAction[]> = {
     { ...stageFile, label: "Stage Selected" },
   ],
   staged: [{ operation: "unstage", label: "Unstage Selected", icon: "Minus" }],
+  committed: [],
 };
 
 // The actions on all of a file in the group whose diff is of the kind: a submodule's change of
@@ -147,6 +151,7 @@ export const hunkActions: Record<GroupName, Action[]> = {
   modified: [discardHunk, { operation: "stage", label: "Stage Hunk" }],
   untracked: [discardHunk, { operation: "stage", label: "Stage Hunk" }],
   staged: [{ operation: "unstage", label: "Unstage Hunk" }],
+  committed: [],
 };
 
 // On the bar of a file's mode change, which an untracked file never has.
@@ -154,6 +159,7 @@ export const modeActions: Record<GroupName, Action[]> = {
   modified: [discardMode, { operation: "stage", label: "Stage Mode Change" }],
   untracked: [discardMode, { operation: "stage", label: "Stage Mode Change" }],
   staged: [{ operation: "unstage", label: "Unstage Mode Change" }],
+  committed: [],
 };
 
 // What tells a file's bar's buttons apart from other bars', in its diff of the version.
@@ -183,6 +189,7 @@ export const lineActions: Record<GroupName, IconAction[]> = {
   modified: [discardLines, stageLines],
   untracked: [discardLines, stageLines],
   staged: [{ operation: "unstage", label: "Unstage Lines", icon: "Minus" }],
+  committed: [],
 };
 
 export function buttonText({ label, confirmation }: Action, armed: boolean): string {

@@ -1,23 +1,74 @@
-import { reachedFile } from "./groups";
-import type { GroupName, Open, OpenFile, SidebarGroup } from "./groups";
+import { fileGroups, reachedFile } from "./groups";
+import type { CommitGroup, Open, OpenFile, SectionName, SidebarGroup } from "./groups";
+import type { SelectedIn } from "./tab-state";
 
-// A place in the sidebar that keys move focus to: a group's heading, without a path, or a file's
-// row.
+// A place in the sidebar that keys move focus to: a group's heading, without a path, a file's row,
+// or in a group of commits, a row by its commit's hash, or the row that lists more of them.
 export interface SidebarStop {
-  group: GroupName;
+  group: SectionName;
   path?: string | undefined;
 }
 
-// The sidebar's headings and rows, in order: each group's heading, and the rows of the files it
-// lists under it, while it's expanded.
+// What the row that lists more of a group's commits has in place of a commit's hash.
+export const moreCommits = "more";
+
+// A group of commits, as the sidebar lists it: its rows, by their commits' hashes, and after them,
+// while it has more commits than it lists, the row that lists more.
+export interface ListedCommits {
+  group: CommitGroup;
+  rows: readonly string[];
+}
+
+// The rows of a group of commits, by their commits' hashes, and last, while it has more commits
+// than it lists, the row that lists more.
+function commitRows(commits: readonly { hash: string }[], more: boolean): string[] {
+  return [...commits.map(({ hash }) => hash), ...(more ? [moreCommits] : [])];
+}
+
+// The groups of commits, as the sidebar lists them, from the commits each shows, and whether it
+// has more.
+export function listedCommits(
+  sections: readonly {
+    section: { group: CommitGroup };
+    commits: readonly { hash: string }[];
+    more: boolean;
+  }[],
+): ListedCommits[] {
+  return sections.map(({ section, commits, more }) => ({
+    group: section.group,
+    rows: commitRows(commits, more),
+  }));
+}
+
+// A group's stops, of files or of commits: its heading, and the rows under it, while it's
+// expanded.
+function stopsOf(
+  group: SectionName,
+  rows: readonly string[],
+  collapsed: readonly SectionName[],
+): SidebarStop[] {
+  return [{ group }, ...(collapsed.includes(group) ? [] : rows.map((path) => ({ group, path })))];
+}
+
+// The sidebar's headings and rows, in order: each group's heading, and the rows of the files, or
+// the commits, it lists under it, while it's expanded: the groups of files, and then those of
+// commits.
 export function sidebarStops(
   sidebar: readonly SidebarGroup[],
-  collapsed: readonly GroupName[],
+  collapsed: readonly SectionName[],
+  commits: readonly ListedCommits[] = [],
 ): SidebarStop[] {
-  return sidebar.flatMap(({ name, paths }) => [
-    { group: name },
-    ...(collapsed.includes(name) ? [] : paths.map((path) => ({ group: name, path }))),
-  ]);
+  return [
+    ...sidebar.flatMap(({ name, paths }) => stopsOf(name, paths, collapsed)),
+    ...commits.flatMap(({ group, rows }) => stopsOf(group, rows, collapsed)),
+  ];
+}
+
+// The file whose row the stop is, if it's one.
+export function fileOfStop({ group, path }: SidebarStop): OpenFile | undefined {
+  const name = fileGroups.find((each) => each === group);
+
+  return name === undefined || path === undefined ? undefined : { group: name, path };
 }
 
 function same(stop: SidebarStop, other: SidebarStop): boolean {
@@ -55,9 +106,21 @@ export function stopBy(
     : stops.slice(0, index).findLast(isHeading);
 }
 
+const commitGroups: readonly CommitGroup[] = ["commits", "newOnBase"];
+
+// The commit whose row the stop is, as it narrows the committed files, if it's one: not a heading,
+// a file's row, or the row that lists more commits.
+export function commitOfStop({ group, path }: SidebarStop): SelectedIn | undefined {
+  const name = commitGroups.find((each) => each === group);
+
+  return name === undefined || path === undefined || path === moreCommits
+    ? undefined
+    : { group: name, hash: path };
+}
+
 // The first file the sidebar lists, if any.
 export function firstRow(stops: readonly SidebarStop[]): OpenFile | undefined {
-  const [first] = stops.flatMap(({ group, path }) => (path === undefined ? [] : [{ group, path }]));
+  const [first] = stops.flatMap((stop) => fileOfStop(stop) ?? []);
 
   return first;
 }

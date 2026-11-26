@@ -1,0 +1,187 @@
+import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
+import { z } from "zod";
+
+import type { commitRpc, commitsRpc, distanceRpc, resolveRpc } from "../shared/comparison";
+import { git } from "./git";
+import { recordsOf } from "./records";
+
+// What `git log` prints of each commit: its hash, in full and abbreviated, its parents', its
+// author's name, when it was committed, its subject, and all of its message.
+const fields = ["%H", "%h", "%P", "%aN", "%ct", "%s", "%B"];
+
+const format = fields.join("%x00");
+
+const logged = z
+  .tuple([
+    z.string(),
+    z.string(),
+    z.string(),
+    z.string(),
+    z.coerce.number(),
+    z.string(),
+    z.string(),
+  ])
+  .transform(([hash, short, parents, author, committed, subject, message]) => ({
+    hash,
+    short,
+    subject,
+    author,
+    committed,
+    // Without the newlines it ends with.
+    message: message.trimEnd(),
+    // The first of its parents, which git separates with spaces, or none.
+    parent: parents === "" ? null : parents.slice(0, hash.length),
+  }));
+
+type Logged = z.infer<typeof logged>;
+
+// The commits `git log` lists of the revisions, the newest first, as many as the limit at most.
+async function logOf(
+  directory: string,
+  revisions: readonly string[],
+  limit: number,
+): Promise<Logged[]> {
+  const output = await git(directory, "log", [
+    `--format=${format}`,
+    `--max-count=${limit}`,
+    ...revisions,
+  ]);
+
+  return recordsOf(output.toString().split("\0"), fields.length, logged);
+}
+
+// A commit as a group's row shows it.
+function listed({ hash, short, subject, author, committed }: Logged) {
+  return { hash, short, subject, author, committed };
+}
+
+// What `git log` takes for the commits the one has that the other hasn't, or all it has.
+function revisionsOf(to: string, not: string | null): string[] {
+  return not === null ? [to] : [to, `^${not}`];
+}
+
+export async function listCommits({
+  directory,
+  to,
+  not,
+  limit,
+}: RpcInput<typeof commitsRpc>): Promise<RpcOutput<typeof commitsRpc>> {
+  // One more than it lists says whether there are more.
+  const commits = await logOf(directory, revisionsOf(to, not), limit + 1);
+
+  return { commits: commits.slice(0, limit).map(listed), more: commits.length > limit };
+}
+
+// The commit both have in common that `git diff one...other` starts from, or none where they have
+// no common history.
+export async function mergeBaseOf(
+  directory: string,
+  one: string,
+  other: string,
+): Promise<string | null> {
+  const output = await git(directory, "merge-base", [one, other]);
+  const printed = output.toString().trim();
+
+  return printed === "" ? null : printed;
+}
+
+// Whether the other has the commit in its history.
+async function reaches(directory: string, other: string, commit: string): Promise<boolean> {
+  const common = await mergeBaseOf(directory, other, commit);
+
+  return common === commit;
+}
+
+// The hash of the commit the text names, as `git rev-parse` reads it, if it names one: text that
+// starts as an option does names what follows the end of the options.
+export async function hashOf(directory: string, text: string): Promise<string | undefined> {
+  const output = await git(directory, "rev-parse", [
+    "--verify",
+    "--quiet",
+    "--end-of-options",
+    `${text}^{commit}`,
+  ]);
+
+  // git prints the hash on a line, alone: nothing for what names nothing, and more for a range.
+  const lines = output.toString().split("\n");
+
+  return lines.length === 2 ? lines[0] : undefined;
+}
+
+// The commit with the hash, which the repository has. git prints the NUL that ends it after its
+// fields.
+async function commitAt(directory: string, hash: string): Promise<Logged> {
+  const output = await git(directory, "log", [`--format=${format}`, "--max-count=1", hash]);
+
+  return logged.parse(output.toString().split("\0").slice(0, -1));
+}
+
+// The commit the text names, if it names one.
+async function commitNamed(directory: string, text: string): Promise<Logged | undefined> {
+  const hash = await hashOf(directory, text);
+  const commit = hash === undefined ? undefined : await commitAt(directory, hash);
+
+  return commit;
+}
+
+// The commit the text names, as a row shows it, if it names one.
+export async function namedCommit(
+  directory: string,
+  text: string,
+): Promise<ReturnType<typeof listed> | undefined> {
+  const commit = await commitNamed(directory, text);
+
+  return commit === undefined ? undefined : listed(commit);
+}
+
+export async function readCommit({
+  directory,
+  hash,
+  to,
+  not,
+}: RpcInput<typeof commitRpc>): Promise<RpcOutput<typeof commitRpc>> {
+  const commit = await commitNamed(directory, hash);
+
+  if (commit === undefined) {
+    return { commit: null };
+  }
+
+  const [reached, left] = await Promise.all([
+    reaches(directory, to, hash),
+    not === null ? false : reaches(directory, not, hash),
+  ]);
+
+  return { commit: reached && !left ? commit : null };
+}
+
+export async function resolveCommit({
+  directory,
+  text,
+}: RpcInput<typeof resolveRpc>): Promise<RpcOutput<typeof resolveRpc>> {
+  const commit = await namedCommit(directory, text);
+
+  return { commit: commit ?? null };
+}
+
+// How many commits each of the two has that the other hasn't.
+export async function distanceBetween(
+  directory: string,
+  one: string,
+  other: string,
+): Promise<{ one: number; other: number }> {
+  const output = await git(directory, "rev-list", ["--count", "--left-right", `${one}...${other}`]);
+
+  const [left, right] = output.toString().split("\t").map(Number);
+
+  return { one: Number(left), other: Number(right) };
+}
+
+export async function readDistance({
+  directory,
+  of,
+  from,
+}: RpcInput<typeof distanceRpc>): Promise<RpcOutput<typeof distanceRpc>> {
+  const { one, other } = await distanceBetween(directory, of, from);
+
+  return { ahead: one, behind: other };
+}

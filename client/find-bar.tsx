@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from "react";
 import { useContext, useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { collapsedText, countText, findCommand, findKeyText } from "./find-keys";
+import { countText, findCommand, findKeyText, notSearched } from "./find-keys";
 import { focusAndSelect } from "./find-page";
 import type { PanelFind } from "./find-page";
 import { FindContext } from "./find-store";
@@ -165,7 +165,6 @@ function FindBar({ find, input, onClose, theme }: FindBarProps): ReactElement {
   const state = useSyncExternalStore(find.subscribe, find.state);
   const bar = useId();
   const [focused, setFocused] = useState(false);
-  const collapsed = collapsedText(state.collapsed);
 
   useEffect(() => {
     focusAndSelect(input);
@@ -207,7 +206,11 @@ function FindBar({ find, input, onClose, theme }: FindBarProps): ReactElement {
       <Text accessibilityLiveRegion="polite" style={styles.count}>
         {countText(state)}
       </Text>
-      {collapsed === undefined ? null : <Text style={styles.note}>{collapsed}</Text>}
+      {notSearched(state).map((note) => (
+        <Text key={note} style={styles.note}>
+          {note}
+        </Text>
+      ))}
       <View style={styles.buttons}>
         <IconButton
           label="Previous match"
