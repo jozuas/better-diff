@@ -28,7 +28,7 @@ function commitTwo(repository: string): void {
   commitFile(repository, "c.txt", "c\n", "Add c");
 }
 
-test("clicking a commit's row selects it: COMMITTED FILES lists only its files, and the diff shows them all, under a bar of its whole message, its author, when it was committed and its hash, with a button that copies the hash", async ({
+test("clicking a commit's row selects it: COMMITTED FILES lists only its files, and the diff shows them all, under a bar of its whole message, its author, when it was committed and its hash, with a button that copies the hash and then says so", async ({
   app,
   page,
   repository,
@@ -52,6 +52,8 @@ test("clicking a commit's row selects it: COMMITTED FILES lists only its files, 
   await button(page, "Copy commit hash").click();
 
   await expect.poll(clipboardOf(page)).toBe(hash);
+  await expect(commitBar(page, short).getByText("Copied", { exact: true })).toBeVisible();
+  await expect(commitBar(page, short).getByText("Copied", { exact: true })).toBeHidden();
   expect(gitLines(repository, ["show", "--format=", "--name-only", "HEAD~1"])).toStrictEqual([
     "a.txt",
     "b.txt",

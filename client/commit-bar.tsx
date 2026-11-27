@@ -2,12 +2,13 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { useContext, useMemo } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import type { SelectedCommit } from "./comparison";
 import { FontSizesContext } from "./fonts";
 import { IconButton } from "./icon-button";
+import { notice } from "./notice";
 
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
@@ -37,13 +38,24 @@ interface CommitBarProps {
 }
 
 // The commit selected, above its files' diffs: its whole message, its author, when it was
-// committed, and its hash, with a button that copies it.
+// committed, and its hash, with a button that copies it and then, for a moment, says it has, after
+// it, where nothing covers it.
 export function CommitBar({ commit, theme }: CommitBarProps): ReactElement {
   const styles = useStyles(theme);
   const toast = useToast();
+  // The hash last copied, while the button says it's copied.
+  const [copied, setCopied] = useState<string>();
+  const copiedNotice = useMemo(() => notice(setCopied), []);
+
+  useEffect(() => copiedNotice.dispose, [copiedNotice]);
+
+  const saysCopied = copied === commit.hash;
 
   const copy = useMutation({
     mutationFn: copyText,
+    onSuccess: (_, hash) => {
+      copiedNotice.show(hash);
+    },
     onError: (error) => {
       toast.error(error.message);
     },
@@ -63,12 +75,15 @@ export function CommitBar({ commit, theme }: CommitBarProps): ReactElement {
         <IconButton
           label="Copy commit hash"
           name="Copy commit hash"
-          icon="Copy"
+          icon={saysCopied ? "Check" : "Copy"}
           onPress={() => {
             copy.mutate(commit.hash);
           }}
           theme={theme}
         />
+        <Text accessibilityLiveRegion="polite" style={styles.detail}>
+          {saysCopied ? "Copied" : ""}
+        </Text>
       </View>
     </View>
   );
