@@ -46,6 +46,9 @@ interface App {
   // Lets only the first of the plugin's reads of the file's diff reach the daemon, as if those after
   // it never finished, and gives whether the daemon has answered it. Before openPanel.
   readDiffOnce: (path: string) => Promise<() => boolean>;
+  // Keeps the plugin's first read of a file's diff from reaching the daemon until the function it
+  // gives is called, and lets those after it through. Before openPanel.
+  holdDiff: () => Promise<() => void>;
   // Keeps the plugin's first action from reaching the daemon until the function it gives is called,
   // as if it ran until then, and lets those after it through. Before openPanel.
   holdAction: () => Promise<() => void>;
@@ -317,6 +320,7 @@ function appOn(page: Page, daemon: Daemon, workspace: string): App {
 
       return () => answered;
     },
+    holdDiff: holdingFirst(diffReadRequest),
     holdAction: holdingFirst(actionRequest),
     holdList: holdingFirst(listRequest),
     holdSends: async () => {

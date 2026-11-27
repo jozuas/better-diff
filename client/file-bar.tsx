@@ -59,8 +59,15 @@ function useStyles(theme: PluginTheme) {
         status: { fontSize: fonts.label, fontWeight: "700", color: theme.colors.foregroundMuted },
         barPath: { flexShrink: 1, fontSize: fonts.text, color: theme.colors.foreground },
         counts: { fontSize: fonts.small, fontWeight: "600" },
-        // On the bar's right.
-        controls: { flexDirection: "row", alignItems: "center", gap: 6, marginLeft: "auto" },
+        // On the bar's right, as tall as a button without any, as while the file's diff is read, so
+        // the bar is as tall then as once they show, and as tall as its hunks' bars.
+        controls: {
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 6,
+          marginLeft: "auto",
+          minHeight: fonts.button,
+        },
         added: { color: theme.colors.statusSuccess },
         removed: { color: theme.colors.statusDanger },
       }),
