@@ -4,6 +4,7 @@ import {
   branchOff,
   commitBar,
   commitFile,
+  commitNewFiles,
   commitOnBase,
   commitRow,
   committedBars,
@@ -12,7 +13,7 @@ import {
 } from "./commits";
 import { expect, test } from "./fixtures";
 import { fileBar, heading } from "./keyboard";
-import { button, clipboardOf, group, line, openFile } from "./panel";
+import { box, button, clipboardOf, group, line, openFile } from "./panel";
 
 test.beforeEach(async ({ context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -79,6 +80,57 @@ test("clicking another commit selects it in place of the one selected, and the h
   await expect(group(page, "COMMITTED FILES (3)")).toHaveText(["a.txt", "b.txt", "c.txt"]);
   await expect(committedBars(page)).toHaveCount(3);
   await expect(page.getByRole("group", { name: /^Commit /u })).toHaveCount(0);
+});
+
+test("selecting a commit, which changes the files listed above the commits, leaves every commit's row where it was, so the commits are clicked through one after another without the next moving from under the pointer, or out of sight", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  const forty = commitNewFiles(repository, 40);
+  const one = commitNewFiles(repository, 1);
+  const twelve = commitNewFiles(repository, 12);
+
+  await app.openPanel();
+
+  const rows = group(page, "COMMITS (3)");
+
+  await expect(rows).toHaveCount(3);
+
+  // Where each commit's row is, down the page.
+  async function tops(): Promise<number[]> {
+    const listed = await rows.all();
+    const boxes = await Promise.all(listed.map(box));
+
+    return boxes.map(({ y }) => y);
+  }
+
+  const before = await tops();
+
+  // Clicks the row of the commit with as many files, and checks that it shows them, and that no
+  // commit's row moved.
+  async function select(count: number, hash: string): Promise<void> {
+    const selected = commitRow(page, "COMMITS (3)", `Add ${count} files`);
+
+    await selected.click();
+
+    await expect(group(page, `FILES IN ${shortOf(repository, hash)} (${count})`)).toHaveCount(
+      count,
+    );
+    await expect(selected).toBeInViewport();
+    expect(await tops()).toStrictEqual(before);
+  }
+
+  await select(40, forty);
+  await select(1, one);
+  await select(12, twelve);
+
+  expect(
+    [forty, one, twelve].map(
+      (hash) => gitLines(repository, ["show", "--format=", "--name-only", hash]).length,
+    ),
+  ).toStrictEqual([40, 1, 12]);
 });
 
 test("a selected commit's bar shows above its file's bar once one of its files is opened on its own", async ({

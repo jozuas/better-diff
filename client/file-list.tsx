@@ -279,18 +279,18 @@ export function FileList({
             theme={theme}
           />
         ))}
-        <CommitSections
-          sections={sections}
-          narrowed={narrowed}
-          onNarrow={commitPasses.open}
-          open={open}
-          collapsed={collapsed}
-          onToggle={onToggle}
-          stops={stops}
-          controls={controls}
-          theme={theme}
-        />
       </ScrollView>
+      <CommitSections
+        sections={sections}
+        narrowed={narrowed}
+        onNarrow={commitPasses.open}
+        open={open}
+        collapsed={collapsed}
+        onToggle={onToggle}
+        stops={stops}
+        controls={controls}
+        theme={theme}
+      />
       {menu === undefined ? null : (
         <FileMenu
           file={menu.file}

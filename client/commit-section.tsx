@@ -1,4 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
+import { ScrollView } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
 import { View } from "react-native";
 
@@ -9,6 +10,7 @@ import { CommitRow, MoreRow } from "./commit-rows";
 import type { OnCommitKey } from "./commit-rows";
 import { useCommitStyles } from "./commit-styles";
 import type { CommitGroup, Open, SectionName } from "./groups";
+import { restingView } from "./keyboard";
 import { GroupHeading } from "./sidebar-rows";
 import type { StopHandlers } from "./sidebar-rows";
 import { useStyles } from "./sidebar-styles";
@@ -111,8 +113,9 @@ interface CommitSectionsProps {
   theme: PluginTheme;
 }
 
-// The groups of commits, under those of files. A group's heading narrows the committed files to
-// all its commits', and a commit's row to that commit's.
+// The groups of commits, in a pane of their own under those of files, which scrolls on its own. A
+// group's heading narrows the committed files to all its commits', and a commit's row to that
+// commit's.
 export function CommitSections({
   sections,
   narrowed,
@@ -123,9 +126,19 @@ export function CommitSections({
   stops,
   controls,
   theme,
-}: CommitSectionsProps): ReactElement {
+}: CommitSectionsProps): ReactElement | null {
+  const commitStyles = useCommitStyles(theme);
+
+  if (sections.length === 0) {
+    return null;
+  }
+
   return (
-    <>
+    <ScrollView
+      {...restingView}
+      style={commitStyles.pane}
+      contentContainerStyle={commitStyles.groups}
+    >
       {sections.map((listed) => (
         <CommitSection
           key={listed.section.group}
@@ -147,6 +160,6 @@ export function CommitSections({
           theme={theme}
         />
       ))}
-    </>
+    </ScrollView>
   );
 }

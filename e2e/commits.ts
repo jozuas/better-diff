@@ -36,6 +36,16 @@ export function commitFile(
   return commit(repository, subject);
 }
 
+// Commits as many new files, `add-<count>-1.txt` and on, with the subject "Add <count> files". Gives
+// the commit's hash.
+export function commitNewFiles(repository: string, count: number): string {
+  for (let file = 1; file <= count; file += 1) {
+    writeFile(repository, `add-${count}-${file}.txt`, `${file}\n`);
+  }
+
+  return commit(repository, `Add ${count} files`);
+}
+
 // Starts the repository on `main` with what its worktree has committed, and `a.txt` unless it has
 // one, has `origin/main` there, as a fetch leaves it, and checks out a new branch, `fix-login`.
 export function branchOff(repository: string): void {

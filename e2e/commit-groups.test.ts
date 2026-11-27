@@ -3,6 +3,7 @@ import { runGit } from "../test/repository";
 import {
   branchOff,
   commitFile,
+  commitNewFiles,
   commitOnBase,
   emptyCommits,
   gitLines,
@@ -90,6 +91,30 @@ test("COMMITS lists the newest 100, and then Show more commits, which lists 100 
   await expect(commits.last()).toHaveText(/^Step 1Test/u);
   await expect(button(page, "Show more commits")).toHaveCount(0);
   expect(runGit(repository, ["rev-list", "--count", "origin/main..HEAD"])).toBe("105\n");
+});
+
+test("the commits are in a pane of their own along the bottom of the sidebar, up to half its height, so however many commits there are, the files are still in sight, and however many files, the commits are", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitNewFiles(repository, 60);
+  emptyCommits(repository, "Step", 40);
+
+  await app.openPanel();
+
+  const files = group(page, "COMMITTED FILES (60)");
+  const commits = group(page, "COMMITS (41)");
+
+  await expect(files).toHaveCount(60);
+  await expect(commits).toHaveCount(41);
+  await expect(files.first()).toBeInViewport();
+  await expect(commits.first()).toBeInViewport();
+  await expect(files.last()).not.toBeInViewport();
+  await expect(commits.last()).not.toBeInViewport();
+  expect(runGit(repository, ["rev-list", "--count", "origin/main..HEAD"])).toBe("41\n");
+  expect(gitLines(repository, ["diff", "--name-only", "origin/main...HEAD"])).toHaveLength(60);
 });
 
 test("NEW ON BASE lists the commits the base has that HEAD hasn't, as git log HEAD..base lists them, and starts collapsed", async ({
