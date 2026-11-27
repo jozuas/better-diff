@@ -65,3 +65,9 @@ export function fileBar(page: Page, name: string): Locator {
 export function heading(page: Page, name: string): Locator {
   return page.getByRole("button", { name, exact: true });
 }
+
+// A group's heading in the sidebar, by its title, whatever its count, which the sidebar has only
+// while it lists the group.
+export function headingOf(page: Page, title: string): Locator {
+  return page.getByRole("button", { name: new RegExp(`^${title} \\(`, "u") });
+}

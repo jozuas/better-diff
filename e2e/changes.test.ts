@@ -4,6 +4,7 @@ import { z } from "zod";
 import { commitTenLines, move, tenLines } from "../test/renames";
 import { commitAll, deleteFile, runGit, writeFile, writeSymlink } from "../test/repository";
 import { expect, test } from "./fixtures";
+import { headingOf } from "./keyboard";
 import { box, button, group, line, openFile, row } from "./panel";
 
 test("changed files are grouped as modified, untracked and staged files, with how many each has", async ({
@@ -232,7 +233,7 @@ test("the view refreshes as the worktree and the index change, as an agent chang
   runGit(repository, ["add", "new.txt"]);
 
   await expect(group(page, "STAGED FILES (1)")).toHaveText(["new.txt"]);
-  await expect(page.getByRole("heading", { name: "UNTRACKED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "UNTRACKED FILES")).toHaveCount(0);
 });
 
 test('once the open file\'s changes are gone and no file has any, the view closes it and says "No changes"', async ({
@@ -334,7 +335,7 @@ test("a file moved without git is a renamed file in modified files", async ({
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (1)", "b");
 
-  await expect(page.getByRole("heading", { name: "UNTRACKED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "UNTRACKED FILES")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "MODIFIED a → b" })).toBeVisible();
   await expect(page.getByText("Renamed", { exact: true })).toBeVisible();
 });
@@ -350,7 +351,7 @@ test("a file added with --intent-to-add is in modified files", async ({
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
 
-  await expect(page.getByRole("heading", { name: "UNTRACKED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "UNTRACKED FILES")).toHaveCount(0);
   await expect(line(page, "intended")).toBeVisible();
 });
 

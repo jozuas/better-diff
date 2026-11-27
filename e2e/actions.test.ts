@@ -1,6 +1,7 @@
 import { commitTenLines } from "../test/renames";
 import { commitAll, runGit, worktreeFile, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
+import { headingOf } from "./keyboard";
 import { box, button, group, line, openFile, selectLines } from "./panel";
 
 function staged(repository: string): string {
@@ -79,7 +80,7 @@ test("unstaging a file unstages all its changes, which can't be discarded", asyn
 
   await button(page, "Unstage").click();
 
-  await expect(page.getByRole("heading", { name: "STAGED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "STAGED FILES")).toHaveCount(0);
   expect(staged(repository)).toBe("");
 });
 
@@ -116,7 +117,7 @@ test('discarding a file asks "Confirm discard?" first, then restores it', async 
 
   await button(page, "Confirm discard?").click();
 
-  await expect(page.getByRole("heading", { name: "MODIFIED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
   expect(worktreeFile(repository, "a.txt")?.toString()).toBe("1\n2\n3\n4\n5\n6\n7\n8\n9\n");
 });
 
@@ -136,7 +137,7 @@ test('deleting an untracked file asks "Confirm delete?" first, then deletes it',
 
   await button(page, "Confirm delete?").click();
 
-  await expect(page.getByRole("heading", { name: "UNTRACKED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "UNTRACKED FILES")).toHaveCount(0);
   expect(worktreeFile(repository, "a.txt")).toBeUndefined();
 });
 
@@ -338,7 +339,7 @@ test('discarding the hunk of an untracked file, which is all of it, asks "Confir
 
   await button(page, "Confirm discard?").click();
 
-  await expect(page.getByRole("heading", { name: "UNTRACKED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "UNTRACKED FILES")).toHaveCount(0);
   expect(worktreeFile(repository, "a.txt")).toBeUndefined();
 });
 

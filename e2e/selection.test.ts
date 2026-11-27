@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { commitAll, runGit, worktreeFile, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
+import { headingOf } from "./keyboard";
 import { button, group, line, openFile, row } from "./panel";
 
 const paths = ["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"];
@@ -169,7 +170,7 @@ test("Stage Selected stages all the selected files, from any of their rows, and 
     .getByRole("button", { name: "Unstage Selected" })
     .click();
 
-  await expect(page.getByRole("heading", { name: "STAGED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "STAGED FILES")).toHaveCount(0);
   expect(status(repository)).toBe(allModified);
 });
 
@@ -201,7 +202,7 @@ test('Discard Selected asks "Confirm discard?" first, then discards all the sele
     .click();
   await button(page, "Confirm delete?").click();
 
-  await expect(page.getByRole("heading", { name: "UNTRACKED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "UNTRACKED FILES")).toHaveCount(0);
   expect(status(repository)).toBe(" M a.txt\n M b.txt\n M c.txt\n");
 });
 

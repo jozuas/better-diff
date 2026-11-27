@@ -1,6 +1,7 @@
 import { commitAll, writeFile } from "../test/repository";
+import { commitRow } from "./commits";
 import { expect, test } from "./fixtures";
-import { fileBar, heading, hunkBar, status } from "./keyboard";
+import { fileBar, heading, headingOf, hunkBar, status } from "./keyboard";
 import { button, group, openFile } from "./panel";
 
 // Commits `a.txt` and `b.txt`, changes both, and adds `c.txt`.
@@ -153,7 +154,7 @@ test("Shift+Enter and Shift+Backspace in a file's row act on the file as the row
 
   await page.keyboard.press("Shift+Backspace");
 
-  await expect(heading(page, "MODIFIED FILES (0)")).toBeVisible();
+  await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
   await expect(fileBar(page, "UNTRACKED c.txt")).toBeVisible();
   await expect(button(page, "c.txt")).toBeFocused();
   expect(status(repository)).toBe("M  a.txt\n?? c.txt\n");
@@ -174,8 +175,8 @@ test("once an action runs from a file's row and no file is left for the view to 
   await expect(button(page, "Confirm discard?")).toBeVisible();
   await page.keyboard.press("Shift+Backspace");
 
-  await expect(heading(page, "MODIFIED FILES (0)")).toBeVisible();
-  await expect(heading(page, "UNTRACKED FILES (0)")).toBeFocused();
+  await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
+  await expect(commitRow(page, "RECENT COMMITS", "Commit")).toBeFocused();
   expect(status(repository)).toBe("");
 });
 
@@ -223,7 +224,7 @@ test("Shift+Enter in a group's heading stages all its files, and Shift+Backspace
 
   await page.keyboard.press("Shift+Backspace");
 
-  await expect(heading(page, "MODIFIED FILES (0)")).toBeVisible();
+  await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
   expect(status(repository)).toBe("A  c.txt\n");
 });
 

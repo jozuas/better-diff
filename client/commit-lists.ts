@@ -19,6 +19,8 @@ export interface CommitSection {
   range: CommitRange | undefined;
   // How many commits it lists until it's asked for more.
   first: number;
+  // Whether it has no commits to list.
+  empty: boolean;
 }
 
 // How many commits a group lists at first, and how many more each time it's asked to.
@@ -46,6 +48,7 @@ export function commitSections(comparison: Comparison): CommitSection[] {
           heading: "RECENT COMMITS",
           range: { to: head, not: null },
           first: recentCommits,
+          empty: false,
         }
       : {
           group: "commits",
@@ -53,6 +56,7 @@ export function commitSections(comparison: Comparison): CommitSection[] {
           heading: `COMMITS (${ahead})`,
           range: { to: head, not: baseCommit },
           first: commitsListed,
+          empty: false,
         };
 
   return [
@@ -63,6 +67,7 @@ export function commitSections(comparison: Comparison): CommitSection[] {
       heading: `NEW ON BASE (${behind})`,
       range: baseCommit === null ? undefined : { to: baseCommit, not: head },
       first: commitsListed,
+      empty: behind === 0,
     },
   ];
 }

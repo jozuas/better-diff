@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { commitAll, indexFile, runGit, worktreeFile, writeFile } from "../test/repository";
 import { changesSettings, expect, test as base } from "./fixtures";
+import { headingOf } from "./keyboard";
 import { box, button, line, openFile } from "./panel";
 
 // The switch on Better Diff's page in Paseo's settings.
@@ -193,7 +194,7 @@ test("with whitespace changes hidden, a hunk action acts only on the changes sho
 
   await button(page, "Stage").click();
 
-  await expect(page.getByRole("heading", { name: "MODIFIED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
   expect(indexFile(repository, "a.txt")).toStrictEqual(worktreeFile(repository, "a.txt"));
 });
 
@@ -263,6 +264,6 @@ test('with whitespace changes hidden, a file whose only changes are to whitespac
   await button(page, "Discard").click();
   await button(page, "Confirm discard?").click();
 
-  await expect(page.getByRole("heading", { name: "MODIFIED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
   expect(worktreeFile(repository, "a.txt")?.toString()).toBe("a\n  b\n");
 });

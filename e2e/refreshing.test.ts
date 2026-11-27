@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 
 import { commitAll, inDirectory, makeUnreadable, runGit, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
+import { headingOf } from "./keyboard";
 import { box, button, group, line, openFile, scrollToTop } from "./panel";
 
 test("a change nothing tells of, as to a file outside the worktree that git reads, shows once the window regains focus", async ({
@@ -23,7 +24,7 @@ test("a change nothing tells of, as to a file outside the worktree that git read
     writeFile(outside, "exclude", "*.log\n");
     await app.focus();
 
-    await expect(page.getByRole("heading", { name: "UNTRACKED FILES (0)" })).toBeVisible();
+    await expect(headingOf(page, "UNTRACKED FILES")).toHaveCount(0);
   });
 });
 

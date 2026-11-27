@@ -206,6 +206,16 @@ export function isGroupOpen(open: Open | undefined, group: GroupName): boolean {
   return open?.group === group && openPaths(open).length === 0;
 }
 
+// The groups the sidebar lists, of those named: each with files, and one without while its view is
+// open, as once an action on all its files empties it, so the view keeps its heading.
+export function listedGroups(
+  changes: Changes,
+  names: readonly GroupName[],
+  open: Open | undefined,
+): GroupName[] {
+  return names.filter((name) => filesIn(changes, name).length > 0 || isGroupOpen(open, name));
+}
+
 // Whether the diff of the file the group lists is shown: the file is open, or selected, or the group
 // is open.
 export function isShown(open: Open | undefined, group: GroupName, path: string): boolean {

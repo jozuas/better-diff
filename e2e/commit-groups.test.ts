@@ -10,7 +10,7 @@ import {
   shortOf,
 } from "./commits";
 import { expect, test } from "./fixtures";
-import { heading } from "./keyboard";
+import { heading, headingOf } from "./keyboard";
 import { button, group } from "./panel";
 
 test("COMMITS lists the commits HEAD has that the base hasn't, as git log base..HEAD lists them, the newest first, each with its subject, its author's name, its short hash and how long ago it was committed", async ({
@@ -54,7 +54,7 @@ test("where HEAD has no commits the base hasn't, as in the main checkout with no
     (_, index) => new RegExp(`^Work ${11 - index}Test`, "u"),
   );
 
-  await expect(heading(page, "COMMITTED FILES (0)")).toBeVisible();
+  await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
   await expect(group(page, "RECENT COMMITS")).toHaveText([...newest, "Show more commits"]);
 
   await button(page, "Show more commits").click();

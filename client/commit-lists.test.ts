@@ -22,6 +22,7 @@ const recent: CommitSection = {
   heading: "RECENT COMMITS",
   range: { to: head, not: null },
   first: 10,
+  empty: false,
 };
 
 test("lists the commits the head has that the base hasn't, and those new on the base", () => {
@@ -32,6 +33,7 @@ test("lists the commits the head has that the base hasn't, and those new on the 
       heading: "COMMITS (7)",
       range: { to: head, not: base },
       first: 100,
+      empty: false,
     },
     {
       group: "newOnBase",
@@ -39,6 +41,7 @@ test("lists the commits the head has that the base hasn't, and those new on the 
       heading: "NEW ON BASE (3)",
       range: { to: base, not: head },
       first: 100,
+      empty: false,
     },
   ]);
 });
@@ -52,6 +55,7 @@ test("lists the head's newest commits where it has none the base hasn't", () => 
       heading: "NEW ON BASE (3)",
       range: { to: base, not: head },
       first: 100,
+      empty: false,
     },
   ]);
 });
@@ -62,6 +66,7 @@ const noneOnBase: CommitSection = {
   heading: "NEW ON BASE (0)",
   range: undefined,
   first: 100,
+  empty: true,
 };
 
 test.each([
@@ -76,6 +81,20 @@ test.each([
   ],
 ])("lists the head's newest commits, and none new on the base, where %s", (_, comparison) => {
   expect(commitSections(comparison)).toStrictEqual([recent, noneOnBase]);
+});
+
+test("has none new on the base where the head has all the base's commits", () => {
+  expect(commitSections(comparisonOf({ ahead: 0, behind: 0 }))).toStrictEqual([
+    recent,
+    {
+      group: "newOnBase",
+      title: "NEW ON BASE",
+      heading: "NEW ON BASE (0)",
+      range: { to: base, not: head },
+      first: 100,
+      empty: true,
+    },
+  ]);
 });
 
 test("lists the commits of the head picked, in the worktree's place", () => {

@@ -8,6 +8,7 @@ import {
   writeFile,
 } from "../test/repository";
 import { expect, test } from "./fixtures";
+import { headingOf } from "./keyboard";
 import { button, line, openFile } from "./panel";
 
 // Commits `run.sh` as one line, then changes its line and makes it executable.
@@ -60,7 +61,7 @@ test("hunk actions leave a mode change alone, and file actions include it", asyn
 
   await button(page, "Stage").click();
 
-  await expect(page.getByRole("heading", { name: "MODIFIED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
   expect(indexMode(repository, "run.sh")).toBe("100755");
 });
 
@@ -97,6 +98,6 @@ test('discarding a mode change asks "Confirm discard?" first, then restores the 
 
   await button(page, "Confirm discard?").click();
 
-  await expect(page.getByRole("heading", { name: "MODIFIED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
   expect(worktreeMode(repository, "run.sh")).toBe("100644");
 });

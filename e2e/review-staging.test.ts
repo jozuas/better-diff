@@ -1,5 +1,6 @@
 import { commitAll, runGit, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
+import { headingOf } from "./keyboard";
 import { button, line, openFile, row } from "./panel";
 import { comment, expectBetween, openReview, prompt, sendTo } from "./review";
 
@@ -32,7 +33,7 @@ test("a comment stays on its line as its file's hunks are staged, and shows unde
 
   runGit(repository, ["add", "a.txt"]);
 
-  await expect(line(page, "MODIFIED FILES (0)")).toBeVisible();
+  await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
 
   await openFile(page, "STAGED FILES (1)", "a.txt");
   await expectBetween(page, "Keep it lowercase", "line 33", "LINE 33");

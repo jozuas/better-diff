@@ -10,7 +10,7 @@ import {
   saying,
 } from "./commits";
 import { expect, test } from "./fixtures";
-import { fileBar, heading, status } from "./keyboard";
+import { fileBar, heading, headingOf, status } from "./keyboard";
 import { button, group, line, openFile, row } from "./panel";
 
 // Commits `a.txt`, `b.txt` and `src/c.txt` on the branch, each changed or added.
@@ -41,7 +41,7 @@ test("COMMITTED FILES lists the files the branch's commits change, from the merg
 
   expect(listed).toStrictEqual(["a.txt", "b.txt", "gone.txt", "new.txt", "src/c.txt"]);
   await expect(group(page, "COMMITTED FILES (5)")).toHaveText(listed);
-  await expect(heading(page, "MODIFIED FILES (0)")).toBeVisible();
+  await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
 
   await openFile(page, "COMMITTED FILES (5)", "new.txt");
 
@@ -72,7 +72,7 @@ test("a file committed and changed again since is in both COMMITTED FILES and MO
   expect(status(repository)).toBe(" M a.txt\n");
 });
 
-test('where HEAD has no commits the base hasn\'t, it\'s "COMMITTED FILES (0)", and shows "No commits since origin/main" when opened, by the base\'s name', async ({
+test("where HEAD has no commits the base hasn't, COMMITTED FILES isn't listed but while its view is open, from RECENT COMMITS's heading, as \"COMMITTED FILES (0)\", and shows \"No commits since origin/main\", by the base's name", async ({
   app,
   page,
   repository,
@@ -82,10 +82,17 @@ test('where HEAD has no commits the base hasn\'t, it\'s "COMMITTED FILES (0)", a
 
   await app.openPanel();
   await expect(fileBar(page, "MODIFIED a.txt")).toBeVisible();
-  await heading(page, "COMMITTED FILES (0)").click();
+  await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
 
+  await page.getByRole("heading", { name: "RECENT COMMITS", exact: true }).click();
+
+  await expect(heading(page, "COMMITTED FILES (0)")).toBeVisible();
   await expect(saying(page, "No commits since origin/main")).toBeVisible();
   await expect(fileBar(page, "MODIFIED a.txt")).toHaveCount(0);
+
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+
+  await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
   expect(gitLines(repository, ["log", "--format=%H", "origin/main..HEAD"])).toStrictEqual([]);
 });
 
@@ -228,6 +235,6 @@ test('"No changes" is for a panel with neither uncommitted nor committed changes
 
   await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
   await expect(saying(page, "No changes")).toBeVisible();
-  await expect(heading(page, "COMMITTED FILES (0)")).toBeVisible();
+  await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
   expect(status(repository)).toBe("");
 });

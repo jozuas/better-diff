@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 
 import { commitAll, runGit, writeFile, writeSymlink } from "../test/repository";
 import { expect, test } from "./fixtures";
+import { headingOf } from "./keyboard";
 import { button, group, row } from "./panel";
 
 function status(repository: string): string {
@@ -121,7 +122,7 @@ test("ignoring a file in a subdirectory's .gitignore asks which directory first,
   await expect(field(page)).toHaveAttribute("placeholder", "/out/app.log");
   await button(page, "/out/*.log").click();
 
-  await expect(page.getByRole("heading", { name: "UNTRACKED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "UNTRACKED FILES")).toHaveCount(0);
   expect(readFileSync(join(repository, "src/.gitignore"), "utf8")).toBe("/out/*.log\n");
   expect(status(repository)).toBe("A  src/.gitignore\n");
 });
@@ -198,7 +199,7 @@ test("ignoring a file in all repositories adds the rule to the file core.exclude
   await expect(page.getByText(`In ${excludes}`)).toBeVisible();
   await button(page, "*.log").click();
 
-  await expect(page.getByRole("heading", { name: "UNTRACKED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "UNTRACKED FILES")).toHaveCount(0);
   expect(readFileSync(excludes, "utf8")).toBe("*.log\n");
   expect(status(repository)).toBe("");
 });

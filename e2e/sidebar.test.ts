@@ -2,6 +2,7 @@ import type { Locator } from "@playwright/test";
 
 import { commitAll, runGit, worktreeFile, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
+import { headingOf } from "./keyboard";
 import { box, button, group, line, openFile, row } from "./panel";
 
 // Commits `a.txt` and `b.txt`, then changes both.
@@ -111,7 +112,7 @@ test('deleting an untracked file from its row asks "Confirm delete?" first, then
   await row(page, "UNTRACKED FILES (1)", "new.txt").hover();
   await button(page, "Delete new.txt").click();
   await button(page, "Confirm delete?").click();
-  await expect(page.getByRole("heading", { name: "UNTRACKED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "UNTRACKED FILES")).toHaveCount(0);
   await row(page, "STAGED FILES (1)", "staged.txt").hover();
   await button(page, "Unstage staged.txt").click();
 
@@ -162,6 +163,50 @@ test("Stage All on a group's heading stages all its files, and Unstage All on th
   expect(status(repository)).toBe(" M a.txt\n M b.txt\n");
 });
 
+test("a group without files isn't listed, and shows once a file joins it", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeTwo(repository);
+
+  await app.openPanel();
+
+  await expect(group(page, "MODIFIED FILES (2)")).toHaveText(["a.txt", "b.txt"]);
+  await expect(headingOf(page, "UNTRACKED FILES")).toHaveCount(0);
+  await expect(headingOf(page, "STAGED FILES")).toHaveCount(0);
+  await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
+
+  writeFile(repository, "new.txt", "new\n");
+  runGit(repository, ["add", "b.txt"]);
+
+  await expect(group(page, "UNTRACKED FILES (1)")).toHaveText(["new.txt"]);
+  await expect(group(page, "STAGED FILES (1)")).toHaveText(["b.txt"]);
+  expect(status(repository)).toBe(" M a.txt\nM  b.txt\n?? new.txt\n");
+});
+
+test('a group emptied while its view is open, as by Stage All, is still listed, as "MODIFIED FILES (0)", and its view shows "No changes", until another file is opened', async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeTwo(repository);
+
+  await app.openPanel();
+  await page.getByRole("heading", { name: "MODIFIED FILES (2)" }).click();
+  await button(page, "Stage All").click();
+
+  await expect(group(page, "STAGED FILES (2)")).toHaveText(["a.txt", "b.txt"]);
+  await expect(page.getByRole("heading", { name: "MODIFIED FILES (0)" })).toBeVisible();
+  await expect(line(page, "No changes")).toBeVisible();
+  expect(status(repository)).toBe("M  a.txt\nM  b.txt\n");
+
+  await openFile(page, "STAGED FILES (2)", "a.txt");
+
+  await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
+  await expect(line(page, "No changes")).toHaveCount(0);
+});
+
 test('Discard All asks "Confirm discard?" first, then discards all the modified files, and Delete All asks "Confirm delete?", then deletes all the untracked ones', async ({
   app,
   page,
@@ -175,12 +220,12 @@ test('Discard All asks "Confirm discard?" first, then discards all the modified 
   await page.getByRole("heading", { name: "MODIFIED FILES (2)" }).hover();
   await button(page, "Discard All").click();
   await button(page, "Confirm discard?").click();
-  await expect(page.getByRole("heading", { name: "MODIFIED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
   await page.getByRole("heading", { name: "UNTRACKED FILES (2)" }).hover();
   await button(page, "Delete All").click();
   await button(page, "Confirm delete?").click();
 
-  await expect(page.getByRole("heading", { name: "UNTRACKED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "UNTRACKED FILES")).toHaveCount(0);
   expect(status(repository)).toBe("");
 });
 

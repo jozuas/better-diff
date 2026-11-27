@@ -15,7 +15,7 @@ import {
   shortOf,
 } from "./commits";
 import { expect, test } from "./fixtures";
-import { heading } from "./keyboard";
+import { heading, headingOf } from "./keyboard";
 import { button, group } from "./panel";
 
 // Branches off `main` onto `fix-login`, commits a change to `a.txt` there an hour ago, and has the
@@ -106,7 +106,7 @@ test("typing in a picker lists only the branches with what's typed in them, what
   await pickerRow(page, "base", "Default: origin/main").click();
 
   await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
-  await expect(heading(page, "NEW ON BASE (0)")).toBeVisible();
+  await expect(headingOf(page, "NEW ON BASE")).toHaveCount(0);
 });
 
 test("a picker shows at most 100 branches, and then how many more there are", async ({
@@ -153,7 +153,7 @@ test("picking another branch as the head leaves the sidebar with its committed f
 
   await expect(comparisonBar(page, "origin/main...feature")).toBeVisible();
   await expect(heading(page, "MODIFIED FILES (1)")).toHaveCount(0);
-  await expect(heading(page, "COMMITTED FILES (0)")).toBeVisible();
+  await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
   await expect(group(page, "COMMITS (1)")).toHaveText([/^Feature work/u]);
 
   await button(page, "Head: feature").click();

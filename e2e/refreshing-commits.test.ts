@@ -10,7 +10,7 @@ import {
   shortOf,
 } from "./commits";
 import { expect, test } from "./fixtures";
-import { heading } from "./keyboard";
+import { heading, headingOf } from "./keyboard";
 import { button, group } from "./panel";
 
 test("the commits' groups and COMMITTED FILES refresh as HEAD moves, as by a commit", async ({
@@ -62,7 +62,8 @@ test("a base that something else moves, as a fetch does, shows as it is once Pas
 
   await app.openPanel();
 
-  await expect(heading(page, "NEW ON BASE (0)")).toBeVisible();
+  await expect(heading(page, "COMMITS (1)")).toBeVisible();
+  await expect(headingOf(page, "NEW ON BASE")).toHaveCount(0);
 
   commitOnto(repository, "refs/remotes/origin/main", "origin/main", "Fetched");
   await app.focus();

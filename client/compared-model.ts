@@ -1,12 +1,14 @@
 import type { CommittedFile } from "../shared/comparison";
+import { sectionOpen } from "./commit-keys";
 import { commitSections } from "./commit-lists";
 import type { CommitSection } from "./commit-lists";
 import { committedOf } from "./committed-files";
 import type { Committed, Narrowing } from "./committed-files";
 import { shownGroups } from "./comparison";
 import type { Comparison } from "./comparison";
-import { sidebarGroups, worktreeGroups } from "./groups";
-import type { Changes, GroupName, SidebarGroup } from "./groups";
+import { listedGroups, sidebarGroups, worktreeGroups } from "./groups";
+import type { Changes, GroupName, Open, SidebarGroup } from "./groups";
+import type { Narrowed } from "./tab-state";
 
 // The files each group lists, of those the sidebar has: the worktree's, and the committed ones.
 function listingOf(
@@ -81,11 +83,21 @@ export function comparedOf({ changes, comparison, narrowing, files }: Reads): Co
   };
 }
 
-// The sidebar's groups of files, of what the tab compares, under the filter: none until it's read.
-export function groupsOf(compared: Compared | undefined, filter: string): SidebarGroup[] {
+// The sidebar's groups of files, of what the tab compares, under the filter: those with files, and
+// the one whose view is open. None until it's read.
+export function groupsOf(
+  compared: Compared | undefined,
+  filter: string,
+  open?: Open,
+): SidebarGroup[] {
   return compared === undefined
     ? []
-    : sidebarGroups(compared.listing, filter, compared.names, compared.committed?.title);
+    : sidebarGroups(
+        compared.listing,
+        filter,
+        listedGroups(compared.listing, compared.names, open),
+        compared.committed?.title,
+      );
 }
 
 // What the sidebar has above its filter: the bar that names what's compared, why the comparison
@@ -106,9 +118,16 @@ export function barShown(
   return error === null ? { kind: "none" } : { kind: "failed", message: error.message };
 }
 
-// The groups of commits of what the tab compares: none until it's read.
-export function sectionsOf(compared: Compared | undefined): readonly CommitSection[] {
-  return compared === undefined ? [] : compared.sections;
+// The groups of commits of what the tab compares: those with commits, and one without while its
+// view is open, as a group of files is listed. None until it's read.
+export function sectionsOf(
+  compared: Compared | undefined,
+  narrowed?: Narrowed,
+  open?: Open,
+): readonly CommitSection[] {
+  return compared === undefined
+    ? []
+    : compared.sections.filter(({ group, empty }) => !empty || sectionOpen(group, narrowed, open));
 }
 
 // The files each group lists, of what the tab compares, once it's read.

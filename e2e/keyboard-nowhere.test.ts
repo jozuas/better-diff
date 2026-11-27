@@ -52,7 +52,7 @@ test("an arrow with focus nowhere in the panel moves it to the open group's head
   repository,
 }) => {
   await app.openPanel();
-  await expect(heading(page, "MODIFIED FILES (0)")).toBeVisible();
+  await expect(line(page, "No changes")).toBeVisible();
   await pressStrip(page);
   await page.keyboard.press("ArrowDown");
 

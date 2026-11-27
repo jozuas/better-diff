@@ -1,6 +1,6 @@
 import { commitAll, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
-import { status } from "./keyboard";
+import { headingOf, status } from "./keyboard";
 import { button, group, openFile, row } from "./panel";
 
 // Commits `a.txt` and `b.txt`, changes both, and adds `c.txt`.
@@ -39,7 +39,7 @@ test("Enter in a file's row stages the file, and focus moves to the row of the f
 
   await page.keyboard.press("Backspace");
 
-  await expect(group(page, "UNTRACKED FILES (0)")).toHaveCount(0);
+  await expect(headingOf(page, "UNTRACKED FILES")).toHaveCount(0);
   await expect(button(page, "c.txt")).toBeHidden();
   expect(status(repository)).toBe("M  a.txt\nM  b.txt\n");
 });

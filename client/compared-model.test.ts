@@ -1,6 +1,8 @@
+import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { committedFile, comparisonOf, feature, selectedCommit } from "../test/compared";
+import { filePath } from "../test/file-names";
 import { commitSections } from "./commit-lists";
 import { committedOf } from "./committed-files";
 import {
@@ -13,6 +15,8 @@ import {
   sectionsOf,
 } from "./compared-model";
 import type { Reads } from "./compared-model";
+import { fileGroups } from "./groups";
+import type { Open, SidebarGroup } from "./groups";
 
 const changes = { modified: ["m", "both"], untracked: ["u"], staged: ["s", "both"] };
 const files = [committedFile("src/Login.ts"), committedFile("both")];
@@ -143,6 +147,86 @@ test("the sidebar's groups list the files with the filter in their paths", () =>
     { name: "staged", heading: "STAGED FILES (0 of 2)", paths: [] },
     { name: "committed", heading: "COMMITTED FILES (1 of 2)", paths: ["src/Login.ts"] },
   ]);
+});
+
+function headings(groups: readonly SidebarGroup[]): string[] {
+  return groups.map(({ heading }) => heading);
+}
+
+// What a comparison with these uncommitted and committed files has, of all the branch's commits.
+function comparedWith(uncommitted: Reads["changes"], committed: readonly string[]) {
+  return comparedOf(
+    readsOf({
+      changes: uncommitted,
+      files: { isPending: false, data: committed.map(committedFile) },
+    }),
+  );
+}
+
+const onlyUntracked = comparedWith({ modified: [], untracked: ["u"], staged: [] }, []);
+
+test("the sidebar leaves out each group without files", () => {
+  expect(headings(groupsOf(onlyUntracked, ""))).toStrictEqual(["UNTRACKED FILES (1)"]);
+  expect(headings(groupsOf(onlyUntracked, "", { group: "untracked", path: "u" }))).toStrictEqual([
+    "UNTRACKED FILES (1)",
+  ]);
+});
+
+test.each<[Open, string]>([
+  [{ group: "modified" }, "MODIFIED FILES (0)"],
+  [{ group: "staged" }, "STAGED FILES (0)"],
+  [{ group: "committed" }, "COMMITTED FILES (0)"],
+])("the sidebar lists a group without files while its view is open", (open, heading) => {
+  expect(headings(groupsOf(onlyUntracked, "", open))).toContain(heading);
+  expect(groupsOf(onlyUntracked, "", open)).toHaveLength(2);
+});
+
+const groupFiles = fc.uniqueArray(filePath, { maxLength: 3 });
+
+test("the sidebar lists every file of every group, and a group without files only while its view is open", () => {
+  fc.assert(
+    fc.property(
+      fc.record({ modified: groupFiles, untracked: groupFiles, staged: groupFiles }),
+      groupFiles,
+      fc.option(
+        fc.constantFrom(...fileGroups).map((group) => ({ group })),
+        { nil: undefined },
+      ),
+      (uncommitted, committed, open) => {
+        const listing = { ...uncommitted, committed };
+        const groups = groupsOf(comparedWith(uncommitted, committed), "", open);
+
+        expect(
+          groups.flatMap(({ name, paths }) => paths.map((path) => ({ group: name, path }))),
+        ).toStrictEqual(
+          fileGroups.flatMap((name) => listing[name].map((path) => ({ group: name, path }))),
+        );
+
+        for (const { name } of groups.filter(({ paths }) => paths.length === 0)) {
+          expect({ group: name }).toStrictEqual(open);
+        }
+      },
+    ),
+  );
+});
+
+const upToDate = comparedOf(
+  readsOf({ comparison: { isPending: false, data: comparisonOf({ behind: 0 }) } }),
+);
+
+test("the sidebar leaves out NEW ON BASE where the base has no commits the head hasn't", () => {
+  expect(sectionsOf(upToDate).map(({ heading }) => heading)).toStrictEqual(["COMMITS (2)"]);
+  expect(
+    sectionsOf(upToDate, "newOnBase", { group: "committed", path: "a" }).map(
+      ({ heading }) => heading,
+    ),
+  ).toStrictEqual(["COMMITS (2)"]);
+});
+
+test("the sidebar lists NEW ON BASE without commits while its view is open", () => {
+  expect(
+    sectionsOf(upToDate, "newOnBase", { group: "committed" }).map(({ heading }) => heading),
+  ).toStrictEqual(["COMMITS (2)", "NEW ON BASE (0)"]);
 });
 
 test("the sidebar has the comparison's bar once it's read", () => {

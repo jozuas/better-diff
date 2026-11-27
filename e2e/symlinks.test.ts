@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { commitAll, linkDirectory, runGit, worktreeFile, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
+import { headingOf } from "./keyboard";
 import { button, line, openFile, selectLines } from "./panel";
 
 // Commits `a/b.txt`, and puts a symlink in place of its directory, to one that has a `b.txt` of its
@@ -52,7 +53,7 @@ test("discarding a file in a directory that's become a symlink puts the director
   await button(page, "Discard").click();
   await button(page, "Confirm discard?").click();
 
-  await expect(page.getByRole("heading", { name: "MODIFIED FILES (0)" })).toBeVisible();
+  await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
   expect(runGit(repository, ["status", "--porcelain", "--untracked-files=all"])).toBe("");
   expect(lstatSync(join(repository, "a")).isDirectory()).toBe(true);
   expect(worktreeFile(repository, ".git/outside/b.txt")?.toString()).toBe("outside\n");

@@ -4,7 +4,7 @@ import { branchAt, commit, remoteBranch, startOn } from "../test/commits";
 import { runGit, writeFile } from "../test/repository";
 import { branchOff, commitFile, commitRow, comparisonBar, saying, shortOf } from "./commits";
 import { expect, test } from "./fixtures";
-import { heading } from "./keyboard";
+import { heading, headingOf } from "./keyboard";
 import { box, button, group } from "./panel";
 
 // Has the remote branches with the names, each at HEAD.
@@ -64,7 +64,7 @@ test("while HEAD is detached, the bar names the head by HEAD's short hash", asyn
   await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
 });
 
-test('without a base, the base\'s name reads "No base", with nothing to swap with, and COMMITTED FILES and NEW ON BASE show "No base branch" when opened', async ({
+test('without a base, the base\'s name reads "No base", with nothing to swap with, NEW ON BASE isn\'t listed, and COMMITTED FILES is only while its view is open, from RECENT COMMITS\'s heading, where it shows "No base branch"', async ({
   app,
   page,
   repository,
@@ -77,14 +77,13 @@ test('without a base, the base\'s name reads "No base", with nothing to swap wit
   await expect(comparisonBar(page, "No base...work")).toBeVisible();
   await expect(button(page, "Base: No base")).toBeVisible();
   await expect(button(page, "Swap base and head")).toHaveCount(0);
+  await expect(group(page, "RECENT COMMITS")).toHaveText([/^Change a\.txt/u]);
+  await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
+  await expect(headingOf(page, "NEW ON BASE")).toHaveCount(0);
 
-  await heading(page, "COMMITTED FILES (0)").click();
+  await page.getByRole("heading", { name: "RECENT COMMITS", exact: true }).click();
 
-  await expect(saying(page, "No base branch")).toBeVisible();
-
-  await heading(page, "NEW ON BASE (0)").click();
-
-  await expect(heading(page, "FILES NEW ON BASE (0)")).toBeVisible();
+  await expect(heading(page, "COMMITTED FILES (0)")).toBeVisible();
   await expect(saying(page, "No base branch")).toBeVisible();
 });
 
@@ -120,7 +119,7 @@ test("while HEAD has no commit, as on an orphan branch, the bar names the branch
   await expect(page.getByRole("button", { name: /COMMIT|NEW ON BASE/u })).toHaveCount(0);
 });
 
-test("where the two have no common history, the bar says \"No common history\" after their names, COMMITTED FILES lists none and says so when opened, as NEW ON BASE's heading does, and the commits' groups list their commits all the same", async ({
+test("where the two have no common history, the bar says \"No common history\" after their names, COMMITTED FILES lists none and says so when opened from COMMITS's heading, as NEW ON BASE's heading does, and the commits' groups list their commits all the same", async ({
   app,
   page,
   repository,
@@ -135,11 +134,12 @@ test("where the two have no common history, the bar says \"No common history\" a
   const bar = comparisonBar(page, "origin/main...unrelated");
 
   await expect(bar).toHaveText("‎origin/main‎unrelatedNo common history");
-  await expect(group(page, "COMMITTED FILES (0)")).toHaveCount(0);
+  await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
   await expect(group(page, "COMMITS (2)")).toHaveText([/^Add b/u, /^Start again/u]);
 
-  await heading(page, "COMMITTED FILES (0)").click();
+  await heading(page, "COMMITS (2)").click();
 
+  await expect(heading(page, "COMMITTED FILES (0)")).toBeVisible();
   await expect(saying(page, "No common history")).toHaveCount(2);
 
   await heading(page, "NEW ON BASE (1)").click();

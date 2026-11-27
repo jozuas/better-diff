@@ -245,7 +245,7 @@ export function Sidebar({
     panelWidth,
   );
 
-  const sections = useListedSections(directory, sectionsOf(compared), collapsed);
+  const sections = useListedSections(directory, sectionsOf(compared, narrowed, open), collapsed);
 
   return (
     <>
@@ -265,7 +265,7 @@ export function Sidebar({
                   theme={theme}
                 />
               }
-              groups={groupsOf(compared, filter)}
+              groups={groupsOf(compared, filter, open)}
               sections={sections}
               narrowed={narrowed}
               onNarrow={onNarrow}
