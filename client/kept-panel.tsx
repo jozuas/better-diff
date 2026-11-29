@@ -193,6 +193,7 @@ function useKeptState(tab: PluginTab, directory: string, changes: Listed | undef
   const [picked, setPicked] = useState<Picked>({ base: started.base, head: started.head });
   const [narrowed, setNarrowed] = useState(started.narrowed);
   const [fileListWidth, setFileListWidth] = useState(started.fileListWidth);
+  const [commitsHeight, setCommitsHeight] = useState(started.commitsHeight);
   const [picking, setPicking] = useState<Picking>();
 
   const [compared, comparison] = useCompared(directory, changes, {
@@ -212,8 +213,10 @@ function useKeptState(tab: PluginTab, directory: string, changes: Listed | undef
   const latestKeep = useLatest(keep);
 
   useEffect(() => {
-    latestKeep.current(keptOf({ fileListWidth, open, collapsed, filter, ...picked, narrowed }));
-  }, [latestKeep, fileListWidth, open, collapsed, filter, picked, narrowed]);
+    latestKeep.current(
+      keptOf({ fileListWidth, commitsHeight, open, collapsed, filter, ...picked, narrowed }),
+    );
+  }, [latestKeep, fileListWidth, commitsHeight, open, collapsed, filter, picked, narrowed]);
 
   const sidebar: SidebarState = {
     open,
@@ -226,6 +229,8 @@ function useKeptState(tab: PluginTab, directory: string, changes: Listed | undef
     },
     width: fileListWidth,
     onWidth: setFileListWidth,
+    commitsHeight,
+    onCommitsHeight: setCommitsHeight,
     narrowed,
     onNarrow: (next?: Narrowed) => {
       setNarrowed(next);

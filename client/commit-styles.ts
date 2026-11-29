@@ -16,15 +16,10 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     author: { flexShrink: 100, fontSize: fonts.small, color: theme.colors.foregroundMuted },
     detail: { flexShrink: 0, fontSize: fonts.small, color: theme.colors.foregroundMuted },
     more: { fontSize: fonts.text, color: theme.colors.foregroundMuted },
-    // At the bottom of the sidebar, as tall as its groups, up to half the sidebar, whatever the
-    // files above it, so its rows stay where they are as a commit selected changes those.
-    pane: {
-      flexGrow: 0,
-      flexShrink: 0,
-      maxHeight: "50%",
-      borderTopWidth: 1,
-      borderTopColor: theme.colors.border,
-    },
+    // At the bottom of the sidebar, under its separator's line, as tall as its groups, up to the
+    // height it's at most, whatever the files above it, so its rows stay where they are as a commit
+    // selected changes those.
+    pane: { flexGrow: 0, flexShrink: 0 },
     groups: { paddingVertical: 8 },
   });
 }

@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 
 import { commitAll, runGit, writeFile } from "../test/repository";
+import { branchOff, emptyCommits } from "./commits";
 import { expect, test } from "./fixtures";
 import { box, button, group, line, openFile, row } from "./panel";
 import { comment, openReview } from "./review";
@@ -158,6 +159,28 @@ test("the separator shows its line in the accent colour while the pointer is ove
 
   await page.mouse.move(0, 0);
   await expect.poll(looks).toBe(plain);
+});
+
+test("the line above the commits shows in the accent colour while the pointer is over it", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  emptyCommits(repository, "Step", 3);
+
+  await app.openPanel();
+  await expect(group(page, "COMMITS (3)")).toHaveCount(3);
+  const separator = page.getByRole("separator", { name: "Commit list height" });
+  const looks = looksOf(separator);
+  const plain = await looks();
+
+  await separator.hover();
+  await expect.poll(looks).not.toBe(plain);
+
+  await page.mouse.move(0, 0);
+  await expect.poll(looks).toBe(plain);
+  expect(runGit(repository, ["rev-list", "--count", "origin/main..HEAD"])).toBe("3\n");
 });
 
 // Rests the pointer on the control, and expects its key to show under it.

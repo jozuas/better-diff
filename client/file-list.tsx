@@ -40,6 +40,7 @@ import { restingView, useKeyUp } from "./keyboard";
 import type { Point } from "./menu";
 import { passing } from "./passing";
 import type { Passing } from "./passing";
+import { whileShown } from "./shown";
 import { filterKey, headingKey, listed, rowKey, settledStop } from "./sidebar-keys";
 import type { SidebarList } from "./sidebar-keys";
 import type { StopHandlers } from "./sidebar-rows";
@@ -49,6 +50,8 @@ import { nothingFocused, useLatest } from "./web";
 
 const styles = StyleSheet.create({
   fileList: { flex: 1 },
+  // The room under the filter, which the files and the commits share.
+  panes: { flex: 1 },
   list: { paddingVertical: 8 },
 });
 
@@ -73,6 +76,9 @@ interface FileListProps {
   // The groups whose files are hidden, and what collapses a group, or expands it if it's collapsed.
   collapsed: readonly SectionName[];
   onToggle: (group: SectionName) => void;
+  // The height the commits' pane is at most, if one's been wanted, and what hears one wanted.
+  commitsHeight: number | null;
+  onCommitsHeight: (height: number) => void;
   controls: Controls;
   // Copies what a file's menu item names of the file at the path.
   onCopy: (item: CopyItem, path: string) => void;
@@ -212,6 +218,8 @@ export function FileList({
   onFilter,
   collapsed,
   onToggle,
+  commitsHeight,
+  onCommitsHeight,
   controls,
   onCopy,
   ignoring,
@@ -219,6 +227,7 @@ export function FileList({
   theme,
 }: FileListProps): ReactElement {
   const [menu, setMenu] = useState<{ file: OpenFile; point: Point }>();
+  const [room, setRoom] = useState(Number.POSITIVE_INFINITY);
   const [prompt, setPrompt] = useState<{ path: string; place: IgnorePlace; point: Point }>();
   const focus = useContext(KeyboardFocusContext);
   const id = useId();
@@ -259,38 +268,48 @@ export function FileList({
         onKey={(command) => filterKey(command, { filter, onFilter }, list, focus)}
         theme={theme}
       />
-      <ScrollView {...restingView} contentContainerStyle={styles.list}>
-        {groups.map((group) => (
-          <GroupSection
-            key={group.name}
-            group={group}
-            repositories={group.name === "committed" ? [] : repositories[group.name]}
-            open={open}
-            onOpenGroup={() => {
-              onOpenGroup(group.name);
-            }}
-            expanded={!collapsed.includes(group.name)}
-            onToggle={() => {
-              onToggle(group.name);
-            }}
-            stops={stops}
-            pending={pending}
-            controls={controls}
-            theme={theme}
-          />
-        ))}
-      </ScrollView>
-      <CommitSections
-        sections={sections}
-        narrowed={narrowed}
-        onNarrow={commitPasses.open}
-        open={open}
-        collapsed={collapsed}
-        onToggle={onToggle}
-        stops={stops}
-        controls={controls}
-        theme={theme}
-      />
+      <View
+        style={styles.panes}
+        onLayout={whileShown(({ height }) => {
+          setRoom(height);
+        })}
+      >
+        <ScrollView {...restingView} contentContainerStyle={styles.list}>
+          {groups.map((group) => (
+            <GroupSection
+              key={group.name}
+              group={group}
+              repositories={group.name === "committed" ? [] : repositories[group.name]}
+              open={open}
+              onOpenGroup={() => {
+                onOpenGroup(group.name);
+              }}
+              expanded={!collapsed.includes(group.name)}
+              onToggle={() => {
+                onToggle(group.name);
+              }}
+              stops={stops}
+              pending={pending}
+              controls={controls}
+              theme={theme}
+            />
+          ))}
+        </ScrollView>
+        <CommitSections
+          sections={sections}
+          narrowed={narrowed}
+          onNarrow={commitPasses.open}
+          open={open}
+          collapsed={collapsed}
+          onToggle={onToggle}
+          height={commitsHeight}
+          onHeight={onCommitsHeight}
+          room={room}
+          stops={stops}
+          controls={controls}
+          theme={theme}
+        />
+      </View>
       {menu === undefined ? null : (
         <FileMenu
           file={menu.file}

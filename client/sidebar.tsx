@@ -47,6 +47,10 @@ export interface SidebarState {
   // The file list's width as it was last let go of, and what hears it each time it's let go.
   width: number;
   onWidth: (width: number) => void;
+  // The height the commits' pane is at most, as its separator was last let go of, if it's been
+  // dragged, and what hears it each time it's let go.
+  commitsHeight: number | null;
+  onCommitsHeight: (height: number) => void;
   // What narrows the committed files, if anything, and what narrows them, and opens them.
   narrowed: Narrowed | undefined;
   onNarrow: (narrowed?: Narrowed) => void;
@@ -228,6 +232,8 @@ export function Sidebar({
   onToggle,
   width: kept,
   onWidth,
+  commitsHeight,
+  onCommitsHeight,
   controls,
   refresh,
   panelWidth,
@@ -279,6 +285,8 @@ export function Sidebar({
               onFilter={onFilter}
               collapsed={collapsed}
               onToggle={onToggle}
+              commitsHeight={commitsHeight}
+              onCommitsHeight={onCommitsHeight}
               controls={controls}
               onCopy={onCopy}
               ignoring={ignoring}
@@ -289,7 +297,9 @@ export function Sidebar({
         </Queried>
       </View>
       <Separator
-        width={width}
+        orientation="vertical"
+        label="File list width"
+        size={width}
         onResize={onResize}
         onResized={onResized}
         onFit={onFit}

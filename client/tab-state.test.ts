@@ -20,10 +20,14 @@ const picked = fc.option(
 
 const sections = fc.shuffledSubarray([...sectionNames]);
 
+// A height wanted of the commits' pane, or none.
+const commitsHeight = fc.option(fc.integer({ min: 0, max: 4000 }), { nil: null });
+
 // What a tab kept.
 const kept: fc.Arbitrary<TabState> = fc.record(
   {
     fileListWidth: fc.integer({ min: 0, max: 4000 }),
+    commitsHeight,
     open: fc.option(opened, { nil: null }),
     collapsed: sections,
     expanded: sections,
@@ -39,6 +43,7 @@ const kept: fc.Arbitrary<TabState> = fc.record(
 const shown: fc.Arbitrary<Shown> = fc.record(
   {
     fileListWidth: fc.integer({ min: 0, max: 4000 }),
+    commitsHeight,
     open: fc.option(opened, { nil: undefined }),
     collapsed: sections,
     filter: fc.string({ unit: "binary" }),
@@ -49,7 +54,7 @@ const shown: fc.Arbitrary<Shown> = fc.record(
   { noNullPrototype: true },
 );
 
-test("a tab reads back what it kept: the file list's width, what's open, the sections collapsed and expanded, the filter, the base and the head, and what narrows the committed files", () => {
+test("a tab reads back what it kept: the file list's width, the commits' pane's height, what's open, the sections collapsed and expanded, the filter, the base and the head, and what narrows the committed files", () => {
   fc.assert(
     fc.property(kept, (state) => {
       expect(tabState.parse(state)).toStrictEqual(state);
@@ -57,9 +62,10 @@ test("a tab reads back what it kept: the file list's width, what's open, the sec
   );
 });
 
-test("a tab that kept only the file list's width has nothing open, no section collapsed or expanded, no filter, no base or head picked, and nothing narrowing the committed files", () => {
+test("a tab that kept only the file list's width has no height wanted of the commits' pane, nothing open, no section collapsed or expanded, no filter, no base or head picked, and nothing narrowing the committed files", () => {
   expect(tabState.parse({ fileListWidth: 380 })).toStrictEqual({
     fileListWidth: 380,
+    commitsHeight: null,
     open: null,
     collapsed: [],
     expanded: [],
@@ -70,9 +76,10 @@ test("a tab that kept only the file list's width has nothing open, no section co
   });
 });
 
-test("a tab starts with the file list 280 wide, nothing open, no section collapsed or expanded, no filter, no base or head picked, and nothing narrowing the committed files", () => {
+test("a tab starts with the file list 280 wide, no height wanted of the commits' pane, nothing open, no section collapsed or expanded, no filter, no base or head picked, and nothing narrowing the committed files", () => {
   expect(startingTab).toStrictEqual({
     fileListWidth: 280,
+    commitsHeight: null,
     open: null,
     collapsed: [],
     expanded: [],
@@ -101,13 +108,15 @@ test.each<[string, object]>([
   ["the committed files narrowed to all the head's commits", { narrowed: "commits" }],
   ["a base that isn't a name", { base: 1 }],
   ["a head that isn't a name", { head: 1 }],
+  ["a height of the commits' pane that isn't a number", { commitsHeight: "300" }],
 ])("a tab that kept %s isn't read", (_, state) => {
   expect(tabState.safeParse({ fileListWidth: 280, ...state }).success).toBe(false);
 });
 
-test("a tab starts showing nothing open, what's new on the base collapsed, no filter, the default base and the worktree, and all the branch's commits", () => {
+test("a tab starts showing no height wanted of the commits' pane, nothing open, what's new on the base collapsed, no filter, the default base and the worktree, and all the branch's commits", () => {
   expect(shownIn(startingTab)).toStrictEqual({
     fileListWidth: 280,
+    commitsHeight: null,
     open: undefined,
     collapsed: ["newOnBase"],
     filter: "",
@@ -162,9 +171,10 @@ test("a tab that kept what's new on the base among the sections collapsed shows 
   ).toStrictEqual([]);
 });
 
-test("a tab keeps what's open, what narrows the committed files, and the base and the head picked, and shows them again", () => {
+test("a tab keeps the commits' pane's height, what's open, what narrows the committed files, and the base and the head picked, and shows them again", () => {
   const tab: Shown = {
     fileListWidth: 320,
+    commitsHeight: 240,
     open: { group: "committed", path: "a" },
     collapsed: ["newOnBase"],
     filter: "src",
@@ -175,6 +185,7 @@ test("a tab keeps what's open, what narrows the committed files, and the base an
 
   expect(keptOf(tab)).toStrictEqual({
     fileListWidth: 320,
+    commitsHeight: 240,
     open: { group: "committed", path: "a" },
     collapsed: [],
     expanded: [],

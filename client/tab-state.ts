@@ -33,14 +33,15 @@ export type Narrowed = z.infer<typeof narrowed>;
 // A commit selected in a commits' group.
 export type SelectedIn = Exclude<Narrowed, "newOnBase">;
 
-// What the panel keeps of each tab across reloads: the file list's width, what's open, if anything,
-// the sections collapsed, and of those that start collapsed, the ones expanded, the filter, the
-// base and the head picked, a branch by its full name or a commit by its hash, if any is, and what
-// narrows the committed files, if anything does. A tab kept with only the width has the rest as a
-// tab starts. What a tab kept besides, as the review it kept before the workspace kept reviews,
+// What the panel keeps of each tab across reloads: the file list's width, the height the commits'
+// pane is at most, if one's been wanted, what's open, if anything, the sections collapsed, and of
+// those that start collapsed, the ones expanded, the filter, the base and the head picked, a branch
+// by its full name or a commit by its hash, if any is, and what narrows the committed files, if
+// anything does. A tab kept with only the width has the rest as a tab starts. What a tab kept besides, as the review it kept before the workspace kept reviews,
 // isn't read.
 export const tabState = z.object({
   fileListWidth: z.number(),
+  commitsHeight: z.number().nullable().default(null),
   open: open.nullable().default(null),
   collapsed: z.array(section).default([]),
   expanded: z.array(section).default([]),
@@ -80,10 +81,11 @@ function keptCollapse(collapsed: readonly SectionName[]): Pick<TabState, "collap
 }
 
 // What a tab shows, as the panel has it: what's open and what narrows the committed files, if
-// anything, the sections collapsed, the filter, the file list's width, and the base and the head
-// picked.
+// anything, the sections collapsed, the filter, the file list's width, the height the commits' pane
+// is at most, if one's been wanted, and the base and the head picked.
 export interface Shown {
   fileListWidth: number;
+  commitsHeight: number | null;
   open: NonNullable<TabState["open"]> | undefined;
   collapsed: SectionName[];
   filter: string;
@@ -96,6 +98,7 @@ export interface Shown {
 export function shownIn(kept: TabState): Shown {
   return {
     fileListWidth: kept.fileListWidth,
+    commitsHeight: kept.commitsHeight,
     open: kept.open ?? undefined,
     collapsed: collapsedIn(kept),
     filter: kept.filter,
@@ -109,6 +112,7 @@ export function shownIn(kept: TabState): Shown {
 export function keptOf(shown: Shown): TabState {
   return {
     fileListWidth: shown.fileListWidth,
+    commitsHeight: shown.commitsHeight,
     open: shown.open ?? null,
     ...keptCollapse(shown.collapsed),
     filter: shown.filter,
