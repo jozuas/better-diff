@@ -25,7 +25,7 @@ function targets(open: boolean, comparable = true, tabbed = true) {
     done,
     targets: {
       focus: {
-        toSidebar: (place: "open" | "filter", tab?: SidebarTab) => {
+        toSidebar: (place: string, tab?: SidebarTab) => {
           done.push(`${place} in ${tab ?? "the tab shown"}`);
         },
       },
@@ -115,30 +115,43 @@ test("⌘G and ⇧⌘G do nothing while the find bar is closed, and the page hea
   expect(done).toStrictEqual([]);
 });
 
-test.each<[string, Open | undefined, unknown[]]>([
+test.each<[string, Open | undefined, boolean, unknown[]]>([
   [
     "the open file's row",
     { group: "modified", path: "a" },
+    true,
+    [{ stop: { group: "modified", path: "a" } }],
+  ],
+  [
+    "the open file's row, though focus isn't to move to the filter",
+    { group: "modified", path: "a" },
+    false,
     [{ stop: { group: "modified", path: "a" } }],
   ],
   [
     "the row of the file the files selected reach",
     { group: "staged", paths: ["a", "b"] },
+    true,
     [{ stop: { group: "staged", path: "b" } }],
   ],
-  ["the open group's heading", { group: "untracked" }, [{ stop: { group: "untracked" } }]],
-  ["the filter, with nothing open", undefined, ["filter"]],
-])("what's open in Files is %s", (_, open, moved) => {
+  ["the open group's heading", { group: "untracked" }, true, [{ stop: { group: "untracked" } }]],
+  ["the filter, with nothing open", undefined, true, ["filter"]],
+  ["nowhere, with nothing open, as once the panel opens", undefined, false, []],
+])("what's open in Files is %s", (_, open, orFilter, moved) => {
   const done: unknown[] = [];
 
-  toOpenFile(open, {
-    toStop: (stop) => {
-      done.push({ stop });
+  toOpenFile(
+    open,
+    {
+      toStop: (stop) => {
+        done.push({ stop });
+      },
+      toFilter: () => {
+        done.push("filter");
+      },
     },
-    toFilter: () => {
-      done.push("filter");
-    },
-  });
+    orFilter,
+  );
 
   expect(done).toStrictEqual(moved);
 });

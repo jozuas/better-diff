@@ -204,6 +204,8 @@ interface Status {
   // What git status prints.
   output: string;
   entries: Entry[];
+  // The commit HEAD is at, as its header names it: none while it has none.
+  head: string | null;
 }
 
 async function statusOf(directory: string, index?: string, signal?: AbortSignal): Promise<Status> {
@@ -218,8 +220,9 @@ async function statusOf(directory: string, index?: string, signal?: AbortSignal)
   );
 
   const output = status.toString();
+  const fields = output.split("\0");
 
-  return { output, entries: [...entriesOf(output.split("\0").values())] };
+  return { output, entries: [...entriesOf(fields.values())], head: headOf(fields) };
 }
 
 function pathsOf(entries: readonly Entry[], isListed: (entry: Entry) => boolean): string[] {
@@ -428,7 +431,7 @@ export async function listChanges({
   return {
     ...groupsOf(entries),
     repositories: repositoriesOf(entries),
-    head: headOf(status.output.split("\0")),
+    head: status.head,
     version,
   };
 }

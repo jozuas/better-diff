@@ -339,8 +339,8 @@ export function useSelecting(
   });
 }
 
-// Moves focus to what's open in the sidebar's tab that shows once the changes are first listed in
-// the panel with the id, unless focus is in a text field then, as in a message being written, or
+// Moves focus to what's open in the sidebar's tab that shows, if anything is, once the changes are
+// first listed in the panel with the id, unless focus is in a text field then, as in a message being written, or
 // already in the panel, as once Better Diff opens, and each time Paseo's command center asks for
 // the workspace's panel, once it shows.
 export function useFocusOnOpen(
@@ -351,7 +351,7 @@ export function useFocusOnOpen(
 ): void {
   useEffect(() => {
     function enter(): void {
-      focus.toSidebar("open");
+      focus.toSidebar("openOnly");
     }
 
     if (!listed) {

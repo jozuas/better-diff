@@ -92,6 +92,11 @@ test('says "No uncommitted changes" in place of a diff while only the committed 
   expect(placeholder(committed("a"))).toBe("No uncommitted changes");
 });
 
+test("asks to open a file while only the committed files list any, of what has no uncommitted changes, as a head other than the worktree", () => {
+  expect(placeholder(committed("a"), false)).toBe("Select a file to see its changes.");
+  expect(placeholder(committed(), false)).toBe("No changes");
+});
+
 test.each(worktreeGroups)(
   "asks to open a file while %s files has one, with files committed too or without",
   (name) => {

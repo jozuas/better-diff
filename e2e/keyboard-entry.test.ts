@@ -32,6 +32,19 @@ test("opening the panel, unless focus is in a text field, moves focus to the ope
   await expect(button(page, "a.txt")).toBeFocused();
 });
 
+test("opening the panel with nothing open moves focus nowhere in it, rather than to the filter, where keys pressed next would be typed", async ({
+  app,
+  page,
+}) => {
+  await app.openPanel();
+  await expect(line(page, "No changes")).toBeVisible();
+  await page.evaluate(
+    "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
+  );
+
+  await expect(page.getByRole("textbox", { name: "Filter files" })).not.toBeFocused();
+});
+
 test("opening the panel while focus is in a text field, as Paseo's command center's, leaves focus there", async ({
   app,
   page,

@@ -92,17 +92,18 @@ export function panelCommand(command: CommandIn<"panel">, targets: PanelTargets)
 }
 
 // Moves focus to what's open in Files: the open file's row or the open group's heading, or with
-// nothing open, to the filter.
+// nothing open, to the filter, `orFilter`, or nowhere.
 export function toOpenFile(
   open: Open | undefined,
   focus: Pick<KeyboardFocus, "toStop" | "toFilter">,
+  orFilter: boolean,
 ): void {
   const stop = openStop(open);
 
-  if (stop === undefined) {
-    focus.toFilter();
-  } else {
+  if (stop !== undefined) {
     focus.toStop(stop);
+  } else if (orFilter) {
+    focus.toFilter();
   }
 }
 

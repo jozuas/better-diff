@@ -2,7 +2,7 @@ import { groupActions } from "./actions";
 import type { Controls, IconAction, RowActions } from "./actions";
 import { settled } from "./focus";
 import type { KeyboardFocus } from "./focus";
-import { isOpen, reachedFile, selectedBy } from "./groups";
+import { isGroupOpen, isOpen, reachedFile, selectedBy } from "./groups";
 import type { GroupName, Open, OpenFile, OpenFiles, SectionName, SidebarGroup } from "./groups";
 import type { CommandIn } from "./keymap";
 import { runsAction, runShortcut } from "./shortcuts";
@@ -62,7 +62,7 @@ export interface HeadingKeys {
   // Its actions, while it has any.
   bar: Bar | undefined;
   expanded: boolean;
-  // Whether the group is open.
+  // Whether the group is open, or for a group of commits, its heading is what's selected.
   open: boolean;
   onToggle: () => void;
   onOpen: () => void;
@@ -191,13 +191,15 @@ export function rowKey(command: CommandIn<"row">, row: RowKeys, sidebar: Sidebar
 }
 
 // → in a group's heading: expands the group, or once it's expanded, opens it, with focus in its
-// diff once it shows.
+// diff once it shows. A group of commits' heading selected while only a file of it is open, as
+// once a tab starts with COMMITS's heading selected, opens all its files.
 function expand({
   shows,
   expanded,
   open,
   onToggle,
   onOpen,
+  list,
   focus,
 }: HeadingKeys & Sidebar): boolean {
   if (!expanded) {
@@ -206,11 +208,13 @@ function expand({
     return true;
   }
 
-  if (!open) {
+  const shown = open && isGroupOpen(list.open, shows);
+
+  if (!shown) {
     onOpen();
   }
 
-  focus.toGroup(shows, open);
+  focus.toGroup(shows, shown);
 
   return true;
 }

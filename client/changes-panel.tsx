@@ -12,7 +12,14 @@ import { changesRpc, versionRpc } from "../shared/changes";
 import { applyFileRpc, applyGroupRpc, applyLinesRpc, applyModeRpc, diffRpc } from "../shared/diff";
 import type { Controls } from "./actions";
 import type { Server, Where } from "./apply";
-import { committedIn, comparisonIn, listingIn, placeholderOf } from "./compared-model";
+import {
+  commentable,
+  committedIn,
+  comparisonIn,
+  listingIn,
+  placeholderOf,
+  tabTargets,
+} from "./compared-model";
 import { compareTargets } from "./comparison";
 import { confirmation } from "./confirmation";
 import { applyAndTell, controlsStore, runBusy } from "./controls";
@@ -30,7 +37,6 @@ import { readAt, refreshOf } from "./refresh";
 import { requests } from "./requests";
 import { ReviewProvider } from "./review";
 import { pendingCounts } from "./review-list";
-import { hasTabs } from "./selecting";
 import { whileShown } from "./shown";
 import { ShownDiffsContext, shownFileKey } from "./shown-diffs";
 import { Sidebar } from "./sidebar";
@@ -192,17 +198,7 @@ function ChangesView({
     controls,
     findBar.keys,
     compareTargets(comparisonIn(compared), sidebar.onPicking, sidebar.onPick),
-    {
-      show: (tab) => {
-        const tabbed = hasTabs(comparisonIn(compared));
-
-        if (tabbed) {
-          sidebar.onSidebarTab(tab);
-        }
-
-        return tabbed || tab === "files";
-      },
-    },
+    tabTargets(compared, sidebar.onSidebarTab),
   );
   useFocusOnOpen(requests, { workspace, panel: id }, focus, listing !== undefined);
 
@@ -252,7 +248,7 @@ function ChangesView({
               directory={directory}
               workspace={workspace}
               {...review}
-              listed={changes.data}
+              listed={commentable(changes.data, compared)}
               onOpen={sidebar.onOpenUncommitted}
               hideWhitespace={hideWhitespace}
               theme={theme}

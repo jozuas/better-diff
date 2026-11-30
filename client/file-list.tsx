@@ -176,8 +176,8 @@ function usePassingSelected(
 }
 
 // Has the sidebar show its tab, so that keys move focus to what's open in it: in Files, the open
-// file's row or the open group's heading, or with nothing open, the filter, and in Commits, the row
-// or heading of what's selected.
+// file's row or the open group's heading, or with nothing open, the filter, or nowhere, and in
+// Commits, the row or heading of what's selected.
 function useShownTab(tab: SidebarTab | undefined, list: ListState): void {
   const focus = useContext(KeyboardFocusContext);
   const latest = useLatest(list);
@@ -186,11 +186,11 @@ function useShownTab(tab: SidebarTab | undefined, list: ListState): void {
     () =>
       focus.addSidebar({
         tab,
-        toOpen: () => {
+        toOpen: (orFilter) => {
           const { open, selected } = latest.current;
 
           if (tab !== "commits") {
-            toOpenFile(open, focus);
+            toOpenFile(open, focus, orFilter);
           } else if (selected !== undefined) {
             focus.toStop(selectedStop(selected));
           }

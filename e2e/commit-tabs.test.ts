@@ -262,6 +262,32 @@ test("F shows Files and C shows Commits, from anywhere in the panel but a text f
   expect(status(repository)).toBe("?? b.txt\n");
 });
 
+test("→ in COMMITS's heading, selected while only the first committed file is open, as once a tab starts with nothing uncommitted, opens all the branch's files, with focus in their diff", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitFile(repository, "a.txt", "changed a\n");
+  commitFile(repository, "c.txt", "c\n");
+
+  await app.openPanel();
+
+  await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
+  await expect(fileBar(page, "COMMITTED c.txt")).toHaveCount(0);
+  await expect(button(page, "a.txt")).toBeFocused();
+
+  await page.keyboard.press("c");
+
+  await expect(heading(page, "COMMITS (2)")).toBeFocused();
+
+  await page.keyboard.press("ArrowRight");
+
+  await expect(fileBar(page, "COMMITTED c.txt")).toBeVisible();
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+  expect(status(repository)).toBe("");
+});
+
 test("↓ and ↑ move focus only within Commits while it shows, selecting the uncommitted changes or the commit of each row they reach, → moves focus into the diff, to the first hunk it shows, and ← back to what's selected in Commits", async ({
   app,
   page,

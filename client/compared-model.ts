@@ -5,26 +5,15 @@ import type { CommitSection } from "./commit-lists";
 import { committedOf } from "./committed-files";
 import type { Committed, Narrowing } from "./committed-files";
 import type { Comparison } from "./comparison";
-import {
-  firstFile,
-  listedGroups,
-  placeholder,
-  reopened,
-  sidebarGroups,
-  worktreeGroups,
-} from "./groups";
-import type { Changes, GroupName, Hidden, Open, OpenFile, SidebarGroup } from "./groups";
-import {
-  committedAway,
-  groupsShown,
-  hasTabs,
-  seenAgain,
-  seenOf,
-  selectedOf,
-  uncommittedCount,
-} from "./selecting";
-import type { Seen, Uncommitted } from "./selecting";
+import { listedGroups, placeholder, sidebarGroups, worktreeGroups } from "./groups";
+import type { Changes, GroupName, Open, SidebarGroup, WorktreeGroup } from "./groups";
+import type { SidebarTargets } from "./panel-keys";
+import { groupsShown, hasTabs, selectedOf, uncommittedCount } from "./selecting";
+import type { Uncommitted } from "./selecting";
 import type { Selected, SidebarTab } from "./tab-state";
+
+// The uncommitted changes of a head other than the worktree.
+const noChanges: Pick<Changes, WorktreeGroup> = { modified: [], untracked: [], staged: [] };
 
 // The files each group lists, of those the sidebar has: the worktree's, and the committed ones.
 function listingOf(
@@ -167,18 +156,59 @@ export function sectionsOf(compared: Compared | undefined): readonly CommitSecti
       );
 }
 
-// The paths of the committed files, as read, whatever Files lists: none where the comparison can't
-// be read.
-function committedPaths(compared: Compared): string[] {
-  return compared.committed?.files.map(({ path }) => path) ?? [];
+// Whether what the tab compares has a head other than the worktree, which has no uncommitted
+// changes, once the comparison is read.
+function otherHead(compared: Compared): boolean {
+  return compared.comparison !== undefined && compared.comparison.head !== null;
+}
+
+// The files each group can list, of what the tab compares, whatever's selected: the uncommitted
+// ones, while the head is the worktree, and the committed ones, as read, where the comparison can
+// be.
+export function listable(compared: Compared): Changes {
+  const { modified, untracked, staged } = otherHead(compared) ? noChanges : compared.uncommitted;
+
+  return {
+    modified,
+    untracked,
+    staged,
+    committed: compared.committed?.files.map(({ path }) => path) ?? [],
+  };
 }
 
 // What shows in place of a diff while no file is open: nothing until the changes are listed, then
-// that there are none, uncommitted or committed, or none uncommitted, or else to open a file.
+// that there are none, uncommitted or committed, or none uncommitted, but for a head other than the
+// worktree, which has none, or else to open a file.
 export function placeholderOf(compared?: Compared): string {
-  return compared === undefined
-    ? ""
-    : placeholder({ ...compared.uncommitted, committed: committedPaths(compared) });
+  return compared === undefined ? "" : placeholder(listable(compared), !otherHead(compared));
+}
+
+// The uncommitted changes, of those listed, as a comment pressed in the review opens a file of
+// theirs: while Files can list them, none while the head is another than the worktree.
+export function commentable<Listed>(
+  listed: Listed | undefined,
+  compared: Compared | undefined,
+): Listed | undefined {
+  return compared !== undefined && otherHead(compared) ? undefined : listed;
+}
+
+// What keys show the sidebar's tabs with, of what the tab compares: either tab, while the sidebar
+// has them, which `onTab` shows, and without them, Files only, as it then lists what Files does.
+export function tabTargets(
+  compared: Compared | undefined,
+  onTab: (tab: SidebarTab) => void,
+): SidebarTargets {
+  return {
+    show: (tab) => {
+      const tabbed = hasTabs(compared?.comparison);
+
+      if (tabbed) {
+        onTab(tab);
+      }
+
+      return tabbed || tab === "files";
+    },
+  };
 }
 
 // The files each group lists, of what the tab compares, once it's read.
@@ -196,30 +226,6 @@ export function committedIn(compared: Compared | undefined): Committed | undefin
   return compared?.committed;
 }
 
-// What opens once the uncommitted changes are selected again: what was open in them, as far as they
-// still list it, or else the first file they list, with what the sidebar hides hidden.
-export function uncommittedOpen(
-  compared: Compared | undefined,
-  hidden: Hidden,
-  was?: Open,
-): Open | undefined {
-  return compared === undefined
-    ? undefined
-    : reopened(was, { ...compared.uncommitted, committed: [] }, hidden);
-}
-
-// The first of the committed files the sidebar would list, with what it hides hidden.
-export function firstCommitted(
-  compared: Compared | undefined,
-  hidden: Hidden,
-): OpenFile | undefined {
-  return compared === undefined
-    ? undefined
-    : firstFile({ ...compared.uncommitted, committed: committedPaths(compared) }, hidden, [
-        "committed",
-      ]);
-}
-
 // Which of the sidebar's tabs shows, of the one the tab keeps showing, while it has them.
 export function tabShown(compared: Compared | undefined, tab: SidebarTab): SidebarTab | undefined {
   return hasTabs(compared?.comparison) ? tab : undefined;
@@ -229,54 +235,4 @@ export function tabShown(compared: Compared | undefined, tab: SidebarTab): Sideb
 // the worktree.
 export function uncommittedListed(compared: Compared | undefined): number | undefined {
   return compared?.comparison?.head === null ? uncommittedCount(compared.uncommitted) : undefined;
-}
-
-// What's selected in Commits, of what the tab keeps selected, once what it compares is read, as
-// selecting it shows at once, while its committed files are read.
-export function selectionOf(compared?: Compared, kept?: Selected): Selected | undefined {
-  return compared === undefined
-    ? kept
-    : selectedOf(kept, compared.comparison, compared.uncommitted);
-}
-
-// What the tab is to keep selected in place of what it keeps, if anything: what's selected, once
-// it's something else, as once a tab starts with something, or picks a head without uncommitted
-// changes. Nothing where the comparison can't be read, so the tab keeps what it had for once it
-// can.
-export function selectionToKeep(
-  compared: Compared | undefined,
-  kept: Selected | undefined,
-): Selected | undefined {
-  if (compared === undefined) {
-    return undefined;
-  }
-
-  const selected = selectedOf(kept, compared.comparison, compared.uncommitted);
-
-  return selected !== kept && (kept === undefined || compared.comparison !== undefined)
-    ? selected
-    : undefined;
-}
-
-// The worktree as seen now, once it's seen otherwise than before.
-export function seenAnew(compared?: Compared, before?: Seen): Seen | undefined {
-  const seen =
-    compared === undefined ? undefined : seenOf(compared.uncommitted, compared.comparison);
-
-  return seen === undefined || seenAgain(seen, before) ? undefined : seen;
-}
-
-// Whether COMMITS's heading is to be selected in place of the uncommitted changes, as the worktree
-// is seen anew: they were selected, HEAD moved and left nothing uncommitted where something was,
-// and the branch has commits, so the work shows committed where it showed uncommitted.
-export function committedSince(
-  compared: Compared | undefined,
-  { before, seen }: { before: Seen | undefined; seen: Seen },
-  selected: Selected | undefined,
-): boolean {
-  return (
-    selected === "uncommitted" &&
-    committedAway(before, seen) &&
-    (compared?.comparison?.ahead ?? 0) > 0
-  );
 }

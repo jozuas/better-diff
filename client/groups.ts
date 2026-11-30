@@ -122,8 +122,9 @@ export function toggled(collapsed: SectionName[], name: SectionName): SectionNam
 }
 
 // What shows in place of a diff while no file is open: nothing until the changes are listed, then
-// that there are none, uncommitted or committed, or none uncommitted, or else to open a file.
-export function placeholder(changes?: Changes): string {
+// that there are none, uncommitted or committed, or while what's compared has uncommitted changes,
+// `uncommitted`, none of those, or else to open a file.
+export function placeholder(changes?: Changes, uncommitted = true): string {
   if (changes === undefined) {
     return "";
   }
@@ -132,7 +133,7 @@ export function placeholder(changes?: Changes): string {
     return "No changes";
   }
 
-  return worktreeGroups.every((name) => changes[name].length === 0)
+  return uncommitted && worktreeGroups.every((name) => changes[name].length === 0)
     ? "No uncommitted changes"
     : "Select a file to see its changes.";
 }

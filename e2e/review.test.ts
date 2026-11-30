@@ -1,4 +1,5 @@
 import { commitAll, runGit, worktreeFile, writeFile } from "../test/repository";
+import { branchOff, commitOnto, comparisonBar, pickerRow } from "./commits";
 import { expect, test } from "./fixtures";
 import { button, line, openFile } from "./panel";
 import {
@@ -156,6 +157,29 @@ test("the review is sent with the message written for the agent, Enter in it ask
   await comment(page, "delta", "Not needed");
 
   await expect(messageBox(await openReview(page, 1))).toHaveValue("");
+});
+
+test("a comment on a file of the uncommitted changes can't be pressed in the review while the head is another than the worktree, as Files doesn't list the file then", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitOnto(repository, "refs/heads/feature", "origin/main", "Feature work");
+  writeFile(repository, "a.txt", "a\nBRAVO\n");
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "BRAVO", "Why uppercase?");
+  await button(page, "Head: fix-login").click();
+  await pickerRow(page, "head", "feature").click();
+
+  await expect(comparisonBar(page, "origin/main...feature")).toBeVisible();
+
+  const opened = await openReview(page, 1);
+
+  await expect(opened.getByRole("button", { name: "Show line 2 of a.txt" })).toBeDisabled();
+  expect(runGit(repository, ["status", "--porcelain"])).toBe(" M a.txt\n");
 });
 
 test("comments on lines their file's diffs no longer have stay pending, listed as no longer there, and aren't sent", async ({

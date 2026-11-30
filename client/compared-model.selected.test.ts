@@ -2,21 +2,17 @@ import { expect, test } from "vitest";
 
 import { comparedWith, comparisonOf, feature, readCompared } from "../test/compared";
 import {
-  committedSince,
-  firstCommitted,
+  commentable,
+  listable,
   placeholderOf,
-  seenAnew,
-  selectionOf,
-  selectionToKeep,
   tabShown,
+  tabTargets,
   uncommittedListed,
-  uncommittedOpen,
 } from "./compared-model";
-import type { Selected } from "./tab-state";
+import type { SidebarTab } from "./tab-state";
 
 const nothing = { modified: [], untracked: [], staged: [] };
 const onlyUntracked = { modified: [], untracked: ["u"], staged: [] };
-const hidden = { filter: "", collapsed: [] };
 const unborn = { name: "new", ref: "refs/heads/new", commit: null };
 
 // What's compared of HEAD without a commit, as in a new repository.
@@ -81,51 +77,6 @@ test("the view says nothing until what's compared is read", () => {
   expect(placeholderOf()).toBe("");
 });
 
-test("selecting the uncommitted changes again opens what was open in them while they list it, or else the first file they list", () => {
-  const compared = readCompared({ selected: "commits" });
-
-  expect(uncommittedOpen(compared, hidden, { group: "staged", path: "s" })).toStrictEqual({
-    group: "staged",
-    path: "s",
-  });
-  expect(uncommittedOpen(compared, hidden, { group: "staged", path: "gone" })).toStrictEqual({
-    group: "modified",
-    path: "m",
-  });
-  expect(uncommittedOpen(compared, { filter: "u", collapsed: [] })).toStrictEqual({
-    group: "untracked",
-    path: "u",
-  });
-  expect(uncommittedOpen(compared, hidden, { group: "committed", path: "both" })).toStrictEqual({
-    group: "modified",
-    path: "m",
-  });
-  expect(uncommittedOpen(undefined, hidden, { group: "staged", path: "s" })).toBeUndefined();
-});
-
-test("selecting the uncommitted changes again opens none while there are none, never a committed file", () => {
-  const compared = comparedWith(nothing, ["a"], "commits");
-
-  expect(uncommittedOpen(compared, hidden, { group: "committed", path: "a" })).toBeUndefined();
-  expect(uncommittedOpen(compared, hidden)).toBeUndefined();
-});
-
-test("the first committed file is the first the sidebar would list of all the branch's, never an uncommitted one, with what it hides hidden, and none while it hides them all", () => {
-  const compared = readCompared({ selected: "uncommitted" });
-
-  expect(firstCommitted(compared, hidden)).toStrictEqual({
-    group: "committed",
-    path: "src/Login.ts",
-  });
-  expect(firstCommitted(compared, { filter: "bo", collapsed: [] })).toStrictEqual({
-    group: "committed",
-    path: "both",
-  });
-  expect(firstCommitted(compared, { filter: "", collapsed: ["committed"] })).toBeUndefined();
-  expect(firstCommitted(failed, hidden)).toBeUndefined();
-  expect(firstCommitted(undefined, hidden)).toBeUndefined();
-});
-
 test.each([
   ["while the head is the worktree, with a commit", readCompared(), "commits"],
   ["with another head", otherHead, "commits"],
@@ -149,75 +100,79 @@ test.each([
   },
 );
 
-test("what's selected is what the tab keeps until what it compares is read, and then what the comparison leaves selected", () => {
-  expect(selectionOf()).toBeUndefined();
-  expect(selectionOf(undefined, "commits")).toBe("commits");
-  expect(selectionOf(readCompared())).toBe("uncommitted");
-  expect(selectionOf(otherHead, "uncommitted")).toBe("commits");
+test("files can list the uncommitted changes while the head is the worktree, or the comparison can't be read, and the committed files, as read, whatever's selected", () => {
+  const { head: _, ...uncommitted } = readCompared().uncommitted;
+
+  expect(listable(readCompared({ selected: "newOnBase" }))).toStrictEqual({
+    ...uncommitted,
+    committed: ["src/Login.ts", "both"],
+  });
+  expect(listable(failed)).toStrictEqual({ ...uncommitted, committed: [] });
 });
 
-test.each<[string, Parameters<typeof selectionToKeep>, Selected | undefined]>([
-  ["what a tab starts with", [readCompared(), undefined], "uncommitted"],
-  [
-    "what a tab starts with, though the comparison can't be read",
-    [failed, undefined],
-    "uncommitted",
-  ],
-  [
-    "COMMITS's heading in place of the uncommitted changes of another head",
-    [otherHead, "uncommitted"],
-    "commits",
-  ],
-  ["the uncommitted changes, while HEAD has no commit", [withoutCommit, "commits"], "uncommitted"],
-  ["nothing else, where it keeps what's selected", [readCompared(), "newOnBase"], undefined],
-  ["nothing else, where the comparison can't be read", [failed, "commits"], undefined],
-  ["nothing, until what's compared is read", [undefined, undefined], undefined],
-])("the tab is to keep %s", (_, given, kept) => {
-  expect(selectionToKeep(...given)).toBe(kept);
+test("files can list no uncommitted changes with another head", () => {
+  expect(listable(otherHead)).toStrictEqual({
+    ...nothing,
+    committed: ["src/Login.ts", "both"],
+  });
 });
 
-const seenAt = { head: "aaaa1111", uncommitted: true };
-
-test("the worktree is seen anew as what's compared is first read, or read of another HEAD, or with nothing uncommitted", () => {
-  const compared = readCompared();
-  const clean = comparedWith(nothing, [], "uncommitted");
-
-  expect(seenAnew(compared)).toStrictEqual(seenAt);
-  expect(seenAnew(compared, { head: "bbbb2222", uncommitted: true })).toStrictEqual(seenAt);
-  expect(seenAnew(clean, seenAt)).toStrictEqual({ head: "aaaa1111", uncommitted: false });
+test("the view asks to open a file, rather than saying there are no uncommitted changes, with another head that has committed ones", () => {
+  expect(placeholderOf(otherHead)).toBe("Select a file to see its changes.");
 });
 
-test("the worktree isn't seen anew as it was seen, nor until what's compared is read, nor with another head", () => {
-  expect(seenAnew(readCompared(), seenAt)).toBeUndefined();
-  expect(seenAnew()).toBeUndefined();
-  expect(seenAnew(otherHead)).toBeUndefined();
+test("the view says there are no changes with another head that has none, though the worktree has uncommitted ones", () => {
+  const compared = readCompared({
+    comparison: { isPending: false, data: comparisonOf({ head: feature, ahead: 0 }) },
+    files: { isPending: false, data: [] },
+  });
+
+  expect(placeholderOf(compared)).toBe("No changes");
 });
 
-const moved = {
-  before: { head: "bbbb2222", uncommitted: true },
-  seen: { head: "aaaa1111", uncommitted: false },
-};
+const listed = { modified: ["m"], untracked: [], staged: [] };
 
-test("the heading of COMMITS is selected in place of the uncommitted changes once HEAD moves and leaves nothing uncommitted, where the branch has commits", () => {
-  expect(committedSince(readCompared(), moved, "uncommitted")).toBe(true);
+test.each([
+  ["while the head is the worktree", readCompared(), listed],
+  ["where the comparison can't be read, as Files then lists them", failed, listed],
+  ["until what's compared is read", undefined, listed],
+  ["not with another head, as Files doesn't list them", otherHead, undefined],
+] as const)(
+  "a comment pressed in the review opens a file of the uncommitted changes %s",
+  (_, compared, opened) => {
+    expect(commentable(listed, compared)).toBe(opened);
+  },
+);
+
+test("a comment pressed in the review opens nothing until the uncommitted changes are listed", () => {
+  expect(commentable<typeof listed>(undefined, readCompared())).toBeUndefined();
 });
 
-test.each<[string, Parameters<typeof committedSince>]>([
-  ["something else is selected", [readCompared(), moved, "newOnBase"]],
-  [
-    "the branch has no commits",
-    [
-      readCompared({ comparison: { isPending: false, data: comparisonOf({ ahead: 0 }) } }),
-      moved,
-      "uncommitted",
-    ],
-  ],
-  [
-    "HEAD stays",
-    [readCompared(), { ...moved, before: { head: "aaaa1111", uncommitted: true } }, "uncommitted"],
-  ],
-  ["the comparison can't be read", [failed, moved, "uncommitted"]],
-  ["what's compared isn't read", [undefined, moved, "uncommitted"]],
-])("the uncommitted changes stay selected where %s", (_, given) => {
-  expect(committedSince(...given)).toBe(false);
+test("a key shows either of the sidebar's tabs while it has them", () => {
+  const shown: SidebarTab[] = [];
+
+  const targets = tabTargets(readCompared(), (tab) => {
+    shown.push(tab);
+  });
+
+  expect([targets.show("commits"), targets.show("files")]).toStrictEqual([true, true]);
+  expect(shown).toStrictEqual(["commits", "files"]);
 });
+
+test.each([
+  ["while HEAD has no commit", withoutCommit],
+  ["where the comparison can't be read", failed],
+  ["until what's compared is read", undefined],
+] as const)(
+  "without the sidebar's tabs, %s, a key shows Files, as all it lists, and not Commits",
+  (_, compared) => {
+    const shown: SidebarTab[] = [];
+
+    const targets = tabTargets(compared, (tab) => {
+      shown.push(tab);
+    });
+
+    expect([targets.show("files"), targets.show("commits")]).toStrictEqual([true, false]);
+    expect(shown).toStrictEqual([]);
+  },
+);

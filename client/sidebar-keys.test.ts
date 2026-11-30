@@ -125,25 +125,53 @@ test("in a selected file's row, Escape opens just that file, and in another row,
   ]);
 });
 
-test.each<[CommandIn<"heading">, boolean, boolean, unknown[]]>([
-  ["collapse", true, false, [{ toggle: "untracked" }]],
-  ["collapse", true, true, [{ toggle: "untracked" }]],
-  ["collapse", false, false, []],
-  ["expand", false, false, [{ toggle: "untracked" }]],
-  ["expand", false, true, [{ toggle: "untracked" }]],
-  ["expand", true, false, [{ open: { group: "untracked" } }, { into: "untracked", open: false }]],
-  ["expand", true, true, [{ into: "untracked", open: true }]],
+test.each<[CommandIn<"heading">, boolean, boolean, Open | undefined, unknown[]]>([
+  ["collapse", true, false, undefined, [{ toggle: "untracked" }]],
+  ["collapse", true, true, { group: "untracked" }, [{ toggle: "untracked" }]],
+  ["collapse", false, false, undefined, []],
+  ["expand", false, false, undefined, [{ toggle: "untracked" }]],
+  ["expand", false, true, { group: "untracked" }, [{ toggle: "untracked" }]],
+  [
+    "expand",
+    true,
+    false,
+    undefined,
+    [{ open: { group: "untracked" } }, { into: "untracked", open: false }],
+  ],
+  ["expand", true, true, { group: "untracked" }, [{ into: "untracked", open: true }]],
 ])(
   "in a heading, %s with the group expanded: %s, and open: %s, does %o",
-  (command, expanded, opened, did) => {
+  (command, expanded, opened, open, did) => {
     const { done, sidebar, heading } = sidebarOf(
       sidebarGroups({ modified: [], untracked: ["a"], staged: [] }),
+      open,
     );
 
     expect(headingKey(command, heading("untracked", { expanded, opened }), sidebar)).toBe(true);
     expect(done).toStrictEqual(did);
   },
 );
+
+test.each<[string, Open | undefined, unknown[]]>([
+  [
+    "only one of the committed files is open, as once a tab starts with it selected, opens all of them, with focus in their diff once it shows",
+    { group: "committed", path: "a" },
+    [{ open: { group: "committed" } }, { into: "committed", open: false }],
+  ],
+  [
+    "all the committed files are open moves focus into their diff",
+    { group: "committed" },
+    [{ into: "committed", open: true }],
+  ],
+])("→ in COMMITS's heading, selected while %s", (_, open, did) => {
+  const { done, sidebar, commitHeading } = sidebarOf(
+    sidebarGroups({ modified: [], untracked: [], staged: [], committed: ["a"] }, "", ["committed"]),
+    open,
+  );
+
+  expect(headingKey("expand", commitHeading("commits", { opened: true }), sidebar)).toBe(true);
+  expect(done).toStrictEqual(did);
+});
 
 test("↓ and Enter in the filter move focus to the first file it lists, opening it, and do nothing while it lists none", () => {
   const groups = sidebarGroups({ modified: [], untracked: ["c"], staged: [] });

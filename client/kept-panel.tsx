@@ -9,20 +9,14 @@ import { useEffect, useMemo, useState } from "react";
 import type { changesRpc } from "../shared/changes";
 import { commitRpc, committedFilesRpc, comparisonRpc } from "../shared/comparison";
 import { betweenRead, narrowingRead, selectedRead, selectionGone } from "./committed-files";
-import {
-  committedSince,
-  comparedOf,
-  firstCommitted,
-  seenAnew,
-  selectionOf,
-  selectionToKeep,
-  uncommittedOpen,
-} from "./compared-model";
+import { comparedOf } from "./compared-model";
 import type { Compared } from "./compared-model";
 import { forgotten } from "./comparison";
 import type { Comparison, Picked, SelectedCommit } from "./comparison";
 import { toggled } from "./groups";
 import type { Changes, Hidden, Open } from "./groups";
+import { selecting, selectionNow } from "./kept-selection";
+import type { Selection, SelectionNow } from "./kept-selection";
 import { listedAnew, openedAfter } from "./opened";
 import type { ListedOf } from "./opened";
 import type { Picking } from "./picker";
@@ -177,12 +171,13 @@ function useCompared(
 // the open file whenever the changes are listed again and its group no longer lists it, as after an
 // action on it or an agent's change: past a hunk acted on, the next one is where it was. Once
 // they're listed of another base or head than the tab compared, the first file the sidebar lists,
-// as on opening Better Diff.
+// as on opening Better Diff. What `opens` has opens in place of all that, once it has something.
 function useOpen(
   kept: Open | undefined,
   changes: Changes | undefined,
   hidden: Hidden,
   compared: string,
+  opens: SelectionNow["opens"],
 ) {
   const [open, setOpen] = useState(kept);
   const [listed, setListed] = useState<ListedOf>();
@@ -193,34 +188,33 @@ function useOpen(
     setOpen(openedAfter(open, listed, next, hidden));
   }
 
+  if (opens !== undefined) {
+    setOpen(opens.open);
+  }
+
   return [open, setOpen] as const;
 }
 
-// What's selected in Commits, of what the tab keeps selected, once what it compares is read, as
-// selecting it shows at once, while its committed files are read: kept once it's something else,
-// as once a tab starts with something, or picks a head without uncommitted changes. `onSeen` hears
-// the worktree each time it's seen otherwise than before, as HEAD moves, with what's selected.
+// What's selected in Commits, of what the tab keeps selected, as selectionNow has it, with what the
+// tab is to keep selected told to `onKept`, and the worktree held as it was last seen.
 function useSelection(
   kept: Selected | undefined,
   onKept: (selected: Selected) => void,
   compared: Compared | undefined,
-  onSeen: (moved: { before: Seen | undefined; seen: Seen }, selected: Selected | undefined) => void,
-): Selected | undefined {
+  hidden: Hidden,
+): SelectionNow {
   const [before, setBefore] = useState<Seen>();
-  const selected = selectionOf(compared, kept);
-  const keeping = selectionToKeep(compared, kept);
-  const seen = seenAnew(compared, before);
+  const now = selectionNow(compared, kept, before, hidden);
 
-  if (keeping !== undefined) {
-    onKept(keeping);
+  if (now.keep !== undefined) {
+    onKept(now.keep);
   }
 
-  if (seen !== undefined) {
-    setBefore(seen);
-    onSeen({ before, seen }, selected);
+  if (now.seen !== undefined) {
+    setBefore(now.seen);
   }
 
-  return selected;
+  return now;
 }
 
 // What the panel shows of a tab, and what the tab compares, as read.
@@ -261,32 +255,23 @@ function useKeptState(tab: PluginTab, directory: string, changes: Listed | undef
     },
   });
 
-  const [open, setOpen] = useOpen(started.open, compared?.listing, hidden, JSON.stringify(picked));
+  const { selected, opens } = useSelection(keptSelection, setKeptSelection, compared, hidden);
 
-  const selected = useSelection(keptSelection, setKeptSelection, compared, (moved, now) => {
-    if (committedSince(compared, moved, now)) {
-      setKeptSelection("commits");
-      setOpen(firstCommitted(compared, hidden));
+  const [open, setOpen] = useOpen(
+    started.open,
+    compared?.listing,
+    hidden,
+    JSON.stringify(picked),
+    opens,
+  );
+
+  // Has what's selected, what's open, and what was open in the uncommitted changes, as given.
+  function select(next: Selection<Selected> | undefined): void {
+    if (next !== undefined) {
+      setKeptSelection(next.selected);
+      setOpen(next.open);
+      setUncommitted(next.held);
     }
-  });
-
-  // Selects the uncommitted changes, unless they are, opening what was open in them.
-  function selectUncommitted(): void {
-    if (selected !== "uncommitted") {
-      setKeptSelection("uncommitted");
-      setOpen(uncommittedOpen(compared, hidden, uncommitted));
-    }
-  }
-
-  // Selects something committed, opening all of it, and holds what was open in the uncommitted
-  // changes, while they were selected.
-  function selectCommitted(next: Selected): void {
-    if (selected === "uncommitted") {
-      setUncommitted(open);
-    }
-
-    setKeptSelection(next);
-    setOpen({ group: "committed" });
   }
 
   const latestKeep = useLatest(keep);
@@ -318,11 +303,7 @@ function useKeptState(tab: PluginTab, directory: string, changes: Listed | undef
     onWidth: setFileListWidth,
     selected,
     onSelect: (next) => {
-      if (next === "uncommitted") {
-        selectUncommitted();
-      } else {
-        selectCommitted(next);
-      }
+      select(selecting({ selected, open, held: uncommitted }, next, compared, hidden));
     },
     onOpenUncommitted: (file) => {
       setKeptSelection("uncommitted");
