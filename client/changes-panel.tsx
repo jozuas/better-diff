@@ -12,7 +12,7 @@ import { changesRpc, versionRpc } from "../shared/changes";
 import { applyFileRpc, applyGroupRpc, applyLinesRpc, applyModeRpc, diffRpc } from "../shared/diff";
 import type { Controls } from "./actions";
 import type { Server, Where } from "./apply";
-import { committedIn, comparisonIn, listingIn } from "./compared-model";
+import { committedIn, comparisonIn, listingIn, placeholderOf } from "./compared-model";
 import { compareTargets } from "./comparison";
 import { confirmation } from "./confirmation";
 import { applyAndTell, controlsStore, runBusy } from "./controls";
@@ -21,7 +21,7 @@ import { DiffView } from "./diff-view";
 import { DiffWithFind } from "./find-bar";
 import { usePanelFind } from "./find-page";
 import { KeyboardFocusContext, keyboardFocus } from "./focus";
-import { fileAfter, placeholder } from "./groups";
+import { fileAfter } from "./groups";
 import { KeptPanel } from "./kept-panel";
 import type { KeptPanelState } from "./kept-panel";
 import { WithKeyStrip } from "./key-strip";
@@ -30,6 +30,7 @@ import { readAt, refreshOf } from "./refresh";
 import { requests } from "./requests";
 import { ReviewProvider } from "./review";
 import { pendingCounts } from "./review-list";
+import { hasTabs } from "./selecting";
 import { whileShown } from "./shown";
 import { ShownDiffsContext, shownFileKey } from "./shown-diffs";
 import { Sidebar } from "./sidebar";
@@ -191,9 +192,19 @@ function ChangesView({
     controls,
     findBar.keys,
     compareTargets(comparisonIn(compared), sidebar.onPicking, sidebar.onPick),
-    sidebar.open,
+    {
+      show: (tab) => {
+        const tabbed = hasTabs(comparisonIn(compared));
+
+        if (tabbed) {
+          sidebar.onSidebarTab(tab);
+        }
+
+        return tabbed || tab === "files";
+      },
+    },
   );
-  useFocusOnOpen(requests, { workspace, panel: id }, focus, sidebar.open, listing !== undefined);
+  useFocusOnOpen(requests, { workspace, panel: id }, focus, listing !== undefined);
 
   const styles = useMemo(
     () =>
@@ -242,7 +253,7 @@ function ChangesView({
               workspace={workspace}
               {...review}
               listed={changes.data}
-              onOpen={sidebar.onOpen}
+              onOpen={sidebar.onOpenUncommitted}
               hideWhitespace={hideWhitespace}
               theme={theme}
             >
@@ -250,7 +261,7 @@ function ChangesView({
                 <ShownDiffsContext value={shownDiffs}>
                   <DiffView
                     open={sidebar.open}
-                    placeholder={placeholder(listing)}
+                    placeholder={placeholderOf(compared)}
                     committed={committedIn(compared)}
                     layout={layout}
                     directory={directory}

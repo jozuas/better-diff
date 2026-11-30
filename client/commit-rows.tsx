@@ -13,11 +13,13 @@ import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import type { CommandIn } from "./keymap";
 import { lookOf } from "./reveal";
-import { moreCommits } from "./sidebar-stops";
+import { uncommittedText } from "./selecting";
+import { moreCommits, uncommittedRow } from "./sidebar-stops";
 import type { SidebarStyles } from "./sidebar-styles";
 import { onMac } from "./web";
 
-// What a commit's row, or the one that lists more, hears keys with.
+// What a row of Commits hears keys with: a commit's, the one that lists more, or the uncommitted
+// changes'.
 export type OnCommitKey = (
   command: CommandIn<"commit">,
   row: CommitKeys,
@@ -52,7 +54,7 @@ function useRowFocus() {
 interface CommitRowProps {
   group: CommitGroup;
   commit: Commit;
-  // Whether the committed files are narrowed to it.
+  // Whether it's what's selected in Commits.
   selected: boolean;
   // When the rows were rendered, in milliseconds since 1970.
   now: number;
@@ -63,9 +65,9 @@ interface CommitRowProps {
 }
 
 // A commit's row: its subject, and at its end its author's name, its short hash and how long ago it
-// was committed. Pressed, it narrows the committed files to the commit's. With focus in it, keys
-// move focus on through the sidebar, → moves it into the commit's files' diffs, and Escape selects
-// none again.
+// was committed. Pressed, it selects the commit, so Files lists its files. With focus in it, keys
+// move focus on through Commits, → moves it into the commit's files' diffs, and Escape selects
+// COMMITS's heading.
 function RowOfCommit({
   group,
   commit,
@@ -180,6 +182,76 @@ export function MoreRow({
         {...handlers}
       >
         <Text style={commitStyles.more}>Show more commits</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+interface UncommittedRowProps {
+  // How many files the uncommitted changes change.
+  count: number;
+  selected: boolean;
+  onSelect: () => void;
+  onCommitKey: OnCommitKey;
+  styles: SidebarStyles;
+  commitStyles: CommitStyles;
+}
+
+// The row of the uncommitted changes, at the top of Commits: "Uncommitted changes", with how many
+// files they change at its end, or "No uncommitted changes". Pressed, it selects them, so Files
+// lists them. With focus in it, keys move focus on through Commits, and → moves it into the diff
+// of what's open of them.
+export function UncommittedRow({
+  count,
+  selected,
+  onSelect,
+  onCommitKey,
+  styles,
+  commitStyles,
+}: UncommittedRowProps): ReactElement {
+  const { focused, revealed, handlers } = useRowFocus();
+  const look = lookOf(selected, true, revealed);
+  const id = useId();
+  const focus = useContext(KeyboardFocusContext);
+  const buttonRef = useRef<View>(null);
+  const { label, files } = uncommittedText(count);
+
+  useLayoutEffect(
+    () =>
+      focus.addRow(uncommittedRow, {
+        focus: () => {
+          buttonRef.current?.focus();
+        },
+      }),
+    [focus],
+  );
+
+  useCommands(id, "commit", (command, _own, repeat) =>
+    onCommitKey(command, { stop: uncommittedRow }, repeat),
+  );
+
+  return (
+    <View nativeID={id} style={commitStyles.uncommitted}>
+      <Hinted focused={focused} hints={() => hintsIn.uncommitted(onMac())} />
+      <Pressable
+        ref={buttonRef}
+        tabIndex={-1}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ selected }}
+        style={[styles.row, styles[look]]}
+        onPress={onSelect}
+        {...handlers}
+      >
+        <View style={commitStyles.line}>
+          <Text
+            numberOfLines={1}
+            style={[styles.path, commitStyles.subject, look === "plain" && styles.dimmedPath]}
+          >
+            {label}
+          </Text>
+          {files === undefined ? null : <Text style={commitStyles.detail}>{files}</Text>}
+        </View>
       </Pressable>
     </View>
   );

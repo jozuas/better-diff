@@ -2,7 +2,15 @@ import { join } from "node:path";
 
 import { branchAt, commit, remoteBranch, startOn } from "../test/commits";
 import { runGit, writeFile } from "../test/repository";
-import { branchOff, commitFile, commitRow, comparisonBar, saying, shortOf } from "./commits";
+import {
+  branchOff,
+  commitFile,
+  commitRow,
+  comparisonBar,
+  saying,
+  shortOf,
+  showTab,
+} from "./commits";
 import { expect, test } from "./fixtures";
 import { heading, headingOf } from "./keyboard";
 import { box, button, group } from "./panel";
@@ -77,14 +85,20 @@ test('without a base, the base\'s name reads "No base", with nothing to swap wit
   await expect(comparisonBar(page, "No base...work")).toBeVisible();
   await expect(button(page, "Base: No base")).toBeVisible();
   await expect(button(page, "Swap base and head")).toHaveCount(0);
-  await expect(group(page, "RECENT COMMITS")).toHaveText([/^Change a\.txt/u]);
   await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
+
+  await showTab(page, "Commits");
+
+  await expect(group(page, "RECENT COMMITS")).toHaveText([/^Change a\.txt/u]);
   await expect(headingOf(page, "NEW ON BASE")).toHaveCount(0);
 
   await page.getByRole("heading", { name: "RECENT COMMITS", exact: true }).click();
 
-  await expect(heading(page, "COMMITTED FILES (0)")).toBeVisible();
   await expect(saying(page, "No base branch")).toBeVisible();
+
+  await showTab(page, "Files");
+
+  await expect(heading(page, "COMMITTED FILES (0)")).toBeVisible();
 });
 
 test("while HEAD has no commit, as in a new repository, the bar names the branch alone, and the sidebar has only the worktree's groups", async ({
@@ -135,19 +149,31 @@ test("where the two have no common history, the bar says \"No common history\" a
 
   await expect(bar).toHaveText("‎origin/main‎unrelatedNo common history");
   await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
+
+  await showTab(page, "Commits");
+
   await expect(group(page, "COMMITS (2)")).toHaveText([/^Add b/u, /^Start again/u]);
 
   await heading(page, "COMMITS (2)").click();
 
-  await expect(heading(page, "COMMITTED FILES (0)")).toBeVisible();
   await expect(saying(page, "No common history")).toHaveCount(2);
 
+  await showTab(page, "Files");
+
+  await expect(heading(page, "COMMITTED FILES (0)")).toBeVisible();
+
+  await showTab(page, "Commits");
   await heading(page, "NEW ON BASE (1)").click();
 
-  await expect(heading(page, "FILES NEW ON BASE (0)")).toBeVisible();
   await expect(saying(page, "No common history")).toHaveCount(2);
 
+  await showTab(page, "Files");
+
+  await expect(heading(page, "FILES NEW ON BASE (0)")).toBeVisible();
+
+  await showTab(page, "Commits");
   await commitRow(page, "COMMITS (2)", "Add b").click();
+  await showTab(page, "Files");
 
   await expect(group(page, `FILES IN ${shortOf(repository)} (1)`)).toHaveText(["b.txt"]);
   expect(() => runGit(repository, ["merge-base", "origin/main", "HEAD"])).toThrow();

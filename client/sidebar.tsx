@@ -14,14 +14,14 @@ import { excludesFileRpc, ignoreRpc, patternsRpc } from "../shared/ignore";
 import type { Controls } from "./actions";
 import { limited, listedSection, moreListed, noCommits } from "./commit-lists";
 import type { CommitSection, ListedSection } from "./commit-lists";
-import { barShown, groupsOf, sectionsOf } from "./compared-model";
+import { barShown, groupsOf, sectionsOf, tabShown, uncommittedListed } from "./compared-model";
 import type { Compared } from "./compared-model";
 import type { Comparison, Picked } from "./comparison";
 import { SidebarBar } from "./comparison-bar";
 import { copy } from "./copy";
 import type { CopyItem } from "./copy";
 import { FileList } from "./file-list";
-import type { Open, SectionName } from "./groups";
+import type { Open, OpenFile, SectionName } from "./groups";
 import { linkedMessage } from "./ignore";
 import type { Place } from "./ignore";
 import type { Ignoring } from "./ignore-prompt";
@@ -29,7 +29,7 @@ import type { Picking } from "./picker";
 import { Queried } from "./queried";
 import { fileListWidth } from "./resize";
 import { Separator } from "./separator";
-import type { Narrowed } from "./tab-state";
+import type { Selected, SidebarTab } from "./tab-state";
 import { fittingWidth } from "./web";
 
 type Listed = RpcOutput<typeof changesRpc>;
@@ -47,13 +47,15 @@ export interface SidebarState {
   // The file list's width as it was last let go of, and what hears it each time it's let go.
   width: number;
   onWidth: (width: number) => void;
-  // The height the commits' pane is at most, as its separator was last let go of, if it's been
-  // dragged, and what hears it each time it's let go.
-  commitsHeight: number | null;
-  onCommitsHeight: (height: number) => void;
-  // What narrows the committed files, if anything, and what narrows them, and opens them.
-  narrowed: Narrowed | undefined;
-  onNarrow: (narrowed?: Narrowed) => void;
+  // What's selected in Commits, once what's compared is read, or the tab has started with
+  // something, and what selects something else there, and opens what it shows.
+  selected: Selected | undefined;
+  onSelect: (selected: Selected) => void;
+  // Selects the uncommitted changes, and opens the file of theirs.
+  onOpenUncommitted: (file: OpenFile) => void;
+  // Which of the sidebar's tabs shows, while it has them, and what shows the other.
+  sidebarTab: SidebarTab;
+  onSidebarTab: (tab: SidebarTab) => void;
   // What the tab picked of the base and the head, and what hears it pick another.
   picked: Picked;
   onPick: (picked: Picked) => void;
@@ -218,8 +220,10 @@ export function Sidebar({
   changes,
   compared,
   comparison,
-  narrowed,
-  onNarrow,
+  selected,
+  onSelect,
+  sidebarTab,
+  onSidebarTab,
   picked,
   onPick,
   picking,
@@ -232,8 +236,6 @@ export function Sidebar({
   onToggle,
   width: kept,
   onWidth,
-  commitsHeight,
-  onCommitsHeight,
   controls,
   refresh,
   panelWidth,
@@ -251,7 +253,7 @@ export function Sidebar({
     panelWidth,
   );
 
-  const sections = useListedSections(directory, sectionsOf(compared, narrowed, open), collapsed);
+  const sections = useListedSections(directory, sectionsOf(compared), collapsed);
 
   return (
     <>
@@ -272,9 +274,12 @@ export function Sidebar({
                 />
               }
               groups={groupsOf(compared, filter, open)}
+              tab={tabShown(compared, sidebarTab)}
+              onTab={onSidebarTab}
+              uncommitted={uncommittedListed(compared)}
               sections={sections}
-              narrowed={narrowed}
-              onNarrow={onNarrow}
+              selected={selected}
+              onSelect={onSelect}
               repositories={data.repositories}
               open={open}
               onOpen={onOpen}
@@ -285,8 +290,6 @@ export function Sidebar({
               onFilter={onFilter}
               collapsed={collapsed}
               onToggle={onToggle}
-              commitsHeight={commitsHeight}
-              onCommitsHeight={onCommitsHeight}
               controls={controls}
               onCopy={onCopy}
               ignoring={ignoring}
@@ -297,9 +300,7 @@ export function Sidebar({
         </Queried>
       </View>
       <Separator
-        orientation="vertical"
-        label="File list width"
-        size={width}
+        width={width}
         onResize={onResize}
         onResized={onResized}
         onFit={onFit}

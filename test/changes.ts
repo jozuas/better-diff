@@ -35,7 +35,7 @@ export const hidden: fc.Arbitrary<Hidden> = fc.record({
 // The changes of only modified files, at the paths.
 export function modified(
   ...paths: string[]
-): Omit<RpcOutput<typeof changesRpc>, "repositories" | "version"> {
+): Omit<RpcOutput<typeof changesRpc>, "repositories" | "version" | "head"> {
   return { modified: paths, untracked: [], staged: [] };
 }
 

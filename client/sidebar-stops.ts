@@ -1,12 +1,24 @@
 import { fileGroups, reachedFile } from "./groups";
 import type { CommitGroup, Open, OpenFile, SectionName, SidebarGroup } from "./groups";
-import type { SelectedIn } from "./tab-state";
+import type { Selected, SelectedIn } from "./tab-state";
+
+// What a stop in the sidebar is in: a section, or the row of the uncommitted changes, at the top of
+// Commits.
+export type StopGroup = SectionName | "uncommitted";
 
 // A place in the sidebar that keys move focus to: a group's heading, without a path, a file's row,
-// or in a group of commits, a row by its commit's hash, or the row that lists more of them.
+// or in a group of commits, a row by its commit's hash, or the row that lists more of them, or the
+// row of the uncommitted changes.
 export interface SidebarStop {
-  group: SectionName;
+  group: StopGroup;
   path?: string | undefined;
+}
+
+// The row of the uncommitted changes, at the top of Commits.
+export const uncommittedRow = { group: "uncommitted", path: "uncommitted" } as const;
+
+export function isUncommittedRow({ group }: SidebarStop): boolean {
+  return group === uncommittedRow.group;
 }
 
 // What the row that lists more of a group's commits has in place of a commit's hash.
@@ -50,16 +62,25 @@ function stopsOf(
   return [{ group }, ...(collapsed.includes(group) ? [] : rows.map((path) => ({ group, path })))];
 }
 
-// The sidebar's headings and rows, in order: each group's heading, and the rows of the files, or
-// the commits, it lists under it, while it's expanded: the groups of files, and then those of
-// commits.
-export function sidebarStops(
+// The headings and rows of Files, in order: each group's heading, and the rows of the files it
+// lists under it, while it's expanded.
+export function fileStops(
   sidebar: readonly SidebarGroup[],
   collapsed: readonly SectionName[],
-  commits: readonly ListedCommits[] = [],
+): SidebarStop[] {
+  return sidebar.flatMap(({ name, paths }) => stopsOf(name, paths, collapsed));
+}
+
+// The rows and headings of Commits, in order: the row of the uncommitted changes, while it has it,
+// and then each group of commits' heading, and the rows of the commits it lists under it, while
+// it's expanded.
+export function commitStops(
+  uncommitted: boolean,
+  commits: readonly ListedCommits[],
+  collapsed: readonly SectionName[],
 ): SidebarStop[] {
   return [
-    ...sidebar.flatMap(({ name, paths }) => stopsOf(name, paths, collapsed)),
+    ...(uncommitted ? [uncommittedRow] : []),
     ...commits.flatMap(({ group, rows }) => stopsOf(group, rows, collapsed)),
   ];
 }
@@ -116,6 +137,22 @@ export function commitOfStop({ group, path }: SidebarStop): SelectedIn | undefin
   return name === undefined || path === undefined || path === moreCommits
     ? undefined
     : { group: name, hash: path };
+}
+
+// What the row selects in Commits, if it's the row of the uncommitted changes or a commit's.
+export function rowSelects(stop: SidebarStop): SelectedIn | "uncommitted" | undefined {
+  return isUncommittedRow(stop) ? "uncommitted" : commitOfStop(stop);
+}
+
+// The stop of what's selected in Commits: its row, or for all of a group of commits, its heading.
+export function selectedStop(selected: Selected): SidebarStop {
+  if (selected === "uncommitted") {
+    return uncommittedRow;
+  }
+
+  return selected === "commits" || selected === "newOnBase"
+    ? { group: selected }
+    : { group: selected.group, path: selected.hash };
 }
 
 // The first file the sidebar lists, if any.

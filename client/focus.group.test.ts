@@ -67,8 +67,48 @@ test("a group keys open takes focus once the view of all of it shows, not of a f
   expect(done).toStrictEqual(shown([0, 0]));
 });
 
+test("without a group, focus moves into whatever view shows next once it does, as once → selects the uncommitted changes, a file's, files selected or a group's, and only once", () => {
+  fc.assert(
+    fc.property(
+      places,
+      fc.constantFrom(
+        { group: "modified", path: "0" } as const,
+        { group: "staged", paths: ["0", "1"] } as const,
+        { group: "untracked" } as const,
+      ),
+      (added, view) => {
+        const { done, focus, add } = recorded();
+
+        focus.toGroup(undefined, false);
+        add(...added);
+
+        expect(done).toStrictEqual([]);
+
+        focus.shown(view);
+        focus.shown(view);
+
+        expect(done).toStrictEqual(entered(added));
+      },
+    ),
+  );
+});
+
+test("without a group, focus moves at once into the view that shows, while it does", () => {
+  fc.assert(
+    fc.property(places, (added) => {
+      const { done, focus, add } = recorded();
+
+      add(...added);
+      focus.toGroup(undefined, true);
+
+      expect(done).toStrictEqual(entered(added));
+    }),
+  );
+});
+
 // Moves of focus elsewhere: to a row, a heading, the filter, a file, a bar, a file's bar or a hunk's
-// lines, or into another group's view, or into the group's at once, or a press of the pointer.
+// lines, or into another group's view, or into the group's at once, or into the sidebar, or a press
+// of the pointer.
 const moves: ((focus: KeyboardFocus) => void)[] = [
   (focus) => {
     focus.toRow({ group: "modified", path: "1" });
@@ -102,6 +142,9 @@ const moves: ((focus: KeyboardFocus) => void)[] = [
   },
   (focus) => {
     focus.toBarAt([0, 0]);
+  },
+  (focus) => {
+    focus.toSidebar("open");
   },
   (focus) => {
     focus.abandon();

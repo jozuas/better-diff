@@ -12,9 +12,9 @@ import type {
 import type { CommandIn } from "../client/keymap";
 import { groupBar, headingKey, rowBar, rowKey } from "../client/sidebar-keys";
 import type { HeadingKeys, RowKeys, Sidebar } from "../client/sidebar-keys";
-import { sidebarStops } from "../client/sidebar-stops";
-import type { ListedCommits, SidebarStop } from "../client/sidebar-stops";
-import type { Narrowed } from "../client/tab-state";
+import { commitStops, fileStops } from "../client/sidebar-stops";
+import type { ListedCommits, SidebarStop, StopGroup } from "../client/sidebar-stops";
+import type { Selected } from "../client/tab-state";
 
 export function onRun(): void {}
 
@@ -27,12 +27,14 @@ interface HeadingState {
   opened?: boolean;
 }
 
-// What a sidebar has besides its groups of files: the groups of commits it lists, the sections
-// collapsed, what narrows the committed files, and whether it selects commits at all.
+// What a sidebar has besides its groups of files: the groups of commits it lists, whether Commits
+// has the uncommitted changes' row, the sections collapsed, what's selected in Commits, and whether
+// it selects anything there at all.
 interface Commits {
   commits?: readonly ListedCommits[];
+  uncommitted?: boolean;
   collapsed?: readonly SectionName[];
-  narrowed?: Narrowed | undefined;
+  selected?: Selected | undefined;
   selects?: boolean;
 }
 
@@ -53,24 +55,24 @@ interface RecordedSidebar {
 
 // A sidebar listing the groups, with what's open, and what keys did to it, in order, as they're
 // pressed or held down. Its rows have their actions, and its headings their groups'. Moving focus
-// into a file opens it. With groups of commits, it lists them after the groups of files, and
-// selects their commits, unless it's said not to.
+// into a file opens it. With groups of commits, or the uncommitted changes' row, it shows Commits
+// instead of Files, and selects in it, unless it's said not to.
 export function sidebarOf(
   groups: SidebarGroup[],
   open?: Open,
   repeat = false,
-  { commits = [], collapsed = [], narrowed, selects = true }: Commits = {},
+  { commits = [], uncommitted = false, collapsed = [], selected, selects = true }: Commits = {},
 ): RecordedSidebar {
   const done: unknown[] = [];
 
-  // Selecting commits, unless it's said not to.
-  const selecting: Pick<Sidebar["list"], "onNarrow" | "onPassCommit"> = selects
+  // Selecting in Commits, unless it's said not to.
+  const selecting: Pick<Sidebar["list"], "onSelect" | "onPassSelected"> = selects
     ? {
-        onNarrow: (next) => {
-          done.push({ narrow: next });
+        onSelect: (next) => {
+          done.push({ select: next });
         },
-        onPassCommit: (passed) => {
-          done.push({ passCommit: passed });
+        onPassSelected: (passed) => {
+          done.push({ passSelected: passed });
         },
       }
     : {};
@@ -78,7 +80,10 @@ export function sidebarOf(
   const sidebar: Sidebar = {
     list: {
       groups,
-      stops: sidebarStops(groups, collapsed, commits),
+      stops:
+        commits.length > 0 || uncommitted
+          ? commitStops(uncommitted, commits, collapsed)
+          : fileStops(groups, collapsed),
       open,
       onOpen: (opened) => {
         done.push({ open: opened });
@@ -86,7 +91,7 @@ export function sidebarOf(
       onPass: (passed) => {
         done.push({ pass: passed });
       },
-      narrowed,
+      selected,
       ...selecting,
     },
     focus: {
@@ -149,7 +154,7 @@ export function sidebarOf(
     return { ...heading("committed", { expanded, opened }), stop: { group }, bar: undefined };
   }
 
-  function headingOf(section: SectionName): HeadingKeys {
+  function headingOf(section: StopGroup): HeadingKeys {
     const group = fileGroups.find((name) => name === section);
 
     return group === undefined

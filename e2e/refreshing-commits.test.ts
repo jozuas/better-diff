@@ -5,9 +5,11 @@ import {
   commitFile,
   commitOnto,
   commitRow,
+  committedBars,
   comparisonBar,
   pickerRow,
   shortOf,
+  showTab,
 } from "./commits";
 import { expect, test } from "./fixtures";
 import { heading, headingOf } from "./keyboard";
@@ -23,15 +25,18 @@ test("the commits' groups and COMMITTED FILES refresh as HEAD moves, as by a com
 
   await app.openPanel();
 
-  await expect(group(page, "COMMITS (1)")).toHaveText([/^Change a\.txt/u]);
+  await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
 
   commitFile(repository, "b.txt", "b\n");
 
-  await expect(group(page, "COMMITS (2)")).toHaveText([/^Change b\.txt/u, /^Change a\.txt/u]);
   await expect(group(page, "COMMITTED FILES (2)")).toHaveText(["a.txt", "b.txt"]);
+
+  await showTab(page, "Commits");
+
+  await expect(group(page, "COMMITS (2)")).toHaveText([/^Change b\.txt/u, /^Change a\.txt/u]);
 });
 
-test("a selected commit its group no longer lists, as once it's amended, is no longer selected, and all of the branch's commits show again", async ({
+test("a selected commit its group no longer lists, as once it's amended, is no longer selected: COMMITS's heading is, and all of the branch's commits show again", async ({
   app,
   page,
   repository,
@@ -41,15 +46,20 @@ test("a selected commit its group no longer lists, as once it's amended, is no l
   commitFile(repository, "b.txt", "b\n");
 
   await app.openPanel();
+  await showTab(page, "Commits");
   await commitRow(page, "COMMITS (2)", "Change b.txt").click();
 
-  await expect(heading(page, `FILES IN ${shortOf(repository)} (1)`)).toBeVisible();
+  await expect(commitBar(page, shortOf(repository))).toBeVisible();
 
   runGit(repository, ["commit", "--quiet", "--amend", "--message", "Add b"]);
 
-  await expect(group(page, "COMMITTED FILES (2)")).toHaveText(["a.txt", "b.txt"]);
   await expect(group(page, "COMMITS (2)")).toHaveText([/^Add b/u, /^Change a\.txt/u]);
   await expect(page.getByRole("group", { name: /^Commit /u })).toHaveCount(0);
+  await expect(committedBars(page)).toHaveCount(2);
+
+  await showTab(page, "Files");
+
+  await expect(group(page, "COMMITTED FILES (2)")).toHaveText(["a.txt", "b.txt"]);
 });
 
 test("a base that something else moves, as a fetch does, shows as it is once Paseo's window regains focus", async ({
@@ -61,6 +71,7 @@ test("a base that something else moves, as a fetch does, shows as it is once Pas
   commitFile(repository, "a.txt", "changed a\n");
 
   await app.openPanel();
+  await showTab(page, "Commits");
 
   await expect(heading(page, "COMMITS (1)")).toBeVisible();
   await expect(headingOf(page, "NEW ON BASE")).toHaveCount(0);
@@ -84,6 +95,7 @@ test("once Paseo reloads, a tab compares the base and the head it picked, and sh
   await app.openPanel();
   await button(page, "Base: origin/main").click();
   await pickerRow(page, "base", "feature").click();
+  await showTab(page, "Commits");
   await commitRow(page, "COMMITS (2)", "Change a.txt").click();
 
   const short = shortOf(repository, "HEAD~1");
@@ -93,6 +105,9 @@ test("once Paseo reloads, a tab compares the base and the head it picked, and sh
   await page.reload();
 
   await expect(comparisonBar(page, "feature...fix-login")).toBeVisible();
-  await expect(group(page, `FILES IN ${short} (1)`)).toHaveText(["a.txt"]);
   await expect(commitBar(page, short)).toContainText("Change a.txt");
+
+  await showTab(page, "Files");
+
+  await expect(group(page, `FILES IN ${short} (1)`)).toHaveText(["a.txt"]);
 });

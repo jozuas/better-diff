@@ -8,6 +8,8 @@ import {
   comparisonBar,
   gitLines,
   saying,
+  showTab,
+  uncommittedRow,
 } from "./commits";
 import { expect, test } from "./fixtures";
 import { fileBar, heading, headingOf, status } from "./keyboard";
@@ -48,7 +50,7 @@ test("COMMITTED FILES lists the files the branch's commits change, from the merg
   await expect(fileBar(page, "COMMITTED old.txt → new.txt")).toBeVisible();
 });
 
-test("a file committed and changed again since is in both COMMITTED FILES and MODIFIED FILES, each with its own diff", async ({
+test("a file committed and changed again since is in both lists Files has, the uncommitted changes' and COMMITTED FILES, each with its own diff", async ({
   app,
   page,
   repository,
@@ -60,9 +62,14 @@ test("a file committed and changed again since is in both COMMITTED FILES and MO
   await app.openPanel();
 
   await expect(group(page, "MODIFIED FILES (1)")).toHaveText(["a.txt"]);
-  await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
   await expect(fileBar(page, "MODIFIED a.txt")).toBeVisible();
   await expect(line(page, "changed again")).toBeVisible();
+
+  await showTab(page, "Commits");
+  await heading(page, "COMMITS (1)").click();
+  await showTab(page, "Files");
+
+  await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
 
   await openFile(page, "COMMITTED FILES (1)", "a.txt");
 
@@ -84,14 +91,21 @@ test("where HEAD has no commits the base hasn't, COMMITTED FILES isn't listed bu
   await expect(fileBar(page, "MODIFIED a.txt")).toBeVisible();
   await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
 
+  await showTab(page, "Commits");
   await page.getByRole("heading", { name: "RECENT COMMITS", exact: true }).click();
 
-  await expect(heading(page, "COMMITTED FILES (0)")).toBeVisible();
   await expect(saying(page, "No commits since origin/main")).toBeVisible();
   await expect(fileBar(page, "MODIFIED a.txt")).toHaveCount(0);
 
-  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await showTab(page, "Files");
 
+  await expect(heading(page, "COMMITTED FILES (0)")).toBeVisible();
+
+  await showTab(page, "Commits");
+  await uncommittedRow(page).click();
+  await showTab(page, "Files");
+
+  await expect(group(page, "MODIFIED FILES (1)")).toHaveText(["a.txt"]);
   await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
   expect(gitLines(repository, ["log", "--format=%H", "origin/main..HEAD"])).toStrictEqual([]);
 });
@@ -119,7 +133,7 @@ test("COMMITTED FILES's heading opens all its files' diffs in one view, and a fi
   await expect(line(page, "changed a")).toHaveCount(0);
 });
 
-test("the filter filters COMMITTED FILES, and its view, and only files: the commits' groups list all their commits", async ({
+test("the filter is in Files, and filters COMMITTED FILES, and its view, and only files: Commits lists all its commits", async ({
   app,
   page,
   repository,
@@ -135,6 +149,9 @@ test("the filter filters COMMITTED FILES, and its view, and only files: the comm
   await expect(group(page, "COMMITTED FILES (1 of 3)")).toHaveText(["src/c.txt"]);
   await expect(committedBars(page)).toHaveCount(1);
   await expect(fileBar(page, "COMMITTED src/c.txt")).toBeVisible();
+
+  await showTab(page, "Commits");
+
   await expect(group(page, "COMMITS (2)")).toHaveText([
     /^Change src\/c\.txt/u,
     /^Change a, add b/u,
@@ -163,7 +180,7 @@ test("Shift-clicking a file in COMMITTED FILES selects the files from the open o
   await expect(fileBar(page, "COMMITTED a.txt")).toHaveCount(0);
 });
 
-test("opening Better Diff opens the first file the sidebar lists, a committed one where nothing's uncommitted", async ({
+test("opening Better Diff opens the first file Files lists, or where nothing's uncommitted, with COMMITS's heading selected, the first committed one", async ({
   app,
   page,
   repository,
@@ -179,7 +196,7 @@ test("opening Better Diff opens the first file the sidebar lists, a committed on
   expect(status(repository)).toBe("");
 });
 
-test('staging the last unstaged file moves the view on to it in STAGED FILES, never on to COMMITTED FILES, and once it\'s committed, the view opens none, and says "No uncommitted changes"', async ({
+test("staging the last unstaged file moves the view on to it in STAGED FILES, never on to COMMITTED FILES, and once it's committed, which moves HEAD and leaves nothing uncommitted, COMMITS's heading is selected, and the first committed file opens", async ({
   app,
   page,
   repository,
@@ -198,9 +215,9 @@ test('staging the last unstaged file moves the view on to it in STAGED FILES, ne
 
   runGit(repository, ["commit", "--quiet", "--message", "Change b"]);
 
-  await expect(saying(page, "No uncommitted changes")).toBeVisible();
+  await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
   await expect(group(page, "COMMITTED FILES (3)")).toHaveText(["a.txt", "b.txt", "src/c.txt"]);
-  await expect(committedBars(page)).toHaveCount(0);
+  await expect(committedBars(page)).toHaveCount(1);
   expect(status(repository)).toBe("");
 });
 
@@ -220,7 +237,7 @@ test('discarding the last uncommitted file never moves the view on to a committe
 
   await expect(saying(page, "No uncommitted changes")).toBeVisible();
   await expect(committedBars(page)).toHaveCount(0);
-  await expect(group(page, "COMMITTED FILES (3)")).toHaveText(["a.txt", "b.txt", "src/c.txt"]);
+  await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
   expect(status(repository)).toBe("");
 });
 

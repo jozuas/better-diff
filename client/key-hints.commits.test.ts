@@ -18,6 +18,8 @@ test.each<[boolean, string[]]>([
       "Alt+↓ Alt+↑: Group",
       "/: Filter",
       "Ctrl+F: Find",
+      "F: Files",
+      "C: Commits",
       "B: Base",
       "H: Head",
       "R: Swap",
@@ -32,6 +34,8 @@ test.each<[boolean, string[]]>([
       "⌥↓ ⌥↑: Group",
       "/: Filter",
       "⌘F: Find",
+      "F: Files",
+      "C: Commits",
       "B: Base",
       "H: Head",
       "R: Swap",
@@ -53,6 +57,8 @@ test.each<[boolean, string[]]>([
       "Alt+↓ Alt+↑: Group",
       "/: Filter",
       "Ctrl+F: Find",
+      "F: Files",
+      "C: Commits",
       "B: Base",
       "H: Head",
       "R: Swap",
@@ -66,6 +72,8 @@ test.each<[boolean, string[]]>([
       "⌥↓ ⌥↑: Group",
       "/: Filter",
       "⌘F: Find",
+      "F: Files",
+      "C: Commits",
       "B: Base",
       "H: Head",
       "R: Swap",
@@ -75,5 +83,43 @@ test.each<[boolean, string[]]>([
   "the row that lists more commits, on a Mac: %s, has Enter, which presses it, and the keys that move focus",
   (mac, hints) => {
     expect(said(hintsIn.moreCommits(mac))).toStrictEqual(hints);
+  },
+);
+
+test.each<[boolean, string[]]>([
+  [
+    false,
+    [
+      "↓ ↑: Move",
+      "→: Diff",
+      "Alt+↓ Alt+↑: Group",
+      "/: Filter",
+      "Ctrl+F: Find",
+      "F: Files",
+      "C: Commits",
+      "B: Base",
+      "H: Head",
+      "R: Swap",
+    ],
+  ],
+  [
+    true,
+    [
+      "↓ ↑: Move",
+      "→: Diff",
+      "⌥↓ ⌥↑: Group",
+      "/: Filter",
+      "⌘F: Find",
+      "F: Files",
+      "C: Commits",
+      "B: Base",
+      "H: Head",
+      "R: Swap",
+    ],
+  ],
+])(
+  "the uncommitted changes' row, on a Mac: %s, has the keys that move focus, and none that act",
+  (mac, hints) => {
+    expect(said(hintsIn.uncommitted(mac))).toStrictEqual(hints);
   },
 );

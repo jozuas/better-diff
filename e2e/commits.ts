@@ -36,16 +36,6 @@ export function commitFile(
   return commit(repository, subject);
 }
 
-// Commits as many new files, `add-<count>-1.txt` and on, with the subject "Add <count> files". Gives
-// the commit's hash.
-export function commitNewFiles(repository: string, count: number): string {
-  for (let file = 1; file <= count; file += 1) {
-    writeFile(repository, `add-${count}-${file}.txt`, `${file}\n`);
-  }
-
-  return commit(repository, `Add ${count} files`);
-}
-
 // Starts the repository on `main` with what its worktree has committed, and `a.txt` unless it has
 // one, has `origin/main` there, as a fetch leaves it, and checks out a new branch, `fix-login`.
 export function branchOff(repository: string): void {
@@ -102,6 +92,25 @@ export function picker(page: Page, picking: keyof typeof pickers): Locator {
 // The field of the picker of the base or the head.
 export function pickerField(page: Page, picking: keyof typeof pickers): Locator {
   return page.getByRole("textbox", { name: pickers[picking], exact: true });
+}
+
+// One of the sidebar's tabs, Files or Commits, with a dot after its name or without.
+export function sidebarTab(page: Page, name: "Files" | "Commits"): Locator {
+  return page.getByRole("tab", { name: new RegExp(`^${name}(?:, uncommitted changes)?$`, "u") });
+}
+
+// Shows the sidebar's tab, Files or Commits.
+export async function showTab(page: Page, name: "Files" | "Commits"): Promise<void> {
+  await sidebarTab(page, name).click();
+}
+
+// The row of the uncommitted changes, at the top of Commits, by what it says: that there are some,
+// or none.
+export function uncommittedRow(page: Page, none = false): Locator {
+  return page.getByRole("button", {
+    name: none ? "No uncommitted changes" : "Uncommitted changes",
+    exact: true,
+  });
 }
 
 // A row of a commits' group, by the group's heading and the commit's subject.

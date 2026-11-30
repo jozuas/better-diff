@@ -16,11 +16,11 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     author: { flexShrink: 100, fontSize: fonts.small, color: theme.colors.foregroundMuted },
     detail: { flexShrink: 0, fontSize: fonts.small, color: theme.colors.foregroundMuted },
     more: { fontSize: fonts.text, color: theme.colors.foregroundMuted },
-    // At the bottom of the sidebar, under its separator's line, as tall as its groups, up to the
-    // height it's at most, whatever the files above it, so its rows stay where they are as a commit
-    // selected changes those.
-    pane: { flexGrow: 0, flexShrink: 0 },
+    // All the room under the tabs.
+    pane: { flex: 1 },
     groups: { paddingVertical: 8 },
+    // Apart from the groups under it, as they're apart from each other.
+    uncommitted: { marginBottom: 12 },
   });
 }
 

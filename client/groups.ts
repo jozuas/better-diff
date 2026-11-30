@@ -4,7 +4,7 @@ import type { changesRpc } from "../shared/changes";
 import type { diffRpc, groupRpc } from "../shared/diff";
 
 // The files changes.list lists in each of the worktree's groups.
-type WorktreeChanges = Omit<RpcOutput<typeof changesRpc>, "repositories" | "version">;
+type WorktreeChanges = Omit<RpcOutput<typeof changesRpc>, "repositories" | "version" | "head">;
 
 // The groups of the worktree's uncommitted files, whose changes can be staged, unstaged or
 // discarded.
@@ -168,7 +168,7 @@ export interface Hidden {
 
 // The file the sidebar lists first, of the groups', with what it hides hidden, which opens once the
 // changes are first listed, if it lists any.
-function firstFile(
+export function firstFile(
   changes: Changes,
   { filter, collapsed }: Hidden,
   listing: readonly GroupName[] = order,
@@ -359,7 +359,11 @@ function stillOpen(open: Open, listed: readonly string[]): Open | undefined {
 
 // What opens once the changes are first listed, from what the tab showed before Paseo reloaded:
 // what's still open of it, or else the first file the sidebar lists, as when nothing was shown.
-function reopened(shown: Open | undefined, changes: Changes, hidden: Hidden): Open | undefined {
+export function reopened(
+  shown: Open | undefined,
+  changes: Changes,
+  hidden: Hidden,
+): Open | undefined {
   return (
     (shown === undefined ? undefined : stillOpen(shown, filesIn(changes, shown.group))) ??
     firstFile(changes, hidden)

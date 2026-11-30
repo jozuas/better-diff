@@ -1,6 +1,9 @@
 import * as fc from "fast-check";
 
+import { comparedOf } from "../client/compared-model";
+import type { Compared as Read, Reads } from "../client/compared-model";
 import type { Comparison, SelectedCommit } from "../client/comparison";
+import type { Selected } from "../client/tab-state";
 import type { Branch, Commit, Compared, CommittedFile } from "../shared/comparison";
 
 // The branch the worktree has checked out, and the commit it's at.
@@ -90,3 +93,53 @@ export const compared: fc.Arbitrary<Compared> = fc.record({
   ref: fc.option(fc.constantFrom("refs/heads/a", "refs/heads/b", "refs/remotes/origin/a")),
   commit: fc.option(hash),
 });
+
+// The worktree's uncommitted changes, listed at the commit fix-login is at: a partly staged file
+// among them.
+export const uncommittedChanges = {
+  modified: ["m", "both"],
+  untracked: ["u"],
+  staged: ["s", "both"],
+  head: fixLogin.commit,
+};
+
+// The files the branch's commits change, one of them changed again since.
+export const committedFiles = [committedFile("src/Login.ts"), committedFile("both")];
+
+// What's read of a comparison of the worktree with its base, all of it, with nothing selected yet,
+// but for what's given.
+export function readsOf(given: Partial<Reads> = {}): Reads {
+  return {
+    changes: uncommittedChanges,
+    comparison: { isPending: false, data: comparisonOf() },
+    narrowing: { kind: "all" },
+    files: { isPending: false, data: committedFiles },
+    selected: undefined,
+    ...given,
+  };
+}
+
+// What's compared, once all that's given is read.
+export function readCompared(given: Partial<Reads> = {}): Read {
+  const read = comparedOf(readsOf(given));
+
+  if (read === undefined) {
+    throw new Error("What's compared isn't read.");
+  }
+
+  return read;
+}
+
+// What a comparison with these uncommitted and committed files has, of all the branch's commits,
+// with what's given selected.
+export function comparedWith(
+  uncommitted: { modified: string[]; untracked: string[]; staged: string[] },
+  committed: readonly string[],
+  selected: Selected,
+): Read {
+  return readCompared({
+    changes: { ...uncommitted, head: fixLogin.commit },
+    files: { isPending: false, data: committed.map(committedFile) },
+    selected,
+  });
+}

@@ -23,6 +23,8 @@ export const changesRpc = defineRpc({
       untracked: repositories,
       staged: repositories,
     }),
+    // The commit HEAD is at as they're listed: none while it has none, as in a new repository.
+    head: z.string().nullable(),
     // The version changes.watch tells of while the files are as listed.
     version: z.string(),
   }),

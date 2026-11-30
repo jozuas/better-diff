@@ -1,5 +1,4 @@
 import { commitAll, writeFile } from "../test/repository";
-import { commitRow } from "./commits";
 import { expect, test } from "./fixtures";
 import { fileBar, heading, headingOf, hunkBar, status } from "./keyboard";
 import { button, group, openFile } from "./panel";
@@ -55,8 +54,6 @@ test("Alt+↓ and Alt+↑ move focus from heading to heading, and ↑ on the fir
 
   await expect(heading(page, "UNTRACKED FILES (1)")).toBeFocused();
 
-  await page.keyboard.press("Alt+ArrowDown");
-  await page.keyboard.press("Alt+ArrowUp");
   await page.keyboard.press("Alt+ArrowUp");
 
   await expect(heading(page, "MODIFIED FILES (2)")).toBeFocused();
@@ -160,7 +157,7 @@ test("Shift+Enter and Shift+Backspace in a file's row act on the file as the row
   expect(status(repository)).toBe("M  a.txt\n?? c.txt\n");
 });
 
-test("once an action runs from a file's row and no file is left for the view to move on to, focus moves to the row or heading that takes its place", async ({
+test("once an action runs from a file's row and no file is left for the view to move on to, focus moves to the row or heading that takes its place, or with none left in Files, to its filter", async ({
   app,
   page,
   repository,
@@ -176,7 +173,7 @@ test("once an action runs from a file's row and no file is left for the view to 
   await page.keyboard.press("Shift+Backspace");
 
   await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
-  await expect(commitRow(page, "RECENT COMMITS", "Commit")).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Filter files" })).toBeFocused();
   expect(status(repository)).toBe("");
 });
 

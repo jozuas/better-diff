@@ -13,6 +13,9 @@ import {
   pickerField,
   pickerRow,
   shortOf,
+  showTab,
+  sidebarTab,
+  uncommittedRow,
 } from "./commits";
 import { expect, test } from "./fixtures";
 import { heading, headingOf } from "./keyboard";
@@ -99,8 +102,11 @@ test("typing in a picker lists only the branches with what's typed in them, what
   await page.keyboard.press("Enter");
 
   await expect(comparisonBar(page, "feature...fix-login")).toBeVisible();
-  await expect(heading(page, "NEW ON BASE (1)")).toBeVisible();
   await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
+
+  await showTab(page, "Commits");
+
+  await expect(heading(page, "NEW ON BASE (1)")).toBeVisible();
 
   await button(page, "Base: feature").click();
   await pickerRow(page, "base", "Default: origin/main").click();
@@ -139,7 +145,7 @@ test("a picker shows at most 100 branches, and then how many more there are", as
   await expect(picker(page, "base").getByText(/more$/u)).toHaveCount(0);
 });
 
-test("picking another branch as the head leaves the sidebar with its committed files and commits, without the worktree's groups, and picking the branch checked out picks the worktree again", async ({
+test("a head other than the worktree has no uncommitted changes, so Commits has no row of them, and lists the head's commits, picking it while the uncommitted changes are selected selects COMMITS's heading in their place, and picking the branch checked out picks the worktree", async ({
   app,
   page,
   repository,
@@ -148,19 +154,31 @@ test("picking another branch as the head leaves the sidebar with its committed f
   writeFile(repository, "a.txt", "changed again\n");
 
   await app.openPanel();
+
+  await expect(group(page, "MODIFIED FILES (1)")).toHaveText(["a.txt"]);
+
   await button(page, "Head: fix-login").click();
   await pickerRow(page, "head", "feature").click();
 
   await expect(comparisonBar(page, "origin/main...feature")).toBeVisible();
-  await expect(heading(page, "MODIFIED FILES (1)")).toHaveCount(0);
+  await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
   await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
+
+  await showTab(page, "Commits");
+
   await expect(group(page, "COMMITS (1)")).toHaveText([/^Feature work/u]);
+  await expect(uncommittedRow(page)).toHaveCount(0);
 
   await button(page, "Head: feature").click();
   await pickerRow(page, "head", "fix-login").click();
 
   await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
-  await expect(group(page, "MODIFIED FILES (1)")).toHaveText(["a.txt"]);
+  await expect(uncommittedRow(page)).toBeVisible();
+  await expect(sidebarTab(page, "Commits")).toHaveAccessibleName("Commits, uncommitted changes");
+
+  await showTab(page, "Files");
+
+  await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
   expect(runGit(repository, ["status", "--porcelain"])).toBe(" M a.txt\n");
 });
 
@@ -187,10 +205,13 @@ test("what's typed in a picker that names a commit, as HEAD~1 does, is offered u
 
   await expect(comparisonBar(page, `origin/main...${short}`)).toBeVisible();
   await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
+
+  await showTab(page, "Commits");
+
   await expect(group(page, "COMMITS (1)")).toHaveText([/^First change/u]);
 });
 
-test("the button between the two names swaps them, so the base's changes since the head left it show as the comparison's own, and swapping back picks the worktree again", async ({
+test("the button between the two names swaps them, so the base's changes since the head left it show as the comparison's own, and swapping back picks the worktree again, with COMMITS's heading selected", async ({
   app,
   page,
   repository,
@@ -211,7 +232,13 @@ test("the button between the two names swaps them, so the base's changes since t
 
   await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
   await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
+
+  await showTab(page, "Commits");
+  await uncommittedRow(page).click();
+  await showTab(page, "Files");
+
   await expect(group(page, "MODIFIED FILES (1)")).toHaveText(["a.txt"]);
+  expect(runGit(repository, ["status", "--porcelain"])).toBe(" M a.txt\n");
 });
 
 test("a base the repository no longer has is forgotten: the base is then the default one", async ({

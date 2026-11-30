@@ -1,14 +1,17 @@
 import { runGit } from "../test/repository";
 import {
   branchOff,
+  commitBar,
   commitFile,
   commitRow,
+  committedBars,
   comparisonBar,
   emptyCommits,
   hint,
   picker,
   pickerField,
   shortOf,
+  showTab,
   strip,
 } from "./commits";
 import { expect, test } from "./fixtures";
@@ -23,7 +26,7 @@ function state(repository: string): string {
   ].join("");
 }
 
-test("↓ moving focus to a commit's row selects the commit, → moves focus into its files' diff, Alt+↑ moves focus to its group's heading, leaving it selected, and Escape selects none again", async ({
+test("↓ moving focus to a commit's row selects the commit, → moves focus into its files' diff, Alt+↑ moves focus to its group's heading, leaving it selected, and Escape in a commit's row selects COMMITS's heading", async ({
   app,
   page,
   repository,
@@ -33,13 +36,15 @@ test("↓ moving focus to a commit's row selects the commit, → moves focus int
   commitFile(repository, "b.txt", "b\n");
 
   await app.openPanel();
+  await showTab(page, "Commits");
   await heading(page, "COMMITS (2)").click();
   await page.keyboard.press("ArrowDown");
 
   const newest = commitRow(page, "COMMITS (2)", "Change b.txt");
 
   await expect(newest).toBeFocused();
-  await expect(group(page, `FILES IN ${shortOf(repository)} (1)`)).toHaveText(["b.txt"]);
+  await expect(commitBar(page, shortOf(repository))).toBeVisible();
+  await expect(committedBars(page)).toHaveText([/^COMMITTEDb\.txt/u]);
 
   await page.keyboard.press("ArrowRight");
 
@@ -49,10 +54,15 @@ test("↓ moving focus to a commit's row selects the commit, → moves focus int
   await page.keyboard.press("Alt+ArrowUp");
 
   await expect(heading(page, "COMMITS (2)")).toBeFocused();
-  await expect(heading(page, `FILES IN ${shortOf(repository)} (1)`)).toBeVisible();
+  await expect(commitBar(page, shortOf(repository))).toBeVisible();
 
   await newest.focus();
   await page.keyboard.press("Escape");
+
+  await expect(committedBars(page)).toHaveCount(2);
+  await expect(commitBar(page, shortOf(repository))).toHaveCount(0);
+
+  await showTab(page, "Files");
 
   await expect(group(page, "COMMITTED FILES (2)")).toHaveText(["a.txt", "b.txt"]);
 });
@@ -104,6 +114,7 @@ test("Show more commits takes focus as a commit's row does, and Enter presses it
   emptyCommits(repository, "Step", 101);
 
   await app.openPanel();
+  await showTab(page, "Commits");
   await button(page, "Show more commits").focus();
   await page.keyboard.press("Enter");
 
@@ -139,6 +150,7 @@ test("Enter and Backspace do nothing in a committed file's row or bar, nor on a 
 
   await expect(strip(page).getByText(/Stage|Discard|Delete/u)).toHaveCount(0);
 
+  await showTab(page, "Commits");
   await commitRow(page, "COMMITS (1)", "Change a.txt").focus();
   await page.keyboard.press("Backspace");
 

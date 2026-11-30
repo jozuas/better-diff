@@ -259,12 +259,8 @@ export function useSelectionColor(id: string, color: string | undefined): void {
   }, [id, color]);
 }
 
-// The cursor for resizing what's either side of a separator: left and right of it, or above and
-// below it.
-export type ResizeCursor = "col-resize" | "row-resize";
-
 // Has the element with the id show the cursor for resizing what's either side of it.
-export function showResizeCursor(id: string, cursor: ResizeCursor): void {
+export function showResizeCursor(id: string): void {
   if (Platform.OS !== "web") {
     return;
   }
@@ -272,14 +268,14 @@ export function showResizeCursor(id: string, cursor: ResizeCursor): void {
   const element = document.querySelector(`#${CSS.escape(id)}`);
 
   if (element !== null) {
-    element.style.cursor = cursor;
+    element.style.cursor = "col-resize";
   }
 }
 
 // Shows the cursor for resizing all over the page, which then selects no text, until the returned
 // function is called: a separator dragged past the diff's text resizes what's beside it, rather
 // than selecting the text.
-export function resizing(resize: ResizeCursor): () => void {
+export function resizing(): () => void {
   if (Platform.OS !== "web") {
     return () => {};
   }
@@ -287,7 +283,7 @@ export function resizing(resize: ResizeCursor): () => void {
   const { style } = document.body;
   const { cursor, userSelect } = style;
 
-  style.cursor = resize;
+  style.cursor = "col-resize";
   style.userSelect = "none";
 
   return () => {

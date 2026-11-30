@@ -33,22 +33,33 @@ export type Narrowed = z.infer<typeof narrowed>;
 // A commit selected in a commits' group.
 export type SelectedIn = Exclude<Narrowed, "newOnBase">;
 
-// What the panel keeps of each tab across reloads: the file list's width, the height the commits'
-// pane is at most, if one's been wanted, what's open, if anything, the sections collapsed, and of
-// those that start collapsed, the ones expanded, the filter, the base and the head picked, a branch
-// by its full name or a commit by its hash, if any is, and what narrows the committed files, if
-// anything does. A tab kept with only the width has the rest as a tab starts. What a tab kept besides, as the review it kept before the workspace kept reviews,
-// isn't read.
+// What's selected in Commits: the uncommitted changes, all the head's commits, from COMMITS's
+// heading, or what narrows the committed files.
+const selected = z.union([z.literal("uncommitted"), z.literal("commits"), narrowed]);
+
+export type Selected = z.infer<typeof selected>;
+
+// Which of the sidebar's tabs shows.
+const sidebarTab = z.enum(["files", "commits"]);
+
+export type SidebarTab = z.infer<typeof sidebarTab>;
+
+// What the panel keeps of each tab across reloads: the file list's width, what's open, if
+// anything, the sections collapsed, and of those that start collapsed, the ones expanded, the
+// filter, the base and the head picked, a branch by its full name or a commit by its hash, if any
+// is, what's selected in Commits, once the tab has started with something, and which of the
+// sidebar's tabs shows. A tab kept with only the width has the rest as a tab starts. What a tab
+// kept besides, as the review it kept before the workspace kept reviews, isn't read.
 export const tabState = z.object({
   fileListWidth: z.number(),
-  commitsHeight: z.number().nullable().default(null),
   open: open.nullable().default(null),
   collapsed: z.array(section).default([]),
   expanded: z.array(section).default([]),
   filter: z.string().default(""),
   base: z.string().nullable().default(null),
   head: z.string().nullable().default(null),
-  narrowed: narrowed.nullable().default(null),
+  selected: selected.nullable().default(null),
+  sidebarTab: sidebarTab.default("files"),
 });
 
 export type TabState = z.infer<typeof tabState>;
@@ -80,31 +91,31 @@ function keptCollapse(collapsed: readonly SectionName[]): Pick<TabState, "collap
   };
 }
 
-// What a tab shows, as the panel has it: what's open and what narrows the committed files, if
-// anything, the sections collapsed, the filter, the file list's width, the height the commits' pane
-// is at most, if one's been wanted, and the base and the head picked.
+// What a tab shows, as the panel has it: what's open, if anything, the sections collapsed, the
+// filter, the file list's width, the base and the head picked, what's selected in Commits, until
+// the tab starts with something, and which of the sidebar's tabs shows.
 export interface Shown {
   fileListWidth: number;
-  commitsHeight: number | null;
   open: NonNullable<TabState["open"]> | undefined;
   collapsed: SectionName[];
   filter: string;
   base: string | null;
   head: string | null;
-  narrowed: Narrowed | undefined;
+  selected: Selected | undefined;
+  sidebarTab: SidebarTab;
 }
 
 // What a tab shows, from what it kept.
 export function shownIn(kept: TabState): Shown {
   return {
     fileListWidth: kept.fileListWidth,
-    commitsHeight: kept.commitsHeight,
     open: kept.open ?? undefined,
     collapsed: collapsedIn(kept),
     filter: kept.filter,
     base: kept.base,
     head: kept.head,
-    narrowed: kept.narrowed ?? undefined,
+    selected: kept.selected ?? undefined,
+    sidebarTab: kept.sidebarTab,
   };
 }
 
@@ -112,12 +123,12 @@ export function shownIn(kept: TabState): Shown {
 export function keptOf(shown: Shown): TabState {
   return {
     fileListWidth: shown.fileListWidth,
-    commitsHeight: shown.commitsHeight,
     open: shown.open ?? null,
     ...keptCollapse(shown.collapsed),
     filter: shown.filter,
     base: shown.base,
     head: shown.head,
-    narrowed: shown.narrowed ?? null,
+    selected: shown.selected ?? null,
+    sidebarTab: shown.sidebarTab,
   };
 }

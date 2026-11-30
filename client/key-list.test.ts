@@ -20,6 +20,8 @@ test("each line has its commands' keys, each in turn", () => {
 
   expect(anywhere?.lines.map((line) => keysText(line, true))).toStrictEqual([
     "/",
+    "F",
+    "C",
     "⌘F",
     "⌘G  ⇧⌘G",
     "B",
@@ -30,6 +32,8 @@ test("each line has its commands' keys, each in turn", () => {
   ]);
   expect(anywhere?.lines.map((line) => keysText(line, false))).toStrictEqual([
     "/",
+    "F",
+    "C",
     "Ctrl+F",
     "F3  Shift+F3",
     "B",

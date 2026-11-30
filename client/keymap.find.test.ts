@@ -16,8 +16,8 @@ test.each<[string, Keys, boolean, Command | undefined]>([
   ["Ctrl+F on a Mac", { ...f, ctrlKey: true }, true, undefined],
   ["the Windows key and F elsewhere", { ...f, metaKey: true }, false, undefined],
   ["⌃⌘F on a Mac", { ...f, metaKey: true, ctrlKey: true }, true, undefined],
-  ["F on its own on a Mac", f, true, undefined],
-  ["F on its own elsewhere", f, false, undefined],
+  ["F on its own on a Mac, which shows Files,", f, true, "files"],
+  ["F on its own elsewhere, which shows Files,", f, false, "files"],
   [
     "Ctrl, the Windows key and F elsewhere",
     { ...f, ctrlKey: true, metaKey: true },

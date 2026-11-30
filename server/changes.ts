@@ -95,6 +95,19 @@ export function* entriesOf(fields: ArrayIterator<string>): Generator<Entry> {
   }
 }
 
+// The header git status starts with, with --branch, which names the commit HEAD is at, or
+// "(initial)" while it has none.
+const headHeader = "# branch.oid ";
+
+// The commit HEAD is at, as git status's header names it: none while it has none.
+function headOf(fields: readonly string[]): string | null {
+  const header = fields.find((field) => field.startsWith(headHeader));
+  // Stryker disable next-line OptionalChaining: git status with --branch always has the header.
+  const oid = header?.slice(headHeader.length);
+
+  return oid === "(initial)" ? null : (oid ?? null);
+}
+
 // The index file of each directory's repository, as git names it. Those that ask at once wait for
 // one answer, in the order they asked.
 const indexes = new Map<string, Promise<string>>();
@@ -415,6 +428,7 @@ export async function listChanges({
   return {
     ...groupsOf(entries),
     repositories: repositoriesOf(entries),
+    head: headOf(status.output.split("\0")),
     version,
   };
 }

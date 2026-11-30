@@ -1,8 +1,6 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { Compared, commitRpc, comparisonRpc } from "../shared/comparison";
-import { worktreeGroups } from "./groups";
-import type { GroupName } from "./groups";
 import type { CompareTargets } from "./panel-keys";
 
 export type Comparison = RpcOutput<typeof comparisonRpc>;
@@ -41,15 +39,6 @@ export function swapped(comparison: Comparison): Picked | undefined {
   const { base } = comparison;
 
   return base === null ? undefined : { base: pickOf(headOf(comparison)), head: pickOf(base) };
-}
-
-// The groups of files the sidebar has: the worktree's while the head is the worktree, and the
-// committed files while the head has a commit, and so something to compare.
-export function shownGroups(comparison: Comparison): GroupName[] {
-  return [
-    ...(comparison.head === null ? worktreeGroups : []),
-    ...(headOf(comparison).commit === null ? [] : (["committed"] as const)),
-  ];
 }
 
 // What the bar at the top of the sidebar names: the head, by its branch or its commit's short hash,

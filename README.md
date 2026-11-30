@@ -36,7 +36,7 @@ Comment on a line, or on several, as you read. Comments stay pending, as in a Gi
 
 ### See what a branch did
 
-Under the uncommitted changes, the sidebar lists the files the branch's commits change since it left its base, and the commits themselves, as a pull request does. Select a commit to read it on its own, or see what's landed on the base meanwhile. The bar at the top names what's compared, and picks any two: another base, another branch or a commit as the head, or the two swapped. It only reads commits and branches, and changes none.
+The sidebar has two tabs, as Sublime Merge's has: Files, and Commits, which lists the branch's commits since it left its base, under a row of the uncommitted changes. What's selected there is what Files lists: the uncommitted changes, or the files the branch's commits change, as a pull request does. Select a commit to read it on its own, or see what's landed on the base meanwhile. The bar at the top names what's compared, and picks any two: another base, another branch or a commit as the head, or the two swapped. It only reads commits and branches, and changes none.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/branches-dark.png">

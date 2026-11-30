@@ -13,11 +13,16 @@ import { filePath } from "../test/file-names";
 import { sidebarGroups } from "./groups";
 import {
   commitOfStop,
+  commitStops,
   fileOfStop,
+  fileStops,
   firstRow,
+  isUncommittedRow,
   listedCommits,
   moreCommits,
-  sidebarStops,
+  rowSelects,
+  selectedStop,
+  uncommittedRow,
 } from "./sidebar-stops";
 import type { SidebarStop } from "./sidebar-stops";
 
@@ -76,29 +81,61 @@ test("a commit's row is its commit's, selected in its group, and a heading, a fi
   );
 });
 
-// What each of the sidebar's stops is: a heading, a file's row, a commit's, or the row that lists
-// more commits.
+// What each of the sidebar's stops is: a heading, a file's row, a commit's, the row that lists
+// more commits, or the uncommitted changes' row.
 function kindsOf({ path, ...stop }: SidebarStop): string[] {
   return [
     ...(path === undefined ? ["heading"] : []),
     ...(fileOfStop({ ...stop, path }) === undefined ? [] : ["file"]),
     ...(commitOfStop({ ...stop, path }) === undefined ? [] : ["commit"]),
     ...(path === moreCommits && fileOfStop({ ...stop, path }) === undefined ? ["more"] : []),
+    ...(isUncommittedRow({ ...stop, path }) ? ["uncommitted"] : []),
   ];
 }
 
-test("each of the sidebar's stops is one of a heading, a file's row, a commit's row, or the row that lists more commits", () => {
+test("each of the stops of Files and of Commits is one of a heading, a file's row, a commit's row, the row that lists more commits, or the uncommitted changes' row", () => {
   fc.assert(
     fc.property(
       comparedChanges,
       collapsedSections,
       listedCommitGroups,
-      (listed, collapsed, commits) => {
-        const stops = sidebarStops(sidebarGroups(listed), collapsed, commits);
+      fc.boolean(),
+      (listed, collapsed, commits, uncommitted) => {
+        const stops = [
+          ...fileStops(sidebarGroups(listed), collapsed),
+          ...commitStops(uncommitted, commits, collapsed),
+        ];
 
         expect(stops.map((stop) => kindsOf(stop).length)).toStrictEqual(stops.map(() => 1));
       },
     ),
+  );
+});
+
+test("the uncommitted changes' row selects them, a commit's row its commit, and no other stop selects anything", () => {
+  fc.assert(
+    fc.property(fileGroup, filePath, commitGroup, commitHash, (files, path, group, hash) => {
+      expect(rowSelects(uncommittedRow)).toBe("uncommitted");
+      expect(rowSelects({ group, path: hash })).toStrictEqual({ group, hash });
+      expect([
+        rowSelects({ group }),
+        rowSelects({ group, path: moreCommits }),
+        rowSelects({ group: files }),
+        rowSelects({ group: files, path }),
+      ]).toStrictEqual([undefined, undefined, undefined, undefined]);
+    }),
+  );
+});
+
+test("what's selected in Commits has its stop: the uncommitted changes' row, a commit's row, or a group of commits' heading", () => {
+  fc.assert(
+    fc.property(commitGroup, commitHash, (group, hash) => {
+      expect(selectedStop("uncommitted")).toStrictEqual(uncommittedRow);
+      expect(selectedStop({ group, hash })).toStrictEqual({ group, path: hash });
+      expect(rowSelects(selectedStop({ group, hash }))).toStrictEqual({ group, hash });
+      expect(selectedStop("commits")).toStrictEqual({ group: "commits" });
+      expect(selectedStop("newOnBase")).toStrictEqual({ group: "newOnBase" });
+    }),
   );
 });
 
@@ -114,12 +151,9 @@ test("the first row is that of the first file the sidebar lists, and no commit's
     ]),
   ).toStrictEqual({ group: "committed", path: "a" });
   expect(
-    firstRow(
-      sidebarStops(
-        sidebarGroups({ modified: ["a"], untracked: [], staged: [] }),
-        ["modified"],
-        [{ group: "commits", rows: ["a1b2c3d", moreCommits] }],
-      ),
-    ),
+    firstRow([
+      ...fileStops(sidebarGroups({ modified: ["a"], untracked: [], staged: [] }), ["modified"]),
+      ...commitStops(true, [{ group: "commits", rows: ["a1b2c3d", moreCommits] }], []),
+    ]),
   ).toBeUndefined();
 });

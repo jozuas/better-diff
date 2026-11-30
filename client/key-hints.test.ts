@@ -14,7 +14,15 @@ function said(hints: readonly Hint[]): string[] {
 }
 
 // What every place but the filter and the find bar ends its hints with.
-const anywhere = ["/: Filter", "Ctrl+F: Find", "B: Base", "H: Head", "R: Swap"];
+const anywhere = [
+  "/: Filter",
+  "Ctrl+F: Find",
+  "F: Files",
+  "C: Commits",
+  "B: Base",
+  "H: Head",
+  "R: Swap",
+];
 
 // The keys that move focus from a bar.
 const fromBar = ["↓ ↑: Move", "Alt+↓ Alt+↑: File", "←: File list", ...anywhere];
@@ -74,6 +82,8 @@ test("a group's heading has Enter, which opens it, its actions' keys with Shift 
     "⌥↓ ⌥↑: Group",
     "/: Filter",
     "⌘F: Find",
+    "F: Files",
+    "C: Commits",
     "B: Base",
     "H: Head",
     "R: Swap",

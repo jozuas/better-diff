@@ -1,13 +1,14 @@
 import { expect, test } from "vitest";
 
 import type { Open } from "./groups";
-import { openCommand, panelCommand } from "./panel-keys";
+import { openCommand, panelCommand, toOpenFile } from "./panel-keys";
 import type { FindTargets } from "./panel-keys";
 import type { Picking } from "./picker";
+import type { SidebarTab } from "./tab-state";
 
-// What a command anywhere in the panel did, with the find bar open or closed, and something to
-// compare or nothing: each thing it asked for, in order.
-function targets(open: boolean, comparable = true) {
+// What a command anywhere in the panel did, with the find bar open or closed, something to compare
+// or nothing, and the sidebar with tabs or without: each thing it asked for, in order.
+function targets(open: boolean, comparable = true, tabbed = true) {
   const done: string[] = [];
 
   const find: FindTargets = {
@@ -24,8 +25,15 @@ function targets(open: boolean, comparable = true) {
     done,
     targets: {
       focus: {
-        toFilter: () => {
-          done.push("filter");
+        toSidebar: (place: "open" | "filter", tab?: SidebarTab) => {
+          done.push(`${place} in ${tab ?? "the tab shown"}`);
+        },
+      },
+      sidebar: {
+        show: (tab: SidebarTab) => {
+          done.push(`show ${tab}`);
+
+          return tabbed || tab === "files";
         },
       },
       find,
@@ -45,10 +53,38 @@ function targets(open: boolean, comparable = true) {
   };
 }
 
-test("`/` anywhere in the panel moves focus to the filter", () => {
+test("`/` anywhere in the panel shows Files, and moves focus to the filter, with tabs or without", () => {
+  const tabbed = targets(false);
+  const untabbed = targets(false, true, false);
+
+  expect([panelCommand("filter", tabbed.targets), tabbed.done]).toStrictEqual([
+    true,
+    ["show files", "filter in files"],
+  ]);
+  expect([panelCommand("filter", untabbed.targets), untabbed.done]).toStrictEqual([
+    true,
+    ["show files", "filter in files"],
+  ]);
+});
+
+test("the keys F and C anywhere in the panel show Files and Commits, with focus in what's open or selected there", () => {
   const { done, targets: panel } = targets(false);
 
-  expect([panelCommand("filter", panel), done]).toStrictEqual([true, ["filter"]]);
+  expect([panelCommand("files", panel), panelCommand("commits", panel)]).toStrictEqual([
+    true,
+    true,
+  ]);
+  expect(done).toStrictEqual(["show files", "open in files", "show commits", "open in commits"]);
+});
+
+test("without the sidebar's tabs, F moves focus to what's open, and C does nothing, and the page hears it", () => {
+  const { done, targets: panel } = targets(false, true, false);
+
+  expect([panelCommand("files", panel), panelCommand("commits", panel)]).toStrictEqual([
+    true,
+    false,
+  ]);
+  expect(done).toStrictEqual(["show files", "open in files", "show commits"]);
 });
 
 test("⌘F anywhere in the panel opens the find bar, open or not", () => {
@@ -92,20 +128,32 @@ test.each<[string, Open | undefined, unknown[]]>([
   ],
   ["the open group's heading", { group: "untracked" }, [{ stop: { group: "untracked" } }]],
   ["the filter, with nothing open", undefined, ["filter"]],
-])("an arrow with focus nowhere in the panel moves it to %s", (_, open, moved) => {
+])("what's open in Files is %s", (_, open, moved) => {
+  const done: unknown[] = [];
+
+  toOpenFile(open, {
+    toStop: (stop) => {
+      done.push({ stop });
+    },
+    toFilter: () => {
+      done.push("filter");
+    },
+  });
+
+  expect(done).toStrictEqual(moved);
+});
+
+test("an arrow with focus nowhere in the panel moves it to what's open in the sidebar's tab that shows", () => {
   const done: unknown[] = [];
 
   expect(
-    openCommand(open, {
-      toStop: (stop) => {
-        done.push({ stop });
-      },
-      toFilter: () => {
-        done.push("filter");
+    openCommand({
+      toSidebar: (place, tab) => {
+        done.push([place, tab]);
       },
     }),
   ).toBe(true);
-  expect(done).toStrictEqual(moved);
+  expect(done).toStrictEqual([["open", undefined]]);
 });
 
 test("the keys B and H anywhere in the panel open the base's picker and the head's, and R swaps the two", () => {

@@ -8,14 +8,14 @@ import { selectedBy, sidebarGroups, worktreeGroups } from "./groups";
 import type { Open } from "./groups";
 import type { CommandIn } from "./keymap";
 import { filterKey, headingKey, listed, rowKey, settledStop } from "./sidebar-keys";
-import { indexOfStop, openStop, sidebarStops } from "./sidebar-stops";
+import { fileStops, indexOfStop, openStop } from "./sidebar-stops";
 import type { SidebarStop } from "./sidebar-stops";
 
 // The sidebar's groups as changes.list lists them, and one of its stops.
 const someStop = changes.chain((listedChanges) => {
   const groups = sidebarGroups(listedChanges);
 
-  return fc.tuple(fc.constant(groups), fc.constantFrom(...sidebarStops(groups, [])));
+  return fc.tuple(fc.constant(groups), fc.constantFrom(...fileStops(groups, [])));
 });
 
 // What a key moving focus to the stop does: opens its file, if it's a row's, or while the key is
@@ -213,6 +213,25 @@ test.each<
     expect(done).toStrictEqual(moved.map((stop) => ({ stop })));
   },
 );
+
+test("once an action leaves Files with no row or heading, focus moves to the filter, if nothing has focus", () => {
+  const nothingListed = sidebarOf([]);
+  const focused = sidebarOf([]);
+
+  expect(
+    settledStop(
+      2,
+      { busy: false, unfocused: true },
+      nothingListed.sidebar.list,
+      nothingListed.sidebar.focus,
+    ),
+  ).toBeUndefined();
+  expect(nothingListed.done).toStrictEqual(["filter"]);
+  expect(
+    settledStop(2, { busy: false, unfocused: false }, focused.sidebar.list, focused.sidebar.focus),
+  ).toBeUndefined();
+  expect(focused.done).toStrictEqual([]);
+});
 
 test("the files listed of a group are its paths, and none of a group the sidebar doesn't have", () => {
   fc.assert(

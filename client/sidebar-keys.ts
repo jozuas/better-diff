@@ -8,31 +8,31 @@ import type { CommandIn } from "./keymap";
 import { runsAction, runShortcut } from "./shortcuts";
 import type { ActionCommand, Bar } from "./shortcuts";
 import {
-  commitOfStop,
   fileOfStop,
   firstRow,
   openRow,
   openStop,
+  rowSelects,
   stopBy,
   stopInPlace,
 } from "./sidebar-stops";
 import type { SidebarStop } from "./sidebar-stops";
-import type { Narrowed, SelectedIn } from "./tab-state";
+import type { Selected, SelectedIn } from "./tab-state";
 
 // What the sidebar lists, and what's open.
 export interface SidebarList {
   groups: readonly SidebarGroup[];
-  // The sidebar's headings and rows, in order.
+  // The headings and rows of the tab that shows, Files or Commits, in order.
   stops: readonly SidebarStop[];
   open: Open | undefined;
   onOpen: (open: OpenFile | OpenFiles) => void;
   // Opens the file once keys stop moving focus past it, as they do while one is held down.
   onPass: (file: OpenFile) => void;
-  // What narrows the committed files, and what narrows them to a commit selected, or to nothing,
-  // and opens them: at once, or once keys stop moving focus past the commit's row.
-  narrowed?: Narrowed | undefined;
-  onNarrow?: (narrowed?: Narrowed) => void;
-  onPassCommit?: (commit: SelectedIn) => void;
+  // What's selected in Commits, and what selects something else there, and opens what it shows:
+  // at once, or once keys stop moving focus past the row of what's selected.
+  selected?: Selected | undefined;
+  onSelect?: (selected: Selected) => void;
+  onPassSelected?: (selected: SelectedIn | "uncommitted") => void;
 }
 
 type SidebarFocus = Pick<KeyboardFocus, "toRow" | "toStop" | "toFilter" | "toFile" | "toGroup">;
@@ -68,23 +68,24 @@ export interface HeadingKeys {
   onOpen: () => void;
 }
 
-// Opens the file whose row the stop is, or selects the commit whose row it is: at once, or while
-// the key is held down, once keys stop moving focus past it.
+// Opens the file whose row the stop is, or selects what the row selects in Commits: at once, or
+// while the key is held down, once keys stop moving focus past it.
 function reach(stop: SidebarStop, { list, repeat }: Sidebar): void {
   const file = fileOfStop(stop);
-  const commit = commitOfStop(stop);
+  const selects = rowSelects(stop);
 
   if (file !== undefined) {
     (repeat ? list.onPass : list.onOpen)(file);
   }
 
-  if (commit !== undefined) {
-    (repeat ? list.onPassCommit : list.onNarrow)?.(commit);
+  if (selects !== undefined) {
+    (repeat ? list.onPassSelected : list.onSelect)?.(selects);
   }
 }
 
-// Moves focus to the stop, opening its file or selecting its commit if it's a row, once keys stop
-// moving focus past it while the key is held down, or up past the first heading, to the filter.
+// Moves focus to the stop, opening its file or selecting what it selects if it's a row, once keys
+// stop moving focus past it while the key is held down, or up past the first heading, to the
+// filter, where the tab that shows has one.
 function moveTo(stop: SidebarStop | undefined, step: 1 | -1, sidebar: Sidebar) {
   const { focus } = sidebar;
 
@@ -99,7 +100,7 @@ function moveTo(stop: SidebarStop | undefined, step: 1 | -1, sidebar: Sidebar) {
   focus.toStop(stop);
 }
 
-// Moves focus on through the sidebar from the row or heading, a stop at a time, or with
+// Moves focus on through the tab that shows from the row or heading, a stop at a time, or with
 // `headings`, a heading at a time, opening the file of a row it reaches.
 export function moving(step: 1 | -1, headings: boolean) {
   return ({ stop, ...sidebar }: { stop: SidebarStop } & Sidebar): boolean => {
@@ -289,21 +290,25 @@ export function filterKey(
 
 // Once no action is running, moves focus, if nothing has focus, as once the row an action ran from
 // is gone, to the row of the file that's open, as the view moves on to it, or else to the row or
-// heading in the place held among the sidebar's stops, and lets go of the place. Holds it until
-// then.
+// heading in the place held among the sidebar's stops, or with none left, to the filter, and lets
+// go of the place. Holds it until then.
 export function settledStop(
   held: number | undefined,
   { busy, unfocused }: { busy: boolean; unfocused: boolean },
   { stops, open }: Pick<SidebarList, "stops" | "open">,
-  focus: Pick<KeyboardFocus, "toStop">,
+  focus: Pick<KeyboardFocus, "toStop" | "toFilter">,
 ): number | undefined {
-  return settled(
+  return settled<number, SidebarStop | "filter">(
     held,
     { busy, unfocused },
     {
-      find: (index) => openRow(stops, open) ?? stopInPlace(stops, index),
+      find: (index) => openRow(stops, open) ?? stopInPlace(stops, index) ?? "filter",
       land: (stop) => {
-        focus.toStop(stop);
+        if (stop === "filter") {
+          focus.toFilter();
+        } else {
+          focus.toStop(stop);
+        }
       },
     },
   );

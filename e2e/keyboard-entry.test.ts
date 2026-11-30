@@ -120,7 +120,7 @@ test("Better Diff's settings page lists all the keys, by where focus is", async 
   await app.openSettings();
 
   await expect(page.getByText("Keys in the file list", { exact: true })).toBeVisible();
-  await expect(page.getByText("Move to the filter", { exact: true })).toBeVisible();
+  await expect(page.getByText("Show Files, and move to the filter", { exact: true })).toBeVisible();
   await expect(page.getByText("Stage the lines", { exact: true })).toBeVisible();
   await expect(page.getByText(/^Menu {2}(?:⇧F10|Shift\+F10)$/u)).toBeVisible();
 });

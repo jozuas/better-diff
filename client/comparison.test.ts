@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
 
 import { compared, comparedCommit, comparisonOf, feature, fixLogin } from "../test/compared";
-import { barNames, compareTargets, forgotten, headOf, shownGroups, swapped } from "./comparison";
+import { barNames, compareTargets, forgotten, headOf, swapped } from "./comparison";
 import type { Picked } from "./comparison";
 
 const unborn = { name: "new-branch", ref: "refs/heads/new-branch", commit: null };
@@ -50,22 +50,6 @@ test("swapping the two swapped picks each as it was", () => {
       expect(back).toStrictEqual({ base: there?.head, head: there?.base });
     }),
   );
-});
-
-test.each([
-  [
-    "the worktree's and the committed files",
-    comparisonOf(),
-    ["modified", "untracked", "staged", "committed"],
-  ],
-  [
-    "only the worktree's while HEAD has no commit",
-    comparisonOf({ worktree: unborn }),
-    ["modified", "untracked", "staged"],
-  ],
-  ["only the committed files of another head", comparisonOf({ head: feature }), ["committed"]],
-])("the sidebar has the groups of %s", (_, comparison, names) => {
-  expect(shownGroups(comparison)).toStrictEqual(names);
 });
 
 test.each([

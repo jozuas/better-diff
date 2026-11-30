@@ -18,7 +18,7 @@ import {
 } from "../test/repository";
 import { indexOf, listChanges } from "./changes";
 
-type Changes = Omit<RpcOutput<typeof changesRpc>, "version">;
+type Changes = Omit<RpcOutput<typeof changesRpc>, "version" | "head">;
 
 // A file's version in HEAD, in the index and in the worktree, null where it's absent. A file the
 // index has can instead be moved in the worktree, unchanged, as `mv` moves it.
@@ -136,6 +136,28 @@ test("lists a staged rename under its new name, and never reads the old name as 
       modified: [],
       untracked: [],
       staged: ["b"],
+    });
+  });
+});
+
+test("names the commit HEAD is at, as git rev-parse does, and none before the first commit", async () => {
+  await inRepository(async (repository) => {
+    writeFile(repository, "a", "a\n");
+
+    await expect(listChanges({ directory: repository })).resolves.toMatchObject({ head: null });
+
+    commitAll(repository);
+
+    await expect(listChanges({ directory: repository })).resolves.toMatchObject({
+      head: runGit(repository, ["rev-parse", "HEAD"]).trim(),
+    });
+
+    runGit(repository, ["checkout", "--quiet", "--detach"]);
+    writeFile(repository, "a", "b\n");
+    commitAll(repository);
+
+    await expect(listChanges({ directory: repository })).resolves.toMatchObject({
+      head: runGit(repository, ["rev-parse", "HEAD"]).trim(),
     });
   });
 });

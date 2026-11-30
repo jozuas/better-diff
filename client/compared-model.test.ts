@@ -1,7 +1,16 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { committedFile, comparisonOf, feature, selectedCommit } from "../test/compared";
+import {
+  committedFile,
+  committedFiles,
+  comparedWith,
+  comparisonOf,
+  feature,
+  readsOf,
+  selectedCommit,
+  uncommittedChanges,
+} from "../test/compared";
 import { filePath } from "../test/file-names";
 import { commitSections } from "./commit-lists";
 import { committedOf } from "./committed-files";
@@ -14,44 +23,56 @@ import {
   listingIn,
   sectionsOf,
 } from "./compared-model";
-import type { Reads } from "./compared-model";
-import { fileGroups } from "./groups";
-import type { Open, SidebarGroup } from "./groups";
+import { fileGroups, worktreeGroups } from "./groups";
+import type { GroupName, Open, SidebarGroup } from "./groups";
+import type { Selected } from "./tab-state";
 
-const changes = { modified: ["m", "both"], untracked: ["u"], staged: ["s", "both"] };
-const files = [committedFile("src/Login.ts"), committedFile("both")];
+const worktree = { modified: ["m", "both"], untracked: ["u"], staged: ["s", "both"] };
+const changes = uncommittedChanges;
+const files = committedFiles;
 const commit = selectedCommit({ short: "a1b2c3d" });
 
-// What's read of a comparison of the worktree with its base, all of it, but for what's given.
-function readsOf(given: Partial<Reads> = {}): Reads {
-  return {
-    changes,
-    comparison: { isPending: false, data: comparisonOf() },
-    narrowing: { kind: "all" },
-    files: { isPending: false, data: files },
-    ...given,
-  };
-}
-
-test("a tab compares the worktree's files and the committed ones, once all is read", () => {
+test("a tab with the uncommitted changes selected lists the worktree's files, and none of the committed ones", () => {
   const comparison = comparisonOf();
 
-  expect(comparedOf(readsOf({ comparison: { isPending: false, data: comparison } }))).toStrictEqual(
-    {
-      comparison,
-      names: ["modified", "untracked", "staged", "committed"],
-      listing: { ...changes, committed: ["src/Login.ts", "both"] },
-      sections: commitSections(comparison),
-      committed: committedOf(comparison, { kind: "all" }, files),
-    },
-  );
+  expect(comparedOf(readsOf({ selected: "uncommitted" }))).toStrictEqual({
+    comparison,
+    selected: "uncommitted",
+    names: worktreeGroups,
+    listing: { ...worktree, committed: [] },
+    uncommitted: changes,
+    sections: commitSections(comparison),
+    committed: committedOf(comparison, { kind: "all" }, files),
+  });
+});
+
+test("a tab with all the branch's commits selected lists the committed files, and none of the worktree's, though it has them", () => {
+  const comparison = comparisonOf();
+
+  expect(comparedOf(readsOf({ selected: "commits" }))).toStrictEqual({
+    comparison,
+    selected: "commits",
+    names: ["committed"],
+    listing: { modified: [], untracked: [], staged: [], committed: ["src/Login.ts", "both"] },
+    uncommitted: changes,
+    sections: commitSections(comparison),
+    committed: committedOf(comparison, { kind: "all" }, files),
+  });
+});
+
+test("a tab that hasn't selected anything yet starts with the uncommitted changes, where there are some", () => {
+  expect(comparedOf(readsOf())).toMatchObject({ selected: "uncommitted", names: worktreeGroups });
 });
 
 test("a tab with another head lists only its committed files, and none of the worktree's", () => {
   const comparison = comparisonOf({ head: feature });
-  const compared = comparedOf(readsOf({ comparison: { isPending: false, data: comparison } }));
+
+  const compared = comparedOf(
+    readsOf({ comparison: { isPending: false, data: comparison }, selected: "uncommitted" }),
+  );
 
   expect(compared).toMatchObject({
+    selected: "commits",
     names: ["committed"],
     listing: { modified: [], untracked: [], staged: [], committed: ["src/Login.ts", "both"] },
   });
@@ -62,37 +83,50 @@ test("a tab lists no committed files while HEAD has no commit", () => {
   const unborn = { name: "new", ref: "refs/heads/new", commit: null };
   const comparison = comparisonOf({ worktree: unborn, mergeBase: null });
 
-  expect(comparedOf(readsOf({ comparison: { isPending: false, data: comparison } }))).toMatchObject(
-    {
-      names: ["modified", "untracked", "staged"],
-      listing: { ...changes, committed: [] },
-      sections: [],
-    },
-  );
+  expect(
+    comparedOf(
+      readsOf({ comparison: { isPending: false, data: comparison }, selected: "commits" }),
+    ),
+  ).toMatchObject({
+    selected: "uncommitted",
+    names: ["modified", "untracked", "staged"],
+    listing: { ...worktree, committed: [] },
+    sections: [],
+  });
 });
 
 test("a tab lists the files of the commit selected, called by it", () => {
   const compared = comparedOf(
     readsOf({
+      selected: { group: "commits", hash: commit.hash },
       narrowing: { kind: "commit", group: "commits", commit },
       files: { isPending: false, data: [committedFile("one")] },
     }),
   );
 
-  expect(listingIn(compared)).toStrictEqual({ ...changes, committed: ["one"] });
+  expect(listingIn(compared)).toStrictEqual({
+    modified: [],
+    untracked: [],
+    staged: [],
+    committed: ["one"],
+  });
   expect(committedIn(compared)).toMatchObject({ title: "FILES IN a1b2c3d", commit });
   expect(groupsOf(compared, "").map(({ heading }) => heading)).toStrictEqual([
-    "MODIFIED FILES (2)",
-    "UNTRACKED FILES (1)",
-    "STAGED FILES (2)",
     "FILES IN a1b2c3d (1)",
   ]);
 });
 
 test("a tab lists no committed files where they can't be read", () => {
-  const compared = comparedOf(readsOf({ files: { isPending: false, data: undefined } }));
+  const compared = comparedOf(
+    readsOf({ files: { isPending: false, data: undefined }, selected: "commits" }),
+  );
 
-  expect(listingIn(compared)).toStrictEqual({ ...changes, committed: [] });
+  expect(listingIn(compared)).toStrictEqual({
+    modified: [],
+    untracked: [],
+    staged: [],
+    committed: [],
+  });
   expect(committedIn(compared)).toMatchObject({ title: "COMMITTED FILES", files: [] });
 });
 
@@ -126,8 +160,10 @@ test.each([
 
   expect(compared).toStrictEqual({
     comparison: undefined,
+    selected: "uncommitted",
     names: ["modified", "untracked", "staged"],
-    listing: { ...changes, committed: [] },
+    listing: { ...worktree, committed: [] },
+    uncommitted: changes,
     sections: [],
     committed: undefined,
   });
@@ -138,68 +174,75 @@ test.each([
   ]);
 });
 
-test("the sidebar's groups list the files with the filter in their paths", () => {
-  const compared = comparedOf(readsOf());
-
-  expect(groupsOf(compared, "LOGIN")).toMatchObject([
-    { name: "modified", heading: "MODIFIED FILES (0 of 2)", paths: [] },
-    { name: "untracked", heading: "UNTRACKED FILES (0 of 1)", paths: [] },
-    { name: "staged", heading: "STAGED FILES (0 of 2)", paths: [] },
-    { name: "committed", heading: "COMMITTED FILES (1 of 2)", paths: ["src/Login.ts"] },
-  ]);
-});
+test.each<[Selected, object[]]>([
+  [
+    "uncommitted",
+    [
+      { name: "modified", heading: "MODIFIED FILES (0 of 2)", paths: [] },
+      { name: "untracked", heading: "UNTRACKED FILES (0 of 1)", paths: [] },
+      { name: "staged", heading: "STAGED FILES (0 of 2)", paths: [] },
+    ],
+  ],
+  [
+    "commits",
+    [{ name: "committed", heading: "COMMITTED FILES (1 of 2)", paths: ["src/Login.ts"] }],
+  ],
+])(
+  "with %s selected, the sidebar's groups list the files with the filter in their paths",
+  (selected, groups) => {
+    expect(groupsOf(comparedOf(readsOf({ selected })), "LOGIN")).toMatchObject(groups);
+  },
+);
 
 function headings(groups: readonly SidebarGroup[]): string[] {
   return groups.map(({ heading }) => heading);
 }
 
-// What a comparison with these uncommitted and committed files has, of all the branch's commits.
-function comparedWith(uncommitted: Reads["changes"], committed: readonly string[]) {
-  return comparedOf(
-    readsOf({
-      changes: uncommitted,
-      files: { isPending: false, data: committed.map(committedFile) },
-    }),
-  );
-}
-
-const onlyUntracked = comparedWith({ modified: [], untracked: ["u"], staged: [] }, []);
+const onlyUntracked = { modified: [], untracked: ["u"], staged: [] };
 
 test("the sidebar leaves out each group without files", () => {
-  expect(headings(groupsOf(onlyUntracked, ""))).toStrictEqual(["UNTRACKED FILES (1)"]);
-  expect(headings(groupsOf(onlyUntracked, "", { group: "untracked", path: "u" }))).toStrictEqual([
+  const compared = comparedWith(onlyUntracked, [], "uncommitted");
+
+  expect(headings(groupsOf(compared, ""))).toStrictEqual(["UNTRACKED FILES (1)"]);
+  expect(headings(groupsOf(compared, "", { group: "untracked", path: "u" }))).toStrictEqual([
     "UNTRACKED FILES (1)",
   ]);
+  expect(headings(groupsOf(comparedWith(onlyUntracked, [], "commits"), ""))).toStrictEqual([]);
 });
 
-test.each<[Open, string]>([
-  [{ group: "modified" }, "MODIFIED FILES (0)"],
-  [{ group: "staged" }, "STAGED FILES (0)"],
-  [{ group: "committed" }, "COMMITTED FILES (0)"],
-])("the sidebar lists a group without files while its view is open", (open, heading) => {
-  expect(headings(groupsOf(onlyUntracked, "", open))).toContain(heading);
-  expect(groupsOf(onlyUntracked, "", open)).toHaveLength(2);
+test.each<[Open, Selected, string[]]>([
+  [{ group: "modified" }, "uncommitted", ["MODIFIED FILES (0)", "UNTRACKED FILES (1)"]],
+  [{ group: "staged" }, "uncommitted", ["UNTRACKED FILES (1)", "STAGED FILES (0)"]],
+  [{ group: "committed" }, "commits", ["COMMITTED FILES (0)"]],
+])("the sidebar lists a group without files while its view is open", (open, selected, listed) => {
+  expect(headings(groupsOf(comparedWith(onlyUntracked, [], selected), "", open))).toStrictEqual(
+    listed,
+  );
 });
 
 const groupFiles = fc.uniqueArray(filePath, { maxLength: 3 });
 
-test("the sidebar lists every file of every group, and a group without files only while its view is open", () => {
+test("the sidebar lists every file of every group of what's selected, and a group without files only while its view is open", () => {
   fc.assert(
     fc.property(
       fc.record({ modified: groupFiles, untracked: groupFiles, staged: groupFiles }),
       groupFiles,
+      fc.constantFrom<[Selected, readonly GroupName[]]>(
+        ["uncommitted", worktreeGroups],
+        ["commits", ["committed"]],
+      ),
       fc.option(
         fc.constantFrom(...fileGroups).map((group) => ({ group })),
         { nil: undefined },
       ),
-      (uncommitted, committed, open) => {
+      (uncommitted, committed, [selected, names], open) => {
         const listing = { ...uncommitted, committed };
-        const groups = groupsOf(comparedWith(uncommitted, committed), "", open);
+        const groups = groupsOf(comparedWith(uncommitted, committed, selected), "", open);
 
         expect(
           groups.flatMap(({ name, paths }) => paths.map((path) => ({ group: name, path }))),
         ).toStrictEqual(
-          fileGroups.flatMap((name) => listing[name].map((path) => ({ group: name, path }))),
+          names.flatMap((name) => listing[name].map((path) => ({ group: name, path }))),
         );
 
         for (const { name } of groups.filter(({ paths }) => paths.length === 0)) {
@@ -210,23 +253,27 @@ test("the sidebar lists every file of every group, and a group without files onl
   );
 });
 
-const upToDate = comparedOf(
-  readsOf({ comparison: { isPending: false, data: comparisonOf({ behind: 0 }) } }),
-);
+// What's compared while the base has no commits the head hasn't, with what's given selected.
+function upToDate(selected: Selected) {
+  return comparedOf(
+    readsOf({ comparison: { isPending: false, data: comparisonOf({ behind: 0 }) }, selected }),
+  );
+}
 
 test("the sidebar leaves out NEW ON BASE where the base has no commits the head hasn't", () => {
-  expect(sectionsOf(upToDate).map(({ heading }) => heading)).toStrictEqual(["COMMITS (2)"]);
+  expect(sectionsOf(upToDate("commits")).map(({ heading }) => heading)).toStrictEqual([
+    "COMMITS (2)",
+  ]);
   expect(
-    sectionsOf(upToDate, "newOnBase", { group: "committed", path: "a" }).map(
-      ({ heading }) => heading,
-    ),
+    sectionsOf(upToDate({ group: "commits", hash: "a1b2c3d" })).map(({ heading }) => heading),
   ).toStrictEqual(["COMMITS (2)"]);
 });
 
-test("the sidebar lists NEW ON BASE without commits while its view is open", () => {
-  expect(
-    sectionsOf(upToDate, "newOnBase", { group: "committed" }).map(({ heading }) => heading),
-  ).toStrictEqual(["COMMITS (2)", "NEW ON BASE (0)"]);
+test("the sidebar lists NEW ON BASE without commits while its heading is selected", () => {
+  expect(sectionsOf(upToDate("newOnBase")).map(({ heading }) => heading)).toStrictEqual([
+    "COMMITS (2)",
+    "NEW ON BASE (0)",
+  ]);
 });
 
 test("the sidebar has the comparison's bar once it's read", () => {

@@ -113,7 +113,7 @@ interface BarContext {
   // Whether focus is on the bar itself, rather than on something inside it.
   own: boolean;
   keys: BarKeys;
-  focus: Pick<KeyboardFocus, "toBarBy" | "toFileBy" | "toRow">;
+  focus: Pick<KeyboardFocus, "toBarBy" | "toFileBy" | "toSidebarFrom">;
   controls: Pick<Controls, "press">;
 }
 
@@ -148,7 +148,7 @@ const barCommands: Record<CommandIn<"bar">, (bar: BarContext) => boolean> = {
   fileDown: moving("toFileBy", 1),
   fileUp: moving("toFileBy", -1),
   out: ({ keys, focus }) => {
-    focus.toRow(keys.file);
+    focus.toSidebarFrom(keys.file);
 
     return true;
   },

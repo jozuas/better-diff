@@ -6,7 +6,6 @@ import type { Controls } from "./actions";
 import type { KeyboardFocus } from "./focus";
 import { entersOnList } from "./focus-requests";
 import type { FocusRequests } from "./focus-requests";
-import type { Open } from "./groups";
 import { atRest, handled, heard, restMark } from "./key-events";
 import type { KeyEvent } from "./key-events";
 import { hintsIn } from "./key-hints";
@@ -14,9 +13,8 @@ import type { KeyHints } from "./key-hints";
 import type { CommandIn, Place } from "./keymap";
 import type { Point } from "./menu";
 import { openCommand, panelCommand } from "./panel-keys";
-import type { CompareTargets, FindTargets } from "./panel-keys";
+import type { CompareTargets, FindTargets, SidebarTargets } from "./panel-keys";
 import { markedHunk, pressedBar } from "./reveal";
-import { openStop } from "./sidebar-stops";
 import { selectedNow } from "./text-selection";
 import { keepsFocus, onMac, useLatest } from "./web";
 
@@ -200,26 +198,26 @@ export function useKeyUp(id: string, listener: (event: PageKeyboardEvent) => voi
 // focus to what's open.
 export const restingView = { tabIndex: -1, dataSet: restMark } as const;
 
-// Keys anywhere in the panel with the id: `/` moves focus to the filter, B and H open the pickers
-// of what's compared, R swaps the two, and Escape takes back the question an armed button asks,
-// before anything else in the panel hears it. With focus nowhere in
-// it that keys act on, the arrows move focus to what's `open`. Pressing the pointer in the panel
-// gives up moving focus to what keys opened once it shows.
+// Keys anywhere in the panel with the id: `/` moves focus to the filter, F and C show the sidebar's
+// tabs, B and H open the pickers of what's compared, R swaps the two, and Escape takes back the
+// question an armed button asks, before anything else in the panel hears it. With focus nowhere in
+// it that keys act on, the arrows move focus to what's open in the sidebar's tab that shows.
+// Pressing the pointer in the panel gives up moving focus to what keys opened once it shows.
 export function usePanelKeys(
   id: string,
   focus: KeyboardFocus,
   controls: Controls,
   find: FindTargets,
   compare: CompareTargets,
-  open: Open | undefined,
+  sidebar: SidebarTargets,
 ): void {
-  useCommands(id, "panel", (command) => panelCommand(command, { focus, find, compare }));
+  useCommands(id, "panel", (command) => panelCommand(command, { focus, find, compare, sidebar }));
   useCommands(id, "question", () => controls.cancel(), true);
   useKeys(
     id,
     (event, own) =>
       atRest(event.target, own) &&
-      handled(heard("nowhere", event, onMac()), () => openCommand(open, focus)),
+      handled(heard("nowhere", event, onMac()), () => openCommand(focus)),
   );
   useListener(
     id,
@@ -341,22 +339,19 @@ export function useSelecting(
   });
 }
 
-// Moves focus to what's open once the changes are first listed in the panel with the id, unless
-// focus is in a text field then, as in a message being written, or already in the panel, as once
-// Better Diff opens, and each time Paseo's command center asks for the workspace's panel, once it
-// shows.
+// Moves focus to what's open in the sidebar's tab that shows once the changes are first listed in
+// the panel with the id, unless focus is in a text field then, as in a message being written, or
+// already in the panel, as once Better Diff opens, and each time Paseo's command center asks for
+// the workspace's panel, once it shows.
 export function useFocusOnOpen(
   requests: FocusRequests,
   { workspace, panel }: { workspace: string; panel: string },
   focus: KeyboardFocus,
-  open: Open | undefined,
   listed: boolean,
 ): void {
-  const latest = useLatest(open);
-
   useEffect(() => {
     function enter(): void {
-      focus.toStop(openStop(latest.current));
+      focus.toSidebar("open");
     }
 
     if (!listed) {
@@ -370,7 +365,7 @@ export function useFocusOnOpen(
     return requests.subscribe(workspace, () => {
       setTimeout(enter, 0);
     });
-  }, [requests, workspace, panel, focus, latest, listed]);
+  }, [requests, workspace, panel, focus, listed]);
 }
 
 // Whether focus is in a bar, on the bar itself or on one of its buttons, and what the bar hears

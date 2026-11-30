@@ -99,17 +99,6 @@ export async function dragBy(page: Page, locator: Locator, dx: number): Promise<
   await dragFrom(page, x + width / 2, y + height / 2, dx);
 }
 
-// Drags the element from its middle, `dy` down the page, or up it if it's negative.
-export async function dragDownBy(page: Page, locator: Locator, dy: number): Promise<void> {
-  const { x, y, width, height } = await box(locator);
-  const middle = { x: x + width / 2, y: y + height / 2 };
-
-  await page.mouse.move(middle.x, middle.y);
-  await page.mouse.down();
-  await page.mouse.move(middle.x, middle.y + dy, { steps: 5 });
-  await page.mouse.up();
-}
-
 // Reads what the page's clipboard holds, each time it's called. A string, since the tests
 // typecheck without the DOM library.
 export function clipboardOf(page: Page): () => Promise<string> {

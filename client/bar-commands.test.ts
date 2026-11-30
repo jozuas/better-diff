@@ -47,8 +47,8 @@ function recorder() {
       toFileBy: (from: BarAt, step: 1 | -1) => {
         done.push(`file ${from.join(",")} ${step}`);
       },
-      toRow: ({ path }: { path: string }) => {
-        done.push(`row ${path}`);
+      toSidebarFrom: ({ path }: { path: string }) => {
+        done.push(`sidebar from ${path}`);
       },
     },
     controls: {
@@ -78,7 +78,7 @@ test.each<[CommandIn<"bar">, string]>([
   ["up", "bar 0,1 -1"],
   ["fileDown", "file 0,1 1"],
   ["fileUp", "file 0,1 -1"],
-  ["out", "row a"],
+  ["out", "sidebar from a"],
   ["into", "into"],
   ["more", "more"],
   ["moreFile", "moreFile"],

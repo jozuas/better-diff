@@ -1,5 +1,4 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { ScrollView } from "@getpaseo/plugin/client/ui";
 import type { ReactElement, ReactNode } from "react";
 import {
   useContext,
@@ -19,10 +18,9 @@ import type { ListedSection } from "./commit-lists";
 import { CommitSections } from "./commit-section";
 import type { CommitStops } from "./commit-section";
 import type { CopyItem } from "./copy";
-import { FileMenu } from "./file-menu";
-import { FilterInput } from "./filter-input";
+import { FilesPane, RowMenus } from "./files-pane";
+import type { RowMenu, RulePrompt } from "./files-pane";
 import { KeyboardFocusContext } from "./focus";
-import { GroupSection } from "./group-section";
 import { listedBy, selectedTo } from "./groups";
 import type {
   GroupName,
@@ -33,38 +31,41 @@ import type {
   SectionName,
   SidebarGroup,
 } from "./groups";
-import type { IgnorePlace } from "./ignore";
-import { IgnorePrompt } from "./ignore-prompt";
 import type { Ignoring } from "./ignore-prompt";
-import { restingView, useKeyUp } from "./keyboard";
+import { useKeyUp } from "./keyboard";
 import type { Point } from "./menu";
+import { toOpenFile } from "./panel-keys";
 import { passing } from "./passing";
 import type { Passing } from "./passing";
-import { whileShown } from "./shown";
+import { uncommittedUnlisted } from "./selecting";
 import { filterKey, headingKey, listed, rowKey, settledStop } from "./sidebar-keys";
 import type { SidebarList } from "./sidebar-keys";
 import type { StopHandlers } from "./sidebar-rows";
-import { indexOfStop, listedCommits, sidebarStops } from "./sidebar-stops";
-import type { Narrowed, SelectedIn } from "./tab-state";
+import { commitStops, fileStops, indexOfStop, listedCommits, selectedStop } from "./sidebar-stops";
+import { SidebarTabs } from "./sidebar-tabs";
+import type { Selected, SelectedIn, SidebarTab } from "./tab-state";
 import { nothingFocused, useLatest } from "./web";
 
 const styles = StyleSheet.create({
   fileList: { flex: 1 },
-  // The room under the filter, which the files and the commits share.
-  panes: { flex: 1 },
-  list: { paddingVertical: 8 },
 });
 
 interface FileListProps {
-  // The bar that names what's compared, above the filter.
+  // The bar that names what's compared, above the tabs.
   bar: ReactNode;
   groups: SidebarGroup[];
-  // The groups of commits, under those of files, each with the commits it lists.
+  // Which of the tabs shows, while the sidebar has them, and what shows the other.
+  tab: SidebarTab | undefined;
+  onTab: (tab: SidebarTab) => void;
+  // How many files the uncommitted changes change, while Commits has their row: while the head is
+  // the worktree.
+  uncommitted: number | undefined;
+  // The groups of commits, each with the commits it lists.
   sections: readonly ListedSection[];
-  // What narrows the committed files, and what narrows them, to a commit selected, to all that's
-  // new on the base, or to nothing, and opens them.
-  narrowed: Narrowed | undefined;
-  onNarrow: (narrowed?: Narrowed) => void;
+  // What's selected in Commits, once the tab has started with something, and what selects
+  // something else there, and opens what it shows.
+  selected: Selected | undefined;
+  onSelect: (selected: Selected) => void;
   // Each of the worktree's groups' files that are submodules, or repositories inside the worktree.
   repositories: Repositories;
   open: Open | undefined;
@@ -76,9 +77,6 @@ interface FileListProps {
   // The groups whose files are hidden, and what collapses a group, or expands it if it's collapsed.
   collapsed: readonly SectionName[];
   onToggle: (group: SectionName) => void;
-  // The height the commits' pane is at most, if one's been wanted, and what hears one wanted.
-  commitsHeight: number | null;
-  onCommitsHeight: (height: number) => void;
   controls: Controls;
   // Copies what a file's menu item names of the file at the path.
   onCopy: (item: CopyItem, path: string) => void;
@@ -157,17 +155,17 @@ function usePassing(onOpen: (open: OpenFile | OpenFiles) => void): Passing {
   return passes;
 }
 
-// What selects commits, as keys move focus through their rows at once, or while one is held down,
-// once keys stop moving focus past them, with the latest `onNarrow`.
-function usePassingCommits(
-  onNarrow: (narrowed?: Narrowed) => void,
-): Passing<Narrowed | undefined, SelectedIn> {
-  const latest = useLatest(onNarrow);
+// What selects in Commits, as keys move focus through its rows at once, or while one is held down,
+// once keys stop moving focus past them, with the latest `onSelect`.
+function usePassingSelected(
+  onSelect: (selected: Selected) => void,
+): Passing<Selected, SelectedIn | "uncommitted"> {
+  const latest = useLatest(onSelect);
 
   const passes = useMemo(
     () =>
-      passing<Narrowed | undefined, SelectedIn>((narrowed) => {
-        latest.current(narrowed);
+      passing<Selected, SelectedIn | "uncommitted">((selected) => {
+        latest.current(selected);
       }, settling),
     [latest],
   );
@@ -175,6 +173,31 @@ function usePassingCommits(
   useEffect(() => passes.dispose, [passes]);
 
   return passes;
+}
+
+// Has the sidebar show its tab, so that keys move focus to what's open in it: in Files, the open
+// file's row or the open group's heading, or with nothing open, the filter, and in Commits, the row
+// or heading of what's selected.
+function useShownTab(tab: SidebarTab | undefined, list: ListState): void {
+  const focus = useContext(KeyboardFocusContext);
+  const latest = useLatest(list);
+
+  useLayoutEffect(
+    () =>
+      focus.addSidebar({
+        tab,
+        toOpen: () => {
+          const { open, selected } = latest.current;
+
+          if (tab !== "commits") {
+            toOpenFile(open, focus);
+          } else if (selected !== undefined) {
+            focus.toStop(selectedStop(selected));
+          }
+        },
+      }),
+    [focus, tab, latest],
+  );
 }
 
 // Has keys in the view of a file open the file the sidebar lists after it or before it.
@@ -195,21 +218,27 @@ function useListedFiles(list: ListState): void {
   );
 }
 
-// The changed files, in their groups, under the filter they're listed by. Each file and group has
-// its actions at the end of its row, shown while the pointer is over it or focus is in it, and
-// always for the open file or group, or the file the selection reaches. A file's row opens its
-// file, or if shift-clicked selects the files from the open one to it, and opens its menu when
-// right-clicked. Keys move focus through the sidebar's headings and rows, opening each file they
-// reach, or while one is held down, the file they stop at, once it's let go, and from a row into
-// its file's diff. Shift+↑/↓ selects one more file or one fewer, and moves focus to the file the
-// selection reaches. A place picked in an untracked file's menu asks for the rule ignoring it,
+// Under the bar, while HEAD has a commit, the tabs, Files and Commits, and what the one that shows
+// lists. Files has the changed files, in their groups, under the filter they're listed by. Each
+// file and group has its actions at the end of its row, shown while the pointer is over it or
+// focus is in it, and always for the open file or group, or the file the selection reaches. A
+// file's row opens its file, or if shift-clicked selects the files from the open one to it, and
+// opens its menu when right-clicked. Commits has the uncommitted changes' row, and the groups of
+// commits, and what's selected there is what Files lists. Keys move focus through the headings and
+// rows of the tab that shows, opening each file they reach, or selecting the uncommitted changes or
+// the commit of each row, or while one is held down, what they stop at, once it's let go, and from
+// a row into its diff. Shift+↑/↓ selects one more file or one fewer, and moves focus to the file
+// the selection reaches. A place picked in an untracked file's menu asks for the rule ignoring it,
 // where the menu was.
 export function FileList({
   bar,
   groups,
+  tab,
+  onTab,
+  uncommitted,
   sections,
-  narrowed,
-  onNarrow,
+  selected,
+  onSelect,
   repositories,
   open,
   onOpen,
@@ -218,21 +247,20 @@ export function FileList({
   onFilter,
   collapsed,
   onToggle,
-  commitsHeight,
-  onCommitsHeight,
   controls,
   onCopy,
   ignoring,
   pending,
   theme,
 }: FileListProps): ReactElement {
-  const [menu, setMenu] = useState<{ file: OpenFile; point: Point }>();
-  const [room, setRoom] = useState(Number.POSITIVE_INFINITY);
-  const [prompt, setPrompt] = useState<{ path: string; place: IgnorePlace; point: Point }>();
+  const [menu, setMenu] = useState<RowMenu>();
+  const [prompt, setPrompt] = useState<RulePrompt>();
   const focus = useContext(KeyboardFocusContext);
   const id = useId();
   const passes = usePassing(onOpen);
-  const commitPasses = usePassingCommits(onNarrow);
+  const selectPasses = usePassingSelected(onSelect);
+  const showsCommits = tab === "commits";
+  const hasUncommitted = uncommitted !== undefined;
 
   const commits = useMemo(() => listedCommits(sections), [sections]);
 
@@ -241,11 +269,17 @@ export function FileList({
     open,
     onOpen: passes.open,
     onPass: passes.pass,
-    narrowed,
-    onNarrow: commitPasses.open,
-    onPassCommit: commitPasses.pass,
+    selected,
+    onSelect: selectPasses.open,
+    onPassSelected: selectPasses.pass,
     collapsed,
-    stops: useMemo(() => sidebarStops(groups, collapsed, commits), [groups, collapsed, commits]),
+    stops: useMemo(
+      () =>
+        showsCommits
+          ? commitStops(hasUncommitted, commits, collapsed)
+          : fileStops(groups, collapsed),
+      [showsCommits, hasUncommitted, commits, groups, collapsed],
+    ),
     onMenu: (file, point) => {
       setMenu({ file, point });
     },
@@ -254,91 +288,64 @@ export function FileList({
   const stops = useStopHandlers(list, controls);
 
   useListedFiles(list);
+  useShownTab(tab, list);
   useKeyUp(id, () => {
     passes.flush();
-    commitPasses.flush();
+    selectPasses.flush();
   });
 
   return (
     <View nativeID={id} style={styles.fileList}>
       {bar}
-      <FilterInput
-        filter={filter}
-        onFilter={onFilter}
-        onKey={(command) => filterKey(command, { filter, onFilter }, list, focus)}
+      <SidebarTabs
+        tab={tab}
+        onTab={onTab}
+        unlisted={uncommittedUnlisted(uncommitted, selected)}
         theme={theme}
       />
-      <View
-        style={styles.panes}
-        onLayout={whileShown(({ height }) => {
-          setRoom(height);
-        })}
-      >
-        <ScrollView {...restingView} contentContainerStyle={styles.list}>
-          {groups.map((group) => (
-            <GroupSection
-              key={group.name}
-              group={group}
-              repositories={group.name === "committed" ? [] : repositories[group.name]}
-              open={open}
-              onOpenGroup={() => {
-                onOpenGroup(group.name);
-              }}
-              expanded={!collapsed.includes(group.name)}
-              onToggle={() => {
-                onToggle(group.name);
-              }}
-              stops={stops}
-              pending={pending}
-              controls={controls}
-              theme={theme}
-            />
-          ))}
-        </ScrollView>
+      {showsCommits ? (
         <CommitSections
+          uncommitted={uncommitted}
           sections={sections}
-          narrowed={narrowed}
-          onNarrow={commitPasses.open}
-          open={open}
+          selected={selected}
+          onSelect={selectPasses.open}
           collapsed={collapsed}
           onToggle={onToggle}
-          height={commitsHeight}
-          onHeight={onCommitsHeight}
-          room={room}
           stops={stops}
           controls={controls}
           theme={theme}
         />
-      </View>
-      {menu === undefined ? null : (
-        <FileMenu
-          file={menu.file}
-          point={menu.point}
-          onCopy={(item) => {
-            onCopy(item, menu.file.path);
-          }}
-          ignoring={ignoring}
-          onIgnore={(place) => {
-            setPrompt({ path: menu.file.path, place, point: menu.point });
-          }}
-          onClose={() => {
-            setMenu(undefined);
-          }}
+      ) : (
+        <FilesPane
+          groups={groups}
+          repositories={repositories}
+          open={open}
+          onOpenGroup={onOpenGroup}
+          filter={filter}
+          onFilter={onFilter}
+          onFilterKey={(command) => filterKey(command, { filter, onFilter }, list, focus)}
+          collapsed={collapsed}
+          onToggle={onToggle}
+          stops={stops}
+          pending={pending}
+          controls={controls}
           theme={theme}
         />
       )}
-      {prompt === undefined ? null : (
-        <IgnorePrompt
-          path={prompt.path}
-          place={prompt.place}
-          point={prompt.point}
-          ignoring={ignoring}
-          onClose={() => {
-            setPrompt(undefined);
-          }}
-          theme={theme}
-        />
-      )}
+      <RowMenus
+        menu={menu}
+        onCloseMenu={() => {
+          setMenu(undefined);
+        }}
+        prompt={prompt}
+        onPrompt={setPrompt}
+        onClosePrompt={() => {
+          setPrompt(undefined);
+        }}
+        onCopy={onCopy}
+        ignoring={ignoring}
+        theme={theme}
+      />
     </View>
   );
 }

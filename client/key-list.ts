@@ -21,7 +21,17 @@ export const keyList: readonly KeySection[] = [
   {
     title: "Keys anywhere in the panel",
     lines: [
-      { place: "panel", commands: ["filter"], does: "Move to the filter" },
+      { place: "panel", commands: ["filter"], does: "Show Files, and move to the filter" },
+      {
+        place: "panel",
+        commands: ["files"],
+        does: "Show Files, and move to the open file, or the open group",
+      },
+      {
+        place: "panel",
+        commands: ["commits"],
+        does: "Show Commits, and move to what's selected there",
+      },
       {
         place: "panel",
         commands: ["find"],
@@ -38,7 +48,7 @@ export const keyList: readonly KeySection[] = [
       {
         place: "nowhere",
         commands: ["open"],
-        does: "Move to the open file, with focus on nothing else in the panel",
+        does: "Move to the open file, or to what's selected in Commits while it shows, with focus on nothing else in the panel",
       },
       { place: "question", commands: ["cancel"], does: "Take back the question a discard asks" },
     ],
@@ -187,20 +197,28 @@ export const keyList: readonly KeySection[] = [
     ],
   },
   {
-    title: "Keys in a commit's row",
+    title: "Keys in a row of Commits",
     lines: [
       {
         place: "commit",
         commands: ["down", "up"],
-        does: "Move to the next row or heading, or the one before, selecting the commit of a row",
+        does: "Move to the next row or heading, or the one before, selecting the uncommitted changes or the commit of a row",
       },
       {
         place: "commit",
         commands: ["groupDown", "groupUp"],
         does: "Move to the next group's heading, or the one before",
       },
-      { place: "commit", commands: ["into"], does: "Move into the commit's files' diffs" },
-      { place: "commit", commands: ["none"], does: "Select no commit, and show them all" },
+      {
+        place: "commit",
+        commands: ["into"],
+        does: "Move into the diffs of the uncommitted changes, or of the commit's files",
+      },
+      {
+        place: "commit",
+        commands: ["none"],
+        does: "Select COMMITS's heading, and show all the branch's commits",
+      },
     ],
   },
   {

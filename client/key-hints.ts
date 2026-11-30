@@ -58,12 +58,14 @@ function acting(
     );
 }
 
-// The keys that work anywhere in the panel: those that filter and find, and then those that pick
-// what's compared.
+// The keys that work anywhere in the panel: those that filter and find, those that show the
+// sidebar's tabs, and then those that pick what's compared.
 function anywhere(mac: boolean): Hint[] {
   return [
     ...keyed("panel", ["filter"], "Filter", mac),
     ...keyed("panel", ["find"], "Find", mac),
+    ...keyed("panel", ["files"], "Files", mac),
+    ...keyed("panel", ["commits"], "Commits", mac),
     ...keyed("panel", ["base"], "Base", mac),
     ...keyed("panel", ["head"], "Head", mac),
     ...keyed("panel", ["swap"], "Swap", mac),
@@ -127,6 +129,13 @@ export const hintsIn = {
     ...keyed("commit", ["down", "up"], "Move", mac),
     ...keyed("commit", ["into"], "Diff", mac),
     ...keyed("commit", ["none"], "All commits", mac),
+    ...keyed("commit", ["groupDown", "groupUp"], "Group", mac),
+    ...anywhere(mac),
+  ],
+  // The row of the uncommitted changes, at the top of Commits.
+  uncommitted: (mac: boolean): Hint[] => [
+    ...keyed("commit", ["down", "up"], "Move", mac),
+    ...keyed("commit", ["into"], "Diff", mac),
     ...keyed("commit", ["groupDown", "groupUp"], "Group", mac),
     ...anywhere(mac),
   ],
