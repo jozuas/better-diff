@@ -93,9 +93,9 @@ test("once Paseo reloads, a tab compares the base and the head it picked, and sh
   commitOnto(repository, "refs/heads/feature", "origin/main", "Feature work");
 
   await app.openPanel();
+  await showTab(page, "Commits");
   await button(page, "Base: origin/main").click();
   await pickerRow(page, "base", "feature").click();
-  await showTab(page, "Commits");
   await commitRow(page, "COMMITS (2)", "Change a.txt").click();
 
   const short = shortOf(repository, "HEAD~1");

@@ -51,7 +51,8 @@ const styles = StyleSheet.create({
 });
 
 interface FileListProps {
-  // The bar that names what's compared, above the tabs.
+  // The bar that names what's compared, which Commits has under the tabs, and the sidebar at its
+  // top while it has no tabs.
   bar: ReactNode;
   groups: SidebarGroup[];
   // Which of the tabs shows, while the sidebar has them, and what shows the other.
@@ -218,12 +219,13 @@ function useListedFiles(list: ListState): void {
   );
 }
 
-// Under the bar, while HEAD has a commit, the tabs, Files and Commits, and what the one that shows
-// lists. Files has the changed files, in their groups, under the filter they're listed by. Each
+// While HEAD has a commit, the tabs, Files and Commits, and under them, what the one that shows
+// lists. Without them, the bar that names what's compared, and what Files lists. Files has the
+// changed files, in their groups, under the filter they're listed by. Each
 // file and group has its actions at the end of its row, shown while the pointer is over it or
 // focus is in it, and always for the open file or group, or the file the selection reaches. A
 // file's row opens its file, or if shift-clicked selects the files from the open one to it, and
-// opens its menu when right-clicked. Commits has the uncommitted changes' row, and the groups of
+// opens its menu when right-clicked. Commits has the bar that names what's compared, the uncommitted changes' row, and the groups of
 // commits, and what's selected there is what Files lists. Keys move focus through the headings and
 // rows of the tab that shows, opening each file they reach, or selecting the uncommitted changes or
 // the commit of each row, or while one is held down, what they stop at, once it's let go, and from
@@ -296,13 +298,13 @@ export function FileList({
 
   return (
     <View nativeID={id} style={styles.fileList}>
-      {bar}
       <SidebarTabs
         tab={tab}
         onTab={onTab}
         unlisted={uncommittedUnlisted(uncommitted, selected)}
         theme={theme}
       />
+      {tab === "files" ? null : bar}
       {showsCommits ? (
         <CommitSections
           uncommitted={uncommitted}

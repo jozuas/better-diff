@@ -12,11 +12,12 @@ import {
   pickerField,
   shortOf,
   showTab,
+  sidebarTab,
   strip,
 } from "./commits";
 import { expect, test } from "./fixtures";
 import { fileBar, heading, hunkBar } from "./keyboard";
-import { button, group, row } from "./panel";
+import { box, button, group, row } from "./panel";
 
 // The branch's history and the state of the worktree and the index, which no key here changes.
 function state(repository: string): string {
@@ -67,7 +68,7 @@ test("↓ moving focus to a commit's row selects the commit, → moves focus int
   await expect(group(page, "COMMITTED FILES (2)")).toHaveText(["a.txt", "b.txt"]);
 });
 
-test("B and H open the pickers from anywhere in the panel but a text field, ↓ and Enter pick a row, Escape closes a picker, and R swaps the two", async ({
+test("B and H open the pickers from anywhere in the panel but a text field, showing Commits, which has the bar they open under, ↓ and Enter pick a row, Escape closes a picker, and R swaps the two", async ({
   app,
   page,
   repository,
@@ -85,6 +86,13 @@ test("B and H open the pickers from anywhere in the panel but a text field, ↓ 
   await page.keyboard.press("b");
 
   await expect(pickerField(page, "base")).toBeFocused();
+  await expect(sidebarTab(page, "Commits")).toHaveAttribute("aria-selected", "true");
+
+  const bar = await box(comparisonBar(page, "origin/main...fix-login"));
+  const opened = await box(picker(page, "base"));
+
+  expect(opened.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(opened.x).toBe(bar.x);
 
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");

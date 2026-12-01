@@ -77,7 +77,7 @@ export function emptyCommits(repository: string, name: string, count: number): v
   runGit(repository, ["fast-import", "--quiet"], commits.join(""));
 }
 
-// The bar at the top of the sidebar, by the two it names, as "origin/main...fix-login".
+// The bar that names what's compared, by the two it names, as "origin/main...fix-login".
 export function comparisonBar(page: Page, name: string): Locator {
   return page.getByRole("group", { name, exact: true });
 }

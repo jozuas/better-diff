@@ -16,7 +16,7 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     author: { flexShrink: 100, fontSize: fonts.small, color: theme.colors.foregroundMuted },
     detail: { flexShrink: 0, fontSize: fonts.small, color: theme.colors.foregroundMuted },
     more: { fontSize: fonts.text, color: theme.colors.foregroundMuted },
-    // All the room under the tabs.
+    // All the room under the bar.
     pane: { flex: 1 },
     groups: { paddingVertical: 8 },
     // Apart from the groups under it, as they're apart from each other.

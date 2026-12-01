@@ -115,7 +115,7 @@ interface CommitSectionsProps {
   theme: PluginTheme;
 }
 
-// What Commits lists, with all the room under the tabs, which scrolls on its own: the row of the
+// What Commits lists, with all the room under the bar, which scrolls on its own: the row of the
 // uncommitted changes, while the head is the worktree, and the groups of commits. The row selects
 // the uncommitted changes, a group's heading all its commits, and a commit's row the commit, and
 // Files lists what's selected.

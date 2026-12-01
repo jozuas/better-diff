@@ -250,7 +250,12 @@ test('"No changes" is for a panel with neither uncommitted nor committed changes
 
   await app.openPanel();
 
+  await showTab(page, "Commits");
+
   await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
+
+  await showTab(page, "Files");
+
   await expect(saying(page, "No changes")).toBeVisible();
   await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
   expect(status(repository)).toBe("");

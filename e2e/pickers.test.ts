@@ -40,6 +40,7 @@ test("the base's name opens its picker, with focus in its field: Default, with t
   withFeature(repository);
 
   await app.openPanel();
+  await showTab(page, "Commits");
   await button(page, "Base: origin/main").click();
 
   const rows = picker(page, "base").getByRole("button");
@@ -71,6 +72,7 @@ test("the head's picker has the worktree for its Default, leaves out no branch, 
   withFeature(repository);
 
   await app.openPanel();
+  await showTab(page, "Commits");
   await button(page, "Head: fix-login").click();
 
   const rows = picker(page, "head").getByRole("button");
@@ -94,6 +96,7 @@ test("typing in a picker lists only the branches with what's typed in them, what
   withFeature(repository);
 
   await app.openPanel();
+  await showTab(page, "Commits");
   await button(page, "Base: origin/main").click();
   await pickerField(page, "base").fill("FEAT");
 
@@ -102,12 +105,13 @@ test("typing in a picker lists only the branches with what's typed in them, what
   await page.keyboard.press("Enter");
 
   await expect(comparisonBar(page, "feature...fix-login")).toBeVisible();
+  await expect(heading(page, "NEW ON BASE (1)")).toBeVisible();
+
+  await showTab(page, "Files");
+
   await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
 
   await showTab(page, "Commits");
-
-  await expect(heading(page, "NEW ON BASE (1)")).toBeVisible();
-
   await button(page, "Base: feature").click();
   await pickerRow(page, "base", "Default: origin/main").click();
 
@@ -134,6 +138,7 @@ test("a picker shows at most 100 branches, and then how many more there are", as
   );
 
   await app.openPanel();
+  await showTab(page, "Commits");
   await button(page, "Base: origin/main").click();
 
   await expect(picker(page, "base").getByRole("button")).toHaveCount(101);
@@ -157,17 +162,21 @@ test("a head other than the worktree has no uncommitted changes, so Commits has 
 
   await expect(group(page, "MODIFIED FILES (1)")).toHaveText(["a.txt"]);
 
+  await showTab(page, "Commits");
   await button(page, "Head: fix-login").click();
   await pickerRow(page, "head", "feature").click();
 
   await expect(comparisonBar(page, "origin/main...feature")).toBeVisible();
+  await expect(group(page, "COMMITS (1)")).toHaveText([/^Feature work/u]);
+  await expect(uncommittedRow(page)).toHaveCount(0);
+
+  await showTab(page, "Files");
+
+  await expect(page.getByRole("textbox", { name: "Filter files" })).toBeVisible();
   await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
   await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
 
   await showTab(page, "Commits");
-
-  await expect(group(page, "COMMITS (1)")).toHaveText([/^Feature work/u]);
-  await expect(uncommittedRow(page)).toHaveCount(0);
 
   await button(page, "Head: feature").click();
   await pickerRow(page, "head", "fix-login").click();
@@ -194,6 +203,7 @@ test("what's typed in a picker that names a commit, as HEAD~1 does, is offered u
   const short = shortOf(repository, "HEAD~1");
 
   await app.openPanel();
+  await showTab(page, "Commits");
   await button(page, "Head: fix-login").click();
   await pickerField(page, "head").fill("HEAD~1");
 
@@ -204,11 +214,11 @@ test("what's typed in a picker that names a commit, as HEAD~1 does, is offered u
   await offered.click();
 
   await expect(comparisonBar(page, `origin/main...${short}`)).toBeVisible();
-  await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
-
-  await showTab(page, "Commits");
-
   await expect(group(page, "COMMITS (1)")).toHaveText([/^First change/u]);
+
+  await showTab(page, "Files");
+
+  await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
 });
 
 test("the button between the two names swaps them, so the base's changes since the head left it show as the comparison's own, and swapping back picks the worktree again, with COMMITS's heading selected", async ({
@@ -222,15 +232,23 @@ test("the button between the two names swaps them, so the base's changes since t
   writeFile(repository, "a.txt", "changed again\n");
 
   await app.openPanel();
+  await showTab(page, "Commits");
   await button(page, "Swap base and head").click();
 
   await expect(comparisonBar(page, "fix-login...origin/main")).toBeVisible();
+
+  await showTab(page, "Files");
+
   await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["base.txt"]);
   await expect(heading(page, "MODIFIED FILES (1)")).toHaveCount(0);
 
+  await showTab(page, "Commits");
   await button(page, "Swap base and head").click();
 
   await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
+
+  await showTab(page, "Files");
+
   await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
 
   await showTab(page, "Commits");
@@ -249,6 +267,7 @@ test("a base the repository no longer has is forgotten: the base is then the def
   withFeature(repository);
 
   await app.openPanel();
+  await showTab(page, "Commits");
   await button(page, "Base: origin/main").click();
   await pickerRow(page, "base", "feature").click();
 

@@ -1,6 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement, RefObject } from "react";
-import { useContext, useEffect, useId, useMemo, useRef } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { BranchPicker } from "./branch-picker";
@@ -26,7 +26,15 @@ function useStyles(theme: PluginTheme) {
   return useMemo(
     () =>
       StyleSheet.create({
-        bar: { margin: 8, marginBottom: 0, gap: 2 },
+        // As tall as the tabs' bar over it, with a line under it, as that has, which parts it from
+        // what's listed under it. The names' text starts where the rows' does.
+        band: {
+          paddingHorizontal: 10,
+          paddingVertical: 6,
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.border,
+        },
+        bar: { gap: 2 },
         names: { flexDirection: "row", alignItems: "center", gap: 4 },
         // Half the bar's room, and what the other leaves of its half.
         name: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, borderRadius: 6 },
@@ -214,60 +222,75 @@ interface TwoNamesProps extends PickingProps {
 
 // The two names, the base and then the head, as git writes a range. Each opens its picker, and the
 // button between them swaps the two. After them, that the two have no common history, where they
-// haven't.
+// haven't. A picker opens once the bar is on the page to open it under, as it isn't yet where a key
+// opens one while Files shows.
 function TwoNames({ base, head, unrelated, styles, ...picking }: TwoNamesProps): ReactElement {
   const id = useId();
   const { comparison, onPicking, onPick, theme } = picking;
   const baseRef = useRef<View>(null);
   const headRef = useRef<View>(null);
+  const [onPage, setOnPage] = useState(false);
 
   useFocusOnClose(picking.picking, baseRef, headRef);
 
   return (
-    <View nativeID={id} role="group" accessibilityLabel={`${base}...${head}`} style={styles.bar}>
-      <View style={styles.names}>
-        <Name
-          buttonRef={baseRef}
-          label="Base"
-          name={base}
-          shortcut={compareKeyText("base", onMac())}
-          onPress={() => {
-            onPicking("base");
-          }}
-          styles={styles}
-          theme={theme}
-        />
-        <Swap swap={swapped(comparison)} onPick={onPick} theme={theme} />
-        <Name
-          buttonRef={headRef}
-          label="Head"
-          name={head}
-          shortcut={compareKeyText("head", onMac())}
-          onPress={() => {
-            onPicking("head");
-          }}
-          styles={styles}
-          theme={theme}
-        />
+    <View style={styles.band}>
+      <View
+        nativeID={id}
+        role="group"
+        accessibilityLabel={`${base}...${head}`}
+        style={styles.bar}
+        onLayout={() => {
+          setOnPage(true);
+        }}
+      >
+        <View style={styles.names}>
+          <Name
+            buttonRef={baseRef}
+            label="Base"
+            name={base}
+            shortcut={compareKeyText("base", onMac())}
+            onPress={() => {
+              onPicking("base");
+            }}
+            styles={styles}
+            theme={theme}
+          />
+          <Swap swap={swapped(comparison)} onPick={onPick} theme={theme} />
+          <Name
+            buttonRef={headRef}
+            label="Head"
+            name={head}
+            shortcut={compareKeyText("head", onMac())}
+            onPress={() => {
+              onPicking("head");
+            }}
+            styles={styles}
+            theme={theme}
+          />
+        </View>
+        {unrelated ? <Text style={styles.note}>No common history</Text> : null}
+        {onPage ? <PickerPopup bar={id} {...picking} /> : null}
       </View>
-      {unrelated ? <Text style={styles.note}>No common history</Text> : null}
-      <PickerPopup bar={id} {...picking} />
     </View>
   );
 }
 
-// The bar at the top of the sidebar, which names what the panel compares. While there's nothing to
-// compare, as while HEAD has no commit, it names the branch alone.
+// The bar that names what the panel compares, which Commits has under the sidebar's tabs. While
+// there's nothing to compare, as while HEAD has no commit, the sidebar has no tabs, and has it at
+// its top, naming the branch alone.
 function ComparisonBar(picking: PickingProps): ReactElement {
   const styles = useStyles(picking.theme);
   const { base, head, unrelated } = barNames(picking.comparison);
 
   return base === undefined ? (
-    <View role="group" accessibilityLabel={head} style={styles.bar}>
-      <View style={styles.face}>
-        <Text numberOfLines={1} style={styles.text}>
-          {head}
-        </Text>
+    <View style={styles.band}>
+      <View role="group" accessibilityLabel={head} style={styles.bar}>
+        <View style={styles.face}>
+          <Text numberOfLines={1} style={styles.text}>
+            {head}
+          </Text>
+        </View>
       </View>
     </View>
   ) : (
@@ -276,12 +299,13 @@ function ComparisonBar(picking: PickingProps): ReactElement {
 }
 
 interface SidebarBarProps extends Omit<PickingProps, "comparison"> {
-  // What the sidebar has above its filter.
+  // What Commits has above its rows, and the sidebar above its filter while it has no tabs.
   shown: BarShown;
 }
 
-// What the sidebar has above its filter: the bar that names what's compared, or why the comparison
-// can't be read, which leaves the worktree's groups, and nothing until it's read.
+// What Commits has above its rows, and the sidebar above its filter while it has no tabs: the bar
+// that names what's compared, or why the comparison can't be read, which leaves the worktree's
+// groups, and nothing until it's read.
 export function SidebarBar({ shown, ...picking }: SidebarBarProps): ReactElement | null {
   if (shown.kind === "bar") {
     return <ComparisonBar comparison={shown.comparison} {...picking} />;

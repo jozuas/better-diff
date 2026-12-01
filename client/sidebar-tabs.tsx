@@ -18,21 +18,33 @@ function useStyles(theme: PluginTheme) {
   return useMemo(
     () =>
       StyleSheet.create({
-        tabs: { flexDirection: "row", gap: 4, marginHorizontal: 8, marginTop: 8 },
-        // Half the sidebar's width each.
-        tab: { flexGrow: 1, flexBasis: 0, minWidth: 0, borderRadius: 6 },
+        // As tall as a file's bar in the diff beside it, and filled as it is. Over what follows it,
+        // so the tabs' keys show over that.
+        tabs: {
+          zIndex: 1,
+          flexDirection: "row",
+          minHeight: fonts.button + 12,
+          backgroundColor: theme.colors.surface2,
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.border,
+        },
+        // Over the line under the bar, so the one that shows has none under it.
+        tab: {
+          flexShrink: 1,
+          minWidth: 0,
+          marginBottom: -1,
+          borderRightWidth: 1,
+          borderRightColor: theme.colors.border,
+        },
         face: {
-          minHeight: fonts.button,
+          flex: 1,
           flexDirection: "row",
           alignItems: "center",
-          justifyContent: "center",
           gap: 6,
-          paddingHorizontal: 6,
-          borderRadius: 6,
-          overflow: "hidden",
+          paddingHorizontal: 12,
         },
-        // As the open file's row is.
-        shown: { backgroundColor: theme.colors.surface2 },
+        // As what it lists is.
+        shown: { backgroundColor: theme.colors.surface0 },
         name: { fontSize: fonts.text, fontWeight: "600", color: theme.colors.foregroundMuted },
         shownName: { color: theme.colors.foreground },
         dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.colors.accent },
@@ -72,8 +84,8 @@ interface TabProps {
   theme: PluginTheme;
 }
 
-// One of the tabs, named, which shows what it lists, with the key that shows it once the pointer
-// rests on it.
+// One of the tabs, named, which shows what it lists, tinted while the pointer is over it, unless it
+// shows, with the key that shows it once the pointer rests on it.
 function Tab({ tab, shown, dot, onShow, styles, theme }: TabProps): ReactElement {
   return (
     <Hoverable
@@ -85,7 +97,9 @@ function Tab({ tab, shown, dot, onShow, styles, theme }: TabProps): ReactElement
     >
       {({ hovered, pressed }) => (
         <View style={styles.face}>
-          <TintLayer color={theme.colors.foreground} hovered={hovered} pressed={pressed} />
+          {shown ? null : (
+            <TintLayer color={theme.colors.foreground} hovered={hovered} pressed={pressed} />
+          )}
           <TabName name={tabNames[tab]} shown={shown} dot={dot} styles={styles} />
           <ShortcutTip
             shortcut={shortcutText(chordOf("panel", tab, onMac()), onMac())}
@@ -108,10 +122,12 @@ interface SidebarTabsProps {
   theme: PluginTheme;
 }
 
-// The sidebar's tabs, Files and Commits, across it under the bar, each half its width, the one that
-// shows highlighted as the open file's row is, while it has them. While there are uncommitted
-// changes Files doesn't list, Commits has a dot after its name, in the accent colour, so that work
-// an agent goes on with isn't missed while what's committed is read.
+// The sidebar's tabs, Files and Commits, at its top, as an editor's tabs are, while it has them: in a
+// bar of their own, filled as a file's bar is, with a line under it, each as wide as its name, with
+// a line after it. The one that shows is in the sidebar's own background, with no line under it, so
+// it's open to what it lists. While there are uncommitted changes Files doesn't list, Commits has a
+// dot after its name, in the accent colour, so that work an agent goes on with isn't missed while
+// what's committed is read.
 export function SidebarTabs({
   tab,
   onTab,

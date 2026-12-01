@@ -169,7 +169,7 @@ test("an arrow with focus nowhere in the panel moves it to what's open in the si
   expect(done).toStrictEqual([["open", undefined]]);
 });
 
-test("the keys B and H anywhere in the panel open the base's picker and the head's, and R swaps the two", () => {
+test("the keys B and H anywhere in the panel open the base's picker and the head's, and show Commits, which has the bar they open under, and R swaps the two", () => {
   const { done, targets: panel } = targets(false);
 
   expect([
@@ -177,15 +177,16 @@ test("the keys B and H anywhere in the panel open the base's picker and the head
     panelCommand("head", panel),
     panelCommand("swap", panel),
   ]).toStrictEqual([true, true, true]);
-  expect(done).toStrictEqual(["pick base", "pick head", "swap"]);
+  expect(done).toStrictEqual(["pick base", "show commits", "pick head", "show commits", "swap"]);
 });
 
-test("the keys B, H and R do nothing while there's nothing to compare, and the page hears them", () => {
-  const { targets: panel } = targets(false, false);
+test("the keys B, H and R do nothing while there's nothing to compare, nor show Commits, and the page hears them", () => {
+  const { done, targets: panel } = targets(false, false);
 
   expect([
     panelCommand("base", panel),
     panelCommand("head", panel),
     panelCommand("swap", panel),
   ]).toStrictEqual([false, false, false]);
+  expect(done).toStrictEqual(["pick base", "pick head", "swap"]);
 });

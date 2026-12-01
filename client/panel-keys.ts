@@ -61,10 +61,25 @@ function showing(tab: SidebarTab) {
   };
 }
 
+// Opens the picker of one of the two that are compared, where there's something to pick, and shows
+// Commits, which has the bar the picker opens under.
+function picking(picked: Picking) {
+  return ({ compare, sidebar }: PanelTargets): boolean => {
+    const opened = compare.pick(picked);
+
+    if (opened) {
+      sidebar.show("commits");
+    }
+
+    return opened;
+  };
+}
+
 // What each command does with focus anywhere in the panel, and whether it did something: `/` shows
 // Files and moves focus to the filter, F and C show Files and Commits, with focus in what's open or
 // selected there, ⌘F opens the find bar, ⌘G and ⇧⌘G move from match to match while it's open, B
-// and H open the base's picker and the head's, and R swaps the two.
+// and H open the base's picker and the head's, showing Commits, which has the bar they open under,
+// and R swaps the two.
 const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boolean> = {
   filter: ({ focus, sidebar }) => {
     sidebar.show("files");
@@ -81,8 +96,8 @@ const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boole
   },
   findNext: ({ find }) => stepWhileOpen(find, 1),
   findPrevious: ({ find }) => stepWhileOpen(find, -1),
-  base: ({ compare }) => compare.pick("base"),
-  head: ({ compare }) => compare.pick("head"),
+  base: picking("base"),
+  head: picking("head"),
   swap: ({ compare }) => compare.swap(),
 };
 

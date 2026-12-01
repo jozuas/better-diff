@@ -10,6 +10,7 @@ import {
   saying,
   shortOf,
   showTab,
+  uncommittedRow,
 } from "./commits";
 import { expect, test } from "./fixtures";
 import { heading, headingOf } from "./keyboard";
@@ -33,7 +34,7 @@ function keepPaseoBase(repository: string, baseRef: string): void {
   );
 }
 
-test("a bar at the top of the sidebar, above the filter, names the base and then the head, as git writes a range, the head by the branch checked out", async ({
+test("a bar in Commits, under the sidebar's tabs and above Commits's rows, names the base and then the head, as git writes a range, the head by the branch checked out, and Files has none", async ({
   app,
   page,
   repository,
@@ -44,13 +45,20 @@ test("a bar at the top of the sidebar, above the filter, names the base and then
 
   const bar = comparisonBar(page, "origin/main...fix-login");
 
+  await expect(page.getByRole("textbox", { name: "Filter files" })).toBeVisible();
+  await expect(bar).toHaveCount(0);
+
+  await showTab(page, "Commits");
+
   await expect(bar).toBeVisible();
   await expect(bar.getByRole("button")).toHaveText(["‎origin/main", "", "‎fix-login"]);
 
-  const filter = await box(page.getByRole("textbox", { name: "Filter files" }));
+  const row = await box(uncommittedRow(page, true));
   const shown = await box(bar);
+  const tabs = await box(page.getByRole("tablist", { name: "Sidebar", exact: true }));
 
-  expect(shown.y + shown.height).toBeLessThanOrEqual(filter.y);
+  expect(tabs.y + tabs.height).toBeLessThanOrEqual(shown.y);
+  expect(shown.y + shown.height).toBeLessThanOrEqual(row.y);
   expect(runGit(repository, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("fix-login\n");
 });
 
@@ -67,9 +75,12 @@ test("while HEAD is detached, the bar names the head by HEAD's short hash", asyn
 
   const short = shortOf(repository);
 
+  await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
+
+  await showTab(page, "Commits");
+
   await expect(comparisonBar(page, `origin/main...${short}`)).toBeVisible();
   await expect(button(page, `Head: ${short}`)).toBeVisible();
-  await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
 });
 
 test('without a base, the base\'s name reads "No base", with nothing to swap with, NEW ON BASE isn\'t listed, and COMMITTED FILES is only while its view is open, from RECENT COMMITS\'s heading, where it shows "No base branch"', async ({
@@ -82,12 +93,14 @@ test('without a base, the base\'s name reads "No base", with nothing to swap wit
 
   await app.openPanel();
 
-  await expect(comparisonBar(page, "No base...work")).toBeVisible();
-  await expect(button(page, "Base: No base")).toBeVisible();
-  await expect(button(page, "Swap base and head")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Filter files" })).toBeVisible();
   await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
 
   await showTab(page, "Commits");
+
+  await expect(comparisonBar(page, "No base...work")).toBeVisible();
+  await expect(button(page, "Base: No base")).toBeVisible();
+  await expect(button(page, "Swap base and head")).toHaveCount(0);
 
   await expect(group(page, "RECENT COMMITS")).toHaveText([/^Change a\.txt/u]);
   await expect(headingOf(page, "NEW ON BASE")).toHaveCount(0);
@@ -147,10 +160,12 @@ test("where the two have no common history, the bar says \"No common history\" a
 
   const bar = comparisonBar(page, "origin/main...unrelated");
 
-  await expect(bar).toHaveText("‎origin/main‎unrelatedNo common history");
+  await expect(page.getByRole("textbox", { name: "Filter files" })).toBeVisible();
   await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
 
   await showTab(page, "Commits");
+
+  await expect(bar).toHaveText("‎origin/main‎unrelatedNo common history");
 
   await expect(group(page, "COMMITS (2)")).toHaveText([/^Add b/u, /^Start again/u]);
 
@@ -190,6 +205,7 @@ test("until a base is picked, it's the base Paseo keeps for the worktree, before
   keepPaseoBase(repository, "refs/remotes/origin/develop");
 
   await app.openPanel();
+  await showTab(page, "Commits");
 
   await expect(comparisonBar(page, "origin/develop...fix-login")).toBeVisible();
 });
@@ -204,6 +220,7 @@ test("a worktree Paseo keeps no base for compares with the remote's default bran
   runGit(repository, ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"]);
 
   await app.openPanel();
+  await showTab(page, "Commits");
 
   await expect(comparisonBar(page, "origin/trunk...fix-login")).toBeVisible();
 });
@@ -218,6 +235,7 @@ test("without either, the default base is origin/main, then origin/master, then 
   runGit(repository, ["branch", "master"]);
 
   await app.openPanel();
+  await showTab(page, "Commits");
 
   await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
 
@@ -254,8 +272,11 @@ test("the default base is never the branch checked out: the main checkout, on ma
 
   await app.openPanel();
 
-  await expect(comparisonBar(page, "origin/main...main")).toBeVisible();
   await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
+
+  await showTab(page, "Commits");
+
+  await expect(comparisonBar(page, "origin/main...main")).toBeVisible();
 
   runGit(repository, ["update-ref", "-d", "refs/remotes/origin/main"]);
   await app.focus();
@@ -274,6 +295,7 @@ test("a name too long for its half of the bar is cut short at its start, and sho
   branchAt(repository, long);
 
   await app.openPanel();
+  await showTab(page, "Commits");
 
   const head = button(page, `Head: ${long}`);
   const bar = await box(comparisonBar(page, `origin/main...${long}`));

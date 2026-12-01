@@ -41,7 +41,7 @@ export function swapped(comparison: Comparison): Picked | undefined {
   return base === null ? undefined : { base: pickOf(headOf(comparison)), head: pickOf(base) };
 }
 
-// What the bar at the top of the sidebar names: the head, by its branch or its commit's short hash,
+// What the bar that names what's compared names: the head, by its branch or its commit's short hash,
 // and the base, unless there's nothing to compare, as while HEAD has no commit, and whether the two
 // have no common history.
 export interface BarNames {

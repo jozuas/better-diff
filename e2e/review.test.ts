@@ -1,5 +1,5 @@
 import { commitAll, runGit, worktreeFile, writeFile } from "../test/repository";
-import { branchOff, commitOnto, comparisonBar, pickerRow } from "./commits";
+import { branchOff, commitOnto, comparisonBar, pickerRow, showTab } from "./commits";
 import { expect, test } from "./fixtures";
 import { button, line, openFile } from "./panel";
 import {
@@ -171,6 +171,7 @@ test("a comment on a file of the uncommitted changes can't be pressed in the rev
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
   await comment(page, "BRAVO", "Why uppercase?");
+  await showTab(page, "Commits");
   await button(page, "Head: fix-login").click();
   await pickerRow(page, "head", "feature").click();
 
