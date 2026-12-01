@@ -27,7 +27,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "exec 9>>\"$(git rev-parse --git-common-dir)/mutate.lock\" && bash tools/one-at-a-time.sh && playwright test",
     "knip": "knip && knip --production",
     "icons": "node tools/material-icons.mts && oxfmt client/material-icons.ts",
     "mutate": "exec 9>>\"$(git rev-parse --git-common-dir)/mutate.lock\" && bash tools/one-at-a-time.sh && stryker run stryker.config.mts",
