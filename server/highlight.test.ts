@@ -35,10 +35,18 @@ const piece = fc.constantFrom(
 
 const lines = fc.array(fc.string({ unit: piece, maxLength: 8 }), { maxLength: 12 });
 
-// A path in one of the languages the highlighter knows, by its extension.
-const knownPath = fc
-  .tuple(filePath, fc.constantFrom("ts", "tsx", "py", "md", "json", "html", "rs", "nix", "swift"))
-  .map(([path, extension]) => `${path}.${extension}`);
+// A path in one of the languages the highlighter knows, by its extension or by the file's name.
+const knownPath = fc.oneof(
+  fc
+    .tuple(
+      filePath,
+      fc.constantFrom("ts", "tsx", "py", "md", "json", "html", "rs", "nix", "swift", "sh", "rb"),
+    )
+    .map(([path, extension]) => `${path}.${extension}`),
+  fc
+    .tuple(filePath, fc.constantFrom("Dockerfile", "Gemfile", "CMakeLists.txt"))
+    .map(([directory, name]) => `${directory}/${name}`),
+);
 
 // Whether Paseo's highlighter highlights the lines of a version of the file at the path, rather than
 // failing on them.
@@ -98,6 +106,18 @@ test("highlights each line as part of the whole version, so a line inside a comm
   expect(highlights[1]).toStrictEqual([[12, "comment"]]);
   expect(highlights[3]?.[0]).toStrictEqual([5, "keyword"]);
 });
+
+test.each(["Dockerfile", "a/b/Dockerfile"])(
+  "highlights a file in a language the highlighter knows by the file's name, such as %s",
+  async (path) => {
+    await expect(highlightLines(["FROM node"], path)).resolves.toStrictEqual([
+      [
+        [4, "keyword"],
+        [5, null],
+      ],
+    ]);
+  },
+);
 
 test.each(["a.txt", "Makefile", "a.ts.orig"])(
   "leaves the lines of a version in a language the highlighter doesn't know, such as %s's, without runs",

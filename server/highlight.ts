@@ -180,8 +180,8 @@ async function keptRuns(code: string, path: string, read: Set<string>): Promise<
 
 const noRuns = packed([]);
 
-// The runs of the lines of a version of the file at the path, in the language its extension names,
-// as one of the read's versions.
+// The runs of the lines of a version of the file at the path, in the language of its extension or
+// name, as one of the read's versions.
 async function versionRuns(
   version: readonly string[],
   path: string,

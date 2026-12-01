@@ -9,7 +9,7 @@
       "version": "1.0.1",
       "license": "MIT",
       "dependencies": {
-        "@getpaseo/highlight": "^0.16.0"
+        "@getpaseo/highlight": "^0.18.2"
       },
       "devDependencies": {
         "@getpaseo/plugin": "0.16.0",
@@ -1042,9 +1042,9 @@
       }
     },
     "node_modules/@getpaseo/highlight": {
-      "version": "0.16.1",
-      "resolved": "https://registry.npmjs.org/@getpaseo/highlight/-/highlight-0.16.1.tgz",
-      "integrity": "sha512-JvbBEugsODLBjBlVgPj2ToKjMV68SiVYnF75VCbkQNck1LHDXToZYkd+S9Wy5355hG/cshz3Xk/Z19cOM1oy8A==",
+      "version": "0.18.2",
+      "resolved": "https://registry.npmjs.org/@getpaseo/highlight/-/highlight-0.18.2.tgz",
+      "integrity": "sha512-3k9RBh6pCQIxTEpXbMT9UkA/z7NiZwJfHub1LagkAM/P6zqgZ+zXSdJtgbxWV19Qa84GCNwUKLLYvkmCMSJJMw==",
       "license": "Apache-2.0",
       "dependencies": {
         "@codemirror/language": "6.12.4",
