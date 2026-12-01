@@ -21,7 +21,7 @@ function commitOneLeaveOne(repository: string): void {
   writeFile(repository, "b.txt", "b\n");
 }
 
-test("while HEAD has a commit, the sidebar has two tabs, Files and Commits, a Better Diff tab starts with Files showing, and keeps which of the two shows once Paseo reloads", async ({
+test("while HEAD has a commit, the sidebar has two tabs, Commits and after it Files, a Better Diff tab starts with Files showing, and keeps which of the two shows once Paseo reloads", async ({
   app,
   page,
   repository,
@@ -30,6 +30,9 @@ test("while HEAD has a commit, the sidebar has two tabs, Files and Commits, a Be
 
   await app.openPanel();
 
+  await expect(
+    page.getByRole("tablist", { name: "Sidebar", exact: true }).getByRole("tab"),
+  ).toHaveText(["Commits", "Files"]);
   await expect(sidebarTab(page, "Files")).toHaveAttribute("aria-selected", "true");
   await expect(sidebarTab(page, "Commits")).toHaveAttribute("aria-selected", "false");
   await expect(group(page, "UNTRACKED FILES (1)")).toHaveText(["b.txt"]);

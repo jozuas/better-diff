@@ -219,7 +219,7 @@ function useListedFiles(list: ListState): void {
   );
 }
 
-// While HEAD has a commit, the tabs, Files and Commits, and under them, what the one that shows
+// While HEAD has a commit, the tabs, Commits and Files, and under them, what the one that shows
 // lists. Without them, the bar that names what's compared, and what Files lists. Files has the
 // changed files, in their groups, under the filter they're listed by. Each
 // file and group has its actions at the end of its row, shown while the pointer is over it or

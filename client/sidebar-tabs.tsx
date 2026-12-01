@@ -122,7 +122,7 @@ interface SidebarTabsProps {
   theme: PluginTheme;
 }
 
-// The sidebar's tabs, Files and Commits, at its top, as an editor's tabs are, while it has them: in a
+// The sidebar's tabs, Commits and then Files, at its top, as an editor's tabs are, while it has them: in a
 // bar of their own, filled as a file's bar is, with a line under it, each as wide as its name, with
 // a line after it. The one that shows is in the sidebar's own background, with no line under it, so
 // it's open to what it lists. While there are uncommitted changes Files doesn't list, Commits has a
@@ -142,7 +142,7 @@ export function SidebarTabs({
 
   return (
     <View accessibilityRole="tablist" accessibilityLabel="Sidebar" style={styles.tabs}>
-      {(["files", "commits"] as const).map((each) => (
+      {(["commits", "files"] as const).map((each) => (
         <Tab
           key={each}
           tab={each}
