@@ -53,10 +53,12 @@ test("the menu of agents says what an agent's doing, unless it's doing nothing, 
   expect(agentState({ ...reviewer, active: now - 5 * 60 * 1000 }, now)).toBe("5m ago");
 });
 
-test("how long ago an agent was last active is said in whole minutes, hours or days, and as just now under a minute", () => {
+test("how long ago an agent was last active is said in whole minutes, hours, days, months or years, and as just now under a minute", () => {
   const minute = 60 * 1000;
   const hour = 60 * minute;
   const day = 24 * hour;
+  const year = 365.25 * day;
+  const month = year / 12;
 
   const said: [number, string][] = [
     [-minute, "Just now"],
@@ -68,7 +70,12 @@ test("how long ago an agent was last active is said in whole minutes, hours or d
     [hour, "1h ago"],
     [day - 1, "23h ago"],
     [day, "1d ago"],
-    [45 * day + hour, "45d ago"],
+    [month - 1, "30d ago"],
+    [month, "1mo ago"],
+    [45 * day, "1mo ago"],
+    [year - 1, "11mo ago"],
+    [year, "1y ago"],
+    [26 * year + 300 * day, "26y ago"],
   ];
 
   expect(said.map(([elapsed]) => agentState({ ...reviewer, active: -elapsed }, 0))).toStrictEqual(
