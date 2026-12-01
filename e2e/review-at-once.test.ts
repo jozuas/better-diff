@@ -136,11 +136,6 @@ test("where two clients type the review's message at the same moment, the one th
   await Promise.all([mine.fill("Mine."), theirs.fill("Theirs.")]);
 
   await expect
-    .poll(async () => {
-      const shown = await mine.inputValue();
-
-      return shown;
-    })
-    .toBe(await theirs.inputValue());
-  expect(["Mine.", "Theirs."]).toContain(await mine.inputValue());
+    .poll(async () => `${await mine.inputValue()} / ${await theirs.inputValue()}`)
+    .toMatch(/^(?<shown>Mine\.|Theirs\.) \/ \k<shown>$/u);
 });
