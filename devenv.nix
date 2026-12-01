@@ -21,6 +21,14 @@ let
     # Playwright looks for the libraries a browser needs where a distribution keeps them, which isn't
     # where Nix does.
     PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
+    # The browsers' fonts, rather than the machine's, which may have no monospace font, so the
+    # end-to-end tests measure text in the same fonts on any machine: DejaVu's, with fontconfig's own
+    # rules for which of them a generic family such as monospace is.
+    FONTCONFIG_FILE = pkgs.makeFontsConf {
+      fontDirectories = [ pkgs.dejavu_fonts ];
+      impureFontDirectories = [ ];
+      includes = [ "${pkgs.fontconfig.out}/etc/fonts/conf.d" ];
+    };
   };
 in
 {
