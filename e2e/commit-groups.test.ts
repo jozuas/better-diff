@@ -14,15 +14,25 @@ import { expect, test } from "./fixtures";
 import { heading, headingOf } from "./keyboard";
 import { button, group } from "./panel";
 
-test("COMMITS lists the commits HEAD has that the base hasn't, as git log base..HEAD lists them, the newest first, each with its subject, its author's name, its short hash and how long ago it was committed", async ({
+test("COMMITS lists the commits HEAD has that the base hasn't, as git log base..HEAD lists them, the newest first, each with its subject, its author's name, its short hash and how long ago it was written, though a rebase committed them all just now", async ({
   app,
   page,
   repository,
 }) => {
   branchOff(repository);
-  commit(repository, "Shout the second line", { committed: hoursAgo(26), author: "Ada Lovelace" });
-  commit(repository, "Rename the library", { committed: hoursAgo(3), author: "Grace Hopper" });
-  commit(repository, "Add a new file", { committed: hoursAgo(0), author: "Tess" });
+  const rebased = hoursAgo(0);
+
+  commit(repository, "Shout the second line", {
+    authored: hoursAgo(26),
+    committed: rebased,
+    author: "Ada Lovelace",
+  });
+  commit(repository, "Rename the library", {
+    authored: hoursAgo(3),
+    committed: rebased,
+    author: "Grace Hopper",
+  });
+  commit(repository, "Add a new file", { authored: rebased, committed: rebased, author: "Tess" });
 
   await app.openPanel();
   await showTab(page, "Commits");
@@ -37,6 +47,9 @@ test("COMMITS lists the commits HEAD has that the base hasn't, as git log base..
     "Rename the library",
     "Shout the second line",
   ]);
+  expect(gitLines(repository, ["log", "--format=%ct", "origin/main..HEAD"])).toStrictEqual(
+    Array.from({ length: 3 }, () => String(rebased)),
+  );
 });
 
 test("where HEAD has no commits the base hasn't, as in the main checkout with nothing unpushed, COMMITS is RECENT COMMITS: HEAD's newest 10, and then Show more commits, which lists more", async ({

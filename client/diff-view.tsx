@@ -77,12 +77,15 @@ function Hint({ text, theme }: HintProps): ReactElement {
 
 interface CommitAboveProps {
   commit: SelectedCommit | undefined;
+  queries: DiffQueriesOf;
   theme: PluginTheme;
 }
 
 // The bar of the commit selected, if one is, above its files' diffs.
-function CommitAbove({ commit, theme }: CommitAboveProps): ReactElement | null {
-  return commit === undefined ? null : <CommitBar commit={commit} theme={theme} />;
+function CommitAbove({ commit, queries, theme }: CommitAboveProps): ReactElement | null {
+  return commit === undefined ? null : (
+    <CommitBar commit={commit} countsQuery={queries.countsQuery} theme={theme} />
+  );
 }
 
 interface OpenFileDiffProps extends Shown {
@@ -109,7 +112,13 @@ function OpenFileDiff({
         key={fileViewKey(file, committed)}
         query={queries.fileQuery}
         file={file}
-        above={<CommitAbove commit={commitAbove(file.group, committed)} theme={theme} />}
+        above={
+          <CommitAbove
+            commit={commitAbove(file.group, committed)}
+            queries={queries}
+            theme={theme}
+          />
+        }
         layout={layout}
         controls={controls}
         theme={theme}
@@ -157,7 +166,7 @@ function CommittedDiff({
       filter=""
       empty={committed.empty}
       left={left}
-      above={<CommitAbove commit={committed.commit} theme={theme} />}
+      above={<CommitAbove commit={committed.commit} queries={queries} theme={theme} />}
       layout={layout}
       controls={controls}
       theme={theme}

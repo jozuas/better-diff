@@ -10,6 +10,7 @@ export function hashOf(repository: string, revision: string): string {
 interface Committing {
   // Seconds since 1970.
   committed?: number;
+  authored?: number;
   author?: string;
 }
 
@@ -18,7 +19,7 @@ interface Committing {
 export function commit(
   repository: string,
   message = "Commit",
-  { committed = 946_684_800, author = "Test" }: Committing = {},
+  { committed = 946_684_800, authored = 946_684_800, author = "Test" }: Committing = {},
 ): string {
   runGit(repository, ["add", "--all"]);
   execFileSync(
@@ -29,6 +30,7 @@ export function commit(
       env: {
         ...process.env,
         GIT_COMMITTER_DATE: `@${committed} +0000`,
+        GIT_AUTHOR_DATE: `@${authored} +0000`,
         GIT_AUTHOR_NAME: author,
       },
       stdio: "pipe",

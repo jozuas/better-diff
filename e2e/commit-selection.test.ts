@@ -29,7 +29,7 @@ function commitTwo(repository: string): void {
   commitFile(repository, "c.txt", "c\n", "Add c");
 }
 
-test("clicking a commit's row selects it: COMMITTED FILES lists only its files, and the diff shows them all, under a bar of its whole message, its author, when it was committed and its hash, with a button that copies the hash and then says so", async ({
+test("clicking a commit's row selects it: COMMITTED FILES lists only its files, and the diff shows them all, under a bar of its whole message, its author, when it was written and its hash, with a button that copies the hash and then says so", async ({
   app,
   page,
   repository,

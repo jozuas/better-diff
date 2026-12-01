@@ -1,0 +1,61 @@
+import { agoOf } from "./commit-lists";
+import type { SelectedCommit } from "./comparison";
+
+// How the bar of a commit dates it: its day and its time to the minute, in the user's locale, as
+// "1 Dec 2026, 16:38".
+export const dateStyle: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
+
+// The commit's message without the trailers at its end, which its bar dims after it.
+export function untrailed({
+  message,
+  trailers,
+}: Pick<SelectedCommit, "message" | "trailers">): string {
+  return message.slice(0, message.length - trailers.length);
+}
+
+// A fact the bar of a commit lists under its message, after its label.
+export interface Fact {
+  label: string;
+  value: string;
+}
+
+// What the bar of a commit says of its parents: which of a merge commit's its files show from, and
+// that a commit without one is a root commit. Nothing of one with a single parent.
+function parentsOf(parents: readonly string[]): Fact[] {
+  const [first, ...others] = parents;
+  const last = others.pop();
+
+  if (first === undefined) {
+    return [{ label: "Parents", value: "None, a root commit" }];
+  }
+
+  return last === undefined
+    ? []
+    : [
+        {
+          label: "Parents",
+          value: `${[first, ...others].join(", ")} and ${last}, diffed against ${first}`,
+        },
+      ];
+}
+
+// The facts the bar of a commit lists under its message, one to a row: its author, and when it was
+// written, by its author date, with how long ago as of `now`, in milliseconds since 1970; when it
+// was committed, where that reads differently, as once it's rebased or amended; and its parents,
+// where it has none or more than one. The two dates are labelled as a pair, as
+// `git log --format=fuller` labels them AuthorDate and CommitDate.
+export function factsOf(
+  commit: Pick<SelectedCommit, "author" | "authored" | "committed" | "parents">,
+  now: number,
+  format: Intl.DateTimeFormat,
+): Fact[] {
+  const written = format.format(commit.authored * 1000);
+  const committed = format.format(commit.committed * 1000);
+
+  return [
+    { label: "Author", value: commit.author },
+    { label: "Authored", value: `${written} · ${agoOf(commit.authored, now)}` },
+    ...(committed === written ? [] : [{ label: "Committed", value: committed }]),
+    ...parentsOf(commit.parents),
+  ];
+}

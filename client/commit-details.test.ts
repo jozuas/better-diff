@@ -1,0 +1,74 @@
+import * as fc from "fast-check";
+import { expect, test } from "vitest";
+
+import { selectedCommit } from "../test/compared";
+import { dateStyle, factsOf, untrailed } from "./commit-details";
+
+const format = new Intl.DateTimeFormat("en-GB", { ...dateStyle, timeZone: "UTC" });
+
+// 1 December 2026, 16:38:26 UTC, in seconds since 1970.
+const written = Date.UTC(2026, 11, 1, 16, 38, 26) / 1000;
+
+const hour = 60 * 60 * 1000;
+
+test("lists a commit's author, and when it was written, to the minute, and how long ago that was", () => {
+  const commit = selectedCommit({ author: "Ada Lovelace", authored: written, committed: written });
+
+  expect(factsOf(commit, written * 1000 + 2 * hour, format)).toStrictEqual([
+    { label: "Author", value: "Ada Lovelace" },
+    { label: "Authored", value: "1 Dec 2026, 16:38 · 2h ago" },
+  ]);
+});
+
+test("lists when a commit was committed after when it was written, where that reads differently", () => {
+  const committed = written + 24 * 60;
+  const commit = selectedCommit({ author: "Ada Lovelace", authored: written, committed });
+
+  expect(factsOf(commit, committed * 1000, format)).toStrictEqual([
+    { label: "Author", value: "Ada Lovelace" },
+    { label: "Authored", value: "1 Dec 2026, 16:38 · 24m ago" },
+    { label: "Committed", value: "1 Dec 2026, 17:02" },
+  ]);
+});
+
+test("lists when a commit was committed only where that's in another minute than when it was written", () => {
+  const time = fc.integer({ min: 0, max: 4_000_000_000 });
+
+  fc.assert(
+    fc.property(time, fc.integer({ min: -180, max: 180 }), (authored, later) => {
+      const committed = Math.max(0, authored + later);
+      const facts = factsOf(selectedCommit({ authored, committed }), committed * 1000, format);
+
+      expect(facts.some(({ label }) => label === "Committed")).toBe(
+        Math.floor(authored / 60) !== Math.floor(committed / 60),
+      );
+    }),
+    {
+      examples: [
+        [120, 59],
+        [119, 1],
+      ],
+    },
+  );
+});
+
+test("leaves the trailers at its end out of a commit's message, and only them", () => {
+  const text = fc.string({ unit: fc.constantFrom("a", ":", " ", "\n", "\r", "\t", "é", "😀") });
+
+  fc.assert(
+    fc.property(text, text, (message, trailers) => {
+      expect(untrailed({ message: message + trailers, trailers })).toBe(message);
+    }),
+  );
+});
+
+test.each([
+  [[], ["None, a root commit"]],
+  [["a1b2c3d"], []],
+  [["a1b2c3d", "b2c3d4e"], ["a1b2c3d and b2c3d4e, diffed against a1b2c3d"]],
+  [["a1b2c3d", "b2c3d4e", "c3d4e5f"], ["a1b2c3d, b2c3d4e and c3d4e5f, diffed against a1b2c3d"]],
+])("lists of a commit with the parents %j, as its parents, %j", (parents, said) => {
+  const facts = factsOf(selectedCommit({ parents }), written * 1000, format);
+
+  expect(facts.slice(2)).toStrictEqual(said.map((value) => ({ label: "Parents", value })));
+});

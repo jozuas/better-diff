@@ -72,9 +72,9 @@ export function commitSections(comparison: Comparison): CommitSection[] {
   ];
 }
 
-// How long ago the commit was committed, as of `now`, in milliseconds since 1970.
-export function committedAgo({ committed }: Pick<Commit, "committed">, now: number): string {
-  return agoLabel(now - committed * 1000);
+// How long ago the time was, in seconds since 1970, as of `now`, in milliseconds since 1970.
+export function agoOf(time: number, now: number): string {
+  return agoLabel(now - time * 1000);
 }
 
 // How a commit's row is named: by its short hash and its subject.

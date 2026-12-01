@@ -5,11 +5,20 @@ import type { commitRpc, commitsRpc, distanceRpc, resolveRpc } from "../shared/c
 import { git } from "./git";
 import { recordsOf } from "./records";
 
-// What `git log` prints of each commit: its hash, in full and abbreviated, its parents', its
-// author's name, when it was committed, its subject, and all of its message.
-const fields = ["%H", "%h", "%P", "%aN", "%ct", "%s", "%B"];
+// What `git log` prints of each commit: its hash, in full and abbreviated, its parents', in full and
+// abbreviated, its author's name, when it was written and committed, its subject, all of its
+// message, and the block of trailers at its end, as the message has it.
+const fields = ["%H", "%h", "%P", "%p", "%aN", "%at", "%ct", "%s", "%B", "%(trailers)"];
 
 const format = fields.join("%x00");
+
+// The trailers at the message's end, without the newlines they end with: none where git's block of
+// them is followed by more, as by a comment a message kept verbatim has after them.
+function trailersAtEnd(message: string, trailers: string): string {
+  const block = trailers.trimEnd();
+
+  return message.endsWith(block) ? block : "";
+}
 
 const logged = z
   .tuple([
@@ -17,21 +26,44 @@ const logged = z
     z.string(),
     z.string(),
     z.string(),
+    z.string(),
+    z.coerce.number(),
     z.coerce.number(),
     z.string(),
     z.string(),
+    z.string(),
   ])
-  .transform(([hash, short, parents, author, committed, subject, message]) => ({
-    hash,
-    short,
-    subject,
-    author,
-    committed,
-    // Without the newlines it ends with.
-    message: message.trimEnd(),
-    // The first of its parents, which git separates with spaces, or none.
-    parent: parents === "" ? null : parents.slice(0, hash.length),
-  }));
+  .transform(
+    ([
+      hash,
+      short,
+      parents,
+      shortParents,
+      author,
+      authored,
+      committed,
+      subject,
+      body,
+      trailers,
+    ]) => {
+      // Without the newlines it ends with.
+      const message = body.trimEnd();
+
+      return {
+        hash,
+        short,
+        subject,
+        author,
+        authored,
+        committed,
+        message,
+        trailers: trailersAtEnd(message, trailers),
+        // The first of its parents, which git separates with spaces, or none.
+        parent: parents === "" ? null : parents.slice(0, hash.length),
+        parents: shortParents === "" ? [] : shortParents.split(" "),
+      };
+    },
+  );
 
 type Logged = z.infer<typeof logged>;
 
@@ -51,8 +83,8 @@ async function logOf(
 }
 
 // A commit as a group's row shows it.
-function listed({ hash, short, subject, author, committed }: Logged) {
-  return { hash, short, subject, author, committed };
+function listed({ hash, short, subject, author, authored }: Logged) {
+  return { hash, short, subject, author, authored };
 }
 
 // What `git log` takes for the commits the one has that the other hasn't, or all it has.

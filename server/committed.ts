@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type {
   CommittedFile,
+  committedCountsRpc,
   committedDiffRpc,
   committedDiffsRpc,
   committedFilesRpc,
@@ -68,6 +69,53 @@ export async function listCommittedFiles({
   const output = await git(directory, "diff-tree", revisions);
 
   return { files: [...filesOf(output.toString().split("\0").values())] };
+}
+
+// A count of lines, as `git diff --numstat` prints it: `-` for a binary file's, of none.
+const lineCount = z.string().transform((count) => (count === "-" ? 0 : Number(count)));
+
+// How many lines a file's diff adds and removes, then its path, or for a renamed one, nothing.
+const fileCount = z.tuple([lineCount, lineCount], z.string());
+
+// What `git diff-tree --numstat` prints of each file: how many lines it adds and how many it
+// removes, then its path, or for a renamed one, nothing, and its two paths in the fields after.
+function* fileCountsOf(
+  fields: ArrayIterator<string>,
+): Generator<{ added: number; removed: number }> {
+  for (const field of fields) {
+    const counted = fileCount.safeParse(field.split("\t"));
+
+    if (counted.success) {
+      const [added, removed, ...path] = counted.data;
+
+      if (path.join("\t") === "") {
+        fields.next();
+        fields.next();
+      }
+
+      yield { added, removed };
+    }
+  }
+}
+
+export async function countCommitted({
+  directory,
+  from,
+  to,
+}: RpcInput<typeof committedCountsRpc>): Promise<RpcOutput<typeof committedCountsRpc>> {
+  const revisions = await revisionsOf(directory, from, to);
+  const output = await git(directory, "diff-tree", ["--numstat", ...revisions]);
+  const files = [...fileCountsOf(output.toString().split("\0").values())];
+
+  let added = 0;
+  let removed = 0;
+
+  for (const file of files) {
+    added += file.added;
+    removed += file.removed;
+  }
+
+  return { files: files.length, added, removed };
 }
 
 // How a committed file's changes are read, as git status's listing says an uncommitted one's are.

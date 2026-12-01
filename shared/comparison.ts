@@ -63,8 +63,9 @@ const commit = z.object({
   subject: z.string(),
   // The author's name, as the repository's mailmap has it.
   author: z.string(),
-  // When it was committed, in seconds since 1970.
-  committed: z.int(),
+  // When its author wrote it, in seconds since 1970, which `git log` dates a commit by: a commit
+  // rebased or amended keeps it.
+  authored: z.int(),
 });
 
 export type Commit = z.infer<typeof commit>;
@@ -98,9 +99,16 @@ export const commitRpc = defineRpc({
       .extend({
         // All of its message, without the newlines it ends with.
         message: z.string(),
+        // The block of trailers git finds at the message's end, as `Co-Authored-By: …`, as the
+        // message has it, or nothing where it ends with none.
+        trailers: z.string(),
+        // When it was committed, in seconds since 1970.
+        committed: z.int(),
         // Its first parent, which its files' diffs go from: none for a commit without one, whose
         // files are all new.
         parent: hash.nullable(),
+        // All of its parents, as git abbreviates them, the first first.
+        parents: z.array(z.string()),
       })
       .nullable(),
   }),
@@ -125,6 +133,18 @@ export const committedFilesRpc = defineRpc({
   // The files that differ between the two, as `git diff` lists them, a renamed one once, by its new
   // path.
   output: z.object({ files: z.array(committedFile) }),
+});
+
+export const committedCountsRpc = defineRpc({
+  name: "commits.counts",
+  input: z.object({ directory: z.string(), ...between }),
+  // How many files differ between the two, as commits.files lists them, and how many lines their
+  // diffs add and remove, as `git diff --numstat` counts them: none of a binary file's.
+  output: z.object({
+    files: z.int().nonnegative(),
+    added: z.int().nonnegative(),
+    removed: z.int().nonnegative(),
+  }),
 });
 
 // A committed file's diff, as diff.read reads an uncommitted one's, without how the review numbers

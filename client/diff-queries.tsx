@@ -5,12 +5,13 @@ import type { UseQueryOptions } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useMemo } from "react";
 
-import { committedDiffRpc, committedDiffsRpc } from "../shared/comparison";
+import { committedCountsRpc, committedDiffRpc, committedDiffsRpc } from "../shared/comparison";
 import type { CommittedFile } from "../shared/comparison";
 import { diffRpc, groupRpc } from "../shared/diff";
 import type { Where } from "./apply";
 import { betweenKey, committedInput } from "./committed-files";
 import type { Committed } from "./committed-files";
+import type { SelectedCommit } from "./comparison";
 import { uncommittedSide } from "./groups";
 import type { OpenFile, WorktreeGroup } from "./groups";
 
@@ -18,9 +19,13 @@ type Diff = RpcOutput<typeof diffRpc>;
 
 type GroupRead = RpcOutput<typeof groupRpc>;
 
+type Counts = RpcOutput<typeof committedCountsRpc>;
+
 type DiffQuery = UseQueryOptions<Diff, Error, Diff, (string | boolean)[]>;
 
 type GroupQuery = UseQueryOptions<GroupRead, Error, GroupRead, (string | boolean)[]>;
+
+type CountsQuery = UseQueryOptions<Counts, Error, Counts, (string | null)[]>;
 
 // The queries of the diffs a view shows.
 export interface DiffQueriesOf {
@@ -35,6 +40,9 @@ export interface DiffQueriesOf {
   // The query of a file's diff with its lines, though it would be collapsed, and with every line of
   // the file where `entire` says.
   expandedQuery: (file: OpenFile, entire?: boolean) => DiffQuery;
+  // The query of how many files the commit changes, from its first parent, and lines it adds and
+  // removes.
+  countsQuery: (commit: SelectedCommit) => CountsQuery;
 }
 
 // The queries of a committed file's diff, and of the diffs of several, between the commits the
@@ -42,9 +50,19 @@ export interface DiffQueriesOf {
 function useCommittedQueries({ directory, hideWhitespace }: Where, committed?: Committed) {
   const readCommitted = useRpc(committedDiffRpc);
   const readCommittedFiles = useRpc(committedDiffsRpc);
+  const readCounts = useRpc(committedCountsRpc);
 
   return useMemo(
     () => ({
+      countsQuery: ({ parent, hash }: SelectedCommit) =>
+        queryOptions({
+          queryKey: [directory, "committed counts", parent, hash],
+          queryFn: async () => {
+            const read = await readCounts({ directory, from: parent, to: hash });
+
+            return read;
+          },
+        }),
       committedQuery: (path: string, expand: boolean, entire: boolean) =>
         queryOptions({
           queryKey: [
@@ -105,7 +123,7 @@ function useCommittedQueries({ directory, hideWhitespace }: Where, committed?: C
           placeholderData: keepPreviousData,
         }),
     }),
-    [directory, hideWhitespace, readCommitted, readCommittedFiles, committed],
+    [directory, hideWhitespace, readCommitted, readCommittedFiles, readCounts, committed],
   );
 }
 
@@ -118,11 +136,16 @@ function useDiffQueries(where: Where, committed?: Committed): DiffQueriesOf {
   const { directory, hideWhitespace } = where;
   const readDiff = useRpc(diffRpc);
   const readGroup = useRpc(groupRpc);
-  const { committedQuery, committedGroupQuery } = useCommittedQueries(where, committed);
+
+  const { committedQuery, committedGroupQuery, countsQuery } = useCommittedQueries(
+    where,
+    committed,
+  );
 
   const queries = useMemo(
     () => ({
       committedGroupQuery,
+      countsQuery,
       groupQuery: (group: WorktreeGroup, paths?: readonly string[]) =>
         queryOptions({
           queryKey: [directory, "group", group, hideWhitespace, ...(paths ?? [])],
@@ -158,7 +181,15 @@ function useDiffQueries(where: Where, committed?: Committed): DiffQueriesOf {
         });
       },
     }),
-    [directory, hideWhitespace, readDiff, readGroup, committedQuery, committedGroupQuery],
+    [
+      directory,
+      hideWhitespace,
+      readDiff,
+      readGroup,
+      committedQuery,
+      committedGroupQuery,
+      countsQuery,
+    ],
   );
 
   return useMemo(

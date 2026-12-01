@@ -57,14 +57,22 @@ export function commitOf(given: Partial<Commit> = {}): Commit {
     short: "a1b2c3d",
     subject: "Fix the login",
     author: "Ada",
-    committed: 1_700_000_000,
+    authored: 1_700_000_000,
     ...given,
   };
 }
 
 // A commit, as read once it's selected, but for what's given.
 export function selectedCommit(given: Partial<SelectedCommit> = {}): SelectedCommit {
-  return { ...commitOf(), message: "Fix the login\n\nFor good.", parent: "9f8e7d6c5b4a", ...given };
+  return {
+    ...commitOf(),
+    message: "Fix the login\n\nFor good.",
+    trailers: "",
+    committed: 1_700_000_000,
+    parent: "9f8e7d6c5b4a",
+    parents: ["9f8e7d6"],
+    ...given,
+  };
 }
 
 // A local branch with the name, as a picker lists it, but for what's given.

@@ -19,7 +19,7 @@ declare module "react-native" {
 export const TabSizeContext = createContext(viewSettings.schema.parse({}).tabSize);
 
 // Paseo's own monospace fonts.
-const monospace =
+export const monospace =
   "SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace";
 
 // What a diff's selection is highlighted in, behind both its text and its lines' numbers: a faint

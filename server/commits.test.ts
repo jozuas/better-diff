@@ -1,21 +1,15 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { commitRpc, commitsRpc, distanceRpc, resolveRpc } from "../shared/comparison";
+import { commitsRpc, distanceRpc, resolveRpc } from "../shared/comparison";
 import { branchAt, commit, hashOf, signedCommit } from "../test/commits";
 import { inRepository, runGit, timeout, writeFile } from "../test/repository";
-import { listCommits, mergeBaseOf, readCommit, readDistance, resolveCommit } from "./commits";
+import { listCommits, mergeBaseOf, readDistance, resolveCommit } from "./commits";
 
 async function list(input: Parameters<typeof listCommits>[0]): ReturnType<typeof listCommits> {
   const listed = await listCommits(commitsRpc.input.parse(input));
 
   return commitsRpc.output.parse(listed);
-}
-
-async function read(input: Parameters<typeof readCommit>[0]): ReturnType<typeof readCommit> {
-  const found = await readCommit(commitRpc.input.parse(input));
-
-  return commitRpc.output.parse(found);
 }
 
 async function resolve(directory: string, text: string): ReturnType<typeof resolveCommit> {
@@ -93,12 +87,13 @@ test(
   timeout,
 );
 
-test("lists each commit with its subject, author, short hash and when it was committed", async () => {
+test("lists each commit with its subject, author, short hash and when it was written, though it was committed later", async () => {
   await inRepository(async (repository) => {
     writeFile(repository, ".mailmap", "Proper Name <test@example.com>\n");
     runGit(repository, ["config", "core.abbrev", "9"]);
 
     const hash = commit(repository, "A subject\n\nand a body\n", {
+      authored: 1_600_000_000,
       committed: 1_700_000_000,
       author: "Somebody",
     });
@@ -112,7 +107,7 @@ test("lists each commit with its subject, author, short hash and when it was com
           short: hash.slice(0, 9),
           subject: "A subject",
           author: "Proper Name",
-          committed: 1_700_000_000,
+          authored: 1_600_000_000,
         },
       ],
       more: false,
@@ -160,86 +155,6 @@ test.each([
   },
 );
 
-test("reads a commit's whole message, without the newlines it ends with, and its first parent", async () => {
-  await inRepository(async (repository) => {
-    const root = commit(repository, "Root");
-
-    branchAt(repository, "side");
-
-    const side = commit(repository, "Side");
-
-    runGit(repository, ["checkout", "--quiet", "-"]);
-
-    const main = commit(repository, "  Subject\n\nA body\n\n  with two paragraphs\n\n");
-
-    runGit(repository, ["merge", "--quiet", "--no-ff", "--message", "Merge", "side"]);
-
-    const merge = hashOf(repository, "HEAD");
-
-    await expect(
-      read({ directory: repository, hash: main, to: merge, not: null }),
-    ).resolves.toStrictEqual({
-      commit: {
-        hash: main,
-        short: runGit(repository, ["rev-parse", "--short", main]).trim(),
-        subject: "  Subject",
-        author: "Test",
-        committed: 946_684_800,
-        message: "  Subject\n\nA body\n\n  with two paragraphs",
-        parent: root,
-      },
-    });
-    await expect(
-      read({ directory: repository, hash: merge, to: merge, not: null }),
-    ).resolves.toMatchObject({
-      commit: { parent: main, message: "Merge" },
-    });
-    await expect(
-      read({ directory: repository, hash: root, to: merge, not: null }),
-    ).resolves.toMatchObject({
-      commit: { parent: null },
-    });
-    await expect(
-      read({ directory: repository, hash: side, to: merge, not: main }),
-    ).resolves.toMatchObject({
-      commit: { hash: side, parent: root },
-    });
-  });
-});
-
-test("reads no commit its range hasn't, or the repository hasn't", async () => {
-  await inRepository(async (repository) => {
-    const shared = commit(repository, "Shared");
-
-    branchAt(repository, "base");
-
-    const base = commit(repository, "Base");
-
-    branchAt(repository, "head", shared);
-
-    const head = commit(repository, "Head");
-    const directory = repository;
-
-    await expect(read({ directory, hash: head, to: head, not: base })).resolves.toMatchObject({
-      commit: { hash: head },
-    });
-    // One the other has too.
-    await expect(read({ directory, hash: shared, to: head, not: base })).resolves.toStrictEqual({
-      commit: null,
-    });
-    await expect(read({ directory, hash: shared, to: head, not: null })).resolves.toMatchObject({
-      commit: { hash: shared },
-    });
-    // One the range's end doesn't reach.
-    await expect(read({ directory, hash: base, to: head, not: null })).resolves.toStrictEqual({
-      commit: null,
-    });
-    await expect(
-      read({ directory, hash: "0".repeat(head.length), to: head, not: null }),
-    ).resolves.toStrictEqual({ commit: null });
-  });
-});
-
 // A repository with two commits, the first tagged, and under a name git would read as an option.
 function withTwoCommits(repository: string) {
   writeFile(repository, "file", "f\n");
@@ -281,7 +196,7 @@ test("resolves a hash, or the start of one, to its commit, as a row shows it", a
         short: runGit(repository, ["rev-parse", "--short", first]).trim(),
         subject: "First",
         author: "Test",
-        committed: 946_684_800,
+        authored: 946_684_800,
       },
     };
 

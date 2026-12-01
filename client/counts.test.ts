@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
 import { filePath } from "../test/file-names";
-import { barLabel, countsOf } from "./counts";
+import { barLabel, countsOf, totalsOf } from "./counts";
 
 type Hunks = RpcOutput<typeof diffRpc>["hunks"];
 
@@ -137,4 +137,28 @@ test("a renamed file's bar reads as a bar of the path it was renamed from, an ar
       );
     }),
   );
+});
+
+test.each([
+  [
+    { files: 3, added: 32, removed: 4 },
+    { files: "3 files", added: "+32", removed: "−4" },
+  ],
+  [
+    { files: 1, added: 0, removed: 1234 },
+    { files: "1 file", added: "+0", removed: "−1,234" },
+  ],
+  [
+    { files: 1500, added: 0, removed: 0 },
+    { files: "1,500 files", added: "+0", removed: "−0" },
+  ],
+])("totals a commit that changes %o as %o", (counts, { files, added, removed }) => {
+  expect(totalsOf(counts)).toStrictEqual({ files, lines: { added, removed } });
+});
+
+test("totals a commit that changes no files without lines", () => {
+  expect(totalsOf({ files: 0, added: 0, removed: 0 })).toStrictEqual({
+    files: "No files",
+    lines: undefined,
+  });
 });

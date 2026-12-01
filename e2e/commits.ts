@@ -18,8 +18,8 @@ export function shortOf(repository: string, revision = "HEAD"): string {
   return runGit(repository, ["rev-parse", "--short", revision]).trim();
 }
 
-// When a commit made so many hours ago was committed, in seconds since 1970, a minute earlier, so
-// that it's still as many hours ago once the page shows it.
+// When a commit written or committed so many hours ago was, in seconds since 1970, a minute earlier,
+// so that it's still as many hours ago once the page shows it.
 export function hoursAgo(hours: number): number {
   return Math.floor(Date.now() / 1000) - hours * 3600 - 60;
 }
@@ -121,6 +121,11 @@ export function commitRow(page: Page, heading: string, subject: string): Locator
 // The bar of the commit selected, above its files' diffs.
 export function commitBar(page: Page, short: string): Locator {
   return page.getByRole("group", { name: `Commit ${short}`, exact: true });
+}
+
+// The row of a commit's bar that says the fact with the label, as Authored or Hash.
+export function fact(bar: Locator, label: string): Locator {
+  return bar.getByRole("group", { name: label, exact: true });
 }
 
 // The bars of the committed files whose diffs show, each by its status and its path.

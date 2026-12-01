@@ -1,47 +1,137 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { useMutation } from "@tanstack/react-query";
-import type { ReactElement } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import type { ReactElement, ReactNode } from "react";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { dateStyle, factsOf, untrailed } from "./commit-details";
 import type { SelectedCommit } from "./comparison";
+import { totalsOf } from "./counts";
+import type { DiffQueriesOf } from "./diff-queries";
+import { monospace } from "./diff-styles";
 import { FontSizesContext } from "./fonts";
 import { IconButton } from "./icon-button";
 import { notice } from "./notice";
 
+const dateFormat = new Intl.DateTimeFormat(undefined, dateStyle);
+
+// Paseo sets its UI font on everything in the app but what's marked data-pmono.
+const paseoMonospace = { pmono: "" };
+
+const minute = 60 * 1000;
+
+// The time, in milliseconds since 1970, as of when the component first showed, and then of each
+// minute after.
+function useMinutes(): number {
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, minute);
+
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
+
+  return now;
+}
+
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
 
-  return useMemo(
-    () =>
-      StyleSheet.create({
-        bar: {
-          gap: 4,
-          paddingHorizontal: 12,
-          paddingVertical: 8,
-          backgroundColor: theme.colors.surface1,
-          borderBottomWidth: 1,
-          borderBottomColor: theme.colors.border,
-        },
-        message: { fontSize: fonts.text, color: theme.colors.foreground },
-        details: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-        detail: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
-      }),
-    [theme, fonts],
+  return useMemo(() => {
+    // The height of a fact's row, which the copy button's overhangs, rather than making its row
+    // taller than the others.
+    const factLine = Math.round(1.5 * fonts.small);
+
+    return StyleSheet.create({
+      bar: {
+        gap: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        backgroundColor: theme.colors.surface1,
+        borderBottomWidth: 1,
+        borderBottomColor: theme.colors.border,
+      },
+      message: {
+        fontFamily: monospace,
+        fontSize: fonts.code,
+        lineHeight: fonts.codeLine,
+        color: theme.colors.foreground,
+      },
+      trailers: { color: theme.colors.foregroundMuted },
+      facts: { gap: 4 },
+      fact: { flexDirection: "row", alignItems: "center", gap: 8 },
+      // As wide as the longest label, Committed, at any size.
+      label: {
+        width: 6 * fonts.small,
+        fontSize: fonts.small,
+        lineHeight: factLine,
+        color: theme.colors.foregroundMuted,
+      },
+      value: {
+        flexShrink: 1,
+        fontSize: fonts.small,
+        lineHeight: factLine,
+        color: theme.colors.foreground,
+      },
+      copy: { marginVertical: (factLine - fonts.button) / 2 },
+      copied: {
+        fontSize: fonts.small,
+        lineHeight: factLine,
+        color: theme.colors.foregroundMuted,
+      },
+      lines: { fontWeight: "600" },
+      added: { color: theme.colors.statusSuccess },
+      removed: { color: theme.colors.statusDanger },
+    });
+  }, [theme, fonts]);
+}
+
+type Styles = ReturnType<typeof useStyles>;
+
+interface TotalsProps {
+  commit: SelectedCommit;
+  countsQuery: DiffQueriesOf["countsQuery"];
+  styles: Styles;
+}
+
+// How many files the commit changes, and lines it adds and removes, once they're counted.
+function Totals({ commit, countsQuery, styles }: TotalsProps): ReactElement | null {
+  const counts = useQuery(countsQuery(commit));
+
+  if (counts.data === undefined) {
+    return null;
+  }
+
+  const { files, lines } = totalsOf(counts.data);
+
+  return (
+    <Text style={styles.value}>
+      {files}
+      {lines !== undefined && (
+        <Text style={styles.lines}>
+          {" "}
+          <Text style={styles.added}>{lines.added}</Text>{" "}
+          <Text style={styles.removed}>{lines.removed}</Text>
+        </Text>
+      )}
+    </Text>
   );
 }
 
-interface CommitBarProps {
-  commit: SelectedCommit;
+interface CopyHashProps {
+  hash: string;
+  styles: Styles;
   theme: PluginTheme;
 }
 
-// The commit selected, above its files' diffs: its whole message, its author, when it was
-// committed, and its hash, with a button that copies it and then, for a moment, says it has, after
-// it, where nothing covers it.
-export function CommitBar({ commit, theme }: CommitBarProps): ReactElement {
-  const styles = useStyles(theme);
+// The commit's hash, with a button that copies it and then, for a moment, says it has, after it,
+// where nothing covers it.
+function CopyHash({ hash, styles, theme }: CopyHashProps): ReactElement {
   const toast = useToast();
   // The hash last copied, while the button says it's copied.
   const [copied, setCopied] = useState<string>();
@@ -49,12 +139,12 @@ export function CommitBar({ commit, theme }: CommitBarProps): ReactElement {
 
   useEffect(() => copiedNotice.dispose, [copiedNotice]);
 
-  const saysCopied = copied === commit.hash;
+  const saysCopied = copied === hash;
 
   const copy = useMutation({
     mutationFn: copyText,
-    onSuccess: (_, hash) => {
-      copiedNotice.show(hash);
+    onSuccess: (_, copiedHash) => {
+      copiedNotice.show(copiedHash);
     },
     onError: (error) => {
       toast.error(error.message);
@@ -62,28 +152,79 @@ export function CommitBar({ commit, theme }: CommitBarProps): ReactElement {
   });
 
   return (
-    <View role="group" accessibilityLabel={`Commit ${commit.short}`} style={styles.bar}>
-      <Text selectable style={styles.message}>
-        {commit.message}
+    <>
+      <Text selectable style={styles.value}>
+        {hash}
       </Text>
-      <View style={styles.details}>
-        <Text style={styles.detail}>{commit.author}</Text>
-        <Text style={styles.detail}>{new Date(commit.committed * 1000).toLocaleString()}</Text>
-        <Text selectable style={styles.detail}>
-          {commit.hash}
+      <IconButton
+        label="Copy commit hash"
+        name="Copy commit hash"
+        icon={saysCopied ? "Check" : "Copy"}
+        onPress={() => {
+          copy.mutate(hash);
+        }}
+        style={styles.copy}
+        theme={theme}
+      />
+      <Text accessibilityLiveRegion="polite" style={styles.copied}>
+        {saysCopied ? "Copied" : ""}
+      </Text>
+    </>
+  );
+}
+
+interface FactProps {
+  label: string;
+  styles: Styles;
+  children: ReactNode;
+}
+
+// A row of the facts under the commit's message: the label, and what it says, after it.
+function Fact({ label, styles, children }: FactProps): ReactElement {
+  return (
+    <View role="group" accessibilityLabel={label} style={styles.fact}>
+      <Text style={styles.label}>{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+interface CommitBarProps {
+  commit: SelectedCommit;
+  countsQuery: DiffQueriesOf["countsQuery"];
+  theme: PluginTheme;
+}
+
+// The commit selected, above its files' diffs: its whole message, in the diff's font, with the
+// trailers at its end dimmed, and under it, one to a row, its author, when it was written, and
+// committed where that reads differently, a merge commit's parents, how much it changes, and its
+// hash.
+export function CommitBar({ commit, countsQuery, theme }: CommitBarProps): ReactElement {
+  const styles = useStyles(theme);
+  const now = useMinutes();
+
+  return (
+    <View role="group" accessibilityLabel={`Commit ${commit.short}`} style={styles.bar}>
+      <View dataSet={paseoMonospace}>
+        <Text selectable style={styles.message}>
+          {untrailed(commit)}
+          <Text style={styles.trailers}>{commit.trailers}</Text>
         </Text>
-        <IconButton
-          label="Copy commit hash"
-          name="Copy commit hash"
-          icon={saysCopied ? "Check" : "Copy"}
-          onPress={() => {
-            copy.mutate(commit.hash);
-          }}
-          theme={theme}
-        />
-        <Text accessibilityLiveRegion="polite" style={styles.detail}>
-          {saysCopied ? "Copied" : ""}
-        </Text>
+      </View>
+      <View style={styles.facts}>
+        {factsOf(commit, now, dateFormat).map(({ label, value }) => (
+          <Fact key={label} label={label} styles={styles}>
+            <Text selectable style={styles.value}>
+              {value}
+            </Text>
+          </Fact>
+        ))}
+        <Fact label="Changed" styles={styles}>
+          <Totals commit={commit} countsQuery={countsQuery} styles={styles} />
+        </Fact>
+        <Fact label="Hash" styles={styles}>
+          <CopyHash hash={commit.hash} styles={styles} theme={theme} />
+        </Fact>
       </View>
     </View>
   );

@@ -5,7 +5,7 @@ import { commitOf, comparedCommit, comparisonOf, feature } from "../test/compare
 import {
   commitLabel,
   commitSections,
-  committedAgo,
+  agoOf,
   limited,
   listedSection,
   moreListed,
@@ -118,10 +118,10 @@ test.each([
   [5 * 60, "5m ago"],
   [3 * 60 * 60, "3h ago"],
   [2 * 24 * 60 * 60, "2d ago"],
-])("a commit committed %i seconds ago says %s", (seconds, text) => {
-  const committed = 1_700_000_000;
+])("a time %i seconds ago says %s", (seconds, text) => {
+  const time = 1_700_000_000;
 
-  expect(committedAgo({ committed }, (committed + seconds) * 1000)).toBe(text);
+  expect(agoOf(time, (time + seconds) * 1000)).toBe(text);
 });
 
 test("names a commit's row by its short hash and its subject", () => {

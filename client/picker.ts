@@ -1,5 +1,5 @@
 import type { Branch, Commit, Compared } from "../shared/comparison";
-import { committedAgo } from "./commit-lists";
+import { agoOf } from "./commit-lists";
 import { headOf } from "./comparison";
 import type { Comparison, Picked } from "./comparison";
 import { chordOf } from "./keymap";
@@ -48,7 +48,7 @@ function has(text: string, typed: string): boolean {
 // Under a branch's name: its last commit's subject, if it has one, how long ago it was committed, and
 // the name of the directory of the worktree that has it checked out, if one has.
 function detailOf(branch: Branch, now: number): string {
-  return [branch.subject, committedAgo(branch, now), branch.worktree ?? ""]
+  return [branch.subject, agoOf(branch.committed, now), branch.worktree ?? ""]
     .filter((part) => part !== "")
     .join(" \u00B7 ");
 }

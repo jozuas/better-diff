@@ -4,7 +4,7 @@ import { Pressable, Text, View } from "react-native";
 
 import type { Commit } from "../shared/comparison";
 import type { CommitKeys } from "./commit-keys";
-import { commitLabel, committedAgo } from "./commit-lists";
+import { agoOf, commitLabel } from "./commit-lists";
 import type { CommitStyles } from "./commit-styles";
 import { KeyboardFocusContext } from "./focus";
 import type { CommitGroup } from "./groups";
@@ -123,7 +123,7 @@ function RowOfCommit({
             {commit.author}
           </Text>
           <Text style={commitStyles.detail}>{commit.short}</Text>
-          <Text style={commitStyles.detail}>{committedAgo(commit, now)}</Text>
+          <Text style={commitStyles.detail}>{agoOf(commit.authored, now)}</Text>
         </View>
       </Pressable>
     </View>
