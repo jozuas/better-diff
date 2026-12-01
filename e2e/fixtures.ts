@@ -8,7 +8,7 @@ import { inRepository } from "../test/repository";
 import { agentsOn, sendRequest } from "./agents";
 import type { Agents } from "./agents";
 import { errorsIn } from "./errors";
-import { hold, read } from "./messages";
+import { hold, holdAnswer, read, reviewChangeRequest, rpcResponse } from "./messages";
 import type { Held } from "./messages";
 import { addressOf, inWorkspace, paseoUi, pluginId } from "./paseo";
 import type { Daemon } from "./paseo";
@@ -59,6 +59,9 @@ interface App {
   // Keeps each message the page sends an agent from reaching the daemon until the release it gives
   // is called, as if they were sent until then, and gives how many it's kept. Before openPanel.
   holdSends: () => Promise<Held>;
+  // Keeps the daemon's answer to the plugin's first change of the review from reaching the page, as
+  // if the host had yet to answer it, though it keeps the change. Before openPanel.
+  holdReviewAnswer: () => Promise<void>;
 }
 
 // pageErrors and pluginLogs check each test, and give it nothing.
@@ -135,13 +138,6 @@ const actionRequest = z.object({
     type: z.literal("plugin.rpc.invoke.request"),
     pluginId: z.literal(pluginId),
     method: z.string().startsWith("diff.apply-"),
-  }),
-});
-
-const rpcResponse = z.object({
-  message: z.object({
-    type: z.literal("plugin.rpc.invoke.response"),
-    payload: z.object({ requestId: z.string() }),
   }),
 });
 
@@ -327,6 +323,9 @@ function appOn(page: Page, daemon: Daemon, workspace: string): App {
       const held = await hold(page, sendRequest);
 
       return held;
+    },
+    holdReviewAnswer: async () => {
+      await holdAnswer(page, reviewChangeRequest);
     },
   };
 }

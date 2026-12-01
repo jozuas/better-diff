@@ -43,7 +43,7 @@ import { Sidebar } from "./sidebar";
 import { clearSelection } from "./text-selection";
 import { RefreshOnChanges } from "./watching";
 import { useLatest } from "./web";
-import { useWindowFocus } from "./window-focus";
+import { useWindowFocus } from "./window-events";
 import type { ReviewState } from "./workspace-review";
 
 type Listed = RpcOutput<typeof changesRpc>;

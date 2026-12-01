@@ -7,6 +7,7 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { reviewChangeRpc, reviewWatchRpc } from "../shared/review";
 import { Subscribed } from "./subscribed";
 import { useLatest } from "./web";
+import { usePageHide } from "./window-events";
 import { reviewingThrough } from "./workspace-review";
 import type { ReviewState } from "./workspace-review";
 
@@ -36,6 +37,8 @@ export function KeptReview({ workspace, tab, children }: KeptReviewProps): React
 
   const review = useMemo(() => reviewingThrough(workspace, latest), [workspace, latest]);
   const shown = useSyncExternalStore(review.subscribe, review.value);
+
+  usePageHide(review.leave);
 
   // The same until the review is another, so that what shows the review's comments isn't rendered
   // again for what changes nothing of them.

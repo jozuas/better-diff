@@ -38,6 +38,11 @@ export interface Reviewing {
   subscribe: (listener: () => void) => () => void;
   // Makes the changes, which show at once, and resolves once the workspace keeps them.
   change: (...changes: ReviewChange[]) => Promise<void>;
+  // Sends at once, as the page goes away, as once Paseo reloads, what would otherwise wait its
+  // turn: the writes the workspace hasn't kept yet, the one under way too, as it may never reach
+  // the server, and the changes made since. The server makes each once, and the view sends them
+  // again in turn, should the page stay.
+  leave: () => void;
   // Hears what the server tells of the review.
   told: (told: Told) => void;
 }
@@ -65,7 +70,9 @@ interface Written {
 // back, though the server starts again, and a write shows over it until the server tells of it,
 // whether its answer or what the server tells reaches the view first. The view sends its changes
 // to the server one write at a time, in turn, the changes made while one is under way together in
-// the next, so that the server makes them in the order the view made them. The server makes each view's write after those that
+// the next, so that the server makes them in the order the view made them, but for those it sends
+// at once as the page goes away, which reach the server in the order sent, as Paseo sends them on
+// one connection. The server makes each view's write after those that
 // reached it before, so a change of another view's shows, under this view's own, once the server
 // tells of it, and once it tells of this view's too, they're as the server has them, as on every
 // other view. A write that can't be kept still shows, says so, and is tried again every five
@@ -97,10 +104,10 @@ function reviewing({ writer, send, failed }: Keeping): Reviewing {
     }
   }
 
-  // The first write not yet kept, or else one of the changes made since.
-  function nextWrite(): Written | undefined {
-    if (unkept[0] !== undefined || unsent.length === 0) {
-      return unkept[0];
+  // Has the changes made since the last write started make the next write, if there are any.
+  function writeUnsent(): void {
+    if (unsent.length === 0) {
+      return;
     }
 
     written += 1;
@@ -111,8 +118,24 @@ function reviewing({ writer, send, failed }: Keeping): Reviewing {
     unsentKept = [];
     unkept.push(next);
     unseen.push(next);
+  }
 
-    return next;
+  // The first write not yet kept, or else one of the changes made since.
+  function nextWrite(): Written | undefined {
+    if (unkept[0] === undefined) {
+      writeUnsent();
+    }
+
+    return unkept[0];
+  }
+
+  // Sends the write without hearing whether it's kept, as the page goes away.
+  async function sendLeaving({ write, changes }: Written): Promise<void> {
+    try {
+      await send({ writer, write, changes });
+    } catch {
+      // Sent again in turn, should the page stay.
+    }
   }
 
   async function sendNext(again: boolean): Promise<void> {
@@ -180,6 +203,13 @@ function reviewing({ writer, send, failed }: Keeping): Reviewing {
       heard = review;
       unseen = unseen.filter(({ write }) => write > taken);
       show();
+    },
+    leave: () => {
+      writeUnsent();
+
+      for (const next of unkept) {
+        void sendLeaving(next);
+      }
     },
   };
 }

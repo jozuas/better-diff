@@ -3,7 +3,6 @@ import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
 import { z } from "zod";
 
-import { discarded, saved } from "../client/comments";
 import { reviewingThrough } from "../client/workspace-review";
 import type { Reviewing } from "../client/workspace-review";
 import { reviewsKept } from "../server/reviews";
@@ -13,74 +12,12 @@ import {
   review as reviewSchema,
   reviewWatchRpc,
 } from "../shared/review";
-import type { CommentTarget, Review, ReviewChange } from "../shared/review";
-import { commentBody, commentTarget } from "./comments";
+import type { Review, ReviewChange } from "../shared/review";
+import { action, adding, changesOf } from "./review-actions";
+import type { Action } from "./review-actions";
 import { reviewHost, watchReview } from "./review-host";
 
 type Told = SubscriptionEvent<typeof reviewWatchRpc>;
-
-// What a view does to the review, as it shows it then.
-type Action =
-  | { kind: "add"; target: CommentTarget; body: string; pick: number }
-  | { kind: "edit"; at: number; body: string }
-  | { kind: "delete"; at: number }
-  | { kind: "type"; text: string }
-  | { kind: "discard" };
-
-const body = commentBody.map((text) => `[${text}]`);
-
-const pick = fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true });
-
-const adding = fc.record(
-  { kind: fc.constant("add" as const), target: commentTarget, body, pick },
-  { noNullPrototype: true },
-);
-
-const action: fc.Arbitrary<Action> = fc.oneof(
-  { weight: 3, arbitrary: adding },
-  fc.record({ kind: fc.constant("edit" as const), at: fc.nat(), body }, { noNullPrototype: true }),
-  fc.record({ kind: fc.constant("delete" as const), at: fc.nat() }, { noNullPrototype: true }),
-  fc.record({ kind: fc.constant("type" as const), text: commentBody }, { noNullPrototype: true }),
-  fc.constant({ kind: "discard" as const }),
-);
-
-// The changes the action makes of the review as the view shows it.
-function changesOf(review: Reviewing, done: Action): ReviewChange[] {
-  const { comments } = review.value();
-
-  if (done.kind === "add") {
-    const made = saved(
-      comments,
-      { target: done.target, id: undefined },
-      done.body,
-      () => done.pick,
-    );
-
-    return made === undefined ? [] : [made];
-  }
-
-  if (done.kind === "type") {
-    return [{ kind: "message", text: done.text }];
-  }
-
-  if (done.kind === "discard") {
-    return discarded(comments);
-  }
-
-  const picked = comments[done.at % Math.max(1, comments.length)];
-
-  if (picked === undefined) {
-    return [];
-  }
-
-  if (done.kind === "delete") {
-    return [{ kind: "delete", id: picked.id }];
-  }
-
-  const made = saved(comments, { target: picked, id: picked.id, said: picked.body }, done.body);
-
-  return made === undefined ? [] : [made];
-}
 
 // The ids of the comments the changes make.
 function madeBy(changes: readonly ReviewChange[]): number[] {

@@ -45,6 +45,27 @@ test("pending comments and the review's message are kept on the workspace: they 
   await expect(messageBox(await openReview(page, 1))).toHaveValue("Fix these.");
 });
 
+test("what's typed stays though Paseo reloads at once, while the host has yet to answer a change before it", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.holdReviewAnswer();
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "BRAVO", "Why uppercase?");
+  await messageBox(await openReview(page, 1)).fill("Fix these.");
+  // As reloading does, but a moment before: Playwright loses what a page sends on a socket it routes,
+  // as holdReviewAnswer has it, once the page is going away, though a browser sends it.
+  await page.evaluate('window.dispatchEvent(new Event("pagehide"))');
+  await page.reload();
+
+  await expect(pending(page, "Why uppercase?")).toBeVisible();
+  await expect(messageBox(await openReview(page, 1))).toHaveValue("Fix these.");
+});
+
 test("pending comments and the review's message show on the host's other clients, where a comment made or deleted on one shows at once", async ({
   app,
   page,

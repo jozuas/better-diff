@@ -1,6 +1,25 @@
 import type { Page } from "@playwright/test";
 import { z } from "zod";
 
+import { pluginId } from "./paseo";
+
+// The daemon's answer to a request the page invoked one of a plugin's methods with.
+export const rpcResponse = z.object({
+  message: z.object({
+    type: z.literal("plugin.rpc.invoke.response"),
+    payload: z.object({ requestId: z.string() }),
+  }),
+});
+
+export const reviewChangeRequest = z.object({
+  message: z.object({
+    type: z.literal("plugin.rpc.invoke.request"),
+    requestId: z.string(),
+    pluginId: z.literal(pluginId),
+    method: z.literal("review.change"),
+  }),
+});
+
 // A message between the page and the daemon, as the schema reads it, if it does. Text that isn't
 // JSON doesn't.
 export function read<Message>(
@@ -58,4 +77,30 @@ export async function hold(page: Page, schema: z.ZodType): Promise<Held> {
     },
     held: () => count,
   };
+}
+
+// Keeps the daemon's answer to the page's first request that the schema reads from reaching the
+// page, and lets everything else through.
+export async function holdAnswer(
+  page: Page,
+  schema: z.ZodType<{ message: { requestId: string } }>,
+): Promise<void> {
+  let first: string | undefined;
+
+  await page.routeWebSocket(/./u, (socket) => {
+    const server = socket.connectToServer();
+
+    socket.onMessage((message) => {
+      first ??= read(schema, message)?.message.requestId;
+      server.send(message);
+    });
+
+    server.onMessage((message) => {
+      const response = read(rpcResponse, message)?.message;
+
+      if (response === undefined || response.payload.requestId !== first) {
+        socket.send(message);
+      }
+    });
+  });
 }
