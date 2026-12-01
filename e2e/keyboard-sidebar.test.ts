@@ -1,7 +1,16 @@
+import type { Page } from "@playwright/test";
+
 import { commitAll, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { fileBar, heading, headingOf, hunkBar, status } from "./keyboard";
 import { button, group, openFile } from "./panel";
+
+// Stops the page's time, which page.clock.install has follow the machine's until then, a little
+// ahead of now, as it goes on until it stops. A key held down presses itself again sooner than a
+// file it passes opens, and the test's presses, each a round trip to the page, needn't be.
+async function stopTime(page: Page): Promise<void> {
+  await page.clock.pauseAt(Date.now() + 5000);
+}
 
 // Commits `a.txt` and `b.txt`, changes both, and adds `c.txt`.
 function changeTwoAddOne(repository: string): void {
@@ -276,9 +285,14 @@ test("holding ↓ or ↑ in the sidebar moves focus on without opening each file
     writeFile(repository, `${name}.txt`, `${name}\n`);
   }
 
+  await page.clock.install();
   await app.openPanel();
   await openFile(page, "UNTRACKED FILES (4)", "a.txt");
   await page.keyboard.down("ArrowDown");
+
+  await expect(fileBar(page, "UNTRACKED b.txt")).toBeVisible();
+
+  await stopTime(page);
   await page.keyboard.down("ArrowDown");
   await page.keyboard.down("ArrowDown");
 
@@ -286,17 +300,23 @@ test("holding ↓ or ↑ in the sidebar moves focus on without opening each file
   await expect(fileBar(page, "UNTRACKED b.txt")).toBeVisible();
 
   await page.keyboard.up("ArrowDown");
+  await page.clock.resume();
 
   await expect(fileBar(page, "UNTRACKED d.txt")).toBeVisible();
   await expect(button(page, "d.txt")).toBeFocused();
 
   await page.keyboard.down("ArrowUp");
+
+  await expect(fileBar(page, "UNTRACKED c.txt")).toBeVisible();
+
+  await stopTime(page);
   await page.keyboard.down("ArrowUp");
 
   await expect(button(page, "b.txt")).toBeFocused();
   await expect(fileBar(page, "UNTRACKED c.txt")).toBeVisible();
 
   await page.keyboard.up("ArrowUp");
+  await page.clock.resume();
 
   await expect(fileBar(page, "UNTRACKED b.txt")).toBeVisible();
   expect(status(repository)).toBe("?? a.txt\n?? b.txt\n?? c.txt\n?? d.txt\n");

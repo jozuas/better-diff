@@ -140,6 +140,7 @@ test("a .gitignore that's a symlink gets no rule, and says why", async ({
 
   await app.openPanel();
   await ignoreIn(page, "UNTRACKED FILES (2)", "a.log", "Ignore in .gitignore");
+  await expect(field(page)).toHaveAttribute("placeholder", "/a.log");
   await page.keyboard.press("Enter");
 
   await expect(

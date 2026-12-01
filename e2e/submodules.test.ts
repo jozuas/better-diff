@@ -221,6 +221,9 @@ test('a repository inside the worktree that isn\'t a submodule is listed in UNTR
     .getByRole("menu", { name: "vendor/" })
     .getByRole("menuitem", { name: "Ignore in .gitignore" })
     .click();
+  await expect(
+    page.getByRole("textbox", { name: "File or pattern to ignore", exact: true }),
+  ).toHaveAttribute("placeholder", "/vendor/");
   await page.keyboard.press("Enter");
 
   await expect(group(page, "STAGED FILES (1)")).toHaveText([".gitignore"]);
