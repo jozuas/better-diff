@@ -40,7 +40,7 @@ import {
   groupRpc,
 } from "./shared/diff";
 import { excludesFileRpc, ignoreRpc, patternsRpc } from "./shared/ignore";
-import { reviewChangeRpc, reviewWatchRpc } from "./shared/review";
+import { reviewChangeRpc } from "./shared/review";
 import { viewSettings } from "./shared/settings";
 import { syntaxColorsRpc } from "./shared/syntax";
 
@@ -72,7 +72,6 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(committedCountsRpc, countCommitted);
   server.handle(committedDiffRpc, readCommittedDiff);
   server.handle(committedDiffsRpc, readCommittedDiffs);
-  server.handle(reviewWatchRpc, reviews.watch);
   server.handle(reviewChangeRpc, reviews.change);
 
   return unsubscribeAll;

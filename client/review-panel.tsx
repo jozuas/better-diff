@@ -26,11 +26,11 @@ import { useLatest } from "./web";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
-// What feedback reaches the daemon with: the host's agents, those active most recently first, the
-// diffs of the worktree in the directory, with every line of their files, as the unchanged lines
-// around the hunks can be commented on, as shown with whitespace changes hidden or not, an agent
-// sent a review, which an agent at work is given in the turn it's taking, without interrupting it,
-// as Paseo's own diff sends it by default, and a new agent in the workspace, which starts with it.
+// What feedback reaches the daemon with: the host's agents, those active most recently first, what
+// an agent's doing, as the daemon has it now, the diffs of the worktree in the directory, with every
+// line of their files, as the unchanged lines around the hunks can be commented on, as shown with
+// whitespace changes hidden or not, an agent sent a review, once the turn it's taking ends or in it,
+// as the delivery says, and a new agent in the workspace, which starts with it.
 function useFeedbackServer(
   directory: string,
   workspace: string,
@@ -49,6 +49,11 @@ function useFeedbackServer(
 
         return page;
       },
+      readAgent: async (agent) => {
+        const read = await paseo.agents.ref(agent).refresh();
+
+        return read?.agent ?? null;
+      },
       readDiff: async ({ diff, path }) => {
         const read = await readDiff({
           directory,
@@ -61,10 +66,10 @@ function useFeedbackServer(
 
         return read;
       },
-      send: async (agent, prompt, review) => {
+      send: async (agent, prompt, review, delivery) => {
         await paseo.agents
           .ref(agent)
-          .send(prompt, { activeTurnBehavior: "steer", attachments: [review] });
+          .send(prompt, { activeTurnBehavior: delivery, attachments: [review] });
       },
       start: async (template, prompt, review) => {
         await paseo.workspaces

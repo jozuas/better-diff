@@ -17,6 +17,8 @@ It prints the app's `url` and the daemon's `server` ID. Run it again after each 
 
 `.claude/skills/paseo-ui/paseo-ui.sh paseo <command>` runs any `paseo` command against this daemon, such as `plugin logs better-diff` for the plugin's output. `.claude/skills/paseo-ui/paseo-ui.sh stop` stops it when you're done.
 
+The daemon runs the Paseo this repository pins, which the first command on a machine builds with devenv, for some minutes, so give that one a longer timeout. `.claude/skills/paseo-ui/paseo-ui.sh which` prints the `paseo` it runs.
+
 ## Give it a repository
 
 Make a git repository in a temporary directory with the state the screen needs: staged, unstaged and untracked changes, and the content diffs break on, such as a missing final newline, CRLF, non-UTF-8 bytes and awkward paths. Then open it as a workspace, which prints its ID:

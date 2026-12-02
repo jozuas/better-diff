@@ -251,7 +251,7 @@ export function discarded(comments: readonly ReviewComment[]): ReviewChange[] {
 }
 
 // What an agent comments can be sent to is doing, as far as sending them goes: nothing, a turn,
-// which they'd go to the middle of, a turn waiting for permission to go on, or nothing since its
+// which they'd wait for the end of, a turn waiting for permission to go on, or nothing since its
 // last turn failed. Or that they can't be sent to it, as its provider's unavailable.
 export type AgentState = "idle" | "working" | "permission" | "error" | "unavailable";
 
@@ -285,11 +285,13 @@ export interface ListedAgent {
   >;
 }
 
-function stateOf({
-  status,
-  pendingPermissions,
-  providerUnavailable,
-}: ListedAgent["agent"]): AgentState {
+// What of an agent tells what it's doing.
+export type Doing = Pick<
+  ListedAgent["agent"],
+  "status" | "pendingPermissions" | "providerUnavailable"
+>;
+
+export function stateOf({ status, pendingPermissions, providerUnavailable }: Doing): AgentState {
   if (providerUnavailable === true) {
     return "unavailable";
   }

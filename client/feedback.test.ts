@@ -30,11 +30,11 @@ const lastPage = fc.constantFrom<LastPage>(
 );
 
 // What the daemon was asked: for each page of agents, by its cursor, for each file's diff, to send
-// each agent a message, and to start each new agent with one.
+// each agent a message, and when, and to start each new agent with one.
 interface Asked {
   pages: (string | undefined)[];
   reads: string[];
-  sends: [string, string, ReviewAttachment][];
+  sends: Parameters<FeedbackServer["send"]>[];
   starts: [NewAgent, string, ReviewAttachment][];
 }
 
@@ -57,7 +57,7 @@ interface Daemon {
   send?: FeedbackServer["send"] | undefined;
 }
 
-// A daemon that answers as the daemon says, and notes what it's asked.
+// A daemon that answers as the daemon says, of agents doing nothing, and notes what it's asked.
 function server({ pages, last, diffs, send }: Daemon, asked: Asked): FeedbackServer {
   return {
     listAgents: async (cursor) => {
@@ -72,6 +72,11 @@ function server({ pages, last, diffs, send }: Daemon, asked: Asked): FeedbackSer
         pageInfo: more ? { hasMore: true, nextCursor: String(at + 1) } : last,
       };
     },
+    readAgent: async () => {
+      await Promise.resolve();
+
+      return { status: "idle", pendingPermissions: [] };
+    },
     readDiff: async (file) => {
       asked.reads.push(keyOf(file));
       await Promise.resolve();
@@ -84,9 +89,9 @@ function server({ pages, last, diffs, send }: Daemon, asked: Asked): FeedbackSer
 
       return diff;
     },
-    send: async (agent, prompt, review) => {
-      asked.sends.push([agent, prompt, review]);
-      await send?.(agent, prompt, review);
+    send: async (agent, prompt, review, delivery) => {
+      asked.sends.push([agent, prompt, review, delivery]);
+      await send?.(agent, prompt, review, delivery);
     },
     start: async (template, prompt, review) => {
       asked.starts.push([template, prompt, review]);
@@ -213,9 +218,10 @@ function toldOf({ attachment, sent }: ReturnType<typeof reviewOf>): Pick<Told, "
   return attachment === undefined ? { variant: "warning", sent: [] } : { variant: "success", sent };
 }
 
-// What sending the review sends the agent: what it's asked, and the review, if there is one.
+// What sending the review sends the reviewer, which isn't at work: what it's asked, and the review,
+// if there is one, at once.
 function sendsOf({ attachment }: ReturnType<typeof reviewOf>, prompt: string): Asked["sends"] {
-  return attachment === undefined ? [] : [["a", prompt, attachment]];
+  return attachment === undefined ? [] : [["a", prompt, attachment, "steer"]];
 }
 
 // Each diff of each file the comments are on, by its key, both its unstaged and staged ones.

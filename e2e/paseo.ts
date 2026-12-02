@@ -39,13 +39,24 @@ export function keepViewSettings(daemon: Daemon, values: ViewValues): void {
   writeFileSync(join(directory, "view.json"), JSON.stringify({ version: 1, values }));
 }
 
+const paseoUiScript = join(root, ".claude/skills/paseo-ui/paseo-ui.sh");
+
+// Has every run of the paseo-ui skill's script from now on run the paseo it finds now, rather than
+// each finding it again, and builds it, where it has to, without paseoUi's minute, as the first
+// build takes some.
+export function pinPaseo(): void {
+  process.env["PASEO_UI_PASEO"] = execFileSync(paseoUiScript, ["which"], {
+    encoding: "utf8",
+  }).trim();
+}
+
 // Runs the paseo-ui skill's script, against the daemon. Asynchronously, so a test's timeout can
 // stop a test waiting on it, and killed after a minute, since nothing stops global setup waiting on
 // a daemon that doesn't answer.
 export async function paseoUi(daemon: Daemon, args: readonly string[]): Promise<string> {
   const output = await new Promise<string>((resolve, reject) => {
     const child = execFile(
-      join(root, ".claude/skills/paseo-ui/paseo-ui.sh"),
+      paseoUiScript,
       args,
       {
         encoding: "utf8",

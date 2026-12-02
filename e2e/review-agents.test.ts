@@ -1,3 +1,4 @@
+import { workPrompt } from "./agent/index.server";
 import { startedAgentsSent } from "./agents";
 import { expect, test, withoutOtherAgents } from "./fixtures";
 import { box, openFile } from "./panel";
@@ -12,6 +13,12 @@ import {
   sendButton,
   sendTo,
 } from "./review";
+
+// The review an agent's sent of the comment "Not needed" on a.txt.
+const reviewSent = expect.objectContaining({
+  type: "review",
+  comments: [expect.objectContaining({ filePath: "a.txt", body: "Not needed" })],
+});
 
 test("Send feedback asks which agent to send the review to, from a menu of the workspace's agents, those active most recently first, which Escape leaves for the review, and sends it to none but the one chosen", async ({
   agents,
@@ -99,8 +106,154 @@ test("the menu of agents lists those at work after the others, as they are when 
 
   await working.click();
 
-  await expect(page.getByText(`Feedback sent to ${title}.`, { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(`Feedback queued for ${title} until its turn ends.`, { exact: true }),
+  ).toBeVisible();
+
+  busy.finish();
+
   await expect.poll(busy.sent).toHaveLength(1);
+});
+
+test("an agent at work gets the review once the turn it's taking ends, as the message it takes its next turn on, rather than in the middle of what it's doing, and Better Diff says it's queued for the agent until then", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "delta", "Not needed");
+
+  const busy = await agents.startWorking("Busy");
+  const opened = await openReview(page, 1);
+
+  await sendTo(page, opened, "Busy");
+
+  await expect(
+    page.getByText("Feedback queued for Busy until its turn ends.", { exact: true }),
+  ).toBeVisible();
+  expect(busy.sent()).toStrictEqual([]);
+
+  busy.finish();
+
+  await expect.poll(busy.sent).toStrictEqual([[prompt, reviewSent]]);
+});
+
+test("an agent at work whose turn is stopped gets the review with the next message it's sent instead, rather than on its own", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "delta", "Not needed");
+
+  const busy = await agents.startWorking("Busy");
+  const opened = await openReview(page, 1);
+
+  await sendTo(page, opened, "Busy");
+
+  await expect(
+    page.getByText("Feedback queued for Busy until its turn ends.", { exact: true }),
+  ).toBeVisible();
+
+  await busy.stop();
+  await busy.send("Next");
+
+  // One message, with the review and Next both in it, in whatever form Paseo writes them.
+  expect(busy.sent()).toHaveLength(1);
+  expect(JSON.stringify(busy.sent())).toContain("Not needed");
+  expect(JSON.stringify(busy.sent())).toContain("Next");
+});
+
+test("where an agent not at work can't be sent the review, Better Diff says why, and the comments stay pending", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "delta", "Not needed");
+
+  const refusing = await agents.startRefusing("Refusing");
+  const opened = await openReview(page, 1);
+
+  await sendTo(page, opened, "Refusing");
+
+  await expect(page.getByText("Couldn't send feedback: Refused.", { exact: true })).toBeVisible();
+  await expect(pending(opened, "Not needed")).toBeVisible();
+  expect(refusing.sent()).toStrictEqual([]);
+});
+
+test("an agent the menu lists not at work that's started a turn since the menu opened gets the review once that turn ends, as it's at work as the review's sent", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "delta", "Not needed");
+
+  const reviewer = await agents.start("Reviewer");
+  const opened = await openReview(page, 1);
+
+  await sendButton(opened).click();
+
+  await expect(agentItem(page, "Reviewer")).toHaveAccessibleName(/^Reviewer, Just now$/u);
+
+  await reviewer.work();
+  await agentItem(page, "Reviewer").click();
+
+  await expect(
+    page.getByText("Feedback queued for Reviewer until its turn ends.", { exact: true }),
+  ).toBeVisible();
+  expect(reviewer.sent()).toStrictEqual([[{ type: "text", text: workPrompt }]]);
+
+  reviewer.finish();
+
+  await expect
+    .poll(reviewer.sent)
+    .toStrictEqual([[{ type: "text", text: workPrompt }], [prompt, reviewSent]]);
+});
+
+test("an agent the menu lists at work whose turn has ended since the menu opened is sent the review at once, as it's not at work as the review's sent", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "delta", "Not needed");
+
+  const busy = await agents.startWorking("Busy");
+  const opened = await openReview(page, 1);
+
+  await sendButton(opened).click();
+
+  await expect(agentItem(page, "Busy")).toHaveAccessibleName("Busy, Working");
+
+  busy.finish();
+
+  await expect.poll(busy.working).toBe(false);
+  await agentItem(page, "Busy").click();
+
+  await expect(page.getByText("Feedback sent to Busy.", { exact: true })).toBeVisible();
+  await expect.poll(busy.sent).toStrictEqual([[prompt, reviewSent]]);
 });
 
 test("the menu of agents says how long ago each agent not at work was last active, marks one whose last turn failed Error, among them, and one waiting for permission to go on Needs permission, among those at work", async ({
@@ -143,8 +296,14 @@ test("the menu of agents says how long ago each agent not at work was last activ
 
   await agentItem(page, "Asking").click();
 
-  await expect(page.getByText("Feedback sent to Asking.", { exact: true })).toBeVisible();
-  await expect.poll(asking.sent).toHaveLength(1);
+  await expect(
+    page.getByText("Feedback queued for Asking until its turn ends.", { exact: true }),
+  ).toBeVisible();
+  expect(asking.sent()).toStrictEqual([]);
+
+  await asking.allow();
+
+  await expect.poll(asking.sent).toStrictEqual([[prompt, reviewSent]]);
 });
 
 test("without an agent in the workspace, the review is sent to a new one in it, started as the agent last active on the host was", async ({

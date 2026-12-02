@@ -1,11 +1,9 @@
-import type { SubscriptionEvent } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import type { Told } from "../shared/kept-review";
 import { noReview } from "../shared/review";
-import type { Review, ReviewChange, ReviewComment, reviewWatchRpc } from "../shared/review";
+import type { Review, ReviewChange, ReviewComment } from "../shared/review";
 import { badgeLabel, reviewingThrough } from "./workspace-review";
-
-type Told = SubscriptionEvent<typeof reviewWatchRpc>;
 
 beforeEach(() => {
   vi.useFakeTimers();

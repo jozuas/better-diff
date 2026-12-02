@@ -11,6 +11,6 @@
     "docs/screenshots/find-dark.png"
   ],
   "requirements": {
-    "paseo": ">=0.16.0"
+    "paseo": ">=0.18.2"
   }
 }

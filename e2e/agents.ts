@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { z } from "zod";
@@ -6,7 +6,9 @@ import { z } from "zod";
 import {
   askPrompt,
   failPrompt,
+  finishFile,
   promptsVariable,
+  refusePrompt,
   startedPrompts,
   workPrompt,
 } from "./agent/index.server";
@@ -17,18 +19,33 @@ import type { Daemon } from "./paseo";
 interface Agent {
   // The content of each message it's been sent since it started, as the daemon gave it to it.
   sent: () => unknown[];
+  // Sends it the message, as a person does, once the turn it takes on it has ended.
+  send: (message: string) => Promise<void>;
+  // Has it take a turn until it's finished, as a person asks it to, once it's taking it.
+  work: () => Promise<void>;
+  // Ends the turn it's at work on, as the turn would end of itself, with nothing sent to the agent.
+  finish: () => void;
+  // Stops the turn it's taking, as Stop does.
+  stop: () => Promise<void>;
+  // Allows what the turn it's taking asks permission for, which ends the turn.
+  allow: () => Promise<void>;
+  // Whether it's taking a turn, as Paseo says.
+  working: () => Promise<boolean>;
 }
 
 export interface Agents {
   // Starts an agent with the title, once the panel's open, as starting it before would show it
   // rather than the panel.
   start: (title: string) => Promise<Agent>;
-  // Starts one, as start does, that's taking a turn until the test ends, as an agent at work is.
+  // Starts one, as start does, that's taking a turn until it's finished, or the test ends, as an
+  // agent at work is.
   startWorking: (title: string) => Promise<Agent>;
   // Starts one, as start does, that's taking a turn that waits for permission to run a command.
   startAsking: (title: string) => Promise<Agent>;
   // Starts one, as start does, whose first turn has failed.
   startFailing: (title: string) => Promise<Agent>;
+  // Starts one, as start does, that refuses every message it's sent after the one that started it.
+  startRefusing: (title: string) => Promise<Agent>;
 }
 
 // A message the page sends an agent.
@@ -83,40 +100,22 @@ interface Started {
   notes: string;
 }
 
-// Starts a test agent with the title in the workspace on the daemon, which notes what it's sent in
-// the file, once its first turn has ended.
-async function startAgent(daemon: Daemon, { workspace, title, notes }: Started): Promise<Agent> {
-  await paseoUi(daemon, [...runArguments(workspace, title, notes), "Start"]);
-
-  return { sent: () => sentSince(notes) };
-}
-
-// What paseo run says of an agent it doesn't wait for: that it's running its first turn.
-const running = z.object({ status: z.literal("running") });
-
-// Starts a test agent as startAgent does, whose first turn doesn't end.
-async function startWorkingAgent(
-  daemon: Daemon,
-  { workspace, title, notes }: Started,
-): Promise<Agent> {
-  const started = await paseoUi(daemon, [
-    ...runArguments(workspace, title, notes),
-    "--no-wait",
-    workPrompt,
-  ]);
-
-  running.parse(JSON.parse(started));
-
-  return { sent: () => sentSince(notes) };
-}
-
-// What paseo run says of an agent it doesn't wait for: its ID.
+// What paseo run says of an agent: its ID.
 const started = z.object({ agentId: z.string() });
 
 // What paseo inspect says of an agent: what it's doing, and what it's asking permission for.
 const inspected = z.object({ Status: z.string(), PendingPermissions: z.array(z.unknown()) });
 
 type Inspected = z.infer<typeof inspected>;
+
+async function inspect(daemon: Daemon, agent: string): Promise<Inspected> {
+  return inspected.parse(JSON.parse(await paseoUi(daemon, ["paseo", "inspect", agent, "--json"])));
+}
+
+// Whether paseo inspect says the agent's taking a turn.
+function isRunning({ Status }: Inspected): boolean {
+  return Status === "running";
+}
 
 // Waits, up to `tries` tenths of a second, until the agent is as `ready` says.
 async function untilReady(
@@ -125,9 +124,7 @@ async function untilReady(
   ready: (state: Inspected) => boolean,
   tries: number,
 ): Promise<void> {
-  const state = inspected.parse(
-    JSON.parse(await paseoUi(daemon, ["paseo", "inspect", agent, "--json"])),
-  );
+  const state = await inspect(daemon, agent);
 
   if (ready(state)) {
     return;
@@ -141,6 +138,42 @@ async function untilReady(
     setTimeout(resolve, 100);
   });
   await untilReady(daemon, agent, ready, tries - 1);
+}
+
+// The test agent with the ID on the daemon, which notes what it's sent in the file.
+function agentOf(daemon: Daemon, id: string, notes: string): Agent {
+  return {
+    sent: () => sentSince(notes),
+    send: async (message) => {
+      await paseoUi(daemon, ["paseo", "send", id, message, "--json"]);
+    },
+    work: async () => {
+      await paseoUi(daemon, ["paseo", "send", id, workPrompt, "--no-wait", "--json"]);
+      await untilReady(daemon, id, isRunning, 50);
+    },
+    finish: () => {
+      writeFileSync(finishFile(notes), "");
+    },
+    stop: async () => {
+      await paseoUi(daemon, ["paseo", "stop", id, "--json"]);
+    },
+    allow: async () => {
+      await paseoUi(daemon, ["paseo", "permit", "allow", id, "--all", "--json"]);
+    },
+    working: async () => isRunning(await inspect(daemon, id)),
+  };
+}
+
+// Starts a test agent with the title in the workspace on the daemon, which notes what it's sent in
+// the file, once its first turn, which goes on as the prompt asks, has ended.
+async function startAgent(
+  daemon: Daemon,
+  { workspace, title, notes }: Started,
+  prompt = "Start",
+): Promise<Agent> {
+  const output = await paseoUi(daemon, [...runArguments(workspace, title, notes), prompt]);
+
+  return agentOf(daemon, started.parse(JSON.parse(output)).agentId, notes);
 }
 
 // Starts a test agent as startAgent does, whose first turn goes on as the prompt asks, once it's as
@@ -157,9 +190,18 @@ async function startAsked(
     prompt,
   ]);
 
-  await untilReady(daemon, started.parse(JSON.parse(output)).agentId, ready, 50);
+  const { agentId } = started.parse(JSON.parse(output));
 
-  return { sent: () => sentSince(notes) };
+  await untilReady(daemon, agentId, ready, 50);
+
+  return agentOf(daemon, agentId, notes);
+}
+
+// Starts a test agent as startAgent does, whose first turn doesn't end until it's finished.
+async function startWorkingAgent(daemon: Daemon, agent: Started): Promise<Agent> {
+  const working = await startAsked(daemon, agent, workPrompt, isRunning);
+
+  return working;
 }
 
 // Starts a test agent as startAgent does, whose first turn waits for permission to run a command.
@@ -210,6 +252,11 @@ export function agentsOn(
     },
     startFailing: async (title) => {
       const agent = await startFailingAgent(daemon, toStart(title));
+
+      return agent;
+    },
+    startRefusing: async (title) => {
+      const agent = await startAgent(daemon, toStart(title), refusePrompt);
 
       return agent;
     },

@@ -34,8 +34,9 @@ const comment: ReviewComment = { path: "a.txt", side: "new", line: 1, id: 1, bod
 
 const template: NewAgent = { provider: "claude", model: "opus", mode: "plan", thinking: "high" };
 
-// What the daemon was asked to send an agent, and to start a new one with.
+// What the daemon was asked of what agents are doing, to send an agent, and to start a new one with.
 interface Asked {
+  doing: string[];
   sends: unknown[];
   starts: [NewAgent, string, ReviewAttachment][];
 }
@@ -46,6 +47,12 @@ function server(asked: Asked): FeedbackServer {
       await Promise.resolve();
 
       return { entries: [], pageInfo: { hasMore: false, nextCursor: null } };
+    },
+    readAgent: async (agent) => {
+      asked.doing.push(agent);
+      await Promise.resolve();
+
+      return null;
     },
     readDiff: async ({ diff }) => {
       await Promise.resolve();
@@ -64,7 +71,7 @@ function server(asked: Asked): FeedbackServer {
 }
 
 test("feedback sent to a new agent starts one in the workspace as the template says, with the message and the review, and says so", async () => {
-  const asked: Asked = { sends: [], starts: [] };
+  const asked: Asked = { doing: [], sends: [], starts: [] };
   const told = await feedbackTo(server(asked), "/repository", [comment], { template }, "Fix it.");
   const { attachment } = reviewOf("/repository", [comment], ({ diff }) => diffOf(diff));
 
@@ -74,6 +81,7 @@ test("feedback sent to a new agent starts one in the workspace as the template s
     sent: [comment],
   });
   expect(asked.starts).toStrictEqual([[template, "Fix it.", attachment]]);
+  expect(asked.doing).toStrictEqual([]);
   expect(asked.sends).toStrictEqual([]);
 });
 

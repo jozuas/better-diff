@@ -1,11 +1,11 @@
 import type { PluginTab } from "@getpaseo/plugin/client";
-import { useRpc } from "@getpaseo/plugin/client";
+import { useRpc, useWorkspace } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 
-import { reviewChangeRpc, reviewWatchRpc } from "../shared/review";
-import { Subscribed } from "./subscribed";
+import { toldIn } from "../shared/kept-review";
+import { reviewChangeRpc } from "../shared/review";
 import { useLatest } from "./web";
 import { usePageHide } from "./window-events";
 import { reviewingThrough } from "./workspace-review";
@@ -22,7 +22,8 @@ const notSaved = "The review isn't saved on the workspace yet. Better Diff will 
 
 // The review comments pending on the workspace, and the message they're to be sent with, with what
 // changes them, as the plugin's server keeps them on the workspace, so that they stay once the tab
-// closes or Paseo reloads, and show in its other tabs, and on the host's other clients.
+// closes or Paseo reloads, and show in its other tabs, and on the host's other clients, as Paseo
+// tells each of them of the workspace's metadata.
 export function KeptReview({ workspace, tab, children }: KeptReviewProps): ReactNode {
   const toast = useToast();
   const change = useRpc(reviewChangeRpc);
@@ -37,6 +38,13 @@ export function KeptReview({ workspace, tab, children }: KeptReviewProps): React
 
   const review = useMemo(() => reviewingThrough(workspace, latest), [workspace, latest]);
   const shown = useSyncExternalStore(review.subscribe, review.value);
+  const metadata = useWorkspace(workspace, (each) => each.metadata);
+
+  useEffect(() => {
+    if (metadata !== null) {
+      review.told(toldIn(metadata, review.writer));
+    }
+  }, [metadata, review]);
 
   usePageHide(review.leave);
 
@@ -59,14 +67,5 @@ export function KeptReview({ workspace, tab, children }: KeptReviewProps): React
     latest.current.tab.setModified(false);
   }, [latest]);
 
-  return (
-    <>
-      <Subscribed
-        contract={reviewWatchRpc}
-        input={{ workspace, writer: review.writer }}
-        onEvent={review.told}
-      />
-      {children(state)}
-    </>
-  );
+  return <>{children(state)}</>;
 }

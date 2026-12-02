@@ -1,4 +1,4 @@
-import { defineRpc, defineSubscription } from "@getpaseo/plugin";
+import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
 const side = z.enum(["old", "new"]);
@@ -192,15 +192,6 @@ export function changedBy(current: Review, changes: readonly ReviewChange[]): Re
 
   return now;
 }
-
-// Tells a view of the workspace's review as the workspace keeps it now, and again each time it
-// changes, until the view leaves, with how many of the view's own writes, where it's given, are
-// made in it. A view that only reads the review gives none.
-export const reviewWatchRpc = defineSubscription({
-  name: "review.watch",
-  input: z.object({ workspace: z.string(), writer: z.string().optional() }),
-  event: z.object({ taken: z.int().nonnegative(), review }),
-});
 
 // Makes the changes of a view's write, its writes numbered from one in turn, unless the workspace
 // keeps that write already, as one sent again where the answer was lost, and answers once the

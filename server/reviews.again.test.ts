@@ -3,7 +3,6 @@ import { expect, test, vi } from "vitest";
 
 import { noReview } from "../shared/review";
 import { reviewChange } from "../test/comments";
-import { watchReview } from "../test/review-host";
 import {
   added,
   change,
@@ -77,51 +76,46 @@ test("a write the workspace keeps isn't made again, as one sent again where the 
   });
 });
 
-test("a change answers once the workspace keeps it, and fails where it can't be kept, without the views being told of it; sent again, it's kept, and they're told", async () => {
+test("a change answers once the workspace keeps it, and fails where it can't be kept; sent again, it's kept", async () => {
   const host = hostWith();
   const reviews = reviewsKept();
-  const view = watchReview(reviews, host, "w", "a");
   const write = { writer: "a", write: 1, changes: [added] };
 
   host.fail(true);
 
   await expect(change(reviews, host, write)).rejects.toThrow("The host can't keep it.");
-  expect(view.told.map((told) => told.review)).toStrictEqual([noReview]);
   expect(keptOn(host)).toBeUndefined();
 
   host.fail(false);
   await change(reviews, host, write);
 
-  expect(view.last()).toStrictEqual({ taken: 1, review: { comments: [comment], message: "" } });
-  expect(keptReview(host)).toStrictEqual({ comments: [comment], message: "" });
-  await view.leave();
+  expect(keptOn(host)).toStrictEqual({
+    review: { comments: [comment], message: "" },
+    taken: [["a", 1]],
+  });
 });
 
-test("a write the host kept, though its answer was lost, is told to the views once the server reads the review again, and isn't made again when it's sent again, after another view's write", async () => {
+test("a write the host kept, though its answer was lost, isn't made again when it's sent again, after another view's write", async () => {
   const host = hostWith();
   const reviews = reviewsKept();
-  const view = watchReview(reviews, host, "w", "a");
   const write = { writer: "a", write: 1, changes: [typed("From a.")] };
 
   host.lose(true);
 
   await expect(change(reviews, host, write)).rejects.toThrow("The host's answer is lost.");
-  expect(view.told.map(({ taken }) => taken)).toStrictEqual([0]);
+  expect(keptReview(host)).toStrictEqual({ comments: [], message: "From a." });
 
   host.lose(false);
   await change(reviews, host, { writer: "b", write: 1, changes: [typed("From b.")] });
-
-  expect(view.told).toStrictEqual([
-    { taken: 0, review: noReview },
-    { taken: 1, review: { comments: [], message: "From a." } },
-    { taken: 1, review: { comments: [], message: "From b." } },
-  ]);
-
   await change(reviews, host, write);
 
-  expect(keptReview(host)).toStrictEqual({ comments: [], message: "From b." });
-  expect(view.told).toHaveLength(3);
-  await view.leave();
+  expect(keptOn(host)).toStrictEqual({
+    review: { comments: [], message: "From b." },
+    taken: [
+      ["a", 1],
+      ["b", 1],
+    ],
+  });
 });
 
 test("the server has the workspace keep one write at a time, and a write that fails doesn't fail the one waiting for it", async () => {

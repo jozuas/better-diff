@@ -1,22 +1,14 @@
-import type { RpcInput, RpcOutput, SubscriptionEvent } from "@getpaseo/plugin";
+import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
+import type { Told } from "../shared/kept-review";
 import { changedBy, noReview, reviewChange } from "../shared/review";
-import type {
-  Review,
-  ReviewChange,
-  ReviewComment,
-  reviewChangeRpc,
-  reviewWatchRpc,
-} from "../shared/review";
+import type { Review, ReviewChange, ReviewComment, reviewChangeRpc } from "../shared/review";
 import { debounced } from "./debounce";
 
 // What tells a view from every other, on this client and the host's others.
 function newWriter(): string {
   return `${Date.now()}-${Math.random()}`;
 }
-
-// What the plugin's server tells a view of the workspace's review.
-type Told = SubscriptionEvent<typeof reviewWatchRpc>;
 
 // One of a view's writes, as the server takes it.
 type Write = Omit<RpcInput<typeof reviewChangeRpc>, "workspace">;
@@ -28,7 +20,7 @@ export interface ReviewState {
   onChange: (...changes: ReviewChange[]) => void;
 }
 
-// A view's review of the workspace, as the plugin's server keeps it.
+// A view's review of the workspace, as the plugin's server has the workspace keep it.
 export interface Reviewing {
   // What tells the view's writes from others'.
   writer: string;
@@ -43,7 +35,7 @@ export interface Reviewing {
   // the server, and the changes made since. The server makes each once, and the view sends them
   // again in turn, should the page stay.
   leave: () => void;
-  // Hears what the server tells of the review.
+  // Hears what the workspace keeps of the review.
   told: (told: Told) => void;
 }
 
@@ -64,24 +56,23 @@ interface Written {
   kept: (() => void)[];
 }
 
-// The review as the server last told of it, with the view's own changes it hasn't told of yet made
-// after it, in the order the view made them. The server tells only of what the workspace keeps,
-// with how many of the view's writes are made in it, so what a view is told of is never taken
-// back, though the server starts again, and a write shows over it until the server tells of it,
-// whether its answer or what the server tells reaches the view first. The view sends its changes
-// to the server one write at a time, in turn, the changes made while one is under way together in
-// the next, so that the server makes them in the order the view made them, but for those it sends
-// at once as the page goes away, which reach the server in the order sent, as Paseo sends them on
-// one connection. The server makes each view's write after those that
-// reached it before, so a change of another view's shows, under this view's own, once the server
-// tells of it, and once it tells of this view's too, they're as the server has them, as on every
-// other view. A write that can't be kept still shows, says so, and is tried again every five
-// seconds, without saying so again, until it's kept, or at once with the next change, which says so
-// again where it fails.
+// The review as the view was last told the workspace keeps it, with the view's own changes it
+// hasn't been told of yet made after it, in the order the view made them. The view's told only of
+// what the workspace keeps, with how many of the view's writes are made in it, so what it's told of
+// is never taken back, and a write shows over it until the view's told of it, whether the server's
+// answer or what the view's told reaches it first. The view sends its changes to the server one
+// write at a time, in turn, the changes made while one is under way together in the next, so that
+// the server makes them in the order the view made them, but for those it sends at once as the page
+// goes away, which reach the server in the order sent, as Paseo sends them on one connection. The
+// server makes each view's write after those that reached it before, so a change of another view's
+// shows, under this view's own, once the view's told of it, and once it's told of this view's too,
+// they're as the workspace keeps them, as on every other view. A write that can't be kept still
+// shows, says so, and is tried again every five seconds, without saying so again, until it's kept,
+// or at once with the next change, which says so again where it fails.
 function reviewing({ writer, send, failed }: Keeping): Reviewing {
   const listeners = new Set<() => void>();
   let heard = noReview;
-  // The writes not yet kept, in turn, and those the server hasn't told of yet.
+  // The writes not yet kept, in turn, and those the view hasn't been told of yet.
   const unkept: Written[] = [];
   let unseen: Written[] = [];
   // The changes made since the last write started, and what hears that they're kept.

@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 
 import type { FullConfig } from "@playwright/test";
 
-import { addTestAgent, daemons, homeOf, paseoUi, passAddress } from "./paseo";
+import { addTestAgent, daemons, homeOf, paseoUi, passAddress, pinPaseo } from "./paseo";
 import type { Daemon } from "./paseo";
 
 // devenv's Chromium is nixpkgs' build for one version of Playwright, and another version looks
@@ -34,6 +34,7 @@ async function start(daemon: Daemon): Promise<void> {
 // The tests' own daemons, for this run.
 export default async function globalSetup(config: FullConfig): Promise<() => Promise<void>> {
   checkBrowsers(config.version);
+  pinPaseo();
   // One at a time: each installs the plugin from the checkout, which two at once fail to.
   await start("shared");
   await start("settings");

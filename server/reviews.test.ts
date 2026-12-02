@@ -1,9 +1,10 @@
 import * as fc from "fast-check";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 
+import { toldIn } from "../shared/kept-review";
 import { changedBy, noReview } from "../shared/review";
 import { reviewChange } from "../test/comments";
-import { reviewHost, watchReview } from "../test/review-host";
+import { reviewHost } from "../test/review-host";
 import {
   added,
   change,
@@ -32,12 +33,11 @@ const writes = fc
     });
   });
 
-test("the server makes the changes of the writes that reach it, in the order they reach it, whichever view they're from, tells its views, and the workspace keeps the review", async () => {
+test("the server makes the changes of the writes that reach it, in the order they reach it, whichever view they're from, and the workspace keeps the review", async () => {
   await fc.assert(
     fc.asyncProperty(writes, async (sent) => {
       const host = hostWith();
       const reviews = reviewsKept();
-      const view = watchReview(reviews, host, "w");
 
       const expected = changedBy(
         noReview,
@@ -50,56 +50,29 @@ test("the server makes the changes of the writes that reach it, in the order the
         }),
       );
 
-      await vi.waitFor(() => {
-        expect(view.last()?.review).toStrictEqual(expected);
-      });
       expect(keptReview(host)).toStrictEqual(expected);
-      await view.leave();
     }),
   );
 });
 
-test("a view is told how many of its own writes the workspace keeps, and a view that only reads, none", async () => {
-  const host = hostWith();
-  const reviews = reviewsKept();
-  const own = watchReview(reviews, host, "w", "a");
-  const reader = watchReview(reviews, host, "w");
-
-  await change(reviews, host, { writer: "a", write: 1, changes: [added] });
-  await change(reviews, host, { writer: "b", write: 4, changes: [typed("Fix.")] });
-
-  expect(own.told.map(({ taken }) => taken)).toStrictEqual([0, 1, 1]);
-  expect(reader.told.map(({ taken }) => taken)).toStrictEqual([0, 0, 0]);
-  expect(own.last()?.review).toStrictEqual({ comments: [comment], message: "Fix." });
-  await own.leave();
-  await reader.leave();
-});
-
-test("once the server starts again, it reads the review the workspace keeps, and tells a view how many of its writes are made in it", async () => {
+test("a view reads from the workspace how many of its own writes it keeps, and none of other views' writes, though the server started again since", async () => {
   const host = hostWith();
 
-  await change(reviewsKept(), host, { writer: "a", write: 2, changes: [added, typed("Fix.")] });
+  await change(reviewsKept(), host, { writer: "a", write: 2, changes: [added] });
+  await change(reviewsKept(), host, { writer: "b", write: 4, changes: [typed("Fix.")] });
 
-  const next = watchReview(reviewsKept(), host, "w", "a");
+  const review = { comments: [comment], message: "Fix." };
 
-  await vi.waitFor(() => {
-    expect(next.told).toStrictEqual([
-      { taken: 2, review: { comments: [comment], message: "Fix." } },
-    ]);
-  });
-  await next.leave();
+  expect(toldIn(host.metadata("w"), "a")).toStrictEqual({ taken: 2, review });
+  expect(toldIn(host.metadata("w"), "c")).toStrictEqual({ taken: 0, review });
 });
 
-test("a review the workspace keeps that the server can't read is read as none, other plugins' keys stay as they are, and a review with nothing left is kept, with the writes made in it", async () => {
+test("a review the workspace keeps that can't be read is read as none, other plugins' keys stay as they are, and a review with nothing left is kept, with the writes made in it", async () => {
   const host = reviewHost();
 
   host.add("w", { [reviewKey]: { comments: "none" }, other: { kept: true } });
 
-  const view = watchReview(reviewsKept(), host, "w");
-
-  await vi.waitFor(() => {
-    expect(view.last()?.review).toStrictEqual(noReview);
-  });
+  expect(toldIn(host.metadata("w"), "a")).toStrictEqual({ taken: 0, review: noReview });
 
   const reviews = reviewsKept();
 
@@ -116,47 +89,35 @@ test("a review the workspace keeps that the server can't read is read as none, o
     [reviewKey]: { review: noReview, taken: [["a", 2]] },
     other: { kept: true },
   });
-  await view.leave();
 });
 
-test("a view of a workspace the host hasn't is told nothing, rather than refused, and a change of it is refused, each reading it again, until the host has it, and the view is told of it once it's read", async () => {
+test("a change of a workspace the host hasn't is refused, reading it again each time, until the host has it", async () => {
   const host = reviewHost();
   const reviews = reviewsKept();
-  const view = watchReview(reviews, host, "w");
 
   await expect(change(reviews, host, { writer: "a", write: 1, changes: [added] })).rejects.toThrow(
     "Paseo has no workspace w.",
   );
-  expect(view.told).toStrictEqual([]);
+  await expect(change(reviews, host, { writer: "a", write: 1, changes: [added] })).rejects.toThrow(
+    "Paseo has no workspace w.",
+  );
   expect(host.reads()).toBe(2);
 
   host.add("w");
-  await change(reviews, host, { writer: "b", write: 1, changes: [] });
-
-  expect(view.told).toStrictEqual([
-    { taken: 0, review: noReview },
-    { taken: 0, review: noReview },
-  ]);
-
-  await view.leave();
   await change(reviews, host, { writer: "a", write: 1, changes: [added] });
 
-  expect(view.told).toHaveLength(2);
+  expect(host.reads()).toBe(3);
+  expect(keptReview(host)).toStrictEqual({ comments: [comment], message: "" });
 });
 
-test("the review is read from the workspace once, whatever views and changes need it, until a write fails", async () => {
+test("the review is read from the workspace once, whatever changes need it, until a write fails", async () => {
   const host = hostWith();
   const reviews = reviewsKept();
-  const views = [watchReview(reviews, host, "w"), watchReview(reviews, host, "w")];
 
   await change(reviews, host, { writer: "a", write: 1, changes: [added] });
   await change(reviews, host, { writer: "a", write: 2, changes: [typed("Fix.")] });
 
   expect(host.reads()).toBe(1);
-  expect(views.map((view) => view.last()?.review)).toStrictEqual([
-    { comments: [comment], message: "Fix." },
-    { comments: [comment], message: "Fix." },
-  ]);
 
   host.fail(true);
   await expect(
@@ -166,11 +127,7 @@ test("the review is read from the workspace once, whatever views and changes nee
   await change(reviews, host, { writer: "a", write: 3, changes: [typed("")] });
 
   expect(host.reads()).toBe(2);
-  await Promise.all(
-    views.map(async (view) => {
-      await view.leave();
-    }),
-  );
+  expect(keptReview(host)).toStrictEqual({ comments: [comment], message: "" });
 });
 
 test("each workspace's review is its own", async () => {
@@ -179,11 +136,7 @@ test("each workspace's review is its own", async () => {
 
   host.add("other");
 
-  const view = watchReview(reviews, host, "other");
-
   await change(reviews, host, { writer: "a", write: 1, changes: [added] });
 
-  expect(view.told).toStrictEqual([{ taken: 0, review: noReview }]);
   expect(host.metadata("other")).toStrictEqual({});
-  await view.leave();
 });

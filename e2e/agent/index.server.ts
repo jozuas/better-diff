@@ -1,4 +1,4 @@
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import type { PluginCleanup } from "@getpaseo/plugin";
@@ -17,24 +17,41 @@ export const promptsVariable = "BETTER_DIFF_PROMPTS";
 export const startedPrompts = "better-diff-test-agent.jsonl";
 
 // What an agent's asked to take a turn that doesn't end, as an agent at work is taking, rather than
-// one that ends at once.
+// one that ends at once, until the file finishFile names is there.
 export const workPrompt = "Work";
 
-// What an agent's asked to take a turn that doesn't end, waiting for permission to run a command.
+// The file beside the one an agent notes what it's sent in that ends the turn it's at work on once
+// it's there, as the turn would end of itself, with nothing sent to the agent.
+export function finishFile(notes: string): string {
+  return `${notes}.finish`;
+}
+
+// How many milliseconds apart an agent at work looks for the file that ends its turn.
+const finishLooks = 50;
+
+// What an agent's asked to take a turn that waits for permission to run a command, and ends once
+// the permission's answered.
 export const askPrompt = "Ask";
 
 // What an agent's asked to take a turn that fails at once.
 export const failPrompt = "Fail";
 
+// What an agent's asked to take a turn that ends at once, after which it refuses every prompt it's
+// sent, as an agent that can't be sent anything does.
+export const refusePrompt = "Refuse";
+
 type Emit = (event: ProviderEvent) => void;
 
 type Input<Type extends ProviderInput["type"]> = Extract<ProviderInput, { type: Type }>;
 
-// What's known of each open session, by its ID: where it notes what it's sent, and the turn it's
-// taking while it's at work.
+// What's known of each open session, by its ID: where it notes what it's sent, the turn it's taking
+// while it's at work, what looks for the file that ends a turn it's at work on, and whether it
+// refuses what it's sent.
 interface Sessions {
   notes: Map<string, string>;
   working: Map<string, string>;
+  looking: Map<string, NodeJS.Timeout>;
+  refusing: Set<string>;
 }
 
 const capabilities = ["prompt.message", "prompt.steer", "permission"];
@@ -83,9 +100,10 @@ function steeredInto(
 }
 
 // How a turn goes on once it's started, by what its prompt asked for: it fails at once, waits for
-// permission to run a command, works without end, or else ends at once. Gives whether the session's
-// then at work on the turn.
-type Turn = (sessionId: string, turnId: string, emit: Emit) => boolean;
+// permission to run a command, works until it's finished, ends at once and has the session refuse
+// what it's sent from then on, or else ends at once. Gives whether the session's then at work on the
+// turn.
+type Turn = (sessionId: string, turnId: string, emit: Emit, sessions: Sessions) => boolean;
 
 function fail(sessionId: string, turnId: string, emit: Emit): boolean {
   emit({ type: "session.turn", sessionId, turnId, state: "failed", error: { message: "Failed." } });
@@ -103,10 +121,6 @@ function ask(sessionId: string, turnId: string, emit: Emit): boolean {
   return true;
 }
 
-function work(): boolean {
-  return true;
-}
-
 function end(sessionId: string, turnId: string, emit: Emit): boolean {
   emit({
     type: "timeline.item",
@@ -118,10 +132,50 @@ function end(sessionId: string, turnId: string, emit: Emit): boolean {
   return false;
 }
 
+// Stops looking for the file that ends a turn the session's at work on, if it's looking.
+function stopLooking(sessionId: string, { looking }: Sessions): void {
+  clearInterval(looking.get(sessionId));
+  looking.delete(sessionId);
+}
+
+// Ends the turn the session's at work on once the file that finishes it is there, if the session
+// notes what it's sent, and deletes the file, so that the next turn it works on doesn't end at once.
+// Deletes one there already, left from a turn finished after it ended, so that this one doesn't.
+function work(sessionId: string, turnId: string, emit: Emit, sessions: Sessions): boolean {
+  const notes = sessions.notes.get(sessionId);
+
+  if (notes !== undefined) {
+    const finish = finishFile(notes);
+
+    rmSync(finish, { force: true });
+    stopLooking(sessionId, sessions);
+    sessions.looking.set(
+      sessionId,
+      setInterval(() => {
+        if (existsSync(finish)) {
+          rmSync(finish, { force: true });
+          stopLooking(sessionId, sessions);
+          sessions.working.delete(sessionId);
+          end(sessionId, turnId, emit);
+        }
+      }, finishLooks),
+    );
+  }
+
+  return true;
+}
+
+function refuse(sessionId: string, turnId: string, emit: Emit, sessions: Sessions): boolean {
+  sessions.refusing.add(sessionId);
+
+  return end(sessionId, turnId, emit);
+}
+
 const turnsAsked: readonly (readonly [string, Turn])[] = [
   [failPrompt, fail],
   [askPrompt, ask],
   [workPrompt, work],
+  [refusePrompt, refuse],
 ];
 
 function turnOf(sent: Input<"session.prompt">["prompt"]): Turn {
@@ -130,7 +184,7 @@ function turnOf(sent: Input<"session.prompt">["prompt"]): Turn {
 
 // Notes what the prompt says. Takes it into the turn the session's at work on, if it's steered
 // there, and else starts a turn, which goes on as the prompt asks.
-function prompt(input: Input<"session.prompt">, emit: Emit, sessions: Sessions) {
+function take(input: Input<"session.prompt">, emit: Emit, sessions: Sessions) {
   const { sessionId, prompt: sent } = input;
   const steered = steeredInto(input, sessions);
 
@@ -157,7 +211,7 @@ function prompt(input: Input<"session.prompt">, emit: Emit, sessions: Sessions) 
   });
   emit({ type: "session.turn", sessionId, turnId, state: "started" });
 
-  if (turnOf(sent)(sessionId, turnId, emit)) {
+  if (turnOf(sent)(sessionId, turnId, emit, sessions)) {
     sessions.working.set(sessionId, turnId);
   }
 }
@@ -183,19 +237,105 @@ function reply(input: ProviderInput, emit: Emit): void {
   }
 }
 
-function answer(input: ProviderInput, emit: Emit, sessions: Sessions): void {
-  if (input.type === "session.open") {
-    open(input, emit, sessions);
-  } else if (input.type === "session.prompt") {
-    prompt(input, emit, sessions);
+// Refuses the prompt, if the session refuses what it's sent, and else takes it.
+function prompt(input: Input<"session.prompt">, emit: Emit, sessions: Sessions) {
+  if (sessions.refusing.has(input.sessionId)) {
+    emit({
+      type: "session.prompt_result",
+      sessionId: input.sessionId,
+      clientMessageId: input.prompt.clientMessageId,
+      result: { type: "failed", error: { message: "Refused." } },
+    });
   } else {
+    take(input, emit, sessions);
+  }
+}
+
+// Cancels the turn the session's taking, if it's taking one, as Stop has it.
+function interrupt(
+  { sessionId }: Input<"session.interrupt">,
+  emit: Emit,
+  sessions: Sessions,
+): void {
+  const turnId = sessions.working.get(sessionId);
+
+  if (turnId !== undefined) {
+    stopLooking(sessionId, sessions);
+    sessions.working.delete(sessionId);
+    emit({ type: "session.turn", sessionId, turnId, state: "canceled" });
+  }
+}
+
+// Ends the turn waiting for the permission, whatever the answer, as the command it asked to run has
+// then run, or been refused, and stops looking for the file that ends it.
+function permit(
+  { sessionId, permissionId }: Input<"session.permission">,
+  emit: Emit,
+  sessions: Sessions,
+): void {
+  const turnId = sessions.working.get(sessionId);
+
+  emit({ type: "session.permission_resolved", sessionId, permissionId });
+
+  if (turnId !== undefined) {
+    stopLooking(sessionId, sessions);
+    sessions.working.delete(sessionId);
+    end(sessionId, turnId, emit);
+  }
+}
+
+// Forgets the turn the closed session was taking, and stops looking for the file that ends it.
+function close({ sessionId }: Input<"session.close">, sessions: Sessions): void {
+  stopLooking(sessionId, sessions);
+  sessions.working.delete(sessionId);
+}
+
+// What a session does with a request, by its type: opens, takes or refuses a prompt, answers a
+// permission, or leaves the turn it's taking, interrupted or closed, and says it's done.
+type Handlers = {
+  [Type in ProviderInput["type"]]?: (input: Input<Type>, emit: Emit, sessions: Sessions) => void;
+};
+
+const handlers: Handlers = {
+  "session.open": open,
+  "session.prompt": prompt,
+  "session.permission": permit,
+  "session.interrupt": (input, emit, sessions) => {
+    interrupt(input, emit, sessions);
     reply(input, emit);
+  },
+  "session.close": (input, emit, sessions) => {
+    close(input, sessions);
+    reply(input, emit);
+  },
+};
+
+// Has the session do what the request of the type asks, as handlers says, or else answers it as
+// replies says.
+function answer<Type extends ProviderInput["type"]>(
+  type: Type,
+  input: Input<Type>,
+  emit: Emit,
+  sessions: Sessions,
+): void {
+  const handler = handlers[type];
+
+  if (handler === undefined) {
+    reply(input, emit);
+  } else {
+    handler(input, emit, sessions);
   }
 }
 
 function connect(): ProviderConnection {
   const listeners = new Set<Emit>();
-  const sessions: Sessions = { notes: new Map(), working: new Map() };
+
+  const sessions: Sessions = {
+    notes: new Map(),
+    working: new Map(),
+    looking: new Map(),
+    refusing: new Set(),
+  };
 
   function emit(event: ProviderEvent): void {
     for (const listener of listeners) {
@@ -208,7 +348,7 @@ function connect(): ProviderConnection {
     capabilities,
     send: async (input) => {
       await Promise.resolve();
-      answer(input, emit, sessions);
+      answer(input.type, input, emit, sessions);
     },
     onEvent: (listener) => {
       listeners.add(listener);
@@ -219,6 +359,12 @@ function connect(): ProviderConnection {
     },
     close: async () => {
       listeners.clear();
+
+      for (const looking of sessions.looking.values()) {
+        clearInterval(looking);
+      }
+
+      sessions.looking.clear();
       await Promise.resolve();
     },
   };

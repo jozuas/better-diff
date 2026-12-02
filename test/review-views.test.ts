@@ -1,23 +1,17 @@
-import type { SubscriptionEvent } from "@getpaseo/plugin";
 import * as fc from "fast-check";
-import { expect, test, vi } from "vitest";
-import { z } from "zod";
+import { expect, test } from "vitest";
 
 import { reviewingThrough } from "../client/workspace-review";
 import type { Reviewing } from "../client/workspace-review";
 import { reviewsKept } from "../server/reviews";
-import {
-  noReview,
-  reviewChangeRpc,
-  review as reviewSchema,
-  reviewWatchRpc,
-} from "../shared/review";
+import { pendingIn, toldIn } from "../shared/kept-review";
+import type { Metadata } from "../shared/kept-review";
+import { reviewChangeRpc } from "../shared/review";
 import type { Review, ReviewChange } from "../shared/review";
 import { action, adding, changesOf } from "./review-actions";
 import type { Action } from "./review-actions";
-import { reviewHost, watchReview } from "./review-host";
-
-type Told = SubscriptionEvent<typeof reviewWatchRpc>;
+import { reviewHost } from "./review-host";
+import { keptReview } from "./review-writes";
 
 // The ids of the comments the changes make.
 function madeBy(changes: readonly ReviewChange[]): number[] {
@@ -50,27 +44,18 @@ interface View {
 
 // Views of a workspace's review, each on a client of the host, doing what each is given to, with
 // the plugin's server, where the scheduler has each write reach the server, its answer reach the
-// view, and what the server tells a view reach it, in the order it was told, in whatever order it
+// view, and what Paseo tells the view's client of the workspace's metadata, as the view opens and
+// each time the host keeps it, reach the view, in the order it was told, in whatever order it
 // picks. Each reads what crosses to the other as Paseo does, by the contracts.
 function clients(scheduler: fc.Scheduler, acts: readonly Action[][]) {
   const host = reviewHost();
   const reviews = reviewsKept();
-  const leaving = new AbortController();
   const failures: string[] = [];
-  const watching: Promise<void>[] = [];
-  const firsts: Promise<void>[] = [];
 
   host.add("w");
 
   const views = acts.map((actions): View => {
-    const queue: Told[] = [];
-    const heard: (() => void)[] = [];
-
-    firsts.push(
-      new Promise<void>((resolve) => {
-        heard.push(resolve);
-      }),
-    );
+    const queue: Metadata[] = [];
 
     const review = reviewingThrough("w", {
       current: {
@@ -97,26 +82,17 @@ function clients(scheduler: fc.Scheduler, acts: readonly Action[][]) {
       const next = queue.shift();
 
       if (next !== undefined) {
-        review.told(next);
+        review.told(toldIn(next, review.writer));
       }
     }
 
-    watching.push(
-      reviews.watch(reviewWatchRpc.input.parse({ workspace: "w", writer: review.writer }), {
-        paseo: host.paseo,
-        push: async (event) => {
-          queue.push(reviewWatchRpc.event.parse(event));
+    function tell(metadata: Metadata): void {
+      queue.push(metadata);
+      void deliver();
+    }
 
-          for (const resolve of heard.splice(0)) {
-            resolve();
-          }
-
-          void deliver();
-          await Promise.resolve();
-        },
-        signal: leaving.signal,
-      }),
-    );
+    tell(host.metadata("w") ?? {});
+    host.watch("w", tell);
 
     return { review, actions };
   });
@@ -124,25 +100,14 @@ function clients(scheduler: fc.Scheduler, acts: readonly Action[][]) {
   return {
     views,
     failures,
-    // Once the server has first told each view of the review.
-    told: async () => {
-      await Promise.all(firsts);
-    },
-    kept: (): Review =>
-      z
-        .object({ review: reviewSchema })
-        .default({ review: noReview })
-        .parse(host.metadata("w")?.["better-diff.review"]).review,
-    leave: async () => {
-      leaving.abort();
-      await Promise.all(watching);
-    },
+    kept: (): Review => keptReview(host),
+    metadata: () => host.metadata("w") ?? {},
   };
 }
 
 // Has each view do what it's given to, each when the scheduler picks, and make the changes that
 // makes, with what hears each view's changes, and resolves once every view's changes are kept and
-// the server has told every view of them.
+// every view's been told of them.
 async function act(
   scheduler: fc.Scheduler,
   views: readonly View[],
@@ -163,34 +128,32 @@ async function act(
   await scheduler.waitIdle();
 }
 
-test("each view's changes are kept, and once the server has told every view of them, every view shows the review the workspace keeps, whatever order the writes, answers and what the server tells reach them in", async () => {
+test("each view's changes are kept, and once every view's been told of them, every view shows the review the workspace keeps, whatever order the writes, answers and what Paseo tells of the workspace reach them in", async () => {
   await fc.assert(
     fc.asyncProperty(
       fc.scheduler(),
       fc.array(fc.array(action, { maxLength: 4 }), { minLength: 1, maxLength: 3 }),
       async (scheduler, acts) => {
-        const { views, failures, told, kept, leave } = clients(scheduler, acts);
+        const { views, failures, kept } = clients(scheduler, acts);
 
-        await told();
         await act(scheduler, views);
 
         const expected = kept();
 
         expect(views.map(({ review }) => review.value())).toStrictEqual(views.map(() => expected));
         expect(failures).toStrictEqual([]);
-        await leave();
       },
     ),
   );
 });
 
-test("a comment a view made shows there from then on, whatever order the writes, answers and what the server tells reach the views in, while no view deletes it", async () => {
+test("a comment a view made shows there from then on, whatever order the writes, answers and what Paseo tells of the workspace reach the views in, while no view deletes it", async () => {
   await fc.assert(
     fc.asyncProperty(
       fc.scheduler(),
       fc.array(fc.array(adding, { maxLength: 3 }), { minLength: 1, maxLength: 3 }),
       async (scheduler, acts) => {
-        const { views, told, leave } = clients(scheduler, acts);
+        const { views } = clients(scheduler, acts);
         const made = madeComments();
 
         for (const view of views) {
@@ -199,17 +162,33 @@ test("a comment a view made shows there from then on, whatever order the writes,
           });
         }
 
-        await told();
         await act(scheduler, views, made.made);
 
         expect(made.missing).toStrictEqual([]);
-        await leave();
       },
     ),
   );
 });
 
-test("once the plugin's server starts again, a view shows what it tells of then, rather than its own changes the workspace kept before, as one another view deleted since", async () => {
+test("a workspace's row in Paseo's sidebar says as many comments are pending as every view shows, once every view's been told of the changes", async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.scheduler(),
+      fc.array(fc.array(action, { maxLength: 4 }), { minLength: 1, maxLength: 3 }),
+      async (scheduler, acts) => {
+        const { views, metadata } = clients(scheduler, acts);
+
+        await act(scheduler, views);
+
+        expect(views.map(() => pendingIn(metadata()))).toStrictEqual(
+          views.map(({ review }) => review.value().comments.length),
+        );
+      },
+    ),
+  );
+});
+
+test("a view shows the review the workspace keeps, rather than its own changes the workspace kept before, as one another view deleted since, though the plugin's server started again meanwhile", async () => {
   const host = reviewHost();
   const first = reviewsKept();
   const comment = { path: "a.txt", side: "new", line: 3, id: 2, body: "Why?" } as const;
@@ -230,21 +209,11 @@ test("once the plugin's server starts again, a view shows what it tells of then,
   });
 
   await review.change({ kind: "add", comment });
-
-  const next = reviewsKept();
-
-  await next.change(
+  await reviewsKept().change(
     { workspace: "w", writer: "other", write: 1, changes: [{ kind: "delete", id: 2 }] },
     { paseo: host.paseo },
   );
-
-  const view = watchReview(next, host, "w", review.writer);
-
-  await vi.waitFor(() => {
-    expect(view.told).toHaveLength(1);
-  });
-  review.told(reviewWatchRpc.event.parse(view.told[0]));
+  review.told(toldIn(host.metadata("w"), review.writer));
 
   expect(review.value().comments).toStrictEqual([]);
-  await view.leave();
 });

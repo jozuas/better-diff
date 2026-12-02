@@ -6,9 +6,10 @@ import { bodyOf } from "../shared/review";
 import type { ReviewChange } from "../shared/review";
 import { reviewOf, reviewedDiffs } from "./attachment";
 import type { ReviewAttachment, Reviewed, Unsent } from "./attachment";
-import { recipientsOf, reviewPrompt, templateOf } from "./comments";
+import { recipientsOf, reviewPrompt, stateOf, templateOf } from "./comments";
 import type {
   AgentState,
+  Doing,
   ListedAgent,
   NewAgent,
   Recipient,
@@ -47,13 +48,27 @@ async function listedAll<Entry>(
     : entries;
 }
 
-// What sending feedback reaches the daemon with: a page of the host's agents, a file's diff, an
-// agent the review is sent to, which interrupts nothing it's doing, and a new agent in the workspace
-// started as the template says, which is sent it first.
+type Paseo = PluginCommandCapabilities["paseo"];
+
+type SendOptions = NonNullable<Parameters<ReturnType<Paseo["agents"]["ref"]>["send"]>[1]>;
+
+// When an agent that may be taking a turn is sent a review: once the turn ends, or else in it.
+type Delivery = Extract<NonNullable<SendOptions["activeTurnBehavior"]>, "queue" | "steer">;
+
+// What sending feedback reaches the daemon with: a page of the host's agents, what an agent's doing
+// now, unless the host no longer has it, a file's diff, an agent the review is sent to when the
+// delivery says, which interrupts nothing it's doing, and a new agent in the workspace started as
+// the template says, which is sent it first.
 export interface FeedbackServer {
   listAgents: (cursor: string | undefined) => Promise<Page<ListedAgent>>;
+  readAgent: (agent: string) => Promise<Doing | null>;
   readDiff: (file: CommentedFile) => Promise<Diff>;
-  send: (agent: string, prompt: string, attachment: ReviewAttachment) => Promise<void>;
+  send: (
+    agent: string,
+    prompt: string,
+    attachment: ReviewAttachment,
+    delivery: Delivery,
+  ) => Promise<void>;
   start: (template: NewAgent, prompt: string, attachment: ReviewAttachment) => Promise<void>;
 }
 
@@ -85,8 +100,6 @@ export function newAgentLabel({ provider, model }: NewAgent): string {
   return `${provider}/${model}`;
 }
 
-type Paseo = PluginCommandCapabilities["paseo"];
-
 // What a new agent in a workspace is started as.
 type AgentConfig = Parameters<
   ReturnType<Paseo["workspaces"]["ref"]>["agents"]["create"]
@@ -108,13 +121,24 @@ export function configOf(template: NewAgent): AgentConfig {
   return config;
 }
 
-// Whether the agent's taking a turn, which feedback would go to the middle of.
-function atWork({ state }: Recipient): boolean {
+// Whether an agent doing that is taking a turn, which feedback would wait for the end of.
+function atWork(state: AgentState): boolean {
   return state === "working" || state === "permission";
 }
 
+// When the agent's sent feedback, by what it's doing as it's sent, rather than as the menu listed
+// it: once the turn it's taking ends, where it's at work, and else at once, so that a send that fails
+// says so, as one waiting for a turn to end can't: Paseo answers once it has the message waiting,
+// rather than once the agent's sent it. One the host no longer has takes no turn. The agent's read
+// just before it's sent: one that starts a turn in between is sent it in the turn, and one that ends
+// its turn in between is sent it at once, as Paseo sends an agent taking no turn what it's asked to
+// queue for it.
+function deliveryTo(doing: Doing | null): Delivery {
+  return doing !== null && atWork(stateOf(doing)) ? "queue" : "steer";
+}
+
 // The menu of the agents feedback can be sent to, in sections: those not at work first, then those
-// taking a turn, which it would go to the middle of, and last those it can't be sent to, as their
+// taking a turn, which it would wait for the end of, and last those it can't be sent to, as their
 // providers are unavailable, each in the order listed.
 export function agentSections(
   recipients: readonly Recipient[],
@@ -122,8 +146,8 @@ export function agentSections(
   const available = recipients.filter(({ state }) => state !== "unavailable");
 
   return [
-    available.filter((recipient) => !atWork(recipient)),
-    available.filter(atWork),
+    available.filter(({ state }) => !atWork(state)),
+    available.filter(({ state }) => atWork(state)),
     recipients.filter(({ state }) => state === "unavailable"),
   ];
 }
@@ -164,15 +188,13 @@ export function agentState({ state, active }: Recipient, now: number): string {
   return state === "idle" ? agoLabel(now - active) : stateLabels[state];
 }
 
-// Sends an agent the comments the review sends, by the diffs of their files as read now, with the
-// lines around them, and asks it what the prompt does, unless there are none to send. Each comment's
-// lines are placed on those their lines are in its file's versions as those diffs have them. A diff
-// that can't be read has none of them. Gives the comments sent, and why each of the others wasn't.
-async function sendReview(
+// The review of the comments, by the diffs of their files as read now, with the lines around them,
+// each comment's lines placed on those their lines are in its file's versions as those diffs have
+// them. A diff that can't be read has none of them.
+async function reviewNow(
   directory: string,
   comments: readonly ReviewComment[],
   readDiff: (file: CommentedFile) => Promise<Diff>,
-  send: (attachment: ReviewAttachment) => Promise<void>,
 ): Promise<Reviewed> {
   const read = await Promise.allSettled(
     reviewedDiffs(comments).map(async (file) => {
@@ -183,13 +205,45 @@ async function sendReview(
   );
 
   const diffs = new Map(read.flatMap((each) => (each.status === "fulfilled" ? [each.value] : [])));
-  const review = reviewOf(directory, comments, (file) => diffs.get(fileKey(file)));
 
-  if (review.attachment !== undefined) {
-    await send(review.attachment);
+  return reviewOf(directory, comments, (file) => diffs.get(fileKey(file)));
+}
+
+// How a review went to an agent: sent, or queued until the turn it's taking ends.
+type Went = "sent" | "queued";
+
+// Sends the review to the agent, or starts a new one with it, and gives how it went.
+async function sentTo(
+  server: FeedbackServer,
+  to: Destination,
+  prompt: string,
+  review: ReviewAttachment,
+): Promise<Went> {
+  if ("template" in to) {
+    await server.start(to.template, prompt, review);
+
+    return "sent";
   }
 
-  return review;
+  const delivery = deliveryTo(await server.readAgent(to.agent.id));
+
+  await server.send(to.agent.id, prompt, review, delivery);
+
+  return delivery === "queue" ? "queued" : "sent";
+}
+
+// What the panel says of who a review went to, by how it went: one queued is said to be until the
+// agent's turn ends, as Paseo doesn't say when it's sent then.
+const wentSaid: Record<Went, (label: string) => string> = {
+  sent: (label) => `Feedback sent to ${label}.`,
+  queued: (label) => `Feedback queued for ${label} until its turn ends.`,
+};
+
+// What the panel says of who a review went to, and how, or that nothing was sent, where nothing went.
+function saidOf(to: Destination, went: Went | undefined): string {
+  return went === undefined
+    ? "Nothing was sent."
+    : wentSaid[went]("agent" in to ? to.agent.label : "a new agent");
 }
 
 // Why comments weren't sent, as said of one and of several.
@@ -224,8 +278,8 @@ export interface Told {
 }
 
 // Sends the comments to the agent, or a new one, asking it what the message says, or what Paseo's own
-// diff asks where it says nothing, and says what came of it: who they were sent to, or that nothing
-// was, and how many weren't, and why.
+// diff asks where it says nothing, and says what came of it: who they were sent or queued for, or
+// that nothing was, and how many weren't, and why.
 export async function feedbackTo(
   server: FeedbackServer,
   directory: string,
@@ -236,23 +290,14 @@ export async function feedbackTo(
   const prompt = bodyOf(message) ?? reviewPrompt;
 
   try {
-    const { sent, unsent } = await sendReview(
-      directory,
-      comments,
-      server.readDiff,
-      async (review) => {
-        await ("agent" in to
-          ? server.send(to.agent.id, prompt, review)
-          : server.start(to.template, prompt, review));
-      },
-    );
+    const { attachment, sent, unsent } = await reviewNow(directory, comments, server.readDiff);
 
-    const label = "agent" in to ? to.agent.label : "a new agent";
-    const said = sent.length === 0 ? "Nothing was sent." : `Feedback sent to ${label}.`;
+    const went =
+      attachment === undefined ? undefined : await sentTo(server, to, prompt, attachment);
 
     return {
-      message: [said, ...unsentSaid(unsent)].join(" "),
-      variant: sent.length === 0 ? "warning" : "success",
+      message: [saidOf(to, went), ...unsentSaid(unsent)].join(" "),
+      variant: went === undefined ? "warning" : "success",
       sent,
     };
   } catch (error) {

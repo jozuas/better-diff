@@ -1,15 +1,29 @@
 #!/usr/bin/env bash
 # A Paseo daemon of this checkout's own, serving Paseo's web UI with this checkout's plugin
 # installed. Its home is in the checkout's git directory, so each worktree gets its own and
-# the user's Paseo is never touched. PASEO_UI_HOME picks another home, as the end-to-end tests do,
-# and PASEO_UI_PASEO another paseo than the one on PATH, as devenv does.
+# the user's Paseo is never touched. PASEO_UI_HOME picks another home, as the end-to-end tests do.
+# The daemon runs the Paseo this repository pins, which devenv builds the first time, or the one on
+# PATH outside devenv, or PASEO_UI_PASEO, as the end-to-end tests set once they've found it.
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
 home=${PASEO_UI_HOME:-"$(git rev-parse --absolute-git-dir)/paseo-ui"}
 plugin=$(jq -r .id "$root/paseo-plugin.json")
 
-on_home() { "${PASEO_UI_PASEO:-paseo}" "$@" --home "$home"; }
+if [[ -n ${PASEO_UI_PASEO:-} ]]; then
+  paseo=$PASEO_UI_PASEO
+elif command -v devenv >/dev/null; then
+  paseo="$(cd "$root" && devenv build outputs.paseo | jq -r '."outputs.paseo"')/bin/paseo"
+else
+  paseo=paseo
+fi
+
+# Without what Paseo tells its agents' commands of the agent and workspace they're in, which this
+# daemon hasn't: run by another Paseo's agent, paseo would act for it here, sending a message as an
+# agent's rather than a person's.
+on_home() {
+  env -u PASEO_AGENT_ID -u PASEO_WORKSPACE_ID "$paseo" "$@" --home "$home"
+}
 
 case "${1:-}" in
   start)
@@ -40,8 +54,11 @@ case "${1:-}" in
     shift
     on_home "$@"
     ;;
+  which)
+    echo "$paseo"
+    ;;
   *)
-    echo "usage: $0 start | stop | paseo <paseo command>" >&2
+    echo "usage: $0 start | stop | paseo <paseo command> | which" >&2
     exit 2
     ;;
 esac

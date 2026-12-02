@@ -1,10 +1,6 @@
-import type { SubscriptionEvent } from "@getpaseo/plugin";
 import type { z } from "zod";
 
 import type { reviewsKept } from "../server/reviews";
-import type { reviewWatchRpc } from "../shared/review";
-
-type Told = SubscriptionEvent<typeof reviewWatchRpc>;
 
 type Reviews = ReturnType<typeof reviewsKept>;
 
@@ -16,11 +12,14 @@ type Json = z.core.util.JSONType;
 type Metadata = Record<string, Json>;
 
 // A host's workspaces, as Paseo's API reads and sets their metadata for the plugin's server, and
-// what the server asked of it.
+// tells its clients of it, and what the server asked of it.
 export interface ReviewHost {
   paseo: Host;
   // The workspace's metadata now, or undefined for a workspace the host hasn't.
   metadata: (workspace: string) => Metadata | undefined;
+  // Tells the listener of the workspace's metadata each time the host keeps it, as Paseo tells
+  // each of the host's clients.
+  watch: (workspace: string, listener: (metadata: Metadata) => void) => void;
   // Has the host have the workspace, with the metadata.
   add: (workspace: string, metadata?: Metadata) => void;
   // How many times the server read a workspace, and set its metadata.
@@ -43,6 +42,7 @@ function across<Value>(value: Value): Value {
 
 export function reviewHost(): ReviewHost {
   const workspaces = new Map<string, Metadata>();
+  const listeners: { workspace: string; listener: (metadata: Metadata) => void }[] = [];
   let reads = 0;
   let writes = 0;
   let fails = false;
@@ -80,10 +80,15 @@ export function reviewHost(): ReviewHost {
 
           const patched = { ...workspaces.get(workspace), ...across(patch) };
 
-          workspaces.set(
-            workspace,
-            Object.fromEntries(Object.entries(patched).filter(([, value]) => value !== null)),
+          const now = Object.fromEntries(
+            Object.entries(patched).filter(([, value]) => value !== null),
           );
+
+          workspaces.set(workspace, now);
+
+          for (const each of listeners.filter((listening) => listening.workspace === workspace)) {
+            each.listener(across(now));
+          }
 
           if (losing) {
             throw new Error("The host's answer is lost.");
@@ -96,6 +101,9 @@ export function reviewHost(): ReviewHost {
   return {
     paseo,
     metadata: (workspace) => workspaces.get(workspace),
+    watch: (workspace, listener) => {
+      listeners.push({ workspace, listener });
+    },
     add: (workspace, metadata = {}) => {
       workspaces.set(workspace, metadata);
     },
@@ -114,45 +122,6 @@ export function reviewHost(): ReviewHost {
       for (const resolve of held.splice(0)) {
         resolve();
       }
-    },
-  };
-}
-
-// A view of the workspace's review: what the server told it, in turn, the last of that, and what
-// has it leave, once the server lets it.
-export interface Watching {
-  told: Told[];
-  watched: Promise<void>;
-  last: () => Told | undefined;
-  leave: () => Promise<void>;
-}
-
-// A view of the workspace's review, which the server tells of it, until it leaves.
-export function watchReview(
-  reviews: Reviews,
-  host: ReviewHost,
-  workspace: string,
-  writer?: string,
-): Watching {
-  const told: Told[] = [];
-  const leaving = new AbortController();
-
-  const watched = reviews.watch(writer === undefined ? { workspace } : { workspace, writer }, {
-    paseo: host.paseo,
-    push: async (event) => {
-      told.push(structuredClone(event));
-      await Promise.resolve();
-    },
-    signal: leaving.signal,
-  });
-
-  return {
-    told,
-    watched,
-    last: () => told.at(-1),
-    leave: async () => {
-      leaving.abort();
-      await watched;
     },
   };
 }
