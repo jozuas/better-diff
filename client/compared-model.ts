@@ -2,8 +2,8 @@ import type { CommittedFile } from "../shared/comparison";
 import { headingSelected } from "./commit-keys";
 import { commitSections } from "./commit-lists";
 import type { CommitSection } from "./commit-lists";
-import { committedOf } from "./committed-files";
-import type { Committed, Narrowing } from "./committed-files";
+import { betweenRead, committedOf } from "./committed-files";
+import type { Between, Committed, Narrowing } from "./committed-files";
 import type { Comparison } from "./comparison";
 import { listedGroups, placeholder, sidebarGroups, worktreeGroups } from "./groups";
 import type { Changes, GroupName, Open, SidebarGroup, WorktreeGroup } from "./groups";
@@ -183,13 +183,46 @@ export function placeholderOf(compared?: Compared): string {
   return compared === undefined ? "" : placeholder(listable(compared), !otherHead(compared));
 }
 
-// The uncommitted changes, of those listed, as a comment pressed in the review opens a file of
-// theirs: while Files can list them, none while the head is another than the worktree.
-export function commentable<Listed>(
-  listed: Listed | undefined,
+// Whether what the tab compares takes comments: unless its head is another than the worktree, which
+// no agent in the workspace is at work on.
+function takesComments(compared: Compared | undefined): boolean {
+  return compared === undefined || !otherHead(compared);
+}
+
+// The files a comment pressed in the review opens one of, of what the tab compares, once the
+// uncommitted changes are listed: those the worktree's groups list, and as COMMITTED FILES, the
+// branch's, given. None while the head is another than the worktree.
+export function reviewOpens(
   compared: Compared | undefined,
-): Listed | undefined {
-  return compared !== undefined && otherHead(compared) ? undefined : listed;
+  changes: Pick<Changes, WorktreeGroup> | undefined,
+  branch: readonly string[],
+): Readonly<Record<GroupName, readonly string[]>> | undefined {
+  return takesComments(compared) && changes !== undefined
+    ? {
+        modified: changes.modified,
+        untracked: changes.untracked,
+        staged: changes.staged,
+        committed: branch,
+      }
+    : undefined;
+}
+
+const noPending: ReadonlyMap<string, number> = new Map();
+
+// The comments pending on each of the files the sidebar lists, of those counted, by path, of what
+// the tab compares: none while the head is another than the worktree.
+export function pendingShown(
+  compared: Compared | undefined,
+  pending: ReadonlyMap<string, number>,
+): ReadonlyMap<string, number> {
+  return takesComments(compared) ? pending : noPending;
+}
+
+// What the diffs of the branch's committed files go between, of what the tab compares, as a comment
+// pressed in the review opens one of them where the uncommitted changes haven't its file: from where
+// the comparison starts to HEAD, while it takes comments. None where the comparison starts nowhere.
+export function branchBetween(compared: Compared | undefined): Between | undefined {
+  return takesComments(compared) ? betweenRead(compared?.comparison, { kind: "all" }) : undefined;
 }
 
 // What keys show the sidebar's tabs with, of what the tab compares: either tab, while the sidebar

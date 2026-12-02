@@ -2,7 +2,8 @@ import { anchored } from "./anchors";
 import { rangeOf, shownOn, targetOf, threadAt } from "./comments";
 import type { CommentTarget, NumberedFile, Thread } from "./comments";
 import type { IndexedLine, NumberedLine } from "./lines";
-import type { CommentedFile } from "./numbering";
+import { versionOn } from "./numbering";
+import type { CommentableDiff, Version } from "./numbering";
 import type { FileComments } from "./placing";
 import type { LineAt, PointedLine, PointerHandlers } from "./pointed";
 import type { Review } from "./review-context";
@@ -69,7 +70,7 @@ export function commentsOn(
     return uncommented;
   }
 
-  const target = targetOf(commented.file, shown.line, side);
+  const target = targetOf(commented.file, shown.line, { column: side });
 
   if (target === undefined) {
     return uncommented;
@@ -89,15 +90,20 @@ export function commentsOn(
   };
 }
 
-// What a comment on the line shown among the lines of the file's diff is on, on the side, or inline,
-// as targetOf has it, with what tells it apart from the others of its version, if it can be on it.
+// What a comment on the line shown among the lines of the file's diff is on, in the column, or
+// inline, and in the review's version given alone, if one is, as targetOf has it, with what tells it
+// apart from the others of its version, if it can be on it.
 function anchoredOn(
   file: NumberedFile,
   lines: readonly NumberedLine[],
   shown: IndexedLine,
-  side: Side | undefined,
+  column: Side | undefined,
+  version?: Version,
 ): CommentTarget | undefined {
-  const target = targetOf(file, shown.line, side);
+  const target = targetOf(file, shown.line, {
+    column,
+    versions: version === undefined ? undefined : [version],
+  });
 
   return target === undefined ? undefined : anchored(target, shown, lines, file.numbering);
 }
@@ -131,7 +137,7 @@ export function startedOn(
 
     const [first = last] = shown.flatMap(
       (each) =>
-        anchoredOn(file, lines, each, last.side) ??
+        anchoredOn(file, lines, each, selected.side, versionOn(last.side)) ??
         anchoredOn(file, lines, each, selected.side) ??
         [],
     );
@@ -208,6 +214,9 @@ export function linesCommented(
 
 // Whether a comment of the view's review is on the file of the diff, or being written on it, while
 // its lines can be commented on.
-export function hasComments(review: Review | undefined, file: CommentedFile | undefined): boolean {
+export function hasComments(
+  review: Review | undefined,
+  file: CommentableDiff | undefined,
+): boolean {
   return review !== undefined && file !== undefined && review.commentedOn(file.path);
 }

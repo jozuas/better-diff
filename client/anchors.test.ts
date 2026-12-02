@@ -6,11 +6,10 @@ import type { diffRpc } from "../shared/diff";
 import { asNumbered, partlyStaged, squeezed } from "../test/comments";
 import { hunkLines } from "../test/hunk-lines";
 import { anchored, versionsOf } from "./anchors";
-import type { Versions } from "./anchors";
 import type { Anchor } from "./comments";
 import { numberLines } from "./lines";
 import type { IndexedLine, NumberedLine } from "./lines";
-import { numbered } from "./numbering";
+import { numbered, versionOn } from "./numbering";
 import type { Numbering } from "./numbering";
 import type { Side } from "./side-by-side";
 
@@ -18,13 +17,19 @@ type Diff = RpcOutput<typeof diffRpc>;
 
 const sides = fc.constantFrom<Side>("old", "new");
 
-// How the review numbers lines, but for those of the numbers on each side, which its version
-// hasn't, as a line only the index has.
+// How the review numbers lines, but for those of the numbers in each version, which it hasn't, as
+// a line only the index has.
 const leavingOut = fc
-  .record({ old: fc.uniqueArray(fc.nat(20)), new: fc.uniqueArray(fc.nat(20)) })
+  .record({ head: fc.uniqueArray(fc.nat(20)), worktree: fc.uniqueArray(fc.nat(20)) })
   .map((missing): Numbering => ({
-    old: (number) => (missing.old.includes(number) ? undefined : number),
-    new: (number) => (missing.new.includes(number) ? undefined : number),
+    head: {
+      column: "old",
+      number: (number) => (missing.head.includes(number) ? undefined : number),
+    },
+    worktree: {
+      column: "new",
+      number: (number) => (missing.worktree.includes(number) ? undefined : number),
+    },
   }));
 
 // What tells the line with the number on the side apart, as a simpler model has it: of every line
@@ -39,7 +44,7 @@ function anchorModel(
 ): Anchor {
   const texts = new Map(
     lines.flatMap((line): [number, string][] => {
-      const each = numbered(line, side, numbering);
+      const each = numbered(line, versionOn(side), numbering);
 
       return each === undefined ? [] : [[each, line.text]];
     }),
@@ -67,7 +72,7 @@ function startedAndModelled(
   picked: number,
 ): [unknown, unknown] {
   const on = lines.flatMap((line, index) => {
-    const number = numbered(line, side, numbering);
+    const number = numbered(line, versionOn(side), numbering);
 
     return number === undefined ? [] : [{ index, line, number }];
   });
@@ -125,10 +130,10 @@ function shownAt(lines: readonly NumberedLine[], index: number): IndexedLine {
 
 const mixed = linesOf(["context", "removed", "added", "context", "added", "context"]);
 
-// How the review numbers lines, but the new version's sixth, which it hasn't.
+// How the review numbers lines, but the worktree's sixth, which it hasn't.
 const leavingOutSix: Numbering = {
   ...asNumbered,
-  new: (number) => (number === 6 ? undefined : number),
+  worktree: { column: "new", number: (number) => (number === 6 ? undefined : number) },
 };
 
 test("what tells a line apart passes over lines of the other version among its own, and stops at a line its version hasn't", () => {
@@ -165,29 +170,26 @@ function contentsOf(lines: readonly string[]): Diff["contents"] {
   return lines.map((text) => ({ text, runs: [] }));
 }
 
-type PartlyStaged = typeof partlyStaged extends fc.Arbitrary<infer File> ? File : never;
-
-// The versions of the file, as its diffs read with every line have them: HEAD's lines and the
-// worktree's, without whitespace, or none known where it has none.
-function versionsExpected({ head, index, worktree }: PartlyStaged["versions"]): Versions {
-  return [head, index, worktree].every((lines) => lines.length === 0)
-    ? { old: undefined, new: undefined }
-    : { old: head.map(squeezed), new: worktree.map(squeezed) };
-}
-
-test("a file's versions are HEAD's lines and the worktree's, as its two diffs, read with every line, have them, without whitespace, unless neither diff has a line, as of a file without any", () => {
+test("a file's versions are HEAD's lines and the worktree's, as its two diffs, read with every line, have them, without whitespace", () => {
   fc.assert(
     fc.property(partlyStaged, ({ versions, diffs }) => {
       const unstaged = { ...diffs.unstaged, contents: contentsOf(versions.worktree) };
       const staged = { ...diffs.staged, contents: contentsOf(versions.index) };
 
-      expect(versionsOf(unstaged, staged)).toStrictEqual(versionsExpected(versions));
+      expect(versionsOf(unstaged, staged)).toStrictEqual({
+        head: versions.head.map(squeezed),
+        worktree: versions.worktree.map(squeezed),
+      });
     }),
   );
 });
 
+// How the review numbers lines where both the file's diffs number them, and change nothing of each
+// other's versions.
+const numbering = { path: "a.txt", staged: [], unstaged: [] };
+
 // A diff of a version with the lines, from an empty one.
-function adding(lines: readonly string[]): Pick<Diff, "hunks" | "contents"> {
+function adding(lines: readonly string[]): Read {
   return {
     hunks: [
       {
@@ -197,27 +199,62 @@ function adding(lines: readonly string[]): Pick<Diff, "hunks" | "contents"> {
       },
     ],
     contents: contentsOf(lines),
+    review: numbering,
   };
 }
 
-// A diff without lines, as of a file with no changes, or only renamed, or with its mode changed.
-const noLines = { hunks: [], contents: [] };
+type Read = Pick<Diff, "hunks" | "contents" | "review">;
 
-const unknown = { old: undefined, new: undefined };
+// A diff without changes of a version with the lines, read with every one of them.
+function unchanged(lines: readonly string[]): Read {
+  return { hunks: [], contents: contentsOf(lines), review: numbering };
+}
 
-test("where one of a file's diffs has no lines, the version it would have is the index, as the other diff has it", () => {
-  expect(versionsOf(adding(["a", "b c"]), noLines)).toStrictEqual({ old: [], new: ["a", "bc"] });
-  expect(versionsOf(noLines, adding(["a", "b c"]))).toStrictEqual({ old: [], new: ["a", "bc"] });
-  expect(versionsOf(noLines, noLines)).toStrictEqual(unknown);
-  expect(versionsOf({ hunks: [] }, noLines)).toStrictEqual(unknown);
+// The diff, read with how the review numbers lines, but where the diff on the side numbers none, as
+// where a version it goes between is a binary file.
+function without(diff: Read, side: "staged" | "unstaged"): Read {
+  const review =
+    side === "staged" ? { path: "a.txt", unstaged: [] } : { path: "a.txt", staged: [] };
+
+  return { ...diff, review };
+}
+
+test("a file's versions are HEAD's lines as its staged diff has them, and the worktree's as its unstaged one has them, though they change nothing", () => {
+  expect(versionsOf(adding(["a", "b c"]), unchanged([]))).toStrictEqual({
+    head: [],
+    worktree: ["a", "bc"],
+  });
+  expect(versionsOf(unchanged(["a", "b c"]), adding(["a", "b c"]))).toStrictEqual({
+    head: [],
+    worktree: ["a", "bc"],
+  });
+});
+
+test("a version of a file has none of its lines known where the diff that has them numbers none, as where it's a binary file", () => {
+  const staged = adding(["a"]);
+  const unstaged = unchanged(["a"]);
+
+  expect(versionsOf(without(unstaged, "unstaged"), staged)).toStrictEqual({
+    head: [],
+    worktree: undefined,
+  });
+  expect(versionsOf(unstaged, without(staged, "staged"))).toStrictEqual({
+    head: undefined,
+    worktree: ["a"],
+  });
 });
 
 // A diff not read yet.
-function notRead(): Pick<Diff, "hunks"> | undefined {
+function notRead(): Read | undefined {
   return undefined;
 }
 
-test("a file's versions aren't known until both its diffs are read", () => {
-  expect(versionsOf(notRead(), noLines)).toBeUndefined();
-  expect(versionsOf(noLines, notRead())).toBeUndefined();
+test("a file's versions aren't known until both its diffs are read with how the review numbers their lines", () => {
+  const read = unchanged([]);
+  const { review: _, ...withoutReview } = read;
+
+  expect(versionsOf(notRead(), read)).toBeUndefined();
+  expect(versionsOf(read, notRead())).toBeUndefined();
+  expect(versionsOf(withoutReview, read)).toBeUndefined();
+  expect(versionsOf(read, withoutReview)).toBeUndefined();
 });

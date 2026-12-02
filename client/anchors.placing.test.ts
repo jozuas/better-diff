@@ -25,11 +25,12 @@ function commentOn(lines: readonly string[], index: number, side: Side = "new"):
   return { path: "a.txt", side, line: index + 1, anchor: anchorIn(lines, index) };
 }
 
-// Versions of a file with the lines on the side, and none known on the other.
+// Versions of a file with the lines in the one a comment on the side is on a line of, the
+// worktree for the new side and HEAD for the old one, and none known of the other.
 function versionsWith(lines: readonly string[], side: Side = "new"): Versions {
   return side === "new"
-    ? { old: undefined, new: lines.map(squeezed) }
-    : { old: lines.map(squeezed), new: undefined };
+    ? { head: undefined, worktree: lines.map(squeezed) }
+    : { head: lines.map(squeezed), worktree: undefined };
 }
 
 // A version's lines, each with text no other has, one of them commented on, and the lines added
@@ -205,28 +206,30 @@ const onSeveral = {
 } as const;
 
 test("a comment on several lines is on the lines its first and last are", () => {
-  expect(placedIn(onSeveral, { old: ["z", ...lines], new: ["y", "y", ...lines] })).toStrictEqual({
+  expect(
+    placedIn(onSeveral, { head: ["z", ...lines], worktree: ["y", "y", ...lines] }),
+  ).toStrictEqual({
     ...onSeveral,
     line: 5,
     start: { ...onSeveral.start, line: 2 },
   });
-  expect(placedIn(onSeveral, { old: lines, new: lines })).toBe(onSeveral);
-  expect(placedIn(onSeveral, { old: ["z", ...lines], new: lines })).toStrictEqual({
+  expect(placedIn(onSeveral, { head: lines, worktree: lines })).toBe(onSeveral);
+  expect(placedIn(onSeveral, { head: ["z", ...lines], worktree: lines })).toStrictEqual({
     ...onSeveral,
     start: { ...onSeveral.start, line: 2 },
   });
 });
 
 test("a comment on several lines is on the line its last is, though its first hasn't moved", () => {
-  expect(placedIn(onSeveral, { old: lines, new: ["y", ...lines] })).toStrictEqual({
+  expect(placedIn(onSeveral, { head: lines, worktree: ["y", ...lines] })).toStrictEqual({
     ...onSeveral,
     line: 4,
   });
 });
 
 test("a comment on several lines is on none while its first or its last is removed", () => {
-  expect(placedIn(onSeveral, { old: ["b", "c", "d"], new: lines })).toBeUndefined();
-  expect(placedIn(onSeveral, { old: lines, new: ["a", "b", "d"] })).toBeUndefined();
+  expect(placedIn(onSeveral, { head: ["b", "c", "d"], worktree: lines })).toBeUndefined();
+  expect(placedIn(onSeveral, { head: lines, worktree: ["a", "b", "d"] })).toBeUndefined();
 });
 
 // A comment on the worktree's lines from the one at the index `from` of the lines to the one at the
@@ -289,7 +292,10 @@ test("a comment from a line of HEAD to one of the worktree is on them whichever'
     start: { side: "old", line: 4, anchor: anchorIn(lines, 3) },
   } as const;
 
-  expect(placedIn(comment, { old: lines, new: ["s", "t"] })).toStrictEqual({ ...comment, line: 2 });
+  expect(placedIn(comment, { head: lines, worktree: ["s", "t"] })).toStrictEqual({
+    ...comment,
+    line: 2,
+  });
 });
 
 const plain: CommentTarget = {
@@ -299,11 +305,15 @@ const plain: CommentTarget = {
   start: { side: "old", line: 1 },
 };
 
-test("a comment kept from before comments had what tells their lines apart, or on a version whose lines aren't known, stays on its line", () => {
+test("a comment kept from before comments had what tells their lines apart stays on its line", () => {
+  expect(placedIn(plain, { head: ["x"], worktree: ["x"] })).toBe(plain);
+});
+
+test("a comment on a version none of whose lines are known, as a binary file, or from one, is on none", () => {
   const comment = commentOn(["a", "b"], 1, "old");
 
-  expect(placedIn(plain, versionsWith(["x"]))).toBe(plain);
-  expect(placedIn(comment, versionsWith(["x"], "new"))).toBe(comment);
+  expect(placedIn(comment, versionsWith(["a", "b"], "new"))).toBeUndefined();
+  expect(placedIn(plain, versionsWith(["x"]))).toBeUndefined();
 });
 
 // No versions, as while a file's diffs aren't both read.

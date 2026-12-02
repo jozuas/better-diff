@@ -2,7 +2,7 @@ import { commitAll, runGit, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { headingOf } from "./keyboard";
 import { button, line, openFile, row } from "./panel";
-import { comment, expectBetween, openReview, prompt, sendTo } from "./review";
+import { comment, expectBetween, openReview, pending, prompt, sendTo } from "./review";
 
 test("a comment stays on its line as its file's hunks are staged, and shows under it in whichever of the file's diffs has it", async ({
   agents,
@@ -80,5 +80,30 @@ test("a line only the index has, staged and then changed in the worktree, can't 
   await line(page, "TWO").hover();
 
   await expect(button(page, "Add review comment")).toBeHidden();
+  expect(runGit(repository, ["show", ":a.txt"])).toBe("one\nTWO\nthree\n");
+});
+
+test("a staged line of a file the worktree has as a binary file since, of which the review has no lines, can't be commented on, while a line of HEAD can, in HEAD", async ({
+  app,
+  page,
+  repository,
+}) => {
+  writeFile(repository, "a.txt", "one\ntwo\nthree\n");
+  commitAll(repository);
+  writeFile(repository, "a.txt", "one\nTWO\nthree\n");
+  runGit(repository, ["add", "a.txt"]);
+  writeFile(repository, "a.txt", Buffer.from([0x00, 0x0a]));
+
+  await app.openPanel();
+  await openFile(page, "STAGED FILES (1)", "a.txt");
+  await line(page, "TWO").hover();
+
+  await expect(button(page, "Add review comment")).toBeHidden();
+
+  await comment(page, "three", "Keep three");
+
+  const opened = await openReview(page, 1);
+
+  await expect(pending(opened, "Keep three")).toContainText(/^3 staged\s*three/u);
   expect(runGit(repository, ["show", ":a.txt"])).toBe("one\nTWO\nthree\n");
 });

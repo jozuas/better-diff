@@ -56,7 +56,7 @@ test("inline, a comment on a removed line is on its old number, and on any other
 test("side by side, a comment is on the number the side shows the line with, and on none where it doesn't show it", () => {
   expect(
     (["old", "new"] as const).flatMap((side) =>
-      [removed, added, unchanged].map((line) => targetOf(file, line, side)),
+      [removed, added, unchanged].map((line) => targetOf(file, line, { column: side })),
     ),
   ).toStrictEqual([
     { path: "a.txt", side: "old", line: 3 },

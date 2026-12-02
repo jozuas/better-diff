@@ -27,17 +27,31 @@ export const hideWhitespace = z.boolean().optional();
 
 const lineKind = z.enum(["context", "removed", "added"]);
 
-// How the review the agent reads, of the worktree's uncommitted changes, numbers a diff's lines, as
-// read with them: by the hunks of the file's other diff, by the kind of each line, which number a
-// line of the index in HEAD or the worktree.
+// How a diff between two of a file's versions numbers the lines of each in the other: by its hunks,
+// by the kind of each of their lines, none of them where it changes nothing.
+const lineMap = z.array(
+  z.object({
+    oldStart: index,
+    newStart: index,
+    lines: z.array(z.object({ kind: lineKind })),
+  }),
+);
+
+export type LineMap = z.infer<typeof lineMap>;
+
+// How the review the agent reads, of the worktree's uncommitted changes, numbers a diff's lines in
+// its versions, HEAD and the worktree, as read with them: by the path the uncommitted changes have
+// the file at, another than a committed diff's where they rename it, and how the file's staged diff,
+// from HEAD to the index, and its unstaged one, from the index to the worktree, number lines. A diff
+// numbers them only where both the versions it goes between have lines, as text, or neither has the
+// file: not where one is a binary file, a symlink or a repository, or has merge conflicts. The
+// review has no lines of HEAD where the staged diff numbers none, nor of the worktree where the
+// unstaged one numbers none, and numbers a line of one of a diff's versions in another only by the
+// diffs between them.
 const review = z.object({
-  other: z.array(
-    z.object({
-      oldStart: index,
-      newStart: index,
-      lines: z.array(z.object({ kind: lineKind })),
-    }),
-  ),
+  path: z.string(),
+  staged: lineMap.optional(),
+  unstaged: lineMap.optional(),
 });
 
 export const diff = z.object({
@@ -91,14 +105,19 @@ export const diff = z.object({
   ),
   // Every line of the version a text diff goes to, the hunks' and the unchanged ones around them,
   // as the hunks' lines have them, where they're asked for. None for a diff of another kind, or a
-  // version without the file. Only removed lines are shown from the version the diff goes from,
-  // and the hunks have them all.
+  // version without the file, but for one whose versions both have lines that its changes show
+  // none of, a rename or a mode change on its own, changes only to hidden whitespace, or no changes
+  // at all, as of a file without uncommitted changes, which has every line of the version it goes
+  // to, so that a comment on one of them can be placed, shown, listed and sent. Only removed lines
+  // are shown from the version the diff goes from, and the hunks have them all.
   contents: z.array(z.object({ text: z.string(), runs })),
-  // How many lines that version has, whether or not contents has them, by which a view says how
-  // many unchanged lines are after the last hunk. None for a collapsed diff.
+  // How many lines that version has, by which a view says how many unchanged lines are after the
+  // last hunk: a text diff's whether or not contents has them, and another's as many as contents
+  // has. None for a collapsed diff.
   newLines: index,
-  // None where the file's two diffs were read of different lines of the index, or of other lines
-  // than git status listed the file with, each time, or the other can't be read.
+  // None where the file's two uncommitted diffs were read of different lines of the index, or of
+  // other lines than git status listed the file with, each time, or one of them can't be read. None
+  // for a committed diff unless it's asked for and goes to the commit HEAD is at.
   review: review.optional(),
 });
 

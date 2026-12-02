@@ -51,8 +51,9 @@ export interface SidebarState {
   // something, and what selects something else there, and opens what it shows.
   selected: Selected | undefined;
   onSelect: (selected: Selected) => void;
-  // Selects the uncommitted changes, and opens the file of theirs.
-  onOpenUncommitted: (file: OpenFile) => void;
+  // Selects what lists the file in Commits, the uncommitted changes, or for a committed file,
+  // COMMITS's heading, and opens the file.
+  onShowFile: (file: OpenFile) => void;
   // Which of the sidebar's tabs shows, while it has them, and what shows the other.
   sidebarTab: SidebarTab;
   onSidebarTab: (tab: SidebarTab) => void;

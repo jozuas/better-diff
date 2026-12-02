@@ -51,6 +51,38 @@ function betweenOf(comparison: Comparison, narrowing: Narrowing): Between | unde
   return mergeBase === null || to === null ? undefined : { from: mergeBase, to };
 }
 
+// What lists the files that differ between two commits, as commits.files does.
+type ListFiles = (input: Between & { directory: string }) => Promise<{ files: CommittedFile[] }>;
+
+// A query of the files that differ between two commits.
+interface FilesQuery {
+  queryKey: (string | undefined)[];
+  queryFn: () => Promise<CommittedFile[]>;
+}
+
+// The query of the files that differ between the commits the committed files' diffs go between, in
+// the directory's repository, none where they go between nothing: the same for every view that
+// lists them, so that one read serves them all, and under the directory, as every query that's read
+// again once its worktree changes is.
+export function committedFilesQuery(
+  directory: string,
+  between: Between | undefined,
+  listFiles: ListFiles,
+): FilesQuery {
+  return {
+    queryKey: [directory, "committed files", JSON.stringify(between)],
+    queryFn: async () => {
+      if (between === undefined) {
+        return [];
+      }
+
+      const listed = await listFiles({ directory, ...between });
+
+      return listed.files;
+    },
+  };
+}
+
 // What the committed files' group is called, as narrowed.
 function committedTitle(narrowing: Narrowing): string {
   if (narrowing.kind === "commit") {
@@ -90,6 +122,10 @@ export interface Committed {
   empty: string;
   // What their diffs go between, if anything.
   between: Between | undefined;
+  // Whether their diffs are read with how the review numbers their lines, so that those HEAD has
+  // can be commented on: while the head is the worktree, which an agent in the workspace works on,
+  // and they go to the commit HEAD is at.
+  commentable: boolean;
   files: readonly CommittedFile[];
   // The commit selected, if one is, whose bar shows above its files.
   commit: SelectedCommit | undefined;
@@ -100,10 +136,13 @@ export function committedOf(
   narrowing: Narrowing,
   files: readonly CommittedFile[],
 ): Committed {
+  const between = betweenOf(comparison, narrowing);
+
   return {
     title: committedTitle(narrowing),
     empty: emptyCommitted(comparison, narrowing),
-    between: betweenOf(comparison, narrowing),
+    between,
+    commentable: comparison.head === null && between?.to === comparison.worktree.commit,
     files,
     commit: narrowing.commit,
   };
@@ -210,18 +249,26 @@ export function narrowingRead(
   return selected === undefined ? undefined : narrowingOf(narrowed, selected);
 }
 
-// What tells the queries of the committed files' diffs apart: the commits the diffs go between.
+// What tells the queries of the committed files' diffs apart: the commits the diffs go between, and
+// whether they're read with how the review numbers their lines.
 export function betweenKey(committed: Committed | undefined): string {
-  return JSON.stringify(committed?.between ?? null);
+  return JSON.stringify(
+    committed?.between === undefined ? null : [committed.between, committed.commentable],
+  );
 }
 
-// What reading the diff of the committed file at the path takes: the commits it goes between, and
-// the file as listed. None while the committed files' diffs go between nothing.
+// What reading the diff of the committed file at the path takes: the commits it goes between, the
+// file as listed, and whether to read it with how the review numbers its lines. None while the
+// committed files' diffs go between nothing.
 export function committedInput(
   committed: Committed | undefined,
   path: string,
-): (Between & { file: CommittedFile }) | undefined {
+): (Between & { file: CommittedFile; commentable: boolean }) | undefined {
   return committed?.between === undefined
     ? undefined
-    : { ...committed.between, file: committedFile(committed.files, path) };
+    : {
+        ...committed.between,
+        file: committedFile(committed.files, path),
+        commentable: committed.commentable,
+      };
 }

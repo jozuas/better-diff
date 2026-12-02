@@ -45,11 +45,26 @@ export function branchOff(repository: string): void {
   branchAt(repository, "fix-login");
 }
 
-// Commits a change to another file on `main`, has `origin/main` follow it, and checks the branch
-// out again, so that the base has a commit the branch hasn't.
-export function commitOnBase(repository: string, branch: string, path = "base.txt"): void {
+// Starts `fix-login` from a `main` with `a.txt` as four lines, and commits two changes to it there:
+// one that changes its third line, and one that adds a line at its end.
+export function commitTwice(repository: string): void {
+  writeFile(repository, "a.txt", "kept\nalpha\nbravo\ncharlie\n");
+  branchOff(repository);
+  commitFile(repository, "a.txt", "kept\nalpha\nBRAVO\ncharlie\n", "Shout bravo");
+  commitFile(repository, "a.txt", "kept\nalpha\nBRAVO\ncharlie\ndelta\n", "Add delta");
+}
+
+// Commits a change to another file on `main`, its path as its line unless it's given other content,
+// has `origin/main` follow it, and checks the branch out again, so that the base has a commit the
+// branch hasn't.
+export function commitOnBase(
+  repository: string,
+  branch: string,
+  path = "base.txt",
+  content = `${path}\n`,
+): void {
   runGit(repository, ["checkout", "--quiet", "main"]);
-  commitFile(repository, path, `${path}\n`, `Add ${path} on main`);
+  commitFile(repository, path, content, `Add ${path} on main`);
   remoteBranch(repository, "origin/main");
   runGit(repository, ["checkout", "--quiet", branch]);
 }

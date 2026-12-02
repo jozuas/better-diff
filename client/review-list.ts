@@ -5,7 +5,7 @@ import { placedByFile } from "./attachment";
 import type { PlacedComment, Unsent } from "./attachment";
 import { rangeNumbers } from "./comments";
 import type { CommentTarget, ReviewComment } from "./comments";
-import type { OpenFile, WorktreeGroup } from "./groups";
+import type { GroupName, OpenFile } from "./groups";
 import type { NumberedLine } from "./lines";
 import { numberIn } from "./numbering";
 import type { CommentedFile } from "./numbering";
@@ -55,7 +55,7 @@ function listedOf({ comment, placement }: PlacedComment): ListedComment {
 // version it goes to.
 type DiffOf = (
   file: CommentedFile,
-) => (Pick<Diff, "hunks" | "review"> & Partial<Pick<Diff, "contents">>) | undefined;
+) => (Pick<Diff, "hunks" | "review" | "kind"> & Partial<Pick<Diff, "contents">>) | undefined;
 
 // The comments pending, by the file each is on, with where each one's line is in the file's diffs,
 // as read now, if they are, in the order the review sends them: each file by path, and each file's
@@ -70,12 +70,16 @@ export function reviewList(comments: readonly ReviewComment[], diffOf: DiffOf): 
 }
 
 // The file a comment's on, as a group lists it: the staged diff's in STAGED, and the unstaged
-// diff's in MODIFIED, or else UNTRACKED. Undefined if no group lists it.
+// diff's in MODIFIED, or else UNTRACKED, and where none of the worktree's groups lists it, as a file
+// without uncommitted changes, in COMMITTED FILES, which `listed` has as the branch's. Undefined if
+// none lists it.
 export function openFileOf(
   { diff, path }: CommentedFile,
-  listed: Readonly<Record<WorktreeGroup, readonly string[]>>,
+  listed: Readonly<Record<GroupName, readonly string[]>>,
 ): OpenFile | undefined {
-  const names: WorktreeGroup[] = diff === "staged" ? ["staged"] : ["modified", "untracked"];
+  const names: GroupName[] =
+    diff === "staged" ? ["staged", "committed"] : ["modified", "untracked", "committed"];
+
   const group = names.find((name) => listed[name].includes(path));
 
   return group === undefined ? undefined : { group, path };

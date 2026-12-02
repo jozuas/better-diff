@@ -166,9 +166,10 @@ const between: fc.Arbitrary<Between | undefined> = fc.option(
   { nil: undefined },
 );
 
-// The committed files, as far as what their diffs go between.
-function committedBetween(given?: Between) {
-  return { ...inCommit, between: given };
+// The committed files, as far as what their diffs go between, and whether they're read with how
+// the review numbers their lines.
+function committedBetween(given?: Between, commentable = true) {
+  return { ...inCommit, between: given, commentable };
 }
 
 const openFile = fc.record({ group: fc.constantFrom(...fileGroups), path: filePath });
@@ -257,7 +258,20 @@ test("diffs that go between nothing are told apart from the others, listed or no
 
   expect(none).toBeTypeOf("string");
   expect(betweenKey(committedBetween())).toBe(none);
+  expect(betweenKey(committedBetween(undefined, false))).toBe(none);
   expect(betweenKey(committedBetween({ from: null, to: "aaaa" }))).not.toBe(none);
+});
+
+test("diffs read with how the review numbers their lines are told apart from those read without, between the same commits, as once another branch at HEAD's commit is picked as the head", () => {
+  fc.assert(
+    fc.property(between, fc.boolean(), fc.boolean(), (given, one, other) => {
+      fc.pre(given !== undefined);
+
+      expect(
+        betweenKey(committedBetween(given, one)) === betweenKey(committedBetween(given, other)),
+      ).toBe(one === other);
+    }),
+  );
 });
 
 test("a committed file's diff is read between the commits, of the file as listed", () => {
@@ -269,8 +283,15 @@ test("a committed file's diff is read between the commits, of the file as listed
     from: "aaaa",
     to: "bbbb",
     file: renamed,
+    commentable: true,
   });
-  expect(committedInput(committed, "sub")).toStrictEqual({ from: "aaaa", to: "bbbb", file: sub });
+  expect(committedInput(committed, "sub")).toStrictEqual({
+    from: "aaaa",
+    to: "bbbb",
+    file: sub,
+    commentable: true,
+  });
+  expect(committedInput({ ...committed, commentable: false }, "sub")?.commentable).toBe(false);
 });
 
 test("a committed file no longer listed is read as one neither renamed nor a submodule", () => {
@@ -280,6 +301,7 @@ test("a committed file no longer listed is read as one neither renamed nor a sub
         from: null,
         to: "bbbb",
         file: { path, renamedFrom: null, submodule: false },
+        commentable: true,
       });
     }),
   );

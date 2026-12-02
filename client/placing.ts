@@ -23,8 +23,9 @@ export function keptPaths(kept: readonly string[], now: readonly string[]): read
   return kept.length === now.length && now.every((path) => kept.includes(path)) ? kept : now;
 }
 
-// A file's diff, as read with every line of its version, if it is.
-type DiffOf = (file: CommentedFile) => Pick<Diff, "hunks" | "contents"> | undefined;
+// A file's diff, as read with every line of its version, and how the review numbers its lines, if
+// it is.
+type DiffOf = (file: CommentedFile) => Pick<Diff, "hunks" | "contents" | "review"> | undefined;
 
 // The versions of each of the files at the paths that the review numbers lines in, as both its
 // diffs, read with every line of their versions, have them, by path, of those whose diffs are both

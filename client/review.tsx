@@ -11,7 +11,7 @@ import type { ReviewChange } from "../shared/review";
 import { bothDiffs } from "./attachment";
 import { restored, saved } from "./comments";
 import type { Editing, ReviewComment, SentReview } from "./comments";
-import type { OpenFile, WorktreeGroup } from "./groups";
+import type { GroupName, OpenFile } from "./groups";
 import { fileKey } from "./numbering";
 import type { CommentedFile } from "./numbering";
 import {
@@ -30,7 +30,7 @@ import { useLatest } from "./web";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
-type Listed = Readonly<Record<WorktreeGroup, readonly string[]>>;
+type Listed = Readonly<Record<GroupName, readonly string[]>>;
 
 // Both diffs of each of the files at the paths, which comments are on, or being written on, with
 // every line of the file, as the unchanged lines around the hunks can be commented on, and the
@@ -99,7 +99,8 @@ interface ReviewProviderProps {
   comments: readonly ReviewComment[];
   message: string;
   onChange: (...changes: ReviewChange[]) => void;
-  // The files each group lists, once they're listed, and what opens one.
+  // The files each group lists, as a comment pressed opens one, once they're listed: the worktree's
+  // groups', and as COMMITTED FILES, the branch's, and what opens a file of either.
   listed: Listed | undefined;
   onOpen: (file: OpenFile) => void;
   // Whether diffs are read with whitespace changes hidden.
@@ -114,10 +115,11 @@ interface ReviewProviderProps {
 // it, so it shows in whichever of its file's diffs has it, and follows its line as the file
 // changes, placed on it in the file's versions as its diffs are read now. Under them, while comments
 // are pending, a bar opens the review of them, which sends them to an agent, and shows any of them
-// in the diff that has its line, where it stands out for a moment. Once a review's sent, until
-// another comment's started, the bar restores it, its comments pending again, as for sending it to
-// another agent. While the comment being written, or an edit of one saved, shows under no line, as
-// its line is changed, the bar says so, and discards it.
+// in the diff that has its line, an uncommitted one, or else the branch's committed one, where it
+// stands out for a moment. Once a review's sent, until another comment's started, the bar restores
+// it, its comments pending again, as for sending it to another agent. While the comment being
+// written, or an edit of one saved, shows under no line, as its line is changed, the bar says so,
+// and discards it.
 export function ReviewProvider({
   comments,
   onChange,
@@ -179,13 +181,17 @@ export function ReviewProvider({
     [commentsIn, paths, editing, revealing, comments, onChange],
   );
 
+  // The file the comment's line is in, as a group lists it, if one does.
+  function listedFile(shown: CommentedFile): OpenFile | undefined {
+    const now = latest.current;
+
+    return now.listed === undefined ? undefined : openFileOf(shown, now.listed);
+  }
+
   // Opens the file's diff that has the comment's line, if a group lists it, and has it show the
   // comment.
   function onShow(comment: ReviewComment, shown: CommentedFile): void {
-    const file = openFileOf(
-      shown,
-      latest.current.listed ?? { modified: [], untracked: [], staged: [] },
-    );
+    const file = listedFile(shown);
 
     if (file !== undefined) {
       const asked = { id: comment.id };

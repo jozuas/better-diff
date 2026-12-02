@@ -147,8 +147,13 @@ export const committedCountsRpc = defineRpc({
   }),
 });
 
-// A committed file's diff, as diff.read reads an uncommitted one's, without how the review numbers
-// its lines.
+// Whether to say how the review numbers the lines of the version the diffs go to, as their
+// `uncommitted` has it: while the head compared is the worktree, whose lines can be commented on.
+const commentable = z.boolean().optional();
+
+// A committed file's diff, as diff.read reads an uncommitted one's, with how the review numbers the
+// lines of the version it goes to, where that's asked for, and the diff goes to the commit HEAD is
+// at.
 export const committedDiffRpc = defineRpc({
   name: "commits.diff",
   input: z.object({
@@ -158,6 +163,7 @@ export const committedDiffRpc = defineRpc({
     expand: z.boolean().optional(),
     entire: z.boolean().optional(),
     hideWhitespace,
+    commentable,
   }),
   output: diff,
 });
@@ -173,6 +179,7 @@ export const committedDiffsRpc = defineRpc({
     ...between,
     files: z.array(committedFile).max(mostCommittedFiles).readonly(),
     hideWhitespace,
+    commentable,
   }),
   output: z.object({
     files: z.array(

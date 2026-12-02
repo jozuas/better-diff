@@ -3,7 +3,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
-import { partlyStaged, reviewed } from "../test/comments";
+import { partlyStaged } from "../test/comments";
 import { reviewOf } from "./attachment";
 import type { ReviewAttachment } from "./attachment";
 import type { CommentTarget } from "./comments";
@@ -12,7 +12,7 @@ import type { Side } from "./side-by-side";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
-type Read = Pick<Diff, "hunks" | "contents" | "review">;
+type Read = Pick<Diff, "hunks" | "contents" | "review" | "kind">;
 
 type Line = Diff["hunks"][number]["lines"][number];
 
@@ -138,18 +138,23 @@ const tenthHunks = [
   },
 ];
 
+// How the review numbers the lines of a file changed only in the worktree, by the hunks.
+const tenthReview = { path, staged: [], unstaged: tenthHunks };
+
 const tenth: Record<CommentedFile["diff"], Read> = {
   unstaged: {
+    kind: "text",
     hunks: tenthHunks,
     contents: contentsOf(Array.from({ length: 20 }, (_, at) => String(at + 1))),
-    review: reviewed,
+    review: tenthReview,
   },
   staged: {
+    kind: "unchanged",
     hunks: [],
     contents: contentsOf(
       Array.from({ length: 20 }, (_, at) => (at === 9 ? "ten" : String(at + 1))),
     ),
-    review: { other: tenthHunks },
+    review: tenthReview,
   },
 };
 

@@ -12,6 +12,7 @@ import { comparedSources } from "./comparison";
 import { git } from "./git";
 import { groupsOf, repositoriesOf } from "./grouping";
 import { gitPathOf } from "./repository";
+import { headOf, unmergedOf } from "./status-fields";
 import { subscribe } from "./subscribers";
 import { versionOf } from "./version";
 import { watchRepository } from "./watch";
@@ -93,19 +94,6 @@ export function* entriesOf(fields: ArrayIterator<string>): Generator<Entry> {
       };
     }
   }
-}
-
-// The header git status starts with, with --branch, which names the commit HEAD is at, or
-// "(initial)" while it has none.
-const headHeader = "# branch.oid ";
-
-// The commit HEAD is at, as git status's header names it: none while it has none.
-function headOf(fields: readonly string[]): string | null {
-  const header = fields.find((field) => field.startsWith(headHeader));
-  // Stryker disable next-line OptionalChaining: git status with --branch always has the header.
-  const oid = header?.slice(headHeader.length);
-
-  return oid === "(initial)" ? null : (oid ?? null);
 }
 
 // The index file of each directory's repository, as git names it. Those that ask at once wait for
@@ -206,6 +194,8 @@ interface Status {
   entries: Entry[];
   // The commit HEAD is at, as its header names it: none while it has none.
   head: string | null;
+  // The files with merge conflicts, which entries leaves out, by path.
+  unmerged: string[];
 }
 
 async function statusOf(directory: string, index?: string, signal?: AbortSignal): Promise<Status> {
@@ -222,7 +212,12 @@ async function statusOf(directory: string, index?: string, signal?: AbortSignal)
   const output = status.toString();
   const fields = output.split("\0");
 
-  return { output, entries: [...entriesOf(fields.values())], head: headOf(fields) };
+  return {
+    output,
+    entries: [...entriesOf(fields.values())],
+    head: headOf(fields),
+    unmerged: unmergedOf(fields),
+  };
 }
 
 function pathsOf(entries: readonly Entry[], isListed: (entry: Entry) => boolean): string[] {
@@ -344,8 +339,19 @@ async function renamedIn(directory: string, status: Status): Promise<Entry[]> {
   return entries;
 }
 
+// The files git status lists, with the commit HEAD is at as it lists them, none while it has none,
+// and the paths of those with merge conflicts.
+export async function statusAtHead(
+  directory: string,
+): Promise<{ entries: Entry[]; head: string | null; unmerged: string[] }> {
+  const status = await statusOf(directory);
+  const entries = await renamedIn(directory, status);
+
+  return { entries, head: status.head, unmerged: status.unmerged };
+}
+
 export async function readStatus(directory: string): Promise<Entry[]> {
-  const entries = await renamedIn(directory, await statusOf(directory));
+  const { entries } = await statusAtHead(directory);
 
   return entries;
 }

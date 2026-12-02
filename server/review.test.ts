@@ -20,8 +20,9 @@ import { readStatus } from "./changes";
 import { readDiff } from "./diff";
 import { changesIn } from "./file-changes";
 import { readGroup } from "./groups";
-import { indexChanged, otherChanges, reviewIn } from "./review";
+import { indexChanged, onSides, reviewIn } from "./review";
 import { untilUnchanged } from "./tries";
+import { otherChanges } from "./uncommitted";
 
 type Group = RpcInput<typeof groupRpc>["group"];
 
@@ -44,7 +45,7 @@ function reviewOfFile(read: Awaited<ReturnType<typeof readGroup>>["files"][numbe
 }
 
 test.each(sides)(
-  "the %s diff's review has the hunks of the file's other diff, as that diff reads them, however git abbreviates the blobs it names",
+  "the %s diff's review has the file's path and the hunks of its staged diff and of its unstaged one, as those diffs read them, however git abbreviates the blobs they name",
   async (side) => {
     await fc.assert(
       fc.asyncProperty(
@@ -60,9 +61,14 @@ test.each(sides)(
 
             const asked = { directory: repository, path: changed.path, hideWhitespace };
             const own = await readDiff({ ...asked, side, entire });
-            const other = await readDiff({ ...asked, side: others[side], expand: true });
+            const staged = await readDiff({ ...asked, side: "staged", expand: true });
+            const unstaged = await readDiff({ ...asked, side: "unstaged", expand: true });
 
-            expect(own.review).toStrictEqual({ other: kindsOf(other.hunks) });
+            expect(own.review).toStrictEqual({
+              path: changed.path,
+              staged: kindsOf(staged.hunks),
+              unstaged: kindsOf(unstaged.hunks),
+            });
           });
         },
       ),
@@ -166,8 +172,8 @@ test.each(sides)(
 
       const kept = await readNow(repository, "a", side);
 
-      expect(reviewIn(side, kept.listed, kept.changes, other)).toBeDefined();
-      expect(indexChanged(side, kept.listed, kept.changes, other)).toBe(false);
+      expect(reviewIn("a", kept.listed, onSides(side, kept.changes, other))).toBeDefined();
+      expect(indexChanged(kept.listed, onSides(side, kept.changes, other))).toBe(false);
 
       writeFile(repository, "a", "B\n");
       runGit(repository, ["add", "a"]);
@@ -175,8 +181,10 @@ test.each(sides)(
 
       const restaged = await readNow(repository, "a", side);
 
-      expect(reviewIn(side, restaged.listed, restaged.changes, other)).toBeUndefined();
-      expect(indexChanged(side, restaged.listed, restaged.changes, other)).toBe(true);
+      expect(
+        reviewIn("a", restaged.listed, onSides(side, restaged.changes, other)),
+      ).toBeUndefined();
+      expect(indexChanged(restaged.listed, onSides(side, restaged.changes, other))).toBe(true);
     });
   },
 );
@@ -203,7 +211,15 @@ test.each([
       const { listed, changes } = await readNow(repository, path, side);
       const other = await otherChanges(repository, listed, path, side);
 
-      expect(reviewIn(side, listed, changes, other)).toStrictEqual({ other: [] });
+      const changedLine = [
+        { oldStart: 1, newStart: 1, lines: [{ kind: "removed" }, { kind: "added" }] },
+      ];
+
+      expect(reviewIn(path, listed, onSides(side, changes, other))).toStrictEqual({
+        path,
+        [side]: changedLine,
+        [others[side]]: [],
+      });
 
       writeFile(repository, path, "3\n");
       runGit(repository, ["add", path]);
@@ -211,9 +227,9 @@ test.each([
 
       const restaged = await changesIn(repository, listed, path, side);
 
-      expect(reviewIn(side, listed, restaged, other)).toBeUndefined();
-      expect(indexChanged(side, listed, restaged, other)).toBe(true);
-      expect(indexChanged(side, listed, restaged, null)).toBe(false);
+      expect(reviewIn(path, listed, onSides(side, restaged, other))).toBeUndefined();
+      expect(indexChanged(listed, onSides(side, restaged, other))).toBe(true);
+      expect(indexChanged(listed, onSides(side, restaged, null))).toBe(false);
     });
   },
 );
@@ -228,16 +244,17 @@ test("a diff whose file's other diff names no blob of the index, as one only ren
     const unstaged = await readNow(repository, "b", "unstaged");
     const staged = await readNow(repository, "b", "staged");
 
-    expect(reviewIn("unstaged", unstaged.listed, unstaged.changes, staged.changes)).toStrictEqual({
-      other: [],
-    });
-    expect(reviewIn("staged", staged.listed, staged.changes, unstaged.changes)).toMatchObject({
-      other: [{ oldStart: 1 }],
+    expect(
+      reviewIn("b", unstaged.listed, onSides("unstaged", unstaged.changes, staged.changes)),
+    ).toStrictEqual({
+      path: "b",
+      staged: [],
+      unstaged: [{ oldStart: 1, newStart: 1, lines: [{ kind: "removed" }, { kind: "added" }] }],
     });
   });
 });
 
-test("a file whose type the index changes, as from a symlink to a file, and the worktree changes again, has a review of each of its diffs", async () => {
+test("a file whose type the index changes, as from a symlink to a file, and the worktree changes again, has a review of each of its diffs, which numbers none of its lines in HEAD, where it's a symlink", async () => {
   await inRepository(async (repository) => {
     writeSymlink(repository, "a", "b");
     commitAll(repository);
@@ -249,8 +266,9 @@ test("a file whose type the index changes, as from a symlink to a file, and the 
     const unstaged = await readDiff({ directory: repository, path: "a", side: "unstaged" });
     const staged = await readDiff({ directory: repository, path: "a", side: "staged" });
 
-    expect(unstaged.review).toStrictEqual({ other: kindsOf(staged.hunks) });
-    expect(staged.review).toStrictEqual({ other: kindsOf(unstaged.hunks) });
+    expect(unstaged.review).toStrictEqual({ path: "a", unstaged: kindsOf(unstaged.hunks) });
+    expect(staged.review).toStrictEqual(unstaged.review);
+    expect(staged.kind).toBe("symlink");
     expect(unstaged.hunks).toHaveLength(1);
   });
 });
@@ -263,8 +281,10 @@ test("a diff whose file's other diff can't be parsed has no review, and isn't to
     const { changes: other } = await readNow(repository, "a", "staged");
     const unparsed = Buffer.concat([other.diff, Buffer.from("not a line of a hunk\n")]);
 
-    expect(reviewIn("unstaged", listed, own, { ...other, diff: unparsed })).toBeUndefined();
-    expect(indexChanged("unstaged", listed, own, { ...other, diff: unparsed })).toBe(false);
+    const changes = onSides("unstaged", own, { ...other, diff: unparsed });
+
+    expect(reviewIn("a", listed, changes)).toBeUndefined();
+    expect(indexChanged(listed, changes)).toBe(false);
   });
 });
 
@@ -280,7 +300,7 @@ test("a diff, or a group's, whose file's other diff can't be read is read withou
     expect(read).not.toHaveProperty("review");
     expect(group.files).toMatchObject([
       { path: "a", kind: "text" },
-      { path: "b", review: { other: [] } },
+      { path: "b", review: { path: "b", unstaged: [] } },
     ]);
     expect(group.files[0]).not.toHaveProperty("review");
   });

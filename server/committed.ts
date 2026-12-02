@@ -11,20 +11,15 @@ import type {
 import { batchedFiles, readEach } from "./batches";
 import { collapsed, generatedPaths } from "./collapse";
 import { diffOf } from "./diff";
+import { withEveryLine } from "./every-line";
 import { changesFrom, hiding } from "./file-changes";
 import type { Changes, Listing } from "./file-changes";
 import { git } from "./git";
 import { highlighted, highlightedTogether } from "./highlight";
 import type { UnhighlightedDiff } from "./highlight";
 import { isRename } from "./patch";
-
-// The tree a diff goes from where it goes from no commit, the empty one, which every file the other
-// has is new to, by its hash in the repository's hash algorithm.
-async function emptyTree(directory: string): Promise<string> {
-  const output = await git(directory, "hash-object", ["-t", "tree", "--stdin"]);
-
-  return output.toString().trim();
-}
+import { emptyTree } from "./repository";
+import { uncommittedOf, uncommittedSince } from "./uncommitted";
 
 // What a committed diff goes between, as `git diff` takes them.
 async function revisionsOf(
@@ -166,6 +161,36 @@ async function committedChanges(
   return shown;
 }
 
+type Review = NonNullable<RpcOutput<typeof committedDiffRpc>["review"]>;
+
+// How the review numbers the lines of the committed diffs of the files at the paths, which go to the
+// commit, by path, where that's asked for, as uncommittedOf has it, by their uncommitted changes as
+// uncommittedSince reads them. None unless the commit is the one HEAD is at.
+async function numberings(
+  directory: string,
+  commit: string,
+  paths: readonly string[],
+  hideWhitespace: boolean | undefined,
+  commentable: boolean | undefined,
+): Promise<Map<string, Review | undefined>> {
+  if (commentable !== true) {
+    return new Map();
+  }
+
+  const read = await uncommittedSince(directory, commit, paths, hideWhitespace);
+
+  if (read === undefined) {
+    return new Map();
+  }
+
+  return new Map(paths.map((path) => [path, uncommittedOf(read, path)]));
+}
+
+// The diff with how the review numbers its lines, where it does.
+function numberedBy<D extends UnhighlightedDiff>(diff: D, review: Review | undefined): D {
+  return review === undefined ? diff : { ...diff, review };
+}
+
 export async function readCommittedDiff({
   directory,
   from,
@@ -174,15 +199,24 @@ export async function readCommittedDiff({
   expand,
   entire,
   hideWhitespace,
+  commentable,
 }: RpcInput<typeof committedDiffRpc>): Promise<RpcOutput<typeof committedDiffRpc>> {
   const revisions = await revisionsOf(directory, from, to);
 
-  const [changes, generated] = await Promise.all([
+  const [changes, generated, numbered] = await Promise.all([
     committedChanges(directory, revisions, file, hideWhitespace),
     expand === true ? undefined : generatedPaths(directory, [file.path]),
+    numberings(directory, to, [file.path], hideWhitespace, commentable),
   ]);
 
-  const diff = diffOf(changes);
+  const version = { path: file.path, to: { commit: to } };
+  const changed = diffOf(changes);
+
+  // A read sends the lines of a diff without hunks only where it asks for every line.
+  const shownLines =
+    entire === true ? await withEveryLine(directory, version, changes, changed) : changed;
+
+  const diff = numberedBy(shownLines, numbered.get(file.path));
   const shown = generated === undefined ? diff : collapsed(diff, generated.has(file.path));
   const read = await highlighted(shown, file.path, entire === true);
 
@@ -192,15 +226,13 @@ export async function readCommittedDiff({
 // A file with its diff, or why it can't be read, which leaves the others to be read.
 type ReadFile = { path: string; diff: UnhighlightedDiff } | { path: string; error: string };
 
-export async function readCommittedDiffs({
-  directory,
-  from,
-  to,
-  files,
-  hideWhitespace,
-}: RpcInput<typeof committedDiffsRpc>): Promise<RpcOutput<typeof committedDiffsRpc>> {
-  const revisions = await revisionsOf(directory, from, to);
-
+// The diff of each of the files between the revisions, as listed, or why it can't be read.
+async function committedDiffsOf(
+  directory: string,
+  revisions: readonly [string, string],
+  files: readonly CommittedFile[],
+  hideWhitespace: boolean | undefined,
+): Promise<ReadFile[]> {
   const batched = await batchedFiles(
     directory,
     files.map((file) => ({ path: file.path, listing: listingOf(file) })),
@@ -221,10 +253,25 @@ export async function readCommittedDiffs({
     }
   });
 
-  const generated = await generatedPaths(
-    directory,
-    files.map(({ path }) => path),
-  );
+  return read;
+}
+
+export async function readCommittedDiffs({
+  directory,
+  from,
+  to,
+  files,
+  hideWhitespace,
+  commentable,
+}: RpcInput<typeof committedDiffsRpc>): Promise<RpcOutput<typeof committedDiffsRpc>> {
+  const revisions = await revisionsOf(directory, from, to);
+  const paths = files.map(({ path }) => path);
+
+  const [read, generated, numbered] = await Promise.all([
+    committedDiffsOf(directory, revisions, files, hideWhitespace),
+    generatedPaths(directory, paths),
+    numberings(directory, to, paths, hideWhitespace, commentable),
+  ]);
 
   const shown = await highlightedTogether((highlight) =>
     read.map(async (file) => {
@@ -235,7 +282,7 @@ export async function readCommittedDiffs({
       const { path, diff } = file;
 
       const highlit = await highlight(
-        collapsed({ ...diff, path }, generated.has(path)),
+        collapsed(numberedBy({ ...diff, path }, numbered.get(path)), generated.has(path)),
         path,
         false,
       );

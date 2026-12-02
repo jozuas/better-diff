@@ -116,6 +116,7 @@ function useCommittedQueries({ directory, hideWhitespace }: Where, committed?: C
               to: input.to,
               files,
               hideWhitespace,
+              commentable: input.commentable,
             });
 
             return read;

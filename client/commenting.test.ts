@@ -6,7 +6,7 @@ import { hunkLines } from "../test/hunk-lines";
 import { commentedBy, commentsOn, pointedIn, subscribeToPointed } from "./commenting";
 import type { Commented, Commenting } from "./commenting";
 import { shownOn, targetOf, threadAt, threadsOf } from "./comments";
-import type { Editing, ReviewComment } from "./comments";
+import type { Editing, NumberedFile, ReviewComment } from "./comments";
 import type { NumberedLine } from "./lines";
 import { pointedLine } from "./pointed";
 import type { LineAt } from "./pointed";
@@ -88,7 +88,7 @@ function expectedParts(
   pointed: LineAt | undefined,
 ) {
   return lines.map((line, index) => {
-    const target = targetOf(file, line, side);
+    const target = targetOf(file, line, { column: side });
     const shown = shows(side, line.kind) && target !== undefined;
 
     return {
@@ -192,7 +192,14 @@ test("lines that can't be commented on, or aren't there, have nothing to comment
   expect(commentsOn(commented, { index: 0, line }, "old")).toStrictEqual(nothing);
 
   // A line only the index has, staged and then changed in the worktree.
-  const indexOnly = { ...file, numbering: { old: notInReview, new: notInReview } };
+  const indexOnly: NumberedFile = {
+    ...file,
+    numbering: {
+      head: { column: "old", number: notInReview },
+      worktree: { column: "new", number: notInReview },
+    },
+  };
+
   const onLine = reviewOf([{ path: file.path, side: "new", line: 1, id: 1, body: "" }]);
 
   expect(

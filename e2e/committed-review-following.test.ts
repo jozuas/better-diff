@@ -1,0 +1,257 @@
+import { deleteFile, makeExecutable, writeFile } from "../test/repository";
+import { commitTwice, saying, showTab, uncommittedRow } from "./commits";
+import { expect, test } from "./fixtures";
+import { fileBar, heading, modeBar, status } from "./keyboard";
+import { box, button, line } from "./panel";
+import {
+  comment,
+  expectBetween,
+  isBetween,
+  openReview,
+  pending,
+  prompt,
+  review,
+  sendTo,
+} from "./review";
+
+// The lines of `a.txt` as commitTwice commits it, each unchanged, as a review sends them around one.
+const committedLines = ["kept", "alpha", "BRAVO", "charlie", "delta"].map((content, index) => ({
+  oldLineNumber: index + 1,
+  newLineNumber: index + 1,
+  type: "context",
+  content,
+}));
+
+test("a comment on a committed line of a file whose uncommitted changes show none of its lines, as one moved without git, is listed and sent on its line as they have the file, and pressed in the review, shows under it in their diff, under its label", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+  deleteFile(repository, "a.txt");
+  writeFile(repository, "b.txt", "kept\nalpha\nBRAVO\ncharlie\ndelta\n");
+
+  await app.openPanel();
+
+  await expect(page.getByRole("heading", { name: "MODIFIED a.txt → b.txt" })).toBeVisible();
+
+  await showTab(page, "Commits");
+  await heading(page, "COMMITS (2)").click();
+
+  await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
+
+  await comment(page, "BRAVO", "Why uppercase?");
+
+  const reviewer = await agents.start("Reviewer");
+  const opened = await openReview(page, 1);
+
+  await expect(opened.getByRole("list")).toHaveAccessibleName("b.txt");
+  await expect(pending(opened, "Why uppercase?")).toContainText(/^3\s*BRAVO/u);
+
+  await opened.getByRole("button", { name: "Show line 3 of b.txt", exact: true }).click();
+
+  await expect(page.getByRole("heading", { name: "MODIFIED a.txt → b.txt" })).toBeVisible();
+  await expect(saying(page, "Renamed")).toBeVisible();
+  await expectBetween(page, "Why uppercase?", "BRAVO", "charlie");
+
+  await sendTo(page, await openReview(page, 1), "Reviewer");
+
+  await expect.poll(reviewer.sent).toMatchObject([
+    [
+      prompt,
+      {
+        comments: [
+          {
+            filePath: "b.txt",
+            side: "new",
+            lineNumber: 3,
+            body: "Why uppercase?",
+            context: {
+              hunkHeader: "@@ -1,5 +1,5 @@",
+              targetLine: committedLines[2],
+              lines: committedLines,
+            },
+          },
+        ],
+      },
+    ],
+  ]);
+  expect(status(repository)).toBe(" D a.txt\n?? b.txt\n");
+});
+
+test("a comment on a committed line of a file whose uncommitted changes only change its mode shows under it in their diff, under the mode change's bar, and is listed and sent as one on an unchanged line", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+  makeExecutable(repository, "a.txt");
+
+  await app.openPanel();
+
+  await expect(modeBar(page, "a.txt")).toBeVisible();
+  await expect(line(page, "BRAVO")).toHaveCount(0);
+
+  await showTab(page, "Commits");
+  await heading(page, "COMMITS (2)").click();
+
+  await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
+
+  await comment(page, "BRAVO", "Why uppercase?");
+  await uncommittedRow(page).click();
+
+  await expect(fileBar(page, "MODIFIED a.txt")).toBeVisible();
+  await expectBetween(page, "Why uppercase?", "BRAVO", "charlie");
+
+  const bar = await box(modeBar(page, "a.txt"));
+  const first = await box(line(page, "kept"));
+
+  expect(first.y).toBeGreaterThan(bar.y);
+
+  const reviewer = await agents.start("Reviewer");
+  const opened = await openReview(page, 1);
+
+  await expect(opened.getByRole("list")).toHaveAccessibleName("a.txt");
+  await expect(pending(opened, "Why uppercase?")).toContainText(/^3\s*BRAVO/u);
+
+  await sendTo(page, opened, "Reviewer");
+
+  await expect.poll(reviewer.sent).toMatchObject([
+    [
+      prompt,
+      {
+        comments: [
+          {
+            filePath: "a.txt",
+            side: "new",
+            lineNumber: 3,
+            body: "Why uppercase?",
+            context: {
+              hunkHeader: "@@ -1,5 +1,5 @@",
+              targetLine: committedLines[2],
+              lines: committedLines,
+            },
+          },
+        ],
+      },
+    ],
+  ]);
+  expect(status(repository)).toBe(" M a.txt\n");
+});
+
+test("a comment shows under its committed line as the uncommitted changes change, within a second or so, and one made on a committed line then is on the line the worktree has it at now", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+
+  await app.openPanel();
+
+  await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
+
+  await comment(page, "charlie", "Why charlie?");
+  writeFile(repository, "a.txt", "first\nkept\nalpha\nBRAVO\ncharlie\ndelta\n");
+
+  const opened = await openReview(page, 1);
+
+  await expect(pending(opened, "Why charlie?")).toContainText(/^5\s*charlie/u);
+
+  await page.keyboard.press("Escape");
+
+  await expect(review(page)).toBeHidden();
+  await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
+  await expect
+    .poll(async () => {
+      const between = await isBetween(page, "Why charlie?", "charlie", "delta");
+
+      return between;
+    })
+    .toBe(true);
+
+  await comment(page, "BRAVO", "Why uppercase?");
+
+  const reviewer = await agents.start("Reviewer");
+
+  await sendTo(page, await openReview(page, 2), "Reviewer");
+
+  await expect.poll(reviewer.sent).toMatchObject([
+    [
+      prompt,
+      {
+        comments: [
+          { filePath: "a.txt", side: "new", lineNumber: 4, body: "Why uppercase?" },
+          { filePath: "a.txt", side: "new", lineNumber: 5, body: "Why charlie?" },
+        ],
+      },
+    ],
+  ]);
+});
+
+test("a comment on an unchanged line of a file whose uncommitted changes are discarded stays in the review, shows under its committed line, and is still sent, while one on a line they added is no longer in its diffs", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+  writeFile(repository, "a.txt", "kept\nalpha\nBRAVO\ncharlie\ndelta\necho\n");
+
+  await app.openPanel();
+
+  await expect(fileBar(page, "MODIFIED a.txt")).toBeVisible();
+
+  await comment(page, "charlie", "Keep charlie");
+  await comment(page, "echo", "Why echo?");
+  await button(page, "Discard a.txt").click();
+  await button(page, "Confirm discard?").click();
+
+  await expect(saying(page, "No uncommitted changes")).toBeVisible();
+  expect(status(repository)).toBe("");
+
+  const reviewer = await agents.start("Reviewer");
+  const opened = await openReview(page, 2);
+
+  await expect(pending(opened, "Keep charlie")).toContainText(/^4\s*charlie/u);
+  await expect(pending(opened, "Why echo?")).toContainText("No longer in its diffs");
+
+  await page.keyboard.press("Escape");
+  await showTab(page, "Commits");
+  await heading(page, "COMMITS (2)").click();
+
+  await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
+  await expectBetween(page, "Keep charlie", "charlie", "delta");
+  await expect(pending(page, "Why echo?")).toHaveCount(0);
+
+  await sendTo(page, await openReview(page, 2), "Reviewer");
+
+  await expect(
+    saying(
+      page,
+      "Feedback sent to Reviewer. 1 comment wasn't, as its line is no longer in its diffs.",
+    ),
+  ).toBeVisible();
+  await expect.poll(reviewer.sent).toMatchObject([
+    [
+      prompt,
+      {
+        comments: [
+          {
+            filePath: "a.txt",
+            side: "new",
+            lineNumber: 4,
+            body: "Keep charlie",
+            context: {
+              hunkHeader: "@@ -1,5 +1,5 @@",
+              targetLine: committedLines[3],
+              lines: committedLines,
+            },
+          },
+        ],
+      },
+    ],
+  ]);
+});

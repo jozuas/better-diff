@@ -3,6 +3,7 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import type { applyFileRpc, applyLinesRpc, applyModeRpc, diffRpc } from "../shared/diff";
 import { indexOf } from "./changes";
 import { collapsed, generatedPaths } from "./collapse";
+import { withEveryLine } from "./every-line";
 import { changesOf, shownDiffOf, versionOfChanges } from "./file-changes";
 import type { Changes, Side } from "./file-changes";
 import { git } from "./git";
@@ -115,7 +116,10 @@ export async function readDiff({
     expand === true ? undefined : generatedPaths(directory, [path]),
   ]);
 
-  const diff = diffOf(own);
+  const file = { path, to: { side, untracked: own.untracked } };
+  const changed = diffOf(own);
+  // A read sends the lines of a diff without hunks only where it asks for every line.
+  const diff = entire === true ? await withEveryLine(directory, file, own, changed) : changed;
   const shown = generated === undefined ? diff : collapsed(diff, generated.has(path));
   const reviewed = review === undefined ? shown : { ...shown, review };
   const read = await highlighted(reviewed, path, entire === true);

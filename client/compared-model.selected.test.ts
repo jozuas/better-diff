@@ -1,10 +1,12 @@
 import { expect, test } from "vitest";
 
-import { comparedWith, comparisonOf, feature, readCompared } from "../test/compared";
+import { comparedWith, comparisonOf, feature, mergeBase, readCompared } from "../test/compared";
 import {
-  commentable,
+  branchBetween,
   listable,
+  pendingShown,
   placeholderOf,
+  reviewOpens,
   tabShown,
   tabTargets,
   uncommittedListed,
@@ -130,23 +132,79 @@ test("the view says there are no changes with another head that has none, though
   expect(placeholderOf(compared)).toBe("No changes");
 });
 
-const listed = { modified: ["m"], untracked: [], staged: [] };
+const listed = { modified: ["m"], untracked: ["u"], staged: ["s"] };
 
-test.each([
-  ["while the head is the worktree", readCompared(), listed],
-  ["where the comparison can't be read, as Files then lists them", failed, listed],
-  ["until what's compared is read", undefined, listed],
-  ["not with another head, as Files doesn't list them", otherHead, undefined],
-] as const)(
-  "a comment pressed in the review opens a file of the uncommitted changes %s",
-  (_, compared, opened) => {
-    expect(commentable(listed, compared)).toBe(opened);
+// The uncommitted changes as listed, with what else the list says of them.
+const listedWithMore = { ...listed, repositories: listed };
+
+// What takes comments, and what takes none.
+const commented = [
+  ["while the head is the worktree", readCompared()],
+  ["where the comparison can't be read, as Files then lists the uncommitted changes", failed],
+  ["until what's compared is read", undefined],
+] as const;
+
+const uncommented = [["with another head, as Files doesn't list them", otherHead]] as const;
+
+test.each(commented)(
+  "a comment pressed in the review opens a file of the uncommitted changes, or else of the branch's committed ones, %s",
+  (_, compared) => {
+    expect(reviewOpens(compared, listedWithMore, ["c"])).toStrictEqual({
+      ...listed,
+      committed: ["c"],
+    });
   },
 );
 
-test("a comment pressed in the review opens nothing until the uncommitted changes are listed", () => {
-  expect(commentable<typeof listed>(undefined, readCompared())).toBeUndefined();
+test.each(uncommented)("a comment pressed in the review opens no file %s", (_, compared) => {
+  expect(reviewOpens(compared, listed, ["c"])).toBeUndefined();
 });
+
+test("a comment pressed in the review opens nothing until the uncommitted changes are listed", () => {
+  expect(reviewOpens(readCompared(), undefined, ["c"])).toBeUndefined();
+});
+
+const pending = new Map([["a.txt", 2]]);
+
+test.each(commented)("files' rows say how many comments are pending %s", (_, compared) => {
+  expect(pendingShown(compared, pending)).toBe(pending);
+});
+
+test.each(uncommented)("files' rows say no comments are pending %s", (_, compared) => {
+  expect(pendingShown(compared, pending)).toStrictEqual(new Map());
+});
+
+test("a comment pressed in the review opens one of the branch's committed files between where the comparison starts and HEAD, while the head is the worktree, whatever's selected", () => {
+  const branch = { from: mergeBase, to: "aaaa1111" };
+
+  expect(branchBetween(readCompared())).toStrictEqual(branch);
+  expect(
+    branchBetween(readCompared({ narrowing: { kind: "newOnBase" }, selected: "newOnBase" })),
+  ).toStrictEqual(branch);
+});
+
+test.each([
+  ["with another head, which takes no comments", otherHead],
+  ["where the comparison can't be read", failed],
+  ["until what's compared is read", undefined],
+  [
+    "where the comparison starts nowhere, as without a base",
+    readCompared({
+      comparison: { isPending: false, data: comparisonOf({ base: null, mergeBase: null }) },
+    }),
+  ],
+  [
+    "while HEAD has no commit",
+    readCompared({
+      comparison: { isPending: false, data: comparisonOf({ worktree: unborn, mergeBase: null }) },
+    }),
+  ],
+] as const)(
+  "a comment pressed in the review opens none of the branch's committed files %s",
+  (_, compared) => {
+    expect(branchBetween(compared)).toBeUndefined();
+  },
+);
 
 test("a key shows either of the sidebar's tabs while it has them", () => {
   const shown: SidebarTab[] = [];

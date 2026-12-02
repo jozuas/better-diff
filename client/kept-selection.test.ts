@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { comparedWith, comparisonOf, feature, readCompared } from "../test/compared";
 import type { Hidden, Open } from "./groups";
-import { selecting, selectionNow } from "./kept-selection";
+import { selecting, selectionNow, showing } from "./kept-selection";
 import type { Selection } from "./kept-selection";
 import type { Seen } from "./selecting";
 import type { Selected } from "./tab-state";
@@ -275,5 +275,43 @@ test.each<[string, Selection, Selected, Open | undefined]>([
     selected: next,
     open: { group: "committed" },
     held,
+  });
+});
+
+const wasOpen: Open = { group: "modified", path: "m" };
+const held: Open = { group: "staged", path: "s" };
+
+test.each(["modified", "untracked", "staged"] as const)(
+  "showing a file of the uncommitted changes, in %s, selects them, and opens it, holding what was held",
+  (group) => {
+    const file = { group, path: "a.txt" };
+
+    expect(
+      showing({ selected: "commits", open: { group: "committed" }, held }, file),
+    ).toStrictEqual({ selected: "uncommitted", open: file, held });
+    expect(
+      showing({ selected: "uncommitted", open: wasOpen, held: undefined }, file),
+    ).toStrictEqual({ selected: "uncommitted", open: file, held: undefined });
+  },
+);
+
+test("showing a committed file selects COMMITS's heading, and opens it, holding what was open in the uncommitted changes while they were selected, and else what was held", () => {
+  const file = { group: "committed", path: "a.txt" } as const;
+  const commit: Selected = { group: "commits", hash: "a1b2c3d" };
+
+  expect(showing({ selected: "uncommitted", open: wasOpen, held }, file)).toStrictEqual({
+    selected: "commits",
+    open: file,
+    held: wasOpen,
+  });
+  expect(showing({ selected: commit, open: { group: "committed" }, held }, file)).toStrictEqual({
+    selected: "commits",
+    open: file,
+    held,
+  });
+  expect(showing({ selected: undefined, open: wasOpen, held: undefined }, file)).toStrictEqual({
+    selected: "commits",
+    open: file,
+    held: undefined,
   });
 });

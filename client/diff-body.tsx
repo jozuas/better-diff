@@ -4,7 +4,7 @@ import { LabelRow } from "./diff-label";
 import { useCollapsedFile } from "./find-page";
 import { Hunks } from "./hunks";
 import type { HunksProps } from "./hunks";
-import { labelOf } from "./labels";
+import { labelOf, showsLines } from "./labels";
 import { ModeBar } from "./mode-bar";
 
 export interface DiffBodyProps extends HunksProps {
@@ -14,11 +14,21 @@ export interface DiffBodyProps extends HunksProps {
   onExpand: () => void;
 }
 
+// What's shown instead of a diff without lines, if it has none, with a button that shows a
+// collapsed one's.
+function Label({ diff, onExpand, theme }: Pick<DiffBodyProps, "diff" | "onExpand" | "theme">) {
+  const label = labelOf(diff);
+
+  return label === undefined ? null : (
+    <LabelRow label={label} diff={diff} onExpand={onExpand} theme={theme} />
+  );
+}
+
 // The diff's mode change, if it has one, above its hunks, or what's shown instead of a diff without
-// lines, with a button that shows a collapsed one's.
+// lines, and under it, for a diff labelled though it's read with its lines, as a rename on its own,
+// those of them a comment keeps shown.
 export function DiffBody(props: DiffBodyProps): ReactElement {
   const { diff, file, view, fileIndex, onShowFile, onFileRun, controls, onExpand, theme } = props;
-  const label = labelOf(diff);
 
   useCollapsedFile(view, fileIndex, diff.collapsed !== undefined);
 
@@ -36,11 +46,8 @@ export function DiffBody(props: DiffBodyProps): ReactElement {
           theme={theme}
         />
       )}
-      {label === undefined ? (
-        <Hunks {...props} />
-      ) : (
-        <LabelRow label={label} diff={diff} onExpand={onExpand} theme={theme} />
-      )}
+      <Label diff={diff} onExpand={onExpand} theme={theme} />
+      {showsLines(diff) ? <Hunks {...props} /> : null}
     </>
   );
 }

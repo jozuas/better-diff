@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { labelOf, unchangedButton } from "./labels";
+import { labelOf, showsLines, unchangedButton } from "./labels";
 
 test.each([
   ["unchanged", "No changes"],
@@ -44,6 +44,46 @@ test("shows a diff with lines", () => {
       ],
     }),
   ).toBeUndefined();
+});
+
+// A diff as far as whether it shows its lines.
+type Shown = Parameters<typeof showsLines>[0];
+
+const oneLine: Shown["hunks"] = [
+  {
+    oldStart: 1,
+    newStart: 1,
+    lines: [{ kind: "added", text: "a", newline: true, runs: [] }],
+  },
+];
+
+test.each<[string, Shown]>([
+  ["a diff with lines", { kind: "text", hunks: oneLine }],
+  ["a mode change on its own, which its bar shows", { kind: "mode", hunks: [] }],
+  ["a rename on its own, under its label", { kind: "renamed", hunks: [] }],
+  [
+    "a diff of changes only to hidden whitespace, under its label",
+    { kind: "whitespace", hunks: [] },
+  ],
+])("shows the lines a comment keeps shown of %s", (_, diff) => {
+  expect(showsLines(diff)).toBe(true);
+});
+
+test.each<[string, Shown]>([
+  ["a diff collapsed", { kind: "text", hunks: oneLine, collapsed: "generated" }],
+  ["a rename on its own collapsed", { kind: "renamed", hunks: [], collapsed: "large" }],
+  [
+    "changes only to hidden whitespace collapsed",
+    { kind: "whitespace", hunks: [], collapsed: "generated" },
+  ],
+  ["a new or deleted empty file", { kind: "text", hunks: [] }],
+  ["a file without changes", { kind: "unchanged", hunks: [] }],
+  ["a binary file", { kind: "binary", hunks: [] }],
+  ["a symlink", { kind: "symlink", hunks: [] }],
+  ["a file with merge conflicts", { kind: "unmerged", hunks: [] }],
+  ["a submodule", { kind: "submodule", hunks: [] }],
+])("shows no lines of %s, only its label", (_, diff) => {
+  expect(showsLines(diff)).toBe(false);
 });
 
 test.each([

@@ -69,7 +69,11 @@ test("a comment on several lines is sent saying which they are, before what it s
 function unreviewedIn(side: CommentedFile["diff"]) {
   const read = onlyIn({ hunks: [unchangedHunk] }, "unstaged");
 
-  return (each: CommentedFile) => (each.diff === side ? { hunks: read(each).hunks } : read(each));
+  return (each: CommentedFile) => {
+    const { review: _, ...unreviewed } = read(each);
+
+    return each.diff === side ? unreviewed : read(each);
+  };
 }
 
 test("a comment whose diffs were read without what numbers their lines, as while they were read of different lines of the index, isn't sent", () => {

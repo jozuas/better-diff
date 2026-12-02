@@ -2,7 +2,8 @@ import { expect, test } from "vitest";
 
 import { inRepository, runGit, writeFile } from "../test/repository";
 import { readStatus } from "./changes";
-import { otherChanges, withOtherChanges } from "./review";
+import { listingsOf } from "./grouping";
+import { changesOnSide, otherChanges } from "./uncommitted";
 
 // A repository with the file `a` partly staged, `b` only changed in the worktree, `c` only staged,
 // and `d` untracked.
@@ -25,31 +26,22 @@ function changed(repository: string): void {
   }
 }
 
-test("a file has changes on the other side from one only where git status lists it in that side's groups too, and of a group's files, only those have their changes there read", async () => {
+test("a file has changes on a side only where git status lists it in that side's groups, and of several files, only those have their changes there read", async () => {
   await inRepository(async (repository) => {
     changed(repository);
 
     const entries = await readStatus(repository);
+    const listings = listingsOf(entries, ["a", "b", "c", "d"]);
 
-    function listingsOf(paths: readonly string[]) {
-      return new Map(paths.map((path) => [path, entries.filter((entry) => entry.path === path)]));
-    }
-
-    const asked = [
-      ["a", "unstaged"],
-      ["a", "staged"],
-      ["b", "unstaged"],
-      ["c", "staged"],
-      ["d", "unstaged"],
-    ] as const;
-
-    expect(
-      asked.map(([path, side]) => withOtherChanges(listingsOf([path]), side).has(path)),
-    ).toStrictEqual([true, true, false, false, false]);
-    expect([...withOtherChanges(listingsOf(["a", "b", "d"]), "unstaged").keys()]).toStrictEqual([
-      "a",
+    const [staged, unstaged] = await Promise.all([
+      changesOnSide(repository, listings, "staged", false),
+      changesOnSide(repository, listings, "unstaged", false),
     ]);
-    expect([...withOtherChanges(listingsOf(["a", "c"]), "staged").keys()]).toStrictEqual(["a"]);
+
+    expect([...staged.keys()]).toStrictEqual(["a", "c"]);
+    expect([...unstaged.keys()]).toStrictEqual(["a", "b", "d"]);
+    expect(staged.get("a")?.diff.toString()).toContain("+2");
+    expect(unstaged.get("a")?.diff.toString()).toContain("+3");
   });
 });
 

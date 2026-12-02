@@ -9,17 +9,22 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { changesRpc, versionRpc } from "../shared/changes";
+import { committedFilesRpc } from "../shared/comparison";
 import { applyFileRpc, applyGroupRpc, applyLinesRpc, applyModeRpc, diffRpc } from "../shared/diff";
 import type { Controls } from "./actions";
 import type { Server, Where } from "./apply";
+import { committedFilesQuery } from "./committed-files";
 import {
-  commentable,
+  branchBetween,
   committedIn,
   comparisonIn,
   listingIn,
+  pendingShown,
   placeholderOf,
+  reviewOpens,
   tabTargets,
 } from "./compared-model";
+import type { Compared } from "./compared-model";
 import { compareTargets } from "./comparison";
 import { confirmation } from "./confirmation";
 import { applyAndTell, controlsStore, runBusy } from "./controls";
@@ -49,6 +54,26 @@ import type { ReviewState } from "./workspace-review";
 type Listed = RpcOutput<typeof changesRpc>;
 
 type Diff = RpcOutput<typeof diffRpc>;
+
+// The paths of the branch's committed files, of what the tab compares, while they're `wanted`, as
+// while comments are pending, any of which may be on one of them, which the review opens from
+// COMMITTED FILES where the uncommitted changes haven't it: none until they're listed, nor while the
+// head isn't the worktree.
+function useBranchFiles(
+  directory: string,
+  compared: Compared | undefined,
+  wanted: boolean,
+): readonly string[] {
+  const listFiles = useRpc(committedFilesRpc);
+  const branch = branchBetween(compared);
+
+  const files = useQuery({
+    ...committedFilesQuery(directory, branch, listFiles),
+    enabled: branch !== undefined && wanted,
+  });
+
+  return useMemo(() => (files.data ?? []).map(({ path }) => path), [files.data]);
+}
 
 // Runs the actions the panel's buttons ask for, once confirmed where they ask for it, one at a time,
 // on the diff `shownDiff` gives where they act on the one shown, as read with whitespace changes
@@ -152,6 +177,13 @@ function ChangesView({
   const queryClient = useQueryClient();
   const listing = listingIn(compared);
   const pending = useMemo(() => pendingCounts(review.comments), [review.comments]);
+  const branchFiles = useBranchFiles(directory, compared, review.comments.length > 0);
+
+  const opens = useMemo(
+    () => reviewOpens(compared, changes.data, branchFiles),
+    [compared, changes.data, branchFiles],
+  );
+
   const [panelWidth, setPanelWidth] = useState(Number.POSITIVE_INFINITY);
   const shownDiffs = useMemo(() => new Map<string, Diff>(), []);
   const focus = useMemo(() => keyboardFocus(), []);
@@ -240,7 +272,7 @@ function ChangesView({
             controls={controls}
             refresh={refreshNow}
             panelWidth={panelWidth}
-            pending={pending}
+            pending={pendingShown(compared, pending)}
             theme={theme}
           />
           <View style={styles.diff}>
@@ -248,8 +280,8 @@ function ChangesView({
               directory={directory}
               workspace={workspace}
               {...review}
-              listed={commentable(changes.data, compared)}
-              onOpen={sidebar.onOpenUncommitted}
+              listed={opens}
+              onOpen={sidebar.onShowFile}
               hideWhitespace={hideWhitespace}
               theme={theme}
             >

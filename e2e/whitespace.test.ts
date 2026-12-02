@@ -1,9 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { commitAll, indexFile, runGit, worktreeFile, writeFile } from "../test/repository";
+import { commitTwice, saying, showTab, uncommittedRow } from "./commits";
 import { changesSettings, expect, test as base } from "./fixtures";
-import { headingOf } from "./keyboard";
+import { fileBar, heading, headingOf, status } from "./keyboard";
 import { box, button, line, openFile } from "./panel";
+import { comment, expectBetween, openReview, pending } from "./review";
 
 // The switch on Better Diff's page in Paseo's settings.
 function hiding(page: Page): Locator {
@@ -266,4 +268,42 @@ test('with whitespace changes hidden, a file whose only changes are to whitespac
 
   await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
   expect(worktreeFile(repository, "a.txt")?.toString()).toBe("a\n  b\n");
+});
+
+test('with whitespace changes hidden, a comment on a committed line of a file whose uncommitted changes are only to whitespace shows under it in their diff, under "Only whitespace changes", and is listed as one on an unchanged line', async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+  writeFile(repository, "a.txt", "kept\n\talpha\nBRAVO\ncharlie\ndelta\n");
+
+  await app.hideWhitespace(true);
+  await app.openPanel();
+
+  await expect(fileBar(page, "MODIFIED a.txt")).toBeVisible();
+  await expect(saying(page, "Only whitespace changes")).toBeVisible();
+  await expect(line(page, "BRAVO")).toHaveCount(0);
+
+  await showTab(page, "Commits");
+  await heading(page, "COMMITS (2)").click();
+
+  await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
+
+  await comment(page, "BRAVO", "Why uppercase?");
+  await uncommittedRow(page).click();
+
+  await expect(saying(page, "Only whitespace changes")).toBeVisible();
+  await expectBetween(page, "Why uppercase?", "BRAVO", "charlie");
+
+  const label = await box(saying(page, "Only whitespace changes"));
+  const first = await box(line(page, "kept"));
+
+  expect(first.y).toBeGreaterThan(label.y);
+
+  const opened = await openReview(page, 1);
+
+  await expect(opened.getByRole("list")).toHaveAccessibleName("a.txt");
+  await expect(pending(opened, "Why uppercase?")).toContainText(/^3\s*BRAVO/u);
+  expect(status(repository)).toBe(" M a.txt\n");
 });

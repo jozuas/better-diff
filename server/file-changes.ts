@@ -6,12 +6,17 @@ import type { Entry } from "./changes";
 import { git } from "./git";
 import { repositoryOn } from "./grouping";
 import { isRename } from "./patch";
+import { emptyTree } from "./repository";
 import { symlinksAmong } from "./symlinks";
 import { versionOf } from "./version";
 
 export type Side = RpcInput<typeof diffRpc>["side"];
 
 export const diffOptions: Record<Side, string[]> = { unstaged: [], staged: ["--cached"] };
+
+// The side of a file's changes other than each side, which numbers the lines of the index in HEAD
+// or the worktree.
+export const others: Readonly<Record<Side, Side>> = { unstaged: "staged", staged: "unstaged" };
 
 // Hides changes only to whitespace, as lazygit's toggle hides them.
 export const ignoringWhitespace = ["--ignore-all-space"];
@@ -63,6 +68,22 @@ async function ownDiff(
   const diff = untracked
     ? await newFileDiff(directory, path)
     : await git(directory, "diff", diffOptions[side], [path]);
+
+  return diff;
+}
+
+// The diff of the file at the path from no file at all to the version its diff on the side goes
+// to, the index's or the worktree's, which adds its every line: as `git diff` reads it from the
+// empty tree, but for an untracked file, which it leaves out, as a new file.
+export async function addedOnSide(
+  directory: string,
+  path: string,
+  side: Side,
+  untracked: boolean,
+): Promise<Buffer> {
+  const diff = untracked
+    ? await newFileDiff(directory, path)
+    : await git(directory, "diff", [...diffOptions[side], await emptyTree(directory)], [path]);
 
   return diff;
 }

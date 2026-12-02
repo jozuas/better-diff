@@ -7,12 +7,13 @@ import type { Entry } from "./changes";
 import { collapsed, generatedPaths } from "./collapse";
 import { applyChanges, diffOf, inTurn } from "./diff";
 import type { ChangedFile } from "./diff";
-import { changesIn } from "./file-changes";
+import { changesIn, others } from "./file-changes";
 import type { Changes } from "./file-changes";
-import { groupSides, groupsOf } from "./grouping";
+import { groupSides, groupsOf, listingsOf } from "./grouping";
 import { highlightedTogether } from "./highlight";
 import type { UnhighlightedDiff } from "./highlight";
-import { others, readOtherChanges, reviewIn, withOtherChanges } from "./review";
+import { onSides, reviewIn } from "./review";
+import { changesOnSide } from "./uncommitted";
 
 type Group = RpcInput<typeof groupRpc>["group"];
 
@@ -63,18 +64,6 @@ function groupPaths(
   return grouped.filter((path) => wanted.has(path));
 }
 
-// The files at the paths, each with the entries git status lists it in: two for a file deleted from
-// the index and untracked.
-function listingsOf(entries: readonly Entry[], read: readonly string[]): Map<string, Entry[]> {
-  const listings = new Map<string, Entry[]>(read.map((path) => [path, []]));
-
-  for (const entry of entries) {
-    listings.get(entry.path)?.push(entry);
-  }
-
-  return listings;
-}
-
 // The group's files, as git status lists them, each by the entries that list it, with whitespace
 // changes hidden where they're to be hidden.
 async function filesOf(
@@ -94,29 +83,6 @@ async function filesOf(
   return files;
 }
 
-// The changes on the other side from the group's of each of its files that has some there, as git
-// status lists them, as a diff of several reads them, or else as its own diff reads them, by path,
-// or null where they can't be read. A file with none there has none.
-async function otherChangesOf(
-  directory: string,
-  listings: ReadonlyMap<string, readonly Entry[]>,
-  group: Group,
-  hideWhitespace: boolean | undefined,
-): Promise<Map<string, Changes | null>> {
-  const side = groupSides[group];
-  const changed = withOtherChanges(listings, side);
-  const batched = await batchedChanges(directory, changed, others[side], hideWhitespace);
-
-  const read = await readEach([...changed], async ([path, listed]) => {
-    const changes =
-      batched.get(path) ?? (await readOtherChanges(directory, listed, path, side, hideWhitespace));
-
-    return [path, changes] as const;
-  });
-
-  return new Map(read);
-}
-
 export async function readGroup({
   directory,
   group,
@@ -126,9 +92,11 @@ export async function readGroup({
   const entries = await readStatus(directory);
   const listings = listingsOf(entries, groupPaths(entries, group, paths));
 
+  const side = groupSides[group];
+
   const [files, otherSides] = await Promise.all([
     filesOf(directory, listings, group, hideWhitespace),
-    otherChangesOf(directory, listings, group, hideWhitespace),
+    changesOnSide(directory, listings, others[side], hideWhitespace),
   ]);
 
   const generated = await generatedPaths(
@@ -144,7 +112,7 @@ export async function readGroup({
 
       const { shown: file, changed, listed } = groupFile;
       const other = otherSides.get(changed.path);
-      const review = reviewIn(groupSides[group], listed, changed.changes, other);
+      const review = reviewIn(changed.path, listed, onSides(side, changed.changes, other));
       const reviewed = review === undefined ? file : { ...file, review };
       const read = await highlight(collapsed(reviewed, generated.has(file.path)), file.path, false);
 

@@ -11,8 +11,8 @@ import { uncommittedSide } from "./groups";
 import type { OpenFile } from "./groups";
 import { aboveHunks, belowHunks, unchangedLines } from "./lines";
 import type { Above, Below, Unchanged } from "./lines";
-import { reviewedFile } from "./numbering";
-import type { CommentedFile } from "./numbering";
+import { reviewedFile, commentableDiff } from "./numbering";
+import type { CommentableDiff } from "./numbering";
 import { covers, widened, windowAround } from "./rendering";
 import type { LineWindow } from "./rendering";
 import { ReviewContext } from "./review-context";
@@ -159,7 +159,7 @@ function useCommentedLines(file: NumberedFile | undefined) {
 
 // The diff's file, with how the review numbers its lines, as the diff was read with it, while they
 // can be commented on.
-function useNumbered(commented: CommentedFile | undefined, diff: Diff): NumberedFile | undefined {
+function useNumbered(commented: CommentableDiff | undefined, diff: Diff): NumberedFile | undefined {
   return useMemo(
     () => (commented === undefined ? undefined : reviewedFile(commented, diff)),
     [commented, diff],
@@ -176,7 +176,7 @@ function useNumbered(commented: CommentedFile | undefined, diff: Diff): Numbered
 function useUnchangedShown(
   diff: Diff,
   query: EntireQuery,
-  commented: CommentedFile | undefined,
+  commented: CommentableDiff | undefined,
 ): UnchangedShown {
   const review = useContext(ReviewContext);
   const runs = useShownRuns(diff, query, hasComments(review, commented));
@@ -240,15 +240,19 @@ function useUnchangedShown(
   };
 }
 
-// The diff of the file a group lists, while its lines can be commented on: an uncommitted one.
-function useCommented({ group, path }: OpenFile): CommentedFile | undefined {
+// The file the diff's lines are commented on as, of the file a group lists, while they can be
+// commented on, as commentableDiff has it: an uncommitted diff's, and a committed one's that was read
+// with how the review numbers its lines.
+function useCommented({ group, path }: OpenFile, { review }: Diff): CommentableDiff | undefined {
   const commented = useContext(ReviewContext) !== undefined;
-  const diff = uncommittedSide(group);
+  const side = uncommittedSide(group);
+  const numberedAt = review?.path;
 
-  return useMemo(
-    () => (commented && diff !== undefined ? { diff, path } : undefined),
-    [commented, diff, path],
-  );
+  return useMemo(() => {
+    const read = numberedAt === undefined ? undefined : { path: numberedAt };
+
+    return commented ? commentableDiff(path, { side, review: read }) : undefined;
+  }, [commented, side, path, numberedAt]);
 }
 
 interface UnchangedLinesShownProps {
@@ -267,5 +271,5 @@ export function UnchangedLinesShown({
   file,
   children,
 }: UnchangedLinesShownProps): ReactElement {
-  return <>{children(useUnchangedShown(diff, query, useCommented(file)))}</>;
+  return <>{children(useUnchangedShown(diff, query, useCommented(file, diff)))}</>;
 }

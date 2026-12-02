@@ -2,6 +2,7 @@ import type { RpcOutput } from "@getpaseo/plugin";
 import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
+import { reviewed } from "../test/comments";
 import type { Versions } from "./anchors";
 import { threadsOf } from "./comments";
 import type { Editing, ReviewComment } from "./comments";
@@ -37,7 +38,7 @@ function commentOn(lines: readonly string[], index: number, id = 1): ReviewComme
 const lines = ["a", "b", "c", "d"];
 
 // The file's versions once a line's added before its first in the worktree.
-const added: Versions = { old: lines, new: ["new", ...lines] };
+const added: Versions = { head: lines, worktree: ["new", ...lines] };
 
 test("the files commented on are those of the comments, and of the one being written", () => {
   const onB = { ...commentOn(lines, 0), path: "b.txt" };
@@ -73,8 +74,10 @@ function contentsOf(texts: readonly string[]): Diff["contents"] {
   return texts.map((text) => ({ text, runs: [] }));
 }
 
+type Read = Pick<Diff, "hunks" | "contents" | "review">;
+
 // A file's diff adding a line before the lines, read with every line of the version it goes to.
-const addingOne: Pick<Diff, "hunks" | "contents"> = {
+const addingOne: Read = {
   hunks: [
     {
       oldStart: 0,
@@ -83,9 +86,11 @@ const addingOne: Pick<Diff, "hunks" | "contents"> = {
     },
   ],
   contents: contentsOf(["new", ...lines]),
+  review: reviewed,
 };
 
-const unchanged = { hunks: [], contents: [] };
+// The file's other diff, which changes nothing, read with every line of the version it goes to.
+const unchanged: Read = { hunks: [], contents: contentsOf(lines), review: reviewed };
 
 // The diffs read: both of `a.txt`'s, the unstaged one adding a line before its others, and only the
 // unstaged one of `b.txt`'s.
@@ -95,7 +100,7 @@ const read = new Map([
   [fileKey({ diff: "unstaged", path: "b.txt" }), addingOne],
 ]);
 
-function diffOf(file: CommentedFile): Pick<Diff, "hunks" | "contents"> | undefined {
+function diffOf(file: CommentedFile): Read | undefined {
   return read.get(fileKey(file));
 }
 
@@ -143,8 +148,8 @@ test("the comment being written shows under the line its line is in its file's v
     ...editing,
     target: { ...target, line: 3 },
   });
-  expect(writtenIn({ ...added, new: lines })("a.txt").editing).toBe(editing);
-  expect(writtenIn({ ...added, new: ["a"] })("a.txt").editing).toBeUndefined();
+  expect(writtenIn({ ...added, worktree: lines })("a.txt").editing).toBe(editing);
+  expect(writtenIn({ ...added, worktree: ["a"] })("a.txt").editing).toBeUndefined();
   expect(writtenIn(added)("b.txt").editing).toBeUndefined();
 });
 
@@ -155,7 +160,7 @@ test("the comment being written shows under the line it was started on while its
   expect(unknown("a.txt").editing).toBe(editing);
 });
 
-const removed = { ...added, new: ["a"] };
+const removed: Versions = { ...added, worktree: ["a"] };
 const edit: Editing = { target, id: 1, where: "line" };
 
 test("what's being written under a line shows under none while its line is removed from its file's versions, a new comment or an edit of one saved", () => {

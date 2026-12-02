@@ -4,8 +4,8 @@ import { bodyOf } from "../shared/review";
 import type { CommentTarget, ReviewChange, ReviewComment } from "../shared/review";
 import type { Keys } from "./keymap";
 import type { NumberedLine } from "./lines";
-import { numbered } from "./numbering";
-import type { Numbering } from "./numbering";
+import { numbered, sideOf } from "./numbering";
+import type { Numbering, Version } from "./numbering";
 import type { Side } from "./side-by-side";
 
 export type { Anchor, CommentTarget, ReviewComment } from "../shared/review";
@@ -20,30 +20,51 @@ export interface NumberedFile {
   numbering: Numbering;
 }
 
-// The line of the file's diff on each of the sides whose version has it, in their order, as the
-// review numbers it.
-function onSides(
+// The line of the file's diff in each of the versions that has it, in their order, as the review
+// numbers it, on the side a comment on it is kept on.
+function inVersions(
   { path, numbering }: NumberedFile,
   line: NumberedLine,
-  sides: readonly Side[],
+  versions: readonly Version[],
 ): CommentTarget[] {
-  return sides.flatMap((side) => {
-    const number = numbered(line, side, numbering);
+  return versions.flatMap((version) => {
+    const number = numbered(line, version, numbering);
 
-    return number === undefined ? [] : [{ path, side, line: number }];
+    return number === undefined ? [] : [{ path, side: sideOf(version), line: number }];
   });
 }
 
-// What a comment on the line of the file's diff is on: side by side, the line on the side it shows
-// on, and inline, the line in the worktree, or else in HEAD, as a removed line is, or an unchanged
-// one staged and then removed. Undefined where the review's version hasn't the line, as one only
-// the index has, staged and then changed, which the agent couldn't find.
+// The review's versions, of those given, whose lines the column of the file's diff shows, side by
+// side, or all of them, inline. An uncommitted diff shows HEAD's lines in its old column and the
+// worktree's in its new one, and a committed one both in its new column, and neither in its old.
+function versionsShown(
+  { numbering }: NumberedFile,
+  versions: readonly Version[],
+  column: Side | undefined,
+): readonly Version[] {
+  return column === undefined
+    ? versions
+    : versions.filter((version) => numbering[version].column === column);
+}
+
+// Which of a line's targets a comment can be on: those of the column of the diff the line shows in,
+// side by side, and of the review's versions, in the order they're preferred.
+interface TargetOn {
+  column?: Side | undefined;
+  versions?: readonly Version[] | undefined;
+}
+
+// What a comment on the line of the file's diff is on: the line in the worktree, or else in HEAD,
+// as a removed line is, or an unchanged one staged and then removed, or in the versions asked for,
+// of those the column it shows in has, side by side. Undefined where those versions haven't the
+// line, as the review hasn't one only the index has, staged and then changed, which the agent
+// couldn't find.
 export function targetOf(
   file: NumberedFile,
   line: NumberedLine,
-  side?: Side,
+  { column, versions = ["worktree", "head"] }: TargetOn = {},
 ): CommentTarget | undefined {
-  return onSides(file, line, side === undefined ? ["new", "old"] : [side])[0];
+  return inVersions(file, line, versionsShown(file, versions, column))[0];
 }
 
 // What a comment on the lines from the first of the targets to the last is on: the last, from the
@@ -158,11 +179,11 @@ export function saved(
   return { kind: "add", comment: { ...target, id: idIn(stepAfter(comments), pick), body } };
 }
 
-// What the comments shown under the line, of the file's diff, are on, as the review numbers it:
-// side by side, the line on its side, and inline, on either, as an unchanged line is on both, and a
-// comment made on its old side side by side shows under it inline too.
-export function shownOn(file: NumberedFile, line: NumberedLine, side?: Side): CommentTarget[] {
-  return onSides(file, line, side === undefined ? ["old", "new"] : [side]);
+// What the comments shown under the line, of the file's diff, are on, as the review numbers it: in
+// either of the review's versions, as an unchanged line is in both, and a comment made on its old
+// side side by side shows under it inline too, of those the column it shows in has, side by side.
+export function shownOn(file: NumberedFile, line: NumberedLine, column?: Side): CommentTarget[] {
+  return inVersions(file, line, versionsShown(file, ["head", "worktree"], column));
 }
 
 // What shows under a line commented on: the comments on it, in the order they were made, and the

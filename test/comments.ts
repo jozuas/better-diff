@@ -16,7 +16,10 @@ type Diff = RpcOutput<typeof diffRpc>;
 
 // How the review numbers the lines of a file whose diffs change nothing of each other's versions: as
 // the diffs number them.
-export const asNumbered: Numbering = { old: (number) => number, new: (number) => number };
+export const asNumbered: Numbering = {
+  head: { column: "old", number: (number) => number },
+  worktree: { column: "new", number: (number) => number },
+};
 
 // The whitespace git's --ignore-all-space ignores, as Hide whitespace does.
 const gitWhitespace = new Set([" ", "\t", "\r", "\n"]);
@@ -30,8 +33,10 @@ export function squeezed(text: string): string {
     .join("");
 }
 
-// What a diff whose file's other diff changes nothing is read with.
-export const reviewed = { other: [] };
+// What a diff whose file's other diff changes nothing is read with: how the review numbers lines,
+// by a staged diff and an unstaged one that each number lines. Only the other diff's hunks number a
+// diff's lines in the review's versions, and its own number them as it does.
+export const reviewed = { path: "a.txt", staged: [], unstaged: [] };
 
 // The file at the path, whose diffs change nothing of each other's versions.
 export function numberedFile(path: string): NumberedFile {
@@ -123,6 +128,12 @@ export function savedIn(
 // What a comment is but its id.
 export function withoutId({ id: _id, ...comment }: ReviewComment): Omit<ReviewComment, "id"> {
   return comment;
+}
+
+// What kind of diff git prints one with the hunks as: a text one, or where it has none, one
+// without changes.
+export function diffKind(hunks: Diff["hunks"]): Diff["kind"] {
+  return hunks.length > 0 ? "text" : "unchanged";
 }
 
 // A diff's hunks, one after another in both versions, with an unchanged line or more between them,
@@ -270,12 +281,13 @@ function filesOf(lines: readonly Presence[], context: number) {
 
   const staged = hunksOf(entriesOf(texts, lines, "head", "index"), context);
   const unstaged = hunksOf(entriesOf(texts, lines, "index", "worktree"), context);
+  const numbering = { path: "a.txt", staged, unstaged };
 
   return {
     versions: { head: version("head"), index: version("index"), worktree: version("worktree") },
     diffs: {
-      staged: { hunks: staged, review: { other: unstaged } },
-      unstaged: { hunks: unstaged, review: { other: staged } },
+      staged: { kind: diffKind(staged), hunks: staged, review: numbering },
+      unstaged: { kind: diffKind(unstaged), hunks: unstaged, review: numbering },
     },
   };
 }

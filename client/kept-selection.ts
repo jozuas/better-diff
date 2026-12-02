@@ -124,3 +124,19 @@ export function selecting(
     ? undefined
     : { selected: next, open: uncommittedOpen(compared, hidden, now.held), held: now.held };
 }
+
+// What showing a file changes, as a comment pressed in the review shows the one its line is in:
+// what lists the file is selected in Commits, the uncommitted changes, or for a committed file,
+// COMMITS's heading, and the file opens, holding what was open in the uncommitted changes, where
+// something else is selected in their place.
+export function showing(now: Selection, file: OpenFile): Selection<Selected> {
+  if (file.group !== "committed") {
+    return { selected: "uncommitted", open: file, held: now.held };
+  }
+
+  return {
+    selected: "commits",
+    open: file,
+    held: now.selected === "uncommitted" ? now.open : now.held,
+  };
+}

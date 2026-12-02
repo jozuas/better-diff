@@ -4,13 +4,14 @@ import type { diffRpc } from "../shared/diff";
 import { readStatus } from "./changes";
 import { changesIn } from "./file-changes";
 import type { Changes, Side } from "./file-changes";
-import { indexChanged, otherChanges, reviewIn } from "./review";
+import { indexChanged, onSides, reviewIn } from "./review";
 import { untilUnchanged } from "./tries";
+import { otherChanges } from "./uncommitted";
 
 type Review = NonNullable<RpcOutput<typeof diffRpc>["review"]>;
 
 // The file's changes on the side, as git status lists it, and how the review numbers their lines,
-// by its changes on the other, read again while they're read of other lines of the index, as
+// by its changes on each side, read again while they're read of other lines of the index, as
 // untilUnchanged reads them.
 export async function reviewedChanges(
   directory: string,
@@ -27,10 +28,12 @@ export async function reviewedChanges(
       otherChanges(directory, listed, path, side, hideWhitespace),
     ]);
 
+    const changes = onSides(side, own, other);
+
     return {
       own,
-      review: reviewIn(side, listed, own, other),
-      changed: indexChanged(side, listed, own, other),
+      review: reviewIn(path, listed, changes),
+      changed: indexChanged(listed, changes),
     };
   });
 

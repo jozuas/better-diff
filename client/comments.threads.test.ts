@@ -54,7 +54,7 @@ function madeOn(line: NumberedLine, side: Side | undefined): Set<string> {
 
   return new Set(
     ways.flatMap((way) => {
-      const target = targetOf(file, line, way);
+      const target = targetOf(file, line, { column: way });
 
       return target === undefined ? [] : [JSON.stringify(target)];
     }),
@@ -74,7 +74,7 @@ test("a comment shows under its line however it was made, inline or on either si
 // The lines the lines shown on the side, or inline, are commented on, each as one string.
 function commentedLines(lines: readonly NumberedLine[], side: Side | undefined): string[] {
   return lines.flatMap((line) => {
-    const target = targetOf(file, line, side);
+    const target = targetOf(file, line, { column: side });
 
     return target === undefined ? [] : [JSON.stringify(target)];
   });

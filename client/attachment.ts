@@ -8,9 +8,8 @@ import { rangeLabel } from "./comments";
 import type { CommentTarget, NumberedFile, ReviewComment } from "./comments";
 import { numberLines, unchangedLines } from "./lines";
 import type { NumberedLine } from "./lines";
-import { numbered, reviewedFile } from "./numbering";
-import type { CommentedFile, Numbering } from "./numbering";
-import type { Side } from "./side-by-side";
+import { numbered, reviewedFile, versionOn } from "./numbering";
+import type { CommentedFile, Numbering, Version } from "./numbering";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -56,37 +55,39 @@ function lastUpTo(renumber: (number: number) => number | undefined, number: numb
   return 0;
 }
 
-const signs = { old: "-", new: "+" } as const;
+// The sign a hunk's header has before each version's range: the review has HEAD as the version it
+// goes from, and the worktree as the one it goes to.
+const signs = { head: "-", worktree: "+" } as const;
 
-// The side's range in the hunk's header, as git writes it, of the hunk's lines as the review numbers
-// them: from the first of them that the side's version has, and how many it has, or, where it has
-// none, after the last line before them that it has. A hunk without lines on the side starts after
-// the line before it, and one with lines that the side's version hasn't starts with one of them.
-function rangeOf(side: Side, hunk: Hunk, lines: readonly NumberedLine[], review: Numbering) {
+// The version's range in the hunk's header, as git writes it, of the hunk's lines as the review
+// numbers them: from the first of them that the version has, and how many it has, or, where it has
+// none, after the last line before them that it has. A hunk without lines of the version starts
+// after the line before it, and one with lines that the version hasn't starts with one of them.
+function rangeOf(version: Version, hunk: Hunk, lines: readonly NumberedLine[], review: Numbering) {
   const kept = lines.flatMap((line) => {
-    const number = numbered(line, side, review);
+    const number = numbered(line, version, review);
 
     return number === undefined ? [] : [number];
   });
 
-  const start = side === "old" ? hunk.oldStart : hunk.newStart;
+  const start = review[version].column === "old" ? hunk.oldStart : hunk.newStart;
 
-  return range(signs[side], kept[0] ?? lastUpTo(review[side], start), kept.length);
+  return range(signs[version], kept[0] ?? lastUpTo(review[version].number, start), kept.length);
 }
 
 // The hunk's header as git writes it, of its lines as the review numbers them, without the line git
 // writes after it, as of the function the hunk is in. Where the file's other diff changes nothing,
 // it's git's.
 function hunkHeader(hunk: Hunk, lines: readonly NumberedLine[], review: Numbering): string {
-  return `@@ ${rangeOf("old", hunk, lines, review)} ${rangeOf("new", hunk, lines, review)} @@`;
+  return `@@ ${rangeOf("head", hunk, lines, review)} ${rangeOf("worktree", hunk, lines, review)} @@`;
 }
 
 const types = { context: "context", removed: "remove", added: "add" } as const;
 
 function contextLine(line: NumberedLine, review: Numbering): ContextLine {
   return {
-    oldLineNumber: numbered(line, "old", review) ?? null,
-    newLineNumber: numbered(line, "new", review) ?? null,
+    oldLineNumber: numbered(line, "head", review) ?? null,
+    newLineNumber: numbered(line, "worktree", review) ?? null,
     type: types[line.kind],
     content: line.text,
   };
@@ -97,13 +98,14 @@ function contextLine(line: NumberedLine, review: Numbering): ContextLine {
 const around = 3;
 
 // Where a comment's line is in one of its file's diffs: the comment, on the lines its lines are in
-// the file's versions now, the diff, the section of the diff it's in, its hunk, or undefined for a
-// run of unchanged lines, and where that comes in the file, the section's lines, and the line at its
-// index among them, the index of the first of the comment's lines, and how the review numbers the
-// diff's lines.
+// the file's versions now, the diff, whether it changes the file, the section of the diff it's in,
+// its hunk, or undefined for a run of unchanged lines, and where that comes in the file, the
+// section's lines, and the line at its index among them, the index of the first of the comment's
+// lines, and how the review numbers the diff's lines.
 interface Located {
   target: ReviewComment;
   diff: CommentedFile["diff"];
+  changesFile: boolean;
   hunk: Hunk | undefined;
   section: number;
   lines: NumberedLine[];
@@ -113,9 +115,9 @@ interface Located {
   numbering: Numbering;
 }
 
-// Whether the line of the file's diff is the one on the side, as the review numbers it.
+// Whether the line of the file's diff is the one a comment is kept on, as the review numbers it.
 function isLine(file: NumberedFile, line: NumberedLine, on: LineOnSide): boolean {
-  return numbered(line, on.side, file.numbering) === on.line;
+  return numbered(line, versionOn(on.side), file.numbering) === on.line;
 }
 
 // The index among the section's lines of the first of the comment's lines, of a comment on several,
@@ -168,6 +170,7 @@ function locate({ diff, read, file }: ReviewedDiff, target: ReviewComment): Loca
       return {
         target,
         diff,
+        changesFile: read.kind !== "unchanged",
         ...section,
         lines,
         at,
@@ -218,8 +221,8 @@ export type Unsent = "gone" | "unread";
 
 // A diff of a file comments are on, as read now: its hunks, what the review numbers their lines by,
 // unless it was read of other lines of the index than the other, and where it's read with them,
-// every line of the version it goes to.
-type ReadDiff = Pick<Diff, "hunks" | "review"> & Partial<Pick<Diff, "contents">>;
+// every line of the version it goes to, and what kind of diff it is.
+type ReadDiff = Pick<Diff, "hunks" | "review" | "kind"> & Partial<Pick<Diff, "contents">>;
 
 // The diff of a file comments are on, as read now, or undefined where it can't be read.
 type DiffOf = (file: CommentedFile) => ReadDiff | undefined;
@@ -266,8 +269,10 @@ function fileRead(diffOf: DiffOf, path: string): FileRead {
 }
 
 // Where the comment's line is in the diffs of its file, the unstaged one's or else the staged one's,
-// but one that changes the line before one that has it unchanged, its lines placed on those their
-// lines are in its file's versions now, and what the review sends of it.
+// but one that changes the line before one that has it unchanged, and one that changes the file, as
+// git status lists it on its side, before one without changes, which has the line only for the
+// review to read, its lines placed on those their lines are in its file's versions now, and what the
+// review sends of it.
 function placementOf(comment: ReviewComment, { unstaged, staged, versions }: FileRead): Placement {
   if (unstaged === undefined || staged === undefined) {
     return { located: undefined, unsent: "unread" };
@@ -280,7 +285,10 @@ function placementOf(comment: ReviewComment, { unstaged, staged, versions }: Fil
       ? []
       : [unstaged, staged].flatMap((reviewed) => locate(reviewed, target) ?? []);
 
-  const located = found.find(({ line }) => line.kind !== "context") ?? found[0];
+  const located =
+    found.find(({ line }) => line.kind !== "context") ??
+    found.find(({ changesFile }) => changesFile) ??
+    found[0];
 
   return located === undefined
     ? { located, unsent: "gone" }

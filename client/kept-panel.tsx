@@ -8,14 +8,20 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { changesRpc } from "../shared/changes";
 import { commitRpc, committedFilesRpc, comparisonRpc } from "../shared/comparison";
-import { betweenRead, narrowingRead, selectedRead, selectionGone } from "./committed-files";
+import {
+  betweenRead,
+  committedFilesQuery,
+  narrowingRead,
+  selectedRead,
+  selectionGone,
+} from "./committed-files";
 import { comparedOf } from "./compared-model";
 import type { Compared } from "./compared-model";
 import { forgotten } from "./comparison";
 import type { Comparison, Picked, SelectedCommit } from "./comparison";
 import { toggled } from "./groups";
 import type { Changes, Hidden, Open } from "./groups";
-import { selecting, selectionNow } from "./kept-selection";
+import { selecting, selectionNow, showing } from "./kept-selection";
 import type { Selection, SelectionNow } from "./kept-selection";
 import { listedAnew, openedAfter } from "./opened";
 import type { ListedOf } from "./opened";
@@ -128,16 +134,7 @@ function useCompared(
   const between = betweenRead(comparison.data, narrowing);
 
   const files = useQuery({
-    queryKey: [directory, "committed files", JSON.stringify(between)],
-    queryFn: async () => {
-      if (between === undefined) {
-        return [];
-      }
-
-      const listed = await listFiles({ directory, ...between });
-
-      return listed.files;
-    },
+    ...committedFilesQuery(directory, between, listFiles),
     enabled: narrowing !== undefined,
   });
 
@@ -305,9 +302,8 @@ function useKeptState(tab: PluginTab, directory: string, changes: Listed | undef
     onSelect: (next) => {
       select(selecting({ selected, open, held: uncommitted }, next, compared, hidden));
     },
-    onOpenUncommitted: (file) => {
-      setKeptSelection("uncommitted");
-      setOpen(file);
+    onShowFile: (file) => {
+      select(showing({ selected, open, held: uncommitted }, file));
     },
     sidebarTab,
     onSidebarTab: setSidebarTab,

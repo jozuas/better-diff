@@ -146,11 +146,50 @@ test("the committed files are those listed, with the commit selected, if one is"
     title: "FILES IN a1b2c3d",
     empty: "No changes",
     between: { from: "9f8e7d6c5b4a", to: "a1b2c3d4e5f6" },
+    commentable: false,
     files,
     commit,
   });
   expect(committedOf(comparisonOf(), all, files)).toMatchObject({ files, commit: undefined });
   expect(committedOf(comparisonOf(), newOnBase, files).commit).toBeUndefined();
+});
+
+// The commit HEAD is at, selected among the branch's commits.
+const atHead: Narrowing = {
+  kind: "commit",
+  group: "commits",
+  commit: selectedCommit({ hash: head, short: "aaaa111", parent: "9f8e7d6c5b4a" }),
+};
+
+test.each([
+  ["the worktree, whose lines can be commented on", comparisonOf(), true],
+  ["another branch, which takes no comments", comparisonOf({ head: feature }), false],
+  [
+    "a commit, though it's the one HEAD is at",
+    comparisonOf({ head: comparedCommit("aaaa1111") }),
+    false,
+  ],
+])(
+  "the committed files' diffs that go to the commit HEAD is at are read with how the review numbers their lines only while the head is the worktree: %s",
+  (_, comparison, commentable) => {
+    expect(committedOf(comparison, all, []).commentable).toBe(commentable);
+    expect(committedOf(comparison, atHead, []).commentable).toBe(commentable);
+  },
+);
+
+test.each([
+  ["a commit HEAD isn't at", inCommit],
+  ["what's new on the base", newOnBase],
+  ["a commit new on the base", { kind: "commit", group: "newOnBase", commit } as const],
+])(
+  "the committed files' diffs that go to %s aren't read with how the review numbers their lines, as none of them can be commented on",
+  (_, narrowing) => {
+    expect(committedOf(comparisonOf(), narrowing, []).commentable).toBe(false);
+  },
+);
+
+test("the committed files' diffs go to nothing HEAD is at where they go between nothing, and aren't read with how the review numbers their lines", () => {
+  expect(committedOf(comparisonOf(noBase), all, []).commentable).toBe(false);
 });
 
 test.each([

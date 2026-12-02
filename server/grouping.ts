@@ -61,3 +61,18 @@ export function repositoriesOf(
     staged: repositoriesIn(entries, "staged"),
   };
 }
+
+// The files at the paths, each with the entries git status lists it in: two for a file deleted from
+// the index and untracked.
+export function listingsOf(
+  entries: readonly Entry[],
+  read: readonly string[],
+): Map<string, Entry[]> {
+  const listings = new Map<string, Entry[]>(read.map((path) => [path, []]));
+
+  for (const entry of entries) {
+    listings.get(entry.path)?.push(entry);
+  }
+
+  return listings;
+}

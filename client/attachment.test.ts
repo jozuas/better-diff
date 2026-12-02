@@ -9,6 +9,7 @@ import { reviewOf, reviewedDiffs } from "./attachment";
 import { targetOf } from "./comments";
 import type { CommentTarget } from "./comments";
 import type { NumberedLine } from "./lines";
+import { versionOn } from "./numbering";
 import { shows } from "./side-by-side";
 import type { Side } from "./side-by-side";
 
@@ -77,7 +78,7 @@ function sentWith(
   side: Side | undefined,
 ): (SentWith | "not the hunk's lines")[] {
   return lines.flatMap((line, at): (SentWith | "not the hunk's lines")[] => {
-    const target = targetOf(numberedFile(file.path), line, side);
+    const target = targetOf(numberedFile(file.path), line, { column: side });
 
     if (target === undefined) {
       return [];
@@ -156,7 +157,9 @@ test("a line is sent with its numbers in each version it's in, and whether it's 
 function hasLine(numbered: readonly NumberedLine[][], target: CommentTarget): boolean {
   return numbered.some((lines) =>
     lines.some(
-      (line) => targetOf(numberedFile(target.path), line, target.side)?.line === target.line,
+      (line) =>
+        targetOf(numberedFile(target.path), line, { versions: [versionOn(target.side)] })?.line ===
+        target.line,
     ),
   );
 }

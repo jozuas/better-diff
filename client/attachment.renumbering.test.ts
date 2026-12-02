@@ -3,7 +3,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
-import { partlyStaged, restaged } from "../test/comments";
+import { diffKind, partlyStaged, restaged } from "../test/comments";
 import { placedByFile, reviewOf } from "./attachment";
 import type { PlacedComment } from "./attachment";
 import { shownOn, targetOf } from "./comments";
@@ -48,14 +48,19 @@ function hunk(oldStart: number, newStart: number, written: readonly string[]) {
 
 type Diffs = Record<CommentedFile["diff"], Pick<Diff, "hunks"> & Partial<Pick<Diff, "review">>>;
 
-const others = { unstaged: "staged", staged: "unstaged" } as const;
-
-// The file's diff, as read with what the review numbers its lines by: the hunks of the file's other
-// diff.
-function readOf(diffs: Diffs, diff: CommentedFile["diff"]): Pick<Diff, "hunks" | "review"> {
+// The file's diff, as read with what the review numbers its lines by: the hunks of the file's
+// diffs.
+function readOf(
+  diffs: Diffs,
+  diff: CommentedFile["diff"],
+): Pick<Diff, "hunks" | "review" | "kind"> {
   const read = diffs[diff];
 
-  return { ...read, review: read.review ?? { other: diffs[others[diff]].hunks } };
+  return {
+    ...read,
+    kind: diffKind(read.hunks),
+    review: read.review ?? { path, staged: diffs.staged.hunks, unstaged: diffs.unstaged.hunks },
+  };
 }
 
 // The file's diff, with how the review numbers its lines, by the file's other diff.
@@ -81,7 +86,7 @@ function madeOn(
     .flatMap(numberLines)
     .find((each) => numberIn(each, side) === number);
 
-  return line === undefined ? undefined : targetOf(numberedIn(diffs, diff), line, way);
+  return line === undefined ? undefined : targetOf(numberedIn(diffs, diff), line, { column: way });
 }
 
 // The context a comment on the target is sent with, by the file's diffs.
@@ -305,7 +310,7 @@ function misnumbered(
 // Each line the diffs show that can be commented on, each way it can be, and what that's on.
 function commentedLines(diffs: Diffs): { line: NumberedLine; target: CommentTarget }[] {
   return linesOf(diffs).flatMap(({ diff, line, way }) => {
-    const target = targetOf(numberedIn(diffs, diff), line, way);
+    const target = targetOf(numberedIn(diffs, diff), line, { column: way });
 
     return target === undefined ? [] : [{ line, target }];
   });
@@ -325,7 +330,7 @@ test("a comment on a partly staged file is on the line of HEAD or the worktree t
     fc.property(partlyStaged, ({ versions, diffs }) => {
       const made = linesOf(diffs).map(({ diff, line, way }) => ({
         line,
-        target: targetOf(numberedIn(diffs, diff), line, way),
+        target: targetOf(numberedIn(diffs, diff), line, { column: way }),
         expected: expectedOn(line, way, versions),
       }));
 

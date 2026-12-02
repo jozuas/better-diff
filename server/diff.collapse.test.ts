@@ -179,7 +179,11 @@ test("reads a collapsed diff's hunks and contents when asked to expand it, and i
       ],
       contents: [{ text: "b", runs: [] }],
       newLines: 1,
-      review: { other: [] },
+      review: {
+        path: "yarn.lock",
+        staged: [],
+        unstaged: [{ oldStart: 1, newStart: 1, lines: [{ kind: "removed" }, { kind: "added" }] }],
+      },
     });
     await expect(readDiff({ ...read, expand: false })).resolves.toStrictEqual(collapsed);
   });

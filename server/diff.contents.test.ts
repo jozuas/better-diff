@@ -80,16 +80,28 @@ function linesOf(version: Buffer | undefined): string[] {
   );
 }
 
-// A text diff's contents are the lines of the version it goes to, without runs in a file whose
-// name the highlighter knows no language by, and another kind's are none.
+// The kinds of diff of a text file with every line of the version they go to: a text diff, one
+// whose changes are all to whitespace, while they're hidden, which shows none of them, and one
+// without changes, as of a file git status doesn't list, or on a side it lists none on.
+const withLines = new Set<Diff["kind"]>(["text", "whitespace", "unchanged"]);
+
+// Such a diff's contents are the lines of the version it goes to, without runs in a file whose
+// name the highlighter knows no language by. Another diff's are none.
 function expectedContents(
   kind: Diff["kind"],
   side: Side,
   versions: FileVersions,
 ): Diff["contents"] {
-  return kind === "text"
+  return withLines.has(kind)
     ? linesOf(versions[diffedTo[side]]).map((text) => ({ text, runs: [] }))
     : [];
+}
+
+// How many lines a read that doesn't ask for every line says the version has, of the contents a
+// read that asks has: a text diff, all of them, and another, none, as it reads them only for a read
+// that asks.
+function unaskedLines(kind: Diff["kind"], contents: Diff["contents"]): number {
+  return kind === "text" ? contents.length : 0;
 }
 
 // Changes with six unchanged lines between them, which git puts in one hunk, and with seven, which
@@ -161,14 +173,14 @@ test.each([
 });
 
 test.each(sides)(
-  "%s diff: has every line of the version a text diff goes to, once it's asked for them, and says how many it has, asked for or not",
+  "%s diff: has every line of the version a text diff goes to, or one whose changes are all to hidden whitespace, or one without changes, once it's asked for them, and says how many it has, asked for or not, where it's a text diff",
   async (side) => {
     await fc.assert(
-      fc.asyncProperty(file, async ({ path, versions }) => {
+      fc.asyncProperty(file, fc.boolean(), async ({ path, versions }, hideWhitespace) => {
         await inRepository(async (repository) => {
           setUp(repository, [{ path, versions }], "myers");
 
-          const read = { directory: repository, path, side };
+          const read = { directory: repository, path, side, hideWhitespace };
           const { kind, contents, newLines } = await readDiff({ ...read, entire: true });
           const expected = expectedContents(kind, side, versions);
 
@@ -176,11 +188,26 @@ test.each(sides)(
           expect(newLines).toBe(expected.length);
           await expect(readDiff(read)).resolves.toMatchObject({
             contents: [],
-            newLines: expected.length,
+            newLines: unaskedLines(kind, expected),
           });
         });
       }),
-      { numRuns: 30 },
+      {
+        numRuns: 30,
+        examples: [
+          [
+            {
+              path: "a",
+              versions: {
+                head: Buffer.from("a\tb\nc\n"),
+                index: Buffer.from("a b\nc \n"),
+                worktree: Buffer.from("a  b\r\nc\n"),
+              },
+            },
+            true,
+          ],
+        ],
+      },
     );
   },
   timeout,

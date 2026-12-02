@@ -42,6 +42,26 @@ export function labelOf({
   return labels[kind];
 }
 
+// The kinds of diff with a label whose changes show none of the file's lines, though its versions
+// have them: a rename on its own, and with whitespace changes hidden, changes only to whitespace. A
+// read that asks for every line has them, so that a comment on one shows under it, as it does under
+// one of a mode change on its own, which has no label.
+const linelessKinds: ReadonlySet<Diff["kind"]> = new Set(["renamed", "whitespace"]);
+
+// Whether a diff shows its lines, as a run of them with a line commented on shows, whatever its
+// label says: one without a label, and one of a kind whose changes show none of the lines its
+// versions have, unless it's collapsed.
+export function showsLines({
+  kind,
+  hunks,
+  collapsed,
+}: Pick<Diff, "kind" | "hunks" | "collapsed">): boolean {
+  return (
+    labelOf({ kind, hunks, collapsed }) === undefined ||
+    (collapsed === undefined && linelessKinds.has(kind))
+  );
+}
+
 // What a hunk's bar says of the unchanged lines before the hunk: how many the diff leaves out, or
 // while they show, that it hides them.
 function unchangedLabel(count: number, shown: boolean): string {

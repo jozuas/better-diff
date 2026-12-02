@@ -100,3 +100,28 @@ export async function expectBetween(
   expect(shown.y).toBeGreaterThan(over.y);
   expect(shown.y).toBeLessThan(under.y);
 }
+
+// Whether the pending comment that says the body is under the line with the text, and above the one
+// with the other, as they show now, as a poll that waits for it asks.
+export async function isBetween(
+  page: Page,
+  body: string,
+  above: string,
+  below: string,
+): Promise<boolean> {
+  const over = await box(line(page, above));
+  const shown = await box(pending(page, body));
+  const under = await box(line(page, below));
+
+  return over.y < shown.y && shown.y < under.y;
+}
+
+// Expects the pending comment that says the body to be under the line with the text.
+export async function expectUnder(page: Page, body: string, above: string): Promise<void> {
+  await expect(pending(page, body)).toBeVisible();
+
+  const over = await box(line(page, above));
+  const shown = await box(pending(page, body));
+
+  expect(shown.y).toBeGreaterThan(over.y);
+}

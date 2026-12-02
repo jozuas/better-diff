@@ -58,3 +58,11 @@ export function headRefOf({ git: gitDirectory, common }: Repository): string | u
     ? join(common, ...head.slice("ref: ".length).trimEnd().split("/"))
     : undefined;
 }
+
+// The tree a diff goes from where it goes from no commit, the empty one, which every file the other
+// has is new to, by its hash in the repository's hash algorithm.
+export async function emptyTree(directory: string): Promise<string> {
+  const output = await git(directory, "hash-object", ["-t", "tree", "--stdin"]);
+
+  return output.toString().trim();
+}

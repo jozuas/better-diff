@@ -38,7 +38,7 @@ const fileDiffs = fc.func(
 );
 
 // The file's diff, as the generated diffs have it, if it can be read.
-function diffIn(diffs: Diffs): (file: CommentedFile) => Pick<Diff, "hunks"> | undefined {
+function diffIn(diffs: Diffs): (file: CommentedFile) => Pick<Diff, "hunks" | "kind"> | undefined {
   return ({ diff, path }) => {
     const { side, read } = diffs(path);
 
@@ -229,7 +229,12 @@ test("a file's comments are listed in the order of their lines in its unstaged d
 });
 
 test("a comment's file opens from the group that lists it: a staged one's from STAGED, an unstaged one's from MODIFIED or else UNTRACKED", () => {
-  const listed = { modified: ["m.txt"], untracked: ["u.txt"], staged: ["m.txt", "s.txt"] };
+  const listed = {
+    modified: ["m.txt"],
+    untracked: ["u.txt"],
+    staged: ["m.txt", "s.txt"],
+    committed: [],
+  };
 
   expect(openFileOf({ diff: "staged", path: "m.txt" }, listed)).toStrictEqual({
     group: "staged",

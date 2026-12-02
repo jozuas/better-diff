@@ -4,13 +4,13 @@ import type { diffRpc } from "../shared/diff";
 import type { Anchor, CommentTarget } from "./comments";
 import { numberLines, unchangedLines } from "./lines";
 import type { IndexedLine, NumberedLine } from "./lines";
-import { numbered, numberIn } from "./numbering";
-import type { Numbering } from "./numbering";
+import { numbered, numberIn, versionOn } from "./numbering";
+import type { Numbering, Version } from "./numbering";
 import type { Side } from "./side-by-side";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
-// A line on a side, as the review numbers it.
+// A line of a version, as the review numbers it, on the side a comment on it is kept on.
 interface LineOnSide {
   side: Side;
   line: number;
@@ -42,7 +42,7 @@ function nextTo(
       break;
     }
 
-    const number = numbered(line, side, numbering);
+    const number = numbered(line, versionOn(side), numbering);
 
     if (number !== undefined) {
       if (number !== from + step * (found.length + 1)) {
@@ -77,9 +77,8 @@ export function anchored<On extends LineOnSide>(
 
 // The lines of the versions the review numbers lines in, by their numbers there, as comments are
 // placed on them, without whitespace, as Hide whitespace has a line whose only change is to
-// whitespace unchanged: HEAD's, on the old side, and the worktree's, on the new one, where they're
-// known.
-export type Versions = Record<Side, readonly string[] | undefined>;
+// whitespace unchanged, or undefined for a version the review has no lines of, as a binary file.
+export type Versions = Record<Version, readonly string[] | undefined>;
 
 // The text without the whitespace git's --ignore-all-space ignores, which Hide whitespace diffs with:
 // spaces, tabs, and `\r` and `\n`, but not other spaces, as a non-breaking one, whose change it shows.
@@ -87,26 +86,21 @@ function squeezed(text: string): string {
   return text.replaceAll(/[\t\n\r ]/gu, "");
 }
 
-// A diff of a file, as read with every line of its version.
-type Read = Pick<Diff, "hunks"> & Partial<Pick<Diff, "contents">>;
+// A diff of a file, as read with every line of its version, and how the review numbers its lines.
+type Read = Pick<Diff, "hunks" | "review"> & Partial<Pick<Diff, "contents">>;
 
-// The lines of the versions the diff goes from and to, as `Versions` has them, or undefined for a
-// diff without lines, as of a file with no changes there, or only renamed there, or whose mode only
-// changed, or only its whitespace, while whitespace changes are hidden.
-function linesOf({ hunks, contents = [] }: Read): Record<Side, string[]> | undefined {
-  if (hunks.length === 0 && contents.length === 0) {
-    return undefined;
-  }
-
+// The lines of the versions the diff goes from, in its old column, and to, in its new one, as
+// `Versions` has a version's.
+function linesOf({ hunks, contents = [] }: Read): Record<Side, string[]> {
   const { before, after } = unchangedLines({ hunks, contents });
   const lines: Record<Side, string[]> = { old: [], new: [] };
 
   for (const line of [before, ...after, ...hunks.map(numberLines)].flat()) {
-    for (const side of ["old", "new"] as const) {
-      const number = numberIn(line, side);
+    for (const column of ["old", "new"] as const) {
+      const number = numberIn(line, column);
 
       if (number !== undefined) {
-        lines[side][number - 1] = squeezed(line.text);
+        lines[column][number - 1] = squeezed(line.text);
       }
     }
   }
@@ -114,23 +108,23 @@ function linesOf({ hunks, contents = [] }: Read): Record<Side, string[]> | undef
   return lines;
 }
 
-// The versions of a file the review numbers lines in, as its unstaged diff and its staged one have
-// them, read with every line of their versions, or undefined until both are read: HEAD, which the
-// staged diff goes from, or the index, which the unstaged diff goes from, where the staged diff has
-// no lines, and the worktree, which the unstaged diff goes to, or the index, which the staged diff
-// goes to, where the unstaged diff has none.
+// The versions of a file the review numbers lines in, as its staged diff and its unstaged one have
+// them, read with every line of their versions: HEAD, which the staged diff goes from, and the
+// worktree, which the unstaged diff goes to, each where that diff numbers lines, and else none of its
+// lines, as of a binary file. Undefined until both are read with how the review numbers their
+// lines.
 export function versionsOf(
   unstaged: Read | undefined,
   staged: Read | undefined,
 ): Versions | undefined {
-  if (unstaged === undefined || staged === undefined) {
+  if (unstaged?.review === undefined || staged?.review === undefined) {
     return undefined;
   }
 
-  const fromIndex = linesOf(unstaged);
-  const toIndex = linesOf(staged);
-
-  return { old: (toIndex ?? fromIndex)?.old, new: (fromIndex ?? toIndex)?.new };
+  return {
+    head: staged.review.staged === undefined ? undefined : linesOf(staged).old,
+    worktree: unstaged.review.unstaged === undefined ? undefined : linesOf(unstaged).new,
+  };
 }
 
 // How many of the lines next to a line of the version at the index are the anchor's.
@@ -194,14 +188,17 @@ function placedLine(anchor: Anchor, number: number, lines: readonly string[]): n
     : undefined;
 }
 
-// The number of the line on its side in the version the review has there now: by its anchor, or
-// where it has none, or the version's lines aren't known, as of a binary file, its own.
+// The number of the line in its version, as the review has it now: by its anchor, or where it has
+// none, as one kept from before comments had them, its own. None where the review has no lines of
+// the version, as of a binary file.
 function placedOn(on: LineOnSide, versions: Versions): number | undefined {
-  const lines = versions[on.side];
+  const lines = versions[versionOn(on.side)];
 
-  return on.anchor === undefined || lines === undefined
-    ? on.line
-    : placedLine(on.anchor, on.line, lines);
+  if (lines === undefined) {
+    return undefined;
+  }
+
+  return on.anchor === undefined ? on.line : placedLine(on.anchor, on.line, lines);
 }
 
 // Whether the first of a comment's lines, on the line `first` now, comes before its last, on the

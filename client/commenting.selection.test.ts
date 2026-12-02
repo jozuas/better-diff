@@ -8,7 +8,7 @@ import { targetOf } from "./comments";
 import type { CommentTarget, NumberedFile } from "./comments";
 import { numberLines } from "./lines";
 import type { NumberedLine } from "./lines";
-import { numbered as reviewNumber } from "./numbering";
+import { numbered as reviewNumber, reviewedFile, versionOn } from "./numbering";
 import type { Numbering } from "./numbering";
 import type { LineRange } from "./selection";
 import type { Side } from "./side-by-side";
@@ -20,13 +20,24 @@ const sides = fc.constantFrom<Side | undefined>(undefined, "old", "new");
 // The line the pointer is over: any of a few, on any side, or none.
 const pointedAt = fc.option(fc.record({ index: fc.nat(4), side: sides }), { nil: undefined });
 
-// How the review numbers lines, but for those of the numbers on each side, which its version hasn't,
-// as a line only the index has.
+// How the review numbers lines, but for those of the numbers in each version, which it hasn't, as a
+// line only the index has, or one the worktree removes: of an uncommitted diff, whose old column
+// has HEAD's lines and new column the worktree's, or of a committed one, whose new column has both.
 const leavingOut = fc
-  .record({ old: fc.uniqueArray(fc.nat(20)), new: fc.uniqueArray(fc.nat(20)) })
+  .record({
+    head: fc.uniqueArray(fc.nat(20)),
+    worktree: fc.uniqueArray(fc.nat(20)),
+    headIn: fc.constantFrom<Side>("old", "new"),
+  })
   .map((missing): Numbering => ({
-    old: (number) => (missing.old.includes(number) ? undefined : number),
-    new: (number) => (missing.new.includes(number) ? undefined : number),
+    head: {
+      column: missing.headIn,
+      number: (number) => (missing.head.includes(number) ? undefined : number),
+    },
+    worktree: {
+      column: "new",
+      number: (number) => (missing.worktree.includes(number) ? undefined : number),
+    },
   }));
 
 // Lines selected of a hunk's lines, inline or on either side, from a first to a last, of those it
@@ -56,7 +67,7 @@ function selectionModel(
   let end: CommentTarget | undefined;
 
   for (const line of selected) {
-    end = targetOf(numbered, line, side) ?? end;
+    end = targetOf(numbered, line, { column: side }) ?? end;
   }
 
   if (end === undefined) {
@@ -64,7 +75,9 @@ function selectionModel(
   }
 
   for (const line of selected) {
-    const begin = targetOf(numbered, line, end.side) ?? targetOf(numbered, line, side);
+    const begin =
+      targetOf(numbered, line, { column: side, versions: [versionOn(end.side)] }) ??
+      targetOf(numbered, line, { column: side });
 
     if (begin !== undefined) {
       return begin.side === end.side && begin.line === end.line
@@ -106,7 +119,8 @@ function anchorTexts(
   return [
     on.map(({ anchor }) => anchor?.text),
     on.map(
-      ({ side, line }) => lines.find((each) => reviewNumber(each, side, numbering) === line)?.text,
+      ({ side, line }) =>
+        lines.find((each) => reviewNumber(each, versionOn(side), numbering) === line)?.text,
     ),
   ];
 }
@@ -161,6 +175,45 @@ test("inline, a comment on selected lines starts on the side of the line it's on
     anchor: { text: "added", before: [], after: ["context"] },
   });
 });
+
+// Three unchanged lines from line 1, `one`, `two` and `three`, of which the last are removed where
+// that's said.
+function threeLines(lastRemoved: boolean): NumberedLine[] {
+  return numberLines({
+    oldStart: 1,
+    newStart: 1,
+    lines: ["one", "two", "three"].map((text) => ({
+      kind: lastRemoved && text === "three" ? "removed" : "context",
+      text,
+      newline: true,
+      runs: [],
+    })),
+  });
+}
+
+// Every line of `threeLines`, inline, and on the new side, side by side.
+const allThree: LineRange = { file: 0, hunk: 0, first: 0, last: 2 };
+
+test.each([allThree, { ...allThree, side: "new" } as const])(
+  "a comment on lines selected in a committed diff that HEAD's at, the last of which the worktree removes, starts in HEAD, as the same lines selected in the uncommitted diff do",
+  (selected) => {
+    const committed = reviewedFile(
+      { diff: "committed", path: "a.txt" },
+      {
+        review: {
+          path: "a.txt",
+          staged: [],
+          unstaged: [{ oldStart: 3, newStart: 2, lines: [{ kind: "removed" }] }],
+        },
+      },
+    );
+
+    const uncommitted = startedOn(file, threeLines(true), allThree);
+
+    expect(startedOn(committed, threeLines(false), selected)).toStrictEqual(uncommitted);
+    expect(uncommitted).toMatchObject({ side: "old", line: 3, start: { side: "old", line: 1 } });
+  },
+);
 
 test("a comment on no lines selected is on the line the pointer is over, if it can be commented on", () => {
   const lines = numberLines({
