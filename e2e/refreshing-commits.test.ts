@@ -14,6 +14,7 @@ import {
 import { expect, test } from "./fixtures";
 import { heading, headingOf } from "./keyboard";
 import { button, group } from "./panel";
+import { refuseCommitReads } from "./refusing";
 
 test("the commits' groups and COMMITTED FILES refresh as HEAD moves, as by a commit", async ({
   app,
@@ -60,6 +61,44 @@ test("a selected commit its group no longer lists, as once it's amended, is no l
   await showTab(page, "Files");
 
   await expect(group(page, "COMMITTED FILES (2)")).toHaveText(["a.txt", "b.txt"]);
+});
+
+test("a selected commit that can't be read again stays selected, as it was last read, and shows as it is once it's read again", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitFile(repository, "a.txt", "changed a\n");
+  commitFile(repository, "b.txt", "b\n");
+
+  const reads = await refuseCommitReads(page);
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await commitRow(page, "COMMITS (2)", "Change a.txt").click();
+
+  const short = shortOf(repository, "HEAD~1");
+
+  await expect(commitBar(page, short)).toBeVisible();
+
+  await reads.refuse();
+  commitOnto(repository, "refs/heads/feature", "origin/main", "Feature work");
+  await app.focus();
+
+  // Once the read and the three tries again that Paseo's queries make have failed.
+  await expect.poll(reads.refused, { timeout: 20_000 }).toBeGreaterThanOrEqual(4);
+
+  await reads.allow();
+  commitOnto(repository, "refs/remotes/origin/main", "origin/main", "Fetched");
+  await app.focus();
+
+  await expect(heading(page, "NEW ON BASE (1)")).toBeVisible();
+  await expect(commitBar(page, short)).toContainText("Change a.txt");
+
+  await showTab(page, "Files");
+
+  await expect(group(page, `FILES IN ${short} (1)`)).toHaveText(["a.txt"]);
 });
 
 test("a base that something else moves, as a fetch does, shows as it is once Paseo's window regains focus", async ({

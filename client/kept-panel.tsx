@@ -44,8 +44,9 @@ interface Comparing extends Picked {
   onGone: () => void;
 }
 
-// The commit the tab keeps selected, as read, once the comparison is: null where none is, or its
-// group no longer lists it, as where it can't be read, and undefined until it's read.
+// The commit the tab keeps selected, as last read, once the comparison is: null where none is, or
+// a read found its group no longer lists it, and undefined until a read finds either. A read that
+// fails leaves it as it was, as the commit may be there still.
 function useSelected(
   directory: string,
   comparison: Comparison | undefined,
@@ -69,7 +70,7 @@ function useSelected(
     staleTime: Infinity,
   });
 
-  return read.isError ? null : read.data;
+  return read.data;
 }
 
 // Tells the tab to forget a base or a head the repository no longer has, once the comparison is

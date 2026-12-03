@@ -402,7 +402,7 @@ So that what an agent committed can be reviewed as what it left uncommitted is. 
 
 - The commits' groups refresh as HEAD moves, as by a commit, an amend or a rebase, within a second or so, as the worktree's groups do, which refresh as it moves already.
 - A base, or a head other than the worktree, that something else moves, as a commit in another worktree or a fetch does, is a change nothing tells of (see Refreshing): the groups follow it once Paseo's window regains focus, or within half a minute. So does a default base that changes, as once another is picked in Paseo.
-- A selected commit its group no longer lists, as once it's amended or rebased, is no longer selected: COMMITS's heading is, and all of the branch's commits show again.
+- A selected commit its group no longer lists, as once it's amended or rebased, is no longer selected: COMMITS's heading is, and all of the branch's commits show again. One that can't be read again, as while Paseo can't reach Better Diff's server, stays selected, as it was last read, until a read finds whether its group still lists it.
 - Once the open file leaves COMMITTED FILES, the view moves on to the next file in it, as in the other groups, and the line at the top of the view stays in place as its diff changes.
 
 ### Later, after version 2
