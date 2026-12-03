@@ -7,6 +7,7 @@ import {
   listedSection,
   morePages,
   pageQueries,
+  listsOnTo,
   readTogether,
 } from "./commit-lists";
 import type { CommitSection, PagesAsked, ReadCommits } from "./commit-lists";
@@ -17,6 +18,7 @@ afterEach(() => {
 
 const recent: CommitSection = {
   group: "commits",
+  key: "recent",
   title: "RECENT COMMITS",
   heading: "RECENT COMMITS",
   range: { to: "aaaa1111", not: null },
@@ -26,7 +28,12 @@ const recent: CommitSection = {
 
 const sections = fc.constantFrom(
   ...commitSections(comparisonOf()),
-  ...commitSections(comparisonOf({ base: comparedCommit("9999ffff") })),
+  ...commitSections(
+    comparisonOf({
+      base: comparedCommit("9999ffff"),
+      picked: { base: "9999ffff", head: "worktree" },
+    }),
+  ),
   recent,
 );
 
@@ -105,8 +112,35 @@ test("a group that lists other commits than the one asked for more, as of anothe
   );
 });
 
+test("a group keeps the pages it was asked for as the commits it lists move, as once HEAD does, and reads them all of the commits it lists then", () => {
+  fc.assert(
+    fc.property(
+      sections,
+      fc.constantFrom("eeee5555", "ffff6666"),
+      fc.integer({ min: 1, max: 3 }),
+      (section, to, times) => {
+        const moved = { ...section, range: { to, not: "9999ffff" } };
+
+        const queries = pageQueries(
+          "/repository",
+          moved,
+          askedFor(section, times),
+          [],
+          listing().list,
+        );
+
+        expect(queries).toHaveLength(times + 1);
+        expect(queries.map(({ queryKey }) => queryKey.at(-3))).toStrictEqual(
+          queries.map(() => JSON.stringify(moved.range)),
+        );
+      },
+    ),
+  );
+});
+
 const newOnBase: CommitSection = {
   group: "newOnBase",
+  key: "new on base",
   title: "NEW ON BASE",
   heading: "NEW ON BASE (3)",
   range: { to: "bbbb2222", not: "aaaa1111" },
@@ -241,21 +275,19 @@ test("a group's pages are read together as the commits of each in turn, with mor
   });
 });
 
-test("a group's pages are read as those read before the first that isn't, without more while that one is being read, though one after it is read", () => {
-  expect(together([first, undefined])).toStrictEqual({ ...first, more: false });
-  expect(together([first, undefined, last])).toStrictEqual({ ...first, more: false });
-  expect(together([first, second, undefined])).toStrictEqual({
-    commits: [...first.commits, ...second.commits],
-    more: false,
-    readAt: 2000,
-  });
-});
-
-test("a group's pages aren't read until the first is, nor are none", () => {
-  expect(together([undefined])).toBeUndefined();
-  expect(together([undefined, second])).toBeUndefined();
-  expect(together([])).toBeUndefined();
-});
+test.each([
+  ["the last is being read", [first, undefined]],
+  ["the first is being read", [undefined, second]],
+  ["one between is being read", [first, undefined, last]],
+  ["the last of three is being read", [first, second, undefined]],
+  ["the only one is being read", [undefined]],
+  ["there are none", []],
+])(
+  "a group's pages aren't read until they all are, so that it keeps the commits it listed meanwhile: not while %s",
+  (_, pages) => {
+    expect(together(pages)).toBeUndefined();
+  },
+);
 
 const page = fc.record(
   {
@@ -266,18 +298,27 @@ const page = fc.record(
   { noNullPrototype: true },
 );
 
-test("a group's pages read together have every commit of the pages read before the first that isn't, in turn", () => {
+test("a group's pages read together have every commit of each, in turn", () => {
   fc.assert(
-    fc.property(
-      fc.array(page, { minLength: 1, maxLength: 4 }),
-      fc.array(fc.option(page, { nil: undefined }), { maxLength: 2 }),
-      (read, rest) => {
-        expect(together([...read, undefined, ...rest])).toMatchObject({
-          commits: read.flatMap(({ commits }) => commits),
-        });
-      },
-    ),
+    fc.property(fc.array(page, { minLength: 1, maxLength: 4 }), (read) => {
+      expect(together(read)).toMatchObject({ commits: read.flatMap(({ commits }) => commits) });
+    }),
   );
+});
+
+test.each([
+  ["it lists the commit selected", ["a", "b"], true, "b", false],
+  ["it doesn't list the commit selected, and has more", ["a", "b"], true, "c", true],
+  ["it has no more, though it doesn't list the commit selected", ["a", "b"], false, "c", false],
+  ["no commit is selected in it, though it has more", ["a", "b"], true, undefined, false],
+])("a group is asked for more of its commits where %s: %s", (_, hashes, more, selected, asked) => {
+  const listed = { commits: hashes.map((hash) => commitOf({ hash })), more, readAt: 0 };
+
+  expect(listsOnTo(listed, selected)).toBe(asked);
+});
+
+test("a group isn't asked for more of its commits while they're read", () => {
+  expect(listsOnTo(undefined, "c")).toBe(false);
 });
 
 const read = { commits: [commitOf()], more: true, readAt: 1234 };

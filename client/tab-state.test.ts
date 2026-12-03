@@ -23,6 +23,20 @@ const picked = fc.oneof(
 
 const sections = fc.shuffledSubarray([...sectionNames]);
 
+// How many pages of its commits a group of commits was asked for, if it was, of the comparison the
+// key names.
+const asked = fc.option(
+  fc.record(
+    { key: fc.string({ unit: "binary" }), pages: fc.integer({ min: 1, max: 9 }) },
+    { noNullPrototype: true },
+  ),
+  { nil: null },
+);
+
+const pages = fc.record({ commits: asked, newOnBase: asked }, { noNullPrototype: true });
+
+const noPages = { commits: null, newOnBase: null };
+
 // What a tab kept.
 const kept: fc.Arbitrary<TabState> = fc.record(
   {
@@ -35,6 +49,7 @@ const kept: fc.Arbitrary<TabState> = fc.record(
     head: fc.option(picked, { nil: null }),
     selected: fc.option(selected, { nil: null }),
     sidebarTab,
+    pages,
   },
   { noNullPrototype: true },
 );
@@ -50,11 +65,12 @@ const shown: fc.Arbitrary<Shown> = fc.record(
     head: picked,
     selected: fc.option(selected, { nil: undefined }),
     sidebarTab,
+    pages,
   },
   { noNullPrototype: true },
 );
 
-test("a tab reads back what it kept: the file list's width, what's open, the sections collapsed and expanded, the filter, the base and the head, what's selected in Commits, and which of the sidebar's tabs shows", () => {
+test("a tab reads back what it kept: the file list's width, what's open, the sections collapsed and expanded, the filter, the base and the head, what's selected in Commits, which of the sidebar's tabs shows, and the pages of commits each group of commits was asked for", () => {
   fc.assert(
     fc.property(kept, (state) => {
       expect(tabState.parse(state)).toStrictEqual(state);
@@ -62,7 +78,7 @@ test("a tab reads back what it kept: the file list's width, what's open, the sec
   );
 });
 
-test("a tab that kept only the file list's width has nothing open, no section collapsed or expanded, no filter, no base or head picked, nothing selected in Commits yet, and Files showing", () => {
+test("a tab that kept only the file list's width has nothing open, no section collapsed or expanded, no filter, no base or head picked, nothing selected in Commits yet, Files showing, and no more pages of commits asked for", () => {
   expect(tabState.parse({ fileListWidth: 380 })).toStrictEqual({
     fileListWidth: 380,
     open: null,
@@ -73,10 +89,11 @@ test("a tab that kept only the file list's width has nothing open, no section co
     head: null,
     selected: null,
     sidebarTab: "files",
+    pages: noPages,
   });
 });
 
-test("a tab starts with the file list 280 wide, nothing open, no section collapsed or expanded, no filter, no base or head picked, nothing selected in Commits yet, and Files showing", () => {
+test("a tab starts with the file list 280 wide, nothing open, no section collapsed or expanded, no filter, no base or head picked, nothing selected in Commits yet, Files showing, and no more pages of commits asked for", () => {
   expect(startingTab).toStrictEqual({
     fileListWidth: 280,
     open: null,
@@ -87,6 +104,7 @@ test("a tab starts with the file list 280 wide, nothing open, no section collaps
     head: null,
     selected: null,
     sidebarTab: "files",
+    pages: noPages,
   });
 });
 
@@ -121,6 +139,8 @@ test.each<[string, object]>([
   ["a base that's neither the worktree, the default base, a branch nor a commit", { base: "main" }],
   ["a head that's neither the worktree, the default base, a branch nor a commit", { head: "HEAD" }],
   ["a sidebar's tab that isn't one", { sidebarTab: "branches" }],
+  ["no pages of commits asked for", { pages: { commits: { key: "commits", pages: 0 } } }],
+  ["pages of commits asked for without what they're of", { pages: { commits: { pages: 2 } } }],
 ])("a tab that kept %s isn't read", (_, state) => {
   expect(tabState.safeParse({ fileListWidth: 280, ...state }).success).toBe(false);
 });
@@ -135,6 +155,7 @@ test("a tab starts showing nothing open, what's new on the base collapsed, no fi
     head: "worktree",
     selected: undefined,
     sidebarTab: "files",
+    pages: noPages,
   });
 });
 
@@ -183,7 +204,7 @@ test("a tab that kept what's new on the base among the sections collapsed shows 
   ).toStrictEqual([]);
 });
 
-test("a tab keeps what's open, what's selected in Commits, which of the sidebar's tabs shows, and the base and the head picked, and shows them again", () => {
+test("a tab keeps what's open, what's selected in Commits, which of the sidebar's tabs shows, the base and the head picked, and the pages of commits asked for, and shows them again", () => {
   const tab: Shown = {
     fileListWidth: 320,
     open: { group: "committed", path: "a" },
@@ -193,6 +214,7 @@ test("a tab keeps what's open, what's selected in Commits, which of the sidebar'
     head: "a1b2c3d",
     selected: { group: "commits", hash: "a1b2c3d" },
     sidebarTab: "commits",
+    pages: { commits: { key: "commits of the worktree", pages: 2 }, newOnBase: null },
   };
 
   expect(keptOf(tab)).toStrictEqual({
@@ -205,6 +227,7 @@ test("a tab keeps what's open, what's selected in Commits, which of the sidebar'
     head: "a1b2c3d",
     selected: { group: "commits", hash: "a1b2c3d" },
     sidebarTab: "commits",
+    pages: { commits: { key: "commits of the worktree", pages: 2 }, newOnBase: null },
   });
   expect(keptOf({ ...tab, open: undefined, selected: undefined })).toMatchObject({
     open: null,

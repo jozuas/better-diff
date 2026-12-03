@@ -1,7 +1,8 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { committedFile, comparisonOf, selectedCommit } from "../test/compared";
+import type { Pickable } from "../shared/comparison";
+import { committedFile, comparisonOf, fixLogin, mergeBase, selectedCommit } from "../test/compared";
 import { filePath } from "../test/file-names";
 import {
   betweenKey,
@@ -12,7 +13,7 @@ import {
   fileViewKey,
   leftOutText,
 } from "./committed-files";
-import type { Between } from "./committed-files";
+import type { Between, Narrowing } from "./committed-files";
 import { fileGroups } from "./groups";
 import type { OpenFile } from "./groups";
 
@@ -206,16 +207,55 @@ test("a view of one file is told apart by its group and its path", () => {
   );
 });
 
-test("a view of a committed file is told apart by the commits its diff goes between", () => {
-  fc.assert(
-    fc.property(filePath, between, between, (path, one, other) => {
-      const key = fileViewKey({ group: "committed", path }, committedBetween(one));
+// What a view of the committed files is of, as the tab has it, and the commits HEAD and the merge
+// base are at, which move as an agent commits.
+const viewed = fc.record({
+  narrowing: fc.oneof(
+    fc.constant<Narrowing>({ kind: "all" }),
+    fc.constant<Narrowing>({ kind: "newOnBase" }),
+    fc.constantFrom("aaaa1111", "bbbb2222").map((hash): Narrowing => ({
+      kind: "commit",
+      group: "commits",
+      commit: selectedCommit({ hash }),
+    })),
+  ),
+  picked: fc.record({
+    base: fc.constantFrom<Pickable>("default", "refs/remotes/origin/main"),
+    head: fc.constantFrom<Pickable>("worktree", "refs/heads/feature"),
+  }),
+  head: fc.constantFrom("dddd4444", "eeee5555"),
+  mergeBase: fc.constantFrom(mergeBase, "ffff6666"),
+});
 
-      expect(fileViewKey({ group: "committed", path }, committedBetween(other)) === key).toBe(
-        same(one, other),
+type Viewed = typeof viewed extends fc.Arbitrary<infer Each> ? Each : never;
+
+function committedViewed({ narrowing, picked, head, mergeBase: from }: Viewed) {
+  const worktree = { ...fixLogin, commit: head };
+
+  return committedOf(comparisonOf({ worktree, picked, mergeBase: from }), narrowing, []);
+}
+
+// Whether the two show the same: the same commit, or all the head's commits or all that's new on
+// the base, of the same base and head picked.
+function sameView(one: Viewed, other: Viewed): boolean {
+  const [first, second] = [one.narrowing, other.narrowing];
+
+  return first.kind === "commit" || second.kind === "commit"
+    ? first.commit?.hash === second.commit?.hash
+    : first.kind === second.kind &&
+        one.picked.base === other.picked.base &&
+        one.picked.head === other.picked.head;
+}
+
+test("a view of a committed file is told apart by the commit selected, or else by what it's narrowed to, of the base and the head picked, and is the same as the commits they're at move", () => {
+  fc.assert(
+    fc.property(filePath, viewed, viewed, (path, one, other) => {
+      const key = fileViewKey({ group: "committed", path }, committedViewed(one));
+
+      expect(fileViewKey({ group: "committed", path }, committedViewed(other)) === key).toBe(
+        sameView(one, other),
       );
     }),
-    { examples: [["a", { from: null, to: "aaaa" }, { from: "aaaa", to: "aaaa" }]] },
   );
 });
 
@@ -224,11 +264,11 @@ test("a view of one of the worktree's files is the same whatever the commits com
     fc.property(
       fc.constantFrom("modified", "untracked", "staged"),
       filePath,
-      between,
-      between,
+      viewed,
+      viewed,
       (group, path, one, other) => {
-        expect(fileViewKey({ group, path }, committedBetween(one))).toBe(
-          fileViewKey({ group, path }, committedBetween(other)),
+        expect(fileViewKey({ group, path }, committedViewed(one))).toBe(
+          fileViewKey({ group, path }, committedViewed(other)),
         );
       },
     ),

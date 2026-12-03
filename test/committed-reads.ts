@@ -29,7 +29,15 @@ export function committedOver(
   commentable: boolean,
   files: readonly CommittedFile[] = [],
 ): Committed {
-  return { title: "COMMITTED FILES", empty: "", between, commentable, files, commit: undefined };
+  return {
+    title: "COMMITTED FILES",
+    empty: "",
+    between,
+    view: "all",
+    commentable,
+    files,
+    commit: undefined,
+  };
 }
 
 // What was asked of the plugin's server of what's committed, in turn.

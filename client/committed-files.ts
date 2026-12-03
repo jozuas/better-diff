@@ -125,6 +125,10 @@ export interface Committed {
   empty: string;
   // What their diffs go between, if anything.
   between: Between | undefined;
+  // What their view shows, which tells it apart from views of others: the same while the commits
+  // their diffs go between move, as HEAD does once an agent commits, so that the view stays where
+  // it is as their diffs change.
+  view: string;
   // Whether their diffs are read with how the review numbers their lines, so that those HEAD has
   // can be commented on: while the head is the worktree, which an agent in the workspace works on,
   // and they go to the commit HEAD is at.
@@ -132,6 +136,17 @@ export interface Committed {
   files: readonly CommittedFile[];
   // The commit selected, if one is, whose bar shows above its files.
   commit: SelectedCommit | undefined;
+}
+
+// What a view of the committed files shows, as narrowed: the commit selected, by its hash, or else
+// all the head's commits or all that's new on the base, of the base and the head as picked, by
+// their names, which stay as they are while the branches they name move.
+function viewOf({ picked }: Comparison, narrowing: Narrowing): string {
+  return JSON.stringify(
+    narrowing.kind === "commit"
+      ? [narrowing.kind, narrowing.commit.hash]
+      : [narrowing.kind, picked],
+  );
 }
 
 export function committedOf(
@@ -145,6 +160,7 @@ export function committedOf(
     title: committedTitle(narrowing),
     empty: emptyCommitted(comparison, narrowing),
     between,
+    view: viewOf(comparison, narrowing),
     commentable: comparison.head === null && between?.to === comparison.worktree.commit,
     files,
     commit: narrowing.commit,
@@ -227,9 +243,9 @@ export function commitAbove(
 }
 
 // What tells a view of one file apart from the views of others: its group and its path, and for a
-// committed file, the commits its diff goes between.
+// committed file, what the committed files' view shows, so that it stays as HEAD moves.
 export function fileViewKey({ group, path }: OpenFile, committed: Committed | undefined): string {
-  return JSON.stringify([group, path, group === "committed" ? committed?.between : undefined]);
+  return JSON.stringify([group, path, group === "committed" ? committed?.view : undefined]);
 }
 
 // What reading the committed files takes: what their diffs go between, once the comparison is read

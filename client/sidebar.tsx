@@ -1,20 +1,17 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { useMutation, useQueries } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useId, useState } from "react";
 import { View } from "react-native";
 
 import type { changesRpc } from "../shared/changes";
-import { commitsRpc } from "../shared/comparison";
 import { contentsRpc } from "../shared/contents";
 import { excludesFileRpc, ignoreRpc, patternsRpc } from "../shared/ignore";
 import type { Controls } from "./actions";
-import { listedSection, morePages, pageQueries, readTogether } from "./commit-lists";
-import type { CommitSection, ListedSection, PagesAsked, ReadCommits } from "./commit-lists";
-import { barShown, groupsOf, sectionsOf, tabShown, uncommittedListed } from "./compared-model";
+import { barShown, groupsOf, tabShown, uncommittedListed } from "./compared-model";
 import type { Compared } from "./compared-model";
 import type { Comparison, Picked } from "./comparison";
 import { SidebarBar } from "./comparison-bar";
@@ -25,6 +22,8 @@ import type { Open, OpenFile, SectionName } from "./groups";
 import { linkedMessage } from "./ignore";
 import type { Place } from "./ignore";
 import type { Ignoring } from "./ignore-prompt";
+import { ListedCommits } from "./listed-commits";
+import type { ListedPages } from "./listed-commits";
 import type { Picking } from "./picker";
 import { Queried } from "./queried";
 import { fileListWidth } from "./resize";
@@ -35,7 +34,7 @@ import { fittingWidth } from "./web";
 type Listed = RpcOutput<typeof changesRpc>;
 
 // What the sidebar shows, which the panel keeps in its tab.
-export interface SidebarState {
+export interface SidebarState extends ListedPages {
   open: Open | undefined;
   onOpen: (open: Open) => void;
   // What the files are filtered by.
@@ -166,66 +165,6 @@ function useFileListWidth(
   };
 }
 
-// The commits a group listed last, while it reads others, as of another base, or none is read.
-function useLastListed(read: ReadCommits | undefined): ReadCommits | undefined {
-  const [last, setLast] = useState<ReadCommits>();
-  const now = read ?? last;
-
-  if (now !== last) {
-    setLast(now);
-  }
-
-  return now;
-}
-
-// One of the groups of commits, if there is one, with the commits it lists, the newest first, read
-// while it's expanded: as many as it lists at first, and a hundred more each time it's asked for
-// more, a page at a time, so that those it lists stay while more are read, until it lists other
-// commits, as of another base. Those it listed last stay until the others are read.
-function useListedGroup(
-  directory: string,
-  section: CommitSection | undefined,
-  collapsed: readonly SectionName[],
-): ListedSection | undefined {
-  const listCommits = useRpc(commitsRpc);
-  const [asked, setAsked] = useState<PagesAsked>();
-
-  const read = useQueries({
-    queries: pageQueries(directory, section, asked, collapsed, listCommits),
-    combine: readTogether,
-  });
-
-  const shown = useLastListed(read);
-
-  return section === undefined
-    ? undefined
-    : listedSection(section, shown, collapsed, () => {
-        setAsked(morePages(section, asked));
-      });
-}
-
-// Each of the groups of commits with the commits it lists: the head's own, and those new on the
-// base, where there are any.
-function useListedSections(
-  directory: string,
-  sections: readonly CommitSection[],
-  collapsed: readonly SectionName[],
-): ListedSection[] {
-  const own = useListedGroup(
-    directory,
-    sections.find(({ group }) => group === "commits"),
-    collapsed,
-  );
-
-  const newOnBase = useListedGroup(
-    directory,
-    sections.find(({ group }) => group === "newOnBase"),
-    collapsed,
-  );
-
-  return [own, newOnBase].flatMap((listed) => listed ?? []);
-}
-
 interface SidebarProps extends SidebarState {
   directory: string;
   changes: UseQueryResult<Listed>;
@@ -256,6 +195,8 @@ export function Sidebar({
   onPick,
   picking,
   onPicking,
+  pages,
+  onPagesAsked,
   open,
   onOpen,
   filter,
@@ -281,51 +222,59 @@ export function Sidebar({
     panelWidth,
   );
 
-  const sections = useListedSections(directory, sectionsOf(compared), collapsed);
-
   return (
     <>
       <View nativeID={fileList} style={{ width }}>
-        <Queried query={changes} theme={theme}>
-          {(data) => (
-            <FileList
-              bar={
-                <SidebarBar
-                  shown={barShown(compared, comparison.error)}
-                  directory={directory}
-                  picking={picking}
-                  onPicking={onPicking}
-                  picked={picked}
-                  onPick={onPick}
-                  panelWidth={panelWidth}
+        <ListedCommits
+          directory={directory}
+          compared={compared}
+          collapsed={collapsed}
+          pages={pages}
+          onPagesAsked={onPagesAsked}
+        >
+          {(sections) => (
+            <Queried query={changes} theme={theme}>
+              {(data) => (
+                <FileList
+                  bar={
+                    <SidebarBar
+                      shown={barShown(compared, comparison.error)}
+                      directory={directory}
+                      picking={picking}
+                      onPicking={onPicking}
+                      picked={picked}
+                      onPick={onPick}
+                      panelWidth={panelWidth}
+                      theme={theme}
+                    />
+                  }
+                  groups={groupsOf(compared, filter, open)}
+                  tab={tabShown(compared, sidebarTab)}
+                  onTab={onSidebarTab}
+                  uncommitted={uncommittedListed(compared)}
+                  sections={sections}
+                  selected={selected}
+                  onSelect={onSelect}
+                  repositories={data.repositories}
+                  open={open}
+                  onOpen={onOpen}
+                  onOpenGroup={(group) => {
+                    onOpen({ group });
+                  }}
+                  filter={filter}
+                  onFilter={onFilter}
+                  collapsed={collapsed}
+                  onToggle={onToggle}
+                  controls={controls}
+                  onCopy={onCopy}
+                  ignoring={ignoring}
+                  pending={pending}
                   theme={theme}
                 />
-              }
-              groups={groupsOf(compared, filter, open)}
-              tab={tabShown(compared, sidebarTab)}
-              onTab={onSidebarTab}
-              uncommitted={uncommittedListed(compared)}
-              sections={sections}
-              selected={selected}
-              onSelect={onSelect}
-              repositories={data.repositories}
-              open={open}
-              onOpen={onOpen}
-              onOpenGroup={(group) => {
-                onOpen({ group });
-              }}
-              filter={filter}
-              onFilter={onFilter}
-              collapsed={collapsed}
-              onToggle={onToggle}
-              controls={controls}
-              onCopy={onCopy}
-              ignoring={ignoring}
-              pending={pending}
-              theme={theme}
-            />
+              )}
+            </Queried>
           )}
-        </Queried>
+        </ListedCommits>
       </View>
       <Separator
         width={width}

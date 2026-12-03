@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { pickable } from "../shared/comparison";
 import type { Pickable } from "../shared/comparison";
+import type { PagesAsked } from "./commit-lists";
 import type { CommitGroup, GroupName, SectionName } from "./groups";
 import { defaultWidth } from "./resize";
 
@@ -41,6 +42,20 @@ const selected = z.union([z.literal("uncommitted"), z.literal("commits"), narrow
 
 export type Selected = z.infer<typeof selected>;
 
+// How many pages of its commits a group of commits was asked for, of the comparison the key names.
+const pagesAsked = z.object({
+  key: z.string(),
+  pages: z.int().positive(),
+}) satisfies z.ZodType<PagesAsked>;
+
+// The pages each group of commits was asked for, if it was.
+const pages = z.object({
+  commits: pagesAsked.nullable().default(null),
+  newOnBase: pagesAsked.nullable().default(null),
+});
+
+export type Pages = z.infer<typeof pages>;
+
 // Which of the sidebar's tabs shows.
 const sidebarTab = z.enum(["files", "commits"]);
 
@@ -50,9 +65,9 @@ export type SidebarTab = z.infer<typeof sidebarTab>;
 // anything, the sections collapsed, and of those that start collapsed, the ones expanded, the
 // filter, the base and the head picked, or nothing for either, which is the default base, as the
 // base, and the worktree, as the head, what's selected in Commits, once the tab has started with
-// something, and which of the sidebar's tabs shows. A tab kept with only the width has the rest as
-// a tab starts. What a tab kept besides, as the review it kept before the workspace kept reviews,
-// isn't read.
+// something, which of the sidebar's tabs shows, and the pages of commits each group of commits was
+// asked for. A tab kept with only the width has the rest as a tab starts. What a tab kept besides,
+// as the review it kept before the workspace kept reviews, isn't read.
 export const tabState = z.object({
   fileListWidth: z.number(),
   open: open.nullable().default(null),
@@ -63,6 +78,7 @@ export const tabState = z.object({
   head: pickable.nullable().default(null),
   selected: selected.nullable().default(null),
   sidebarTab: sidebarTab.default("files"),
+  pages: pages.default({ commits: null, newOnBase: null }),
 });
 
 export type TabState = z.infer<typeof tabState>;
@@ -96,7 +112,8 @@ function keptCollapse(collapsed: readonly SectionName[]): Pick<TabState, "collap
 
 // What a tab shows, as the panel has it: what's open, if anything, the sections collapsed, the
 // filter, the file list's width, the base and the head picked, what's selected in Commits, until
-// the tab starts with something, and which of the sidebar's tabs shows.
+// the tab starts with something, which of the sidebar's tabs shows, and the pages of commits each
+// group of commits was asked for.
 export interface Shown {
   fileListWidth: number;
   open: NonNullable<TabState["open"]> | undefined;
@@ -106,6 +123,7 @@ export interface Shown {
   head: Pickable;
   selected: Selected | undefined;
   sidebarTab: SidebarTab;
+  pages: Pages;
 }
 
 // What a tab shows, from what it kept.
@@ -119,6 +137,7 @@ export function shownIn(kept: TabState): Shown {
     head: kept.head ?? "worktree",
     selected: kept.selected ?? undefined,
     sidebarTab: kept.sidebarTab,
+    pages: kept.pages,
   };
 }
 
@@ -133,5 +152,6 @@ export function keptOf(shown: Shown): TabState {
     head: shown.head,
     selected: shown.selected ?? null,
     sidebarTab: shown.sidebarTab,
+    pages: shown.pages,
   };
 }

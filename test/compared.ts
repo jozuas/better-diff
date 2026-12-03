@@ -11,7 +11,7 @@ export const fixLogin: Compared = {
   commit: "aaaa1111",
 };
 
-const originMain: Compared = {
+export const originMain: Compared = {
   name: "origin/main",
   ref: "refs/remotes/origin/main",
   commit: "bbbb2222",

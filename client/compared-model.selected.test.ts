@@ -1,12 +1,21 @@
 import { expect, test } from "vitest";
 
-import { comparedWith, comparisonOf, feature, mergeBase, readCompared } from "../test/compared";
+import {
+  comparedWith,
+  comparisonOf,
+  feature,
+  mergeBase,
+  readCompared,
+  selectedCommit,
+} from "../test/compared";
+import type { Narrowing } from "./committed-files";
 import {
   branchBetween,
   listable,
   pendingShown,
   placeholderOf,
   reviewOpens,
+  selectedListedIn,
   tabShown,
   tabTargets,
   uncommittedListed,
@@ -234,3 +243,44 @@ test.each([
     expect(shown).toStrictEqual([]);
   },
 );
+
+const hash = "a1b2c3d4e5f6";
+
+// What's compared with the commit selected in the group of commits, and what narrows the committed
+// files as read of it.
+function selectedWith(narrowing: Narrowing) {
+  return readCompared({ selected: { group: "commits", hash }, narrowing });
+}
+
+test("the commit selected in a group of commits is one the group lists once it's read so, and in no other group", () => {
+  const read = selectedWith({
+    kind: "commit",
+    group: "commits",
+    commit: selectedCommit({ hash }),
+  });
+
+  expect(selectedListedIn(read, "commits")).toBe(hash);
+  expect(selectedListedIn(read, "newOnBase")).toBeUndefined();
+});
+
+test.each([
+  ["nothing is read of what's compared", undefined],
+  [
+    "the comparison can't be read",
+    readCompared({
+      comparison: { isPending: false, data: undefined },
+      selected: { group: "commits", hash },
+    }),
+  ],
+  ["its group no longer lists it", selectedWith({ kind: "all" })],
+  [
+    "another commit is read in its place",
+    selectedWith({
+      kind: "commit",
+      group: "commits",
+      commit: selectedCommit({ hash: "9999ffff" }),
+    }),
+  ],
+])("the commit selected in a group of commits isn't one it lists where %s", (_, compared) => {
+  expect(selectedListedIn(compared, "commits")).toBeUndefined();
+});

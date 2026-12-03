@@ -1,12 +1,12 @@
 import type { CommittedFile } from "../shared/comparison";
-import { headingSelected } from "./commit-keys";
+import { headingSelected, selectedIn } from "./commit-keys";
 import { commitSections } from "./commit-lists";
 import type { CommitSection } from "./commit-lists";
 import { betweenRead, committedOf } from "./committed-files";
 import type { Between, Committed, Narrowing } from "./committed-files";
 import type { Comparison } from "./comparison";
 import { listedGroups, placeholder, sidebarGroups, worktreeGroups } from "./groups";
-import type { Changes, GroupName, Open, SidebarGroup, WorktreeGroup } from "./groups";
+import type { Changes, CommitGroup, GroupName, Open, SidebarGroup, WorktreeGroup } from "./groups";
 import type { SidebarTargets } from "./panel-keys";
 import { groupsShown, hasTabs, selectedOf, uncommittedCount } from "./selecting";
 import type { Uncommitted } from "./selecting";
@@ -154,6 +154,17 @@ export function sectionsOf(compared: Compared | undefined): readonly CommitSecti
     : compared.sections.filter(
         ({ group, empty }) => !empty || headingSelected(group, compared.selected),
       );
+}
+
+// The commit selected in the group of commits, by its hash, where the group lists it, as read: none
+// while it's read, or once its group no longer lists it.
+export function selectedListedIn(
+  compared: Compared | undefined,
+  group: CommitGroup,
+): string | undefined {
+  const hash = selectedIn(compared?.selected, group);
+
+  return compared?.committed?.commit?.hash === hash ? hash : undefined;
 }
 
 // Whether what the tab compares has a head other than the worktree, which has no uncommitted

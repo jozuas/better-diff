@@ -240,6 +240,7 @@ function useKeptState(tab: PluginTab, directory: string, changes: Listed | undef
   const [picked, setPicked] = useState<Picked>({ base: started.base, head: started.head });
   const [keptSelection, setKeptSelection] = useState(started.selected);
   const [sidebarTab, setSidebarTab] = useState(started.sidebarTab);
+  const [pages, setPages] = useState(started.pages);
   const [fileListWidth, setFileListWidth] = useState(started.fileListWidth);
   const [picking, setPicking] = useState<Picking>();
   // What was open in the uncommitted changes once something else was selected.
@@ -286,9 +287,20 @@ function useKeptState(tab: PluginTab, directory: string, changes: Listed | undef
         ...picked,
         selected: keptSelection,
         sidebarTab,
+        pages,
       }),
     );
-  }, [latestKeep, fileListWidth, open, collapsed, filter, picked, keptSelection, sidebarTab]);
+  }, [
+    latestKeep,
+    fileListWidth,
+    open,
+    collapsed,
+    filter,
+    picked,
+    keptSelection,
+    sidebarTab,
+    pages,
+  ]);
 
   const sidebar: SidebarState = {
     open,
@@ -314,6 +326,10 @@ function useKeptState(tab: PluginTab, directory: string, changes: Listed | undef
     onPick: setPicked,
     picking,
     onPicking: setPicking,
+    pages,
+    onPagesAsked: (group, asked) => {
+      setPages((current) => ({ ...current, [group]: asked }));
+    },
   };
 
   return { sidebar, compared, comparison };

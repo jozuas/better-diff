@@ -13,6 +13,10 @@ export interface CommitRange {
 
 export interface CommitSection {
   group: CommitGroup;
+  // What tells it apart from the group of another comparison: the base and the head picked, by
+  // their names, which stay as they are while the commits they name move, as HEAD does once an
+  // agent commits.
+  key: string;
   // What it's called, and its heading, with how many commits it has, where that's counted.
   title: string;
   heading: string;
@@ -30,6 +34,11 @@ const commitsListed = 100;
 // How many of the head's newest commits show where it has none the base hasn't.
 const recentCommits = 10;
 
+// What tells the group apart from the group of another comparison, as CommitSection's key.
+function sectionKey(group: CommitGroup, { picked }: Comparison): string {
+  return JSON.stringify([group, picked]);
+}
+
 // The sidebar's groups of commits, while the head has a commit: those it has that the base hasn't,
 // or where it has none, or there's no base, its newest, and those the base has that it hasn't.
 export function commitSections(comparison: Comparison): CommitSection[] {
@@ -45,6 +54,7 @@ export function commitSections(comparison: Comparison): CommitSection[] {
     baseCommit === null || ahead === 0
       ? {
           group: "commits",
+          key: sectionKey("commits", comparison),
           title: "RECENT COMMITS",
           heading: "RECENT COMMITS",
           range: { to: head, not: null },
@@ -53,6 +63,7 @@ export function commitSections(comparison: Comparison): CommitSection[] {
         }
       : {
           group: "commits",
+          key: sectionKey("commits", comparison),
           title: "COMMITS",
           heading: `COMMITS (${ahead})`,
           range: { to: head, not: baseCommit },
@@ -64,6 +75,7 @@ export function commitSections(comparison: Comparison): CommitSection[] {
     own,
     {
       group: "newOnBase",
+      key: sectionKey("newOnBase", comparison),
       title: "NEW ON BASE",
       heading: `NEW ON BASE (${behind})`,
       range: baseCommit === null ? undefined : { to: baseCommit, not: head },
@@ -89,20 +101,16 @@ interface Page {
   limit: number;
 }
 
-// How many pages a group of commits has been asked for, and what tells the group apart from a group
-// of other commits, as of another base, which starts with one.
+// How many pages a group of commits has been asked for, and what tells the group apart from the
+// group of another comparison, as of another base, which starts with one.
 export interface PagesAsked {
   key: string;
   pages: number;
 }
 
-function keyOf({ group, range }: CommitSection): string {
-  return JSON.stringify([group, range]);
-}
-
 // How many pages the group lists its commits by: those it was asked for, or else one.
 function pagesAsked(section: CommitSection, asked: PagesAsked | undefined): number {
-  return asked?.key === keyOf(section) ? asked.pages : 1;
+  return asked?.key === section.key ? asked.pages : 1;
 }
 
 // The pages the group lists its commits by: the first has as many as it lists at first, and each
@@ -118,7 +126,7 @@ function pagesOf(section: CommitSection, asked?: PagesAsked): Page[] {
 
 // How many pages the group has been asked for once it's asked for more: one more.
 export function morePages(section: CommitSection, asked?: PagesAsked): PagesAsked {
-  return { key: keyOf(section), pages: pagesAsked(section, asked) + 1 };
+  return { key: section.key, pages: pagesAsked(section, asked) + 1 };
 }
 
 // What a group's commits are read as: those listed, whether it has more, and when they were read,
@@ -181,31 +189,35 @@ export function pageQueries(
   }));
 }
 
-// What a group's pages are read as together, each as its query has read it, if it has: the commits
-// of those read, up to the first that isn't, whether it has more after them, which the last says
-// once they're all read, and when the last of them was read. Unread until the first is.
+// What a group's pages are read as together, once each of their queries has read it: the commits
+// of each in turn, whether it has more after them, which the last says, and when the last was read.
+// Unread while any of them is, so that the group keeps the commits it listed until they're all
+// read, as once HEAD moves, which has them all read again, rather than listing fewer meanwhile.
 export function readTogether(
   pages: readonly { data: ReadCommits | undefined }[],
 ): ReadCommits | undefined {
-  const read: ReadCommits[] = [];
-
-  for (const { data } of pages) {
-    if (data === undefined) {
-      break;
-    }
-
-    read.push(data);
-  }
-
+  const read = pages.flatMap(({ data }) => data ?? []);
   const last = read.at(-1);
 
-  return last === undefined
+  return last === undefined || read.length < pages.length
     ? undefined
     : {
         commits: read.flatMap(({ commits }) => commits),
-        more: read.length === pages.length && last.more,
+        more: last.more,
         readAt: last.readAt,
       };
+}
+
+// Whether the group is to list more of its commits, to list the commit selected in it, by its
+// hash, where its group lists it, as read: while what it lists, as read, hasn't it, though it has
+// more, as once commits land on top of it.
+export function listsOnTo(read: ReadCommits | undefined, selected: string | undefined): boolean {
+  return (
+    read !== undefined &&
+    read.more &&
+    selected !== undefined &&
+    !read.commits.some(({ hash }) => hash === selected)
+  );
 }
 
 // What a group shows of its commits, as read, if they are: none while it's collapsed.
