@@ -221,6 +221,25 @@ test.each([".gitattributes", "src/.gitattributes", ".mailmap"])(
   },
 );
 
+test.each([".gitattributes", "src/.gitattributes", ".mailmap"])(
+  "changes the version of the commits as %s, which git reads commits by, is renamed away",
+  async (path) => {
+    await inRepository(async (repository) => {
+      writeFile(repository, path, "* text\n");
+      commit(repository, "First");
+
+      const before = await versionsOf(repository);
+
+      runGit(repository, ["mv", path, `${path}.old`]);
+
+      const after = await versionsOf(repository);
+
+      expect(runGit(repository, ["status", "--porcelain"])).toBe(`R  ${path} -> ${path}.old\n`);
+      expect(after.commits).not.toBe(before.commits);
+    });
+  },
+);
+
 test.each(["a.txt", "src/.mailmap", "x.gitattributes", ".gitattributes/a"])(
   "keeps the version of the commits as %s, which git reads no commit by, changes, and changes that of the changes",
   async (path) => {

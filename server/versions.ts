@@ -5,16 +5,24 @@ import type { PluginSubscriptionContext } from "@getpaseo/plugin/server";
 import { z } from "zod";
 
 import type { versionRpc, watchRpc } from "../shared/changes";
-import { changesVersion, pathsOf, statsOf, statusOf } from "./changes";
+import { changesVersion, statsOf, statusOf } from "./changes";
 import type { Entry, Status } from "./changes";
 import { commitsVersion, comparedSources } from "./comparison";
 import { subscribe } from "./subscribers";
 import { watchRepository } from "./watch";
 
-// Whether git reads commits by the file, whatever commits it reads: a committed file's attributes
-// by the worktree's `.gitattributes`, and a commit's author by its `.mailmap`.
-function readsCommits({ path }: Entry): boolean {
+// Whether git reads commits by the file at the path, whatever commits it reads: a committed file's
+// attributes by the worktree's `.gitattributes`, and a commit's author by its `.mailmap`.
+function readsCommits(path: string): boolean {
   return path === ".mailmap" || basename(path) === ".gitattributes";
+}
+
+// The paths of the files git reads commits by that git status lists: a renamed file's on either
+// side, as one renamed away is gone.
+function readByAmong(entries: readonly Entry[]): string[] {
+  return entries.flatMap(({ path, original }) =>
+    (original === undefined ? [path] : [path, original]).filter(readsCommits),
+  );
 }
 
 type Versions = RpcOutput<typeof versionRpc>;
@@ -24,7 +32,7 @@ type Versions = RpcOutput<typeof versionRpc>;
 // what's read of them could: with what HEAD is on, which git status says, a branch, the base Paseo
 // keeps, or the content of a file git status lists that git reads commits by.
 async function versionsFrom(directory: string, status: Status): Promise<Versions> {
-  const readBy = pathsOf(status.entries, readsCommits);
+  const readBy = readByAmong(status.entries);
 
   const [version, compared, stats] = await Promise.all([
     changesVersion(directory, status),

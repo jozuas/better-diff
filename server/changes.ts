@@ -209,7 +209,7 @@ export async function statusOf(
   };
 }
 
-export function pathsOf(entries: readonly Entry[], isListed: (entry: Entry) => boolean): string[] {
+function pathsOf(entries: readonly Entry[], isListed: (entry: Entry) => boolean): string[] {
   return entries.flatMap((entry) => (isListed(entry) ? [entry.path] : []));
 }
 
