@@ -189,8 +189,10 @@ export async function uncommittedSince(
   // or not it has one.
   const wanted = new Set<string | undefined>(paths);
 
-  // Stryker disable next-line MethodExpression,ConditionalExpression: only saves reading the changes of files git status lists at other paths, which number none of these.
-  const listed = entries.filter(({ path, original }) => wanted.has(path) || wanted.has(original));
+  // Stryker disable next-line MethodExpression: only saves reading the changes of files git status lists at other paths, which number none of these.
+  const listed = entries.filter(({ path, original }) =>
+    [path, original].some((either) => wanted.has(either)),
+  );
 
   const listings = listingsOf(
     entries,

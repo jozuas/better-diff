@@ -51,12 +51,11 @@ export async function withEveryLine(
   changes: Changes,
   diff: UnhighlightedDiff,
 ): Promise<UnhighlightedDiff> {
-  // Stryker disable next-line ConditionalExpression,BlockStatement: a diff with hunks has every line of the version it goes to already, which reading them would only read again.
-  if (diff.hunks.length > 0) {
-    return diff;
-  }
-
-  if (!numbersLines(changes)) {
+  if (
+    !numbersLines(changes) ||
+    // Stryker disable next-line ConditionalExpression: a diff with hunks has every line of the version it goes to already, which reading them would only read again.
+    diff.hunks.length > 0
+  ) {
     return diff;
   }
 
