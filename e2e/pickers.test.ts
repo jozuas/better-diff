@@ -9,6 +9,7 @@ import {
   commitOnto,
   comparisonBar,
   hoursAgo,
+  keepPaseoBase,
   picker,
   pickerField,
   pickerRow,
@@ -257,6 +258,66 @@ test("the button between the two names swaps them, so the base's changes since t
 
   await expect(group(page, "MODIFIED FILES (1)")).toHaveText(["a.txt"]);
   expect(runGit(repository, ["status", "--porcelain"])).toBe(" M a.txt\n");
+});
+
+test("while HEAD is detached, swapping the two compares HEAD's commit with the base, and swapping them back picks the worktree again, with its uncommitted changes", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitFile(repository, "a.txt", "changed a\n");
+  runGit(repository, ["checkout", "--quiet", "--detach"]);
+  writeFile(repository, "a.txt", "changed again\n");
+
+  const short = shortOf(repository);
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await button(page, "Swap base and head").click();
+
+  await expect(comparisonBar(page, `${short}...origin/main`)).toBeVisible();
+  await expect(uncommittedRow(page)).toHaveCount(0);
+
+  await button(page, "Swap base and head").click();
+
+  await expect(comparisonBar(page, `origin/main...${short}`)).toBeVisible();
+
+  await uncommittedRow(page).click();
+  await showTab(page, "Files");
+
+  await expect(group(page, "MODIFIED FILES (1)")).toHaveText(["a.txt"]);
+  expect(runGit(repository, ["status", "--porcelain"])).toBe(" M a.txt\n");
+});
+
+test("swapped, the head is the default base, whichever it is then, and swapped back, the base is the default one again, as before", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitFile(repository, "a.txt", "changed a\n");
+  commitOnto(repository, "refs/remotes/origin/develop", "origin/main", "Develop work");
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await button(page, "Swap base and head").click();
+
+  await expect(comparisonBar(page, "fix-login...origin/main")).toBeVisible();
+
+  keepPaseoBase(repository, "refs/remotes/origin/develop");
+  await app.focus();
+
+  await expect(comparisonBar(page, "fix-login...origin/develop")).toBeVisible();
+
+  await button(page, "Swap base and head").click();
+
+  await expect(comparisonBar(page, "origin/develop...fix-login")).toBeVisible();
+
+  keepPaseoBase(repository, "refs/remotes/origin/main");
+  await app.focus();
+
+  await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
 });
 
 test("a base the repository no longer has is forgotten: the base is then the default one", async ({

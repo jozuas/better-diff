@@ -14,10 +14,11 @@ const selected: fc.Arbitrary<Selected> = fc.oneof(
 
 const sidebarTab = fc.constantFrom("files" as const, "commits" as const);
 
-// A branch picked, by its full name, or a commit, by its hash, or none.
-const picked = fc.option(
-  fc.oneof(fc.constantFrom("refs/heads/main", "refs/remotes/origin/fix-login"), commitHash),
-  { nil: null },
+// What's picked as either of the two: the worktree, the default base, a branch, by its full name,
+// or a commit, by its hash.
+const picked = fc.oneof(
+  fc.constantFrom("worktree", "default", "refs/heads/main", "refs/remotes/origin/fix-login"),
+  commitHash,
 );
 
 const sections = fc.shuffledSubarray([...sectionNames]);
@@ -30,8 +31,8 @@ const kept: fc.Arbitrary<TabState> = fc.record(
     collapsed: sections,
     expanded: sections,
     filter: fc.string({ unit: "binary" }),
-    base: picked,
-    head: picked,
+    base: fc.option(picked, { nil: null }),
+    head: fc.option(picked, { nil: null }),
     selected: fc.option(selected, { nil: null }),
     sidebarTab,
   },
@@ -117,6 +118,8 @@ test.each<[string, object]>([
   ["a group of files selected in Commits", { selected: "staged" }],
   ["a base that isn't a name", { base: 1 }],
   ["a head that isn't a name", { head: 1 }],
+  ["a base that's neither the worktree, the default base, a branch nor a commit", { base: "main" }],
+  ["a head that's neither the worktree, the default base, a branch nor a commit", { head: "HEAD" }],
   ["a sidebar's tab that isn't one", { sidebarTab: "branches" }],
 ])("a tab that kept %s isn't read", (_, state) => {
   expect(tabState.safeParse({ fileListWidth: 280, ...state }).success).toBe(false);
@@ -128,8 +131,8 @@ test("a tab starts showing nothing open, what's new on the base collapsed, no fi
     open: undefined,
     collapsed: ["newOnBase"],
     filter: "",
-    base: null,
-    head: null,
+    base: "default",
+    head: "worktree",
     selected: undefined,
     sidebarTab: "files",
   });

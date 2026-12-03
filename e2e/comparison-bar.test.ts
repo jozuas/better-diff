@@ -1,5 +1,3 @@
-import { join } from "node:path";
-
 import { branchAt, commit, remoteBranch, startOn } from "../test/commits";
 import { runGit, writeFile } from "../test/repository";
 import {
@@ -7,6 +5,7 @@ import {
   commitFile,
   commitRow,
   comparisonBar,
+  keepPaseoBase,
   saying,
   shortOf,
   showTab,
@@ -21,17 +20,6 @@ function remoteBranches(repository: string, names: readonly string[]): void {
   for (const name of names) {
     remoteBranch(repository, name);
   }
-}
-
-// Keeps the branch as the worktree's base, as Paseo does for a worktree it made.
-function keepPaseoBase(repository: string, baseRef: string): void {
-  const gitDirectory = runGit(repository, ["rev-parse", "--absolute-git-dir"]).trim();
-
-  writeFile(
-    gitDirectory,
-    join("paseo", "worktree.json"),
-    JSON.stringify({ version: 2, baseRef, baseRefName: baseRef.replace(/^.*\//u, "") }),
-  );
 }
 
 test("a bar in Commits, under the sidebar's tabs and above Commits's rows, names the base and then the head, as git writes a range, the head by the branch checked out, and Files has none", async ({

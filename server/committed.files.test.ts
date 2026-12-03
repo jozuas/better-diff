@@ -145,8 +145,11 @@ test.each(["--output=x", "HEAD", "refs/heads/main", "", "--abc", "abc --x"])(
 );
 
 test.each([
+  ["the worktree", "worktree", true],
+  ["the default base", "default", true],
   ["a branch's full name", "refs/heads/main", true],
   ["a hash", "a1b2c3d", true],
+  ["nothing", null, false],
   ["what an option would read as a full name", "--refs/heads/main", false],
   ["a branch's short name", "main", false],
 ])("takes %s for a base or a head picked: %j", (_, picked, taken) => {

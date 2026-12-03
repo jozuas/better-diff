@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { pickable } from "../shared/comparison";
+import type { Pickable } from "../shared/comparison";
 import type { CommitGroup, GroupName, SectionName } from "./groups";
 import { defaultWidth } from "./resize";
 
@@ -46,18 +48,19 @@ export type SidebarTab = z.infer<typeof sidebarTab>;
 
 // What the panel keeps of each tab across reloads: the file list's width, what's open, if
 // anything, the sections collapsed, and of those that start collapsed, the ones expanded, the
-// filter, the base and the head picked, a branch by its full name or a commit by its hash, if any
-// is, what's selected in Commits, once the tab has started with something, and which of the
-// sidebar's tabs shows. A tab kept with only the width has the rest as a tab starts. What a tab
-// kept besides, as the review it kept before the workspace kept reviews, isn't read.
+// filter, the base and the head picked, or nothing for either, which is the default base, as the
+// base, and the worktree, as the head, what's selected in Commits, once the tab has started with
+// something, and which of the sidebar's tabs shows. A tab kept with only the width has the rest as
+// a tab starts. What a tab kept besides, as the review it kept before the workspace kept reviews,
+// isn't read.
 export const tabState = z.object({
   fileListWidth: z.number(),
   open: open.nullable().default(null),
   collapsed: z.array(section).default([]),
   expanded: z.array(section).default([]),
   filter: z.string().default(""),
-  base: z.string().nullable().default(null),
-  head: z.string().nullable().default(null),
+  base: pickable.nullable().default(null),
+  head: pickable.nullable().default(null),
   selected: selected.nullable().default(null),
   sidebarTab: sidebarTab.default("files"),
 });
@@ -99,8 +102,8 @@ export interface Shown {
   open: NonNullable<TabState["open"]> | undefined;
   collapsed: SectionName[];
   filter: string;
-  base: string | null;
-  head: string | null;
+  base: Pickable;
+  head: Pickable;
   selected: Selected | undefined;
   sidebarTab: SidebarTab;
 }
@@ -112,8 +115,8 @@ export function shownIn(kept: TabState): Shown {
     open: kept.open ?? undefined,
     collapsed: collapsedIn(kept),
     filter: kept.filter,
-    base: kept.base,
-    head: kept.head,
+    base: kept.base ?? "default",
+    head: kept.head ?? "worktree",
     selected: kept.selected ?? undefined,
     sidebarTab: kept.sidebarTab,
   };

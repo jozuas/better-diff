@@ -19,7 +19,13 @@ const originMain = branchOf("origin/main", {
 const featureBranch = branchOf("feature", { subject: "" });
 const branches = [fixLogin, featureBranch, main, originMain];
 const listed = { branches, readAt };
-const byDefault = { pick: null, label: "Default: origin/main", detail: "", commit: undefined };
+
+const byDefault = {
+  pick: "default",
+  label: "Default: origin/main",
+  detail: "",
+  commit: undefined,
+};
 
 test("the base's picker lists the default base, then the branches as given, but for the head", () => {
   expect(pickerList("base", comparisonOf(), { listed, typed: "", named: null })).toStrictEqual({
@@ -69,7 +75,7 @@ test("the head's picker lists the worktree for its default, and leaves out no br
   const { rows, more } = pickerList("head", comparisonOf(), { listed, typed: "", named: null });
 
   expect(rows.map(({ pick, label }) => [pick, label])).toStrictEqual([
-    [null, "Default: fix-login"],
+    ["worktree", "Default: fix-login"],
     ["refs/heads/fix-login", "fix-login"],
     ["refs/heads/feature", "feature"],
     ["refs/heads/main", "main"],
@@ -83,7 +89,7 @@ test("the head's picker lists the worktree for its default, and leaves out no br
 function picksOf(
   picking: Parameters<typeof pickerList>[0],
   comparison: Parameters<typeof pickerList>[1],
-): (string | null)[] {
+): string[] {
   return pickerList(picking, comparison, { listed, typed: "", named: null }).rows.map(
     ({ pick }) => pick,
   );
@@ -93,12 +99,12 @@ test.each([
   [
     "a branch picked as the head, and not the one checked out",
     comparisonOf({ head: feature }),
-    [null, "refs/heads/fix-login", "refs/heads/main", "refs/remotes/origin/main"],
+    ["default", "refs/heads/fix-login", "refs/heads/main", "refs/remotes/origin/main"],
   ],
   [
     "no branch while the head is a commit",
     comparisonOf({ head: comparedCommit("1234abcd") }),
-    [null, ...branches.map(({ ref }) => ref)],
+    ["default", ...branches.map(({ ref }) => ref)],
   ],
   [
     "the default row where there's no default base",
@@ -110,7 +116,11 @@ test.each([
 });
 
 test("the base's picker names the default base, whatever base is picked", () => {
-  const comparison = comparisonOf({ base: feature, basePicked: true });
+  const comparison = comparisonOf({
+    base: feature,
+    picked: { base: "refs/heads/feature", head: "worktree" },
+  });
+
   const { rows } = pickerList("base", comparison, { listed, typed: "", named: null });
 
   expect(rows[0]).toStrictEqual(byDefault);
@@ -125,8 +135,8 @@ test("a picker lists its default alone until the branches are listed", () => {
 test.each([
   ["MAIN", ["refs/heads/main", "refs/remotes/origin/main"]],
   ["origin/", ["refs/remotes/origin/main"]],
-  ["Fix", [null, "refs/heads/fix-login"]],
-  ["DEFAULT", [null]],
+  ["Fix", ["worktree", "refs/heads/fix-login"]],
+  ["DEFAULT", ["worktree"]],
   ["heads", []],
   ["Work on", []],
   ["mushy", []],
@@ -192,7 +202,7 @@ test.each([
   });
 
   expect(list.rows.map(({ pick }) => pick)).toStrictEqual([
-    null,
+    "worktree",
     ...many.slice(0, shown).map(({ ref }) => ref),
   ]);
   expect(list.more).toBe(more);

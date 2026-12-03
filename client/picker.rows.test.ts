@@ -76,7 +76,10 @@ test("picking a row picks it for the one the picker is of, and leaves the other"
     base: "refs/heads/main",
     head: "refs/heads/other",
   });
-  expect(pickedWith(picked, "head", null)).toStrictEqual({ base: "refs/heads/main", head: null });
+  expect(pickedWith(picked, "head", "worktree")).toStrictEqual({
+    base: "refs/heads/main",
+    head: "worktree",
+  });
   expect(picked).toStrictEqual({ base: "refs/heads/main", head: "1234abcd" });
 });
 

@@ -13,32 +13,14 @@ export function headOf({ head, worktree }: Comparison): Compared {
   return head ?? worktree;
 }
 
-// What a tab keeps of one of the two compared: a branch's full name, or a commit's hash.
-function pickOf({ ref, commit }: Compared): string | null {
-  return ref ?? commit;
-}
-
 // What a tab picked of the two.
-export interface Picked {
-  base: string | null;
-  head: string | null;
-}
-
-// What the tab keeps picked once the comparison is read: neither a base nor a head the repository
-// no longer has, nor the branch checked out as the head, which is the worktree.
-function pickedIn({ head, base, basePicked }: Comparison): Picked {
-  return {
-    base: basePicked && base !== null ? pickOf(base) : null,
-    head: head === null ? null : pickOf(head),
-  };
-}
+export type Picked = Comparison["picked"];
 
 // What's picked once the two are swapped, so the base's changes since the head left it show as the
-// comparison's own: none without a base to swap with.
-export function swapped(comparison: Comparison): Picked | undefined {
-  const { base } = comparison;
-
-  return base === null ? undefined : { base: pickOf(headOf(comparison)), head: pickOf(base) };
+// comparison's own: what was picked of each, as the comparison was read of it, picked as the other,
+// so that swapping them back picks each as it was. None without a base to swap with.
+export function swapped({ base, picked }: Comparison): Picked | undefined {
+  return base === null ? undefined : { base: picked.head, head: picked.base };
 }
 
 // What the bar that names what's compared names: the head, by its branch or its commit's short hash,
@@ -96,7 +78,7 @@ export function compareTargets(
 // What the tab is to keep picked in place of what it does, once the comparison is read of it, if
 // that's something else: without a base or a head the repository no longer has.
 export function forgotten(comparison: Comparison | undefined, picked: Picked): Picked | undefined {
-  const kept = comparison === undefined ? picked : pickedIn(comparison);
+  const kept = comparison?.picked ?? picked;
 
   return kept.base === picked.base && kept.head === picked.head ? undefined : kept;
 }

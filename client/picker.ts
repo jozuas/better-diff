@@ -1,4 +1,4 @@
-import type { Branch, Commit, Compared } from "../shared/comparison";
+import type { Branch, Commit, Pickable } from "../shared/comparison";
 import { agoOf } from "./commit-lists";
 import { headOf } from "./comparison";
 import type { Comparison, Picked } from "./comparison";
@@ -10,9 +10,9 @@ import { shortcutText } from "./shortcuts";
 export type Picking = "base" | "head";
 
 // A row of a picker: what it's called, what shows under that, dimmed, and what picking it has the
-// tab keep: a branch's full name, a commit's hash, or nothing, for the default.
+// tab keep.
 export interface PickerRow {
-  pick: string | null;
+  pick: Pickable;
   label: string;
   detail: string;
   // The commit it's at, by which how far it is from the other of the two is counted, where it's a
@@ -25,9 +25,9 @@ interface Listed {
   branches: readonly Branch[];
   // What's typed in its field.
   typed: string;
-  // The default: the default base, in the base's picker, and the worktree, in the head's, if there
-  // is one.
-  usual: Pick<Compared, "name"> | null;
+  // The default, by its name, and what picking it picks: the default base, in the base's picker,
+  // and the worktree, in the head's, if there is one.
+  usual: { name: string; pick: Pickable } | null;
   // The branch it leaves out, by its full name, if any: in the base's picker, the head, which would
   // be compared with itself.
   without: string | null;
@@ -65,14 +65,14 @@ export interface PickerList {
 // names one. Only those with what's typed in them, but for the commit. And how many more branches
 // there are than show.
 function pickerRows({ branches, typed, usual, without, named, now }: Listed): PickerList {
-  const defaults = usual === null ? [] : [`Default: ${usual.name}`];
+  const defaults = usual === null ? [] : [{ ...usual, label: `Default: ${usual.name}` }];
   const matching = branches.filter(({ ref, name }) => ref !== without && has(name, typed));
 
   return {
     rows: [
       ...defaults
-        .filter((label) => has(label, typed))
-        .map((label) => ({ pick: null, label, detail: "", commit: undefined })),
+        .filter(({ label }) => has(label, typed))
+        .map(({ pick, label }) => ({ pick, label, detail: "", commit: undefined })),
       ...matching.slice(0, mostShown).map((branch) => ({
         pick: branch.ref,
         label: branch.name,
@@ -138,6 +138,19 @@ interface Read {
   named: Commit | null | undefined;
 }
 
+// The default of the picker of one of the two: the default base, in the base's picker, if there is
+// one, and the worktree, in the head's.
+function usualOf(
+  picking: Picking,
+  { defaultBase, worktree }: Comparison,
+): { name: string; pick: Pickable } | null {
+  if (picking === "head") {
+    return { name: worktree.name, pick: "worktree" };
+  }
+
+  return defaultBase === null ? null : { name: defaultBase.name, pick: "default" };
+}
+
 // The rows of the picker of one of the two compared, from what it reads: the base's has the default
 // base for its default, and leaves out the head, which would be compared with itself, and the
 // head's has the worktree for its default, and leaves out no branch. With nothing typed, it has no
@@ -150,7 +163,7 @@ export function pickerList(
   return pickerRows({
     branches: listed.branches,
     typed,
-    usual: picking === "base" ? comparison.defaultBase : comparison.worktree,
+    usual: usualOf(picking, comparison),
     without: picking === "base" ? headOf(comparison).ref : null,
     named: typed === "" ? null : named,
     now: listed.readAt,
@@ -164,7 +177,7 @@ export function activeRow(active: number, count: number): number {
 }
 
 // What the tab picks once the row is picked in the picker of one of the two, from what it picked.
-export function pickedWith(picked: Picked, picking: Picking, pick: string | null): Picked {
+export function pickedWith(picked: Picked, picking: Picking, pick: Pickable): Picked {
   return { ...picked, [picking]: pick };
 }
 

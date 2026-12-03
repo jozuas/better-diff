@@ -6,9 +6,21 @@ import { diff, hideWhitespace, numbering } from "./diff";
 // A commit's name, in full, which names nothing else to git, as an option would.
 const hash = z.string().regex(/^[0-9a-f]+$/u);
 
-// A branch, by its full name, as `refs/remotes/origin/main`, or a commit, by its hash: what a tab
-// keeps of a base or a head it picked.
-const picked = z.union([z.string().regex(/^refs\/./u), hash]);
+// What a tab picks as either of the two: the worktree, the default base, a branch, by its full
+// name, as `refs/remotes/origin/main`, or a commit, by its hash. Each is the same whichever of the
+// two it's picked as, so swapping the two swaps what's picked, and swapping them back picks each
+// as it was: as the base, the worktree is HEAD as committed, and as the head, the default base is
+// whichever it is then.
+export const pickable = z.union([
+  z.literal("worktree"),
+  z.literal("default"),
+  z.string().regex(/^refs\/./u),
+  hash,
+]);
+
+export type Pickable = z.infer<typeof pickable>;
+
+const picked = z.object({ base: pickable, head: pickable });
 
 // One of the two a comparison is of.
 export const compared = z.object({
@@ -25,26 +37,25 @@ export type Compared = z.infer<typeof compared>;
 
 export const comparisonRpc = defineRpc({
   name: "comparison.read",
-  input: z.object({
-    directory: z.string(),
-    // What the tab picked of each, if anything: without one, the base is the default one and the
-    // head is the worktree.
-    base: picked.nullable(),
-    head: picked.nullable(),
-  }),
+  // What the tab picked of each.
+  input: picked.extend({ directory: z.string() }),
   output: z.object({
     // The worktree's HEAD: the branch checked out, or the commit it's detached at.
     worktree: compared,
-    // The head picked, or none where it's the worktree: none was picked, the repository no longer
-    // has the one picked, or it's the branch checked out.
+    // The head, or none where it's the worktree: it's picked, or the branch checked out is, or
+    // what's picked is forgotten.
     head: compared.nullable(),
-    // The base picked, or else the default one, or none where the repository has neither.
+    // The base, or else the default one, where what's picked is forgotten, or none where the
+    // repository has neither.
     base: compared.nullable(),
-    // Whether the base is the one picked, rather than the default one.
-    basePicked: z.boolean(),
-    // The base until one is picked: the first of those the repository has, other than the branch
-    // checked out, of the one Paseo keeps for the worktree, the remote's default branch, and
-    // `origin/main`, `origin/master`, `main` and `master`.
+    // What the tab is to keep picked, as compared: what it picked, but for what the repository
+    // hasn't, which is forgotten, for the default base as the base and the worktree as the head, as
+    // are the default base while there's none, and the worktree as the base while HEAD has no
+    // commit, and but for the branch checked out as the head, which is the worktree.
+    picked,
+    // The default base: the first of those the repository has, other than the branch checked
+    // out, of the one Paseo keeps for the worktree, the remote's default branch, and `origin/main`,
+    // `origin/master`, `main` and `master`.
     defaultBase: compared.nullable(),
     // Where the comparison starts from, as `git diff base...head` does: none without a base, while
     // the head has no commit, or where the two have no common history.

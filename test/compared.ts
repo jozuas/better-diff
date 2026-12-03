@@ -1,5 +1,3 @@
-import * as fc from "fast-check";
-
 import { comparedOf } from "../client/compared-model";
 import type { Compared as Read, Reads } from "../client/compared-model";
 import type { Comparison, SelectedCommit } from "../client/comparison";
@@ -41,7 +39,7 @@ export function comparisonOf(given: Partial<Comparison> = {}): Comparison {
     worktree: fixLogin,
     head: null,
     base: originMain,
-    basePicked: false,
+    picked: { base: "default", head: "worktree" },
     defaultBase: originMain,
     mergeBase,
     ahead: 2,
@@ -93,15 +91,6 @@ export function branchOf(name: string, given: Partial<Branch> = {}): Branch {
 export function committedFile(path: string): CommittedFile {
   return { path, renamedFrom: null, submodule: false };
 }
-
-const hash = fc.stringMatching(/^[0-9a-f]{4,8}$/u);
-
-// One of the two compared: a branch, a commit, or a branch without a commit.
-export const compared: fc.Arbitrary<Compared> = fc.record({
-  name: fc.string({ unit: "binary" }),
-  ref: fc.option(fc.constantFrom("refs/heads/a", "refs/heads/b", "refs/remotes/origin/a")),
-  commit: fc.option(hash),
-});
 
 // The worktree's uncommitted changes, listed at the commit fix-login is at: a partly staged file
 // among them.

@@ -4,13 +4,15 @@ import { dirname, resolve } from "node:path";
 import { readComparison } from "../server/comparison";
 import { readVersion } from "../server/versions";
 import { comparisonRpc } from "../shared/comparison";
+import type { Pickable } from "../shared/comparison";
 import { commit } from "./commits";
 import { runGit } from "./repository";
 
-// Reads the comparison of what's picked, if anything, as the RPC's schemas take and give it.
+// Reads the comparison of what's picked, or else of the default base and the worktree, as the RPC's
+// schemas take and give it.
 export async function compare(
   directory: string,
-  { base = null, head = null }: { base?: string | null; head?: string | null } = {},
+  { base = "default", head = "worktree" }: { base?: Pickable; head?: Pickable } = {},
 ): ReturnType<typeof readComparison> {
   const comparison = await readComparison(comparisonRpc.input.parse({ directory, base, head }));
 

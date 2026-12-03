@@ -4,7 +4,7 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { z } from "zod";
 
 import { compared } from "../shared/comparison";
-import type { Compared, branchesRpc, comparisonRpc } from "../shared/comparison";
+import type { Compared, Pickable, branchesRpc, comparisonRpc } from "../shared/comparison";
 import { distanceBetween, hashOf, mergeBaseOf, namedCommit } from "./commits";
 import { git } from "./git";
 import { nameOf, namesAmong, refsAt, refsOf, tipsOf, worktreeOf } from "./refs";
@@ -73,15 +73,28 @@ async function worktreeOn(directory: string): Promise<Compared> {
   return { name: nameOf(ref), ref, commit: commit ?? null };
 }
 
-// What a tab picked, as one of the two compared, if the repository still has it: a branch by its
-// full name, with the commit it names, or a commit by its hash.
+// What's compared as either of the two, besides a branch or a commit picked: the worktree's HEAD,
+// and the default base, if there's one.
+interface Usual {
+  worktree: Compared;
+  defaultBase: Compared | undefined;
+}
+
+// What a tab picked, as one of the two compared, if the repository still has it: the worktree's
+// HEAD, while it has a commit, the default base, a branch by its full name, with the commit it
+// names, or a commit by its hash.
 async function pickedOf(
   directory: string,
   branches: Branches,
-  picked: string | null,
+  { worktree, defaultBase }: Usual,
+  picked: Pickable,
 ): Promise<Compared | undefined> {
-  if (picked === null) {
-    return undefined;
+  if (picked === "worktree") {
+    return worktree.commit === null ? undefined : worktree;
+  }
+
+  if (picked === "default") {
+    return defaultBase;
   }
 
   if (!picked.startsWith("refs/")) {
@@ -104,9 +117,9 @@ const usualBases = [
   "refs/heads/master",
 ];
 
-// The base until one is picked: the first of those the repository has, with the commit it names,
-// other than the branch checked out, of the one Paseo keeps for the worktree, the remote's default
-// branch, and the usual ones.
+// The default base: the first of those the repository has, with the commit it names, other than
+// the branch checked out, of the one Paseo keeps for the worktree, the remote's default branch, and
+// the usual ones.
 function defaultBaseOf(
   branches: Branches,
   paseoBase: string | undefined,
@@ -191,22 +204,30 @@ export async function readComparison({
   const refs = await refsAt(directory, sources.tips);
   const branches = { refs, name: namesAmong(refs) };
 
+  const defaultBase = defaultBaseOf(branches, paseoBase, worktree.ref);
+  const usual = { worktree, defaultBase };
+
   const [head, base] = await Promise.all([
-    pickedOf(directory, branches, pickedHead),
-    pickedOf(directory, branches, pickedBase),
+    pickedOf(directory, branches, usual, pickedHead),
+    pickedOf(directory, branches, usual, pickedBase),
   ]);
 
-  // The branch checked out is the worktree.
-  const otherHead = head === undefined || isCheckedOut(head, worktree) ? null : head;
-  const defaultBase = defaultBaseOf(branches, paseoBase, worktree.ref) ?? null;
-  const comparedWith = base ?? defaultBase;
+  // The worktree as the head is the worktree itself, with its uncommitted changes, as is the
+  // branch checked out.
+  const otherHead =
+    head === undefined || pickedHead === "worktree" || isCheckedOut(head, worktree) ? null : head;
+
+  const comparedWith = base ?? defaultBase ?? null;
 
   return {
     worktree,
     head: otherHead,
     base: comparedWith,
-    basePicked: base !== undefined,
-    defaultBase,
+    picked: {
+      base: base === undefined ? "default" : pickedBase,
+      head: otherHead === null ? "worktree" : pickedHead,
+    },
+    defaultBase: defaultBase ?? null,
     ...(await between(directory, comparedWith?.commit ?? null, (otherHead ?? worktree).commit)),
     version: commitsVersion(
       {

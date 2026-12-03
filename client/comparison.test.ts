@@ -1,7 +1,6 @@
-import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
 
-import { compared, comparedCommit, comparisonOf, feature, fixLogin } from "../test/compared";
+import { comparedCommit, comparisonOf, feature, fixLogin } from "../test/compared";
 import { barNames, compareTargets, forgotten, headOf, swapped } from "./comparison";
 import type { Picked } from "./comparison";
 
@@ -14,42 +13,30 @@ test("the head is the one picked, or else the worktree", () => {
 
 test.each([
   [
-    "the worktree's branch as committed",
+    "the worktree as the base, and the default base as the head",
     comparisonOf(),
-    { base: "refs/heads/fix-login", head: "refs/remotes/origin/main" },
+    { base: "worktree", head: "default" },
   ],
   [
-    "a branch picked as the head",
-    comparisonOf({ head: feature }),
-    { base: "refs/heads/feature", head: "refs/remotes/origin/main" },
-  ],
-  [
-    "commits by their hashes",
-    comparisonOf({ head: comparedCommit("1234abcd"), base: comparedCommit("9876fedc") }),
-    { base: "1234abcd", head: "9876fedc" },
-  ],
-  [
-    "a detached HEAD by its commit",
+    "the worktree as the base though HEAD is detached, never the commit it's at",
     comparisonOf({ worktree: comparedCommit("1234abcd") }),
-    { base: "1234abcd", head: "refs/remotes/origin/main" },
+    { base: "worktree", head: "default" },
   ],
-])("swapping picks %s as the base, and the base as the head", (_, comparison, picked) => {
+  [
+    "branches and commits picked as they're picked",
+    comparisonOf({
+      head: feature,
+      base: comparedCommit("9876fedc"),
+      picked: { base: "9876fedc", head: "refs/heads/feature" },
+    }),
+    { base: "refs/heads/feature", head: "9876fedc" },
+  ],
+])("swapping picks %s", (_, comparison, picked) => {
   expect(swapped(comparison)).toStrictEqual(picked);
 });
 
 test("swaps nothing without a base to swap with", () => {
   expect(swapped(comparisonOf({ base: null }))).toBeUndefined();
-});
-
-test("swapping the two swapped picks each as it was", () => {
-  fc.assert(
-    fc.property(compared, compared, (one, other) => {
-      const there = swapped(comparisonOf({ head: one, base: other }));
-      const back = swapped(comparisonOf({ head: other, base: one }));
-
-      expect(back).toStrictEqual({ base: there?.head, head: there?.base });
-    }),
-  );
 });
 
 test.each([
@@ -109,9 +96,7 @@ test("a key swaps the two", () => {
 
   expect(targets.swap()).toBe(true);
   expect(onPicking).not.toHaveBeenCalled();
-  expect(onPick.mock.calls).toStrictEqual([
-    [{ base: "refs/heads/fix-login", head: "refs/remotes/origin/main" }],
-  ]);
+  expect(onPick.mock.calls).toStrictEqual([[{ base: "worktree", head: "default" }]]);
 });
 
 test("a picker opens without a base, which leaves nothing to swap", () => {
@@ -136,23 +121,13 @@ test.each([
   expect(onPick).not.toHaveBeenCalled();
 });
 
-const bothPicked = comparisonOf({ head: feature, basePicked: true });
 const pickedBoth = { base: "refs/remotes/origin/main", head: "refs/heads/feature" };
 
-test.each([
-  ["what the repository still has, branches", bothPicked, pickedBoth],
-  [
-    "what the repository still has, commits",
-    comparisonOf({
-      head: comparedCommit("1234abcd"),
-      base: comparedCommit("9876fedc"),
-      basePicked: true,
-    }),
-    { base: "9876fedc", head: "1234abcd" },
-  ],
-  ["nothing picked", comparisonOf(), { base: null, head: null }],
-])("a tab keeps picked %s", (_, comparison, picked) => {
-  expect(forgotten(comparison, picked)).toBeUndefined();
+test("a tab keeps picked what the comparison was read of, as read", () => {
+  expect(
+    forgotten(comparisonOf({ head: feature, picked: pickedBoth }), pickedBoth),
+  ).toBeUndefined();
+  expect(forgotten(comparisonOf(), { base: "default", head: "worktree" })).toBeUndefined();
 });
 
 test("a tab keeps what it picked until the comparison is read", () => {
@@ -160,22 +135,9 @@ test("a tab keeps what it picked until the comparison is read", () => {
 });
 
 test.each([
-  [
-    "a base the repository no longer has, for the default one",
-    comparisonOf({ head: feature }),
-    { base: null, head: "refs/heads/feature" },
-  ],
-  [
-    "a head the repository no longer has, or the branch checked out, for the worktree",
-    comparisonOf({ basePicked: true }),
-    { base: "refs/remotes/origin/main", head: null },
-  ],
-  ["both, where the repository has neither", comparisonOf(), { base: null, head: null }],
-  [
-    "a base picked where the comparison has none",
-    comparisonOf({ head: feature, base: null, basePicked: true }),
-    { base: null, head: "refs/heads/feature" },
-  ],
-])("a tab forgets %s", (_, comparison, kept) => {
-  expect(forgotten(comparison, pickedBoth)).toStrictEqual(kept);
+  ["a base", { base: "default", head: "refs/heads/feature" }],
+  ["a head", { base: "refs/remotes/origin/main", head: "worktree" }],
+  ["both", { base: "default", head: "worktree" }],
+])("a tab forgets %s the comparison was read without", (_, kept) => {
+  expect(forgotten(comparisonOf({ picked: kept }), pickedBoth)).toStrictEqual(kept);
 });

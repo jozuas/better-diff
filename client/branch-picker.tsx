@@ -8,6 +8,7 @@ import type { StyleProp, TextStyle } from "react-native";
 import { StyleSheet, Text, View } from "react-native";
 
 import { branchesRpc, distanceRpc, resolveRpc } from "../shared/comparison";
+import type { Pickable } from "../shared/comparison";
 import { atMost } from "./at-most";
 import type { Comparison } from "./comparison";
 import { FontSizesContext } from "./fonts";
@@ -185,8 +186,8 @@ interface BranchPickerProps {
   directory: string;
   picking: Picking;
   comparison: Comparison;
-  // Hears what's picked: a branch's full name, a commit's hash, or nothing, for the default.
-  onPick: (pick: string | null) => void;
+  // Hears what's picked.
+  onPick: (pick: Pickable) => void;
   theme: PluginTheme;
 }
 
@@ -238,7 +239,7 @@ export function BranchPicker({
       <ScrollView style={styles.rows}>
         {rows.map((row, index) => (
           <Row
-            key={row.pick ?? ""}
+            key={row.pick}
             row={row}
             distance={distances[index] ?? ""}
             active={index === shown}

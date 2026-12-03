@@ -75,7 +75,7 @@ test("compares as without it a branch that names a commit the repository hasn't:
       worktree: { name: "work", ref: "refs/heads/work", commit: work },
       head: null,
       base: master,
-      basePicked: false,
+      picked: { base: "default", head: "worktree" },
       defaultBase: master,
       mergeBase: work,
       ahead: 0,

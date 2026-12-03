@@ -27,7 +27,7 @@ test.each(baseCandidates.map((first, index) => [first, baseCandidates.slice(inde
         commit: hashOf(repository, first),
       });
       expect(comparison.base).toStrictEqual(comparison.defaultBase);
-      expect(comparison.basePicked).toBe(false);
+      expect(comparison.picked).toStrictEqual({ base: "default", head: "worktree" });
     });
   },
 );

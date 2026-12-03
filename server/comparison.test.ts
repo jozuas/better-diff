@@ -20,7 +20,7 @@ test("compares the branch checked out with its base, from where it left it", asy
       worktree: { name: "fix-login", ref: "refs/heads/fix-login", commit: head },
       head: null,
       base: { name: "main", ref: "refs/heads/main", commit: base },
-      basePicked: false,
+      picked: { base: "default", head: "worktree" },
       defaultBase: { name: "main", ref: "refs/heads/main", commit: base },
       mergeBase: shared,
       ahead: 2,
@@ -38,7 +38,7 @@ test("has nothing to compare while HEAD has no commit", async () => {
       worktree: { name: "new-branch", ref: "refs/heads/new-branch", commit: null },
       head: null,
       base: null,
-      basePicked: false,
+      picked: { base: "default", head: "worktree" },
       defaultBase: null,
       mergeBase: null,
       ahead: 0,
@@ -123,7 +123,7 @@ test("compares with the base and the head picked, a branch or a commit", async (
       worktree: { name: "work", ref: "refs/heads/work", commit: work },
       head: { name: shortOf(repository, shared), ref: null, commit: shared },
       base: { name: "origin/feature", ref: "refs/remotes/origin/feature", commit: feature },
-      basePicked: true,
+      picked: { base: "refs/remotes/origin/feature", head: shared },
       defaultBase: { name: "main", ref: "refs/heads/main", commit: shared },
       mergeBase: shared,
       ahead: 0,
@@ -135,7 +135,7 @@ test("compares with the base and the head picked, a branch or a commit", async (
     ).resolves.toMatchObject({
       head: { name: "origin/feature", ref: "refs/remotes/origin/feature", commit: feature },
       base: { name: shortOf(repository, work), ref: null, commit: work },
-      basePicked: true,
+      picked: { base: work, head: "refs/remotes/origin/feature" },
       mergeBase: shared,
       ahead: 1,
       behind: 1,
@@ -154,7 +154,7 @@ test.each(["refs/heads/gone", "refs/tags/v1", "0".repeat(40)])(
       await expect(compare(repository, { base: picked, head: picked })).resolves.toMatchObject({
         head: null,
         base: { ref: "refs/heads/main" },
-        basePicked: false,
+        picked: { base: "default", head: "worktree" },
       });
     });
   },
@@ -170,9 +170,11 @@ test("takes the branch checked out, picked as the head, for the worktree", async
 
     await expect(compare(repository, { head: "refs/heads/work" })).resolves.toMatchObject({
       head: null,
+      picked: { head: "worktree" },
     });
     await expect(compare(repository, { head: "refs/heads/main" })).resolves.toMatchObject({
       head: { ref: "refs/heads/main" },
+      picked: { head: "refs/heads/main" },
     });
 
     // A commit picked while HEAD names one is still a head of its own.
@@ -182,5 +184,102 @@ test("takes the branch checked out, picked as the head, for the worktree", async
       worktree: { ref: null },
       head: { ref: null, commit: base },
     });
+  });
+});
+
+test("compares with the worktree picked as the base as HEAD as committed: the branch checked out, or the commit HEAD names", async () => {
+  await inRepository(async (repository) => {
+    startOn(repository, "main");
+
+    const base = commit(repository, "Base");
+
+    branchAt(repository, "work");
+
+    const work = commit(repository, "Work");
+    const head = { base: "worktree", head: "refs/heads/main" };
+
+    await expect(compare(repository, head)).resolves.toMatchObject({
+      head: { name: "main", ref: "refs/heads/main", commit: base },
+      base: { name: "work", ref: "refs/heads/work", commit: work },
+      picked: head,
+      mergeBase: base,
+      ahead: 0,
+      behind: 1,
+    });
+
+    runGit(repository, ["checkout", "--quiet", "--detach"]);
+
+    await expect(compare(repository, head)).resolves.toMatchObject({
+      base: { name: shortOf(repository, work), ref: null, commit: work },
+      picked: head,
+    });
+  });
+});
+
+test("compares with the default base picked as the head as whichever is the default base", async () => {
+  await inRepository(async (repository) => {
+    startOn(repository, "main");
+
+    const main = commit(repository, "Main");
+
+    branchAt(repository, "work");
+    commit(repository, "Work");
+
+    const picked = { base: "worktree", head: "default" };
+
+    await expect(compare(repository, picked)).resolves.toMatchObject({
+      head: { name: "main", ref: "refs/heads/main", commit: main },
+      picked,
+    });
+
+    const trunk = commit(repository, "Trunk");
+
+    remoteBranch(repository, "origin/trunk");
+    runGit(repository, ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"]);
+
+    await expect(compare(repository, picked)).resolves.toMatchObject({
+      head: { name: "origin/trunk", ref: "refs/remotes/origin/trunk", commit: trunk },
+      picked,
+    });
+  });
+});
+
+test("compares with the worktree picked as the head as the worktree, though HEAD names a commit", async () => {
+  await inRepository(async (repository) => {
+    startOn(repository, "main");
+    commit(repository, "Base");
+    runGit(repository, ["checkout", "--quiet", "--detach"]);
+
+    await expect(compare(repository, { base: "default", head: "worktree" })).resolves.toMatchObject(
+      { head: null, picked: { head: "worktree" } },
+    );
+  });
+});
+
+test("forgets the worktree picked as the base while HEAD has no commit, and the default base picked as the head while there's none", async () => {
+  await inRepository(async (repository) => {
+    startOn(repository, "main");
+
+    const main = commit(repository, "Main");
+
+    runGit(repository, ["checkout", "--quiet", "--orphan", "orphan"]);
+
+    await expect(compare(repository, { base: "worktree", head: "default" })).resolves.toMatchObject(
+      {
+        head: { ref: "refs/heads/main", commit: main },
+        base: { ref: "refs/heads/main", commit: main },
+        picked: { base: "default", head: "default" },
+      },
+    );
+
+    runGit(repository, ["checkout", "--quiet", "main"]);
+
+    await expect(compare(repository, { base: "worktree", head: "default" })).resolves.toMatchObject(
+      {
+        head: null,
+        base: { ref: "refs/heads/main", commit: main },
+        picked: { base: "worktree", head: "worktree" },
+      },
+    );
   });
 });

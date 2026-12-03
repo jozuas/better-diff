@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { join } from "node:path";
 
 import type { Locator, Page } from "@playwright/test";
 
@@ -90,6 +91,17 @@ export function emptyCommits(repository: string, name: string, count: number): v
   });
 
   runGit(repository, ["fast-import", "--quiet"], commits.join(""));
+}
+
+// Keeps the branch as the worktree's base, as Paseo does for a worktree it made.
+export function keepPaseoBase(repository: string, baseRef: string): void {
+  const gitDirectory = runGit(repository, ["rev-parse", "--absolute-git-dir"]).trim();
+
+  writeFile(
+    gitDirectory,
+    join("paseo", "worktree.json"),
+    JSON.stringify({ version: 2, baseRef, baseRefName: baseRef.replace(/^.*\//u, "") }),
+  );
 }
 
 // The bar that names what's compared, by the two it names, as "origin/main...fix-login".
