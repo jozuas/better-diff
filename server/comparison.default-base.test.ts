@@ -63,6 +63,7 @@ test("never takes the branch checked out for the default base", async () => {
 test.each([
   ["of another version", JSON.stringify({ version: 3, baseRef: baseCandidates[0] })],
   ["without a base", JSON.stringify({ version: 2 })],
+  ["without a version", JSON.stringify({ baseRef: baseCandidates[0] })],
   ["that isn't JSON", "{"],
 ])("takes no default base from what Paseo keeps %s", async (_, kept) => {
   await inRepository(async (repository) => {
@@ -71,6 +72,33 @@ test.each([
 
     await expect(compare(repository)).resolves.toMatchObject({
       defaultBase: { ref: "refs/remotes/origin/trunk" },
+    });
+  });
+});
+
+test.each([
+  ["as version 1 has it", { version: 1, baseRefName: "master", baseRef: "refs/heads/master" }],
+  ["as version 2 has it", { version: 2, baseRefName: "main", baseRef: "refs/heads/master" }],
+  ["by its name alone, as version 1 has it", { version: 1, baseRefName: "master" }],
+  ["by its name alone, as version 2 has it", { version: 2, baseRefName: "master" }],
+])("takes the base Paseo keeps %s for the default base", async (_, kept) => {
+  await inRepository(async (repository) => {
+    withCandidates(repository, baseCandidates);
+    keepForPaseo(repository, JSON.stringify(kept));
+
+    await expect(compare(repository)).resolves.toMatchObject({
+      defaultBase: { ref: "refs/heads/master" },
+    });
+  });
+});
+
+test("takes the local branch for the base Paseo keeps by its name alone, as a remote's has it too", async () => {
+  await inRepository(async (repository) => {
+    withCandidates(repository, baseCandidates);
+    keepForPaseo(repository, JSON.stringify({ version: 1, baseRefName: "main" }));
+
+    await expect(compare(repository)).resolves.toMatchObject({
+      defaultBase: { ref: "refs/heads/main" },
     });
   });
 });

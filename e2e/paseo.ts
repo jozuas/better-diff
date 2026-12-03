@@ -140,20 +140,70 @@ export async function addTestAgent(daemon: Daemon): Promise<void> {
   await untilAvailable(daemon, 60);
 }
 
-// Opens the repository as a workspace on the daemon, and gives its ID.
-async function createWorkspace(daemon: Daemon, repository: string): Promise<string> {
-  const created = await paseoUi(daemon, [
-    "paseo",
-    "workspace",
-    "create",
-    "--isolation",
-    "local",
-    "--path",
-    repository,
-    "--json",
-  ]);
+// Has the daemon create a workspace as the options say, and gives its ID.
+async function createWorkspace(daemon: Daemon, options: readonly string[]): Promise<string> {
+  const created = await paseoUi(daemon, ["paseo", "workspace", "create", ...options, "--json"]);
 
   return z.object({ workspaceId: z.string() }).parse(JSON.parse(created)).workspaceId;
+}
+
+// Has Paseo make a worktree of the repository as a workspace on the daemon, on a new branch off the
+// base, as it makes one for an agent, and gives the workspace's ID.
+async function createPaseoWorktree(
+  daemon: Daemon,
+  repository: string,
+  { base, branch }: PaseoWorktree,
+): Promise<string> {
+  const workspace = await createWorkspace(daemon, [
+    "--isolation",
+    "worktree",
+    "--path",
+    repository,
+    "--mode",
+    "branch-off",
+    "--base",
+    base,
+    "--new-branch",
+    branch,
+  ]);
+
+  return workspace;
+}
+
+async function archiveWorkspace(daemon: Daemon, workspace: string): Promise<void> {
+  await paseoUi(daemon, ["paseo", "workspace", "archive", workspace]);
+}
+
+// The base a worktree Paseo makes branches off, and the new branch it's on.
+export interface PaseoWorktree {
+  base: string;
+  branch: string;
+}
+
+// Runs the test with what has Paseo make worktrees of the repository as workspaces on the daemon,
+// as in createPaseoWorktree, and archives them after, which removes the worktrees.
+export async function inPaseoWorktrees(
+  daemon: Daemon,
+  repository: string,
+  test: (make: (worktree: PaseoWorktree) => Promise<string>) => Promise<void>,
+): Promise<void> {
+  const made: string[] = [];
+
+  try {
+    await test(async (worktree) => {
+      const workspace = await createPaseoWorktree(daemon, repository, worktree);
+
+      made.push(workspace);
+
+      return workspace;
+    });
+  } finally {
+    await Promise.all(
+      made.map(async (workspace) => {
+        await archiveWorkspace(daemon, workspace);
+      }),
+    );
+  }
 }
 
 // Runs the test with the repository open as a workspace on the daemon, and archives it after, so
@@ -163,11 +213,11 @@ export async function inWorkspace(
   repository: string,
   test: (workspace: string) => Promise<void>,
 ): Promise<void> {
-  const workspace = await createWorkspace(daemon, repository);
+  const workspace = await createWorkspace(daemon, ["--isolation", "local", "--path", repository]);
 
   try {
     await test(workspace);
   } finally {
-    await paseoUi(daemon, ["paseo", "workspace", "archive", workspace]);
+    await archiveWorkspace(daemon, workspace);
   }
 }

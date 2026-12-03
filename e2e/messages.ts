@@ -20,6 +20,32 @@ export const reviewChangeRequest = z.object({
   }),
 });
 
+export const diffReadRequest = z.object({
+  message: z.object({
+    type: z.literal("plugin.rpc.invoke.request"),
+    requestId: z.string(),
+    pluginId: z.literal(pluginId),
+    method: z.literal("diff.read"),
+    input: z.object({ path: z.string() }),
+  }),
+});
+
+export const listRequest = z.object({
+  message: z.object({
+    type: z.literal("plugin.rpc.invoke.request"),
+    pluginId: z.literal(pluginId),
+    method: z.literal("changes.list"),
+  }),
+});
+
+export const actionRequest = z.object({
+  message: z.object({
+    type: z.literal("plugin.rpc.invoke.request"),
+    pluginId: z.literal(pluginId),
+    method: z.string().startsWith("diff.apply-"),
+  }),
+});
+
 // A message between the page and the daemon, as the schema reads it, if it does. Text that isn't
 // JSON doesn't.
 export function read<Message>(

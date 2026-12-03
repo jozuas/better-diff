@@ -8,10 +8,19 @@ import { inRepository } from "../test/repository";
 import { agentsOn, sendRequest } from "./agents";
 import type { Agents } from "./agents";
 import { errorsIn } from "./errors";
-import { hold, holdAnswer, read, reviewChangeRequest, rpcResponse } from "./messages";
+import {
+  actionRequest,
+  diffReadRequest,
+  hold,
+  holdAnswer,
+  listRequest,
+  read,
+  reviewChangeRequest,
+  rpcResponse,
+} from "./messages";
 import type { Held } from "./messages";
-import { addressOf, inWorkspace, paseoUi, pluginId } from "./paseo";
-import type { Daemon } from "./paseo";
+import { addressOf, inPaseoWorktrees, inWorkspace, paseoUi, pluginId } from "./paseo";
+import type { Daemon, PaseoWorktree } from "./paseo";
 
 // The styles diffs can show in, as Better Diff's page in Paseo's settings names them.
 type DiffStyle = "Auto" | "Inline" | "Side by side";
@@ -82,6 +91,9 @@ interface Fixtures extends Record<"pageErrors" | "pluginLogs", void> {
   // Agents in a workspace of another repository, as those the user has at work elsewhere on the
   // host are. Its workspace is archived after the test, before the repository is removed.
   elsewhere: Agents;
+  // Has Paseo make a worktree of the repository, as a workspace of its own, as it makes one for an
+  // agent, and gives what opens the plugin's screens in it. Archived after the test.
+  paseoWorktree: (worktree: PaseoWorktree) => Promise<App>;
 }
 
 const watchRequest = z.object({
@@ -114,32 +126,6 @@ function closedMessage(subscriptionId: string): string {
     message: { type: "plugin.rpc.closed", payload: { subscriptionId } },
   });
 }
-
-const diffReadRequest = z.object({
-  message: z.object({
-    type: z.literal("plugin.rpc.invoke.request"),
-    requestId: z.string(),
-    pluginId: z.literal(pluginId),
-    method: z.literal("diff.read"),
-    input: z.object({ path: z.string() }),
-  }),
-});
-
-const listRequest = z.object({
-  message: z.object({
-    type: z.literal("plugin.rpc.invoke.request"),
-    pluginId: z.literal(pluginId),
-    method: z.literal("changes.list"),
-  }),
-});
-
-const actionRequest = z.object({
-  message: z.object({
-    type: z.literal("plugin.rpc.invoke.request"),
-    pluginId: z.literal(pluginId),
-    method: z.string().startsWith("diff.apply-"),
-  }),
-});
 
 async function show(page: Page, path: string): Promise<void> {
   // A fresh browser sent straight to a deep link lands on /open-project, and one sent there before
@@ -355,6 +341,12 @@ export const test = base.extend<Fixtures>({
 
   app: async ({ daemon, page, workspace }, provide) => {
     await provide(appOn(page, daemon, workspace));
+  },
+
+  paseoWorktree: async ({ daemon, page, repository }, provide) => {
+    await inPaseoWorktrees(daemon, repository, async (make) => {
+      await provide(async (worktree) => appOn(page, daemon, await make(worktree)));
+    });
   },
 
   otherDevice: async ({ browser, viewport, daemon, workspace }, provide) => {

@@ -198,6 +198,23 @@ test("until a base is picked, it's the base Paseo keeps for the worktree, before
   await expect(comparisonBar(page, "origin/develop...fix-login")).toBeVisible();
 });
 
+test("until a base is picked, it's the base Paseo kept as it made the worktree", async ({
+  page,
+  paseoWorktree,
+  repository,
+}) => {
+  branchOff(repository);
+  remoteBranches(repository, ["origin/develop", "origin/trunk"]);
+  runGit(repository, ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk"]);
+
+  const app = await paseoWorktree({ base: "origin/develop", branch: "fix-signup" });
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+
+  await expect(comparisonBar(page, "origin/develop...fix-signup")).toBeVisible();
+});
+
 test("a worktree Paseo keeps no base for compares with the remote's default branch, the one origin/HEAD names, before origin/main", async ({
   app,
   page,

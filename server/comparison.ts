@@ -13,18 +13,29 @@ import { gitPathOf } from "./repository";
 import { detached } from "./status-fields";
 import { versionOf } from "./version";
 
-// What Paseo keeps of a worktree it made, in a file in the worktree's git directory, as its version
-// 2 has it: the branch it made the worktree from, or the one picked as its base in Paseo since, by
-// its full name.
-const paseoWorktree = z.object({ version: z.literal(2), baseRef: z.string() });
+// What Paseo keeps of a worktree it made, in a file in the worktree's git directory, as its
+// versions 1 and 2 have it: the branch it made the worktree from, or the one picked as its base in
+// Paseo since, by its full name, and by its name without `refs/heads/`, or a remote's prefix, alone
+// where Paseo kept the worktree before it kept the full name. Paseo writes version 1 as it makes a
+// worktree, and version 2 once it gives it a port of its own.
+const paseoWorktree = z.object({
+  version: z.literal([1, 2]),
+  baseRef: z.string().optional(),
+  baseRefName: z
+    .string()
+    .transform((name) => `refs/heads/${name}`)
+    .optional(),
+});
 
-// The base Paseo keeps for the worktree, if it keeps one: none for a worktree it didn't make, or
-// where the file isn't as version 2 has it.
+// The base Paseo keeps for the worktree, by its full name, if it keeps one: none for a worktree it
+// didn't make, or where the file isn't as versions 1 and 2 have it. Kept by its name alone, it's
+// the local branch of that name, as Paseo takes it.
 async function paseoBaseOf(directory: string): Promise<string | undefined> {
   try {
     const kept = await readFile(await gitPathOf(directory, "paseo/worktree.json"));
+    const { baseRef, baseRefName } = paseoWorktree.parse(JSON.parse(kept.toString()));
 
-    return paseoWorktree.parse(JSON.parse(kept.toString())).baseRef;
+    return baseRef ?? baseRefName;
   }
   // Stryker disable next-line BlockStatement: an empty catch has it return undefined all the same.
   catch {
