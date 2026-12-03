@@ -1,7 +1,6 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { forward } from "../shared/versions";
 import { commit, hashOf } from "../test/commits";
 import { listFiles, plainFile, readFileDiff, readFileDiffs } from "../test/committed";
 import { files } from "../test/groups";
@@ -17,47 +16,8 @@ import {
 import { diffAlgorithm, file, setUp } from "../test/staging";
 import type { Diff } from "../test/staging";
 import { nestRepository } from "../test/submodules";
-import { kindsOf, readA } from "../test/uncommitted";
+import { keptLines, kindsOf, linesOf, readA } from "../test/uncommitted";
 import { readDiff } from "./diff";
-
-const newline = 0x0a;
-
-// The bytes git's --ignore-all-space ignores, of those a generated line has.
-const whitespace = new Set([0x20, 0x09, 0x0d]);
-
-// The lines of a version of a file, as git splits them, each as its bytes in hex, without the
-// whitespace a diff that hides whitespace changes ignores, where it does. None for a version
-// without the file.
-function linesOf(version: Buffer | undefined, hideWhitespace: boolean): string[] {
-  const text = (version ?? Buffer.alloc(0)).toString("latin1");
-  const lines = text.split(String.fromCodePoint(newline));
-
-  return (text.endsWith("\n") ? lines.slice(0, -1) : lines)
-    .filter((_, at) => text !== "" || at > 0)
-    .map((line) =>
-      [...Buffer.from(line, "latin1")]
-        .filter((byte) => !hideWhitespace || !whitespace.has(byte))
-        .join(" "),
-    );
-}
-
-type Hunks = ReturnType<typeof kindsOf>;
-
-// Each of HEAD's lines that the hunks of the file's staged diff, and then of its unstaged one,
-// number in the worktree, with the worktree's line at that number.
-function keptLines(
-  head: readonly string[],
-  worktree: readonly string[],
-  staged: Hunks,
-  unstaged: Hunks,
-): (string | undefined)[][] {
-  return head.flatMap((line, at) => {
-    const inIndex = forward(staged, at + 1);
-    const now = inIndex === undefined ? undefined : forward(unstaged, inIndex);
-
-    return now === undefined ? [] : [[line, worktree[now - 1]]];
-  });
-}
 
 test(
   "a committed diff that goes to the commit HEAD is at numbers HEAD's lines by the hunks of the file's uncommitted diffs, as those read them, and a line they number in the worktree is the same line there",

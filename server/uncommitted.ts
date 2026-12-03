@@ -4,6 +4,7 @@ import type { diffRpc } from "../shared/diff";
 import { batchedChanges, readEach } from "./batches";
 import { statusAtHead } from "./changes";
 import type { Entry } from "./changes";
+import { hashOf } from "./commits";
 import { changesIn, others } from "./file-changes";
 import type { Changes, Side } from "./file-changes";
 import { groupSides, groupsOf, listingsOf } from "./grouping";
@@ -114,22 +115,20 @@ export interface UncommittedRead extends Record<Side, ReadonlyMap<string, Change
   entries: readonly Entry[];
 }
 
-// A file as the uncommitted changes have it: its path, the entries git status lists it in, and its
-// changes on each side, as read.
-interface Changed extends BothSides {
+// A file as the uncommitted changes have it: its path, and its changes on each side, as read.
+interface AtPath extends BothSides {
   path: string;
+}
+
+// A file as the uncommitted changes have it, with the entries git status lists it in.
+interface Changed extends AtPath {
   listed: Entry[];
 }
 
 // The file git status lists at the path, with its changes on each side, as read: none on a side
 // it lists none on.
-function changedAt(read: UncommittedRead, path: string): Changed {
-  return {
-    path,
-    listed: read.entries.filter((entry) => entry.path === path),
-    staged: read.staged.get(path),
-    unstaged: read.unstaged.get(path),
-  };
+function changedAt(read: UncommittedRead, path: string): AtPath {
+  return { path, staged: read.staged.get(path), unstaged: read.unstaged.get(path) };
 }
 
 // Whether the file's changes on each side could be read.
@@ -137,17 +136,12 @@ function isRead({ staged, unstaged }: BothSides): boolean {
   return Object.values({ staged, unstaged }).every((changes) => changes !== null);
 }
 
-// Whether the file's changes on a side rename it from the path.
-function renames({ staged, unstaged }: BothSides, path: string): boolean {
-  return staged?.renamedFrom === path || unstaged?.renamedFrom === path;
-}
-
-// The file HEAD has at the path, as the uncommitted changes have it: of the files git status lists
-// as renamed or copied from it, the one whose diff on a side renames it from there, and else the
-// one at the path itself, as where it's only copied from. git status can list copies of it before
-// the file it's renamed to. Undefined where the changes of any of those it lists as renamed or copied
-// from it can't be read.
-function changedSince(read: UncommittedRead, path: string): Changed | undefined {
+// The path the file at the path is at once its changes on the side move it: that of the file git
+// status lists as renamed or copied from it whose diff there renames it from there, and else the
+// path itself, as where it's only copied from. git status can list copies of it before the file
+// it's renamed to. Undefined where the changes of any of those it lists as renamed or copied from
+// it can't be read.
+function movedOn(read: UncommittedRead, path: string, side: Side): string | undefined {
   const moved = read.entries
     .filter((entry) => entry.original === path)
     .map((entry) => changedAt(read, entry.path));
@@ -156,7 +150,35 @@ function changedSince(read: UncommittedRead, path: string): Changed | undefined 
     return undefined;
   }
 
-  return moved.find((changed) => renames(changed, path)) ?? changedAt(read, path);
+  return moved.find((changed) => changed[side]?.renamedFrom === path)?.path ?? path;
+}
+
+// The file HEAD has at the path, as the uncommitted changes have it: at the path the index has it
+// at, as its staged changes move it there, and then at the one the worktree has it at, as its
+// unstaged changes move it on from there, as where it's staged and then moved without git, or the
+// index renames it and it's moved again. Its staged changes are those of the file at the index's
+// path, with the entries git status lists that in, which name the lines of the index they go to,
+// and its unstaged changes those of the file at the worktree's path. Undefined where the changes of
+// any file git status lists as renamed or copied from either path can't be read.
+function changedSince(read: UncommittedRead, path: string): Changed | undefined {
+  const inIndex = movedOn(read, path, "staged");
+
+  if (inIndex === undefined) {
+    return undefined;
+  }
+
+  const inWorktree = movedOn(read, inIndex, "unstaged");
+
+  if (inWorktree === undefined) {
+    return undefined;
+  }
+
+  return {
+    path: inWorktree,
+    listed: read.entries.filter((entry) => entry.path === inIndex),
+    staged: read.staged.get(inIndex),
+    unstaged: read.unstaged.get(inWorktree),
+  };
 }
 
 // How the review numbers the lines HEAD has of the file at the path, as reviewIn has it, by its
@@ -168,30 +190,33 @@ export function uncommittedOf(read: UncommittedRead, path: string): Review | und
   return changed === undefined ? undefined : reviewIn(changed.path, changed.listed, changed);
 }
 
-// The uncommitted changes of the files at the paths, and of those git status lists as renamed or
-// copied from them, with whitespace changes hidden where they're to be hidden, read together, as a
-// group's are, for the lines of the commit to be numbered by: on each side git status lists them
-// on, and of those with merge conflicts, which it lists on neither, on both. None unless the commit
-// is the one HEAD is at, as the lines of another aren't HEAD's.
+// The uncommitted changes of the files at the paths, of those git status lists as renamed or copied
+// from them, and of those it lists as renamed or copied from those in turn, as where the index
+// renames a file and the worktree moves it again, with whitespace changes hidden where they're to be
+// hidden, read together, as a group's are, for the lines of the commit to be numbered by: on each
+// side git status lists them on, and of those with merge conflicts, which it lists on neither, on
+// both. None unless the commit is the one HEAD is at once they're read, as the lines of another
+// aren't HEAD's: where HEAD moves while they're read, as an agent commits, the staged changes are
+// of another commit's lines.
 export async function uncommittedSince(
   directory: string,
   commit: string,
   paths: readonly string[],
   hideWhitespace: boolean | undefined,
 ): Promise<UncommittedRead | undefined> {
-  const { entries, head, unmerged } = await statusAtHead(directory);
-
-  if (head !== commit) {
-    return undefined;
-  }
+  const { entries, unmerged } = await statusAtHead(directory);
 
   // With undefined among its paths' types, so that an entry's original path is looked up whether
   // or not it has one.
   const wanted = new Set<string | undefined>(paths);
 
+  // Stryker disable next-line MethodExpression: only saves reading the changes of files git status lists as renamed or copied from other paths, which number none of these.
+  const renamed = entries.filter(({ original }) => wanted.has(original));
+  const moved = new Set<string | undefined>([...paths, ...renamed.map(({ path }) => path)]);
+
   // Stryker disable next-line MethodExpression: only saves reading the changes of files git status lists at other paths, which number none of these.
   const listed = entries.filter(({ path, original }) =>
-    [path, original].some((either) => wanted.has(either)),
+    [path, original].some((either) => moved.has(either)),
   );
 
   const listings = listingsOf(
@@ -211,6 +236,10 @@ export async function uncommittedSince(
     readOnSide(directory, conflicted, "staged", hideWhitespace),
     readOnSide(directory, conflicted, "unstaged", hideWhitespace),
   ]);
+
+  if ((await hashOf(directory, "HEAD")) !== commit) {
+    return undefined;
+  }
 
   return {
     entries,
