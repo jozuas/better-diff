@@ -94,13 +94,27 @@ function* fileCountsOf(
   }
 }
 
+// The option that has `git diff-tree`, which doesn't read diff.algorithm, diff as `git diff` does,
+// by the algorithm it sets, if it sets one. Not `git diff --numstat` itself: the patch its whole
+// files take would print after the counts, and before git 2.42, --no-patch hid the counts too.
+async function algorithmOf(directory: string): Promise<string[]> {
+  const output = await git(directory, "config", ["--get", "diff.algorithm"]);
+
+  // With a newline after it, where it's set.
+  return output.length === 0 ? [] : [`--diff-algorithm=${output.toString().slice(0, -1)}`];
+}
+
 export async function countCommitted({
   directory,
   from,
   to,
 }: RpcInput<typeof committedCountsRpc>): Promise<RpcOutput<typeof committedCountsRpc>> {
-  const revisions = await revisionsOf(directory, from, to);
-  const output = await git(directory, "diff-tree", ["--numstat", ...revisions]);
+  const [revisions, algorithm] = await Promise.all([
+    revisionsOf(directory, from, to),
+    algorithmOf(directory),
+  ]);
+
+  const output = await git(directory, "diff-tree", ["--numstat", ...algorithm, ...revisions]);
   const files = [...fileCountsOf(output.toString().split("\0").values())];
 
   let added = 0;

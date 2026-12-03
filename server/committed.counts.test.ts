@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import { committedCountsRpc } from "../shared/comparison";
 import { commit } from "../test/commits";
+import { plainFile, readFileDiff } from "../test/committed";
 import { canCoexist, filePath } from "../test/file-names";
 import { deleteFile, inRepository, runGit, timeout, writeFile } from "../test/repository";
 import { countCommitted } from "./committed";
@@ -195,3 +196,68 @@ test("counts every line of a commit without a parent as added, from no commit", 
     });
   });
 });
+
+// A file's functions, by their names, each with a header and a line of its own, and lines that
+// recur in every function, such as its closing brace: as functions move past each other, git's
+// diff algorithms differ over which lines the change keeps.
+const functions = fc.uniqueArray(fc.constantFrom("a", "b", "c", "é"), { maxLength: 4 });
+
+function functionsFile(names: readonly string[]): string {
+  return names.map((name) => `int ${name}() {\n\treturn "${name}";\r\n}\n\n`).join("");
+}
+
+test(
+  "counts the lines a commit adds and removes as its file's diff does, whatever diff.algorithm says",
+  async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        filePath,
+        fc
+          .tuple(functions, functions)
+          .filter(([before, after]) => before.join(",") !== after.join(",")),
+        fc.constantFrom("myers", "minimal", "patience", "histogram"),
+        async (path, [before, after], algorithm) => {
+          await inRepository(async (repository) => {
+            writeFile(repository, path, functionsFile(before));
+
+            const from = commit(repository);
+
+            writeFile(repository, path, functionsFile(after));
+
+            const to = commit(repository);
+
+            runGit(repository, ["config", "diff.algorithm", algorithm]);
+
+            const { added, removed } = await readFileDiff({
+              directory: repository,
+              from,
+              to,
+              file: plainFile(path),
+            });
+
+            await expect(count(repository, from, to)).resolves.toStrictEqual({
+              files: 1,
+              added,
+              removed,
+            });
+          });
+        },
+      ),
+      {
+        numRuns: 30,
+        // A function moved past another, which patience diffs as more lines changed than myers.
+        examples: [
+          [
+            "f.c",
+            [
+              ["a", "b"],
+              ["b", "a", "c"],
+            ],
+            "patience",
+          ],
+        ],
+      },
+    );
+  },
+  timeout,
+);
