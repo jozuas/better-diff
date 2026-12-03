@@ -85,6 +85,7 @@ test("a selected commit's bar says when it was written, by its author date, and 
     authored: on30November(12, 5),
     committed: on30November(12, 5),
   });
+  await page.clock.setFixedTime(on30November(14, 10) * 1000);
 
   await app.openPanel();
   await showTab(page, "Commits");
@@ -92,18 +93,14 @@ test("a selected commit's bar says when it was written, by its author date, and 
 
   const rebased = commitBar(page, shortOf(repository, "HEAD~1"));
 
-  await expect(fact(rebased, "Authored")).toHaveText(
-    /^Authored30 Nov 2026, 09:15 · \d+[dhm] ago$/u,
-  );
+  await expect(fact(rebased, "Authored")).toHaveText("Authored30 Nov 2026, 09:15 · 4h ago");
   await expect(fact(rebased, "Committed")).toHaveText("Committed30 Nov 2026, 11:40");
 
   await commitRow(page, "COMMITS (2)", "Written").click();
 
   const written = commitBar(page, shortOf(repository));
 
-  await expect(fact(written, "Authored")).toHaveText(
-    /^Authored30 Nov 2026, 12:05 · \d+[dhm] ago$/u,
-  );
+  await expect(fact(written, "Authored")).toHaveText("Authored30 Nov 2026, 12:05 · 2h ago");
   await expect(fact(written, "Committed")).toHaveCount(0);
   expect(runGit(repository, ["log", "-2", "--format=%at %ct"])).toBe(
     `${on30November(12, 5)} ${on30November(12, 5)}\n${on30November(9, 15)} ${on30November(11, 40)}\n`,
