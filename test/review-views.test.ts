@@ -210,7 +210,11 @@ test("a view shows the review the workspace keeps, rather than its own changes t
 
   await review.change({ kind: "add", comment });
   await reviewsKept().change(
-    { workspace: "w", writer: "other", write: 1, changes: [{ kind: "delete", id: 2 }] },
+    {
+      workspace: "w",
+      writer: "other",
+      writes: [{ write: 1, changes: [{ kind: "delete", id: 2 }] }],
+    },
     { paseo: host.paseo },
   );
   review.told(toldIn(host.metadata("w"), review.writer));

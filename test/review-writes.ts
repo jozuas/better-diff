@@ -47,8 +47,22 @@ export interface Write {
   changes: ReviewChange[];
 }
 
-export async function change(reviews: Reviews, host: ReviewHost, write: Write): Promise<void> {
-  await reviews.change({ workspace: "w", ...write }, { paseo: host.paseo });
+// Sends the view's writes to the server together, as a view sends those it hasn't heard are kept.
+export async function changeAll(
+  reviews: Reviews,
+  host: ReviewHost,
+  writer: string,
+  writes: Omit<Write, "writer">[],
+): Promise<void> {
+  await reviews.change({ workspace: "w", writer, writes }, { paseo: host.paseo });
+}
+
+export async function change(
+  reviews: Reviews,
+  host: ReviewHost,
+  { writer, ...write }: Write,
+): Promise<void> {
+  await changeAll(reviews, host, writer, [write]);
 }
 
 // Once what's under way has gone as far as it can.

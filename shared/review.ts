@@ -193,16 +193,19 @@ export function changedBy(current: Review, changes: readonly ReviewChange[]): Re
   return now;
 }
 
-// Makes the changes of a view's write, its writes numbered from one in turn, unless the workspace
-// keeps that write already, as one sent again where the answer was lost, and answers once the
-// workspace keeps the review with it.
+// One of a view's writes: its changes, and its number among the view's writes, from one in turn.
+const reviewWrite = z.object({ write: z.int().positive(), changes: z.array(reviewChange) });
+
+// Makes the changes of a view's writes, in turn, but for those the workspace keeps already, as one
+// sent again where the answer was lost, and answers once the workspace keeps the review with them,
+// all at once. A view sends every write it hasn't heard is kept, from the first, so the workspace
+// never keeps one of them without those before it.
 export const reviewChangeRpc = defineRpc({
   name: "review.change",
   input: z.object({
     workspace: z.string(),
     writer: z.string(),
-    write: z.int().positive(),
-    changes: z.array(reviewChange),
+    writes: z.array(reviewWrite),
   }),
   output: z.object({}),
 });

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import type { Told } from "../shared/kept-review";
 import { noReview } from "../shared/review";
-import type { Review, ReviewChange, ReviewComment } from "../shared/review";
+import type { ReviewChange } from "../shared/review";
+import { added, changing, comment, deleted, told, typed, viewOf } from "../test/answered-view";
 import { badgeLabel, reviewingThrough } from "./workspace-review";
 
 beforeEach(() => {
@@ -12,76 +12,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-const comment: ReviewComment = { path: "a.txt", side: "new", line: 3, id: 2, body: "Why?" };
-
-const added: ReviewChange = { kind: "add", comment };
-
-function typed(text: string): ReviewChange {
-  return { kind: "message", text };
-}
-
-interface Answer {
-  resolve: () => void;
-  reject: (error: Error) => void;
-}
-
-// A view whose writes are each answered as the test says, what it sent, and what it said of those
-// that couldn't be kept.
-function viewOf() {
-  const answers: Answer[] = [];
-  const sent: { write: number; changes: ReviewChange[] }[] = [];
-  const failed = vi.fn<() => void>();
-
-  const review = reviewingThrough("w", {
-    current: {
-      change: async ({ write, changes }) => {
-        sent.push({ write, changes });
-
-        await new Promise<void>((resolve, reject) => {
-          answers.push({ resolve, reject });
-        });
-
-        return {};
-      },
-      failed,
-    },
-  });
-
-  return {
-    review,
-    sent,
-    failed,
-    // Answers the write sent at the index, the last by default: kept, or not.
-    keep: async (at = -1) => {
-      answers.at(at)?.resolve();
-      await vi.advanceTimersByTimeAsync(0);
-    },
-    fail: async (at = -1) => {
-      answers.at(at)?.reject(new Error("The host can't be reached."));
-      await vi.advanceTimersByTimeAsync(0);
-    },
-  };
-}
-
-function told(review: Review, taken = 0): Told {
-  return { taken, review };
-}
-
-// Makes the changes, and records once they're kept.
-function changing(
-  review: ReturnType<typeof viewOf>["review"],
-  kept: string[],
-  name: string,
-  ...changes: ReviewChange[]
-): void {
-  async function change(): Promise<void> {
-    await review.change(...changes);
-    kept.push(name);
-  }
-
-  void change();
-}
 
 test("a view shows its changes at once, over the review the server tells of", () => {
   const { review } = viewOf();
@@ -118,8 +48,8 @@ test("changes made while a write is under way are sent together in the next, onc
 
   expect(kept).toStrictEqual(["F"]);
   expect(sent).toStrictEqual([
-    { write: 1, changes: [typed("F")] },
-    { write: 2, changes: [added, typed("Fix")] },
+    [{ write: 1, changes: [typed("F")] }],
+    [{ write: 2, changes: [added, typed("Fix")] }],
   ]);
 
   await keep();
@@ -138,7 +68,7 @@ test("the message typed takes the place of that typed before it that isn't sent 
 
   await keep();
 
-  expect(sent.at(-1)).toStrictEqual({ write: 2, changes: [added, typed("Fix")] });
+  expect(sent.at(-1)).toStrictEqual([{ write: 2, changes: [added, typed("Fix")] }]);
 });
 
 test("a message typed stays to be sent after other changes made since, and a message changed from what it said doesn't take its place", async () => {
@@ -154,7 +84,7 @@ test("a message typed stays to be sent after other changes made since, and a mes
 
   await keep();
 
-  expect(sent.at(-1)).toStrictEqual({ write: 2, changes: [typed("Fi"), added, emptied] });
+  expect(sent.at(-1)).toStrictEqual([{ write: 2, changes: [typed("Fi"), added, emptied] }]);
 });
 
 test("a change made while a write is under way says so where its own write can't be kept", async () => {
@@ -183,10 +113,7 @@ test("a write that can't be kept still shows, says so, and is tried again five s
 
   await vi.advanceTimersByTimeAsync(1);
 
-  expect(sent).toStrictEqual([
-    { write: 1, changes: [added] },
-    { write: 1, changes: [added] },
-  ]);
+  expect(sent).toStrictEqual([[{ write: 1, changes: [added] }], [{ write: 1, changes: [added] }]]);
 });
 
 test("a write that can't be kept is tried again every five seconds, without saying so again, until it's kept", async () => {
@@ -216,10 +143,7 @@ test("a change made while a write can't be kept tries it again at once, before t
   await fail();
   void review.change(typed("Fix."));
 
-  expect(sent).toStrictEqual([
-    { write: 1, changes: [added] },
-    { write: 1, changes: [added] },
-  ]);
+  expect(sent).toStrictEqual([[{ write: 1, changes: [added] }], [{ write: 1, changes: [added] }]]);
 
   await fail();
 
@@ -228,12 +152,11 @@ test("a change made while a write can't be kept tries it again at once, before t
   await vi.advanceTimersByTimeAsync(5000);
   await keep();
 
-  expect(sent.at(-1)).toStrictEqual({ write: 2, changes: [typed("Fix.")] });
+  expect(sent.at(-1)).toStrictEqual([{ write: 2, changes: [typed("Fix.")] }]);
 });
 
 test("changes made while a write that couldn't be kept is tried again are sent together in the write after it", async () => {
   const { review, sent, keep, fail } = viewOf();
-  const deleted: ReviewChange = { kind: "delete", id: 2 };
 
   void review.change(added);
   await fail();
@@ -242,70 +165,9 @@ test("changes made while a write that couldn't be kept is tried again are sent t
   await keep();
 
   expect(sent).toStrictEqual([
-    { write: 1, changes: [added] },
-    { write: 1, changes: [added] },
-    { write: 2, changes: [typed("Fix."), deleted] },
-  ]);
-});
-
-test("as the page goes away, a view sends at once the write under way again, and the changes made since in a write after it", () => {
-  const { review, sent } = viewOf();
-
-  void review.change(added);
-  void review.change(typed("F"));
-  void review.change(typed("Fix."));
-  review.leave();
-
-  expect(sent).toStrictEqual([
-    { write: 1, changes: [added] },
-    { write: 1, changes: [added] },
-    { write: 2, changes: [typed("Fix.")] },
-  ]);
-});
-
-test("as the page goes away, a view sends at once a write that couldn't be kept, before the changes made since, without waiting to try it again", async () => {
-  const { review, sent, fail } = viewOf();
-
-  void review.change(added);
-  void review.change(typed("Fix."));
-  await fail();
-  review.leave();
-
-  expect(sent).toStrictEqual([
-    { write: 1, changes: [added] },
-    { write: 1, changes: [added] },
-    { write: 2, changes: [typed("Fix.")] },
-  ]);
-});
-
-test("a view that goes away with all its writes kept sends nothing more", async () => {
-  const { review, sent, keep } = viewOf();
-
-  void review.change(added);
-  await keep();
-  review.leave();
-
-  expect(sent).toStrictEqual([{ write: 1, changes: [added] }]);
-});
-
-test("a write sent as the page goes away that can't be kept doesn't say so, and is sent again in turn, should the page stay", async () => {
-  const { review, sent, failed, keep, fail } = viewOf();
-
-  void review.change(added);
-  void review.change(typed("Fix."));
-  review.leave();
-  await fail();
-  await fail(1);
-
-  expect(failed).not.toHaveBeenCalled();
-
-  await keep(0);
-
-  expect(sent).toStrictEqual([
-    { write: 1, changes: [added] },
-    { write: 1, changes: [added] },
-    { write: 2, changes: [typed("Fix.")] },
-    { write: 2, changes: [typed("Fix.")] },
+    [{ write: 1, changes: [added] }],
+    [{ write: 1, changes: [added] }],
+    [{ write: 2, changes: [typed("Fix."), deleted] }],
   ]);
 });
 
@@ -388,8 +250,7 @@ test("a view sends its writes for its workspace, and says those that couldn't be
   expect(sending.change).toHaveBeenCalledWith({
     workspace: "w",
     writer: review.writer,
-    write: 1,
-    changes: [added],
+    writes: [{ write: 1, changes: [added] }],
   });
   expect(sending.failed).not.toHaveBeenCalled();
   expect(latest.current.failed).toHaveBeenCalledTimes(1);

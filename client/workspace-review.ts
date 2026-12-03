@@ -10,8 +10,8 @@ function newWriter(): string {
   return `${Date.now()}-${Math.random()}`;
 }
 
-// One of a view's writes, as the server takes it.
-type Write = Omit<RpcInput<typeof reviewChangeRpc>, "workspace">;
+// What a view sends the server at once: writes of its own, in turn.
+type Sent = Omit<RpcInput<typeof reviewChangeRpc>, "workspace">;
 
 // The review as a view shows it, with what changes it.
 export interface ReviewState {
@@ -32,8 +32,8 @@ export interface Reviewing {
   change: (...changes: ReviewChange[]) => Promise<void>;
   // Sends at once, as the page goes away, as once Paseo reloads, what would otherwise wait its
   // turn: the writes the workspace hasn't kept yet, the one under way too, as it may never reach
-  // the server, and the changes made since. The server makes each once, and the view sends them
-  // again in turn, should the page stay.
+  // the server, and the changes made since, all together. The server makes each once, and the view
+  // sends them again in turn, should the page stay.
   leave: () => void;
   // Hears what the workspace keeps of the review.
   told: (told: Told) => void;
@@ -41,8 +41,8 @@ export interface Reviewing {
 
 interface Keeping {
   writer: string;
-  // Sends a write to the server, which answers once the workspace keeps it.
-  send: (write: Write) => Promise<void>;
+  // Sends writes to the server, which answers once the workspace keeps them.
+  send: (sent: Sent) => Promise<void>;
   // Hears that a change couldn't be kept.
   failed: () => void;
 }
@@ -62,13 +62,15 @@ interface Written {
 // is never taken back, and a write shows over it until the view's told of it, whether the server's
 // answer or what the view's told reaches it first. The view sends its changes to the server one
 // write at a time, in turn, the changes made while one is under way together in the next, so that
-// the server makes them in the order the view made them, but for those it sends at once as the page
-// goes away, which reach the server in the order sent, as Paseo sends them on one connection. The
-// server makes each view's write after those that reached it before, so a change of another view's
-// shows, under this view's own, once the view's told of it, and once it's told of this view's too,
-// they're as the workspace keeps them, as on every other view. A write that can't be kept still
-// shows, says so, and is tried again every five seconds, without saying so again, until it's kept,
-// or at once with the next change, which says so again where it fails.
+// the server makes them in the order the view made them. Whatever it sends has every write it
+// hasn't heard is kept, from the first, as what it sends at once as the page goes away has the one
+// under way with the one after it, so that the workspace keeps a write only with those before it,
+// whichever of what's sent the host can't keep. The server makes each view's write after those that
+// reached it before, so a change of another view's shows, under this view's own, once the view's
+// told of it, and once it's told of this view's too, they're as the workspace keeps them, as on
+// every other view. A write that can't be kept still shows, says so, and is tried again every five
+// seconds, without saying so again, until it's kept, or at once with the next change, which says so
+// again where it fails.
 function reviewing({ writer, send, failed }: Keeping): Reviewing {
   const listeners = new Set<() => void>();
   let heard = noReview;
@@ -111,39 +113,43 @@ function reviewing({ writer, send, failed }: Keeping): Reviewing {
     unseen.push(next);
   }
 
-  // The first write not yet kept, or else one of the changes made since.
-  function nextWrite(): Written | undefined {
-    if (unkept[0] === undefined) {
+  // The writes not yet kept, in turn, or else one of the changes made since.
+  function nextWrites(): Written[] {
+    if (unkept.length === 0) {
       writeUnsent();
     }
 
-    return unkept[0];
+    return [...unkept];
   }
 
-  // Sends the write without hearing whether it's kept, as the page goes away.
-  async function sendLeaving({ write, changes }: Written): Promise<void> {
+  async function sendWrites(writes: readonly Written[]): Promise<void> {
+    await send({ writer, writes: writes.map(({ write, changes }) => ({ write, changes })) });
+  }
+
+  // Sends the writes without hearing whether they're kept, as the page goes away.
+  async function sendLeaving(writes: readonly Written[]): Promise<void> {
     try {
-      await send({ writer, write, changes });
+      await sendWrites(writes);
     } catch {
       // Sent again in turn, should the page stay.
     }
   }
 
   async function sendNext(again: boolean): Promise<void> {
-    const next = sending ? undefined : nextWrite();
+    const next = sending ? [] : nextWrites();
 
-    if (next === undefined) {
+    if (next.length === 0) {
       return;
     }
 
     sending = true;
 
     try {
-      await send({ writer, write: next.write, changes: next.changes });
-      unkept.shift();
+      await sendWrites(next);
+      unkept.splice(0, next.length);
       sending = false;
 
-      for (const kept of next.kept) {
+      for (const kept of next.flatMap((write) => write.kept)) {
         kept();
       }
 
@@ -198,8 +204,8 @@ function reviewing({ writer, send, failed }: Keeping): Reviewing {
     leave: () => {
       writeUnsent();
 
-      for (const next of unkept) {
-        void sendLeaving(next);
+      if (unkept.length > 0) {
+        void sendLeaving(unkept);
       }
     },
   };
@@ -220,8 +226,8 @@ export function reviewingThrough(
 ): Reviewing {
   return reviewing({
     writer: newWriter(),
-    send: async (write) => {
-      await latest.current.change({ workspace, ...write });
+    send: async (sent) => {
+      await latest.current.change({ workspace, ...sent });
     },
     failed: () => {
       latest.current.failed();

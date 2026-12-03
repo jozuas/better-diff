@@ -6,6 +6,7 @@ import { reviewChange } from "../test/comments";
 import {
   added,
   change,
+  changeAll,
   comment,
   hostWith,
   inTurn,
@@ -73,6 +74,68 @@ test("a write the workspace keeps isn't made again, as one sent again where the 
       ["b", 1],
       ["a", 3],
     ],
+  });
+});
+
+test("of the writes a view sends together, only those after the ones the workspace keeps are made, in turn, and the workspace keeps them at once, with the number of the last", async () => {
+  const host = hostWith();
+  const reviews = reviewsKept();
+
+  await change(reviews, host, { writer: "a", write: 1, changes: [added] });
+  await change(reviews, host, { writer: "b", write: 1, changes: [{ kind: "delete", id: 2 }] });
+  await changeAll(reviews, host, "a", [
+    { write: 1, changes: [added] },
+    { write: 2, changes: [typed("Fi")] },
+    { write: 3, changes: [typed("Fix.")] },
+  ]);
+
+  expect(host.writes()).toBe(3);
+  expect(keptOn(host)).toStrictEqual({
+    review: { comments: [], message: "Fix." },
+    taken: [
+      ["b", 1],
+      ["a", 3],
+    ],
+  });
+});
+
+test("writes sent together that the workspace keeps already, each of them, aren't made again, and the workspace is left as it is", async () => {
+  const host = hostWith();
+  const reviews = reviewsKept();
+
+  const writes = [
+    { write: 1, changes: [added] },
+    { write: 2, changes: [typed("Fix.")] },
+  ];
+
+  await changeAll(reviews, host, "a", writes);
+  await change(reviews, host, { writer: "b", write: 1, changes: [typed("")] });
+  await changeAll(reviews, host, "a", writes);
+
+  expect(host.writes()).toBe(2);
+  expect(keptReview(host)).toStrictEqual({ comments: [comment], message: "" });
+});
+
+test("writes sent together that the host can't keep are none of them kept, and sent again, all are", async () => {
+  const host = hostWith();
+  const reviews = reviewsKept();
+
+  const writes = [
+    { write: 1, changes: [added] },
+    { write: 2, changes: [typed("Fix.")] },
+  ];
+
+  host.fail(true);
+
+  await expect(changeAll(reviews, host, "a", writes)).rejects.toThrow("The host can't keep it.");
+  expect(keptOn(host)).toBeUndefined();
+
+  host.fail(false);
+  await changeAll(reviews, host, "a", writes);
+
+  expect(keptOn(host)).toStrictEqual({
+    review: { comments: [comment], message: "Fix." },
+    taken: [["a", 2]],
   });
 });
 

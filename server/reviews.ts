@@ -87,8 +87,8 @@ type Change = (
 
 // What changes the host's workspaces' reviews.
 interface Reviews {
-  // Makes the write's changes, unless the workspace keeps the write already, has the workspace
-  // keep the review, and answers. Fails where the host hasn't the workspace.
+  // Makes the changes of the writes the workspace doesn't keep already, has the workspace keep the
+  // review with all of them at once, and answers. Fails where the host hasn't the workspace.
   change: Change;
 }
 
@@ -117,7 +117,7 @@ export function reviewsKept(): Reviews {
   }
 
   return {
-    change: async ({ workspace, writer, write, changes }, { paseo }) => {
+    change: async ({ workspace, writer, writes }, { paseo }) => {
       const on = heldOn(workspace);
 
       await inTurn(on, async () => {
@@ -127,13 +127,20 @@ export function reviewsKept(): Reviews {
           throw new Error(`Paseo has no workspace ${workspace}.`);
         }
 
-        if (write <= takenOf(before, writer)) {
+        const taken = takenOf(before, writer);
+        const unmade = writes.filter(({ write }) => write > taken);
+        const last = unmade.at(-1);
+
+        if (last === undefined) {
           return;
         }
 
         const now = {
-          review: changedBy(before.review, changes),
-          taken: withTaken(before.taken, writer, write),
+          review: changedBy(
+            before.review,
+            unmade.flatMap(({ changes }) => changes),
+          ),
+          taken: withTaken(before.taken, writer, last.write),
         };
 
         on.kept = undefined;
