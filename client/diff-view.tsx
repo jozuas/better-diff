@@ -159,6 +159,7 @@ function CommittedDiff({
   ) : (
     <GroupDiff
       key={`committed:${JSON.stringify([committed.view, selected])}`}
+      shows={committed.view}
       query={queries.committedGroupQuery(shown)}
       expanded={queries.expandedQuery}
       group="committed"

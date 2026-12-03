@@ -183,3 +183,17 @@ test("a group keys open no longer takes focus once keys move focus elsewhere bef
     }),
   );
 });
+
+test("keys moving focus into a group's view of what they're to show wait for the view that shows it, rather than one of the group that shows something else, as of the commit selected before", () => {
+  const { done, focus, add } = recorded();
+
+  add([0, 0]);
+  focus.toGroup("committed", false, "commit b");
+  focus.shown({ group: "committed" }, "commit a");
+
+  expect(done).toStrictEqual([]);
+
+  focus.shown({ group: "committed" }, "commit b");
+
+  expect(done).toStrictEqual(shown([0, 0]));
+});

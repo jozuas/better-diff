@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { FontSizesContext } from "./fonts";
 import { Hoverable, TintLayer } from "./hoverable";
+import { restMark } from "./key-events";
 import { chordOf } from "./keymap";
 import { tabLabel, tabNames } from "./selecting";
 import { ShortcutTip } from "./shortcut-tip";
@@ -89,6 +90,7 @@ interface TabProps {
 function Tab({ tab, shown, dot, onShow, styles, theme }: TabProps): ReactElement {
   return (
     <Hoverable
+      dataSet={restMark}
       accessibilityRole="tab"
       accessibilityLabel={tabLabel(tab, dot)}
       aria-selected={shown}

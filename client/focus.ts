@@ -72,8 +72,10 @@ export interface KeyboardFocus extends TabFocus {
   toFile: (file: OpenFile, open: () => void) => void;
   // Moves focus into the view of the group, to its first file's first hunk, or that file's bar if it
   // has none, and shows it: at once while the group is `open` and its view shows, or else once it
-  // does. Without a group, into the view of whatever opens next.
-  toGroup: (group: GroupName | undefined, open: boolean) => void;
+  // does, and with what it's to show, `shows`, once its view shows that, rather than what it showed
+  // before, as the committed files of another commit. Without a group, into the view of whatever
+  // opens next.
+  toGroup: (group: GroupName | undefined, open: boolean, shows?: string) => void;
   // Moves focus to the bar after the one at the place, 1, or before it, -1, and shows it. Past the
   // view's last bar, or before its first, while it crosses files, opens the next file, with focus
   // on its bar, or the one before, with focus on its last bar once it shows.
@@ -98,8 +100,12 @@ export interface KeyboardFocus extends TabFocus {
   // one in the place held, or the last, if nothing has focus, as once the bar of what the action
   // ran on is gone, and lets go of the place.
   settle: (busy: boolean, unfocused: boolean) => void;
-  // Tells that the view of what's open shows, with its bars, once its diffs are read.
-  shown: (view: Open) => void;
+  // Tells that the view of what's open shows, with its bars, once its diffs are read, and what it
+  // shows, where that tells it apart from other views of the same group, as a committed view does.
+  shown: (view: Open, shows?: string) => void;
+  // Whether focus waits to move on: to the place held, once the action settles, or to what keys
+  // opened, once it shows.
+  waiting: () => boolean;
 }
 
 // What's held of where focus was as an action runs, as the action settles: once no action is
@@ -122,6 +128,19 @@ export function settled<Held, Found>(
   }
 
   return undefined;
+}
+
+// Whether focus, left nowhere as what it was on in the panel is `gone` from the page, falls back
+// to what's open in the sidebar's tab that shows, as an arrow pressed where keys act on nothing
+// moves it: while it's still nowhere, no action is `busy`, and it isn't `waiting` to move on, as
+// the action, or what keys opened, moves it on itself.
+export function fallsBack({
+  gone,
+  unfocused,
+  busy,
+  waiting,
+}: Record<"gone" | "unfocused" | "busy" | "waiting", boolean>): boolean {
+  return gone && unfocused && !busy && !waiting;
 }
 
 function sameFile(file: OpenFile, other: Pick<Open, "group" | "path">): boolean {
@@ -170,7 +189,7 @@ function moveTo(stop: Stop | undefined): void {
 // they opened, whose first file's first hunk focus moves to once its view shows.
 type Pending =
   | { file: OpenFile; bar: "file" | "last" | "entry" }
-  | { group: GroupName | undefined; bar: "first" };
+  | { group: GroupName | undefined; bar: "first"; shows: string | undefined };
 
 // Whether the view is of the whole group, rather than of a file or files selected in it, or without
 // a group, a view of anything.
@@ -322,8 +341,8 @@ export function keyboardFocus(): KeyboardFocus {
         moveTo(target);
       }
     },
-    toGroup: (group, open) => {
-      pending = open ? undefined : { group, bar: "first" };
+    toGroup: (group, open, shows) => {
+      pending = open ? undefined : { group, bar: "first", shows };
       moveTo(open ? first() : undefined);
     },
     toBarBy: (at, step) => {
@@ -383,7 +402,8 @@ export function keyboardFocus(): KeyboardFocus {
         },
       );
     },
-    shown: (view) => {
+    waiting: () => held !== undefined || pending !== undefined,
+    shown: (view, shows) => {
       if (pending?.bar === "last" || pending?.bar === "entry") {
         const { file, bar } = pending;
 
@@ -393,7 +413,11 @@ export function keyboardFocus(): KeyboardFocus {
         }
       }
 
-      if (pending?.bar === "first" && ofGroup(view, pending.group)) {
+      if (
+        pending?.bar === "first" &&
+        ofGroup(view, pending.group) &&
+        [undefined, shows].includes(pending.shows)
+      ) {
         pending = undefined;
         moveTo(first());
       }

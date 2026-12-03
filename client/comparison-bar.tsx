@@ -125,6 +125,7 @@ function Swap({ swap, onPick, theme }: SwapProps): ReactElement | null {
       name="Swap base and head"
       icon="ArrowLeftRight"
       shortcut={compareKeyText("swap", onMac())}
+      dataSet={restMark}
       onPress={() => {
         onPick(swap);
       }}

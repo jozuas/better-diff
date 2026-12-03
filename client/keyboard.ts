@@ -47,14 +47,17 @@ interface PageReleaseEvent {
 }
 
 // What a pointer can be pressed on.
-interface PageTarget {
+export interface PageTarget {
   closest?: (selectors: string) => PageTarget | null;
   readonly dataset?: Readonly<Record<string, string | undefined>>;
+  // Whether it's still on the page.
+  readonly isConnected?: boolean;
 }
 
-// Focus coming to an element, or leaving it.
+// Focus coming to an element, or leaving it, from or for another, or none.
 interface PageFocusEvent {
   readonly target: PageTarget | null;
+  readonly relatedTarget: PageTarget | null;
 }
 
 // What an element's listeners hear, by the event they listen for.
@@ -103,7 +106,7 @@ declare const CSS: { escape: (identifier: string) => string };
 // is mounted, with whether the event happened on the element itself, rather than inside it: a
 // listener that's new with each render isn't removed and added again. With `capture`, it hears the
 // event before what's inside the element does.
-function useListener<Type extends keyof PageEvents>(
+export function useListener<Type extends keyof PageEvents>(
   id: string,
   type: Type,
   listener: (event: PageEvents[Type], own: boolean) => void,

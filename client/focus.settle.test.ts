@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { recorded } from "../test/keyboard-focus";
-import { fileBar, modeBar } from "./focus";
+import { fallsBack, fileBar, modeBar } from "./focus";
 import type { BarAt, KeyboardFocus } from "./focus";
 
 // Holds the place of the bar at the place among those at the places, as an action on it runs, then
@@ -141,4 +141,63 @@ test("a place after every hunk holds the last", () => {
   focus.settle(false, true);
 
   expect(done).toStrictEqual(["focus 0,1"]);
+});
+
+test("focus waits to move on while a place is held, until the action settles, and not before one is", () => {
+  const { focus, add } = recorded();
+
+  expect(focus.waiting()).toBe(false);
+
+  actedOn(focus, add)(
+    [
+      [0, 0],
+      [0, 1],
+    ],
+    [0, 0],
+    true,
+  );
+  focus.settle(true, true);
+
+  expect(focus.waiting()).toBe(true);
+
+  focus.settle(false, true);
+
+  expect(focus.waiting()).toBe(false);
+});
+
+test("focus waits to move on to what keys opened until it shows, or the pointer is pressed", () => {
+  const { focus } = recorded();
+  const file = { group: "modified", path: "a" } as const;
+
+  focus.toFile(file, () => {});
+
+  expect(focus.waiting()).toBe(true);
+
+  focus.shown(file);
+
+  expect(focus.waiting()).toBe(false);
+
+  focus.toGroup("staged", false);
+
+  expect(focus.waiting()).toBe(true);
+
+  focus.abandon();
+
+  expect(focus.waiting()).toBe(false);
+});
+
+// Focus left nowhere as what it was on is gone, with no action running and nothing to move it on.
+const lost = { gone: true, unfocused: true, busy: false, waiting: false };
+
+test("focus falls back to what's open once what it was on is gone from the page, leaving it nowhere", () => {
+  expect(fallsBack(lost)).toBe(true);
+});
+
+test.each([
+  ["what it was on is still on the page, as once it's moved out of the panel", { gone: false }],
+  ["something has it again", { unfocused: false }],
+  ["an action runs, which moves it on itself", { busy: true }],
+  ["it waits to move on, as to what keys opened", { waiting: true }],
+])("focus doesn't fall back where %s", (_, given) => {
+  expect(fallsBack({ ...lost, ...given })).toBe(false);
 });

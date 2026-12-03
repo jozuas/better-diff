@@ -138,15 +138,18 @@ export interface Committed {
   commit: SelectedCommit | undefined;
 }
 
+// What a view of the committed files of the commit with the hash shows.
+export function commitView(hash: string): string {
+  return JSON.stringify(["commit", hash]);
+}
+
 // What a view of the committed files shows, as narrowed: the commit selected, by its hash, or else
 // all the head's commits or all that's new on the base, of the base and the head as picked, by
 // their names, which stay as they are while the branches they name move.
 function viewOf({ picked }: Comparison, narrowing: Narrowing): string {
-  return JSON.stringify(
-    narrowing.kind === "commit"
-      ? [narrowing.kind, narrowing.commit.hash]
-      : [narrowing.kind, picked],
-  );
+  return narrowing.kind === "commit"
+    ? commitView(narrowing.commit.hash)
+    : JSON.stringify([narrowing.kind, picked]);
 }
 
 export function committedOf(

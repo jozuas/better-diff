@@ -7,6 +7,7 @@ import { StyleSheet, View } from "react-native";
 
 import { FontSizesContext } from "./fonts";
 import { Hoverable, TintLayer } from "./hoverable";
+import type { restMark } from "./key-events";
 import { NameTip, ShortcutTip } from "./shortcut-tip";
 
 function useStyles() {
@@ -45,6 +46,9 @@ interface IconButtonProps {
   // it does.
   name?: string | undefined;
   hidden?: boolean;
+  // What it's marked with: restMark, where focus on it, as after a click, is on nothing keys act on,
+  // so that an arrow moves it to what's open, as on empty space in the panel.
+  dataSet?: typeof restMark;
   style?: StyleProp<ViewStyle>;
   theme: PluginTheme;
 }
@@ -57,6 +61,7 @@ export function IconButton({
   shortcut,
   name,
   hidden = false,
+  dataSet,
   style,
   theme,
 }: IconButtonProps): ReactElement {
@@ -64,6 +69,7 @@ export function IconButton({
 
   return (
     <Hoverable
+      dataSet={dataSet}
       accessibilityRole="button"
       accessibilityLabel={label}
       style={[styles.button, style, hidden && styles.hidden]}

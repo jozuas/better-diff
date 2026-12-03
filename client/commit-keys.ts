@@ -1,3 +1,4 @@
+import { commitView } from "./committed-files";
 import { isGroupOpen } from "./groups";
 import type { CommitGroup } from "./groups";
 import type { CommandIn } from "./keymap";
@@ -75,7 +76,7 @@ const commitCommands: Record<CommandIn<"commit">, (row: CommitKeys & Sidebar) =>
       list.onSelect?.(commit);
     }
 
-    focus.toGroup("committed", shown);
+    focus.toGroup("committed", shown, commitView(commit.hash));
 
     return true;
   },

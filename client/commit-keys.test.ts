@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import { sidebarOf } from "../test/sidebar-keys";
 import { commitKey, headingSelected, headingSelects, selectedIn } from "./commit-keys";
+import { commitView } from "./committed-files";
 import { sidebarGroups } from "./groups";
 import type { CommitGroup, Open } from "./groups";
 import { moreCommits, uncommittedRow } from "./sidebar-stops";
@@ -133,7 +134,7 @@ test("→ selects a commit not selected, and moves focus into its files' diffs o
   expect(commitRowKey(n1, "into")).toBe(true);
   expect(done).toStrictEqual([
     { select: { group: "newOnBase", hash: "n1" } },
-    { into: "committed", open: false },
+    { into: "committed", open: false, shows: commitView("n1") },
   ]);
 });
 
@@ -148,7 +149,7 @@ test.each<[string, Open | undefined]>([
 
   expect(done).toStrictEqual([
     { select: { group: "commits", hash: "h1" } },
-    { into: "committed", open: false },
+    { into: "committed", open: false, shows: commitView("h1") },
   ]);
 });
 
@@ -160,7 +161,7 @@ test("→ on the commit selected, while its files' view is open, moves focus int
 
   commitRowKey(h1, "into");
 
-  expect(done).toStrictEqual([{ into: "committed", open: true }]);
+  expect(done).toStrictEqual([{ into: "committed", open: true, shows: commitView("h1") }]);
 });
 
 test("→ on the same commit selected in another group selects it there", () => {
@@ -173,7 +174,7 @@ test("→ on the same commit selected in another group selects it there", () => 
 
   expect(done).toStrictEqual([
     { select: { group: "commits", hash: "h1" } },
-    { into: "committed", open: false },
+    { into: "committed", open: false, shows: commitView("h1") },
   ]);
 });
 
@@ -233,7 +234,7 @@ test("keys on a row of Commits still move focus where Commits selects nothing", 
   ]).toStrictEqual([true, true, true, true]);
   expect(done).toStrictEqual([
     { stop: h2 },
-    { into: "committed", open: false },
+    { into: "committed", open: false, shows: commitView("h1") },
     { into: undefined, open: false },
   ]);
 });

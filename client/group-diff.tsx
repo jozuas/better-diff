@@ -126,6 +126,9 @@ interface GroupFilesProps {
   left?: number | undefined;
   // What shows above the first file's bar, as the bar of the commit the files are of.
   above?: ReactElement | undefined;
+  // What the view shows, where that tells it apart from other views of the group, as of the
+  // committed files of another commit.
+  shows?: string | undefined;
   controls: Controls;
   theme: PluginTheme;
 }
@@ -141,6 +144,7 @@ function GroupFiles({
   empty = "No changes",
   left = 0,
   above,
+  shows,
   controls,
   theme,
 }: GroupFilesProps): ReactElement {
@@ -191,7 +195,7 @@ function GroupFiles({
   useFocusOnPress(view, view, focus);
 
   useLayoutEffect(() => {
-    focus.shown(open);
+    focus.shown(open, shows);
   });
 
   const barHeight = tallest(

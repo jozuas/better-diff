@@ -108,8 +108,12 @@ export function sidebarOf(
         done.push({ file });
         openFile();
       },
-      toGroup: (group, groupOpen) => {
-        done.push({ into: group, open: groupOpen });
+      toGroup: (group, groupOpen, shows) => {
+        done.push(
+          shows === undefined
+            ? { into: group, open: groupOpen }
+            : { into: group, open: groupOpen, shows },
+        );
       },
     },
     controls: {

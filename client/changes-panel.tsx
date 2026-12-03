@@ -33,6 +33,7 @@ import { DiffView } from "./diff-view";
 import { DiffWithFind } from "./find-bar";
 import { usePanelFind } from "./find-page";
 import { KeyboardFocusContext, keyboardFocus } from "./focus";
+import { useFocusFallback } from "./focus-fallback";
 import { fileAfter } from "./groups";
 import { KeptPanel } from "./kept-panel";
 import type { KeptPanelState } from "./kept-panel";
@@ -236,6 +237,7 @@ function ChangesView({
     compareTargets(comparisonIn(compared), sidebar.onPicking, sidebar.onPick),
     tabTargets(compared, sidebar.onSidebarTab),
   );
+  useFocusFallback(id, focus, controls);
   useFocusOnOpen(requests, { workspace, panel: id }, focus, listing !== undefined);
 
   const styles = useMemo(
