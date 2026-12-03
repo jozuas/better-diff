@@ -143,6 +143,27 @@ test("watches the git directories without what's in them, and each once", async 
   });
 });
 
+// What the system tells of goes unheard, so that all it tells of is what starting to watch has it
+// tell of: macOS, which stands in for Linux here, can tell of a change made just before a directory
+// was watched, as the commit's to the index.
+test("tells of nothing as it starts to watch, as of the index, the configs or the branch HEAD names, which nothing changed since", async () => {
+  await inRepository(async (repository) => {
+    writeFile(repository, "a", "a\n");
+    commitAll(repository);
+
+    const started = watchers();
+
+    const { paths, failed, stop } = await watching(repository, "linux", (path, recursive) =>
+      started.watchPath(path, recursive, () => {}),
+    );
+
+    stop();
+
+    expect(paths).toStrictEqual([]);
+    expect(failed()).toBe(0);
+  });
+});
+
 test("says it fails where it can't watch a directory it comes to watch in the git directories", async () => {
   await inRepository(async (repository) => {
     writeFile(repository, "a", "a\n");
