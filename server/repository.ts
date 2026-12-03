@@ -30,6 +30,39 @@ export async function repositoryOf(directory: string): Promise<Repository> {
   return { top, git: gitDirectory, common };
 }
 
+// What's asked of each directory once, for what stays the same while the directory's repository
+// does.
+interface AskedOnce<Answer> {
+  // The directory's answer, the one answer for those that ask at once, or after, in the order they
+  // asked. One that failed is forgotten, so that it's asked for again.
+  of: (directory: string) => Promise<Answer>;
+  // Forgets the directory's answer, so that it's asked for again, as once it no longer holds.
+  forget: (directory: string) => void;
+}
+
+export function askedOnce<Answer>(ask: (directory: string) => Promise<Answer>): AskedOnce<Answer> {
+  const answers = new Map<string, Promise<Answer>>();
+
+  return {
+    of: async (directory) => {
+      const answer = answers.get(directory) ?? ask(directory);
+
+      answers.set(directory, answer);
+
+      try {
+        return await answer;
+      } catch (error) {
+        answers.delete(directory);
+
+        throw error;
+      }
+    },
+    forget: (directory) => {
+      answers.delete(directory);
+    },
+  };
+}
+
 // The path of what the name names in the worktree's git directory, or the one its repository's
 // worktrees share, as git has it.
 export async function gitPathOf(directory: string, name: string): Promise<string> {
@@ -60,9 +93,9 @@ export function headRefOf({ git: gitDirectory, common }: Repository): string | u
 }
 
 // The tree a diff goes from where it goes from no commit, the empty one, which every file the other
-// has is new to, by its hash in the repository's hash algorithm.
-export async function emptyTree(directory: string): Promise<string> {
+// has is new to, by its hash in the repository's hash algorithm, which git is asked for once.
+export const emptyTree = askedOnce(async (directory) => {
   const output = await git(directory, "hash-object", ["-t", "tree", "--stdin"]);
 
   return output.toString().trim();
-}
+}).of;

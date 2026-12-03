@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { branchAt, commit, hashOf, remoteBranch, startOn } from "../test/commits";
-import { compare, shortOf } from "../test/comparison";
+import { commitsNow, compare, shortOf } from "../test/comparison";
 import { inRepository, runGit } from "../test/repository";
 
 test("compares the branch checked out with its base, from where it left it", async () => {
@@ -25,6 +25,7 @@ test("compares the branch checked out with its base, from where it left it", asy
       mergeBase: shared,
       ahead: 2,
       behind: 1,
+      version: await commitsNow(repository),
     });
   });
 });
@@ -42,6 +43,7 @@ test("has nothing to compare while HEAD has no commit", async () => {
       mergeBase: null,
       ahead: 0,
       behind: 0,
+      version: await commitsNow(repository),
     });
   });
 });
@@ -80,6 +82,7 @@ test("names a detached HEAD by its commit's short hash", async () => {
       mergeBase: base,
       ahead: 1,
       behind: 0,
+      version: await commitsNow(repository),
     });
   });
 });
@@ -125,6 +128,7 @@ test("compares with the base and the head picked, a branch or a commit", async (
       mergeBase: shared,
       ahead: 0,
       behind: 1,
+      version: await commitsNow(repository),
     });
     await expect(
       compare(repository, { base: work, head: "refs/remotes/origin/feature" }),

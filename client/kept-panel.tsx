@@ -26,6 +26,7 @@ import type { Selection, SelectionNow } from "./kept-selection";
 import { listedAnew, openedAfter } from "./opened";
 import type { ListedOf } from "./opened";
 import type { Picking } from "./picker";
+import { commitsOf } from "./refresh";
 import { narrowedOf } from "./selecting";
 import type { Seen } from "./selecting";
 import type { SidebarState } from "./sidebar";
@@ -54,7 +55,7 @@ function useSelected(
   const input = selectedRead(comparison, narrowed);
 
   const read = useQuery({
-    queryKey: [directory, "commit", JSON.stringify(input)],
+    queryKey: [...commitsOf(directory), "commit", JSON.stringify(input)],
     queryFn: async () => {
       if (input === undefined) {
         return null;
@@ -65,6 +66,7 @@ function useSelected(
       return commit;
     },
     enabled: comparison !== undefined,
+    staleTime: Infinity,
   });
 
   return read.isError ? null : read.data;
@@ -121,7 +123,7 @@ function useCompared(
   const listFiles = useRpc(committedFilesRpc);
 
   const comparison = useQuery({
-    queryKey: [directory, "comparison", base, head],
+    queryKey: [...commitsOf(directory), "comparison", base, head],
     queryFn: async () => {
       const read = await readComparison({ directory, base, head });
 

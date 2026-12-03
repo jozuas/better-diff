@@ -2,20 +2,15 @@ import { copyFile, lstat, mkdtemp, rm, stat, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { RpcInput, RpcOutput, SubscriptionEvent, SubscriptionInput } from "@getpaseo/plugin";
-import type { PluginSubscriptionContext } from "@getpaseo/plugin/server";
+import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
-import { changesRpc } from "../shared/changes";
-import type { versionRpc, watchRpc } from "../shared/changes";
+import type { changesRpc } from "../shared/changes";
 import type { RepositoryKind } from "../shared/diff";
-import { comparedSources } from "./comparison";
 import { git } from "./git";
 import { groupsOf, repositoriesOf } from "./grouping";
-import { gitPathOf } from "./repository";
-import { headOf, unmergedOf } from "./status-fields";
-import { subscribe } from "./subscribers";
+import { askedOnce, gitPathOf } from "./repository";
+import { branchOf, headOf, unmergedOf } from "./status-fields";
 import { versionOf } from "./version";
-import { watchRepository } from "./watch";
 
 // A file git status lists.
 export interface Entry {
@@ -96,27 +91,14 @@ export function* entriesOf(fields: ArrayIterator<string>): Generator<Entry> {
   }
 }
 
-// The index file of each directory's repository, as git names it. Those that ask at once wait for
-// one answer, in the order they asked.
-const indexes = new Map<string, Promise<string>>();
-
-// Forgets the directory's index where git couldn't name it, so that git is asked again.
-async function forgetFailed(directory: string, index: Promise<string>): Promise<void> {
-  try {
-    await index;
-  } catch {
-    indexes.delete(directory);
-  }
-}
-
-export async function indexOf(directory: string): Promise<string> {
-  const index = indexes.get(directory) ?? gitPathOf(directory, "index");
-
-  indexes.set(directory, index);
-  await forgetFailed(directory, index);
+// The index file of each directory's repository, as git names it, which it's asked for once.
+const indexes = askedOnce(async (directory) => {
+  const index = await gitPathOf(directory, "index");
 
   return index;
-}
+});
+
+export const indexOf = indexes.of;
 
 async function copyIndex(index: string, copy: string): Promise<void> {
   const { atime, mtime } = await stat(index);
@@ -166,7 +148,7 @@ export async function withIntentToAdd<T>(
     paths,
     async (copy) => {
       await copyIndex(await indexOf(directory), copy).catch(async () => {
-        indexes.delete(directory);
+        indexes.forget(directory);
         await copyIndex(await indexOf(directory), copy);
       });
     },
@@ -188,17 +170,23 @@ export async function aloneIntentToAdd<T>(
   return result;
 }
 
-interface Status {
+export interface Status {
   // What git status prints.
   output: string;
   entries: Entry[];
-  // The commit HEAD is at, as its header names it: none while it has none.
+  // The branch HEAD names, as its header names it, and the commit HEAD is at: none while it has
+  // none.
+  branch: string;
   head: string | null;
   // The files with merge conflicts, which entries leaves out, by path.
   unmerged: string[];
 }
 
-async function statusOf(directory: string, index?: string, signal?: AbortSignal): Promise<Status> {
+export async function statusOf(
+  directory: string,
+  index?: string,
+  signal?: AbortSignal,
+): Promise<Status> {
   // With the branch checked out and the commit HEAD is at, which the version changes with, and
   // without how far the branch is from its upstream, which takes git long to count.
   const status = await git(
@@ -215,12 +203,13 @@ async function statusOf(directory: string, index?: string, signal?: AbortSignal)
   return {
     output,
     entries: [...entriesOf(fields.values())],
+    branch: branchOf(fields),
     head: headOf(fields),
     unmerged: unmergedOf(fields),
   };
 }
 
-function pathsOf(entries: readonly Entry[], isListed: (entry: Entry) => boolean): string[] {
+export function pathsOf(entries: readonly Entry[], isListed: (entry: Entry) => boolean): string[] {
   return entries.flatMap((entry) => (isListed(entry) ? [entry.path] : []));
 }
 
@@ -265,20 +254,30 @@ async function pairsOf(directory: string, entries: readonly Entry[]): Promise<Ma
   return renames;
 }
 
-// What git status says, and the inode, size and times of each file it lists that `isStated` picks,
-// which change with the file's content. A file gone from the worktree has none.
-async function sourcesOf(
+// The inode, size and times of each of the files, which change with the file's content. A file gone
+// from the worktree has none.
+export async function statsOf(
   directory: string,
-  { output, entries }: Status,
-  isStated: (entry: Entry) => boolean,
-): Promise<string> {
+  paths: readonly string[],
+): Promise<(number[] | null)[]> {
   const files = await Promise.all(
-    pathsOf(entries, isStated).map(async (path) => {
+    paths.map(async (path) => {
       const stats = await lstat(join(directory, path)).catch(() => null);
 
       return stats === null ? null : [stats.ino, stats.size, stats.mtimeMs, stats.ctimeMs];
     }),
   );
+
+  return files;
+}
+
+// What git status says, and what statsOf has of each file it lists that `isStated` picks.
+async function sourcesOf(
+  directory: string,
+  { output, entries }: Status,
+  isStated: (entry: Entry) => boolean,
+): Promise<string> {
+  const files = await statsOf(directory, pathsOf(entries, isStated));
 
   return JSON.stringify([output, files]);
 }
@@ -356,82 +355,18 @@ export async function readStatus(directory: string): Promise<Entry[]> {
   return entries;
 }
 
-// Changes whenever the files listed, or their diffs, could have: with what git status says, or the
-// content of a file it lists. Not with the config, such as diff.algorithm. And whenever the commits
-// compared could have: with the commit HEAD is at, which git status says, or a branch's.
-async function versionFrom(directory: string, status: Status): Promise<string> {
-  const [sources, compared] = await Promise.all([
-    sourcesOf(directory, status, () => true),
-    comparedSources(directory),
-  ]);
-
-  return versionOf(JSON.stringify([sources, compared]));
-}
-
-// The version now. git status stops once the signal says to.
-async function worktreeVersionOf(directory: string, signal?: AbortSignal): Promise<string> {
-  const version = await versionFrom(directory, await statusOf(directory, undefined, signal));
-
-  return version;
-}
-
-type Push = PluginSubscriptionContext<SubscriptionEvent<typeof watchRpc>>["push"];
-
-// Tells the subscriber of the version, if it still can be.
-async function tell(push: Push, version: string): Promise<void> {
-  try {
-    await push({ version });
-  } catch {
-    // Once the plugin is cut off from Paseo, no view is left to refresh.
-  }
-}
-
-// Tells the subscriber of the directory's version once it has looked at the files, and then
-// whenever it finds another, until the subscriber leaves: of nothing, where it has left already,
-// which nothing would tell the server of again.
-export function watchChanges(
-  { directory }: SubscriptionInput<typeof watchRpc>,
-  { push, signal }: { push: Push; signal: AbortSignal },
-): void {
-  if (signal.aborted) {
-    return;
-  }
-
-  const leave = subscribe(
-    directory,
-    {
-      check: async (stop) => {
-        const now = await worktreeVersionOf(directory, stop);
-
-        return now;
-      },
-      listen: async (changed, failed) => {
-        const stop = await watchRepository(directory, process.platform, changed, failed);
-
-        return stop;
-      },
-    },
-    (version) => {
-      void tell(push, version);
-    },
-  );
-
-  signal.addEventListener("abort", leave);
-}
-
-export async function readVersion({
-  directory,
-}: RpcInput<typeof versionRpc>): Promise<RpcOutput<typeof versionRpc>> {
-  const version = await worktreeVersionOf(directory);
-
-  return { version };
+// The version of the files listed and their diffs, as git status has them: changes whenever they
+// could have, with what git status says, or the content of a file it lists. Not with the config,
+// such as diff.algorithm.
+export async function changesVersion(directory: string, status: Status): Promise<string> {
+  return versionOf(await sourcesOf(directory, status, () => true));
 }
 
 export async function listChanges({
   directory,
 }: RpcInput<typeof changesRpc>): Promise<RpcOutput<typeof changesRpc>> {
   const status = await statusOf(directory);
-  const version = await versionFrom(directory, status);
+  const version = await changesVersion(directory, status);
   const entries = await renamedIn(directory, status);
 
   return {

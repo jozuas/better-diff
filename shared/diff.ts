@@ -48,7 +48,7 @@ export type LineMap = z.infer<typeof lineMap>;
 // review has no lines of HEAD where the staged diff numbers none, nor of the worktree where the
 // unstaged one numbers none, and numbers a line of one of a diff's versions in another only by the
 // diffs between them.
-const review = z.object({
+export const numbering = z.object({
   path: z.string(),
   staged: lineMap.optional(),
   unstaged: lineMap.optional(),
@@ -117,8 +117,8 @@ export const diff = z.object({
   newLines: index,
   // None where the file's two uncommitted diffs were read of different lines of the index, or of
   // other lines than git status listed the file with, each time, or one of them can't be read. None
-  // for a committed diff unless it's asked for and goes to the commit HEAD is at.
-  review: review.optional(),
+  // for a committed diff as read, which a view reads apart, with commits.numbering.
+  review: numbering.optional(),
 });
 
 export const diffRpc = defineRpc({

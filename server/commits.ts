@@ -67,14 +67,17 @@ const logged = z
 
 type Logged = z.infer<typeof logged>;
 
-// The commits `git log` lists of the revisions, the newest first, as many as the limit at most.
+// The commits `git log` lists of the revisions, the newest first, as many as the limit at most,
+// after as many of the newest as it's to leave out.
 async function logOf(
   directory: string,
   revisions: readonly string[],
   limit: number,
+  skip: number,
 ): Promise<Logged[]> {
   const output = await git(directory, "log", [
     `--format=${format}`,
+    `--skip=${skip}`,
     `--max-count=${limit}`,
     ...revisions,
   ]);
@@ -97,9 +100,10 @@ export async function listCommits({
   to,
   not,
   limit,
+  skip = 0,
 }: RpcInput<typeof commitsRpc>): Promise<RpcOutput<typeof commitsRpc>> {
   // One more than it lists says whether there are more.
-  const commits = await logOf(directory, revisionsOf(to, not), limit + 1);
+  const commits = await logOf(directory, revisionsOf(to, not), limit + 1, skip);
 
   return { commits: commits.slice(0, limit).map(listed), more: commits.length > limit };
 }

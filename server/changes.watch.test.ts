@@ -1,3 +1,4 @@
+import { utimesSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 
@@ -5,20 +6,24 @@ import * as fc from "fast-check";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { versionRpc, watchRpc } from "../shared/changes";
+import { commit } from "../test/commits";
 import { diffChanges, filesAndLater, writeLater } from "../test/groups";
 import { inDirectory, inRepository, runGit, timeout, writeFile } from "../test/repository";
 import { setUp } from "../test/staging";
-import { listChanges, readVersion, watchChanges } from "./changes";
+import { listChanges } from "./changes";
 import { readGroup } from "./groups";
 import { unsubscribeAll } from "./subscribers";
+import { readVersion, watchChanges } from "./versions";
 
 afterEach(() => {
   unsubscribeAll();
 });
 
 interface Watching {
-  // The versions it was told of, as changes.watch's subscribers are.
+  // The versions of the changes it was told of, as changes.watch's subscribers are, and those of
+  // the commits it was told of with them.
   versions: string[];
+  commits: string[];
   leave: () => void;
 }
 
@@ -26,10 +31,14 @@ interface Watching {
 // and event validation.
 function watching(directory: string, leaving = new AbortController()): Watching {
   const versions: string[] = [];
+  const commits: string[] = [];
 
   watchChanges(watchRpc.input.parse({ directory }), {
     push: async (event) => {
-      versions.push(watchRpc.event.parse(event).version);
+      const told = watchRpc.event.parse(event);
+
+      versions.push(told.version);
+      commits.push(told.commits);
       await Promise.resolve();
     },
     signal: leaving.signal,
@@ -37,6 +46,7 @@ function watching(directory: string, leaving = new AbortController()): Watching 
 
   return {
     versions,
+    commits,
     leave: () => {
       leaving.abort();
     },
@@ -84,6 +94,30 @@ test("tells a subscriber the version now", async () => {
     expect(version).toBe(await versionNow(repository));
   });
 });
+
+test("tells a subscriber the commits' version now, and again once it alone changes, as with a branch fetched, which a check finds", async () => {
+  await inRepository(async (repository) => {
+    const made = commit(repository, "First");
+    const subscription = watching(repository);
+    const [version] = await toldOf(subscription, 1);
+    const first = await readVersion({ directory: repository });
+
+    expect(subscription.commits).toStrictEqual([first.commits]);
+
+    await setTimeout(500);
+    runGit(repository, ["update-ref", "refs/remotes/origin/fetched", made]);
+    // Nothing tells of a remote branch's change, so a change to the index has it checked.
+    utimesSync(join(repository, ".git", "index"), new Date(), new Date());
+
+    await expect(toldOf(subscription, 2)).resolves.toStrictEqual([version, version]);
+
+    const [before, after] = subscription.commits;
+    const now = await readVersion({ directory: repository });
+
+    expect(after).not.toBe(before);
+    expect(after).toBe(now.commits);
+  });
+}, 15_000);
 
 test("tells once a modified file changes again, though git status says the same, and of nothing more while nothing changes", async () => {
   await inRepository(async (repository) => {

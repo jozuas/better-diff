@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 
 import { runGit } from "./repository";
 
@@ -77,6 +79,18 @@ export function signedCommit(repository: string, subject: string): string {
   const hash = runGit(repository, ["hash-object", "-t", "commit", "-w", "--stdin"], object).trim();
 
   runGit(repository, ["update-ref", "HEAD", hash]);
+
+  return hash;
+}
+
+// Has the branch, by its full name, name a commit the repository hasn't, as one whose objects are
+// lost does, and returns the hash it names. git itself refuses to make one.
+export function danglingBranch(repository: string, ref: string): string {
+  const hash = "1".repeat(40);
+  const path = resolve(repository, runGit(repository, ["rev-parse", "--git-path", ref]).trim());
+
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${hash}\n`);
 
   return hash;
 }

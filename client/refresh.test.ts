@@ -53,10 +53,12 @@ interface State {
 }
 
 // What happened, in order, and when, with the state after it, or for a refresh that began, before.
+// A refresh that ended is rested after for so long at least, and at most while the changes are told
+// to be at no other version.
 type Entry = State & { at: number } & (
     | { kind: "happened" }
     | { kind: "began"; version: string }
-    | { kind: "ended"; failed: boolean; rested: number }
+    | { kind: "ended"; failed: boolean; version: string; rested: number; longest: number }
   );
 
 async function elapsed(milliseconds: number): Promise<void> {
@@ -65,9 +67,15 @@ async function elapsed(milliseconds: number): Promise<void> {
   });
 }
 
-// How long a refresh that took the milliseconds should be rested after.
+// How long a refresh that took the milliseconds should be rested after, at least.
 function restAfter(took: number, failed: boolean): number {
   return failed ? Math.max(1000, 2 * took) : 2 * took;
+}
+
+// How long a refresh that failed, as the one of so many running that did, should be rested after
+// at most: twice as long each time, from what it's rested after at least, up to a minute.
+function longestAfter(rested: number, failures: number): number {
+  return Math.max(rested, Math.min(rested * 2 ** (failures - 1), 60_000));
 }
 
 // What refreshOnChanges does as the happenings happen, with a refresh that goes as the outcomes
@@ -81,6 +89,8 @@ async function run(
   const log: Entry[] = [];
   const state: State = { told: undefined, shown: undefined, stopped: false };
   let began = 0;
+  // How many refreshes running failed, since the changes were told to be at another version.
+  let failures = 0;
 
   function now(): number {
     return Date.now() - start;
@@ -97,10 +107,16 @@ async function run(
       state.shown = asked;
     }
 
+    failures = fails ? failures + 1 : 0;
+
+    const rested = restAfter(takes, fails);
+
     log.push({
       kind: "ended",
       failed: fails,
-      rested: restAfter(takes, fails),
+      version: asked,
+      rested,
+      longest: fails ? longestAfter(rested, failures) : rested,
       at: now(),
       ...state,
     });
@@ -113,6 +129,7 @@ async function run(
   function happen(happened: Happening): void {
     switch (happened.kind) {
       case "told": {
+        failures = happened.version === state.told ? failures : 0;
         state.told = happened.version;
         log.push({ kind: "happened", at: now(), ...state });
         following.told(happened.version);
@@ -164,12 +181,23 @@ interface Busy {
   refreshing: boolean;
 }
 
+// Whether the changes were told to be at another version than the one whose refresh ended at the
+// index, by the time what's at the other index happened, which ends the rest after it, once it has
+// rested as long as it does at least.
+function movedBy(log: readonly Entry[], ended: number, by: number): boolean {
+  return log.slice(ended, by + 1).some(({ told }) => told !== log[ended]?.told);
+}
+
 // As the entry at the index happens.
 function busyAt(log: readonly Entry[], index: number): Busy {
-  const last = log.slice(0, index).findLast(({ kind }) => kind !== "happened");
+  const ended = log.slice(0, index).findLastIndex(({ kind }) => kind !== "happened");
+  const last = log[ended];
 
   return {
-    free: last?.kind === "ended" ? last.at + last.rested : -Infinity,
+    free:
+      last?.kind === "ended"
+        ? last.at + (movedBy(log, ended, index) ? last.rested : last.longest)
+        : -Infinity,
     refreshing: last?.kind === "began",
   };
 }
@@ -206,24 +234,52 @@ function leftWaiting(log: readonly Entry[]): Entry[] {
   });
 }
 
-// The state as the rest after the refresh that ended at the entry is over, unless something
-// happens just then, when it may be either side of that.
-function stateOnceRested(log: readonly Entry[], index: number): State | undefined {
-  const { free } = busyAt(log, index + 1);
-  const until = log.slice(index + 1).filter(({ kind, at }) => kind === "happened" && at <= free);
+// What happened since the refresh that ended at the index, by the time.
+function happenedBy(log: readonly Entry[], index: number, time: number): number {
+  return (
+    index + log.slice(index + 1).filter(({ kind, at }) => kind === "happened" && at <= time).length
+  );
+}
 
-  return until.some(({ at }) => at === free) ? undefined : (until.at(-1) ?? log[index]);
+// When the rest after the refresh that ended at the index is over without anything ending it: as
+// long after as it rests at least, where the changes were told to be at another version by then,
+// and else as long as it rests at most. Unknown where they're told to be at another between the
+// two, which ends the rest then, as one called for at once.
+function restedAt(log: readonly Entry[], index: number): number | undefined {
+  const ended = log[index];
+
+  if (ended?.kind !== "ended") {
+    return undefined;
+  }
+
+  const least = ended.at + ended.rested;
+  const most = ended.at + ended.longest;
+
+  if (movedBy(log, index, happenedBy(log, index, least))) {
+    return least;
+  }
+
+  return movedBy(log, index, happenedBy(log, index, most)) ? undefined : most;
+}
+
+// The state as the rest after the refresh that ended at the index is over, at the time, unless
+// something happens just then, when it may be either side of that.
+function stateAt(log: readonly Entry[], index: number, time: number): State | undefined {
+  const until = log.slice(index, happenedBy(log, index, time) + 1);
+
+  return until.some(({ kind, at }) => kind === "happened" && at === time)
+    ? undefined
+    : until.at(-1);
 }
 
 // The refreshes that ended with one called for as the rest after them was over, without one
 // beginning then.
 function leftRested(log: readonly Entry[]): Entry[] {
-  return log.filter((entry, index) => {
-    const state = stateOnceRested(log, index);
-    const { free } = busyAt(log, index + 1);
+  return log.filter((_, index) => {
+    const free = restedAt(log, index);
+    const state = free === undefined ? undefined : stateAt(log, index, free);
 
     return (
-      entry.kind === "ended" &&
       state !== undefined &&
       calledFor(state) &&
       !log.some(({ kind, at }) => kind === "began" && at === free)
@@ -239,7 +295,7 @@ test("refreshes one at a time, for the version the changes were last told to be 
   );
 });
 
-test("rests twice as long as a refresh took before the next, and a second at least after one that failed", async () => {
+test("rests twice as long as a refresh took before the next, a second at least after one that failed, and twice as long each time one fails again, up to a minute, while the changes are told to be at no other version", async () => {
   await fc.assert(
     fc.asyncProperty(happenings, outcomes, async (given, refreshes) => {
       expect(unrested(await run(given, refreshes))).toStrictEqual([]);
@@ -259,7 +315,7 @@ test("rests twice as long as a refresh took before the next, and a second at lea
   );
 });
 
-test("refreshes at once when a refresh comes to be called for, unless it's refreshing or resting", async () => {
+test("refreshes at once when a refresh comes to be called for, unless it's refreshing or resting, as it does after failing only as long as after one failure once the changes are told to be at another version", async () => {
   await fc.assert(
     fc.asyncProperty(happenings, outcomes, async (given, refreshes) => {
       expect(leftWaiting(await run(given, refreshes))).toStrictEqual([]);

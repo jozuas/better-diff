@@ -7,6 +7,7 @@ import type {
   committedDiffRpc,
   committedDiffsRpc,
   committedFilesRpc,
+  committedNumberingRpc,
 } from "../shared/comparison";
 import { batchedFiles, readEach } from "./batches";
 import { collapsed, generatedPaths } from "./collapse";
@@ -161,34 +162,28 @@ async function committedChanges(
   return shown;
 }
 
-type Review = NonNullable<RpcOutput<typeof committedDiffRpc>["review"]>;
-
 // How the review numbers the lines of the committed diffs of the files at the paths, which go to the
-// commit, by path, where that's asked for, as uncommittedOf has it, by their uncommitted changes as
-// uncommittedSince reads them. None unless the commit is the one HEAD is at.
-async function numberings(
-  directory: string,
-  commit: string,
-  paths: readonly string[],
-  hideWhitespace: boolean | undefined,
-  commentable: boolean | undefined,
-): Promise<Map<string, Review | undefined>> {
-  if (commentable !== true) {
-    return new Map();
-  }
-
-  const read = await uncommittedSince(directory, commit, paths, hideWhitespace);
+// commit, by path, as uncommittedOf has it, by their uncommitted changes as uncommittedSince reads
+// them. Of none unless the commit is the one HEAD is at.
+export async function readNumbering({
+  directory,
+  to,
+  paths,
+  hideWhitespace,
+}: RpcInput<typeof committedNumberingRpc>): Promise<RpcOutput<typeof committedNumberingRpc>> {
+  const read = await uncommittedSince(directory, to, paths, hideWhitespace);
 
   if (read === undefined) {
-    return new Map();
+    return { numbered: [] };
   }
 
-  return new Map(paths.map((path) => [path, uncommittedOf(read, path)]));
-}
+  return {
+    numbered: paths.flatMap((path) => {
+      const review = uncommittedOf(read, path);
 
-// The diff with how the review numbers its lines, where it does.
-function numberedBy<D extends UnhighlightedDiff>(diff: D, review: Review | undefined): D {
-  return review === undefined ? diff : { ...diff, review };
+      return review === undefined ? [] : [[path, review]];
+    }),
+  };
 }
 
 export async function readCommittedDiff({
@@ -199,14 +194,12 @@ export async function readCommittedDiff({
   expand,
   entire,
   hideWhitespace,
-  commentable,
 }: RpcInput<typeof committedDiffRpc>): Promise<RpcOutput<typeof committedDiffRpc>> {
   const revisions = await revisionsOf(directory, from, to);
 
-  const [changes, generated, numbered] = await Promise.all([
+  const [changes, generated] = await Promise.all([
     committedChanges(directory, revisions, file, hideWhitespace),
     expand === true ? undefined : generatedPaths(directory, [file.path]),
-    numberings(directory, to, [file.path], hideWhitespace, commentable),
   ]);
 
   const version = { path: file.path, to: { commit: to } };
@@ -216,8 +209,9 @@ export async function readCommittedDiff({
   const shownLines =
     entire === true ? await withEveryLine(directory, version, changes, changed) : changed;
 
-  const diff = numberedBy(shownLines, numbered.get(file.path));
-  const shown = generated === undefined ? diff : collapsed(diff, generated.has(file.path));
+  const shown =
+    generated === undefined ? shownLines : collapsed(shownLines, generated.has(file.path));
+
   const read = await highlighted(shown, file.path, entire === true);
 
   return read;
@@ -262,15 +256,13 @@ export async function readCommittedDiffs({
   to,
   files,
   hideWhitespace,
-  commentable,
 }: RpcInput<typeof committedDiffsRpc>): Promise<RpcOutput<typeof committedDiffsRpc>> {
   const revisions = await revisionsOf(directory, from, to);
   const paths = files.map(({ path }) => path);
 
-  const [read, generated, numbered] = await Promise.all([
+  const [read, generated] = await Promise.all([
     committedDiffsOf(directory, revisions, files, hideWhitespace),
     generatedPaths(directory, paths),
-    numberings(directory, to, paths, hideWhitespace, commentable),
   ]);
 
   const shown = await highlightedTogether((highlight) =>
@@ -282,7 +274,7 @@ export async function readCommittedDiffs({
       const { path, diff } = file;
 
       const highlit = await highlight(
-        collapsed(numberedBy({ ...diff, path }, numbered.get(path)), generated.has(path)),
+        collapsed({ ...diff, path }, generated.has(path)),
         path,
         false,
       );

@@ -1,13 +1,14 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
 import { ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
-import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useContext, useId, useMemo, useState } from "react";
 import type { StyleProp, TextStyle } from "react-native";
 import { StyleSheet, Text, View } from "react-native";
 
 import { branchesRpc, distanceRpc, resolveRpc } from "../shared/comparison";
+import { atMost } from "./at-most";
 import type { Comparison } from "./comparison";
 import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
@@ -23,6 +24,7 @@ import {
   steppedRow,
 } from "./picker";
 import type { PickerRow, Picking } from "./picker";
+import { commitsOf } from "./refresh";
 
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
@@ -121,9 +123,14 @@ function Row({ row, distance, active, onPress, styles }: RowProps): ReactElement
   );
 }
 
+// What counts how far branches are from the other of the two: a few at a time, as each is a
+// `git rev-list` of its own on the host, and a repository can have hundreds of branches.
+const counting = atMost(4);
+
 // A picker's rows, from the repository's branches and the commit what's typed names, as read, and
 // how far each branch is from the other of the two, counted for each on its own, so the rows show
-// no later for it.
+// no later for it, and once, as two commits stay as far apart. Only the commit what's typed now
+// names is a row, not the one what was typed before it named, which Enter would pick in its place.
 function usePickerRows(directory: string, picking: Picking, comparison: Comparison, typed: string) {
   const listBranches = useRpc(branchesRpc);
   const resolve = useRpc(resolveRpc);
@@ -131,7 +138,7 @@ function usePickerRows(directory: string, picking: Picking, comparison: Comparis
   const other = otherOf(picking, comparison);
 
   const listed = useQuery({
-    queryKey: [directory, "branches"],
+    queryKey: [...commitsOf(directory), "branches"],
     queryFn: async () => {
       const { branches } = await listBranches({ directory });
 
@@ -140,30 +147,34 @@ function usePickerRows(directory: string, picking: Picking, comparison: Comparis
   });
 
   const named = useQuery({
-    queryKey: [directory, "named commit", typed],
+    queryKey: [...commitsOf(directory), "named commit", typed],
     queryFn: async () => {
       const { commit } = await resolve({ directory, text: typed });
 
       return commit;
     },
     enabled: typed !== "",
-    placeholderData: keepPreviousData,
   });
 
   const list = pickerList(picking, comparison, { listed: listed.data, typed, named: named.data });
 
   const distances = useQueries({
     queries: list.rows.map(({ commit }) => ({
-      queryKey: [directory, "distance", commit, other],
-      queryFn: async () => {
+      queryKey: ["distance", directory, commit, other],
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
         if (commit === undefined || other === null) {
           return null;
         }
 
-        const distance = await readDistance({ directory, of: commit, from: other });
+        const distance = await counting(async () => {
+          const counted = await readDistance({ directory, of: commit, from: other });
+
+          return counted;
+        }, signal);
 
         return distance;
       },
+      staleTime: Infinity,
     })),
   });
 
@@ -227,7 +238,7 @@ export function BranchPicker({
       <ScrollView style={styles.rows}>
         {rows.map((row, index) => (
           <Row
-            key={row.label}
+            key={row.pick ?? ""}
             row={row}
             distance={distances[index] ?? ""}
             active={index === shown}

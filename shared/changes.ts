@@ -30,19 +30,31 @@ export const changesRpc = defineRpc({
   }),
 });
 
-// Tells of the version once it has looked at the files, which it does for a new subscriber a second
-// at most after it last did, and then of each other one it finds, as the files changes.list lists,
-// or their diffs, may have changed, so a view of them can refresh. It can tell of another when they
-// haven't, as when a file is saved unchanged.
+// The versions of what's read of a directory, each of which changes with what its reads could
+// change with, so that a view reads again only what may have changed.
+const versions = z.object({
+  // Of the files changes.list lists, and their diffs: changes with what git status says, or the
+  // content of a file it lists.
+  version: z.string(),
+  // Of the repository's commits and branches, as comparison.read has it: changes with the branch
+  // HEAD names, the commit it's at, a branch, the base Paseo keeps for the worktree, or the content
+  // of a changed file git reads commits by, as a `.gitattributes` is.
+  commits: z.string(),
+});
+
+// Tells of the versions once it has looked at the files, which it does for a new subscriber a second
+// at most after it last did, and then each time it finds another of either, as what's read may have
+// changed, so a view of it can refresh. It can tell of another when nothing has, as when a file is
+// saved unchanged.
 export const watchRpc = defineSubscription({
   name: "changes.watch",
   input: z.object({ directory: z.string() }),
-  event: z.object({ version: z.string() }),
+  event: versions,
 });
 
-// The version changes.watch tells of while the files are as they are now, found at once.
+// The versions changes.watch tells of while the files are as they are now, found at once.
 export const versionRpc = defineRpc({
   name: "changes.version",
   input: z.object({ directory: z.string() }),
-  output: z.object({ version: z.string() }),
+  output: versions,
 });

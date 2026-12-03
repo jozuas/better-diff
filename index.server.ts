@@ -1,13 +1,14 @@
 import type { PluginCleanup } from "@getpaseo/plugin";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 
-import { listChanges, readVersion, watchChanges } from "./server/changes";
+import { listChanges } from "./server/changes";
 import { listCommits, readCommit, readDistance, resolveCommit } from "./server/commits";
 import {
   countCommitted,
   listCommittedFiles,
   readCommittedDiff,
   readCommittedDiffs,
+  readNumbering,
 } from "./server/committed";
 import { listBranches, readComparison } from "./server/comparison";
 import { readContents } from "./server/contents";
@@ -17,6 +18,7 @@ import { syntaxColors } from "./server/highlight";
 import { ignore, readExcludesFile, readPatterns } from "./server/ignore";
 import { reviewsKept } from "./server/reviews";
 import { unsubscribeAll } from "./server/subscribers";
+import { readVersion, watchChanges } from "./server/versions";
 import { changesRpc, versionRpc, watchRpc } from "./shared/changes";
 import {
   branchesRpc,
@@ -26,6 +28,7 @@ import {
   committedDiffRpc,
   committedDiffsRpc,
   committedFilesRpc,
+  committedNumberingRpc,
   comparisonRpc,
   distanceRpc,
   resolveRpc,
@@ -72,6 +75,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(committedCountsRpc, countCommitted);
   server.handle(committedDiffRpc, readCommittedDiff);
   server.handle(committedDiffsRpc, readCommittedDiffs);
+  server.handle(committedNumberingRpc, readNumbering);
   server.handle(reviewChangeRpc, reviews.change);
 
   return unsubscribeAll;

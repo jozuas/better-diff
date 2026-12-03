@@ -1,7 +1,7 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
-import { diff, hideWhitespace } from "./diff";
+import { diff, hideWhitespace, numbering } from "./diff";
 
 // A commit's name, in full, which names nothing else to git, as an option would.
 const hash = z.string().regex(/^[0-9a-f]+$/u);
@@ -53,6 +53,9 @@ export const comparisonRpc = defineRpc({
     // without a base, or while the head has no commit.
     ahead: z.int().nonnegative(),
     behind: z.int().nonnegative(),
+    // The version changes.watch tells of for commits while they're as read here, and no file git
+    // reads commits by has changes.
+    version: z.string(),
   }),
 });
 
@@ -79,12 +82,14 @@ export const commitsRpc = defineRpc({
   input: z.object({
     directory: z.string(),
     ...range,
-    // How many to list at most, from the newest.
+    // How many to list at most, from the newest, after as many of the newest as it leaves out: none
+    // unless it's told to, as for all but the first of the pages a group's commits are read by.
     limit: z.int().positive(),
+    skip: z.int().nonnegative().optional(),
   }),
   output: z.object({
     commits: z.array(commit),
-    // Whether the range has more than those listed.
+    // Whether the range has more after those listed.
     more: z.boolean(),
   }),
 });
@@ -147,13 +152,8 @@ export const committedCountsRpc = defineRpc({
   }),
 });
 
-// Whether to say how the review numbers the lines of the version the diffs go to, as their
-// `uncommitted` has it: while the head compared is the worktree, whose lines can be commented on.
-const commentable = z.boolean().optional();
-
-// A committed file's diff, as diff.read reads an uncommitted one's, with how the review numbers the
-// lines of the version it goes to, where that's asked for, and the diff goes to the commit HEAD is
-// at.
+// A committed file's diff, as diff.read reads an uncommitted one's, without how the review numbers
+// its lines, which changes with the worktree, as the diff doesn't.
 export const committedDiffRpc = defineRpc({
   name: "commits.diff",
   input: z.object({
@@ -163,7 +163,6 @@ export const committedDiffRpc = defineRpc({
     expand: z.boolean().optional(),
     entire: z.boolean().optional(),
     hideWhitespace,
-    commentable,
   }),
   output: diff,
 });
@@ -179,7 +178,6 @@ export const committedDiffsRpc = defineRpc({
     ...between,
     files: z.array(committedFile).max(mostCommittedFiles).readonly(),
     hideWhitespace,
-    commentable,
   }),
   output: z.object({
     files: z.array(
@@ -191,15 +189,35 @@ export const committedDiffsRpc = defineRpc({
   }),
 });
 
+// How the review numbers the lines of the version the committed diffs of the files at the paths go
+// to, the commit, as an uncommitted diff's `review` has it, by path, for a view to read with the
+// diffs while the head compared is the worktree, whose lines can be commented on. Of none unless
+// the commit is the one HEAD is at, nor of a file whose uncommitted changes can't be read as git
+// status listed them. It changes with the worktree's changes, so it's read apart from the diffs,
+// which don't.
+export const committedNumberingRpc = defineRpc({
+  name: "commits.numbering",
+  input: z.object({
+    directory: z.string(),
+    to: hash,
+    paths: z.array(z.string()).max(mostCommittedFiles).readonly(),
+    hideWhitespace,
+  }),
+  output: z.object({ numbered: z.array(z.tuple([z.string(), numbering])) }),
+});
+
 const branch = z.object({
   // Its full name, as `refs/remotes/origin/main`.
   ref: z.string(),
   // Its name, a remote one's with its remote, as `origin/main`.
   name: z.string(),
-  commit: hash,
-  // Its last commit's subject, and when it was committed, in seconds since 1970.
+  // The commit it's at, or none where it names a commit the repository hasn't, as one whose
+  // objects are lost does: it's listed by name, as Magit lists it, and picking it picks nothing.
+  commit: hash.nullable(),
+  // Its last commit's subject, and when it was committed, in seconds since 1970: nothing, and
+  // never, without a commit.
   subject: z.string(),
-  committed: z.int(),
+  committed: z.int().nullable(),
   // The name of the directory of the worktree that has it checked out, if one has.
   worktree: z.string().nullable(),
 });
@@ -210,7 +228,7 @@ export const branchesRpc = defineRpc({
   name: "branches.list",
   input: z.object({ directory: z.string() }),
   // The repository's branches, local and remote ones, but for a remote's `HEAD`, which only names
-  // another, the most recently committed to first.
+  // another, the most recently committed to first, and those without a commit last.
   output: z.object({ branches: z.array(branch) }),
 });
 

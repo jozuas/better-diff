@@ -1,16 +1,21 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQueryClient } from "@tanstack/react-query";
 import type { UseQueryOptions } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useMemo } from "react";
 
-import { committedCountsRpc, committedDiffRpc, committedDiffsRpc } from "../shared/comparison";
+import {
+  committedCountsRpc,
+  committedDiffRpc,
+  committedDiffsRpc,
+  committedNumberingRpc,
+} from "../shared/comparison";
 import type { CommittedFile } from "../shared/comparison";
 import { diffRpc, groupRpc } from "../shared/diff";
 import type { Where } from "./apply";
-import { betweenKey, committedInput } from "./committed-files";
 import type { Committed } from "./committed-files";
+import { committedQueries } from "./committed-queries";
 import type { SelectedCommit } from "./comparison";
 import { uncommittedSide } from "./groups";
 import type { OpenFile, WorktreeGroup } from "./groups";
@@ -45,86 +50,24 @@ export interface DiffQueriesOf {
   countsQuery: (commit: SelectedCommit) => CountsQuery;
 }
 
-// The queries of a committed file's diff, and of the diffs of several, between the commits the
-// committed files' diffs go between.
-function useCommittedQueries({ directory, hideWhitespace }: Where, committed?: Committed) {
-  const readCommitted = useRpc(committedDiffRpc);
-  const readCommittedFiles = useRpc(committedDiffsRpc);
-  const readCounts = useRpc(committedCountsRpc);
+// The queries of what's committed, as committedQueries has them, read from the plugin's server.
+function useCommittedQueries(where: Where, committed?: Committed) {
+  const client = useQueryClient();
+  const diff = useRpc(committedDiffRpc);
+  const diffs = useRpc(committedDiffsRpc);
+  const counts = useRpc(committedCountsRpc);
+  const numbering = useRpc(committedNumberingRpc);
+  const { directory, hideWhitespace } = where;
 
   return useMemo(
-    () => ({
-      countsQuery: ({ parent, hash }: SelectedCommit) =>
-        queryOptions({
-          queryKey: [directory, "committed counts", parent, hash],
-          queryFn: async () => {
-            const read = await readCounts({ directory, from: parent, to: hash });
-
-            return read;
-          },
-        }),
-      committedQuery: (path: string, expand: boolean, entire: boolean) =>
-        queryOptions({
-          queryKey: [
-            directory,
-            "committed diff",
-            betweenKey(committed),
-            path,
-            expand,
-            entire,
-            hideWhitespace,
-          ],
-          queryFn: async () => {
-            const input = committedInput(committed, path);
-
-            if (input === undefined) {
-              throw new Error("There are no commits to read the file's diff between.");
-            }
-
-            const read = await readCommitted({
-              directory,
-              ...input,
-              expand,
-              entire,
-              hideWhitespace,
-            });
-
-            return read;
-          },
-          placeholderData: (previous: Diff | undefined) => (entire ? undefined : previous),
-        }),
-      committedGroupQuery: (files: readonly CommittedFile[]) =>
-        queryOptions({
-          queryKey: [
-            directory,
-            "committed diffs",
-            betweenKey(committed),
-            hideWhitespace,
-            ...files.map(({ path }) => path),
-          ],
-          queryFn: async () => {
-            const [first] = files;
-            const input = first === undefined ? undefined : committedInput(committed, first.path);
-
-            if (input === undefined) {
-              return { files: [] };
-            }
-
-            const read = await readCommittedFiles({
-              directory,
-              from: input.from,
-              to: input.to,
-              files,
-              hideWhitespace,
-              commentable: input.commentable,
-            });
-
-            return read;
-          },
-          placeholderData: keepPreviousData,
-        }),
-    }),
-    [directory, hideWhitespace, readCommitted, readCommittedFiles, readCounts, committed],
+    () =>
+      committedQueries({ directory, hideWhitespace }, committed, client, {
+        diff,
+        diffs,
+        counts,
+        numbering,
+      }),
+    [directory, hideWhitespace, committed, client, diff, diffs, counts, numbering],
   );
 }
 

@@ -2,7 +2,7 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { readAt, refreshOf } from "./refresh";
+import { commitsOf, numberedOf, readAt, refreshOf } from "./refresh";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -265,13 +265,122 @@ test("leaves the read under way of a query no longer shown to finish", async () 
   queryClient.clear();
 });
 
-test("the refresh of a directory's queries is the same for every panel that shows them, and another for another directory or client", () => {
+test("the refresh of a directory's queries is the same for every panel that shows them, and another for another directory or client, or for its commits", () => {
   const queryClient = client();
   const refresh = refreshOf(queryClient, "/a");
+  const commits = refreshOf(queryClient, "/a", "commits");
 
-  expect(refreshOf(queryClient, "/a")).toBe(refresh);
+  expect([refreshOf(queryClient, "/a"), refreshOf(queryClient, "/a", "changes")]).toStrictEqual([
+    refresh,
+    refresh,
+  ]);
   expect(refreshOf(queryClient, "/b")).not.toBe(refresh);
   expect(refreshOf(client(), "/a")).not.toBe(refresh);
+  expect(commits).not.toBe(refresh);
+  expect(refreshOf(queryClient, "/a", "commits")).toBe(commits);
+});
+
+// The queries of a directory's changes, of its commits, and of what's read of both, and of another
+// directory's commits, each read once, with how many times each has been read since.
+async function shownOfEach() {
+  const queryClient = client();
+  const reads = { started: 0, fails: false };
+
+  const keys = {
+    changes: ["/a", "diff"],
+    commits: [...commitsOf("/a"), "diff"],
+    both: [...numberedOf("/a"), "diff"],
+    others: [...commitsOf("/b"), "diff"],
+  };
+
+  const stop = showing(
+    queryClient,
+    Object.values(keys).map((key) => ({ key, takes: 0 })),
+    reads,
+  );
+
+  await vi.runAllTimersAsync();
+
+  return {
+    queryClient,
+    stop,
+    // How many reads had started as each was last read: no more than 4 for one not read again.
+    lastRead: () =>
+      Object.fromEntries(
+        Object.entries(keys).map(([name, key]) => [name, Number(queryClient.getQueryData(key))]),
+      ),
+  };
+}
+
+test("the keys of a directory's queries of its commits, and of what's read of both its commits and its changes, start with neither the directory nor each other", () => {
+  expect(commitsOf("/a")).toStrictEqual(["commits", "/a"]);
+  expect(numberedOf("/a")).toStrictEqual(["numbered", "/a"]);
+});
+
+test("reads again with a directory's changes the queries of its changes, and of what's read of both, and none of its commits", async () => {
+  const { queryClient, stop, lastRead } = await shownOfEach();
+
+  await Promise.all([refreshOf(queryClient, "/a")(), vi.runAllTimersAsync()]);
+
+  expect(lastRead()).toStrictEqual({ changes: 5, commits: 2, both: 6, others: 4 });
+
+  stop();
+  queryClient.clear();
+});
+
+test("reads again with a directory's commits the queries of its commits, and then of what's read of both, and none of its changes, nor of another directory's commits", async () => {
+  const { queryClient, stop, lastRead } = await shownOfEach();
+
+  await Promise.all([refreshOf(queryClient, "/a", "commits")(), vi.runAllTimersAsync()]);
+
+  expect(lastRead()).toStrictEqual({ changes: 1, commits: 5, both: 6, others: 4 });
+
+  stop();
+  queryClient.clear();
+});
+
+test("a query of a directory's commits that isn't shown is read again once it's asked for, after its commits are read again, and not after its changes are", async () => {
+  const queryClient = client();
+  let reads = 0;
+
+  const query = {
+    queryKey: [...commitsOf("/a"), "diff"],
+    queryFn: () => {
+      reads += 1;
+
+      return reads;
+    },
+    staleTime: Infinity,
+  };
+
+  await expect(queryClient.fetchQuery(query)).resolves.toBe(1);
+
+  await refreshOf(queryClient, "/a")();
+
+  await expect(queryClient.fetchQuery(query)).resolves.toBe(1);
+
+  await refreshOf(queryClient, "/a", "commits")();
+
+  await expect(queryClient.fetchQuery(query)).resolves.toBe(2);
+
+  queryClient.clear();
+});
+
+test("fails where a query of what's read of both fails to be read again, though those of the changes don't", async () => {
+  const queryClient = client();
+  const reads = { started: 0, fails: false };
+  const stop = showing(queryClient, [{ key: [...numberedOf("/a"), "diff"], takes: 0 }], reads);
+
+  await vi.runAllTimersAsync();
+  reads.fails = true;
+
+  await Promise.all([
+    expect(refreshOf(queryClient, "/a")()).rejects.toThrow("The read failed."),
+    vi.runAllTimersAsync(),
+  ]);
+
+  stop();
+  queryClient.clear();
 });
 
 test("the changes were first read at no version until they're read, at none if they couldn't be, and else at the one they were", () => {

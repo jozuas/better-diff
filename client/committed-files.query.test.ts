@@ -49,15 +49,17 @@ test("no files are listed, and nothing is asked, between nothing", async () => {
   expect(asked).toStrictEqual([]);
 });
 
-test("the query of the files between two commits is under its directory, as each that's read again once the worktree changes is, and is the one every view that lists them has", () => {
+test("the query of the files between two commits is of its directory's commits, as each that's read again only once those may have changed is, never for having been read long ago, and is the one every view that lists them has", () => {
   const { listFiles } = listing();
   const query = committedFilesQuery("/repository", { from: "aaaa", to: "bbbb" }, listFiles);
 
   expect(query.queryKey).toStrictEqual([
+    "commits",
     "/repository",
     "committed files",
     '{"from":"aaaa","to":"bbbb"}',
   ]);
+  expect(query.staleTime).toBe(Infinity);
 });
 
 // Whether the two are between the same commits, or both between nothing.

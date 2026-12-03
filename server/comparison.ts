@@ -7,9 +7,11 @@ import { compared } from "../shared/comparison";
 import type { Compared, branchesRpc, comparisonRpc } from "../shared/comparison";
 import { distanceBetween, hashOf, mergeBaseOf, namedCommit } from "./commits";
 import { git } from "./git";
-import { nameOf, refsOf, worktreeOf } from "./refs";
-import type { Ref } from "./refs";
+import { nameOf, namesAmong, refsAt, refsOf, tipsOf, worktreeOf } from "./refs";
+import type { Ref, Tip } from "./refs";
 import { gitPathOf } from "./repository";
+import { detached } from "./status-fields";
+import { versionOf } from "./version";
 
 // What Paseo keeps of a worktree it made, in a file in the worktree's git directory, as its version
 // 2 has it: the branch it made the worktree from, or the one picked as its base in Paseo since, by
@@ -38,8 +40,16 @@ async function checkedOut(directory: string): Promise<string | null> {
   return printed === "" ? null : printed;
 }
 
-function comparedRef({ ref, commit }: Ref): Compared {
-  return { name: nameOf(ref), ref, commit };
+// The repository's branches, with what names each, as namesAmong has it.
+interface Branches {
+  refs: readonly Ref[];
+  name: (ref: string) => string;
+}
+
+// A branch, as one of the two compared, by its name among the branches, unless it names a commit
+// the repository hasn't, which nothing can be compared with.
+function comparedRef({ ref, commit }: Ref, { name }: Branches): Compared | undefined {
+  return commit === null ? undefined : { name: name(ref), ref, commit };
 }
 
 // The commit with the hash, as one of the two compared, if the repository has it.
@@ -64,10 +74,10 @@ async function worktreeOn(directory: string): Promise<Compared> {
 }
 
 // What a tab picked, as one of the two compared, if the repository still has it: a branch by its
-// full name, or a commit by its hash.
+// full name, with the commit it names, or a commit by its hash.
 async function pickedOf(
   directory: string,
-  refs: readonly Ref[],
+  branches: Branches,
   picked: string | null,
 ): Promise<Compared | undefined> {
   if (picked === null) {
@@ -80,9 +90,9 @@ async function pickedOf(
     return commit;
   }
 
-  const ref = refs.find((branch) => branch.ref === picked);
+  const ref = branches.refs.find((branch) => branch.ref === picked);
 
-  return ref === undefined ? undefined : comparedRef(ref);
+  return ref === undefined ? undefined : comparedRef(ref, branches);
 }
 
 // The branches the default base is the first of that the repository has, after the one Paseo keeps
@@ -94,21 +104,26 @@ const usualBases = [
   "refs/heads/master",
 ];
 
-// The base until one is picked: the first of those the repository has, other than the branch
-// checked out, of the one Paseo keeps for the worktree, the remote's default branch, and the usual
-// ones.
+// The base until one is picked: the first of those the repository has, with the commit it names,
+// other than the branch checked out, of the one Paseo keeps for the worktree, the remote's default
+// branch, and the usual ones.
 function defaultBaseOf(
-  refs: readonly Ref[],
+  branches: Branches,
   paseoBase: string | undefined,
   checkedOutRef: string | null,
 ): Compared | undefined {
+  const { refs } = branches;
   const remoteHead = refs.find(({ ref }) => ref === "refs/remotes/origin/HEAD");
 
   const [first] = [paseoBase, remoteHead?.names, ...usualBases].flatMap((candidate) =>
-    candidate === checkedOutRef ? [] : refs.filter(({ ref }) => ref === candidate),
+    candidate === checkedOutRef
+      ? []
+      : refs.flatMap((branch) =>
+          branch.ref === candidate ? (comparedRef(branch, branches) ?? []) : [],
+        ),
   );
 
-  return first === undefined ? undefined : comparedRef(first);
+  return first;
 }
 
 // Where a comparison of the two starts from, and how many commits each has that the other hasn't:
@@ -131,19 +146,35 @@ function isCheckedOut({ ref }: Compared, worktree: Compared): boolean {
   return ref !== null && ref === worktree.ref;
 }
 
-// What the commits' groups and the two compared change with, besides HEAD: each branch's commit,
-// and the base Paseo keeps for the worktree.
-export async function comparedSources(directory: string): Promise<string> {
-  const [refs, paseoBase] = await Promise.all([
-    git(directory, "for-each-ref", [
-      "--format=%(refname) %(objectname) %(symref)",
-      "refs/heads",
-      "refs/remotes",
-    ]),
-    paseoBaseOf(directory),
-  ]);
+// What the commits' groups, the two compared and the branches a picker lists change with, besides
+// HEAD: each branch's commit, the worktree that has it checked out, and the base Paseo keeps for
+// the worktree.
+interface Sources {
+  tips: Tip[];
+  paseoBase: string | undefined;
+}
 
-  return JSON.stringify([refs.toString(), paseoBase]);
+export async function comparedSources(directory: string): Promise<Sources> {
+  const [tips, paseoBase] = await Promise.all([tipsOf(directory), paseoBaseOf(directory)]);
+
+  return { tips, paseoBase };
+}
+
+// What HEAD is on: the branch it names, by its name, or `detached`, and the commit it's at, if any.
+interface On {
+  branch: string;
+  commit: string | null;
+}
+
+// The version of what's read of the repository's commits and branches, which changes with what HEAD
+// is on, what the comparison's sources are, and what's given of the changed files git reads
+// commits by, as git status lists them, where it's asked.
+export function commitsVersion(
+  on: On,
+  { tips, paseoBase }: Sources,
+  readBy: readonly unknown[] = [],
+): string {
+  return versionOf(JSON.stringify([on.branch, on.commit, tips, paseoBase, readBy]));
 }
 
 export async function readComparison({
@@ -151,20 +182,23 @@ export async function readComparison({
   base: pickedBase,
   head: pickedHead,
 }: RpcInput<typeof comparisonRpc>): Promise<RpcOutput<typeof comparisonRpc>> {
-  const [refs, worktree, paseoBase] = await Promise.all([
-    refsOf(directory),
+  const [sources, worktree] = await Promise.all([
+    comparedSources(directory),
     worktreeOn(directory),
-    paseoBaseOf(directory),
   ]);
 
+  const { paseoBase } = sources;
+  const refs = await refsAt(directory, sources.tips);
+  const branches = { refs, name: namesAmong(refs) };
+
   const [head, base] = await Promise.all([
-    pickedOf(directory, refs, pickedHead),
-    pickedOf(directory, refs, pickedBase),
+    pickedOf(directory, branches, pickedHead),
+    pickedOf(directory, branches, pickedBase),
   ]);
 
   // The branch checked out is the worktree.
   const otherHead = head === undefined || isCheckedOut(head, worktree) ? null : head;
-  const defaultBase = defaultBaseOf(refs, paseoBase, worktree.ref) ?? null;
+  const defaultBase = defaultBaseOf(branches, paseoBase, worktree.ref) ?? null;
   const comparedWith = base ?? defaultBase;
 
   return {
@@ -174,6 +208,13 @@ export async function readComparison({
     basePicked: base !== undefined,
     defaultBase,
     ...(await between(directory, comparedWith?.commit ?? null, (otherHead ?? worktree).commit)),
+    version: commitsVersion(
+      {
+        branch: worktree.ref === null ? detached : nameOf(worktree.ref),
+        commit: worktree.commit,
+      },
+      sources,
+    ),
   };
 }
 
@@ -181,14 +222,15 @@ export async function listBranches({
   directory,
 }: RpcInput<typeof branchesRpc>): Promise<RpcOutput<typeof branchesRpc>> {
   const refs = await refsOf(directory);
+  const name = namesAmong(refs);
 
   return {
     // A remote's HEAD only names another branch.
     branches: refs
-      .filter(({ names }) => names === "")
+      .filter((ref) => ref.names === "")
       .map((ref) => ({
         ref: ref.ref,
-        name: nameOf(ref.ref),
+        name: name(ref.ref),
         commit: ref.commit,
         subject: ref.subject,
         committed: ref.committed,

@@ -1,7 +1,7 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { keepPreviousData, useMutation, useQueries } from "@tanstack/react-query";
+import { useMutation, useQueries } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useId, useState } from "react";
@@ -12,8 +12,8 @@ import { commitsRpc } from "../shared/comparison";
 import { contentsRpc } from "../shared/contents";
 import { excludesFileRpc, ignoreRpc, patternsRpc } from "../shared/ignore";
 import type { Controls } from "./actions";
-import { limited, listedSection, moreListed, noCommits } from "./commit-lists";
-import type { CommitSection, ListedSection } from "./commit-lists";
+import { listedSection, morePages, pageQueries, readTogether } from "./commit-lists";
+import type { CommitSection, ListedSection, PagesAsked, ReadCommits } from "./commit-lists";
 import { barShown, groupsOf, sectionsOf, tabShown, uncommittedListed } from "./compared-model";
 import type { Compared } from "./compared-model";
 import type { Comparison, Picked } from "./comparison";
@@ -166,37 +166,64 @@ function useFileListWidth(
   };
 }
 
-// Each of the groups of commits with the commits it lists, the newest first, read while it's
-// expanded: as many as it lists at first, and a hundred more each time it's asked for more, until
-// it lists other commits, as of another base.
+// The commits a group listed last, while it reads others, as of another base, or none is read.
+function useLastListed(read: ReadCommits | undefined): ReadCommits | undefined {
+  const [last, setLast] = useState<ReadCommits>();
+  const now = read ?? last;
+
+  if (now !== last) {
+    setLast(now);
+  }
+
+  return now;
+}
+
+// One of the groups of commits, if there is one, with the commits it lists, the newest first, read
+// while it's expanded: as many as it lists at first, and a hundred more each time it's asked for
+// more, a page at a time, so that those it lists stay while more are read, until it lists other
+// commits, as of another base. Those it listed last stay until the others are read.
+function useListedGroup(
+  directory: string,
+  section: CommitSection | undefined,
+  collapsed: readonly SectionName[],
+): ListedSection | undefined {
+  const listCommits = useRpc(commitsRpc);
+  const [asked, setAsked] = useState<PagesAsked>();
+
+  const read = useQueries({
+    queries: pageQueries(directory, section, asked, collapsed, listCommits),
+    combine: readTogether,
+  });
+
+  const shown = useLastListed(read);
+
+  return section === undefined
+    ? undefined
+    : listedSection(section, shown, collapsed, () => {
+        setAsked(morePages(section, asked));
+      });
+}
+
+// Each of the groups of commits with the commits it lists: the head's own, and those new on the
+// base, where there are any.
 function useListedSections(
   directory: string,
   sections: readonly CommitSection[],
   collapsed: readonly SectionName[],
 ): ListedSection[] {
-  const listCommits = useRpc(commitsRpc);
-  const [limits, setLimits] = useState<ReadonlyMap<string, number>>(new Map());
-  const keyed = sections.map((section) => limited(section, limits));
-
-  const lists = useQueries({
-    queries: keyed.map(({ section: { group, range }, limit }) => ({
-      queryKey: [directory, "commits", group, JSON.stringify(range), limit],
-      queryFn: async () => {
-        const listed =
-          range === undefined ? noCommits : await listCommits({ directory, ...range, limit });
-
-        return { commits: listed.commits, more: listed.more, readAt: Date.now() };
-      },
-      enabled: !collapsed.includes(group),
-      placeholderData: keepPreviousData,
-    })),
-  });
-
-  return keyed.map((entry, index) =>
-    listedSection(entry, lists[index]?.data, collapsed, () => {
-      setLimits((current) => moreListed(current, entry));
-    }),
+  const own = useListedGroup(
+    directory,
+    sections.find(({ group }) => group === "commits"),
+    collapsed,
   );
+
+  const newOnBase = useListedGroup(
+    directory,
+    sections.find(({ group }) => group === "newOnBase"),
+    collapsed,
+  );
+
+  return [own, newOnBase].flatMap((listed) => listed ?? []);
 }
 
 interface SidebarProps extends SidebarState {

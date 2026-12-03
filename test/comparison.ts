@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import { readComparison } from "../server/comparison";
+import { readVersion } from "../server/versions";
 import { comparisonRpc } from "../shared/comparison";
 import { commit } from "./commits";
 import { runGit } from "./repository";
@@ -14,6 +15,13 @@ export async function compare(
   const comparison = await readComparison(comparisonRpc.input.parse({ directory, base, head }));
 
   return comparisonRpc.output.parse(comparison);
+}
+
+// The version changes.watch tells of for the repository's commits and branches, as they are now.
+export async function commitsNow(directory: string): Promise<string> {
+  const { commits } = await readVersion({ directory });
+
+  return commits;
 }
 
 // A commit's hash as git abbreviates it.

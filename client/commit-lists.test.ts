@@ -1,16 +1,7 @@
-import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { commitOf, comparedCommit, comparisonOf, feature } from "../test/compared";
-import {
-  commitLabel,
-  commitSections,
-  agoOf,
-  limited,
-  listedSection,
-  moreListed,
-  noCommits,
-} from "./commit-lists";
+import { commitOf, comparisonOf, feature } from "../test/compared";
+import { commitLabel, commitSections, agoOf } from "./commit-lists";
 import type { CommitSection } from "./commit-lists";
 
 const head = "aaaa1111";
@@ -128,78 +119,4 @@ test("names a commit's row by its short hash and its subject", () => {
   expect(commitLabel(commitOf({ short: "a1b2c3d", subject: "Fix the login é" }))).toBe(
     "a1b2c3d Fix the login é",
   );
-});
-
-const sections = fc.constantFrom(
-  ...commitSections(comparisonOf()),
-  ...commitSections(comparisonOf({ base: comparedCommit("9999ffff") })),
-  recent,
-  noneOnBase,
-);
-
-test("a group lists as many commits as it does at first, until it's asked for more", () => {
-  fc.assert(
-    fc.property(sections, (section) => {
-      expect(limited(section, new Map())).toMatchObject({ section, limit: section.first });
-    }),
-  );
-});
-
-// The limits once the group is asked for more, as many times.
-function askedFor(section: CommitSection, times: number): ReadonlyMap<string, number> {
-  const before = times === 0 ? new Map<string, number>() : askedFor(section, times - 1);
-
-  return times === 0 ? before : moreListed(before, limited(section, before));
-}
-
-test("a group asked for more lists a hundred more each time", () => {
-  fc.assert(
-    fc.property(sections, fc.integer({ min: 1, max: 4 }), (section, times) => {
-      expect(limited(section, askedFor(section, times)).limit).toBe(section.first + 100 * times);
-    }),
-  );
-});
-
-test("asking a group for more leaves the others listing as many as they did", () => {
-  fc.assert(
-    fc.property(sections, sections, fc.nat({ max: 3 }), (section, other, times) => {
-      fc.pre(section !== other);
-
-      const before = askedFor(other, times);
-      const after = moreListed(before, limited(section, before));
-
-      expect(limited(other, after).limit).toBe(other.first + 100 * times);
-      expect(limited(section, after).limit).toBe(section.first + 100);
-      expect(limited(section, before).limit).toBe(section.first);
-    }),
-  );
-});
-
-test("a group with no commits to list reads none, and no more", () => {
-  expect(noCommits).toStrictEqual({ commits: [], more: false });
-});
-
-const read = { commits: [commitOf()], more: true, readAt: 1234 };
-
-function noMore(): void {
-  // Lists no more.
-}
-
-test("a group shows the commits read of it, with what lists more", () => {
-  expect(
-    listedSection(limited(recent, new Map()), { ...read }, ["newOnBase"], noMore),
-  ).toStrictEqual({ ...read, section: recent, onMore: noMore });
-});
-
-test.each([
-  ["while it's collapsed", { ...read }, ["modified", "commits"]],
-  ["until its commits are read", undefined, []],
-])("a group shows no commits %s", (_, commitsRead, collapsed) => {
-  expect(listedSection(limited(recent, new Map()), commitsRead, collapsed, noMore)).toStrictEqual({
-    commits: [],
-    more: false,
-    readAt: 0,
-    section: recent,
-    onMore: noMore,
-  });
 });

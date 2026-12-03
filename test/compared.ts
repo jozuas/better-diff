@@ -46,6 +46,7 @@ export function comparisonOf(given: Partial<Comparison> = {}): Comparison {
     mergeBase,
     ahead: 2,
     behind: 1,
+    version: "commits at first",
     ...given,
   };
 }

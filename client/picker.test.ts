@@ -48,6 +48,23 @@ test("the base's picker lists the default base, then the branches as given, but 
   });
 });
 
+test("a picker lists a branch without a commit by its name, with nothing of a commit under it, and no commit to count its distance by", () => {
+  const without = { commit: null, subject: "", committed: null };
+  const gone = branchOf("gone", without);
+  const elsewhere = branchOf("elsewhere", { ...without, worktree: "mushy-yak" });
+
+  const { rows } = pickerList("head", comparisonOf(), {
+    listed: { branches: [gone, elsewhere], readAt },
+    typed: "",
+    named: null,
+  });
+
+  expect(rows.slice(1)).toStrictEqual([
+    { pick: "refs/heads/gone", label: "gone", detail: "", commit: undefined },
+    { pick: "refs/heads/elsewhere", label: "elsewhere", detail: "mushy-yak", commit: undefined },
+  ]);
+});
+
 test("the head's picker lists the worktree for its default, and leaves out no branch", () => {
   const { rows, more } = pickerList("head", comparisonOf(), { listed, typed: "", named: null });
 

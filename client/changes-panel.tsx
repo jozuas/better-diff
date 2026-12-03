@@ -199,24 +199,28 @@ function ChangesView({
   const readVersion = useRpc(versionRpc);
   const refresh = useMemo(() => refreshOf(queryClient, directory), [queryClient, directory]);
 
-  // The version of the changes now, if it can be found.
-  async function versionNow(): Promise<string | undefined> {
-    try {
-      const { version } = await readVersion({ directory });
+  const refreshCommits = useMemo(
+    () => refreshOf(queryClient, directory, "commits"),
+    [queryClient, directory],
+  );
 
-      return version;
+  // The versions of the changes and of the commits now, if they can be found.
+  async function versionsNow(): Promise<Partial<RpcOutput<typeof versionRpc>>> {
+    try {
+      const versions = await readVersion({ directory });
+
+      return versions;
     } catch {
-      return undefined;
+      return {};
     }
   }
 
-  // Shows the changes as they are now, unless what's shown was read since they were.
+  // Shows the changes, and the commits, as they are now, each unless what's shown of it was read
+  // since it was. What's shown says why it couldn't be read, where it couldn't.
   async function refreshNow(): Promise<void> {
-    try {
-      await refresh(await versionNow());
-    } catch {
-      // What's shown says why it couldn't be read.
-    }
+    const { version, commits } = await versionsNow();
+
+    await Promise.allSettled([refresh(version), refreshCommits(commits)]);
   }
 
   const controls = useControls(where, (file) => shownDiffs.get(shownFileKey(file)), refreshNow);
@@ -260,7 +264,11 @@ function ChangesView({
         setPanelWidth(width);
       })}
     >
-      <RefreshOnChanges directory={directory} from={readAt(changes)} refresh={refresh} />
+      <RefreshOnChanges
+        directory={directory}
+        changes={{ from: readAt(changes), refresh }}
+        commits={{ from: readAt(comparison), refresh: refreshCommits }}
+      />
       <KeyboardFocusContext value={focus}>
         <WithKeyStrip panel={id} theme={theme}>
           <Sidebar

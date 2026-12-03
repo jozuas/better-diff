@@ -16,7 +16,7 @@ export interface PickerRow {
   label: string;
   detail: string;
   // The commit it's at, by which how far it is from the other of the two is counted, where it's a
-  // branch's.
+  // branch's that has one.
   commit: string | undefined;
 }
 
@@ -45,10 +45,11 @@ function has(text: string, typed: string): boolean {
   return text.toLowerCase().includes(typed.toLowerCase());
 }
 
-// Under a branch's name: its last commit's subject, if it has one, how long ago it was committed, and
-// the name of the directory of the worktree that has it checked out, if one has.
-function detailOf(branch: Branch, now: number): string {
-  return [branch.subject, agoOf(branch.committed, now), branch.worktree ?? ""]
+// Under a branch's name: its last commit's subject, if it has one, how long ago it was committed,
+// if it has a commit, and the name of the directory of the worktree that has it checked out, if one
+// has.
+function detailOf({ subject, committed, worktree }: Branch, now: number): string {
+  return [subject, committed === null ? "" : agoOf(committed, now), worktree ?? ""]
     .filter((part) => part !== "")
     .join(" \u00B7 ");
 }
@@ -76,7 +77,7 @@ function pickerRows({ branches, typed, usual, without, named, now }: Listed): Pi
         pick: branch.ref,
         label: branch.name,
         detail: detailOf(branch, now),
-        commit: branch.commit,
+        commit: branch.commit ?? undefined,
       })),
       ...(named === null
         ? []
