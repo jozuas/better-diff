@@ -4,7 +4,7 @@ A [Paseo](https://paseo.sh) plugin: a Sublime Merge-style diff and staging view 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/side-by-side-dark.png">
-  <img alt="Better Diff in Paseo: the worktree's modified, untracked and staged files on the left, under a bar naming origin/main...main, and the branch's recent commits under them, and a TypeScript file's diff side by side on the right, syntax highlighted, with changed words highlighted within lines, and along the bottom the keys that work on the hunk" src="docs/screenshots/side-by-side-light.png">
+  <img alt="Better Diff in Paseo: the worktree's modified, untracked and staged files on the left, under the sidebar's Files tab, and a TypeScript file's diff side by side on the right, syntax highlighted, with changed words highlighted within lines, and along the bottom the keys that work on the hunk" src="docs/screenshots/side-by-side-light.png">
 </picture>
 
 > [!WARNING]
@@ -31,7 +31,7 @@ Comment on a line, or on several, as you read, in what an agent left uncommitted
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-dark.png">
-  <img alt="A review of three pending comments on two files, each with the line it's on, a message for the agent above them, and Send feedback" src="docs/screenshots/review-light.png">
+  <img alt="A review of three pending comments on lines a branch committed, in two files, each with the line it's on, a message for the agent above them, and Send feedback" src="docs/screenshots/review-light.png">
 </picture>
 
 ### See what a branch did
