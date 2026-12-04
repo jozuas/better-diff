@@ -230,6 +230,41 @@ test("a file's versions are HEAD's lines as its staged diff has them, and the wo
   });
 });
 
+test("a file moved without git has HEAD's lines as its unstaged diff goes from them, at the path it was moved from, as its staged diff has none", () => {
+  const moved: Read = {
+    hunks: [
+      {
+        oldStart: 1,
+        newStart: 1,
+        lines: [
+          { kind: "context", text: "a", newline: true, runs: [] },
+          { kind: "removed", text: "b c", newline: true, runs: [] },
+        ],
+      },
+    ],
+    contents: contentsOf(["a"]),
+    review: numbering,
+  };
+
+  expect(versionsOf(moved, unchanged([]))).toStrictEqual({ head: ["a", "bc"], worktree: ["a"] });
+});
+
+test("a file whose deletion is staged has HEAD's lines as its staged diff removes them", () => {
+  const deleted: Read = {
+    hunks: [
+      {
+        oldStart: 1,
+        newStart: 0,
+        lines: [{ kind: "removed", text: "a", newline: true, runs: [] }],
+      },
+    ],
+    contents: [],
+    review: numbering,
+  };
+
+  expect(versionsOf(unchanged([]), deleted)).toStrictEqual({ head: ["a"], worktree: [] });
+});
+
 test("a version of a file has none of its lines known where the diff that has them numbers none, as where it's a binary file", () => {
   const staged = adding(["a"]);
   const unstaged = unchanged(["a"]);

@@ -108,6 +108,15 @@ function linesOf({ hunks, contents = [] }: Read): Record<Side, string[]> {
   return lines;
 }
 
+// HEAD's lines, as the staged diff goes from them, or where it has no lines, and so changes nothing,
+// as the unstaged diff goes from them, as a file moved without git has them at the path it was
+// moved from.
+function headLines(unstaged: Read, staged: Read): string[] {
+  const { old, new: index } = linesOf(staged);
+
+  return old.length === 0 && index.length === 0 ? linesOf(unstaged).old : old;
+}
+
 // The versions of a file the review numbers lines in, as its staged diff and its unstaged one have
 // them, read with every line of their versions: HEAD, which the staged diff goes from, and the
 // worktree, which the unstaged diff goes to, each where that diff numbers lines, and else none of its
@@ -122,7 +131,7 @@ export function versionsOf(
   }
 
   return {
-    head: staged.review.staged === undefined ? undefined : linesOf(staged).old,
+    head: staged.review.staged === undefined ? undefined : headLines(unstaged, staged),
     worktree: unstaged.review.unstaged === undefined ? undefined : linesOf(unstaged).new,
   };
 }
