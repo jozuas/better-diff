@@ -17,10 +17,14 @@ import { versionOf } from "./version";
 // versions 1 and 2 have it: the branch it made the worktree from, or the one picked as its base in
 // Paseo since, by its full name, and by its name without `refs/heads/`, or a remote's prefix, alone
 // where Paseo kept the worktree before it kept the full name. Paseo writes version 1 as it makes a
-// worktree, and version 2 once it gives it a port of its own.
+// worktree, and version 2 once it gives it a port of its own. A branch of a remote other than
+// `origin`, as `upstream/main`, it keeps by the name it was picked by, without `refs/remotes/`.
 const paseoWorktree = z.object({
   version: z.literal([1, 2]),
-  baseRef: z.string().optional(),
+  baseRef: z
+    .string()
+    .transform((ref) => (ref.startsWith("refs/") ? ref : `refs/remotes/${ref}`))
+    .optional(),
   baseRefName: z
     .string()
     .transform((name) => `refs/heads/${name}`)

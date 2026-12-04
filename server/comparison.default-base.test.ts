@@ -103,6 +103,18 @@ test("takes the local branch for the base Paseo keeps by its name alone, as a re
   });
 });
 
+test("takes a branch of a remote other than origin that Paseo keeps by the name it was picked by for the default base", async () => {
+  await inRepository(async (repository) => {
+    withCandidates(repository, baseCandidates);
+    remoteBranch(repository, "upstream/main");
+    keepForPaseo(repository, JSON.stringify({ version: 1, baseRef: "upstream/main" }));
+
+    await expect(compare(repository)).resolves.toMatchObject({
+      defaultBase: { ref: "refs/remotes/upstream/main" },
+    });
+  });
+});
+
 test("reads the base Paseo keeps for a linked worktree from its own git directory", async () => {
   await inRepository(async (repository) => {
     await inDirectory(async (directory) => {
