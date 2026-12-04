@@ -29,8 +29,10 @@ export function headingSelected(group: CommitGroup, selected: Selected | undefin
 export function selectedIn(selected: Selected | undefined, group: CommitGroup): string | undefined {
   const narrowed = narrowedOf(selected);
 
-  // Stryker disable next-line ConditionalExpression,StringLiteral: all that's new on the base has no group, so it's never one selected in a group all the same.
-  return narrowed !== undefined && narrowed !== "newOnBase" && narrowed.group === group
+  return narrowed !== undefined &&
+    // Stryker disable next-line ConditionalExpression,StringLiteral: all that's new on the base has no group, so it's never one selected in a group all the same.
+    narrowed !== "newOnBase" &&
+    narrowed.group === group
     ? narrowed.hash
     : undefined;
 }

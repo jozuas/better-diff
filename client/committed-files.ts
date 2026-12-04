@@ -239,8 +239,12 @@ export function selectedRead(
   comparison: Comparison | undefined,
   narrowed: Narrowed | undefined,
 ): (CommitRange & { hash: string }) | undefined {
-  // Stryker disable next-line ConditionalExpression,StringLiteral: all that's new on the base has no group, so no group's commits are found for it all the same.
-  if (comparison === undefined || narrowed === undefined || narrowed === "newOnBase") {
+  if (
+    comparison === undefined ||
+    narrowed === undefined ||
+    // Stryker disable next-line ConditionalExpression,StringLiteral: all that's new on the base has no group, so no group's commits are found for it all the same.
+    narrowed === "newOnBase"
+  ) {
     return undefined;
   }
 

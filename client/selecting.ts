@@ -2,7 +2,7 @@ import { headOf } from "./comparison";
 import type { Comparison } from "./comparison";
 import { worktreeGroups } from "./groups";
 import type { Changes, GroupName, WorktreeGroup } from "./groups";
-import type { Narrowed, Selected, SelectedIn, SidebarTab } from "./tab-state";
+import type { Narrowed, Selected, SidebarTab } from "./tab-state";
 
 // What each of the sidebar's tabs is called.
 export const tabNames: Record<SidebarTab, string> = { files: "Files", commits: "Commits" };
@@ -52,21 +52,18 @@ export function narrowedOf(selected: Selected | undefined): Narrowed | undefined
   return selected === "uncommitted" || selected === "commits" ? undefined : selected;
 }
 
-// The commit selected in Commits, if one is.
-function commitSelected(selected: Selected | undefined): SelectedIn | undefined {
-  const narrowed = narrowedOf(selected);
-
-  // Stryker disable next-line ConditionalExpression,StringLiteral: all that's new on the base has neither a group nor a hash, so it's never the same as a commit selected all the same.
-  return narrowed === "newOnBase" ? undefined : narrowed;
-}
-
 // Whether what's selected in Commits, if anything, is the other: the same commit, by its group and
 // its hash, or else the same of the rest.
 export function sameSelected(selected: Selected | undefined, other: Selected): boolean {
-  const commit = commitSelected(selected);
-  const otherCommit = commitSelected(other);
+  const commit = narrowedOf(selected);
+  const otherCommit = narrowedOf(other);
 
-  return commit === undefined || otherCommit === undefined
+  return commit === undefined ||
+    otherCommit === undefined ||
+    // Stryker disable next-line ConditionalExpression,StringLiteral: all that's new on the base has neither a group nor a hash, so it's never the same as a commit all the same.
+    commit === "newOnBase" ||
+    // Stryker disable next-line ConditionalExpression,StringLiteral: all that's new on the base has neither a group nor a hash, so it's never the same as a commit all the same.
+    otherCommit === "newOnBase"
     ? selected === other
     : commit.group === otherCommit.group && commit.hash === otherCommit.hash;
 }
