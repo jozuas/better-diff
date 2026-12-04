@@ -138,10 +138,11 @@ export async function hashOf(directory: string, text: string): Promise<string | 
     `${text}^{commit}`,
   ]);
 
-  // git prints the hash on a line, alone: nothing for what names nothing, and more for a range.
-  const lines = output.toString().split("\n");
+  // git prints the hash on a line, alone: nothing for what names nothing, more for a range, and
+  // `^` before it for what leaves a commit out, as `^main` does.
+  const printed = output.toString();
 
-  return lines.length === 2 ? lines[0] : undefined;
+  return /^[0-9a-f]+\n$/u.test(printed) ? printed.trim() : undefined;
 }
 
 // The commit with the hash, which the repository has. git prints the NUL that ends it after its

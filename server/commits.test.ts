@@ -205,16 +205,23 @@ test("resolves a hash, or the start of one, to its commit, as a row shows it", a
   });
 });
 
-test.each(["", "nothing", "--all", "HEAD~1..HEAD", "HEAD^{tree}", "HEAD:file", "-n1", "HEAD HEAD"])(
-  "resolves no commit from %j, which names none",
-  async (text) => {
-    await inRepository(async (repository) => {
-      withTwoCommits(repository);
+test.each([
+  "",
+  "nothing",
+  "--all",
+  "HEAD~1..HEAD",
+  "^HEAD",
+  "HEAD^{tree}",
+  "HEAD:file",
+  "-n1",
+  "HEAD HEAD",
+])("resolves no commit from %j, which names none", async (text) => {
+  await inRepository(async (repository) => {
+    withTwoCommits(repository);
 
-      await expect(resolve(repository, text)).resolves.toStrictEqual({ commit: null });
-    });
-  },
-);
+    await expect(resolve(repository, text)).resolves.toStrictEqual({ commit: null });
+  });
+});
 
 test(
   "counts the commits each of two has that the other hasn't, as git rev-list does",
