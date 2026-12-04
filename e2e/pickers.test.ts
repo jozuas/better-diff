@@ -21,6 +21,7 @@ import {
 import { expect, test } from "./fixtures";
 import { heading, headingOf } from "./keyboard";
 import { button, group } from "./panel";
+import { refuseResolving } from "./refusing";
 
 // Branches off `main` onto `fix-login`, commits a change to `a.txt` there an hour ago, and has the
 // branch `feature`, off `origin/main`, at a commit of its own five hours ago, and `origin/HEAD` name
@@ -220,6 +221,41 @@ test("what's typed in a picker that names a commit, as HEAD~1 does, is offered u
   await showTab(page, "Files");
 
   await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
+});
+
+test("what's typed in a picker again once it names another commit, as HEAD~1 once HEAD moves, offers no commit until what it names now is read", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitFile(repository, "a.txt", "one\n", "First change");
+  commitFile(repository, "b.txt", "two\n", "Second change");
+
+  const before = shortOf(repository, "HEAD~1");
+  const resolving = await refuseResolving(page);
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await button(page, "Head: fix-login").click();
+  await pickerField(page, "head").fill("HEAD~1");
+
+  await expect(pickerRow(page, "head", `Commit ${before}`)).toContainText("First change");
+
+  await pickerField(page, "head").fill("");
+  commitFile(repository, "c.txt", "three\n", "Third change");
+  await resolving.refuse();
+  await pickerField(page, "head").fill("HEAD~1");
+
+  await expect.poll(resolving.refused).toBeGreaterThanOrEqual(1);
+  await expect(pickerRow(page, "head", `Commit ${before}`)).toHaveCount(0);
+
+  await resolving.allow();
+
+  await expect(pickerRow(page, "head", `Commit ${shortOf(repository, "HEAD~1")}`)).toContainText(
+    "Second change",
+    { timeout: 20_000 },
+  );
 });
 
 test("the button between the two names swaps them, so the base's changes since the head left it show as the comparison's own, and swapping back picks the worktree again, with COMMITS's heading selected", async ({

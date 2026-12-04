@@ -157,7 +157,9 @@ function usePickerRows(directory: string, picking: Picking, comparison: Comparis
     enabled: typed !== "",
   });
 
-  const list = pickerList(picking, comparison, { listed: listed.data, typed, named: named.data });
+  // What was read before what's typed now names, as before HEAD moved, isn't offered.
+  const current = named.isSuccess && !named.isFetching ? named.data : undefined;
+  const list = pickerList(picking, comparison, { listed: listed.data, typed, named: current });
 
   const distances = useQueries({
     queries: list.rows.map(({ commit }) => ({

@@ -128,3 +128,10 @@ export async function refuseCommitReads(page: Page): Promise<Refusing> {
 
   return reads;
 }
+
+// Has the daemon refuse each read of the commit what's typed in a picker names once it's told to.
+export async function refuseResolving(page: Page): Promise<Refusing> {
+  const reads = await refusing(page, "commits.resolve", "allowed");
+
+  return reads;
+}
