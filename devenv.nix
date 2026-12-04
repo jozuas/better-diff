@@ -2,6 +2,7 @@
   pkgs,
   lib,
   config,
+  inputs,
   ...
 }:
 
@@ -60,7 +61,7 @@ in
   # pins rather than the one installed on the machine. The shell's `paseo` stays the machine's.
   # An output rather than in env, so that only paseo-ui.sh builds it, once it's needed, and the
   # shell, as CI enters it, doesn't.
-  outputs.paseo = pkgs.callPackage ./nix/paseo { };
+  outputs.paseo = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.paseo;
 
   env =
     playwright

@@ -17,7 +17,7 @@ It prints the app's `url` and the daemon's `server` ID. Run it again after each 
 
 `.claude/skills/paseo-ui/paseo-ui.sh paseo <command>` runs any `paseo` command against this daemon, such as `plugin logs better-diff` for the plugin's output. `.claude/skills/paseo-ui/paseo-ui.sh stop` stops it when you're done.
 
-The daemon runs the Paseo this repository pins, which the first command on a machine builds with devenv, for some minutes, so give that one a longer timeout. `.claude/skills/paseo-ui/paseo-ui.sh which` prints the `paseo` it runs.
+The daemon runs the Paseo this repository pins, which the first command on a machine builds with devenv, for some minutes unless the machine's Nix downloads it from cache.numtide.com, so give that one a longer timeout. `.claude/skills/paseo-ui/paseo-ui.sh which` prints the `paseo` it runs.
 
 ## Give it a repository
 

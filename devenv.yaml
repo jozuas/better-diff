@@ -8,3 +8,8 @@ inputs:
     inputs:
       nixpkgs:
         follows: nixpkgs
+  llm-agents:
+    # The commit of https://github.com/numtide/llm-agents.nix/commits/main/packages/paseo that has
+    # the Paseo paseo-plugin.json requires. Its nixpkgs is its own, not ours, so that its build is
+    # the one https://cache.numtide.com has, which a machine whose Nix trusts that cache downloads.
+    url: github:numtide/llm-agents.nix/0b340af2519eca3e2d121a3e4dd6549673f64c7e
