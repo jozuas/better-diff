@@ -3,7 +3,15 @@ import { join } from "node:path";
 
 import { expect, test } from "vitest";
 
-import { inRepository, makeExecutable, runGit, worktreeFile, writeFile } from "../test/repository";
+import {
+  commitAll,
+  inDirectory,
+  inRepository,
+  makeExecutable,
+  runGit,
+  worktreeFile,
+  writeFile,
+} from "../test/repository";
 import { git } from "./git";
 
 test.each([
@@ -39,6 +47,31 @@ test.each([
         "",
       ].join("\n"),
     );
+  });
+});
+
+// The objects the repository's refs need that it hasn't, as a partial clone leaves out.
+function missingFrom(repository: string): string {
+  return runGit(repository, ["rev-list", "--objects", "--missing=print", "--all"]);
+}
+
+test("fetches nothing a partial clone left out, as an old commit's files, though its remote has it", async () => {
+  await inRepository(async (remote) => {
+    writeFile(remote, "a", "a\n");
+    commitAll(remote);
+    writeFile(remote, "a", "b\n");
+    commitAll(remote);
+    runGit(remote, ["config", "uploadpack.allowFilter", "true"]);
+
+    await inDirectory(async (directory) => {
+      runGit(directory, ["clone", "--quiet", "--filter=blob:none", `file://${remote}`, "clone"]);
+
+      const clone = join(directory, "clone");
+      const missed = missingFrom(clone);
+
+      await expect(git(clone, "diff", ["HEAD~1", "HEAD"])).rejects.toThrow(/promisor/u);
+      expect(missingFrom(clone)).toBe(missed);
+    });
   });
 });
 

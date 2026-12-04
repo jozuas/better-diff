@@ -175,6 +175,9 @@ export async function git(
         GIT_INDEX_FILE: index,
         GIT_LITERAL_PATHSPECS: undefined,
         GIT_ICASE_PATHSPECS: undefined,
+        // Better Diff makes no network requests: from git 2.44, a partial clone's objects that
+        // weren't fetched, as an old commit's files, aren't fetched to read them.
+        GIT_NO_LAZY_FETCH: "1",
       },
       signal,
     },
