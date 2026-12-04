@@ -197,6 +197,12 @@ test("the sidebar has the comparison's bar once it's read, though it couldn't be
   expect(barShown(commitsRead({ comparison: stale }))).toStrictEqual(bar);
 });
 
+test("the pickers and Swap take the comparison as read, once it is", () => {
+  expect(comparisonIn(comparedNow(uncommittedChanges, commitsRead()))).toStrictEqual(
+    comparisonOf(),
+  );
+});
+
 test("the sidebar has nothing above its filter until the comparison is read", () => {
   expect(barShown()).toStrictEqual({ kind: "none" });
   expect(barShown({ comparison: undefined, failed: null })).toStrictEqual({ kind: "none" });
