@@ -12,8 +12,8 @@ import { contentsRpc } from "../shared/contents";
 import { excludesFileRpc, ignoreRpc, patternsRpc } from "../shared/ignore";
 import type { Controls } from "./actions";
 import { barShown, groupsOf, tabShown, uncommittedListed } from "./compared-model";
-import type { Compared } from "./compared-model";
-import type { Comparison, Picked } from "./comparison";
+import type { CommitsRead, Compared } from "./compared-model";
+import type { Picked } from "./comparison";
 import { SidebarBar } from "./comparison-bar";
 import { copy } from "./copy";
 import type { CopyItem } from "./copy";
@@ -168,9 +168,9 @@ function useFileListWidth(
 interface SidebarProps extends SidebarState {
   directory: string;
   changes: UseQueryResult<Listed>;
-  // What the tab compares, as read, once it is, and the read of the comparison itself.
+  // What the tab compares, as read, once it is, and its commits, as read.
   compared: Compared | undefined;
-  comparison: UseQueryResult<Comparison>;
+  commits: CommitsRead | undefined;
   // How many review comments are pending on each file's diff, by its key.
   pending: ReadonlyMap<string, number>;
   controls: Controls;
@@ -186,7 +186,7 @@ export function Sidebar({
   directory,
   changes,
   compared,
-  comparison,
+  commits,
   selected,
   onSelect,
   sidebarTab,
@@ -238,7 +238,7 @@ export function Sidebar({
                 <FileList
                   bar={
                     <SidebarBar
-                      shown={barShown(compared, comparison.error)}
+                      shown={barShown(commits)}
                       directory={directory}
                       picking={picking}
                       onPicking={onPicking}

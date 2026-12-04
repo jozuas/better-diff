@@ -7,7 +7,7 @@ import type { Comparison, SelectedCommit } from "./comparison";
 import { groups, underFilter } from "./groups";
 import type { CommitGroup, GroupName, OpenFile } from "./groups";
 import { commitsOf } from "./refresh";
-import type { Narrowed } from "./tab-state";
+import type { Narrowed, Selected } from "./tab-state";
 
 // What narrows the committed files, once the commit selected is read: nothing, all that's new on
 // the base, or the commit, which its group still lists.
@@ -136,10 +136,13 @@ export interface Committed {
   files: readonly CommittedFile[];
   // The commit selected, if one is, whose bar shows above its files.
   commit: SelectedCommit | undefined;
+  // What's selected in Commits that they're the files of: a commit, all that's new on the base, or
+  // all the head's commits.
+  selected: Selected;
 }
 
 // What a view of the committed files of the commit with the hash shows.
-export function commitView(hash: string): string {
+function commitView(hash: string): string {
   return JSON.stringify(["commit", hash]);
 }
 
@@ -150,6 +153,15 @@ function viewOf({ picked }: Comparison, narrowing: Narrowing): string {
   return narrowing.kind === "commit"
     ? commitView(narrowing.commit.hash)
     : JSON.stringify([narrowing.kind, picked]);
+}
+
+// What's selected in Commits that the committed files are the files of, as narrowed.
+function selectionOf(narrowing: Narrowing): Selected {
+  if (narrowing.kind === "commit") {
+    return { group: narrowing.group, hash: narrowing.commit.hash };
+  }
+
+  return narrowing.kind === "all" ? "commits" : "newOnBase";
 }
 
 export function committedOf(
@@ -167,7 +179,15 @@ export function committedOf(
     commentable: comparison.head === null && between?.to === comparison.worktree.commit,
     files,
     commit: narrowing.commit,
+    selected: selectionOf(narrowing),
   };
+}
+
+// What a view of files of the group shows, as what's selected in Commits that lists them: the
+// uncommitted changes, for one of the worktree's groups, and for the committed files, what they're
+// the files of, once they're read.
+export function viewShows(group: GroupName, committed?: Committed): Selected | undefined {
+  return group === "committed" ? committed?.selected : "uncommitted";
 }
 
 // The files whose diffs one view shows, of those listed: the first so many, and how many it leaves

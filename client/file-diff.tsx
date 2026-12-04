@@ -23,6 +23,7 @@ import { KeyboardFocusContext } from "./focus";
 import type { OpenFile } from "./groups";
 import { useFocusOnPress } from "./keyboard";
 import { Queried } from "./queried";
+import type { Selected } from "./tab-state";
 import { useSelectedLines } from "./text-selection";
 import { scrollToTop, scrollUpTo, useSettledFocus } from "./web";
 
@@ -32,25 +33,23 @@ const styles = StyleSheet.create({ file: { flex: 1 } });
 
 interface SettledFocusProps {
   file: OpenFile;
-  // Whether the file's diff shows, once it's read.
+  // What the view shows of what's selected in Commits, if that's known.
+  shows: Selected | undefined;
+  // Whether the file's diff shows, once it's read, or why it couldn't be.
   shown: boolean;
   controls: Controls;
 }
 
 // useSettledFocus each time the diff's layout renders, after the diff's hunks: the layout shows them
 // only once it's measured, which, for a diff read before the file opened, is after the file's view
-// first renders. And each time an action starts or ends. Tells the panel's keyboard focus once the
+// first renders. And each time an action starts or ends. Tells the panel's keyboard focus while the
 // diff shows, for keys that opened the file to move focus to its last bar.
-function SettledFocus({ file, shown, controls }: SettledFocusProps): null {
+function SettledFocus({ file, shows, shown, controls }: SettledFocusProps): null {
   const focus = useContext(KeyboardFocusContext);
 
   useSettledFocus(useSyncExternalStore(controls.subscribe, () => controls.state().busy));
 
-  useLayoutEffect(() => {
-    if (shown) {
-      focus.shown(file);
-    }
-  });
+  useLayoutEffect(() => (shown ? focus.shown(file, shows) : undefined));
 
   return null;
 }
@@ -63,6 +62,8 @@ interface FileDiffProps {
     entire?: boolean,
   ) => UseQueryOptions<Diff, Error, Diff, (string | boolean)[]>;
   file: OpenFile;
+  // What the view shows of what's selected in Commits, if that's known.
+  shows: Selected | undefined;
   // What shows above the file's bar, as the bar of the commit the file is of.
   above?: ReactElement | undefined;
   layout: Layout;
@@ -76,7 +77,15 @@ interface FileDiffProps {
 // start, and focus moves on to it if it was in the hunk's bar. Keys move focus past its first bar or
 // its last to the file the sidebar lists before it or after it, and a press of the pointer on a
 // hunk's lines to the hunk's bar.
-function DiffOfFile({ query, file, above, layout, controls, theme }: FileDiffProps): ReactElement {
+function DiffOfFile({
+  query,
+  file,
+  shows,
+  above,
+  layout,
+  controls,
+  theme,
+}: FileDiffProps): ReactElement {
   const view = useId();
   const pressed = useId();
   const [expand, setExpand] = useState(false);
@@ -131,7 +140,7 @@ function DiffOfFile({ query, file, above, layout, controls, theme }: FileDiffPro
                 />
               )}
             </Queried>
-            <SettledFocus file={file} shown={diff.data !== undefined} controls={controls} />
+            <SettledFocus file={file} shows={shows} shown={!diff.isPending} controls={controls} />
           </>
         )}
       </DiffLayout>

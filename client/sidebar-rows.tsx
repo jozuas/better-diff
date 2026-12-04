@@ -26,6 +26,7 @@ import { groupBar, rowBar } from "./sidebar-keys";
 import type { HeadingKeys, RowKeys } from "./sidebar-keys";
 import type { SidebarStop } from "./sidebar-stops";
 import type { SidebarStyles as Styles } from "./sidebar-styles";
+import type { Selected } from "./tab-state";
 import { onMac, pointUnder } from "./web";
 
 // Whether the pointer is over a row or focus is in it, which reveals its buttons, and what hears
@@ -212,6 +213,8 @@ interface GroupHeadingProps extends Pick<StopHandlers, "onHeadingKey" | "onHold"
   // them all. None for a group of commits.
   files: string[] | undefined;
   open: boolean;
+  // For a group of commits, what its heading selects in Commits.
+  selects?: Selected | undefined;
   onOpen: () => void;
   expanded: boolean;
   onToggle: () => void;
@@ -229,6 +232,7 @@ export function GroupHeading({
   shows,
   files,
   open,
+  selects,
   onOpen,
   expanded,
   onToggle,
@@ -265,7 +269,7 @@ export function GroupHeading({
   useCommands(id, "heading", (command, _own, repeat) =>
     onHeadingKey(
       command,
-      { stop: { group: name }, shows, bar, expanded, open, onToggle, onOpen },
+      { stop: { group: name }, shows, bar, expanded, open, selects, onToggle, onOpen },
       repeat,
     ),
   );

@@ -34,6 +34,7 @@ import { Queried } from "./queried";
 import { filesToRender, linesShown, stillRendered } from "./rendering";
 import { fileId, rangeIn } from "./selection";
 import { SelectionBarLayer } from "./selection-bar";
+import type { Selected } from "./tab-state";
 import { useSelectedLines } from "./text-selection";
 import {
   KeptPlaceContext,
@@ -126,9 +127,9 @@ interface GroupFilesProps {
   left?: number | undefined;
   // What shows above the first file's bar, as the bar of the commit the files are of.
   above?: ReactElement | undefined;
-  // What the view shows, where that tells it apart from other views of the group, as of the
-  // committed files of another commit.
-  shows?: string | undefined;
+  // What the view shows of what's selected in Commits, which tells it apart from other views of the
+  // group, as of the committed files of another commit, if that's known.
+  shows: Selected | undefined;
   controls: Controls;
   theme: PluginTheme;
 }
@@ -194,9 +195,7 @@ function GroupFiles({
   useSettledFocus(busy);
   useFocusOnPress(view, view, focus);
 
-  useLayoutEffect(() => {
-    focus.shown(open, shows);
-  });
+  useLayoutEffect(() => focus.shown(open, shows));
 
   const barHeight = tallest(
     heights,

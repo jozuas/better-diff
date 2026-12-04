@@ -9,6 +9,7 @@ import {
   groupsShown,
   hasTabs,
   narrowedOf,
+  sameSelected,
   seenAgain,
   seenOf,
   selectedOf,
@@ -227,4 +228,22 @@ test.each<[string, Seen | undefined, Seen]>([
   ["the worktree wasn't seen before", undefined, { head: "bbbb2222", uncommitted: false }],
 ])("the uncommitted changes aren't committed away where %s", (_, before, now) => {
   expect(committedAway(before, now)).toBe(false);
+});
+
+// What's selected in Commits, of a few commits, by hashes that may be the names of the rest.
+const someSelected: fc.Arbitrary<Selected> = fc.oneof(
+  fc.constantFrom<Selected>("uncommitted", "commits", "newOnBase"),
+  fc.record(
+    { group: commitGroup, hash: fc.constantFrom("a1b2c3d", "e4f5a6b", "commits") },
+    { noNullPrototype: true },
+  ),
+);
+
+test("what's selected in Commits, if anything, is the other where it reads the same, though not the same object", () => {
+  fc.assert(
+    fc.property(fc.option(someSelected, { nil: undefined }), someSelected, (one, other) => {
+      expect(sameSelected(one, other)).toBe(JSON.stringify(one) === JSON.stringify(other));
+      expect(sameSelected(other, structuredClone(other))).toBe(true);
+    }),
+  );
 });

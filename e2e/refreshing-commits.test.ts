@@ -14,6 +14,7 @@ import {
   pickerRow,
   shortOf,
   showTab,
+  uncommittedRow,
 } from "./commits";
 import { expect, test } from "./fixtures";
 import { heading, headingOf, hunkBar } from "./keyboard";
@@ -99,6 +100,71 @@ test("a selected commit that can't be read again stays selected, as it was last 
   await app.focus();
 
   await expect(heading(page, "NEW ON BASE (1)")).toBeVisible();
+  await expect(commitBar(page, short)).toContainText("Change a.txt");
+
+  await showTab(page, "Files");
+
+  await expect(group(page, `FILES IN ${short} (1)`)).toHaveText(["a.txt"]);
+});
+
+test("the worktree's changes and what's committed are read again apart, so the uncommitted changes refresh while the commit selected can't be read again", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitFile(repository, "a.txt", "changed a\n");
+  commitFile(repository, "b.txt", "b\n");
+
+  const reads = await refuseCommitReads(page);
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await commitRow(page, "COMMITS (2)", "Change a.txt").click();
+
+  await expect(commitBar(page, shortOf(repository, "HEAD~1"))).toBeVisible();
+  await expect(uncommittedRow(page, true)).toBeVisible();
+
+  await reads.refuse();
+  commitFile(repository, "c.txt", "c\n");
+
+  // Once the read and the three tries again that Paseo's queries make have failed.
+  await expect.poll(reads.refused, { timeout: 20_000 }).toBeGreaterThanOrEqual(4);
+
+  writeFile(repository, "d.txt", "d\n");
+
+  await expect(uncommittedRow(page)).toHaveText(/^Uncommitted changes1 file$/u);
+});
+
+test("a selected commit that can't be read at all, as once Paseo reloads while it can't reach the server, stays selected, while the sidebar lists the worktree's changes and says why, until it's read", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitFile(repository, "a.txt", "changed a\n");
+  commitFile(repository, "b.txt", "b\n");
+  writeFile(repository, "c.txt", "c\n");
+
+  const reads = await refuseCommitReads(page);
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await commitRow(page, "COMMITS (2)", "Change a.txt").click();
+
+  const short = shortOf(repository, "HEAD~1");
+
+  await expect(commitBar(page, short)).toBeVisible();
+
+  await reads.refuse();
+  await page.reload();
+
+  await expect(page.getByText(/The host can't be reached\./u)).toBeVisible({ timeout: 20_000 });
+  await expect(group(page, "UNTRACKED FILES (1)")).toHaveText(["c.txt"]);
+
+  await reads.allow();
+  await app.focus();
+
   await expect(commitBar(page, short)).toContainText("Change a.txt");
 
   await showTab(page, "Files");

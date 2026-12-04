@@ -1,6 +1,13 @@
 import { expect, test } from "vitest";
 
-import { comparedWith, comparisonOf, feature, readCompared } from "../test/compared";
+import {
+  comparedWith,
+  comparisonOf,
+  failedRead,
+  feature,
+  readCompared,
+  readOf,
+} from "../test/compared";
 import type { Hidden, Open } from "./groups";
 import { selecting, selectionNow, showing } from "./kept-selection";
 import type { Selection } from "./kept-selection";
@@ -14,15 +21,15 @@ const seenAt = { head: "aaaa1111", uncommitted: true };
 
 // What's compared of HEAD without a commit, as in a new repository.
 const withoutCommit = readCompared({
-  comparison: { isPending: false, data: comparisonOf({ worktree: unborn, mergeBase: null }) },
+  comparison: readOf(comparisonOf({ worktree: unborn, mergeBase: null })),
 });
 
 // What's compared where the comparison can't be read.
-const failed = readCompared({ comparison: { isPending: false, data: undefined } });
+const failed = readCompared({ comparison: failedRead("git failed") });
 
 // What's compared with another head than the worktree.
 const otherHead = readCompared({
-  comparison: { isPending: false, data: comparisonOf({ head: feature }) },
+  comparison: readOf(comparisonOf({ head: feature })),
 });
 
 // What's compared of the worktree with nothing uncommitted, at the commit HEAD moved to.
@@ -162,7 +169,7 @@ test.each<[string, Parameters<typeof selectionNow>]>([
     [
       readCompared({
         changes: { ...nothing, head: "aaaa1111" },
-        comparison: { isPending: false, data: comparisonOf({ ahead: 0 }) },
+        comparison: readOf(comparisonOf({ ahead: 0 })),
       }),
       "uncommitted",
       beforeCommitting,

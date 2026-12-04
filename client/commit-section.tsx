@@ -58,6 +58,7 @@ function CommitSection({
         shows="committed"
         files={undefined}
         open={open}
+        selects={headingSelects(section.group)}
         onOpen={onOpen}
         expanded={expanded}
         onToggle={onToggle}

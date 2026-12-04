@@ -1,6 +1,7 @@
-import { comparedOf } from "../client/compared-model";
-import type { Compared as Read, Reads } from "../client/compared-model";
+import { commitsReadOf, comparedOf } from "../client/compared-model";
+import type { Compared as ComparedRead, Read, Reads } from "../client/compared-model";
 import type { Comparison, SelectedCommit } from "../client/comparison";
+import type { Uncommitted } from "../client/selecting";
 import type { Selected } from "../client/tab-state";
 import type { Branch, Commit, Compared, CommittedFile } from "../shared/comparison";
 
@@ -104,28 +105,42 @@ export const uncommittedChanges = {
 // The files the branch's commits change, one of them changed again since.
 export const committedFiles = [committedFile("src/Login.ts"), committedFile("both")];
 
-// What's read of a comparison of the worktree with its base, all of it, with nothing selected yet,
-// but for what's given.
+// What a query has once it's read the data.
+export function readOf<Data>(data: Data): Read<Data> {
+  return { isPending: false, data, error: null };
+}
+
+// What a query has once it's failed to read anything, for the reason given.
+export function failedRead(message: string): Read<never> {
+  return { isPending: false, data: undefined, error: new Error(message) };
+}
+
+// What's read of the commits of a comparison of the worktree with its base, all of it, with
+// nothing selected yet, but for what's given.
 export function readsOf(given: Partial<Reads> = {}): Reads {
   return {
-    changes: uncommittedChanges,
-    comparison: { isPending: false, data: comparisonOf() },
-    narrowing: { kind: "all" },
-    files: { isPending: false, data: committedFiles },
+    comparison: readOf(comparisonOf()),
+    narrowing: readOf({ kind: "all" }),
+    files: readOf(committedFiles),
     selected: undefined,
     ...given,
   };
 }
 
-// What's compared, once all that's given is read.
-export function readCompared(given: Partial<Reads> = {}): Read {
-  const read = comparedOf(readsOf(given));
+// What's given of what's read of a comparison: its commits, and the worktree's changes.
+type Given = Partial<Reads> & { changes?: Uncommitted };
 
-  if (read === undefined) {
+// What's compared, once all that's given is read, with its commits as they show while nothing's
+// read of them before.
+export function readCompared({ changes = uncommittedChanges, ...given }: Given = {}): ComparedRead {
+  const { read, otherwise } = commitsReadOf(readsOf(given));
+  const compared = comparedOf(changes, read ?? otherwise);
+
+  if (compared === undefined) {
     throw new Error("What's compared isn't read.");
   }
 
-  return read;
+  return compared;
 }
 
 // What a comparison with these uncommitted and committed files has, of all the branch's commits,
@@ -134,7 +149,7 @@ export function comparedWith(
   uncommitted: { modified: string[]; untracked: string[]; staged: string[] },
   committed: readonly string[],
   selected: Selected,
-): Read {
+): ComparedRead {
   return readCompared({
     changes: { ...uncommitted, head: fixLogin.commit },
     files: { isPending: false, data: committed.map(committedFile) },

@@ -6,7 +6,7 @@ import { StyleSheet, Text } from "react-native";
 
 import type { Controls } from "./actions";
 import { CommitBar } from "./commit-bar";
-import { commitAbove, committedView, fileViewKey } from "./committed-files";
+import { commitAbove, committedView, fileViewKey, viewShows } from "./committed-files";
 import type { Committed } from "./committed-files";
 import type { SelectedCommit } from "./comparison";
 import { DiffQueries } from "./diff-queries";
@@ -112,6 +112,7 @@ function OpenFileDiff({
         key={fileViewKey(file, committed)}
         query={queries.fileQuery}
         file={file}
+        shows={viewShows(file.group, committed)}
         above={
           <CommitAbove
             commit={commitAbove(file.group, committed)}
@@ -159,7 +160,7 @@ function CommittedDiff({
   ) : (
     <GroupDiff
       key={`committed:${JSON.stringify([committed.view, selected])}`}
-      shows={committed.view}
+      shows={committed.selected}
       query={queries.committedGroupQuery(shown)}
       expanded={queries.expandedQuery}
       group="committed"
@@ -201,6 +202,7 @@ function OtherView({ view, open, filter, ...shown }: OtherViewProps): ReactEleme
       group={view.group}
       open={open}
       filter={view.filter}
+      shows="uncommitted"
       layout={layout}
       controls={controls}
       theme={theme}

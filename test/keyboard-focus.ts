@@ -58,6 +58,18 @@ export function recorded(): Recorded {
   return { done, focus, stop, add, named };
 }
 
+// Has the view open the file the sidebar lists after a file, "next", or before it, "previous", as
+// a view of one file does, with what it opens recorded.
+export function crossing(focus: KeyboardFocus, done: string[]): void {
+  focus.addCrossing();
+  focus.addListed({
+    listed: ({ group }, step) => ({ group, path: step === 1 ? "next" : "previous" }),
+    open: ({ path }) => {
+      done.push(`open ${path}`);
+    },
+  });
+}
+
 export function shown(place: BarAt): string[] {
   return [`focus ${place.join(",")}`, `show ${place.join(",")}`];
 }

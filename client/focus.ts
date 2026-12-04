@@ -1,10 +1,13 @@
 import { createContext } from "react";
 
+import { crossing, isInto, sameFile } from "./focus-into";
+import type { Pending, Showing } from "./focus-into";
 import type { GroupName, Open, OpenFile } from "./groups";
 import { shownFileKey } from "./shown-diffs";
 import type { SidebarStop, StopGroup } from "./sidebar-stops";
 import { tabFocus } from "./tab-focus";
 import type { TabFocus } from "./tab-focus";
+import type { Selected } from "./tab-state";
 
 // What keys move focus to.
 interface Focusable {
@@ -71,11 +74,12 @@ export interface KeyboardFocus extends TabFocus {
   // doesn't show the file, opens it with `open`, and moves focus there once it shows.
   toFile: (file: OpenFile, open: () => void) => void;
   // Moves focus into the view of the group, to its first file's first hunk, or that file's bar if it
-  // has none, and shows it: at once while the group is `open` and its view shows, or else once it
-  // does, and with what it's to show, `shows`, once its view shows that, rather than what it showed
-  // before, as the committed files of another commit. Without a group, into the view of whatever
-  // opens next.
-  toGroup: (group: GroupName | undefined, open: boolean, shows?: string) => void;
+  // has none, and shows it: at once while the view shows it, or else once it does. With what it's to
+  // show of what's selected in Commits, `shows`, into the view that shows that, rather than what it
+  // showed before, as the committed files of the commit selected before, which it shows while those
+  // of the commit selected are read. Without a group, into a view of any group, or file, that shows
+  // that.
+  toGroup: (group: GroupName | undefined, shows?: Selected) => void;
   // Moves focus to the bar after the one at the place, 1, or before it, -1, and shows it. Past the
   // view's last bar, or before its first, while it crosses files, opens the next file, with focus
   // on its bar, or the one before, with focus on its last bar once it shows.
@@ -100,11 +104,12 @@ export interface KeyboardFocus extends TabFocus {
   // one in the place held, or the last, if nothing has focus, as once the bar of what the action
   // ran on is gone, and lets go of the place.
   settle: (busy: boolean, unfocused: boolean) => void;
-  // Tells that the view of what's open shows, with its bars, once its diffs are read, and what it
-  // shows, where that tells it apart from other views of the same group, as a committed view does.
-  shown: (view: Open, shows?: string) => void;
-  // Whether focus waits to move on: to the place held, once the action settles, or to what keys
-  // opened, once it shows.
+  // Tells that the view of what's open shows, with its bars, once its diffs are read, or why they
+  // can't be, and what it shows of what's selected in Commits, until the returned function is
+  // called, as once it no longer does.
+  shown: (view: Open, shows?: Selected) => () => void;
+  // Whether focus waits to move on: to the place held, once the action settles, or to a file keys
+  // in the view opened past its bars, once it shows.
   waiting: () => boolean;
 }
 
@@ -133,7 +138,7 @@ export function settled<Held, Found>(
 // Whether focus, left nowhere as what it was on in the panel is `gone` from the page, falls back
 // to what's open in the sidebar's tab that shows, as an arrow pressed where keys act on nothing
 // moves it: while it's still nowhere, no action is `busy`, and it isn't `waiting` to move on, as
-// the action, or what keys opened, moves it on itself.
+// the action, or the file keys in the view opened, moves it on itself.
 export function fallsBack({
   gone,
   unfocused,
@@ -141,10 +146,6 @@ export function fallsBack({
   waiting,
 }: Record<"gone" | "unfocused" | "busy" | "waiting", boolean>): boolean {
   return gone && unfocused && !busy && !waiting;
-}
-
-function sameFile(file: OpenFile, other: Pick<Open, "group" | "path">): boolean {
-  return file.group === other.group && file.path === other.path;
 }
 
 // How the place compares with the other in the view's order: below 0 before it, above 0 after it.
@@ -184,21 +185,6 @@ function moveTo(stop: Stop | undefined): void {
   stop?.show();
 }
 
-// A file the keys opened, and which of its bars focus moves to once it shows: its own, its last,
-// or its first hunk's, or its own if it has none. Or a group they opened, or without one whatever
-// they opened, whose first file's first hunk focus moves to once its view shows.
-type Pending =
-  | { file: OpenFile; bar: "file" | "last" | "entry" }
-  | { group: GroupName | undefined; bar: "first"; shows: string | undefined };
-
-// Whether the view is of the whole group, rather than of a file or files selected in it, or without
-// a group, a view of anything.
-function ofGroup(view: Open, group: GroupName | undefined): boolean {
-  return (
-    group === undefined || (view.group === group && view.path === undefined && !("paths" in view))
-  );
-}
-
 export function keyboardFocus(): KeyboardFocus {
   const rows = new Map<string, Focusable>();
   const headings = new Map<StopGroup, Focusable>();
@@ -209,6 +195,7 @@ export function keyboardFocus(): KeyboardFocus {
   // The index of the place held among the landings, while one is.
   let held: number | undefined;
   let pending: Pending | undefined;
+  let showing: Showing | undefined;
 
   function ofFile(file: OpenFile): Stop[] {
     return inOrder(stops).filter((stop) => sameFile(stop.file, file));
@@ -341,9 +328,12 @@ export function keyboardFocus(): KeyboardFocus {
         moveTo(target);
       }
     },
-    toGroup: (group, open, shows) => {
-      pending = open ? undefined : { group, bar: "first", shows };
-      moveTo(open ? first() : undefined);
+    toGroup: (group, shows) => {
+      const into = { group, shows };
+      const shown = showing !== undefined && isInto(into, showing);
+
+      pending = shown ? undefined : { bar: "first", ...into };
+      moveTo(shown ? first() : undefined);
     },
     toBarBy: (at, step) => {
       const shown = inOrder(stops);
@@ -402,8 +392,12 @@ export function keyboardFocus(): KeyboardFocus {
         },
       );
     },
-    waiting: () => held !== undefined || pending !== undefined,
+    waiting: () => held !== undefined || crossing(pending),
     shown: (view, shows) => {
+      const now = { view, shows };
+
+      showing = now;
+
       if (pending?.bar === "last" || pending?.bar === "entry") {
         const { file, bar } = pending;
 
@@ -413,14 +407,16 @@ export function keyboardFocus(): KeyboardFocus {
         }
       }
 
-      if (
-        pending?.bar === "first" &&
-        ofGroup(view, pending.group) &&
-        [undefined, shows].includes(pending.shows)
-      ) {
+      if (pending?.bar === "first" && isInto(pending, now)) {
         pending = undefined;
         moveTo(first());
       }
+
+      return () => {
+        if (showing === now) {
+          showing = undefined;
+        }
+      };
     },
   };
 }

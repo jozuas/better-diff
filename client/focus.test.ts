@@ -1,9 +1,9 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { places, recorded, shown } from "../test/keyboard-focus";
+import { crossing, places, recorded, shown } from "../test/keyboard-focus";
 import { fileBar, modeBar } from "./focus";
-import type { BarAt, KeyboardFocus } from "./focus";
+import type { BarAt } from "./focus";
 import type { OpenFile } from "./groups";
 import type { SidebarStop } from "./sidebar-stops";
 
@@ -12,18 +12,6 @@ function opening(done: string[]): () => void {
   return () => {
     done.push("open");
   };
-}
-
-// Has the view open the file the sidebar lists after a file, "next", or before it, "previous", as
-// a view of one file does, with what it opens recorded.
-function crossing(focus: KeyboardFocus, done: string[]): void {
-  focus.addCrossing();
-  focus.addListed({
-    listed: ({ group }, step) => ({ group, path: step === 1 ? "next" : "previous" }),
-    open: ({ path }) => {
-      done.push(`open ${path}`);
-    },
-  });
 }
 
 test("→ moves focus to the first hunk the view shows of the file, and shows it, whichever was added first", () => {
@@ -52,12 +40,12 @@ test("→ opens a file the view shows none of the bars of, though it shows one i
   focus.toFile(file, opening(done));
   focus.addStop(stop([0, fileBar], "a"));
   focus.addStop(stop([0, 1], "a"));
-  focus.shown({ group: "staged", path: "a" });
+  focus.shown({ group: "staged", path: "a" }, "uncommitted");
 
   expect(done).toStrictEqual(["open"]);
 
-  focus.shown(file);
-  focus.shown(file);
+  focus.shown(file, "uncommitted");
+  focus.shown(file, "uncommitted");
 
   expect(done).toStrictEqual(["open", ...shown([0, 1])]);
 });
@@ -69,7 +57,7 @@ test("→ opens a file the view shows none of the bars of, and moves focus to it
   focus.toFile(file, opening(done));
   focus.addStop(stop([0, fileBar], "a"));
   focus.addStop(stop([0, modeBar], "a"));
-  focus.shown(file);
+  focus.shown(file, "uncommitted");
 
   expect(done).toStrictEqual(["open", ...shown([0, fileBar])]);
 });
@@ -91,7 +79,7 @@ test("a press of the pointer gives up moving focus to a file keys opened once it
   focus.toFile(file, opening(done));
   focus.abandon();
   focus.addStop(stop([0, 0], "a"));
-  focus.shown(file);
+  focus.shown(file, "uncommitted");
 
   expect(done).toStrictEqual(["open"]);
 });
@@ -211,16 +199,16 @@ test("before the first bar of a view that crosses files, ↑ opens the file the 
   focus.addStop(stop([0, fileBar], "a"));
   focus.toBarBy([0, fileBar], -1);
   focus.addStop(stop([0, fileBar], "previous"));
-  focus.shown({ group: "staged", path: "previous" });
-  focus.shown({ group: "modified" });
-  focus.shown({ group: "modified", paths: ["a", "previous"] });
+  focus.shown({ group: "staged", path: "previous" }, "uncommitted");
+  focus.shown({ group: "modified" }, "uncommitted");
+  focus.shown({ group: "modified", paths: ["a", "previous"] }, "uncommitted");
   focus.addStop(stop([0, 1], "previous"));
   focus.addStop(stop([0, 0], "previous"));
 
   expect(done).toStrictEqual(["open previous"]);
 
-  focus.shown(previous);
-  focus.shown(previous);
+  focus.shown(previous, "uncommitted");
+  focus.shown(previous, "uncommitted");
 
   expect(done).toStrictEqual(["open previous", ...shown([0, 1])]);
 });

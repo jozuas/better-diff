@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { recorded } from "../test/keyboard-focus";
+import { crossing, recorded } from "../test/keyboard-focus";
 import { fallsBack, fileBar, modeBar } from "./focus";
 import type { BarAt, KeyboardFocus } from "./focus";
 
@@ -165,23 +165,38 @@ test("focus waits to move on while a place is held, until the action settles, an
   expect(focus.waiting()).toBe(false);
 });
 
-test("focus waits to move on to what keys opened until it shows, or the pointer is pressed", () => {
-  const { focus } = recorded();
-  const file = { group: "modified", path: "a" } as const;
+test("focus waits to move on to a file keys in the view opened past its bars, which go as it opens, until it shows, or the pointer is pressed", () => {
+  const { done, focus, stop } = recorded();
 
-  focus.toFile(file, () => {});
+  crossing(focus, done);
+  focus.addStop(stop([0, fileBar], "a"));
+  focus.toBarBy([0, fileBar], -1);
 
   expect(focus.waiting()).toBe(true);
 
-  focus.shown(file);
+  focus.shown({ group: "modified", path: "previous" }, "uncommitted");
 
   expect(focus.waiting()).toBe(false);
 
-  focus.toGroup("staged", false);
+  focus.toBarBy([0, fileBar], 1);
 
   expect(focus.waiting()).toBe(true);
 
   focus.abandon();
+
+  expect(focus.waiting()).toBe(false);
+});
+
+test("focus doesn't wait to move on to what keys in the sidebar opened, as it stays there meanwhile, though it never shows, as where it can't be read", () => {
+  const { focus } = recorded();
+
+  focus.toFile({ group: "modified", path: "a" }, () => {});
+
+  expect(focus.waiting()).toBe(false);
+
+  focus.toGroup("staged");
+  focus.toGroup("committed", { group: "commits", hash: "a1b2c3d" });
+  focus.toGroup(undefined, "uncommitted");
 
   expect(focus.waiting()).toBe(false);
 });

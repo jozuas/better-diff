@@ -3,9 +3,11 @@ import { expect, test } from "vitest";
 import {
   comparedWith,
   comparisonOf,
+  failedRead,
   feature,
   mergeBase,
   readCompared,
+  readOf,
   selectedCommit,
 } from "../test/compared";
 import type { Narrowing } from "./committed-files";
@@ -28,15 +30,15 @@ const unborn = { name: "new", ref: "refs/heads/new", commit: null };
 
 // What's compared of HEAD without a commit, as in a new repository.
 const withoutCommit = readCompared({
-  comparison: { isPending: false, data: comparisonOf({ worktree: unborn, mergeBase: null }) },
+  comparison: readOf(comparisonOf({ worktree: unborn, mergeBase: null })),
 });
 
 // What's compared where the comparison can't be read.
-const failed = readCompared({ comparison: { isPending: false, data: undefined } });
+const failed = readCompared({ comparison: failedRead("git failed") });
 
 // What's compared with another head than the worktree.
 const otherHead = readCompared({
-  comparison: { isPending: false, data: comparisonOf({ head: feature }) },
+  comparison: readOf(comparisonOf({ head: feature })),
 });
 
 test.each<[string, Parameters<typeof comparedWith>, string]>([
@@ -78,9 +80,9 @@ test.each([
 ])(
   "where the comparison can't be read, the view says %s, while nothing's open",
   (_, changes, said) => {
-    expect(
-      placeholderOf(readCompared({ changes, comparison: { isPending: false, data: undefined } })),
-    ).toBe(said);
+    expect(placeholderOf(readCompared({ changes, comparison: failedRead("git failed") }))).toBe(
+      said,
+    );
   },
 );
 
@@ -134,7 +136,7 @@ test("the view asks to open a file, rather than saying there are no uncommitted 
 
 test("the view says there are no changes with another head that has none, though the worktree has uncommitted ones", () => {
   const compared = readCompared({
-    comparison: { isPending: false, data: comparisonOf({ head: feature, ahead: 0 }) },
+    comparison: readOf(comparisonOf({ head: feature, ahead: 0 })),
     files: { isPending: false, data: [] },
   });
 
@@ -188,7 +190,9 @@ test("a comment pressed in the review opens one of the branch's committed files 
 
   expect(branchBetween(readCompared())).toStrictEqual(branch);
   expect(
-    branchBetween(readCompared({ narrowing: { kind: "newOnBase" }, selected: "newOnBase" })),
+    branchBetween(
+      readCompared({ narrowing: readOf({ kind: "newOnBase" }), selected: "newOnBase" }),
+    ),
   ).toStrictEqual(branch);
 });
 
@@ -199,13 +203,13 @@ test.each([
   [
     "where the comparison starts nowhere, as without a base",
     readCompared({
-      comparison: { isPending: false, data: comparisonOf({ base: null, mergeBase: null }) },
+      comparison: readOf(comparisonOf({ base: null, mergeBase: null })),
     }),
   ],
   [
     "while HEAD has no commit",
     readCompared({
-      comparison: { isPending: false, data: comparisonOf({ worktree: unborn, mergeBase: null }) },
+      comparison: readOf(comparisonOf({ worktree: unborn, mergeBase: null })),
     }),
   ],
 ] as const)(
@@ -249,7 +253,7 @@ const hash = "a1b2c3d4e5f6";
 // What's compared with the commit selected in the group of commits, and what narrows the committed
 // files as read of it.
 function selectedWith(narrowing: Narrowing) {
-  return readCompared({ selected: { group: "commits", hash }, narrowing });
+  return readCompared({ selected: { group: "commits", hash }, narrowing: readOf(narrowing) });
 }
 
 test("the commit selected in a group of commits is one the group lists once it's read so, and in no other group", () => {
@@ -268,7 +272,7 @@ test.each([
   [
     "the comparison can't be read",
     readCompared({
-      comparison: { isPending: false, data: undefined },
+      comparison: failedRead("git failed"),
       selected: { group: "commits", hash },
     }),
   ],

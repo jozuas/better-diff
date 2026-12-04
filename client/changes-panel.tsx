@@ -173,7 +173,7 @@ function ChangesView({
   review,
   theme,
   changes,
-  kept: { sidebar, compared, comparison },
+  kept: { sidebar, compared, commits: commitsShown, comparison },
 }: ChangesViewProps): ReactElement {
   const queryClient = useQueryClient();
   const listing = listingIn(compared);
@@ -278,7 +278,7 @@ function ChangesView({
             directory={directory}
             changes={changes}
             compared={compared}
-            comparison={comparison}
+            commits={commitsShown}
             controls={controls}
             refresh={refreshNow}
             panelWidth={panelWidth}

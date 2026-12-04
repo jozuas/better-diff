@@ -131,14 +131,8 @@ test.each<[CommandIn<"heading">, boolean, boolean, Open | undefined, unknown[]]>
   ["collapse", false, false, undefined, []],
   ["expand", false, false, undefined, [{ toggle: "untracked" }]],
   ["expand", false, true, { group: "untracked" }, [{ toggle: "untracked" }]],
-  [
-    "expand",
-    true,
-    false,
-    undefined,
-    [{ open: { group: "untracked" } }, { into: "untracked", open: false }],
-  ],
-  ["expand", true, true, { group: "untracked" }, [{ into: "untracked", open: true }]],
+  ["expand", true, false, undefined, [{ open: { group: "untracked" } }, { into: "untracked" }]],
+  ["expand", true, true, { group: "untracked" }, [{ into: "untracked" }]],
 ])(
   "in a heading, %s with the group expanded: %s, and open: %s, does %o",
   (command, expanded, opened, open, did) => {
@@ -156,12 +150,12 @@ test.each<[string, Open | undefined, unknown[]]>([
   [
     "only one of the committed files is open, as once a tab starts with it selected, opens all of them, with focus in their diff once it shows",
     { group: "committed", path: "a" },
-    [{ open: { group: "committed" } }, { into: "committed", open: false }],
+    [{ open: { group: "committed" } }, { into: "committed", shows: "commits" }],
   ],
   [
     "all the committed files are open moves focus into their diff",
     { group: "committed" },
-    [{ into: "committed", open: true }],
+    [{ into: "committed", shows: "commits" }],
   ],
 ])("→ in COMMITS's heading, selected while %s", (_, open, did) => {
   const { done, sidebar, commitHeading } = sidebarOf(

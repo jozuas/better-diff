@@ -1,4 +1,3 @@
-import { commitView } from "./committed-files";
 import { isGroupOpen } from "./groups";
 import type { CommitGroup } from "./groups";
 import type { CommandIn } from "./keymap";
@@ -39,13 +38,11 @@ export function selectedIn(selected: Selected | undefined, group: CommitGroup): 
 // → in the uncommitted changes' row: selects them, if they aren't, and moves focus into the view of
 // what's open in them, once it shows.
 function intoUncommitted({ list, focus }: Sidebar): boolean {
-  const shown = list.selected === "uncommitted";
-
-  if (!shown) {
+  if (list.selected !== "uncommitted") {
     list.onSelect?.("uncommitted");
   }
 
-  focus.toGroup(undefined, shown);
+  focus.toGroup(undefined, "uncommitted");
 
   return true;
 }
@@ -68,15 +65,15 @@ const commitCommands: Record<CommandIn<"commit">, (row: CommitKeys & Sidebar) =>
       return false;
     }
 
-    const shown =
+    const opened =
       selectedIn(list.selected, commit.group) === commit.hash &&
       isGroupOpen(list.open, "committed");
 
-    if (!shown) {
+    if (!opened) {
       list.onSelect?.(commit);
     }
 
-    focus.toGroup("committed", shown, commitView(commit.hash));
+    focus.toGroup("committed", commit);
 
     return true;
   },

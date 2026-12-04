@@ -2,7 +2,6 @@ import { expect, test } from "vitest";
 
 import { sidebarOf } from "../test/sidebar-keys";
 import { commitKey, headingSelected, headingSelects, selectedIn } from "./commit-keys";
-import { commitView } from "./committed-files";
 import { sidebarGroups } from "./groups";
 import type { CommitGroup, Open } from "./groups";
 import { moreCommits, uncommittedRow } from "./sidebar-stops";
@@ -134,7 +133,7 @@ test("→ selects a commit not selected, and moves focus into its files' diffs o
   expect(commitRowKey(n1, "into")).toBe(true);
   expect(done).toStrictEqual([
     { select: { group: "newOnBase", hash: "n1" } },
-    { into: "committed", open: false, shows: commitView("n1") },
+    { into: "committed", shows: { group: "newOnBase", hash: "n1" } },
   ]);
 });
 
@@ -149,11 +148,11 @@ test.each<[string, Open | undefined]>([
 
   expect(done).toStrictEqual([
     { select: { group: "commits", hash: "h1" } },
-    { into: "committed", open: false, shows: commitView("h1") },
+    { into: "committed", shows: { group: "commits", hash: "h1" } },
   ]);
 });
 
-test("→ on the commit selected, while its files' view is open, moves focus into it at once", () => {
+test("→ on the commit selected, while its files' view is open, moves focus into it without selecting it again", () => {
   const { done, commitRowKey } = sidebar({
     open: { group: "committed" },
     selected: { group: "commits", hash: "h1" },
@@ -161,7 +160,7 @@ test("→ on the commit selected, while its files' view is open, moves focus int
 
   commitRowKey(h1, "into");
 
-  expect(done).toStrictEqual([{ into: "committed", open: true, shows: commitView("h1") }]);
+  expect(done).toStrictEqual([{ into: "committed", shows: { group: "commits", hash: "h1" } }]);
 });
 
 test("→ on the same commit selected in another group selects it there", () => {
@@ -174,7 +173,7 @@ test("→ on the same commit selected in another group selects it there", () => 
 
   expect(done).toStrictEqual([
     { select: { group: "commits", hash: "h1" } },
-    { into: "committed", open: false, shows: commitView("h1") },
+    { into: "committed", shows: { group: "commits", hash: "h1" } },
   ]);
 });
 
@@ -184,11 +183,14 @@ test.each<[Selected | undefined]>([["commits"], [{ group: "commits", hash: "h1" 
     const { done, commitRowKey } = sidebar({ selected });
 
     expect(commitRowKey(uncommittedRow, "into")).toBe(true);
-    expect(done).toStrictEqual([{ select: "uncommitted" }, { into: undefined, open: false }]);
+    expect(done).toStrictEqual([
+      { select: "uncommitted" },
+      { into: undefined, shows: "uncommitted" },
+    ]);
   },
 );
 
-test("→ on the uncommitted changes' row, while they're selected, moves focus into what's open of them at once", () => {
+test("→ on the uncommitted changes' row, while they're selected, moves focus into what's open of them without selecting them again", () => {
   const { done, commitRowKey } = sidebar({
     open: { group: "modified", path: "a" },
     selected: "uncommitted",
@@ -196,7 +198,7 @@ test("→ on the uncommitted changes' row, while they're selected, moves focus i
 
   commitRowKey(uncommittedRow, "into");
 
-  expect(done).toStrictEqual([{ into: undefined, open: true }]);
+  expect(done).toStrictEqual([{ into: undefined, shows: "uncommitted" }]);
 });
 
 test("the Escape key on a commit's row selects COMMITS's heading, showing all the branch's committed files", () => {
@@ -234,8 +236,8 @@ test("keys on a row of Commits still move focus where Commits selects nothing", 
   ]).toStrictEqual([true, true, true, true]);
   expect(done).toStrictEqual([
     { stop: h2 },
-    { into: "committed", open: false, shows: commitView("h1") },
-    { into: undefined, open: false },
+    { into: "committed", shows: { group: "commits", hash: "h1" } },
+    { into: undefined, shows: "uncommitted" },
   ]);
 });
 

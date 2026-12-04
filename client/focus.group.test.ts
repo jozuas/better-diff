@@ -19,20 +19,21 @@ function entered(added: readonly BarAt[]): string[] {
   return bars.includes(fileBar) ? shown([first, fileBar]) : [];
 }
 
-test("→ on a group's expanded heading moves focus to the first hunk its view shows of its first file, or that file's bar if it shows none of its hunks, and shows it: at once while the group is open, or else once its view shows", () => {
+test("→ on a group's expanded heading moves focus to the first hunk its view shows of its first file, or that file's bar if it shows none of its hunks, and shows it: at once while the view shows, or else once it does", () => {
   fc.assert(
     fc.property(places, (added) => {
       const open = recorded();
       const opening = recorded();
 
       open.add(...added);
-      open.focus.toGroup("modified", true);
-      opening.focus.toGroup("modified", false);
+      open.focus.shown({ group: "modified" }, "uncommitted");
+      open.focus.toGroup("modified");
+      opening.focus.toGroup("modified");
       opening.add(...added);
 
       const before = [...opening.done];
 
-      opening.focus.shown({ group: "modified" });
+      opening.focus.shown({ group: "modified" }, "uncommitted");
 
       expect(open.done).toStrictEqual(entered(added));
       expect([before, opening.done]).toStrictEqual([[], entered(added)]);
@@ -43,9 +44,10 @@ test("→ on a group's expanded heading moves focus to the first hunk its view s
 test("→ on the heading of a group whose view shows no bars moves focus nowhere", () => {
   const { done, focus } = recorded();
 
-  focus.toGroup("staged", true);
-  focus.toGroup("staged", false);
-  focus.shown({ group: "staged" });
+  focus.shown({ group: "staged" }, "uncommitted");
+  focus.toGroup("staged");
+  focus.toGroup("untracked");
+  focus.shown({ group: "untracked" }, "uncommitted");
 
   expect(done).toStrictEqual([]);
 });
@@ -53,53 +55,72 @@ test("→ on the heading of a group whose view shows no bars moves focus nowhere
 test("a group keys open takes focus once the view of all of it shows, not of a file or files selected in it, nor of another group, and only once", () => {
   const { done, focus, add } = recorded();
 
-  focus.toGroup("modified", false);
+  focus.toGroup("modified");
   add([1, 0], [0, 1], [0, 0]);
-  focus.shown({ group: "modified", path: "0" });
-  focus.shown({ group: "modified", paths: ["0", "1"] });
-  focus.shown({ group: "staged" });
+  focus.shown({ group: "modified", path: "0" }, "uncommitted");
+  focus.shown({ group: "modified", paths: ["0", "1"] }, "uncommitted");
+  focus.shown({ group: "staged" }, "uncommitted");
 
   expect(done).toStrictEqual([]);
 
-  focus.shown({ group: "modified" });
-  focus.shown({ group: "modified" });
+  focus.shown({ group: "modified" }, "uncommitted");
+  focus.shown({ group: "modified" }, "uncommitted");
 
   expect(done).toStrictEqual(shown([0, 0]));
 });
 
-test("without a group, focus moves into whatever view shows next once it does, as once → selects the uncommitted changes, a file's, files selected or a group's, and only once", () => {
+test("a group keys open doesn't take focus at once while the view shows a file or files selected in it, or another group", () => {
+  const { done, focus, add } = recorded();
+
+  add([0, 0]);
+
+  for (const view of [
+    { group: "modified", path: "0" },
+    { group: "modified", paths: ["0"] },
+    { group: "staged" },
+  ] as const) {
+    focus.shown(view, "uncommitted");
+    focus.toGroup("modified");
+  }
+
+  expect(done).toStrictEqual([]);
+});
+
+// Views of what's open in the uncommitted changes: a file's, files selected or a group's.
+const uncommittedViews = fc.constantFrom(
+  { group: "modified", path: "0" } as const,
+  { group: "staged", paths: ["0", "1"] } as const,
+  { group: "untracked" } as const,
+);
+
+test("→ in the uncommitted changes' row moves focus into the view of what's open in them once it shows, though a view of the committed files shows before it, and only once", () => {
   fc.assert(
-    fc.property(
-      places,
-      fc.constantFrom(
-        { group: "modified", path: "0" } as const,
-        { group: "staged", paths: ["0", "1"] } as const,
-        { group: "untracked" } as const,
-      ),
-      (added, view) => {
-        const { done, focus, add } = recorded();
+    fc.property(places, uncommittedViews, (added, view) => {
+      const { done, focus, add } = recorded();
 
-        focus.toGroup(undefined, false);
-        add(...added);
+      focus.shown({ group: "committed" }, "commits");
+      focus.toGroup(undefined, "uncommitted");
+      add(...added);
+      focus.shown({ group: "committed" }, "commits");
 
-        expect(done).toStrictEqual([]);
+      expect(done).toStrictEqual([]);
 
-        focus.shown(view);
-        focus.shown(view);
+      focus.shown(view, "uncommitted");
+      focus.shown(view, "uncommitted");
 
-        expect(done).toStrictEqual(entered(added));
-      },
-    ),
+      expect(done).toStrictEqual(entered(added));
+    }),
   );
 });
 
-test("without a group, focus moves at once into the view that shows, while it does", () => {
+test("→ in the uncommitted changes' row moves focus at once into the view of what's open in them, while it shows", () => {
   fc.assert(
-    fc.property(places, (added) => {
+    fc.property(places, uncommittedViews, (added, view) => {
       const { done, focus, add } = recorded();
 
       add(...added);
-      focus.toGroup(undefined, true);
+      focus.shown(view, "uncommitted");
+      focus.toGroup(undefined, "uncommitted");
 
       expect(done).toStrictEqual(entered(added));
     }),
@@ -107,8 +128,8 @@ test("without a group, focus moves at once into the view that shows, while it do
 });
 
 // Moves of focus elsewhere: to a row, a heading, the filter, a file, a bar, a file's bar or a hunk's
-// lines, or into another group's view, or into the group's at once, or into the sidebar, or a press
-// of the pointer.
+// lines, or into another group's view, or into a view of the committed files, or into the sidebar,
+// or a press of the pointer.
 const moves: ((focus: KeyboardFocus) => void)[] = [
   (focus) => {
     focus.toRow({ group: "modified", path: "1" });
@@ -135,10 +156,10 @@ const moves: ((focus: KeyboardFocus) => void)[] = [
     focus.toLinesBy([0, 0], 1);
   },
   (focus) => {
-    focus.toGroup("staged", false);
+    focus.toGroup("staged");
   },
   (focus) => {
-    focus.toGroup("modified", true);
+    focus.toGroup(undefined, "commits");
   },
   (focus) => {
     focus.toBarAt([0, 0]);
@@ -167,11 +188,11 @@ function movedElsewhere(
   focus.addFilter(named("filter"));
 
   if (opened) {
-    focus.toGroup("modified", false);
+    focus.toGroup("modified");
   }
 
   move(focus);
-  focus.shown({ group: "modified" });
+  focus.shown({ group: "modified" }, "uncommitted");
 
   return done;
 }
@@ -184,16 +205,76 @@ test("a group keys open no longer takes focus once keys move focus elsewhere bef
   );
 });
 
+// Commits selected in COMMITS, by their hashes.
+function commitIn(hash: string) {
+  return { group: "commits", hash } as const;
+}
+
 test("keys moving focus into a group's view of what they're to show wait for the view that shows it, rather than one of the group that shows something else, as of the commit selected before", () => {
   const { done, focus, add } = recorded();
 
   add([0, 0]);
-  focus.toGroup("committed", false, "commit b");
-  focus.shown({ group: "committed" }, "commit a");
+  focus.toGroup("committed", commitIn("b"));
+  focus.shown({ group: "committed" }, commitIn("a"));
+  focus.shown({ group: "committed" });
+  focus.shown({ group: "committed" }, "commits");
 
   expect(done).toStrictEqual([]);
 
-  focus.shown({ group: "committed" }, "commit b");
+  focus.shown({ group: "committed" }, commitIn("b"));
+
+  expect(done).toStrictEqual(shown([0, 0]));
+});
+
+test("→ in a commit's row moves focus into the view of its files only once it shows them, not at once while it still shows the files of the commit selected before", () => {
+  const { done, focus, add } = recorded();
+
+  add([0, 0]);
+  focus.shown({ group: "committed" }, commitIn("a"));
+  focus.toGroup("committed", commitIn("b"));
+
+  expect(done).toStrictEqual([]);
+
+  focus.shown({ group: "committed" }, commitIn("b"));
+
+  expect(done).toStrictEqual(shown([0, 0]));
+});
+
+test("→ in a commit's row moves focus at once into the view of its files while it shows them, whatever else is selected in COMMITS, though not in NEW ON BASE", () => {
+  const { done, focus, add } = recorded();
+
+  add([0, 0]);
+  focus.shown({ group: "committed" }, commitIn("b"));
+  focus.toGroup("committed", { group: "newOnBase", hash: "b" });
+  focus.toGroup("committed", commitIn("b"));
+
+  expect(done).toStrictEqual(shown([0, 0]));
+});
+
+test("keys moving focus into a view wait for it once it no longer shows, as once it's gone, until it shows again", () => {
+  const { done, focus, add } = recorded();
+
+  add([0, 0]);
+  focus.shown({ group: "staged" }, "uncommitted")();
+  focus.toGroup("staged");
+
+  expect(done).toStrictEqual([]);
+
+  focus.shown({ group: "staged" }, "uncommitted");
+
+  expect(done).toStrictEqual(shown([0, 0]));
+});
+
+test("a view that no longer shows leaves what shows after it, as one that takes its place", () => {
+  const { done, focus, add } = recorded();
+
+  add([0, 0]);
+
+  const gone = focus.shown({ group: "modified" }, "uncommitted");
+
+  focus.shown({ group: "staged" }, "uncommitted");
+  gone();
+  focus.toGroup("staged");
 
   expect(done).toStrictEqual(shown([0, 0]));
 });

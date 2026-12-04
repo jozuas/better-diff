@@ -124,6 +124,65 @@ test("→ in a commit's row that isn't selected moves focus into its files' diff
   await expect(hunkBar(page, "a.txt")).toBeFocused();
 });
 
+test("→ in a commit's row that ↓ selected moves focus into its files' diff once it shows, rather than into the diff of what was selected before, which shows while they're read", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+
+  const older = commitFile(repository, "a.txt", "changed a\n");
+
+  commitFile(repository, "b.txt", "b\n");
+
+  const files = await hold(page, filesOf(older));
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await heading(page, "COMMITS (2)").click();
+
+  await expect(hunkBar(page, "b.txt")).toBeVisible();
+
+  await commitRow(page, "COMMITS (2)", "Change b.txt").focus();
+  await page.keyboard.press("ArrowDown");
+
+  await expect(commitRow(page, "COMMITS (2)", "Change a.txt")).toBeFocused();
+  await expect.poll(files.held).toBe(1);
+
+  await page.keyboard.press("ArrowRight");
+  files.release();
+
+  await expect(hunkBar(page, "b.txt")).toHaveCount(0);
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+});
+
+test("focus on a commit's row that → is to move into the diff of, once R swaps what's compared and the row is gone before the diff shows, moves to what's selected in Commits, so keys still act", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+
+  const older = commitFile(repository, "a.txt", "changed a\n");
+
+  commitFile(repository, "b.txt", "b\n");
+
+  const before = state(repository);
+  const files = await hold(page, filesOf(older));
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await commitRow(page, "COMMITS (2)", "Change a.txt").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(files.held).toBe(1);
+  await page.keyboard.press("r");
+
+  await expect(comparisonBar(page, "fix-login...origin/main")).toBeVisible();
+  await expect(commitRow(page, "COMMITS (2)", "Change a.txt")).toHaveCount(0);
+  await expect(recentHeading(page)).toBeFocused();
+  expect(state(repository)).toBe(before);
+});
+
 test("after a click on one of the sidebar's tabs, or on Swap, an arrow moves focus to what's selected in Commits", async ({
   app,
   page,

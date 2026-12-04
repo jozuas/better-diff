@@ -29,10 +29,12 @@ function listingOf(
   };
 }
 
-// What the sidebar lists, and the view shows, of a comparison, all as read together, so that the
-// files listed are those of the commits the comparison is between.
+// What the sidebar lists, and the view shows, of a comparison: the commits it lists and the
+// committed files as read together, so that the files listed are those of the commits the
+// comparison is between, with the worktree's changes as last listed.
 export interface Compared {
-  // None where the comparison can't be read, which leaves the worktree's groups.
+  // None where the comparison can't be read, or the commit selected can't be at first, which leaves
+  // the worktree's groups.
   comparison: Comparison | undefined;
   // What's selected in Commits, which Files lists: the uncommitted changes, where nothing else can
   // be.
@@ -46,15 +48,80 @@ export interface Compared {
   committed: Committed | undefined;
 }
 
-// What's read of what a tab compares, each once it is: the worktree's changes, the comparison,
-// which may not be read, what narrows the committed files, and those files. And what the tab keeps
-// selected in Commits, until it starts with something.
+// What's read of something, as its query has it: whether it's still being read, what was read, if
+// anything, and why it couldn't be read, if it couldn't.
+export interface Read<Data> {
+  isPending: boolean;
+  data: Data | undefined;
+  error: Error | null;
+}
+
+// What's read of the commits a tab compares, each once it is: the comparison, which may not be,
+// what narrows the committed files, as read of the commit the tab keeps selected, which may not be
+// either, and those files. And what the tab keeps selected in Commits, until it starts with
+// something.
 export interface Reads {
-  changes: Uncommitted | undefined;
-  comparison: { isPending: boolean; data: Comparison | undefined };
-  narrowing: Narrowing | undefined;
-  files: { isPending: boolean; data: readonly CommittedFile[] | undefined };
+  comparison: Read<Comparison>;
+  narrowing: Read<Narrowing>;
+  files: Pick<Read<readonly CommittedFile[]>, "isPending" | "data">;
   selected: Selected | undefined;
+}
+
+// The commits a tab compares, all as read together, so that the commits listed and the committed
+// files are of one comparison, and of what was selected in Commits as they were read. Or why they
+// can't be read, which leaves the worktree's groups.
+export type CommitsRead =
+  | {
+      comparison: Comparison;
+      selected: Selected | undefined;
+      sections: readonly CommitSection[];
+      committed: Committed;
+    }
+  | { comparison: undefined; failed: Error | null };
+
+// What shows of the commits a tab compares, from what's read of them: what's `read`, once it's all
+// read together, and what read before stays shown in place of, while more is read, or the commit
+// selected can't be read again, as it may be there still. And what shows `otherwise`, while
+// nothing read before is: that they can't be read, where the commit selected can't be.
+export interface CommitsShown {
+  read: CommitsRead | undefined;
+  otherwise: CommitsRead | undefined;
+}
+
+const reading: CommitsShown = { read: undefined, otherwise: undefined };
+
+// What shows of the commits a tab compares, from what's read of them, where the committed files
+// can't be read, as none.
+export function commitsReadOf({ comparison, narrowing, files, selected }: Reads): CommitsShown {
+  if (comparison.isPending) {
+    return reading;
+  }
+
+  if (comparison.data === undefined) {
+    return { read: { comparison: undefined, failed: comparison.error }, otherwise: undefined };
+  }
+
+  if (narrowing.isPending) {
+    return reading;
+  }
+
+  if (narrowing.data === undefined) {
+    return { read: undefined, otherwise: { comparison: undefined, failed: narrowing.error } };
+  }
+
+  if (files.isPending) {
+    return reading;
+  }
+
+  return {
+    read: {
+      comparison: comparison.data,
+      selected,
+      sections: commitSections(comparison.data),
+      committed: committedOf(comparison.data, narrowing.data, files.data ?? []),
+    },
+    otherwise: undefined,
+  };
 }
 
 // The worktree's uncommitted changes, of those listed.
@@ -62,20 +129,17 @@ function uncommittedOf({ modified, untracked, staged, head }: Uncommitted): Unco
   return { modified, untracked, staged, head };
 }
 
-// What the tab compares, once it's all read: where the comparison can't be read, the worktree's
-// changes still show, and where the committed files can't be, none do.
-export function comparedOf({
-  changes,
-  comparison,
-  narrowing,
-  files,
-  selected,
-}: Reads): Compared | undefined {
-  if (changes === undefined || comparison.isPending) {
+// What the tab compares, once the worktree's changes and its commits are read, each as last read:
+// where the commits can't be read, the worktree's changes still show.
+export function comparedOf(
+  changes: Uncommitted | undefined,
+  commits: CommitsRead | undefined,
+): Compared | undefined {
+  if (changes === undefined || commits === undefined) {
     return undefined;
   }
 
-  if (comparison.data === undefined) {
+  if (commits.comparison === undefined) {
     return {
       comparison: undefined,
       selected: "uncommitted",
@@ -92,22 +156,17 @@ export function comparedOf({
     };
   }
 
-  if (narrowing === undefined || files.isPending) {
-    return undefined;
-  }
-
-  const shown = selectedOf(selected, comparison.data, changes);
+  const shown = selectedOf(commits.selected, commits.comparison, changes);
   const names = groupsShown(shown);
-  const committed = committedOf(comparison.data, narrowing, files.data ?? []);
 
   return {
-    comparison: comparison.data,
+    comparison: commits.comparison,
     selected: shown,
     names,
-    listing: listingOf(changes, names, committed.files),
+    listing: listingOf(changes, names, commits.committed.files),
     uncommitted: uncommittedOf(changes),
-    sections: commitSections(comparison.data),
-    committed,
+    sections: commits.sections,
+    committed: commits.committed,
   };
 }
 
@@ -128,22 +187,25 @@ export function groupsOf(
       );
 }
 
-// What the sidebar has above its filter: the bar that names what's compared, why the comparison
-// can't be read, or nothing, until it's read.
+// What the sidebar has above its filter, of the commits the tab compares: the bar that names
+// what's compared, why they can't be read, or nothing, until they're read.
 export type BarShown =
   | { kind: "bar"; comparison: Comparison }
   | { kind: "failed"; message: string }
   | { kind: "none" };
 
-export function barShown(
-  compared: Compared | undefined,
-  error: { message: string } | null,
-): BarShown {
-  if (compared?.comparison !== undefined) {
-    return { kind: "bar", comparison: compared.comparison };
+export function barShown(commits?: CommitsRead): BarShown {
+  if (commits === undefined) {
+    return { kind: "none" };
   }
 
-  return error === null ? { kind: "none" } : { kind: "failed", message: error.message };
+  if (commits.comparison !== undefined) {
+    return { kind: "bar", comparison: commits.comparison };
+  }
+
+  return commits.failed === null
+    ? { kind: "none" }
+    : { kind: "failed", message: commits.failed.message };
 }
 
 // The groups of commits of what the tab compares: those with commits, and one without while its

@@ -1,5 +1,5 @@
 import { rowActions } from "../client/actions";
-import { commitKey } from "../client/commit-keys";
+import { commitKey, headingSelects } from "../client/commit-keys";
 import { fileGroups } from "../client/groups";
 import type {
   CommitGroup,
@@ -108,12 +108,8 @@ export function sidebarOf(
         done.push({ file });
         openFile();
       },
-      toGroup: (group, groupOpen, shows) => {
-        done.push(
-          shows === undefined
-            ? { into: group, open: groupOpen }
-            : { into: group, open: groupOpen, shows },
-        );
+      toGroup: (group, shows) => {
+        done.push(shows === undefined ? { into: group } : { into: group, shows });
       },
     },
     controls: {
@@ -155,7 +151,12 @@ export function sidebarOf(
     group: CommitGroup,
     { expanded = true, opened = false } = {},
   ): HeadingKeys {
-    return { ...heading("committed", { expanded, opened }), stop: { group }, bar: undefined };
+    return {
+      ...heading("committed", { expanded, opened }),
+      stop: { group },
+      bar: undefined,
+      selects: headingSelects(group),
+    };
   }
 
   function headingOf(section: StopGroup): HeadingKeys {

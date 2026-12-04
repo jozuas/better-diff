@@ -64,6 +64,8 @@ export interface HeadingKeys {
   expanded: boolean;
   // Whether the group is open, or for a group of commits, its heading is what's selected.
   open: boolean;
+  // For a group of commits, what its heading selects in Commits, whose files its view shows.
+  selects?: Selected | undefined;
   onToggle: () => void;
   onOpen: () => void;
 }
@@ -195,6 +197,7 @@ export function rowKey(command: CommandIn<"row">, row: RowKeys, sidebar: Sidebar
 // once a tab starts with COMMITS's heading selected, opens all its files.
 function expand({
   shows,
+  selects,
   expanded,
   open,
   onToggle,
@@ -208,13 +211,11 @@ function expand({
     return true;
   }
 
-  const shown = open && isGroupOpen(list.open, shows);
-
-  if (!shown) {
+  if (!open || !isGroupOpen(list.open, shows)) {
     onOpen();
   }
 
-  focus.toGroup(shows, shown);
+  focus.toGroup(shows, selects);
 
   return true;
 }

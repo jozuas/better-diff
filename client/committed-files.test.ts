@@ -14,6 +14,7 @@ import {
   narrowingRead,
   selectedRead,
   selectionGone,
+  viewShows,
 } from "./committed-files";
 import type { Narrowing } from "./committed-files";
 
@@ -63,6 +64,36 @@ test.each([
   ["FILES IN a1b2c3d", inCommit],
 ])("the committed files are called %s", (title, narrowing) => {
   expect(committedOf(comparisonOf(), narrowing, [])).toHaveProperty("title", title);
+});
+
+test.each([
+  ["all the head's commits", all, "commits"],
+  ["all that's new on the base", newOnBase, "newOnBase"],
+  ["the commit selected in its group", inCommit, { group: "commits", hash: commit.hash }],
+  [
+    "the commit selected in what's new on the base",
+    { kind: "commit", group: "newOnBase", commit },
+    { group: "newOnBase", hash: commit.hash },
+  ],
+] as const)("the committed files are the files of %s", (_, narrowing, selected) => {
+  expect(committedOf(comparisonOf(), narrowing, []).selected).toStrictEqual(selected);
+});
+
+test("a view of the worktree's groups shows the uncommitted changes, and of the committed files, what they're the files of, once they're read", () => {
+  const committed = committedOf(comparisonOf(), inCommit, []);
+
+  for (const group of ["modified", "untracked", "staged"] as const) {
+    expect([viewShows(group, committed), viewShows(group)]).toStrictEqual([
+      "uncommitted",
+      "uncommitted",
+    ]);
+  }
+
+  expect(viewShows("committed", committed)).toStrictEqual({
+    group: "commits",
+    hash: commit.hash,
+  });
+  expect(viewShows("committed")).toBeUndefined();
 });
 
 test.each([
@@ -150,6 +181,7 @@ test("the committed files are those listed, with the commit selected, if one is"
     commentable: false,
     files,
     commit,
+    selected: { group: "commits", hash: "a1b2c3d4e5f6" },
   });
   expect(committedOf(comparisonOf(), all, files)).toMatchObject({ files, commit: undefined });
   expect(committedOf(comparisonOf(), newOnBase, files).commit).toBeUndefined();
