@@ -27,7 +27,7 @@ Stage, unstage and discard whole files, hunks or selected lines. Select lines wi
 
 ### Review what agents change
 
-Comment on a line, or on several, as you read, in what an agent left uncommitted or in what its branch has committed. Comments stay pending, as in a GitHub review, following their lines as you stage or discard, or an agent edits or commits the file, until you look them over and send them, with a message of your own, to an agent in the workspace, or to a new one. A pending review is kept on the workspace, so it outlives its tab and shows on your other devices, and the workspace's row in Paseo's sidebar says how many comments are waiting.
+Comment on a line, or on several, as you read, in what an agent left uncommitted or in what its branch has committed. Comments stay pending, as in a GitHub review, following their lines as you stage or discard, or an agent edits or commits the file, until you look them over and send them, with a message of your own, to an agent in the workspace, which gets them once its turn ends if it's at work, or to a new one. A pending review is kept on the workspace, so it outlives its tab and shows on your other devices, and the workspace's row in Paseo's sidebar says how many comments are waiting.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-dark.png">
@@ -36,7 +36,7 @@ Comment on a line, or on several, as you read, in what an agent left uncommitted
 
 ### See what a branch did
 
-The sidebar has two tabs, as Sublime Merge's has: Files, and Commits, which lists the branch's commits since it left its base, under a row of the uncommitted changes. What's selected there is what Files lists: the uncommitted changes, or the files the branch's commits change, as a pull request does. Select a commit to read it on its own, or see what's landed on the base meanwhile. The bar at the top names what's compared, and picks any two: another base, another branch or a commit as the head, or the two swapped. It only reads commits and branches, and changes none.
+The sidebar has two tabs, as Sublime Merge's has: Commits, which lists the branch's commits since it left its base, under a row of the uncommitted changes, and Files. What's selected in Commits is what Files lists: the uncommitted changes, or the files the branch's commits change, as a pull request does. Select a commit to read it on its own, or see what's landed on the base meanwhile. A bar at the top of Commits names what's compared, and picks any two: another base, another branch or a commit as the head, or the two swapped. It only reads commits and branches, and changes none.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/branches-dark.png">
