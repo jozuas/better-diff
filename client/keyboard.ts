@@ -205,7 +205,8 @@ export const restingView = { tabIndex: -1, dataSet: restMark } as const;
 // tabs, B and H open the pickers of what's compared, R swaps the two, and Escape takes back the
 // question an armed button asks, before anything else in the panel hears it. With focus nowhere in
 // it that keys act on, the arrows move focus to what's open in the sidebar's tab that shows.
-// Pressing the pointer in the panel gives up moving focus to what keys opened once it shows.
+// Pressing the pointer in the panel, or focus moving on, as into a picker's field or out of the
+// panel, gives up moving focus to what keys opened once it shows.
 export function usePanelKeys(
   id: string,
   focus: KeyboardFocus,
@@ -230,6 +231,11 @@ export function usePanelKeys(
     },
     true,
   );
+  useListener(id, "focusout", ({ relatedTarget }) => {
+    if (relatedTarget !== null) {
+      focus.abandon();
+    }
+  });
 }
 
 // Shows the keys that work with focus nowhere in the panel with the id that keys act on, in the

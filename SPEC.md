@@ -62,6 +62,7 @@ Tab reaches nothing in the panel: every action has a key of its own, and Tab mov
 - Nowhere keys act on: a press on empty space in the panel leaves focus on the panel itself, or on the view pressed, if it scrolls, and a click on one of the sidebar's tabs or on Swap leaves it there. An arrow there moves focus to the open file's row, or the open group's heading, or with nothing open, to the filter, so no arrow pressed in the panel does nothing.
 - Focus that moves to the row of a file the sidebar doesn't list, as while its group is collapsed or the filter hides it, moves to its group's heading instead.
 - Focus on something in the panel that's then gone, as the uncommitted changes' row once R swaps what's compared, or Show more commits once there are no more, moves where an arrow pressed nowhere keys act on would move it, so keys still act in the panel: unless an action moves it on elsewhere, as Enter on a hunk's bar does, or a key in the diff opened another file, as ↑ on a file's bar does, which it moves to once the file shows, or why its diff can't be read, and not once focus has left the panel. Focus that a key in the sidebar is to move into a view once it shows, as → in a commit's row is, falls back so too, as what the key opened may never show, as where it can't be read.
+- Focus that a key is to move once what it opened shows stays where it's moved on to meanwhile, as into the field of the picker B opens, or out of the panel.
 
 #### Moving
 

@@ -8,6 +8,7 @@ import {
   commitRow,
   comparisonBar,
   emptyCommits,
+  pickerField,
   showTab,
   sidebarTab,
   uncommittedRow,
@@ -122,6 +123,34 @@ test("→ in a commit's row that isn't selected moves focus into its files' diff
 
   await expect(hunkBar(page, "b.txt")).toHaveCount(0);
   await expect(hunkBar(page, "a.txt")).toBeFocused();
+});
+
+test("→ in a commit's row leaves focus where it's moved on to before the commit's files' diff shows, as in the base's picker that B opened", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+
+  const older = commitFile(repository, "a.txt", "changed a\n");
+
+  commitFile(repository, "b.txt", "b\n");
+
+  const files = await hold(page, filesOf(older));
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await commitRow(page, "COMMITS (2)", "Change a.txt").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(files.held).toBe(1);
+  await page.keyboard.press("b");
+
+  await expect(pickerField(page, "base")).toBeFocused();
+
+  files.release();
+
+  await expect(hunkBar(page, "a.txt")).toBeVisible();
+  await expect(pickerField(page, "base")).toBeFocused();
 });
 
 test("→ in a commit's row that ↓ selected moves focus into its files' diff once it shows, rather than into the diff of what was selected before, which shows while they're read", async ({
