@@ -134,7 +134,7 @@ test("while HEAD has no commit, as on an orphan branch, the bar names the branch
   await expect(page.getByRole("button", { name: /COMMIT|NEW ON BASE/u })).toHaveCount(0);
 });
 
-test("where the two have no common history, the bar says \"No common history\" after their names, COMMITTED FILES lists none and says so when opened from COMMITS's heading, as NEW ON BASE's heading does, and the commits' groups list their commits all the same", async ({
+test("where the two have no common history, the bar says \"No common history\" after their names, COMMITTED FILES lists none and its view says so, as NEW ON BASE's does, and the commits' groups list their commits all the same", async ({
   app,
   page,
   repository,
@@ -148,14 +148,15 @@ test("where the two have no common history, the bar says \"No common history\" a
 
   const bar = comparisonBar(page, "origin/main...unrelated");
 
-  await expect(page.getByRole("textbox", { name: "Filter files" })).toBeVisible();
-  await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
+  await expect(heading(page, "COMMITTED FILES (0)")).toBeVisible();
+  await expect(saying(page, "No common history")).toHaveCount(1);
 
   await showTab(page, "Commits");
 
   await expect(bar).toHaveText("‎origin/main‎unrelatedNo common history");
 
   await expect(group(page, "COMMITS (2)")).toHaveText([/^Add b/u, /^Start again/u]);
+  await expect(saying(page, "No common history")).toHaveCount(2);
 
   await heading(page, "COMMITS (2)").click();
 

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { tabFocus } from "./tab-focus";
+import { landingIn, tabFocus } from "./tab-focus";
 import type { SidebarTab } from "./tab-state";
 
 const file = { group: "modified", path: "a.txt" } as const;
@@ -178,4 +178,42 @@ test("← from a file's bar moves focus to its row while no sidebar shows", () =
   focus.toSidebarFrom(file);
 
   expect(done).toStrictEqual([{ row: file }]);
+});
+
+// Where focus moved, in order, as it lands in the sidebar's tab that shows.
+function landed(tab: SidebarTab | undefined): unknown[] {
+  const done: unknown[] = [];
+
+  const landing = landingIn(
+    tab,
+    {
+      toStop: (stop) => {
+        done.push({ stop });
+      },
+      toFilter: () => {
+        done.push("filter");
+      },
+    },
+    () => {
+      done.push("tab");
+    },
+  );
+
+  landing.toStop({ group: "modified", path: "a.txt" });
+  landing.toFilter();
+
+  return done;
+}
+
+test.each(["files", "commits"] as const)(
+  "with nothing to take focus in %s, it lands on the tab itself, rather than in the filter, and on a row or heading as before",
+  (tab) => {
+    expect(landed(tab)).toStrictEqual([{ stop: { group: "modified", path: "a.txt" } }, "tab"]);
+  },
+);
+
+test("with nothing to take focus in a sidebar without tabs, it lands in the filter, as before", () => {
+  const [none]: SidebarTab[] = [];
+
+  expect(landed(none)).toStrictEqual([{ stop: { group: "modified", path: "a.txt" } }, "filter"]);
 });

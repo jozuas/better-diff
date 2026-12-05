@@ -1,6 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
 import { useContext, useEffect, useMemo, useState } from "react";
+import type { StyleProp, ViewStyle } from "react-native";
 import { StyleSheet, Text, View } from "react-native";
 
 import { FontSizesContext } from "./fonts";
@@ -81,17 +82,24 @@ interface ShortcutTipProps {
   shortcut: string | undefined;
   // Whether the pointer is over the button, and not pressing it.
   resting: boolean;
+  // Where it shows from, where that's elsewhere than the button's right edge.
+  style?: StyleProp<ViewStyle>;
   theme: PluginTheme;
 }
 
 // The button's shortcut, which shows under it once the pointer rests on it, to teach it. The pointer
 // passes through it to what's under it.
-export function ShortcutTip({ shortcut, resting, theme }: ShortcutTipProps): ReactElement | null {
+export function ShortcutTip({
+  shortcut,
+  resting,
+  style,
+  theme,
+}: ShortcutTipProps): ReactElement | null {
   const styles = useStyles(theme);
   const shown = useAfterDelay(resting);
 
   return shown && shortcut !== undefined ? (
-    <View role="tooltip" pointerEvents="none" style={styles.tip}>
+    <View role="tooltip" pointerEvents="none" style={[styles.tip, style]}>
       <Text selectable={false} numberOfLines={1} style={styles.text}>
         {shortcut}
       </Text>

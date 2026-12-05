@@ -11,7 +11,7 @@ import { barCommand } from "./bar-commands";
 import { fileBar, KeyboardFocusContext, modeBar } from "./focus";
 import { FontSizesContext } from "./fonts";
 import type { OpenFile } from "./groups";
-import { hintsIn } from "./key-hints";
+import { hintsIn, ListShownContext } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useBarFocus, useCommands } from "./keyboard";
 import type { Bar } from "./shortcuts";
@@ -77,6 +77,7 @@ export function ModeBar({
   const id = useId();
   const bar = useRef<View>(null);
   const focus = useContext(KeyboardFocusContext);
+  const list = useContext(ListShownContext);
   const { focused, handlers } = useBarFocus();
   const show = useLatest(onShow);
   const { group, path } = file;
@@ -137,7 +138,9 @@ export function ModeBar({
     >
       <Hinted
         focused={focused}
-        hints={() => hintsIn.modeBar({ part: bars.part.actions, file: bars.file.actions }, onMac())}
+        hints={() =>
+          hintsIn.modeBar({ part: bars.part.actions, file: bars.file.actions, list }, onMac())
+        }
       />
       <Text style={styles.text}>
         File mode {mode.old} → {mode.new}

@@ -1,3 +1,5 @@
+import type { SidebarTab } from "./tab-state";
+
 // The file list's width before it's resized.
 export const defaultWidth = 280;
 
@@ -9,6 +11,14 @@ const narrowest = { fileList: 160, diff: 240 };
 // for both.
 export function fileListWidth(wanted: number, panel: number): number {
   return Math.max(narrowest.fileList, Math.min(wanted, panel - narrowest.diff));
+}
+
+// The width wanted once the file list is fit to what the sidebar's tab that shows lists, which
+// takes the width given to show uncut: that width, for files, whose paths are read whole, and for
+// commits, up to half the panel's, so that a long subject, which is prose, leaves the diff its
+// half.
+export function fittedWidth(fitting: number, panel: number, tab?: SidebarTab): number {
+  return tab === "commits" ? Math.min(fitting, Math.floor(panel / 2)) : fitting;
 }
 
 // Where on the page a drag of the separator started, and the file list's width then.

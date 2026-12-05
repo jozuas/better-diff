@@ -22,6 +22,7 @@ import {
   pendingShown,
   placeholderOf,
   reviewOpens,
+  tabShown,
   tabTargets,
 } from "./compared-model";
 import type { Compared } from "./compared-model";
@@ -37,6 +38,7 @@ import { useFocusFallback } from "./focus-fallback";
 import { fileAfter } from "./groups";
 import { KeptPanel } from "./kept-panel";
 import type { KeptPanelState } from "./kept-panel";
+import { ListShownContext } from "./key-hints";
 import { WithKeyStrip } from "./key-strip";
 import { useFocusOnOpen, usePanelKeys } from "./keyboard";
 import { readAt, refreshOf } from "./refresh";
@@ -272,48 +274,50 @@ function ChangesView({
         commits={{ from: readAt(comparison), refresh: refreshCommits }}
       />
       <KeyboardFocusContext value={focus}>
-        <WithKeyStrip panel={id} theme={theme}>
-          <Sidebar
-            {...sidebar}
-            directory={directory}
-            changes={changes}
-            compared={compared}
-            commits={commitsShown}
-            controls={controls}
-            refresh={refreshNow}
-            panelWidth={panelWidth}
-            pending={pendingShown(compared, pending)}
-            theme={theme}
-          />
-          <View style={styles.diff}>
-            <ReviewProvider
+        <ListShownContext value={tabShown(compared, sidebar.sidebarTab)}>
+          <WithKeyStrip panel={id} theme={theme}>
+            <Sidebar
+              {...sidebar}
               directory={directory}
-              workspace={workspace}
-              {...review}
-              listed={opens}
-              onOpen={sidebar.onShowFile}
-              hideWhitespace={hideWhitespace}
+              changes={changes}
+              compared={compared}
+              commits={commitsShown}
+              controls={controls}
+              refresh={refreshNow}
+              panelWidth={panelWidth}
+              pending={pendingShown(compared, pending)}
               theme={theme}
-            >
-              <DiffWithFind panelFind={findBar} theme={theme}>
-                <ShownDiffsContext value={shownDiffs}>
-                  <DiffView
-                    open={sidebar.open}
-                    placeholder={placeholderOf(compared)}
-                    committed={committedIn(compared)}
-                    layout={layout}
-                    directory={directory}
-                    next={next}
-                    filter={sidebar.filter}
-                    hideWhitespace={hideWhitespace}
-                    controls={controls}
-                    theme={theme}
-                  />
-                </ShownDiffsContext>
-              </DiffWithFind>
-            </ReviewProvider>
-          </View>
-        </WithKeyStrip>
+            />
+            <View style={styles.diff}>
+              <ReviewProvider
+                directory={directory}
+                workspace={workspace}
+                {...review}
+                listed={opens}
+                onOpen={sidebar.onShowFile}
+                hideWhitespace={hideWhitespace}
+                theme={theme}
+              >
+                <DiffWithFind panelFind={findBar} theme={theme}>
+                  <ShownDiffsContext value={shownDiffs}>
+                    <DiffView
+                      open={sidebar.open}
+                      placeholder={placeholderOf(compared)}
+                      committed={committedIn(compared)}
+                      layout={layout}
+                      directory={directory}
+                      next={next}
+                      filter={sidebar.filter}
+                      hideWhitespace={hideWhitespace}
+                      controls={controls}
+                      theme={theme}
+                    />
+                  </ShownDiffsContext>
+                </DiffWithFind>
+              </ReviewProvider>
+            </View>
+          </WithKeyStrip>
+        </ListShownContext>
       </KeyboardFocusContext>
     </View>
   );

@@ -1,14 +1,17 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
+import { useContext, useLayoutEffect, useRef } from "react";
 import { View } from "react-native";
 
 import type { Controls } from "./actions";
 import { headingSelected, headingSelects, selectedIn } from "./commit-keys";
+import { lastBefore } from "./commit-lists";
 import type { ListedSection } from "./commit-lists";
 import { CommitRow, MoreRow, UncommittedRow } from "./commit-rows";
 import type { OnCommitKey } from "./commit-rows";
 import { useCommitStyles } from "./commit-styles";
+import { KeyboardFocusContext } from "./focus";
 import type { CommitGroup, SectionName } from "./groups";
 import { restingView } from "./keyboard";
 import { GroupHeading } from "./sidebar-rows";
@@ -32,6 +35,8 @@ interface CommitSectionProps extends ListedSection {
 
 // A group of commits: its heading, which shows all its commits' files, and while it's expanded,
 // its commits' rows, the newest first, and the row that lists more of them, while it has more.
+// Once that row lists more with focus in it, focus moves to the commit above them, from which ↓
+// moves on to the first of them.
 function CommitSection({
   section,
   commits,
@@ -50,6 +55,22 @@ function CommitSection({
 }: CommitSectionProps): ReactElement {
   const styles = useStyles(theme);
   const commitStyles = useCommitStyles(theme);
+  const focus = useContext(KeyboardFocusContext);
+  // How many commits it listed as it was asked for more, until it lists more.
+  const asked = useRef<number>(undefined);
+  const moreFocused = useRef(false);
+
+  useLayoutEffect(() => {
+    const last = lastBefore(commits, asked.current);
+
+    if (last !== undefined) {
+      asked.current = undefined;
+
+      if (moreFocused.current) {
+        focus.toStop({ group: section.group, path: last.hash });
+      }
+    }
+  }, [commits, focus, section.group]);
 
   return (
     <View style={styles.group}>
@@ -85,7 +106,13 @@ function CommitSection({
         {more ? (
           <MoreRow
             group={section.group}
-            onMore={onMore}
+            onMore={() => {
+              asked.current = commits.length;
+              onMore();
+            }}
+            onFocused={(focused) => {
+              moreFocused.current = focused;
+            }}
             onCommitKey={stops.onCommitKey}
             styles={styles}
             commitStyles={commitStyles}

@@ -10,11 +10,22 @@ import type { FontSizes } from "./fonts";
 function stylesOf(theme: PluginTheme, fonts: FontSizes) {
   return StyleSheet.create({
     line: { flexDirection: "row", alignItems: "center", gap: 8 },
-    // The subject keeps half the row at least.
-    subject: { flexGrow: 1, flexShrink: 1, minWidth: "50%" },
-    // Cut short at its end before the subject is.
-    author: { flexShrink: 100, fontSize: fonts.small, color: theme.colors.foregroundMuted },
+    // A commit's row: its subject over a line of its author, its age and its hash, taller than a
+    // file's row by the second line.
+    commit: { paddingVertical: 5, gap: 2 },
+    facts: { flexDirection: "row", alignItems: "center", gap: 4 },
+    subject: { flexGrow: 1, flexShrink: 1 },
+    // Cut short at its end, where its line has no room for all of it.
+    author: { flexShrink: 1, fontSize: fonts.small, color: theme.colors.foregroundMuted },
     detail: { flexShrink: 0, fontSize: fonts.small, color: theme.colors.foregroundMuted },
+    // At its line's end, so the commits' hashes line up at their ends.
+    hash: {
+      flexShrink: 0,
+      marginLeft: "auto",
+      fontSize: fonts.small,
+      fontVariant: ["tabular-nums"],
+      color: theme.colors.foregroundMuted,
+    },
     more: { fontSize: fonts.text, color: theme.colors.foregroundMuted },
     // All the room under the bar.
     pane: { flex: 1 },

@@ -71,6 +71,30 @@ test("a selected commit's bar shows its whole message in the diff's monospace fo
   );
 });
 
+test("a selected commit's bar has its subject, the paragraph its message starts with, in bold, and the rest of its message as it is", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  writeFile(repository, "a.txt", "changed a\n");
+  commit(repository, "Change a\n\nBecause a was wrong.");
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await commitRow(page, "COMMITS (1)", "Change a").click();
+
+  const bar = commitBar(page, shortOf(repository));
+  const message = bar.getByText("Because a was wrong.");
+
+  await expect(message).toHaveText("Change a\n\nBecause a was wrong.", { useInnerText: true });
+  await expect(bar.getByText("Change a", { exact: true })).toHaveCSS("font-weight", "600");
+  await expect(message).toHaveCSS("font-weight", "400");
+  expect(runGit(repository, ["log", "--format=%B", "-1"])).toBe(
+    "Change a\n\nBecause a was wrong.\n\n",
+  );
+});
+
 test("a selected commit's bar says when it was written, by its author date, and when it was committed only where that reads differently", async ({
   app,
   page,

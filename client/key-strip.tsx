@@ -1,15 +1,23 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement, ReactNode } from "react";
-import { useContext, useEffect, useId, useMemo, useSyncExternalStore } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { FontSizesContext } from "./fonts";
 import type { OpenFile } from "./groups";
-import { hintsIn, KeyHintsContext, keyHints, KeysShownContext } from "./key-hints";
-import type { Hint } from "./key-hints";
-import { useRestingHints } from "./keyboard";
+import { atRest } from "./key-events";
+import {
+  hintsIn,
+  KeyHintsContext,
+  keyHints,
+  KeysShownContext,
+  ListShownContext,
+} from "./key-hints";
+import type { Hint, KeyHints } from "./key-hints";
+import { useListener } from "./keyboard";
 import type { LineRange } from "./selection";
 import type { Focus } from "./side-by-side";
+import type { SidebarTab } from "./tab-state";
 import { onMac } from "./web";
 
 interface HintedProps {
@@ -61,13 +69,15 @@ export function HunkHints({
   selection,
   sides,
 }: HunkHintsProps): ReactElement {
+  const list = useContext(ListShownContext);
+
   return (
     <Hinted
       focused={focused}
       hints={() =>
         hintsIn.hunk(
           file.group,
-          { selected: selection?.hunk === index, sideBySide: sides !== undefined },
+          { selected: selection?.hunk === index, sideBySide: sides !== undefined, list },
           onMac(),
         )
       }
@@ -126,6 +136,33 @@ function KeyStrip({ theme }: KeyStripProps): ReactElement {
   );
 }
 
+// Shows the keys that work with focus nowhere in the panel with the id that keys act on, in the
+// panel's strip, while focus is there, the arrows' by which of the sidebar's tabs shows, as it is
+// once focus is there, and as it changes while it is.
+function useRestingHints(id: string, hints: KeyHints, list: SidebarTab | undefined): void {
+  const owner = useId();
+  const resting = useRef(false);
+
+  useListener(id, "focusin", ({ target }, own) => {
+    if (atRest(target, own)) {
+      resting.current = true;
+      hints.show(owner, hintsIn.nowhere(list, onMac()));
+    }
+  });
+  useListener(id, "focusout", ({ target }, own) => {
+    if (atRest(target, own)) {
+      resting.current = false;
+      hints.hide(owner);
+    }
+  });
+
+  useEffect(() => {
+    if (resting.current) {
+      hints.show(owner, hintsIn.nowhere(list, onMac()));
+    }
+  }, [hints, owner, list]);
+}
+
 interface WithKeyStripProps {
   // The panel's id.
   panel: string;
@@ -141,8 +178,9 @@ const styles = StyleSheet.create({ columns: { flex: 1, flexDirection: "row" } })
 export function WithKeyStrip({ panel, theme, children }: WithKeyStripProps): ReactElement {
   const hints = useMemo(() => keyHints(), []);
   const shown = useContext(KeysShownContext);
+  const list = useContext(ListShownContext);
 
-  useRestingHints(panel, hints);
+  useRestingHints(panel, hints, list);
 
   return (
     <KeyHintsContext value={hints}>

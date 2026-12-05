@@ -12,7 +12,7 @@ import { fileBar, KeyboardFocusContext } from "./focus";
 import { FontSizesContext } from "./fonts";
 import { groups } from "./groups";
 import type { OpenFile } from "./groups";
-import { hintsIn } from "./key-hints";
+import { hintsIn, ListShownContext } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useBarFocus, useCommands } from "./keyboard";
 import type { Bar } from "./shortcuts";
@@ -205,6 +205,7 @@ export function FileBar({
   const styles = useStyles(theme);
   const id = useId();
   const header = useRef<View>(null);
+  const list = useContext(ListShownContext);
   const focus = useContext(KeyboardFocusContext);
   const { focused, handlers } = useBarFocus();
 
@@ -238,7 +239,10 @@ export function FileBar({
       <Hinted
         focused={focused}
         hints={() =>
-          hintsIn.fileBar({ part: bar?.actions, collapsed: diff?.collapsed !== undefined }, onMac())
+          hintsIn.fileBar(
+            { part: bar?.actions, collapsed: diff?.collapsed !== undefined, list },
+            onMac(),
+          )
         }
       />
       <View

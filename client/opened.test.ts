@@ -3,8 +3,8 @@ import { expect, test } from "vitest";
 
 import { nothingHidden } from "../test/changes";
 import { comparedChanges, fileGroup, hiddenSections, opened } from "../test/committed-changes";
-import type { Changes, OpenFile } from "./groups";
-import { listedAnew, openedAfter } from "./opened";
+import type { Changes, Hidden, Open, OpenFile } from "./groups";
+import { listedAnew, openNow } from "./opened";
 import type { ListedOf } from "./opened";
 
 // The changes of a clean worktree whose branch's commits change the files at the paths.
@@ -17,6 +17,16 @@ const other = "refs/heads/other...";
 
 // What a tab that has listed no changes yet has listed.
 const [nothing]: ListedOf[] = [];
+
+// What's open once the changes are listed anew, until something's selected in Commits.
+function openedAfter(
+  open: Open | undefined,
+  listed: ListedOf | undefined,
+  next: ListedOf,
+  hidden: Hidden,
+): Open | undefined {
+  return openNow(open, listed, next, { hidden, opens: undefined, selected: undefined });
+}
 
 test("changes are listed anew once they're other changes than those listed before, of what the tab compares then", () => {
   const changes = committed("a");

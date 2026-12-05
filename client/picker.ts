@@ -105,6 +105,13 @@ export function distanceText(
     : `\u2191${distance.ahead} \u2193${distance.behind}`;
 }
 
+// Whether the row is of what's picked now as the one of the two its picker picks, which the picker
+// marks: the default's row while nothing else is picked, and not then the row of the branch the
+// default is.
+export function isPicked({ pick }: PickerRow, picking: Picking, { picked }: Comparison): boolean {
+  return pick === picked[picking];
+}
+
 // The index of the row of `count` rows that ↓ (1) or ↑ (-1) moves to from the one at the index: the
 // next or the one before, and past either end, the one at the end.
 export function steppedRow(index: number, step: 1 | -1, count: number): number {
@@ -115,6 +122,13 @@ export function steppedRow(index: number, step: 1 | -1, count: number): number {
 export const pickerLabels: Record<Picking, string> = {
   base: "Compare with base",
   head: "Compare head",
+};
+
+// What a picker's field says while nothing's typed in it: which of the two it picks, and what can
+// be typed there.
+export const pickerPlaceholders: Record<Picking, string> = {
+  base: "Base: a branch or commit",
+  head: "Head: a branch or commit",
 };
 
 // The commit of the other of the two from the one a picker picks, which each branch's distance is

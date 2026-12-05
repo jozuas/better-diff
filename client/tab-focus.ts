@@ -1,4 +1,5 @@
 import type { OpenFile } from "./groups";
+import type { SidebarStop } from "./sidebar-stops";
 import type { SidebarTab } from "./tab-state";
 
 // The sidebar as it shows Files or Commits, or neither while it has no tabs, as it then lists what
@@ -13,6 +14,21 @@ interface SidebarShown {
 // Where in the sidebar focus moves to: what's open in a tab, or in Files with nothing open, the
 // filter; only what's open, if anything is, as once the panel opens; or the filter, in Files.
 type SidebarPlace = "open" | "openOnly" | "filter";
+
+// Where focus moves in the sidebar's tab that shows: to a row or a heading, or with none to take it,
+// where toFilter moves it.
+export interface Landing {
+  toStop: (stop: SidebarStop | undefined) => void;
+  toFilter: () => void;
+}
+
+// Where focus moves in the sidebar's tab that shows, given where `focus` moves it: to a row or a
+// heading, as `focus` does, and with none to take it, to the tab itself, as `toTab` moves it, where
+// keys act as they do nowhere, rather than to the filter, where the keys pressed next would be
+// typed. Without tabs, to the filter, as `focus` does.
+export function landingIn(tab: SidebarTab | undefined, focus: Landing, toTab: () => void): Landing {
+  return { toStop: focus.toStop, toFilter: tab === undefined ? focus.toFilter : toTab };
+}
 
 // Where keys move focus to in the sidebar's tabs.
 export interface TabFocus {

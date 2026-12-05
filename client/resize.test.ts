@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { defaultWidth, draggedWidth, fileListWidth } from "./resize";
+import { defaultWidth, draggedWidth, fileListWidth, fittedWidth } from "./resize";
 
 const width = fc.integer({ min: -2000, max: 4000 });
 
@@ -55,4 +55,38 @@ test.each([
 
 test("wants the width as it is without a drag", () => {
   expect(draggedWidth(null, 300, 150)).toBe(300);
+});
+
+test.each([
+  [300, 1000, 300],
+  [500, 1000, 500],
+  [501, 1000, 500],
+  [900, 1001, 500],
+  [900, Number.POSITIVE_INFINITY, 900],
+])(
+  "a list of commits that takes %i to show uncut, fit in a panel %i wide, wants %i: no more than half the panel",
+  (fitting, panel, wanted) => {
+    expect(fittedWidth(fitting, panel, "commits")).toBe(wanted);
+  },
+);
+
+test("a list of commits fit to what it lists leaves the diff half the panel at least, and is never wider than what it lists takes", () => {
+  fc.assert(
+    fc.property(fc.nat(4000), fc.nat(4000), (fitting, panel) => {
+      const wanted = fittedWidth(fitting, panel, "commits");
+
+      expect(wanted).toBeLessThanOrEqual(fitting);
+      expect(panel - wanted).toBeGreaterThanOrEqual(panel / 2);
+      expect([fitting, Math.floor(panel / 2)]).toContain(wanted);
+    }),
+  );
+});
+
+test("a list of files fit to what it lists, as that of a sidebar without tabs, wants the width its paths take to show whole, however wide the panel", () => {
+  fc.assert(
+    fc.property(fc.nat(4000), fc.nat(4000), (fitting, panel) => {
+      expect(fittedWidth(fitting, panel, "files")).toBe(fitting);
+      expect(fittedWidth(fitting, panel)).toBe(fitting);
+    }),
+  );
 });

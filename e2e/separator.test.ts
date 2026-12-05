@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { z } from "zod";
 
-import { writeFile } from "../test/repository";
+import { runGit, writeFile } from "../test/repository";
+import { branchOff, commitFile, showTab } from "./commits";
 import { expect, test } from "./fixtures";
 import { box, button, dragBy, dragFrom, group, openFile, row } from "./panel";
 
@@ -192,4 +193,33 @@ test("double-clicking the separator narrows the file list to fit a group's headi
     })
     .toBe(true);
   expect(Number(await separator.getAttribute("aria-valuenow"))).toBeLessThan(280);
+});
+
+test("double-clicking the separator while Commits shows fits the list to its commits' subjects, up to half the panel's width, which a long one leaves the diff", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const subject = Array.from({ length: 4 }, () => "A subject that goes on for longer").join(" ");
+
+  branchOff(repository);
+  commitFile(repository, "a.txt", "changed a\n", subject);
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  const committed = page.getByRole("group", { name: "COMMITTED a.txt" });
+  const separator = page.getByRole("separator", { name: "File list width" });
+
+  await expect(committed).toBeVisible();
+
+  await separator.dblclick();
+
+  await expect(separator).not.toHaveAttribute("aria-valuenow", "280");
+
+  const list = await box(page.getByRole("tablist", { name: "Sidebar", exact: true }));
+  const diff = await box(committed);
+
+  expect(list.width).toBeGreaterThan(280);
+  expect(Math.abs(diff.width - list.width)).toBeLessThanOrEqual(8);
+  expect(runGit(repository, ["log", "--format=%s", "-1"])).toBe(`${subject}\n`);
 });

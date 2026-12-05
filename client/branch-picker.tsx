@@ -1,6 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
-import { ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
+import { Icon, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useContext, useId, useMemo, useState } from "react";
@@ -13,26 +13,31 @@ import { atMost } from "./at-most";
 import type { Comparison } from "./comparison";
 import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
+import { hintsIn } from "./key-hints";
+import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import {
   activeRow,
   distanceText,
+  isPicked,
   moreText,
   otherOf,
   pickerLabels,
   pickerList,
+  pickerPlaceholders,
   rowSteps,
   steppedRow,
 } from "./picker";
 import type { PickerRow, Picking } from "./picker";
 import { commitsOf } from "./refresh";
+import { onMac } from "./web";
 
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
 
   return useMemo(
-    () =>
-      StyleSheet.create({
+    () => ({
+      ...StyleSheet.create({
         picker: { paddingHorizontal: 8, paddingVertical: 8, gap: 6, minWidth: 280 },
         input: {
           minHeight: fonts.row,
@@ -49,7 +54,9 @@ function useStyles(theme: PluginTheme) {
         row: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
         active: { backgroundColor: theme.colors.surface2 },
         line: { flexDirection: "row", alignItems: "center", gap: 12 },
-        label: { fontSize: fonts.text, color: theme.colors.foreground },
+        // The name, and the mark of the one picked close after it.
+        name: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
+        label: { flexShrink: 1, fontSize: fonts.text, color: theme.colors.foreground },
         distance: {
           marginLeft: "auto",
           fontSize: fonts.small,
@@ -58,6 +65,8 @@ function useStyles(theme: PluginTheme) {
         detail: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
         more: { paddingHorizontal: 8, fontSize: fonts.small, color: theme.colors.foregroundMuted },
       }),
+      mark: { size: fonts.buttonIcon, color: theme.colors.foregroundMuted },
+    }),
     [theme, fonts],
   );
 }
@@ -80,6 +89,8 @@ function Dimmed({ text, style }: DimmedProps): ReactElement | null {
 
 interface RowFaceProps {
   row: PickerRow;
+  // Whether it's what's picked now.
+  picked: boolean;
   // How far it is from the other of the two, once it's counted, as it's written.
   distance: string;
   // Whether it's the active one, or the pointer is over it.
@@ -87,15 +98,22 @@ interface RowFaceProps {
   styles: Styles;
 }
 
-// A branch's name, with how far it is from the other of the two at its end, and under it, dimmed,
-// its last commit.
-function RowFace({ row, distance, lit, styles }: RowFaceProps): ReactElement {
+// A branch's name, marked after it while it's what's picked now, with how far it is from the other
+// of the two at its end, and under it, dimmed, its last commit.
+function RowFace({ row, picked, distance, lit, styles }: RowFaceProps): ReactElement {
   return (
     <View style={[styles.row, lit && styles.active]}>
       <View style={styles.line}>
-        <Text selectable={false} numberOfLines={1} style={styles.label}>
-          {row.label}
-        </Text>
+        <View style={styles.name}>
+          <Text selectable={false} numberOfLines={1} style={styles.label}>
+            {row.label}
+          </Text>
+          {picked ? (
+            <View role="img" accessibilityLabel="Picked">
+              <Icon name="Check" size={styles.mark.size} color={styles.mark.color} />
+            </View>
+          ) : null}
+        </View>
         <Dimmed text={distance} style={styles.distance} />
       </View>
       <Dimmed text={row.detail} style={styles.detail} />
@@ -109,7 +127,7 @@ interface RowProps extends Omit<RowFaceProps, "lit"> {
 }
 
 // A picker's row, which picks what it names.
-function Row({ row, distance, active, onPress, styles }: RowProps): ReactElement {
+function Row({ row, picked, distance, active, onPress, styles }: RowProps): ReactElement {
   return (
     <Hoverable
       accessibilityRole="button"
@@ -118,7 +136,13 @@ function Row({ row, distance, active, onPress, styles }: RowProps): ReactElement
       onPress={onPress}
     >
       {({ hovered }) => (
-        <RowFace row={row} distance={distance} lit={hovered || active} styles={styles} />
+        <RowFace
+          row={row}
+          picked={picked}
+          distance={distance}
+          lit={hovered || active}
+          styles={styles}
+        />
       )}
     </Hoverable>
   );
@@ -218,9 +242,10 @@ export function BranchPicker({
 
   return (
     <View nativeID={id} style={styles.picker}>
+      <Hinted focused hints={() => hintsIn.picker(onMac())} />
       <TextInput
         accessibilityLabel={pickerLabels[picking]}
-        placeholder="Branch or commit"
+        placeholder={pickerPlaceholders[picking]}
         placeholderTextColor={theme.colors.foregroundMuted}
         value={typed}
         onChangeText={(text) => {
@@ -243,6 +268,7 @@ export function BranchPicker({
           <Row
             key={row.pick}
             row={row}
+            picked={isPicked(row, picking, comparison)}
             distance={distances[index] ?? ""}
             active={index === shown}
             onPress={() => {

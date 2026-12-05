@@ -6,11 +6,26 @@ import type { SelectedCommit } from "./comparison";
 export const dateStyle: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
 // The commit's message without the trailers at its end, which its bar dims after it.
-export function untrailed({
-  message,
-  trailers,
-}: Pick<SelectedCommit, "message" | "trailers">): string {
+function untrailed({ message, trailers }: Pick<SelectedCommit, "message" | "trailers">): string {
   return message.slice(0, message.length - trailers.length);
+}
+
+// A commit's message without its trailers, as its bar shows it: its subject, which the bar has in
+// bold, and the rest of it.
+interface Titled {
+  subject: string;
+  rest: string;
+}
+
+// The commit's message without its trailers, as its bar shows it: its subject, the paragraph it
+// starts with, as git has it, which the bar has in bold, as `git log` and GitHub set a commit's
+// title apart, and the rest of it, from the blank line after the subject.
+export function titled(commit: Pick<SelectedCommit, "message" | "trailers">): Titled {
+  const text = untrailed(commit);
+  const end = text.indexOf("\n\n");
+  const subject = end === -1 ? text : text.slice(0, end);
+
+  return { subject, rest: text.slice(subject.length) };
 }
 
 // A fact the bar of a commit lists under its message, after its label.

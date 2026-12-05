@@ -4,6 +4,7 @@ import {
   branchOff,
   commitFile,
   commitOnBase,
+  commitRow,
   emptyCommits,
   gitLines,
   hoursAgo,
@@ -12,9 +13,9 @@ import {
 } from "./commits";
 import { expect, test } from "./fixtures";
 import { heading, headingOf } from "./keyboard";
-import { button, group } from "./panel";
+import { box, button, group } from "./panel";
 
-test("COMMITS lists the commits HEAD has that the base hasn't, as git log base..HEAD lists them, the newest first, each with its subject, its author's name, its short hash and how long ago it was written, though a rebase committed them all just now", async ({
+test("COMMITS lists the commits HEAD has that the base hasn't, as git log base..HEAD lists them, the newest first, each with its subject, and on a line under it its author's name, how long ago it was written, though a rebase committed them all just now, and its short hash", async ({
   app,
   page,
   repository,
@@ -38,10 +39,21 @@ test("COMMITS lists the commits HEAD has that the base hasn't, as git log base..
   await showTab(page, "Commits");
 
   await expect(group(page, "COMMITS (3)")).toHaveText([
-    `Add a new fileTess${shortOf(repository, "HEAD")}1m ago`,
-    `Rename the libraryGrace Hopper${shortOf(repository, "HEAD~1")}3h ago`,
-    `Shout the second lineAda Lovelace${shortOf(repository, "HEAD~2")}1d ago`,
+    `Add a new fileTess·1m ago${shortOf(repository, "HEAD")}`,
+    `Rename the libraryGrace Hopper·3h ago${shortOf(repository, "HEAD~1")}`,
+    `Shout the second lineAda Lovelace·1d ago${shortOf(repository, "HEAD~2")}`,
   ]);
+
+  const renamed = commitRow(page, "COMMITS (3)", "Rename the library");
+  const subject = await box(renamed.getByText("Rename the library", { exact: true }));
+  const author = await box(renamed.getByText("Grace Hopper", { exact: true }));
+  const hash = await box(renamed.getByText(shortOf(repository, "HEAD~1"), { exact: true }));
+  const whole = await box(renamed);
+
+  expect(author.y).toBeGreaterThanOrEqual(subject.y + subject.height);
+  expect(author.x).toBe(subject.x);
+  expect(hash.y).toBeGreaterThanOrEqual(subject.y + subject.height);
+  expect(whole.x + whole.width - (hash.x + hash.width)).toBeLessThan(16);
   expect(gitLines(repository, ["log", "--format=%s", "origin/main..HEAD"])).toStrictEqual([
     "Add a new file",
     "Rename the library",

@@ -1,5 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import type { ReactElement } from "react";
+import type { ReactElement, RefObject } from "react";
 import { useContext, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -7,7 +7,7 @@ import { FontSizesContext } from "./fonts";
 import { Hoverable, TintLayer } from "./hoverable";
 import { restMark } from "./key-events";
 import { chordOf } from "./keymap";
-import { tabLabel, tabNames } from "./selecting";
+import { tabDot, tabLabel, tabNames, tabTip } from "./selecting";
 import { ShortcutTip } from "./shortcut-tip";
 import { shortcutText } from "./shortcuts";
 import type { SidebarTab } from "./tab-state";
@@ -49,6 +49,9 @@ function useStyles(theme: PluginTheme) {
         name: { fontSize: fonts.text, fontWeight: "600", color: theme.colors.foregroundMuted },
         shownName: { color: theme.colors.foreground },
         dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.colors.accent },
+        // From the tab's left edge, as the tabs are at the sidebar's left, which would cut off a
+        // tip that showed from the tab's right.
+        tip: { left: 0, right: "auto" },
       }),
     [theme, fonts],
   );
@@ -77,6 +80,8 @@ function TabName({ name, shown, dot, styles }: TabNameProps): ReactElement {
 
 interface TabProps {
   tab: SidebarTab;
+  // What moves focus to it, while it shows.
+  tabRef: RefObject<View | null> | undefined;
   shown: boolean;
   // Whether a dot follows its name.
   dot: boolean;
@@ -86,10 +91,11 @@ interface TabProps {
 }
 
 // One of the tabs, named, which shows what it lists, tinted while the pointer is over it, unless it
-// shows, with the key that shows it once the pointer rests on it.
-function Tab({ tab, shown, dot, onShow, styles, theme }: TabProps): ReactElement {
+// shows, with the key that shows it, and what its dot tells, once the pointer rests on it.
+function Tab({ tab, tabRef, shown, dot, onShow, styles, theme }: TabProps): ReactElement {
   return (
     <Hoverable
+      ref={tabRef}
       dataSet={restMark}
       accessibilityRole="tab"
       accessibilityLabel={tabLabel(tab, dot)}
@@ -104,8 +110,9 @@ function Tab({ tab, shown, dot, onShow, styles, theme }: TabProps): ReactElement
           )}
           <TabName name={tabNames[tab]} shown={shown} dot={dot} styles={styles} />
           <ShortcutTip
-            shortcut={shortcutText(chordOf("panel", tab, onMac()), onMac())}
+            shortcut={tabTip(shortcutText(chordOf("panel", tab, onMac()), onMac()), dot)}
             resting={hovered && !pressed}
+            style={styles.tip}
             theme={theme}
           />
         </View>
@@ -117,6 +124,9 @@ function Tab({ tab, shown, dot, onShow, styles, theme }: TabProps): ReactElement
 interface SidebarTabsProps {
   // The one that shows, while the sidebar has them, and what shows the other.
   tab: SidebarTab | undefined;
+  // What moves focus to the one that shows, where keys reach the panel as they do with focus
+  // nowhere in it that they act on.
+  shownRef: RefObject<View | null>;
   onTab: (tab: SidebarTab) => void;
   // Whether there are uncommitted changes that Files doesn't list, as while something else is
   // selected in Commits.
@@ -127,11 +137,12 @@ interface SidebarTabsProps {
 // The sidebar's tabs, Commits and then Files, at its top, as an editor's tabs are, while it has them: in a
 // bar of their own, filled as a file's bar is, with a line under it, each as wide as its name, with
 // a line after it. The one that shows is in the sidebar's own background, with no line under it, so
-// it's open to what it lists. While there are uncommitted changes Files doesn't list, Commits has a
-// dot after its name, in the accent colour, so that work an agent goes on with isn't missed while
-// what's committed is read.
+// it's open to what it lists. While Files shows and there are uncommitted changes it doesn't list,
+// Commits has a dot after its name, in the accent colour, so that work an agent goes on with isn't
+// missed while what's committed is read.
 export function SidebarTabs({
   tab,
+  shownRef,
   onTab,
   unlisted,
   theme,
@@ -148,8 +159,9 @@ export function SidebarTabs({
         <Tab
           key={each}
           tab={each}
+          tabRef={each === tab ? shownRef : undefined}
           shown={each === tab}
-          dot={each === "commits" && unlisted}
+          dot={tabDot(each, tab, unlisted)}
           onShow={() => {
             onTab(each);
           }}

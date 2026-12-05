@@ -5,7 +5,7 @@ import type { ReactElement, ReactNode } from "react";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { dateStyle, factsOf, untrailed } from "./commit-details";
+import { dateStyle, factsOf, titled } from "./commit-details";
 import type { SelectedCommit } from "./comparison";
 import { totalsOf } from "./counts";
 import type { DiffQueriesOf } from "./diff-queries";
@@ -62,6 +62,7 @@ function useStyles(theme: PluginTheme) {
         lineHeight: fonts.codeLine,
         color: theme.colors.foreground,
       },
+      subject: { fontWeight: "600" },
       trailers: { color: theme.colors.foregroundMuted },
       facts: { gap: 4 },
       fact: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -195,19 +196,21 @@ interface CommitBarProps {
   theme: PluginTheme;
 }
 
-// The commit selected, above its files' diffs: its whole message, in the diff's font, with the
-// trailers at its end dimmed, and under it, one to a row, its author, when it was written, and
+// The commit selected, above its files' diffs: its whole message, in the diff's font, with its
+// subject in bold and the trailers at its end dimmed, and under it, one to a row, its author, when it was written, and
 // committed where that reads differently, a merge commit's parents, how much it changes, and its
 // hash.
 export function CommitBar({ commit, countsQuery, theme }: CommitBarProps): ReactElement {
   const styles = useStyles(theme);
   const now = useMinutes();
+  const { subject, rest } = titled(commit);
 
   return (
     <View role="group" accessibilityLabel={`Commit ${commit.short}`} style={styles.bar}>
       <View dataSet={paseoMonospace}>
         <Text selectable style={styles.message}>
-          {untrailed(commit)}
+          <Text style={styles.subject}>{subject}</Text>
+          {rest}
           <Text style={styles.trailers}>{commit.trailers}</Text>
         </Text>
       </View>

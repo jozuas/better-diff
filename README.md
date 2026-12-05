@@ -40,7 +40,7 @@ The sidebar has two tabs, as Sublime Merge's has: Commits, which lists the branc
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/branches-dark.png">
-  <img alt="A branch three commits ahead of origin/main, named in the bar under the sidebar's Commits tab, each commit with how long ago it was written, and one of them selected: above its files' diffs, its message in a monospace font with its Co-Authored-By trailer dimmed, and under it, one to a row, its author, when it was written and when a rebase committed it, how many files and lines it changes, and its hash" src="docs/screenshots/branches-light.png">
+  <img alt="A branch three commits ahead of origin/main, named in the bar under the sidebar's Commits tab, each commit's subject over its author, how long ago it was written and its hash, and one of them selected: above its files' diffs, its message in a monospace font with its subject in bold and its Co-Authored-By trailer dimmed, and under it, one to a row, its author, when it was written and when a rebase committed it, how many files and lines it changes, and its hash" src="docs/screenshots/branches-light.png">
 </picture>
 
 ### Find in the diff

@@ -220,6 +220,18 @@ export function listsOnTo(read: ReadCommits | undefined, selected: string | unde
   );
 }
 
+// The commit focus moves to once a group lists more of its commits, where the row that asks for
+// them had focus: the last of those it listed as it was asked, when it listed so many, which is
+// just above where that row was, so that ↓ moves on to the first of the new ones, rather than
+// focus going down the list with the row. None until it lists more than it did, nor unless it was
+// asked, which is as if it was asked when it listed more than any group does.
+export function lastBefore(
+  commits: readonly Commit[],
+  asked = Number.POSITIVE_INFINITY,
+): Commit | undefined {
+  return commits.length <= asked ? undefined : commits[asked - 1];
+}
+
 // What a group shows of its commits, as read, if they are: none while it's collapsed.
 function shownCommits(read: ReadCommits | undefined, collapsed: boolean): ReadCommits {
   return read === undefined || collapsed ? { ...noCommits, readAt: 0 } : read;

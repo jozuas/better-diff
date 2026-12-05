@@ -4,6 +4,8 @@ import {
   commitBar,
   commitFile,
   commitRow,
+  hint,
+  pickerField,
   saying,
   shortOf,
   showTab,
@@ -116,7 +118,7 @@ test("while the uncommitted changes are selected, Files lists them in the worktr
   expect(status(repository)).toBe("?? b.txt\n");
 });
 
-test("while something else is selected and there are uncommitted changes, Commits has a dot after its name", async ({
+test("while something else is selected, there are uncommitted changes, and Files shows, Commits has a dot after its name, which its tip tells of, and none while Commits shows, where their row is", async ({
   app,
   page,
   repository,
@@ -124,18 +126,30 @@ test("while something else is selected and there are uncommitted changes, Commit
   commitOneLeaveOne(repository);
 
   await app.openPanel();
-  await showTab(page, "Commits");
 
   await expect(sidebarTab(page, "Commits")).toHaveAccessibleName("Commits");
 
+  await showTab(page, "Commits");
   await heading(page, "COMMITS (1)").click();
+
+  await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
+  await expect(uncommittedRow(page)).toBeVisible();
+  await expect(sidebarTab(page, "Commits")).toHaveAccessibleName("Commits");
+
+  await showTab(page, "Files");
 
   await expect(sidebarTab(page, "Commits")).toHaveAccessibleName("Commits, uncommitted changes");
 
+  await sidebarTab(page, "Commits").hover();
+
+  await expect(sidebarTab(page, "Commits").getByRole("tooltip")).toHaveText(
+    "C · Uncommitted changes",
+  );
+
   runGit(repository, ["clean", "--quiet", "--force"]);
 
-  await expect(uncommittedRow(page, true)).toBeVisible();
   await expect(sidebarTab(page, "Commits")).toHaveAccessibleName("Commits");
+  await expect(sidebarTab(page, "Commits").getByRole("tooltip")).toHaveText("C");
   expect(status(repository)).toBe("");
 });
 
@@ -263,6 +277,45 @@ test("F shows Files and C shows Commits, from anywhere in the panel but a text f
   await expect(filter).toHaveValue("fc");
   await expect(sidebarTab(page, "Files")).toHaveAttribute("aria-selected", "true");
   expect(status(repository)).toBe("?? b.txt\n");
+});
+
+test("with nothing open in Files, focus moves to the Files tab rather than to the filter, as the last uncommitted file goes, and with F or an arrow, so that the keys pressed next aren't typed", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitOneLeaveOne(repository);
+
+  await app.openPanel();
+  await expect(button(page, "b.txt")).toBeFocused();
+
+  runGit(repository, ["clean", "--quiet", "--force"]);
+
+  await expect(saying(page, "No uncommitted changes")).toBeVisible();
+  await expect(sidebarTab(page, "Files")).toBeFocused();
+
+  await page.keyboard.press("c");
+
+  await expect(uncommittedRow(page, true)).toBeFocused();
+
+  await page.keyboard.press("f");
+
+  await expect(sidebarTab(page, "Files")).toBeFocused();
+  await expect(hint(page, "↓", "File list")).toBeVisible();
+
+  await page.keyboard.press("ArrowDown");
+
+  await expect(sidebarTab(page, "Files")).toBeFocused();
+
+  await page.keyboard.press("b");
+
+  await expect(pickerField(page, "base")).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await showTab(page, "Files");
+
+  await expect(page.getByRole("textbox", { name: "Filter files" })).toHaveValue("");
+  expect(status(repository)).toBe("");
 });
 
 test("→ in COMMITS's heading, selected while only the first committed file is open, as once a tab starts with nothing uncommitted, opens all the branch's files, with focus in their diff", async ({

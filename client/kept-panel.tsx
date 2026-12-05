@@ -24,8 +24,8 @@ import { toggled } from "./groups";
 import type { Changes, Hidden, Open } from "./groups";
 import { selecting, selectionNow, showing } from "./kept-selection";
 import type { Selection, SelectionNow } from "./kept-selection";
-import { listedAnew, openedAfter } from "./opened";
-import type { ListedOf } from "./opened";
+import { listedAnew, openNow } from "./opened";
+import type { ListedOf, Showing } from "./opened";
 import type { Picking } from "./picker";
 import { commitsOf } from "./refresh";
 import { narrowedOf } from "./selecting";
@@ -190,24 +190,24 @@ function useCompared(
 // action on it or an agent's change: past a hunk acted on, the next one is where it was. Once
 // they're listed of another base or head than the tab compared, the first file the sidebar lists,
 // as on opening Better Diff. What `opens` has opens in place of all that, once it has something.
+// Whatever opens, or is opened, is as what's selected in Commits lists it.
 function useOpen(
   kept: Open | undefined,
   changes: Changes | undefined,
-  hidden: Hidden,
   compared: string,
-  opens: SelectionNow["opens"],
+  shows: Showing,
 ) {
   const [open, setOpen] = useState(kept);
   const [listed, setListed] = useState<ListedOf>();
   const next = listedAnew(changes, compared, listed);
+  const now = openNow(open, listed, next, shows);
 
   if (next !== undefined) {
     setListed(next);
-    setOpen(openedAfter(open, listed, next, hidden));
   }
 
-  if (opens !== undefined) {
-    setOpen(opens.open);
+  if (now !== open) {
+    setOpen(now);
   }
 
   return [open, setOpen] as const;
@@ -275,15 +275,14 @@ function useKeptState(tab: PluginTab, directory: string, changes: Listed | undef
     },
   });
 
-  const { selected, opens } = useSelection(keptSelection, setKeptSelection, compared, hidden);
+  const selection = useSelection(keptSelection, setKeptSelection, compared, hidden);
+  const { selected } = selection;
 
-  const [open, setOpen] = useOpen(
-    started.open,
-    compared?.listing,
+  const [open, setOpen] = useOpen(started.open, compared?.listing, JSON.stringify(picked), {
     hidden,
-    JSON.stringify(picked),
-    opens,
-  );
+    opens: selection.opens,
+    selected: selection.keep ?? selected,
+  });
 
   // Has what's selected, what's open, and what was open in the uncommitted changes, as given.
   function select(next: Selection<Selected> | undefined): void {

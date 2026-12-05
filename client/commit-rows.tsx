@@ -64,8 +64,9 @@ interface CommitRowProps {
   commitStyles: CommitStyles;
 }
 
-// A commit's row: its subject, and at its end its author's name, its short hash and how long ago it
-// was committed. Pressed, it selects the commit, so Files lists its files. With focus in it, keys
+// A commit's row: its subject, and under it, dimmed, its author's name, how long ago it was written,
+// and at the line's end its short hash, so the subject has the row's width, as narrow as the
+// sidebar starts. Pressed, it selects the commit, so Files lists its files. With focus in it, keys
 // move focus on through Commits, → moves it into the commit's files' diffs, and Escape selects
 // COMMITS's heading.
 function RowOfCommit({
@@ -106,24 +107,22 @@ function RowOfCommit({
         accessibilityRole="button"
         accessibilityLabel={commitLabel(commit)}
         accessibilityState={{ selected }}
-        style={[styles.row, styles[look]]}
+        style={[styles.row, commitStyles.commit, styles[look]]}
         onPress={() => {
           onSelect(group, commit.hash);
         }}
         {...handlers}
       >
-        <View style={commitStyles.line}>
-          <Text
-            numberOfLines={1}
-            style={[styles.path, commitStyles.subject, look === "plain" && styles.dimmedPath]}
-          >
-            {commit.subject}
-          </Text>
+        <Text numberOfLines={1} style={[styles.path, look === "plain" && styles.dimmedPath]}>
+          {commit.subject}
+        </Text>
+        <View style={commitStyles.facts}>
           <Text numberOfLines={1} style={commitStyles.author}>
             {commit.author}
           </Text>
-          <Text style={commitStyles.detail}>{commit.short}</Text>
+          <Text style={commitStyles.detail}>·</Text>
           <Text style={commitStyles.detail}>{agoOf(commit.authored, now)}</Text>
+          <Text style={commitStyles.hash}>{commit.short}</Text>
         </View>
       </Pressable>
     </View>
@@ -137,6 +136,8 @@ export const CommitRow = memo(RowOfCommit);
 interface MoreRowProps {
   group: CommitGroup;
   onMore: () => void;
+  // Hears focus come to it and go.
+  onFocused: (focused: boolean) => void;
   onCommitKey: OnCommitKey;
   styles: SidebarStyles;
   commitStyles: CommitStyles;
@@ -147,6 +148,7 @@ interface MoreRowProps {
 export function MoreRow({
   group,
   onMore,
+  onFocused,
   onCommitKey,
   styles,
   commitStyles,
@@ -180,6 +182,14 @@ export function MoreRow({
         style={[styles.row, styles[lookOf(false, false, revealed)]]}
         onPress={onMore}
         {...handlers}
+        onFocus={() => {
+          handlers.onFocus();
+          onFocused(true);
+        }}
+        onBlur={() => {
+          handlers.onBlur();
+          onFocused(false);
+        }}
       >
         <Text style={commitStyles.more}>Show more commits</Text>
       </Pressable>

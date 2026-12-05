@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { selectedCommit } from "../test/compared";
-import { dateStyle, factsOf, untrailed } from "./commit-details";
+import { dateStyle, factsOf, titled } from "./commit-details";
 
 const format = new Intl.DateTimeFormat("en-GB", { ...dateStyle, timeZone: "UTC" });
 
@@ -52,15 +52,49 @@ test("lists when a commit was committed only where that's in another minute than
   );
 });
 
-test("leaves the trailers at its end out of a commit's message, and only them", () => {
-  const text = fc.string({ unit: fc.constantFrom("a", ":", " ", "\n", "\r", "\t", "é", "😀") });
+const text = fc.string({ unit: fc.constantFrom("a", ":", " ", "\n", "\r", "\t", "é", "😀") });
 
+test("a commit's message shows whole, as its subject and the rest of it, but for the trailers at its end, and only them", () => {
   fc.assert(
     fc.property(text, text, (message, trailers) => {
-      expect(untrailed({ message: message + trailers, trailers })).toBe(message);
+      const { subject, rest } = titled({ message: message + trailers, trailers });
+
+      expect(subject + rest).toBe(message);
     }),
   );
 });
+
+test("a commit's subject is the paragraph its message starts with, up to the first blank line, which the rest starts with", () => {
+  fc.assert(
+    fc.property(text, (message) => {
+      const { subject, rest } = titled({ message, trailers: "" });
+
+      expect(subject).not.toContain("\n\n");
+      expect(rest).toMatch(/^(?:\n\n[\s\S]*)?$/u);
+    }),
+    {
+      examples: [["Fix the login\n\nIt failed.\n\nTwice."], ["Fix\nthe login"], [""], ["\n\nLate"]],
+    },
+  );
+});
+
+test.each([
+  ["Fix the login", "", "Fix the login", ""],
+  ["Fix the login\n\nIt failed.\n\nTwice.\n", "", "Fix the login", "\n\nIt failed.\n\nTwice.\n"],
+  ["Fix\nthe login\n\nIt failed.", "", "Fix\nthe login", "\n\nIt failed."],
+  [
+    "Fix the login\n\nCo-Authored-By: A <a@b.c>\n",
+    "Co-Authored-By: A <a@b.c>\n",
+    "Fix the login",
+    "\n\n",
+  ],
+  ["", "", "", ""],
+])(
+  "the message %j, with the trailers %j, has the subject %j, and after it %j",
+  (message, trailers, subject, rest) => {
+    expect(titled({ message, trailers })).toStrictEqual({ subject, rest });
+  },
+);
 
 test.each([
   [[], ["None, a root commit"]],

@@ -1,16 +1,14 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { commitGroup, commitHash, opened, sectionNames } from "../test/committed-changes";
+import {
+  commitHash,
+  opened,
+  sectionNames,
+  selectable as selected,
+} from "../test/committed-changes";
 import { keptOf, shownIn, startingTab, tabState } from "./tab-state";
-import type { Selected, Shown, TabState } from "./tab-state";
-
-// What's selected in Commits: the uncommitted changes, all the head's commits, a commit selected in
-// a group of commits, or all that's new on the base.
-const selected: fc.Arbitrary<Selected> = fc.oneof(
-  fc.constantFrom("uncommitted" as const, "commits" as const, "newOnBase" as const),
-  fc.record({ group: commitGroup, hash: commitHash }, { noNullPrototype: true }),
-);
+import type { Shown, TabState } from "./tab-state";
 
 const sidebarTab = fc.constantFrom("files" as const, "commits" as const);
 

@@ -26,7 +26,7 @@ import { ListedCommits } from "./listed-commits";
 import type { ListedPages } from "./listed-commits";
 import type { Picking } from "./picker";
 import { Queried } from "./queried";
-import { fileListWidth } from "./resize";
+import { fileListWidth, fittedWidth } from "./resize";
 import { Separator } from "./separator";
 import type { Selected, SidebarTab } from "./tab-state";
 import { fittingWidth } from "./web";
@@ -141,11 +141,12 @@ function useIgnoring(directory: string, refresh: () => Promise<void>): Ignoring 
 }
 
 // The file list's width, from the one kept, as its separator is dragged, or fit to what the list
-// with the id shows, kept once it's let go, and no wider than the panel's width leaves room for.
+// with the id shows, in the sidebar's tab that shows, kept once it's let go, and no wider than the
+// panel's width leaves room for.
 function useFileListWidth(
   kept: number,
   onKept: (width: number) => void,
-  id: string,
+  { id, tab }: { id: string; tab: SidebarTab | undefined },
   panel: number,
 ) {
   const [wanted, setWanted] = useState(kept);
@@ -160,7 +161,9 @@ function useFileListWidth(
     onResize: setWanted,
     onResized,
     onFit: () => {
-      onResized(fittingWidth(id) ?? wanted);
+      const fitting = fittingWidth(id);
+
+      onResized(fitting === null ? wanted : fittedWidth(fitting, panel, tab));
     },
   };
 }
@@ -218,7 +221,7 @@ export function Sidebar({
   const { width, onResize, onResized, onFit } = useFileListWidth(
     kept,
     onWidth,
-    fileList,
+    { id: fileList, tab: tabShown(compared, sidebarTab) },
     panelWidth,
   );
 

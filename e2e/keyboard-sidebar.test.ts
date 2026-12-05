@@ -166,7 +166,7 @@ test("Shift+Enter and Shift+Backspace in a file's row act on the file as the row
   expect(status(repository)).toBe("M  a.txt\n?? c.txt\n");
 });
 
-test("once an action runs from a file's row and no file is left for the view to move on to, focus moves to the row or heading that takes its place, or with none left in Files, to its filter", async ({
+test("once an action runs from a file's row and no file is left for the view to move on to, focus moves to the row or heading that takes its place, or with none left in Files, to the Files tab, where the keys pressed next aren't typed", async ({
   app,
   page,
   repository,
@@ -182,7 +182,15 @@ test("once an action runs from a file's row and no file is left for the view to 
   await page.keyboard.press("Shift+Backspace");
 
   await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
-  await expect(page.getByRole("textbox", { name: "Filter files" })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Files", exact: true })).toBeFocused();
+
+  await page.keyboard.press("c");
+
+  await expect(page.getByRole("tab", { name: "Commits", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByRole("textbox", { name: "Filter files" })).toHaveCount(0);
   expect(status(repository)).toBe("");
 });
 

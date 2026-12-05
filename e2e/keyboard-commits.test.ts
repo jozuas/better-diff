@@ -130,6 +130,68 @@ test("Show more commits takes focus as a commit's row does, and Enter presses it
   await expect(button(page, "Show more commits")).toHaveCount(0);
 });
 
+test("once Show more commits lists more with focus in it, focus moves to the last commit listed before them, and ↓ moves on to the first of them, selecting it", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  emptyCommits(repository, "Step", 205);
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await button(page, "Show more commits").focus();
+  await page.keyboard.press("Enter");
+
+  await expect(group(page, "COMMITS (205)")).toHaveCount(201);
+  await expect(commitRow(page, "COMMITS (205)", "Step 106")).toBeFocused();
+  await expect(button(page, "Show more commits")).toBeVisible();
+
+  await page.keyboard.press("ArrowDown");
+
+  await expect(commitRow(page, "COMMITS (205)", "Step 105")).toBeFocused();
+  await expect(commitBar(page, shortOf(repository, "HEAD~100"))).toBeVisible();
+  expect(runGit(repository, ["log", "--format=%s", "-1", "HEAD~100"])).toBe("Step 105\n");
+});
+
+test("the strip names what ← from the diff, and an arrow pressed nowhere, move focus to by the sidebar's tab that shows: the file list, or while Commits shows, the commit list", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitFile(repository, "a.txt", "changed a\n");
+
+  const before = state(repository);
+
+  await app.openPanel();
+  await expect(button(page, "a.txt")).toBeFocused();
+  await expect(hunkBar(page, "a.txt")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+  await expect(hint(page, "←", "File list")).toBeVisible();
+
+  await page.keyboard.press("c");
+
+  await expect(heading(page, "COMMITS (1)")).toBeFocused();
+
+  await page.keyboard.press("ArrowRight");
+
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+  await expect(hint(page, "←", "Commit list")).toBeVisible();
+  await expect(hint(page, "←", "File list")).toHaveCount(0);
+
+  await page.keyboard.press("ArrowLeft");
+
+  await expect(heading(page, "COMMITS (1)")).toBeFocused();
+
+  await sidebarTab(page, "Commits").click();
+
+  await expect(hint(page, "↓", "Commit list")).toBeVisible();
+  expect(state(repository)).toBe(before);
+});
+
 test("Enter and Backspace do nothing in a committed file's row or bar, nor on a commit's row, and the strip names only the keys that move, and those that pick what's compared", async ({
   app,
   page,

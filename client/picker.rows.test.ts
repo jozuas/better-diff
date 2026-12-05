@@ -1,15 +1,18 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { comparedCommit, comparisonOf, feature } from "../test/compared";
+import { branchOf, commitOf, comparedCommit, comparisonOf, feature } from "../test/compared";
 import {
   activeRow,
   compareKeyText,
   distanceText,
+  isPicked,
   moreText,
   otherOf,
   pickedWith,
   pickerLabels,
+  pickerList,
+  pickerPlaceholders,
   rowSteps,
   steppedRow,
 } from "./picker";
@@ -94,6 +97,46 @@ test.each([
 
 test("a picker is named by which of the two it picks", () => {
   expect(pickerLabels).toStrictEqual({ base: "Compare with base", head: "Compare head" });
+});
+
+test("a picker's field says which of the two it picks, and what can be typed in it", () => {
+  expect(pickerPlaceholders).toStrictEqual({
+    base: "Base: a branch or commit",
+    head: "Head: a branch or commit",
+  });
+});
+
+const listed = {
+  branches: [branchOf("main"), branchOf("origin/main", { ref: "refs/remotes/origin/main" })],
+  readAt: 0,
+};
+
+// The labels of the rows a picker of one of the two marks as what's picked now, of a comparison.
+function marked(
+  picking: "base" | "head",
+  comparison: ReturnType<typeof comparisonOf>,
+  typed = "",
+): string[] {
+  return pickerList(picking, comparison, { listed, typed, named: commitOf() })
+    .rows.filter((row) => isPicked(row, picking, comparison))
+    .map(({ label }) => label);
+}
+
+test("a picker marks the row of what's picked now: its default's, until something else is picked, though a branch's row names the same branch", () => {
+  expect(marked("base", comparisonOf())).toStrictEqual(["Default: origin/main"]);
+  expect(marked("head", comparisonOf())).toStrictEqual(["Default: fix-login"]);
+});
+
+test("a picker marks the row of the branch picked, or of the commit, once what's typed names it, and never the other's of the two", () => {
+  const picked = { base: "refs/remotes/origin/main", head: "refs/heads/main" };
+  const comparison = comparisonOf({ picked });
+  const atCommit = comparisonOf({ picked: { base: commitOf().hash, head: "worktree" } });
+
+  expect(marked("base", comparison)).toStrictEqual(["origin/main"]);
+  expect(marked("head", comparison)).toStrictEqual(["main"]);
+  expect(marked("base", atCommit)).toStrictEqual([]);
+  expect(marked("base", atCommit, "a1b2")).toStrictEqual([`Commit ${commitOf().short}`]);
+  expect(marked("head", atCommit, "a1b2")).toStrictEqual([]);
 });
 
 test("the base's picker counts each branch's distance from the head", () => {

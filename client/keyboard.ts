@@ -1,5 +1,5 @@
 // Stryker disable all: this module imports react-native, which Vitest can't load.
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 
 import type { Controls } from "./actions";
@@ -8,8 +8,6 @@ import { entersOnList } from "./focus-requests";
 import type { FocusRequests } from "./focus-requests";
 import { atRest, handled, heard, restMark } from "./key-events";
 import type { KeyEvent } from "./key-events";
-import { hintsIn } from "./key-hints";
-import type { KeyHints } from "./key-hints";
 import type { CommandIn, Place } from "./keymap";
 import type { Point } from "./menu";
 import { openCommand, panelCommand } from "./panel-keys";
@@ -234,23 +232,6 @@ export function usePanelKeys(
   useListener(id, "focusout", ({ relatedTarget }) => {
     if (relatedTarget !== null) {
       focus.abandon();
-    }
-  });
-}
-
-// Shows the keys that work with focus nowhere in the panel with the id that keys act on, in the
-// panel's strip, while focus is there.
-export function useRestingHints(id: string, hints: KeyHints): void {
-  const owner = useId();
-
-  useListener(id, "focusin", ({ target }, own) => {
-    if (atRest(target, own)) {
-      hints.show(owner, hintsIn.nowhere(onMac()));
-    }
-  });
-  useListener(id, "focusout", ({ target }, own) => {
-    if (atRest(target, own)) {
-      hints.hide(owner);
     }
   });
 }

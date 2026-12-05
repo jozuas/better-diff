@@ -8,6 +8,7 @@ import { chordsOf, chordText } from "./keymap";
 import type { Command, CommandIn, Place } from "./keymap";
 import { actionCommand } from "./shortcuts";
 import type { Level } from "./shortcuts";
+import type { SidebarTab } from "./tab-state";
 
 // Keys, as they're written, and what they do there, in a word or two.
 export interface Hint {
@@ -72,24 +73,37 @@ function anywhere(mac: boolean): Hint[] {
   ];
 }
 
+// What a key that moves focus to the sidebar is said to move it to, by which of its tabs shows, if
+// it has them: what the tab lists, and without tabs the files, as all it lists then.
+function listOf(tab: SidebarTab | undefined): string {
+  return tab === "commits" ? "Commit list" : "File list";
+}
+
+// What a bar's keys move focus out to: what the sidebar's tab that shows lists, if it has tabs.
+interface BarKeys {
+  list: SidebarTab | undefined;
+}
+
 // What a file's bar's keys act on: its actions, once its diff is read, and whether it's collapsed.
-interface FileBarKeys {
+interface FileBarKeys extends BarKeys {
   part: Actions | undefined;
   collapsed: boolean;
 }
 
 // What a hunk's or a mode change's bar's keys act on: its actions, and its file's.
-interface PartBarKeys {
+interface PartKeys {
   part: Actions;
   file: Actions;
 }
 
+type PartBarKeys = PartKeys & BarKeys;
+
 // The keys that move focus from a bar.
-function fromBar(mac: boolean): Hint[] {
+function fromBar(list: SidebarTab | undefined, mac: boolean): Hint[] {
   return [
     ...keyed("bar", ["down", "up"], "Move", mac),
     ...keyed("bar", ["fileDown", "fileUp"], "File", mac),
-    ...keyed("bar", ["out"], "File list", mac),
+    ...keyed("bar", ["out"], listOf(list), mac),
     ...anywhere(mac),
   ];
 }
@@ -152,38 +166,35 @@ export const hintsIn = {
     ...keyed("filter", ["clear"], empty ? "File list" : "Clear", mac),
     ...keyed("panel", ["find"], "Find", mac),
   ],
-  fileBar: ({ part, collapsed }: FileBarKeys, mac: boolean): Hint[] => [
+  fileBar: ({ part, collapsed, list }: FileBarKeys, mac: boolean): Hint[] => [
     ...acting("bar", "part", part, mac),
     ...(collapsed ? keyed("bar", ["more"], "Show diff", mac) : []),
-    ...fromBar(mac),
+    ...fromBar(list, mac),
   ],
-  modeBar: ({ part, file }: PartBarKeys, mac: boolean): Hint[] => [
+  modeBar: ({ part, file, list }: PartBarKeys, mac: boolean): Hint[] => [
     ...acting("bar", "part", part, mac),
     ...acting("bar", "file", file, mac, " File"),
-    ...fromBar(mac),
+    ...fromBar(list, mac),
   ],
   // A hunk's bar, or its selected lines while it has any, by its file's group.
   hunk: (
     group: GroupName,
-    { selected, sideBySide }: { selected: boolean; sideBySide: boolean },
+    { selected, sideBySide, list }: { selected: boolean; sideBySide: boolean } & BarKeys,
     mac: boolean,
   ): Hint[] =>
     selected
       ? hintsIn.lines({ part: lineActions[group], file: fileActions[group], sideBySide }, mac)
-      : hintsIn.hunkBar({ part: hunkActions[group], file: fileActions[group] }, mac),
-  hunkBar: ({ part, file }: PartBarKeys, mac: boolean): Hint[] => [
+      : hintsIn.hunkBar({ part: hunkActions[group], file: fileActions[group], list }, mac),
+  hunkBar: ({ part, file, list }: PartBarKeys, mac: boolean): Hint[] => [
     ...acting("bar", "part", part, mac),
     ...acting("bar", "file", file, mac, " File"),
     ...keyed("bar", ["into"], "Lines", mac),
     ...keyed("bar", ["more"], "Lines above", mac),
     ...keyed("bar", ["moreFile"], "Entire file", mac),
-    ...fromBar(mac),
+    ...fromBar(list, mac),
   ],
   // A hunk's selected lines, side by side or inline.
-  lines: (
-    { part, file, sideBySide }: PartBarKeys & { sideBySide: boolean },
-    mac: boolean,
-  ): Hint[] => [
+  lines: ({ part, file, sideBySide }: PartKeys & { sideBySide: boolean }, mac: boolean): Hint[] => [
     ...acting("lines", "part", part, mac),
     ...keyed("lines", ["extendDown", "extendUp"], "Select", mac),
     ...keyed("lines", ["down", "up"], "Move", mac),
@@ -200,9 +211,15 @@ export const hintsIn = {
     ...keyed("find", ["matchCase"], "Match case", mac),
     ...keyed("find", ["close"], "Close", mac),
   ],
+  // A picker of the base or the head, with focus in its field.
+  picker: (mac: boolean): Hint[] => [
+    ...keyed("picker", ["down", "up"], "Move", mac),
+    { keys: chordText({ key: "Enter" }, mac), does: "Pick" },
+    { keys: chordText({ key: "Escape" }, mac), does: "Close" },
+  ],
   // Nowhere in the panel that keys act on.
-  nowhere: (mac: boolean): Hint[] => [
-    ...keyed("nowhere", ["open"], "File list", mac),
+  nowhere: (list: SidebarTab | undefined, mac: boolean): Hint[] => [
+    ...keyed("nowhere", ["open"], listOf(list), mac),
     ...anywhere(mac),
   ],
 };
@@ -265,6 +282,9 @@ export function keyHints(): KeyHints {
 
 // Whether the panel shows its strip of keys, as the settings say, and until they do, as they start.
 export const KeysShownContext = createContext(viewSettings.schema.parse({}).showKeys);
+
+// Which of the sidebar's tabs shows, while it has them, which the hints name what it lists by.
+export const ListShownContext = createContext<SidebarTab | undefined>(undefined);
 
 // The panel's, which the places focus is in show their hints with.
 export const KeyHintsContext = createContext(keyHints());

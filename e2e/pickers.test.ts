@@ -13,6 +13,7 @@ import {
   picker,
   pickerField,
   pickerRow,
+  saying,
   shortOf,
   showTab,
   sidebarTab,
@@ -176,7 +177,8 @@ test("a head other than the worktree has no uncommitted changes, so Commits has 
 
   await expect(page.getByRole("textbox", { name: "Filter files" })).toBeVisible();
   await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
-  await expect(headingOf(page, "COMMITTED FILES")).toHaveCount(0);
+  await expect(heading(page, "COMMITTED FILES (0)")).toBeVisible();
+  await expect(saying(page, "No changes")).toBeVisible();
 
   await showTab(page, "Commits");
 
@@ -185,10 +187,10 @@ test("a head other than the worktree has no uncommitted changes, so Commits has 
 
   await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
   await expect(uncommittedRow(page)).toBeVisible();
-  await expect(sidebarTab(page, "Commits")).toHaveAccessibleName("Commits, uncommitted changes");
 
   await showTab(page, "Files");
 
+  await expect(sidebarTab(page, "Commits")).toHaveAccessibleName("Commits, uncommitted changes");
   await expect(group(page, "COMMITTED FILES (1)")).toHaveText(["a.txt"]);
   expect(runGit(repository, ["status", "--porcelain"])).toBe(" M a.txt\n");
 });

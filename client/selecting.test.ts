@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { commitGroup, commitHash } from "../test/committed-changes";
+import { commitGroup, selectable as selected } from "../test/committed-changes";
 import { comparisonOf, feature } from "../test/compared";
 import { filePath } from "../test/file-names";
 import {
@@ -10,6 +10,8 @@ import {
   hasTabs,
   narrowedOf,
   sameSelected,
+  tabDot,
+  tabTip,
   seenAgain,
   seenOf,
   selectedOf,
@@ -25,12 +27,6 @@ const unborn = { name: "new-branch", ref: "refs/heads/new-branch", commit: null 
 
 const none = { modified: [], untracked: [], staged: [] };
 const some = { modified: ["a"], untracked: [], staged: [] };
-
-// Anything that can be selected in Commits.
-const selected: fc.Arbitrary<Selected> = fc.oneof(
-  fc.constantFrom<Selected>("uncommitted", "commits", "newOnBase"),
-  fc.record({ group: commitGroup, hash: commitHash }, { noNullPrototype: true }),
-);
 
 const groupFiles = fc.uniqueArray(filePath, { maxLength: 4 });
 
@@ -78,6 +74,31 @@ test.each([
 ] as const)("the %s tab, with a dot: %s, is called %s", (tab, dot, label) => {
   expect(tabLabel(tab, dot)).toBe(label);
 });
+
+test.each([
+  ["commits", "files", true, true],
+  ["commits", "commits", true, false],
+  ["commits", "files", false, false],
+  ["files", "files", true, false],
+  ["files", "commits", true, false],
+] as const)(
+  "the %s tab, while %s shows, and Files doesn't list some uncommitted changes: %s, has a dot: %s",
+  (tab, shown, unlisted, dot) => {
+    expect(tabDot(tab, shown, unlisted)).toBe(dot);
+  },
+);
+
+test.each([
+  ["C", false, "C"],
+  [undefined, false, undefined],
+  ["C", true, "C · Uncommitted changes"],
+  [undefined, true, "Uncommitted changes"],
+])(
+  "a tab shown by %j, with a dot: %s, has %j show once the pointer rests on it",
+  (key, dot, tip) => {
+    expect(tabTip(key, dot)).toBe(tip);
+  },
+);
 
 test.each<[Selected | undefined, unknown]>([
   ["uncommitted", undefined],

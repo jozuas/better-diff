@@ -4,11 +4,13 @@ import { z } from "zod";
 import { runGit, writeFile } from "../test/repository";
 import {
   branchOff,
+  commitBar,
   commitFile,
   commitRow,
   comparisonBar,
   emptyCommits,
   pickerField,
+  shortOf,
   showTab,
   sidebarTab,
   uncommittedRow,
@@ -64,7 +66,7 @@ test("focus on the uncommitted changes' row, once R swaps what's compared and th
   expect(state(repository)).toBe(before);
 });
 
-test("focus on Show more commits, once Enter lists the last of them and it's gone, moves to what's selected in Commits, so keys still act", async ({
+test("focus on Show more commits, once Enter lists the last of them and it's gone, moves to the last commit listed before them, so keys still act, and ↓ moves on to the first of them", async ({
   app,
   page,
   repository,
@@ -78,11 +80,12 @@ test("focus on Show more commits, once Enter lists the last of them and it's gon
   await page.keyboard.press("Enter");
 
   await expect(button(page, "Show more commits")).toHaveCount(0);
-  await expect(heading(page, "COMMITS (101)")).toBeFocused();
+  await expect(commitRow(page, "COMMITS (101)", "Step 2")).toBeFocused();
 
   await page.keyboard.press("ArrowDown");
 
-  await expect(commitRow(page, "COMMITS (101)", "Step 101")).toBeFocused();
+  await expect(commitRow(page, "COMMITS (101)", "Step 1")).toBeFocused();
+  await expect(commitBar(page, shortOf(repository, "HEAD~100"))).toBeVisible();
 });
 
 // A request for the files that differ between the commit's parent and the commit.

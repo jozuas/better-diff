@@ -1,5 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
 import {
   useContext,
   useEffect,
@@ -43,12 +43,17 @@ import type { SidebarList } from "./sidebar-keys";
 import type { StopHandlers } from "./sidebar-rows";
 import { commitStops, fileStops, indexOfStop, listedCommits, selectedStop } from "./sidebar-stops";
 import { SidebarTabs } from "./sidebar-tabs";
+import { landingIn } from "./tab-focus";
+import type { Landing } from "./tab-focus";
 import type { Selected, SelectedIn, SidebarTab } from "./tab-state";
 import { nothingFocused, useLatest } from "./web";
 
 const styles = StyleSheet.create({
   fileList: { flex: 1 },
 });
+
+// Where focus lands in the sidebar's tab that shows, as last worked out.
+type LandingRef = RefObject<Landing>;
 
 interface FileListProps {
   // The bar that names what's compared, which Commits has under the tabs, and the sidebar at its
@@ -98,14 +103,20 @@ type ListState = SidebarList &
 // action runs from with focus in it, and once no action is running, moves focus, if nothing has
 // focus, as once the row an action ran from is gone, to the row of the file the view moves on to,
 // or else to the row or heading that takes its place.
-function useStopHandlers(list: ListState, controls: Controls): StopHandlers & CommitStops {
+function useStopHandlers(
+  list: ListState,
+  controls: Controls,
+  landing: LandingRef,
+): StopHandlers & CommitStops {
   const focus = useContext(KeyboardFocusContext);
   const latest = useLatest(list);
   const held = useRef<number>(undefined);
   const busy = useSyncExternalStore(controls.subscribe, () => controls.state().busy);
 
   useLayoutEffect(() => {
-    held.current = settledStop(held.current, { busy, unfocused: nothingFocused() }, list, focus);
+    const state = { busy, unfocused: nothingFocused() };
+
+    held.current = settledStop(held.current, state, list, landing.current);
   });
 
   return useMemo(
@@ -177,9 +188,9 @@ function usePassingSelected(
 }
 
 // Has the sidebar show its tab, so that keys move focus to what's open in it: in Files, the open
-// file's row or the open group's heading, or with nothing open, the filter, or nowhere, and in
-// Commits, the row or heading of what's selected.
-function useShownTab(tab: SidebarTab | undefined, list: ListState): void {
+// file's row or the open group's heading, or with nothing open, where focus lands without them,
+// or nowhere, and in Commits, the row or heading of what's selected.
+function useShownTab(tab: SidebarTab | undefined, list: ListState, landing: LandingRef): void {
   const focus = useContext(KeyboardFocusContext);
   const latest = useLatest(list);
 
@@ -191,13 +202,13 @@ function useShownTab(tab: SidebarTab | undefined, list: ListState): void {
           const { open, selected } = latest.current;
 
           if (tab !== "commits") {
-            toOpenFile(open, focus, orFilter);
+            toOpenFile(open, landing.current, orFilter);
           } else if (selected !== undefined) {
             focus.toStop(selectedStop(selected));
           }
         },
       }),
-    [focus, tab, latest],
+    [focus, tab, latest, landing],
   );
 }
 
@@ -287,10 +298,19 @@ export function FileList({
     },
   };
 
-  const stops = useStopHandlers(list, controls);
+  const shownTab = useRef<View>(null);
+  const landing = useRef<Landing>(focus);
+
+  useLayoutEffect(() => {
+    landing.current = landingIn(tab, focus, () => {
+      shownTab.current?.focus();
+    });
+  }, [tab, focus]);
+
+  const stops = useStopHandlers(list, controls, landing);
 
   useListedFiles(list);
-  useShownTab(tab, list);
+  useShownTab(tab, list, landing);
   useKeyUp(id, () => {
     passes.flush();
     selectPasses.flush();
@@ -300,6 +320,7 @@ export function FileList({
     <View nativeID={id} style={styles.fileList}>
       <SidebarTabs
         tab={tab}
+        shownRef={shownTab}
         onTab={onTab}
         unlisted={uncommittedUnlisted(uncommitted, selected)}
         theme={theme}
