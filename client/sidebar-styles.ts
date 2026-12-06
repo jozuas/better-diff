@@ -11,7 +11,8 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
   return {
     ...StyleSheet.create({
       group: { marginBottom: 12 },
-      // Hovering it reveals its buttons, though it does nothing pressed.
+      // Hovering it reveals its buttons, though it does nothing pressed, but for its triangle and its
+      // heading, which fill it.
       headingRow: {
         flexDirection: "row",
         alignItems: "center",
@@ -33,7 +34,9 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       },
       hoveredTriangle: { borderLeftColor: theme.colors.foreground },
       turned: { transform: [{ rotate: "90deg" }] },
-      headingButton: { flex: 1 },
+      // As tall as its row, so a press anywhere beside the triangle opens the group, rather than
+      // only one on the heading's text.
+      headingButton: { flex: 1, alignSelf: "stretch", justifyContent: "center" },
       heading: {
         fontSize: fonts.label,
         fontWeight: "600",

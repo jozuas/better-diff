@@ -231,3 +231,30 @@ test("above its files, the view of all the branch's commits says which they are,
   await expect(commitBar(page, shortOf(repository, "origin/main~1"))).toBeVisible();
   await expect(rangeBar(page)).toHaveCount(0);
 });
+
+test("a press anywhere in a group's heading beside its triangle opens the group, not only one on its text", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitTwo(repository);
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await commitRow(page, "COMMITS (2)", "Add c").click();
+
+  await expect(committedBars(page)).toHaveCount(1);
+
+  const triangle = await button(page, "COMMITS").boundingBox();
+
+  expect(triangle).not.toBeNull();
+
+  await page.mouse.click(
+    Number(triangle?.x) + Number(triangle?.width) + 60,
+    Number(triangle?.y) + 2,
+  );
+
+  await expect(committedBars(page)).toHaveCount(3);
+  await expect(rangeBar(page)).toHaveText("fix-login since origin/main \u00B7 2 commits");
+  expect(gitLines(repository, ["diff", "--name-only", "origin/main...HEAD"])).toHaveLength(3);
+});
