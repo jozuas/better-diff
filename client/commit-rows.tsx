@@ -3,9 +3,11 @@ import { memo, useContext, useId, useLayoutEffect, useMemo, useRef, useState } f
 import { Pressable, Text, View } from "react-native";
 
 import type { Commit } from "../shared/comparison";
+import { rowDates, writtenOn } from "./commit-dates";
 import type { CommitKeys } from "./commit-keys";
-import { agoOf, commitLabel } from "./commit-lists";
+import { commitLabel } from "./commit-lists";
 import type { CommitStyles } from "./commit-styles";
+import { changedBadge } from "./counts";
 import { KeyboardFocusContext } from "./focus";
 import type { CommitGroup } from "./groups";
 import { hintsIn } from "./key-hints";
@@ -51,9 +53,14 @@ function useRowFocus() {
   };
 }
 
+// What commits' rows date them with, in the user's locale and time zone.
+const dates = rowDates();
+
 interface CommitRowProps {
   group: CommitGroup;
   commit: Commit;
+  // How many files it changes, once that's counted.
+  files: number | undefined;
   // Whether it's what's selected in Commits.
   selected: boolean;
   // When the rows were rendered, in milliseconds since 1970.
@@ -64,14 +71,16 @@ interface CommitRowProps {
   commitStyles: CommitStyles;
 }
 
-// A commit's row: its subject, and under it, dimmed, its author's name, how long ago it was written,
-// and at the line's end its short hash, so the subject has the row's width, as narrow as the
-// sidebar starts. Pressed, it selects the commit, so Files lists its files. With focus in it, keys
-// move focus on through Commits, → moves it into the commit's files' diffs, and Escape selects
-// COMMITS's heading.
+// A commit's row, as Sublime Merge's list of commits has one: its subject, with how many files it
+// changes at the line's end, where that's more than one, and under it, smaller, dimmed and in
+// italics, its author's name, with when it was written at the line's end, so the subject has the
+// row's width, as narrow as the sidebar starts. Pressed, it selects the commit, so Files lists its files. With
+// focus in it, keys move focus on through Commits, → moves it into the commit's files' diffs, and
+// Escape selects COMMITS's heading.
 function RowOfCommit({
   group,
   commit,
+  files,
   selected,
   now,
   onSelect,
@@ -98,6 +107,8 @@ function RowOfCommit({
 
   useCommands(id, "commit", (command, _own, repeat) => onCommitKey(command, { stop }, repeat));
 
+  const badge = changedBadge(files);
+
   return (
     <View role="listitem" nativeID={id}>
       <Hinted focused={focused} hints={() => hintsIn.commit(onMac())} />
@@ -113,16 +124,22 @@ function RowOfCommit({
         }}
         {...handlers}
       >
-        <Text numberOfLines={1} style={[styles.path, look === "plain" && styles.dimmedPath]}>
-          {commit.subject}
-        </Text>
-        <View style={commitStyles.facts}>
+        <View style={commitStyles.line}>
+          <Text
+            numberOfLines={1}
+            style={[styles.path, commitStyles.subject, commitStyles.commitSubject]}
+          >
+            {commit.subject}
+          </Text>
+          {badge === undefined ? null : (
+            <Text style={[commitStyles.badge, selected && commitStyles.raisedBadge]}>{badge}</Text>
+          )}
+        </View>
+        <View style={commitStyles.line}>
           <Text numberOfLines={1} style={commitStyles.author}>
             {commit.author}
           </Text>
-          <Text style={commitStyles.detail}>·</Text>
-          <Text style={commitStyles.detail}>{agoOf(commit.authored, now)}</Text>
-          <Text style={commitStyles.hash}>{commit.short}</Text>
+          <Text style={commitStyles.written}>{writtenOn(commit.authored, now, dates)}</Text>
         </View>
       </Pressable>
     </View>
@@ -254,10 +271,7 @@ export function UncommittedRow({
         {...handlers}
       >
         <View style={commitStyles.line}>
-          <Text
-            numberOfLines={1}
-            style={[styles.path, commitStyles.subject, look === "plain" && styles.dimmedPath]}
-          >
+          <Text numberOfLines={1} style={[styles.path, commitStyles.subject]}>
             {label}
           </Text>
           {files === undefined ? null : <Text style={commitStyles.detail}>{files}</Text>}

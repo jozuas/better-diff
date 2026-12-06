@@ -40,6 +40,7 @@ interface CommitSectionProps extends ListedSection {
 function CommitSection({
   section,
   commits,
+  changed,
   more,
   readAt,
   onMore,
@@ -95,6 +96,7 @@ function CommitSection({
             key={commit.hash}
             group={section.group}
             commit={commit}
+            files={changed.get(commit.hash)}
             selected={selected === commit.hash}
             now={readAt}
             onSelect={onSelect}

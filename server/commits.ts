@@ -1,7 +1,13 @@
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { z } from "zod";
 
-import type { commitRpc, commitsRpc, distanceRpc, resolveRpc } from "../shared/comparison";
+import type {
+  changedRpc,
+  commitRpc,
+  commitsRpc,
+  distanceRpc,
+  resolveRpc,
+} from "../shared/comparison";
 import { git } from "./git";
 import { recordsOf } from "./records";
 
@@ -106,6 +112,75 @@ export async function listCommits({
   const commits = await logOf(directory, revisionsOf(to, not), limit + 1, skip);
 
   return { commits: commits.slice(0, limit).map(listed), more: commits.length > limit };
+}
+
+// Each of the commits of the page, by its hash, with its first parent, as `git diff-tree --stdin`
+// reads a commit to diff from that parent alone: a merge commit's others left out, and none for a
+// commit without one. A line each, and after the newline that ends the last, an empty one, which
+// diff-tree prints back as it is, after all it prints.
+async function firstParentsOf(
+  directory: string,
+  revisions: readonly string[],
+  limit: number,
+  skip: number,
+): Promise<string> {
+  const output = await git(directory, "rev-list", [
+    "--parents",
+    `--skip=${skip}`,
+    `--max-count=${limit}`,
+    ...revisions,
+  ]);
+
+  return output
+    .toString()
+    .split("\n")
+    .map((line) => `${line.split(" ").slice(0, 2).join(" ")}\n`)
+    .join("");
+}
+
+// How many files `git diff-tree --stdin` lists for each commit, by its hash: the hash it prints
+// before them, then for each its modes, blobs and status, and its path, and for a renamed one,
+// whose status starts with R, the path it was renamed from before it. It prints nothing of a
+// commit that changes none.
+function changedIn(output: string): Map<string, number> {
+  const changed = new Map<string, number>();
+  const printed = output.split("\0").values();
+  // Stryker disable next-line StringLiteral: diff-tree prints a commit's hash before its files, so no file is counted before it names a commit.
+  let commit = "";
+
+  for (const field of printed) {
+    const status = field.split(" ")[4];
+
+    if (status === undefined) {
+      commit = field;
+    } else {
+      changed.set(commit, (changed.get(commit) ?? 0) + 1);
+
+      if (status.startsWith("R")) {
+        printed.next();
+      }
+
+      printed.next();
+    }
+  }
+
+  return changed;
+}
+
+export async function countChanged({
+  directory,
+  to,
+  not,
+  limit,
+  skip = 0,
+}: RpcInput<typeof changedRpc>): Promise<RpcOutput<typeof changedRpc>> {
+  const commits = await firstParentsOf(directory, revisionsOf(to, not), limit, skip);
+
+  const output = await git(directory, "diff-tree", ["--stdin", "--root"], [], {
+    input: Buffer.from(commits),
+  });
+
+  return { changed: [...changedIn(output.toString())].map(([hash, files]) => ({ hash, files })) };
 }
 
 // The commit both have in common that `git diff one...other` starts from, or none where they have

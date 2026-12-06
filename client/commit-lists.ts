@@ -189,6 +189,70 @@ export function pageQueries(
   }));
 }
 
+// How many files a commit changes, by its hash, as commits.changed counts them.
+interface Changed {
+  hash: string;
+  files: number;
+}
+
+// What counts the files each commit of a page of a range changes in the directory's repository, as
+// commits.changed does.
+type CountChanged = (
+  input: CommitRange & Page & { directory: string },
+) => Promise<{ changed: readonly Changed[] }>;
+
+// A query of how many files each commit of a page of a group's commits changes.
+interface ChangedQuery {
+  queryKey: (string | number)[];
+  queryFn: () => Promise<readonly Changed[]>;
+  enabled: boolean;
+  staleTime: number;
+}
+
+// The queries of how many files each commit of the pages the group lists its commits by changes,
+// each read while the group is expanded, as its page is, and once for any commits, which change as
+// many files whatever moves since: by the commits the range is between, rather than as one of the
+// directory's commits, which are read again as HEAD moves. None of a group without a base to have
+// commits.
+export function changedQueries(
+  directory: string,
+  section: CommitSection | undefined,
+  asked: PagesAsked | undefined,
+  collapsed: readonly string[],
+  count: CountChanged,
+): ChangedQuery[] {
+  if (section?.range === undefined) {
+    return [];
+  }
+
+  const { group, range } = section;
+
+  return pagesOf(section, asked).map((page) => ({
+    queryKey: ["changed", directory, JSON.stringify(range), page.skip, page.limit],
+    queryFn: async () => {
+      const counted = await count({ directory, ...range, ...page });
+
+      return counted.changed;
+    },
+    enabled: !collapsed.includes(group),
+    staleTime: Infinity,
+  }));
+}
+
+// How many files each commit of a group's pages changes, by its hash, once each of their queries
+// has read it: none of a commit that changes none. Unread while any of them is, so that the group's
+// rows keep the counts they had until they're all read, as once HEAD moves, which has them all
+// read again.
+export function changedTogether(
+  pages: readonly { data: readonly Changed[] | undefined }[],
+): ReadonlyMap<string, number> | undefined {
+  const read = pages.flatMap(({ data }) => (data === undefined ? [] : [data]));
+
+  return read.length < pages.length
+    ? undefined
+    : new Map(read.flat().map(({ hash, files }) => [hash, files]));
+}
+
 // What a group's pages are read as together, once each of their queries has read it: the commits
 // of each in turn, whether it has more after them, which the last says, and when the last was read.
 // Unread while any of them is, so that the group keeps the commits it listed until they're all
@@ -237,19 +301,26 @@ function shownCommits(read: ReadCommits | undefined, collapsed: boolean): ReadCo
   return read === undefined || collapsed ? { ...noCommits, readAt: 0 } : read;
 }
 
-// A group's commits, as listed: those it shows, whether it has more, when they were read, and what
-// lists more of them.
+// A group's commits, as listed: those it shows, whether it has more, when they were read, how many
+// files each changes, by its hash, once that's counted, and what lists more of them.
 export interface ListedSection extends ReadCommits {
   section: CommitSection;
+  changed: ReadonlyMap<string, number>;
   onMore: () => void;
 }
 
-// The group with what it shows of its commits, as read, if they are, and what lists more of them.
+// The group with what it shows of its commits, as read, if they are, how many files they change, as
+// counted, if they are, and what lists more of them.
 export function listedSection(
   section: CommitSection,
   read: ReadCommits | undefined,
+  changed: ReadonlyMap<string, number> | undefined,
   collapsed: readonly string[],
   onMore: () => void,
 ): ListedSection {
-  return Object.assign(shownCommits(read, collapsed.includes(section.group)), { section, onMore });
+  return Object.assign(shownCommits(read, collapsed.includes(section.group)), {
+    section,
+    changed: changed ?? new Map<string, number>(),
+    onMore,
+  });
 }

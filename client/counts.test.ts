@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
 import { filePath } from "../test/file-names";
-import { barLabel, countsOf, totalsOf } from "./counts";
+import { barLabel, changedBadge, countsOf, totalsOf } from "./counts";
 
 type Hunks = RpcOutput<typeof diffRpc>["hunks"];
 
@@ -162,3 +162,18 @@ test("totals a commit that changes no files without lines", () => {
     lines: undefined,
   });
 });
+
+test.each([
+  [2, "2"],
+  [48, "48"],
+  [1500, "1,500"],
+])("a commit's row marks one that changes %d files with %s", (files, badge) => {
+  expect(changedBadge(files)).toBe(badge);
+});
+
+test.each([[undefined], [0], [1]])(
+  "a commit's row has no badge where its files changed are %s",
+  (files) => {
+    expect(changedBadge(files)).toBeUndefined();
+  },
+);

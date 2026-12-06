@@ -52,6 +52,12 @@ export function totalsOf({ files, added, removed }: RpcOutput<typeof committedCo
   };
 }
 
+// What the badge at the end of a commit's row says, where the commit changes more than one file, as
+// Sublime Merge marks a commit that changes several: how many, once they're counted.
+export function changedBadge(files = 0): string | undefined {
+  return files > 1 ? numbers.format(files) : undefined;
+}
+
 // How a file's bar reads: the file's status, its path after the one it was renamed from, if it was,
 // and, once its diff is read, how many lines a text diff adds and removes.
 export function barLabel(

@@ -2,7 +2,13 @@ import type { PluginCleanup } from "@getpaseo/plugin";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 
 import { listChanges } from "./server/changes";
-import { listCommits, readCommit, readDistance, resolveCommit } from "./server/commits";
+import {
+  countChanged,
+  listCommits,
+  readCommit,
+  readDistance,
+  resolveCommit,
+} from "./server/commits";
 import {
   countCommitted,
   listCommittedFiles,
@@ -22,6 +28,7 @@ import { readVersion, watchChanges } from "./server/versions";
 import { changesRpc, versionRpc, watchRpc } from "./shared/changes";
 import {
   branchesRpc,
+  changedRpc,
   commitRpc,
   commitsRpc,
   committedCountsRpc,
@@ -70,6 +77,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(distanceRpc, readDistance);
   server.handle(resolveRpc, resolveCommit);
   server.handle(commitsRpc, listCommits);
+  server.handle(changedRpc, countChanged);
   server.handle(commitRpc, readCommit);
   server.handle(committedFilesRpc, listCommittedFiles);
   server.handle(committedCountsRpc, countCommitted);

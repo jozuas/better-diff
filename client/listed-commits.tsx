@@ -3,9 +3,17 @@ import { useQueries } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
 
-import { commitsRpc } from "../shared/comparison";
-import { listedSection, listsOnTo, morePages, pageQueries, readTogether } from "./commit-lists";
-import type { CommitSection, ListedSection, PagesAsked, ReadCommits } from "./commit-lists";
+import { changedRpc, commitsRpc } from "../shared/comparison";
+import {
+  changedQueries,
+  changedTogether,
+  listedSection,
+  listsOnTo,
+  morePages,
+  pageQueries,
+  readTogether,
+} from "./commit-lists";
+import type { CommitSection, ListedSection, PagesAsked } from "./commit-lists";
 import { sectionsOf, selectedListedIn } from "./compared-model";
 import type { Compared } from "./compared-model";
 import type { CommitGroup, SectionName } from "./groups";
@@ -17,9 +25,9 @@ export interface ListedPages {
   onPagesAsked: (group: CommitGroup, asked: PagesAsked) => void;
 }
 
-// The commits a group listed last, while it reads others, as of another base, or none is read.
-function useLastListed(read: ReadCommits | undefined): ReadCommits | undefined {
-  const [last, setLast] = useState<ReadCommits>();
+// What was read of a group last, while it reads it again, as of another base, or none is read.
+function useLastRead<T>(read: T | undefined): T | undefined {
+  const [last, setLast] = useState<T>();
   const now = read ?? last;
 
   if (now !== last) {
@@ -32,9 +40,10 @@ function useLastListed(read: ReadCommits | undefined): ReadCommits | undefined {
 // One of the groups of commits, if there is one, with the commits it lists, the newest first, read
 // while it's expanded: as many as it lists at first, and a hundred more each time it's asked for
 // more, a page at a time, so that those it lists stay while more are read, until it lists other
-// commits, as of another base. Those it listed last stay until the others are all read. It's asked
-// for more of them while the commit selected in it, which it lists as read, isn't among them, as
-// once commits land on top of it.
+// commits, as of another base. Those it listed last stay until the others are all read, as do how
+// many files each changes, which are counted a page at a time too, apart from them, so they're
+// listed without waiting. It's asked for more of them while the commit selected in it, which it
+// lists as read, isn't among them, as once commits land on top of it.
 function useListedGroup(
   directory: string,
   section: CommitSection | undefined,
@@ -42,13 +51,20 @@ function useListedGroup(
   { asked, onAsked, selected }: GroupPages,
 ): ListedSection | undefined {
   const listCommits = useRpc(commitsRpc);
+  const countChanged = useRpc(changedRpc);
 
   const read = useQueries({
     queries: pageQueries(directory, section, asked, collapsed, listCommits),
     combine: readTogether,
   });
 
-  const shown = useLastListed(read);
+  const counted = useQueries({
+    queries: changedQueries(directory, section, asked, collapsed, countChanged),
+    combine: changedTogether,
+  });
+
+  const shown = useLastRead(read);
+  const changed = useLastRead(counted);
 
   useEffect(() => {
     if (section !== undefined && listsOnTo(read, selected)) {
@@ -58,7 +74,7 @@ function useListedGroup(
 
   return section === undefined
     ? undefined
-    : listedSection(section, shown, collapsed, () => {
+    : listedSection(section, shown, changed, collapsed, () => {
         onAsked(morePages(section, asked));
       });
 }

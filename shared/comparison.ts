@@ -88,21 +88,32 @@ export type Commit = z.infer<typeof commit>;
 // them, or all the one has, without another.
 const range = { to: hash, not: hash.nullable() };
 
+// A page of a range's commits.
+const page = z.object({
+  directory: z.string(),
+  ...range,
+  // How many to list at most, from the newest, after as many of the newest as it leaves out: none
+  // unless it's told to, as for all but the first of the pages a group's commits are read by.
+  limit: z.int().positive(),
+  skip: z.int().nonnegative().optional(),
+});
+
 export const commitsRpc = defineRpc({
   name: "commits.list",
-  input: z.object({
-    directory: z.string(),
-    ...range,
-    // How many to list at most, from the newest, after as many of the newest as it leaves out: none
-    // unless it's told to, as for all but the first of the pages a group's commits are read by.
-    limit: z.int().positive(),
-    skip: z.int().nonnegative().optional(),
-  }),
+  input: page,
   output: z.object({
     commits: z.array(commit),
     // Whether the range has more after those listed.
     more: z.boolean(),
   }),
+});
+
+export const changedRpc = defineRpc({
+  name: "commits.changed",
+  input: page,
+  // How many files each of the commits commits.list lists of the page changes, by its hash, as
+  // commits.files lists them from its first parent: none of a commit that changes none.
+  output: z.object({ changed: z.array(z.object({ hash, files: z.int().positive() })) }),
 });
 
 export const commitRpc = defineRpc({
