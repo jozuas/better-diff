@@ -4,7 +4,7 @@ A [Paseo](https://paseo.sh) plugin: a Sublime Merge-style diff and staging view 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/side-by-side-dark.png">
-  <img alt="Better Diff in Paseo: the worktree's modified, untracked and staged files on the left, under the sidebar's Files tab, and a TypeScript file's diff side by side on the right, syntax highlighted, with changed words highlighted within lines, and along the bottom the keys that work on the hunk" src="docs/screenshots/side-by-side-light.png">
+  <img alt="Better Diff in Paseo, in a tab beside an agent's: the worktree's modified, untracked and staged files on the left, under the sidebar's Files tab, and on the right a hunk of a TypeScript file's diff side by side, syntax highlighted, each removed line level with the line that replaced it and the words changed within them highlighted, with Discard Hunk and Stage Hunk in its bar, and along the bottom the keys that work on the hunk" src="docs/screenshots/side-by-side-light.png">
 </picture>
 
 > [!WARNING]
@@ -22,7 +22,7 @@ Stage, unstage and discard whole files, hunks or selected lines. Select lines wi
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/lines-dark.png">
-  <img alt="Two added lines selected in an inline diff, with a bar over them of Discard, Stage, Comment and Copy, and Stage Lines named above it with its key, Return, and along the bottom the keys that work on the selected lines" src="docs/screenshots/lines-light.png">
+  <img alt="The added lines of a new method selected in an inline diff, with a bar over them of Discard, Stage, Comment and Copy, and Stage Lines named above it with its key, Return, and along the bottom the keys that work on the selected lines" src="docs/screenshots/lines-light.png">
 </picture>
 
 ### Review what agents change
@@ -31,16 +31,23 @@ Comment on a line, or on several, as you read, in what an agent left uncommitted
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-dark.png">
-  <img alt="A review of three pending comments on lines a branch committed, in two files, each with the line it's on, a message for the agent above them, and Send feedback" src="docs/screenshots/review-light.png">
+  <img alt="A review of three pending comments on lines a branch committed, in three files, each with the line it's on, a message for the agent above them, and Send feedback, and behind it, one of the comments under its line in the diff, marked Pending, and how many comments are on each file by its path in the sidebar" src="docs/screenshots/review-light.png">
 </picture>
 
 ### See what a branch did
 
-The sidebar has two tabs, as Sublime Merge's has: Commits, which lists the branch's commits since it left its base, under a row of the uncommitted changes, and Files. What's selected in Commits is what Files lists: the uncommitted changes, or the files the branch's commits change, as a pull request does. Select a commit to read it on its own, or see what's landed on the base meanwhile. A bar at the top of Commits names what's compared, and picks any two: another base, another branch or a commit as the head, or the two swapped. It only reads commits and branches, and changes none.
+The sidebar has two tabs, as Sublime Merge's has: Commits, which lists the branch's commits since it left its base, under a row of the uncommitted changes, and Files. What's selected in Commits is what Files lists: the uncommitted changes, or the files the branch's commits change, as a pull request does. Select a commit to read it on its own, or see what's landed on the base meanwhile.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/branches-dark.png">
-  <img alt="A branch three commits ahead of origin/main, named in the bar under the sidebar's Commits tab, each commit's subject over its author, how long ago it was written and its hash, and one of them selected: above its files' diffs, its message in a monospace font with its subject in bold and its Co-Authored-By trailer dimmed, and under it, one to a row, its author, when it was written and when a rebase committed it, how many files and lines it changes, and its hash" src="docs/screenshots/branches-light.png">
+  <img alt="A branch five commits ahead of origin/main, named in the bar under the sidebar's Commits tab, its commits listed under a row of the uncommitted changes, each one's subject over its author and when it was written, with how many files it changes where that's more than one, and under them the two commits new on origin/main. One commit is selected: above its files' diffs, its message in a monospace font with its subject in bold and its trailers dimmed, and under it, one to a row, its author, when it was written and when a rebase committed it, how many files and lines it changes, and its hash" src="docs/screenshots/branches-light.png">
+</picture>
+
+A bar at the top of Commits names what's compared, and picks any two: another base, another branch or a commit as the head, or the two swapped. Its pickers list the branches most recently committed to first, each with how far it is from the other of the two, its last commit, and the worktree that has it checked out. It only reads commits and branches, and changes none.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/pickers-dark.png">
+  <img alt="The base's picker open under the bar in Commits, listing first the default base, origin/main, checked, and then the repository's branches, other agents' among them, each with how many commits it has that the branch hasn't and the branch has that it hasn't, its last commit's subject and how long ago that was, and for the branches checked out in other worktrees, the worktree's name" src="docs/screenshots/pickers-light.png">
 </picture>
 
 ### Find in the diff
@@ -49,7 +56,7 @@ The sidebar has two tabs, as Sublime Merge's has: Commits, which lists the branc
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/find-dark.png">
-  <img alt="The find bar under a diff, finding clock, with its 13 matches highlighted and the third of them current, and along the bottom the find bar's keys" src="docs/screenshots/find-light.png">
+  <img alt="The find bar under the diffs of all the files a branch's commits change, under a bar saying they're expire-cached-forecasts since origin/main, 5 commits, finding clock, with the first of its 28 matches current and those in sight highlighted, Clock among them, and along the bottom the find bar's keys" src="docs/screenshots/find-light.png">
 </picture>
 
 ### Keyboard first
