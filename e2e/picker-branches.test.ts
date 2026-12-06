@@ -1,6 +1,6 @@
 import { commit, danglingBranch } from "../test/commits";
 import { runGit, writeFile } from "../test/repository";
-import { branchOff, comparisonBar, picker, pickerRow, showTab } from "./commits";
+import { branchOff, comparisonBar, picker, pickerField, pickerRow, showTab } from "./commits";
 import { expect, test } from "./fixtures";
 import { button } from "./panel";
 
@@ -68,4 +68,36 @@ test("a local branch and a remote one that would be named alike are named with w
       "refs/remotes/origin/main",
     ]),
   ).toBe("heads/origin/main\nremotes/origin/main\n");
+});
+
+test("a picker says that nothing matches what's typed, once no branch has it in its name and it names no commit, and Enter then picks nothing", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  writeFile(repository, "a.txt", "changed a\n");
+  commit(repository, "Fix the login");
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await button(page, "Base: origin/main").click();
+  await pickerField(page, "base").fill("no-such-branch");
+
+  await expect(picker(page, "base").getByText("No matching branch or commit")).toBeVisible();
+  await expect(picker(page, "base").getByRole("button")).toHaveCount(0);
+
+  await page.keyboard.press("Enter");
+
+  await expect(pickerField(page, "base")).toBeFocused();
+  await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
+
+  await pickerField(page, "base").fill("ORIGIN");
+
+  await expect(picker(page, "base").getByRole("button")).toHaveText([
+    /^Default: origin\/main/u,
+    /^origin\/main/u,
+  ]);
+  await expect(picker(page, "base").getByText("No matching branch or commit")).toHaveCount(0);
+  expect(runGit(repository, ["branch", "--all", "--list", "*no-such-branch*"])).toBe("");
 });

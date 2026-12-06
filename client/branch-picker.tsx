@@ -21,6 +21,7 @@ import {
   distanceText,
   isPicked,
   moreText,
+  noneText,
   otherOf,
   pickerLabels,
   pickerList,
@@ -64,6 +65,12 @@ function useStyles(theme: PluginTheme) {
         },
         detail: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
         more: { paddingHorizontal: 8, fontSize: fonts.small, color: theme.colors.foregroundMuted },
+        none: {
+          paddingHorizontal: 8,
+          paddingVertical: 4,
+          fontSize: fonts.small,
+          color: theme.colors.foregroundMuted,
+        },
       }),
       mark: { size: fonts.buttonIcon, color: theme.colors.foregroundMuted },
     }),
@@ -152,10 +159,11 @@ function Row({ row, picked, distance, active, onPress, styles }: RowProps): Reac
 // `git rev-list` of its own on the host, and a repository can have hundreds of branches.
 const counting = atMost(4);
 
-// A picker's rows, from the repository's branches and the commit what's typed names, as read, and
-// how far each branch is from the other of the two, counted for each on its own, so the rows show
-// no later for it, and once, as two commits stay as far apart. Only the commit what's typed now
-// names is a row, not the one what was typed before it named, which Enter would pick in its place.
+// A picker's rows, from the repository's branches and the commit what's typed names, as read, what
+// it says in their place while it has none, and how far each branch is from the other of the two,
+// counted for each on its own, so the rows show no later for it, and once, as two commits stay as
+// far apart. Only the commit what's typed now names is a row, not the one what was typed before it
+// named, which Enter would pick in its place.
 function usePickerRows(directory: string, picking: Picking, comparison: Comparison, typed: string) {
   const listBranches = useRpc(branchesRpc);
   const resolve = useRpc(resolveRpc);
@@ -183,7 +191,8 @@ function usePickerRows(directory: string, picking: Picking, comparison: Comparis
 
   // What was read before what's typed now names, as before HEAD moved, isn't offered.
   const current = named.isSuccess && !named.isFetching ? named.data : undefined;
-  const list = pickerList(picking, comparison, { listed: listed.data, typed, named: current });
+  const read = { listed: listed.data, typed, named: current };
+  const list = pickerList(picking, comparison, read);
 
   const distances = useQueries({
     queries: list.rows.map(({ commit }) => ({
@@ -205,7 +214,11 @@ function usePickerRows(directory: string, picking: Picking, comparison: Comparis
     })),
   });
 
-  return { ...list, distances: distances.map(({ data }) => distanceText(data)) };
+  return {
+    ...list,
+    none: noneText(list.rows.length, read),
+    distances: distances.map(({ data }) => distanceText(data)),
+  };
 }
 
 interface BranchPickerProps {
@@ -219,7 +232,8 @@ interface BranchPickerProps {
 
 // What a picker picks from: the default, the repository's branches, the most recently committed to
 // first, and the commit what's typed names, under a field that lists only those with what's typed
-// in them. ↓ and ↑ move between them, and Enter picks one.
+// in them. ↓ and ↑ move between them, and Enter picks one, and with none to pick, leaves focus in
+// the field, for what's typed there to be changed.
 export function BranchPicker({
   directory,
   picking,
@@ -231,7 +245,7 @@ export function BranchPicker({
   const [typed, setTyped] = useState("");
   const [active, setActive] = useState(0);
   const id = useId();
-  const { rows, more, distances } = usePickerRows(directory, picking, comparison, typed);
+  const { rows, more, none, distances } = usePickerRows(directory, picking, comparison, typed);
   const shown = activeRow(active, rows.length);
 
   useCommands(id, "picker", (command) => {
@@ -257,6 +271,11 @@ export function BranchPicker({
             onPick(row.pick);
           }
         }}
+        onKeyPress={(event) => {
+          if (event.nativeEvent.key === "Enter" && rows.length === 0) {
+            event.preventDefault();
+          }
+        }}
         autoFocus
         autoCapitalize="none"
         autoCorrect={false}
@@ -278,6 +297,7 @@ export function BranchPicker({
           />
         ))}
         <Dimmed text={moreText(more)} style={styles.more} />
+        <Dimmed text={none} style={styles.none} />
       </ScrollView>
     </View>
   );

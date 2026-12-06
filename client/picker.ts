@@ -184,6 +184,23 @@ export function pickerList(
   });
 }
 
+// What a picker says in place of its rows while it has none, once it's read that it has none: that
+// no branch has what's typed in it, nor does that name a commit, or with nothing typed, that there's
+// no branch to pick, as in the base's picker where the head is the only branch. Nothing until the
+// branches are listed, and the commit what's typed names is read, so it never says so of what's
+// still being read.
+export function noneText(rows: number, { listed, typed, named }: Read): string {
+  if (rows > 0 || listed === undefined) {
+    return "";
+  }
+
+  if (typed === "") {
+    return "No other branches";
+  }
+
+  return named === undefined ? "" : "No matching branch or commit";
+}
+
 // The index of the row that's active, of `count` rows, from the one last made active: that one,
 // or once the picker lists fewer, the last.
 export function activeRow(active: number, count: number): number {

@@ -8,6 +8,7 @@ import {
   distanceText,
   isPicked,
   moreText,
+  noneText,
   otherOf,
   pickedWith,
   pickerLabels,
@@ -155,4 +156,36 @@ test("a picker says how many more branches there are than it shows, if any", () 
   expect(moreText(0)).toBe("");
   expect(moreText(1)).toBe("1 more");
   expect(moreText(150)).toBe("150 more");
+});
+
+const read = { listed: { branches: [], readAt: 0 }, typed: "zzz", named: null };
+
+test("a picker without rows says that nothing matches what's typed, once it's read that nothing does", () => {
+  expect(noneText(0, read)).toBe("No matching branch or commit");
+});
+
+test("a picker without rows and with nothing typed says there's no branch to pick", () => {
+  expect(noneText(0, { ...read, typed: "", named: undefined })).toBe("No other branches");
+});
+
+test.each([
+  ["the branches are listed", { ...read, listed: undefined }],
+  ["nothing's typed, and the branches are listed", { ...read, typed: "", listed: undefined }],
+  ["the commit what's typed names is read", { ...read, named: undefined }],
+])("a picker without rows says nothing in their place until %s", (_, unread) => {
+  expect(noneText(0, unread)).toBe("");
+});
+
+test("a picker with rows says nothing in their place, whatever it's read", () => {
+  fc.assert(
+    fc.property(
+      fc.integer({ min: 1 }),
+      fc.string({ unit: "binary" }),
+      fc.option(fc.constant(read.listed), { nil: undefined }),
+      fc.option(fc.constant(null), { nil: undefined }),
+      (rows, typed, branches, named) => {
+        expect(noneText(rows, { listed: branches, typed, named })).toBe("");
+      },
+    ),
+  );
 });
