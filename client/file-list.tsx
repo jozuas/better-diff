@@ -198,11 +198,11 @@ function useShownTab(tab: SidebarTab | undefined, list: ListState, landing: Land
     () =>
       focus.addSidebar({
         tab,
-        toOpen: (orFilter) => {
+        toOpen: (orLanding) => {
           const { open, selected } = latest.current;
 
           if (tab !== "commits") {
-            toOpenFile(open, landing.current, orFilter);
+            toOpenFile(open, landing.current, orLanding);
           } else if (selected !== undefined) {
             focus.toStop(selectedStop(selected));
           }

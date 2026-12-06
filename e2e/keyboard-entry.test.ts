@@ -1,9 +1,10 @@
 import type { Page } from "@playwright/test";
 
 import { commitAll, writeFile } from "../test/repository";
+import { commitFile, hint, saying, sidebarTab, uncommittedRow } from "./commits";
 import { expect, test } from "./fixtures";
-import { fileBar, hunkBar } from "./keyboard";
-import { box, button, line } from "./panel";
+import { fileBar, hunkBar, status } from "./keyboard";
+import { box, button, group, line } from "./panel";
 
 // Expects the key to show under the button with the name, from its right edge.
 async function expectKeyUnder(page: Page, name: string, key: RegExp): Promise<void> {
@@ -43,6 +44,27 @@ test("opening the panel with nothing open moves focus nowhere in it, rather than
   );
 
   await expect(page.getByRole("textbox", { name: "Filter files" })).not.toBeFocused();
+});
+
+test("opening the panel with nothing open in Files, as where nothing's uncommitted and the branch has no commits of its own, moves focus to the Files tab, so that C shows Commits", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitFile(repository, "a.txt", "a\n", "Start");
+
+  await app.openPanel();
+
+  await expect(saying(page, "No changes")).toBeVisible();
+  await expect(sidebarTab(page, "Files")).toBeFocused();
+  await expect(hint(page, "C", "Commits")).toBeVisible();
+
+  await page.keyboard.press("c");
+
+  await expect(uncommittedRow(page, true)).toBeFocused();
+  await expect(group(page, "RECENT COMMITS")).toHaveText([/^Start/u]);
+  await expect(page.getByRole("textbox", { name: "Filter files" })).toHaveCount(0);
+  expect(status(repository)).toBe("");
 });
 
 test("opening the panel while focus is in a text field, as Paseo's command center's, leaves focus there", async ({

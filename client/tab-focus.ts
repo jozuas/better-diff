@@ -4,15 +4,17 @@ import type { SidebarTab } from "./tab-state";
 
 // The sidebar as it shows Files or Commits, or neither while it has no tabs, as it then lists what
 // Files does, and what moves focus to what's open in it: in Files, the open file's row or the open
-// group's heading, or with nothing open, the filter, `orFilter`, or nothing, and in Commits, the
-// row or heading of what's selected.
+// group's heading, or with nothing open, where focus lands without them, `orLanding`, or nothing,
+// and in Commits, the row or heading of what's selected.
 interface SidebarShown {
   tab: SidebarTab | undefined;
-  toOpen: (orFilter: boolean) => void;
+  toOpen: (orLanding: boolean) => void;
 }
 
-// Where in the sidebar focus moves to: what's open in a tab, or in Files with nothing open, the
-// filter; only what's open, if anything is, as once the panel opens; or the filter, in Files.
+// Where in the sidebar focus moves to: what's open in a tab, or in Files with nothing open, where
+// focus lands without it, the Files tab itself, or without tabs the filter; what's open, as once the
+// panel opens, which without tabs moves it nowhere with nothing open, rather than to the filter,
+// where the keys pressed next would be typed; or the filter, in Files.
 type SidebarPlace = "open" | "openOnly" | "filter";
 
 // Where focus moves in the sidebar's tab that shows: to a row or a heading, or with none to take it,
@@ -63,7 +65,7 @@ export function tabFocus({
     if (place === "filter") {
       toFilter();
     } else {
-      shown.toOpen(place === "open");
+      shown.toOpen(place === "open" || shown.tab !== undefined);
     }
   }
 

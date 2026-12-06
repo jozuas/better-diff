@@ -25,8 +25,8 @@ function recorded() {
   function show(tab: SidebarTab | undefined): () => void {
     return focus.addSidebar({
       tab,
-      toOpen: (orFilter) => {
-        done.push(`open in ${tab ?? "the sidebar"}${orFilter ? "" : ", if anything is"}`);
+      toOpen: (orLanding) => {
+        done.push(`open in ${tab ?? "the sidebar"}${orLanding ? "" : ", if anything is"}`);
       },
     });
   }
@@ -52,11 +52,11 @@ test.each<[SidebarTab | undefined, SidebarTab | undefined, string]>([
 );
 
 test.each<[SidebarTab | undefined, string]>([
-  ["files", "open in files, if anything is"],
-  ["commits", "open in commits, if anything is"],
+  ["files", "open in files"],
+  ["commits", "open in commits"],
   [undefined, "open in the sidebar, if anything is"],
 ])(
-  "with %s showing, focus moves at once only to what's open in it, if anything is, as once the panel opens",
+  "with %s showing, once the panel opens, focus moves at once to what's open in it, and with nothing open, to the tab itself, or without tabs nowhere",
   (shown, moved) => {
     const { done, focus, show } = recorded();
 
@@ -67,14 +67,14 @@ test.each<[SidebarTab | undefined, string]>([
   },
 );
 
-test("focus moves only to what's open in a tab that doesn't show yet once it does, if anything is", () => {
+test("focus asked for as once the panel opens, in a tab that doesn't show yet, moves once it does", () => {
   const { done, focus, show } = recorded();
 
   show("files");
   focus.toSidebar("openOnly", "commits");
   show("commits");
 
-  expect(done).toStrictEqual(["abandon", "open in commits, if anything is"]);
+  expect(done).toStrictEqual(["abandon", "open in commits"]);
 });
 
 test("focus moves to the filter at once while Files shows", () => {
