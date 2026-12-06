@@ -18,10 +18,12 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     // Cut short at its end, where its line has no room for all of it.
     author: { flexShrink: 1, fontSize: fonts.small, color: theme.colors.foregroundMuted },
     detail: { flexShrink: 0, fontSize: fonts.small, color: theme.colors.foregroundMuted },
-    // At its line's end, so the commits' hashes line up at their ends.
+    // At its line's end, so the commits' hashes line up at their ends, and apart from the age
+    // before it where a name cut short leaves the line no room to spare.
     hash: {
       flexShrink: 0,
       marginLeft: "auto",
+      paddingLeft: 8,
       fontSize: fonts.small,
       fontVariant: ["tabular-nums"],
       color: theme.colors.foregroundMuted,
