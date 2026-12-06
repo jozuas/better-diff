@@ -9,6 +9,7 @@
   },
   "files": [
     "paseo-plugin.json",
+    "OVERVIEW.md",
     "docs/screenshots/*-dark.png",
     "npm-shrinkwrap.json",
     "index.client.ts",
