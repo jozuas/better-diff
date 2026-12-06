@@ -94,9 +94,16 @@ test.each([
   ["C", true, "C · Uncommitted changes"],
   [undefined, true, "Uncommitted changes"],
 ])(
-  "a tab shown by %j, with a dot: %s, has %j show once the pointer rests on it",
+  "a tab that doesn't show, shown by %j, with a dot: %s, has %j show once the pointer rests on it",
   (key, dot, tip) => {
-    expect(tabTip(key, dot)).toBe(tip);
+    expect(tabTip(key, dot, false)).toBe(tip);
+  },
+);
+
+test.each([false, true])(
+  "the tab that shows has nothing show once the pointer rests on it, with a dot: %s, so its key doesn't cover what it lists",
+  (dot) => {
+    expect(tabTip("C", dot, true)).toBeUndefined();
   },
 );
 

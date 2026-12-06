@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { commitAll, writeFile } from "../test/repository";
-import { commitFile, hint, saying, sidebarTab, uncommittedRow } from "./commits";
+import { branchOff, commitFile, hint, saying, sidebarTab, uncommittedRow } from "./commits";
 import { expect, test } from "./fixtures";
 import { fileBar, hunkBar, status } from "./keyboard";
 import { box, button, group, line } from "./panel";
@@ -193,4 +193,32 @@ test("only the pointer shows a button's key, not focus resting on a bar", async 
   await expectKeyUnder(page, "Stage", /^(?:⇧↩|Shift\+Enter)$/u);
 
   await expect(tips).toHaveCount(1);
+});
+
+test("the key that shows a tab shows under it once the pointer rests on it, but not under the tab that shows, where it would cover what the tab lists, as the base's name", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitFile(repository, "a.txt", "changed a\n");
+  writeFile(repository, "b.txt", "b\n");
+
+  await app.openPanel();
+  await sidebarTab(page, "Commits").hover();
+
+  await expect(sidebarTab(page, "Commits").getByRole("tooltip")).toHaveText("C");
+
+  await sidebarTab(page, "Commits").click();
+
+  await expect(button(page, "Base: origin/main")).toBeVisible();
+
+  await page.waitForTimeout(1500);
+
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+
+  await sidebarTab(page, "Files").hover();
+
+  await expect(sidebarTab(page, "Files").getByRole("tooltip")).toHaveText("F");
+  expect(status(repository)).toBe("?? b.txt\n");
 });

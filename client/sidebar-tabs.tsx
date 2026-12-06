@@ -90,8 +90,8 @@ interface TabProps {
   theme: PluginTheme;
 }
 
-// One of the tabs, named, which shows what it lists, tinted while the pointer is over it, unless it
-// shows, with the key that shows it, and what its dot tells, once the pointer rests on it.
+// One of the tabs, named, which shows what it lists, and unless it shows, tinted while the pointer
+// is over it, with the key that shows it, and what its dot tells, once the pointer rests on it.
 function Tab({ tab, tabRef, shown, dot, onShow, styles, theme }: TabProps): ReactElement {
   return (
     <Hoverable
@@ -110,7 +110,7 @@ function Tab({ tab, tabRef, shown, dot, onShow, styles, theme }: TabProps): Reac
           )}
           <TabName name={tabNames[tab]} shown={shown} dot={dot} styles={styles} />
           <ShortcutTip
-            shortcut={tabTip(shortcutText(chordOf("panel", tab, onMac()), onMac()), dot)}
+            shortcut={tabTip(shortcutText(chordOf("panel", tab, onMac()), onMac()), dot, shown)}
             resting={hovered && !pressed}
             style={styles.tip}
             theme={theme}

@@ -21,8 +21,18 @@ export function tabDot(tab: SidebarTab, shown: SidebarTab, unlisted: boolean): b
 }
 
 // What shows under the sidebar's tab once the pointer rests on it: the key that shows it, if it
-// has one, and what its dot tells, while it has one.
-export function tabTip(shortcut: string | undefined, dot: boolean): string | undefined {
+// has one, and what its dot tells, while it has one. Nothing under the tab that shows, where the
+// pointer rests once a press has shown it, so its key doesn't cover what it lists, as the base's
+// name in Commits.
+export function tabTip(
+  shortcut: string | undefined,
+  dot: boolean,
+  shown: boolean,
+): string | undefined {
+  if (shown) {
+    return undefined;
+  }
+
   if (!dot) {
     return shortcut;
   }
