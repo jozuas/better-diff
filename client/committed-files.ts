@@ -118,11 +118,41 @@ function emptyCommitted(comparison: Comparison, narrowing: Narrowing): string {
   return ahead === 0 ? `No commits since ${base.name}` : "No changes";
 }
 
+// How many commits there are, as it's written.
+function commitsText(count: number): string {
+  return count === 1 ? "1 commit" : `${count} commits`;
+}
+
+// What the committed files' view says above them of the commits they're the files of, while no
+// commit is selected, whose bar says it: the head's since it left the base, or what's new on the
+// base since, by the names of the two and how many commits they are, so that neither view is taken
+// for the other. Nothing where there are none, which the view says in their place.
+function rangeOf(comparison: Comparison, narrowing: Narrowing): string | undefined {
+  const { base, mergeBase, ahead, behind } = comparison;
+
+  if (narrowing.kind === "commit" || base === null || mergeBase === null) {
+    return undefined;
+  }
+
+  const head = headOf(comparison).name;
+
+  if (narrowing.kind === "newOnBase") {
+    return behind === 0
+      ? undefined
+      : `New on ${base.name} since ${head} \u00B7 ${commitsText(behind)}`;
+  }
+
+  return ahead === 0 ? undefined : `${head} since ${base.name} \u00B7 ${commitsText(ahead)}`;
+}
+
 // The committed files, as the sidebar lists them and the view shows their diffs.
 export interface Committed {
   title: string;
   // What their view says while there are none.
   empty: string;
+  // What their view says above them of the commits they're the files of, while no commit is
+  // selected and there are some.
+  range: string | undefined;
   // What their diffs go between, if anything.
   between: Between | undefined;
   // What their view shows, which tells it apart from views of others: the same while the commits
@@ -174,6 +204,7 @@ export function committedOf(
   return {
     title: committedTitle(narrowing),
     empty: emptyCommitted(comparison, narrowing),
+    range: rangeOf(comparison, narrowing),
     between,
     view: viewOf(comparison, narrowing),
     commentable: comparison.head === null && between?.to === comparison.worktree.commit,
@@ -261,12 +292,16 @@ export function selectionGone(
   return selected === null && narrowed !== undefined && narrowed !== "newOnBase";
 }
 
-// What a committed file's bar, opened on its own, has above it: the commit selected, if one is.
-export function commitAbove(
-  group: GroupName,
-  committed: Committed | undefined,
-): SelectedCommit | undefined {
-  return group === "committed" ? committed?.commit : undefined;
+// What a view of committed files has above them: the bar of the commit selected, if one is, or else
+// what says which commits they're the files of, while there are some.
+export type Above = Pick<Committed, "commit" | "range">;
+
+const nothingAbove: Above = { commit: undefined, range: undefined };
+
+// What a file's bar has above it, opened on its own: for a committed file, what the view of the
+// committed files it's one of has, and else nothing.
+export function aboveFile(group: GroupName, committed: Committed | undefined): Above {
+  return (group === "committed" ? committed : undefined) ?? nothingAbove;
 }
 
 // What tells a view of one file apart from the views of others: its group and its path, and for a

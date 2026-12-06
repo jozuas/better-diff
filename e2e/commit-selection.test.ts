@@ -8,6 +8,7 @@ import {
   commitRow,
   committedBars,
   gitLines,
+  rangeBar,
   shortOf,
   showTab,
 } from "./commits";
@@ -193,4 +194,40 @@ test("the heading of NEW ON BASE shows all the base has done since the merge bas
   await expect(group(page, `FILES IN ${shortOf(repository, "origin/main~1")} (1)`)).toHaveText([
     "base.txt",
   ]);
+});
+
+test("above its files, the view of all the branch's commits says which they are, and that of what's new on the base which those are, so neither is taken for the other, as does a file of one opened on its own, and a commit's view has its bar there instead", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitFile(repository, "a.txt", "changed a\n");
+  commitOnBase(repository, "fix-login", "base.txt");
+  commitOnBase(repository, "fix-login", "other.txt");
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+
+  await expect(rangeBar(page)).toHaveText("fix-login since origin/main \u00B7 1 commit");
+  expect(gitLines(repository, ["rev-list", "origin/main..HEAD"])).toHaveLength(1);
+
+  await heading(page, "NEW ON BASE (2)").click();
+
+  await expect(rangeBar(page)).toHaveText("New on origin/main since fix-login \u00B7 2 commits");
+  await expect(committedBars(page)).toHaveCount(2);
+  expect(gitLines(repository, ["rev-list", "HEAD..origin/main"])).toHaveLength(2);
+
+  await showTab(page, "Files");
+  await openFile(page, "FILES NEW ON BASE (2)", "base.txt");
+
+  await expect(committedBars(page)).toHaveCount(1);
+  await expect(rangeBar(page)).toHaveText("New on origin/main since fix-login \u00B7 2 commits");
+
+  await showTab(page, "Commits");
+  await button(page, "NEW ON BASE").click();
+  await commitRow(page, "NEW ON BASE (2)", "Add base.txt on main").click();
+
+  await expect(commitBar(page, shortOf(repository, "origin/main~1"))).toBeVisible();
+  await expect(rangeBar(page)).toHaveCount(0);
 });

@@ -155,6 +155,12 @@ export function fact(bar: Locator, label: string): Locator {
   return bar.getByRole("group", { name: label, exact: true });
 }
 
+// What says, above the committed files' diffs, which commits they're the files of, while no commit
+// is selected.
+export function rangeBar(page: Page): Locator {
+  return page.getByRole("group", { name: "Commits shown", exact: true });
+}
+
 // The bars of the committed files whose diffs show, each by its status and its path.
 export function committedBars(page: Page): Locator {
   return page.getByRole("group", { name: /^COMMITTED /u });

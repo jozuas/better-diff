@@ -62,6 +62,7 @@ function useStyles(theme: PluginTheme) {
         lineHeight: fonts.codeLine,
         color: theme.colors.foreground,
       },
+      range: { fontSize: fonts.text, color: theme.colors.foreground },
       subject: { fontWeight: "600" },
       trailers: { color: theme.colors.foregroundMuted },
       facts: { gap: 4 },
@@ -229,6 +230,26 @@ export function CommitBar({ commit, countsQuery, theme }: CommitBarProps): React
           <CopyHash hash={commit.hash} styles={styles} theme={theme} />
         </Fact>
       </View>
+    </View>
+  );
+}
+
+interface RangeBarProps {
+  range: string;
+  theme: PluginTheme;
+}
+
+// Which commits the files under it are the files of, above their diffs, while no commit is selected:
+// in a bar as a commit's is, so the head's changes and what's new on the base aren't taken for
+// each other.
+export function RangeBar({ range, theme }: RangeBarProps): ReactElement {
+  const styles = useStyles(theme);
+
+  return (
+    <View role="group" accessibilityLabel="Commits shown" style={styles.bar}>
+      <Text selectable style={styles.range}>
+        {range}
+      </Text>
     </View>
   );
 }

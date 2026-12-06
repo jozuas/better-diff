@@ -32,6 +32,7 @@ export function committedOver(
   return {
     title: "COMMITTED FILES",
     empty: "",
+    range: undefined,
     between,
     view: "all",
     commentable,

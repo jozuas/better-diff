@@ -5,10 +5,9 @@ import { memo, useContext, useEffect, useMemo } from "react";
 import { StyleSheet, Text } from "react-native";
 
 import type { Controls } from "./actions";
-import { CommitBar } from "./commit-bar";
-import { commitAbove, committedView, fileViewKey, viewShows } from "./committed-files";
-import type { Committed } from "./committed-files";
-import type { SelectedCommit } from "./comparison";
+import { CommitBar, RangeBar } from "./commit-bar";
+import { aboveFile, committedView, fileViewKey, viewShows } from "./committed-files";
+import type { Above, Committed } from "./committed-files";
 import { DiffQueries } from "./diff-queries";
 import type { DiffQueriesOf } from "./diff-queries";
 import type { Layout } from "./diff-style";
@@ -75,17 +74,20 @@ function Hint({ text, theme }: HintProps): ReactElement {
   return <Text style={styles.hint}>{text}</Text>;
 }
 
-interface CommitAboveProps {
-  commit: SelectedCommit | undefined;
+interface AboveProps {
+  above: Above;
   queries: DiffQueriesOf;
   theme: PluginTheme;
 }
 
-// The bar of the commit selected, if one is, above its files' diffs.
-function CommitAbove({ commit, queries, theme }: CommitAboveProps): ReactElement | null {
-  return commit === undefined ? null : (
-    <CommitBar commit={commit} countsQuery={queries.countsQuery} theme={theme} />
-  );
+// Above the committed files' diffs: the bar of the commit selected, if one is, or else what says
+// which commits they're the files of, while there are some.
+function AboveDiffs({ above: { commit, range }, queries, theme }: AboveProps): ReactElement | null {
+  if (commit !== undefined) {
+    return <CommitBar commit={commit} countsQuery={queries.countsQuery} theme={theme} />;
+  }
+
+  return range === undefined ? null : <RangeBar range={range} theme={theme} />;
 }
 
 interface OpenFileDiffProps extends Shown {
@@ -96,7 +98,7 @@ interface OpenFileDiffProps extends Shown {
 
 // The open file's diff, the same while it stays open, so neither its diff nor its hunks' bars are
 // rendered again with each of the panel's renders, under the bar of the commit selected, for a
-// committed file, if one is.
+// committed file, if one is, or else what says which commits it's a file of.
 function OpenFileDiff({
   file,
   next,
@@ -114,11 +116,7 @@ function OpenFileDiff({
         file={file}
         shows={viewShows(file.group, committed)}
         above={
-          <CommitAbove
-            commit={commitAbove(file.group, committed)}
-            queries={queries}
-            theme={theme}
-          />
+          <AboveDiffs above={aboveFile(file.group, committed)} queries={queries} theme={theme} />
         }
         layout={layout}
         controls={controls}
@@ -138,8 +136,9 @@ interface CommittedDiffProps extends Shown {
 }
 
 // The diffs of the committed files, of those selected or of those the sidebar lists under the
-// filter, as many as one view reads, under the bar of the commit selected, if one is. That there
-// are no changes, where the comparison can't be read.
+// filter, as many as one view reads, under the bar of the commit selected, if one is, or else what
+// says which commits they're the files of. That there are no changes, where the comparison can't be
+// read.
 function CommittedDiff({
   open,
   selected,
@@ -168,7 +167,7 @@ function CommittedDiff({
       filter=""
       empty={committed.empty}
       left={left}
-      above={<CommitAbove commit={committed.commit} queries={queries} theme={theme} />}
+      above={<AboveDiffs above={committed} queries={queries} theme={theme} />}
       layout={layout}
       controls={controls}
       theme={theme}

@@ -176,6 +176,7 @@ test("the committed files are those listed, with the commit selected, if one is"
   expect(committedOf(comparisonOf(), inCommit, files)).toStrictEqual({
     title: "FILES IN a1b2c3d",
     empty: "No changes",
+    range: undefined,
     between: { from: "9f8e7d6c5b4a", to: "a1b2c3d4e5f6" },
     view: '["commit","a1b2c3d4e5f6"]',
     commentable: false,

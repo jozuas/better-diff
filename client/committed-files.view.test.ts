@@ -6,7 +6,7 @@ import { committedFile, comparisonOf, fixLogin, mergeBase, selectedCommit } from
 import { filePath } from "../test/file-names";
 import {
   betweenKey,
-  commitAbove,
+  aboveFile,
   committedInput,
   committedOf,
   committedView,
@@ -142,21 +142,21 @@ test.each([
   expect(leftOutText(left)).toBe(text);
 });
 
-test("a committed file opened on its own has the commit selected above it", () => {
-  expect(commitAbove("committed", inCommit)).toBe(commit);
+const ofAll = committedOf(comparisonOf(), { kind: "all" }, []);
+
+test.each([
+  ["the commit selected", inCommit],
+  ["what says which commits it's a file of, with none selected", ofAll],
+])("a committed file opened on its own has %s above it, as its files' view has", (_, committed) => {
+  expect(aboveFile("committed", committed)).toBe(committed);
 });
 
 test.each([
-  [
-    "a committed file with no commit selected",
-    "committed",
-    committedOf(comparisonOf(), { kind: "all" }, []),
-  ],
   ["a committed file not listed yet", "committed", undefined],
   ["one of the worktree's files", "modified", inCommit],
-  ["a staged file", "staged", inCommit],
-] as const)("%s has no commit above it", (_, group, committed) => {
-  expect(commitAbove(group, committed)).toBeUndefined();
+  ["a staged file", "staged", ofAll],
+] as const)("%s has nothing of the committed files above it", (_, group, committed) => {
+  expect(aboveFile(group, committed)).toStrictEqual({ commit: undefined, range: undefined });
 });
 
 const between: fc.Arbitrary<Between | undefined> = fc.option(
