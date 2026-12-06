@@ -274,7 +274,7 @@ Plugins can't read Paseo's own font size settings, so the plugin has two of its 
 
 ## Version 2: commits and branches
 
-All four steps are built. Version 1 shows only what's uncommitted, so once an agent commits its work the panel shows "No changes". Version 2 shows what's committed too: what a branch has done since it left its base, what the base has done since, and the same between any two branches. Where in doubt, it does as Magit does, and where git has a command that says it, it shows what the command says rather than working it out. It only reads commits and branches, and changes none (see Out of scope for version 2). It's built in four steps, each usable without the next: the branch's changes, its commits one by one with what's new on the base, comparing any two, and last comments on committed changes. Seeing commits and branches comes first, as it's what version 2 is for, and only reads git. The last lets more lines be commented on, and leaves how a review is kept and sent, the most intricate part of version 1, as it is. What would change that, or is the most to build, is left for later, with why (see Later, after version 2).
+All four steps are built. Version 1 shows only what's uncommitted, so once an agent commits its work the panel shows "No changes". Version 2 shows what's committed too: what a branch has done since it left its base, what the base has done since, and the same between any two branches. Where in doubt, it does as Magit does, and where git has a command that says it, it shows what the command says rather than working it out. It only reads commits and branches, and changes none (see Version 3). It's built in four steps, each usable without the next: the branch's changes, its commits one by one with what's new on the base, comparing any two, and last comments on committed changes. Seeing commits and branches comes first, as it's what version 2 is for, and only reads git. The last lets more lines be commented on, and leaves how a review is kept and sent, the most intricate part of version 1, as it is. What would change that, or is the most to build, is left for later, with why (see Later, after version 2).
 
 Nothing in it asks which git it is: each branch's commits are counted as Magit counts them, with a `git rev-list` of its own, rather than with the `%(ahead-behind)` that git 2.41 brought, and a committed file's attributes are the worktree's, as `git diff` reads them, rather than read from a commit with 2.41's `--attr-source`.
 
@@ -430,12 +430,18 @@ Each of these was left out of version 2 to keep it small, with what it would tak
 - The branch's diff with the uncommitted changes in it, from the merge base to the worktree, in one view, as the review attachment's `all` mode has it.
 - A commit graph, and the history of one file, as Magit's log shows them.
 
-### Out of scope for version 2
-
-- Fetch, pull and push: Better Diff makes no network requests.
-- Anything that changes commits or branches: commit, which Paseo has built in, amend, checkout, merge, rebase, cherry-pick, revert, stash, and making, renaming or deleting a branch, or setting its upstream, as Magit does to pick what a branch is compared with: the base is kept in the tab instead.
-
 ### Open questions for version 2
 
 - Paseo keeps the base of a worktree it made in `paseo/worktree.json` in the worktree's git directory, as `"baseRef": "refs/remotes/origin/main"`, beside `"baseRefName": "main"` and `"version": 2`, and its API gives plugins neither that nor the checkout status that has it. A worktree Paseo 0.16.0 made has been seen to have the file so. Paseo 0.18.2 writes `"version": 1` as it makes a worktree, and 2 once it gives the worktree a port of its own, and a worktree made before Paseo kept `baseRef` has only `baseRefName`, which Paseo takes as the local branch. The file isn't documented, so an update of Paseo can move or reshape it: one that isn't as version 1 or 2 has it gives no base, and the next in the list does. Changing the base in Paseo, as a plugin can too with a workspace's `setBaseBranch`, rewrites both in the file, in Paseo 0.16's source, so Better Diff's default base follows Paseo's own, and it refuses a worktree Paseo didn't make. To try in a running Paseo before step 1. If Paseo drops the file, the `baseRef` its `worktree.create.before` hook is given does instead, for worktrees made while Better Diff is installed, and once Paseo's API has the checkout status, that does.
 - The oldest git that will do has never been said, for version 1 either, nor tried: devenv has only nixpkgs' newest, so the tests run against no other. Version 2 is written to ask nothing newer of it than version 1 does, so that no test needs another git. To settle before step 1: the oldest to support, as Debian 12's 2.39.
+
+## Version 3: changing commits and branches
+
+Planned, and not specified yet: what version 2 leaves out, as it only reads commits and branches.
+
+- Fetch, pull and push. Until then, Better Diff makes no network requests.
+- Anything that changes commits or branches: commit, which Paseo has built in, amend, checkout, merge, rebase, cherry-pick, revert, stash, and making, renaming or deleting a branch, or setting its upstream, as Magit does to pick what a branch is compared with, where version 2 keeps the base in the tab.
+
+## Version 4: GitHub pull request reviews
+
+Planned after version 3, and not specified yet.

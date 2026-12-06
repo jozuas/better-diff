@@ -83,9 +83,9 @@ Better Diff makes no network requests of its own.
 ## Limitations
 
 - Paseo's mobile app isn't supported.
-- No git operations beyond staging: no commit, checkout, merge, rebase, fetch or push. Commit from Paseo itself. A remote branch is as it was last fetched.
+- No git operations beyond staging: fetch, pull and push, commit, amend, checkout, merge, rebase, cherry-pick, revert, stash, and making, renaming or deleting a branch or setting its upstream are planned for v3. Until then, commit from Paseo itself, and a remote branch is as it was last fetched.
+- No GitHub pull request reviews: planned for v4.
 - No commit graph, tags in the pickers, or history of one file.
-- No GitHub pull request reviews: planned for v3.
 - Review comments have no keys yet: they take the pointer.
 - Merge conflicts aren't handled: a conflicted file shows "Merge conflicts" instead of its diff.
 - Submodules are only staged and unstaged whole, to the commit they're at: one shows "Submodule" instead of its diff, and can't be discarded.
