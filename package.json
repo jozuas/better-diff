@@ -1,6 +1,6 @@
 {
   "name": "@jozuas/better-diff",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Stage hunks or lines, and send review comments to your agents.",
   "keywords": [
     "ai-agents",
