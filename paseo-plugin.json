@@ -1,14 +1,13 @@
 {
   "id": "better-diff",
   "name": "Better Diff",
-  "description": "A diff and staging view for a workspace's worktree, made for reviewing what agents change.",
-  "$comment": "Add \"name\": \"My plugin\" to set a display name. Add \"icon\": \"assets/icon.png\" for a PNG inside the package. Add image or video paths (relative to this manifest) or HTTPS URLs to media. Include local assets in package.json files.",
+  "icon": "assets/icon.png",
+  "description": "Stage hunks or lines, and send review comments to your agents.",
   "media": [
-    "docs/screenshots/side-by-side-dark.png",
-    "docs/screenshots/lines-dark.png",
-    "docs/screenshots/branches-dark.png",
+    "docs/screenshots/staging-light.png",
     "docs/screenshots/review-dark.png",
-    "docs/screenshots/find-dark.png"
+    "docs/screenshots/branches-light.png",
+    "docs/screenshots/unstaging-dark.png"
   ],
   "requirements": {
     "paseo": ">=0.18.2"

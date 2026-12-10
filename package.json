@@ -1,7 +1,16 @@
 {
   "name": "@jozuas/better-diff",
   "version": "2.0.0",
-  "description": "A diff and staging view for a workspace's worktree, made for reviewing what agents change.",
+  "description": "Stage hunks or lines, and send review comments to your agents.",
+  "keywords": [
+    "ai-agents",
+    "code-review",
+    "diff",
+    "git",
+    "paseo",
+    "paseo-plugin",
+    "staging"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -10,7 +19,11 @@
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",
-    "docs/screenshots/*-dark.png",
+    "assets/icon.png",
+    "docs/screenshots/staging-light.png",
+    "docs/screenshots/review-dark.png",
+    "docs/screenshots/branches-light.png",
+    "docs/screenshots/unstaging-dark.png",
     "npm-shrinkwrap.json",
     "index.client.ts",
     "index.client.tsx",
