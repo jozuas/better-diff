@@ -216,10 +216,10 @@ test("double-clicking the separator while Commits shows fits the list to its com
 
   await expect(separator).not.toHaveAttribute("aria-valuenow", "280");
 
-  const list = await box(page.getByRole("tablist", { name: "Sidebar", exact: true }));
+  const list = Number(await separator.getAttribute("aria-valuenow"));
   const diff = await box(committed);
 
-  expect(list.width).toBeGreaterThan(280);
-  expect(Math.abs(diff.width - list.width)).toBeLessThanOrEqual(8);
+  expect(list).toBeGreaterThan(280);
+  expect(Math.abs(diff.width - list)).toBeLessThanOrEqual(8);
   expect(runGit(repository, ["log", "--format=%s", "-1"])).toBe(`${subject}\n`);
 });

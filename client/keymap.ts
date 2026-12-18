@@ -107,6 +107,7 @@ const bindings = [
   { place: "panel", command: "filter", chords: [{ key: "/" }] },
   { place: "panel", command: "files", chords: [{ key: "f" }] },
   { place: "panel", command: "commits", chords: [{ key: "c" }] },
+  { place: "panel", command: "sidebar", chords: [{ key: "s" }] },
   { place: "panel", command: "find", chords: [find] },
   { place: "panel", command: "findNext", chords: [findNext, f3] },
   { place: "panel", command: "findPrevious", chords: [findPrevious, shiftF3] },

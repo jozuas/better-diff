@@ -60,13 +60,14 @@ function acting(
 }
 
 // The keys that work anywhere in the panel: those that filter and find, those that show the
-// sidebar's tabs, and then those that pick what's compared.
+// sidebar's tabs, and hide the sidebar, and then those that pick what's compared.
 function anywhere(mac: boolean): Hint[] {
   return [
     ...keyed("panel", ["filter"], "Filter", mac),
     ...keyed("panel", ["find"], "Find", mac),
     ...keyed("panel", ["files"], "Files", mac),
     ...keyed("panel", ["commits"], "Commits", mac),
+    ...keyed("panel", ["sidebar"], "Sidebar", mac),
     ...keyed("panel", ["base"], "Base", mac),
     ...keyed("panel", ["head"], "Head", mac),
     ...keyed("panel", ["swap"], "Swap", mac),
@@ -217,9 +218,13 @@ export const hintsIn = {
     { keys: chordText({ key: "Enter" }, mac), does: "Pick" },
     { keys: chordText({ key: "Escape" }, mac), does: "Close" },
   ],
-  // Nowhere in the panel that keys act on.
-  nowhere: (list: SidebarTab | undefined, mac: boolean): Hint[] => [
-    ...keyed("nowhere", ["open"], listOf(list), mac),
+  // Nowhere in the panel that keys act on, where the arrows move focus to what the sidebar lists,
+  // or while it's hidden, into the diff.
+  nowhere: (
+    { list, hidden }: { list: SidebarTab | undefined; hidden: boolean },
+    mac: boolean,
+  ): Hint[] => [
+    ...keyed("nowhere", ["open"], hidden ? "Diff" : listOf(list), mac),
     ...anywhere(mac),
   ],
 };

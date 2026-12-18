@@ -313,6 +313,9 @@ export function keyboardFocus(): KeyboardFocus {
     ...tabFocus({
       toFilter,
       toRow,
+      toFirst: () => {
+        moveTo(first());
+      },
       abandon: () => {
         pending = undefined;
       },

@@ -66,6 +66,7 @@ export const keys: [Place, Chord, Command][] = [
   ["panel", { key: "/" }, "filter"],
   ["panel", { key: "f" }, "files"],
   ["panel", { key: "c" }, "commits"],
+  ["panel", { key: "s" }, "sidebar"],
   ["panel", { key: "f", primary: true }, "find"],
   ["panel", { key: "g", primary: true, mac: true }, "findNext"],
   ["panel", { key: "F3", mac: false }, "findNext"],

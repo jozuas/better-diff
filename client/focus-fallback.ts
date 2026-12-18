@@ -7,7 +7,6 @@ import { fallsBack } from "./focus";
 import type { KeyboardFocus } from "./focus";
 import { useListener } from "./keyboard";
 import type { PageTarget } from "./keyboard";
-import { openCommand } from "./panel-keys";
 import { nothingFocused, useLatest } from "./web";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
@@ -35,8 +34,9 @@ function observing(element: PageElement, changed: () => void) {
 }
 
 // Moves focus to what's open in the sidebar's tab that shows, as an arrow pressed where keys act on
-// nothing does, once what it was last on in the panel with the id is gone from the page, leaving it
-// nowhere, as once the row it was on is, so that keys still act in the panel. Not once focus has
+// nothing does, or while the sidebar is hidden, to its button, once what it was last on in the panel
+// with the id is gone from the page, leaving it nowhere, as once the row it was on is, or the
+// sidebar hides with focus in it, so that keys still act in the panel. Not once focus has
 // moved on from there itself, as to the rest of Paseo, nor while an action runs or focus waits to
 // move on, which moves it on in place of that, as fallsBack has it. A browser may not tell of focus
 // leaving what's taken off the page, so changes to what's in the panel are watched too.
@@ -55,7 +55,7 @@ export function useFocusFallback(id: string, focus: KeyboardFocus, controls: Con
 
     if (lost) {
       last.current = undefined;
-      openCommand(focus);
+      focus.toSidebar("fallback");
     }
   });
 

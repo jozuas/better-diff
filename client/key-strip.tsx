@@ -136,17 +136,24 @@ function KeyStrip({ theme }: KeyStripProps): ReactElement {
   );
 }
 
+// Where the arrows move focus to from nowhere in the panel: what the sidebar's tab that shows lists,
+// if it has tabs, or while it's hidden, the diff.
+interface Resting {
+  list: SidebarTab | undefined;
+  hidden: boolean;
+}
+
 // Shows the keys that work with focus nowhere in the panel with the id that keys act on, in the
-// panel's strip, while focus is there, the arrows' by which of the sidebar's tabs shows, as it is
-// once focus is there, and as it changes while it is.
-function useRestingHints(id: string, hints: KeyHints, list: SidebarTab | undefined): void {
+// panel's strip, while focus is there, the arrows' by which of the sidebar's tabs shows, and
+// whether it's hidden, as it is once focus is there, and as it changes while it is.
+function useRestingHints(id: string, hints: KeyHints, { list, hidden }: Resting): void {
   const owner = useId();
   const resting = useRef(false);
 
   useListener(id, "focusin", ({ target }, own) => {
     if (atRest(target, own)) {
       resting.current = true;
-      hints.show(owner, hintsIn.nowhere(list, onMac()));
+      hints.show(owner, hintsIn.nowhere({ list, hidden }, onMac()));
     }
   });
   useListener(id, "focusout", ({ target }, own) => {
@@ -158,14 +165,16 @@ function useRestingHints(id: string, hints: KeyHints, list: SidebarTab | undefin
 
   useEffect(() => {
     if (resting.current) {
-      hints.show(owner, hintsIn.nowhere(list, onMac()));
+      hints.show(owner, hintsIn.nowhere({ list, hidden }, onMac()));
     }
-  }, [hints, owner, list]);
+  }, [hints, owner, list, hidden]);
 }
 
 interface WithKeyStripProps {
   // The panel's id.
   panel: string;
+  // Whether the sidebar is hidden.
+  sidebarHidden: boolean;
   theme: PluginTheme;
   // The panel's file list and diff, side by side.
   children: ReactNode;
@@ -175,12 +184,17 @@ const styles = StyleSheet.create({ columns: { flex: 1, flexDirection: "row" } })
 
 // What the panel shows, over the strip of the keys that work where focus is in it, which the
 // places in it show their hints with, while the settings say to show it.
-export function WithKeyStrip({ panel, theme, children }: WithKeyStripProps): ReactElement {
+export function WithKeyStrip({
+  panel,
+  sidebarHidden,
+  theme,
+  children,
+}: WithKeyStripProps): ReactElement {
   const hints = useMemo(() => keyHints(), []);
   const shown = useContext(KeysShownContext);
   const list = useContext(ListShownContext);
 
-  useRestingHints(panel, hints, list);
+  useRestingHints(panel, hints, { list, hidden: sidebarHidden });
 
   return (
     <KeyHintsContext value={hints}>

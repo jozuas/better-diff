@@ -1,35 +1,30 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
-import { useRpc } from "@getpaseo/plugin/client";
-import { copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { useMutation } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { ReactElement } from "react";
-import { useId, useState } from "react";
-import { View } from "react-native";
+import type { ReactElement, RefObject } from "react";
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 
 import type { changesRpc } from "../shared/changes";
-import { contentsRpc } from "../shared/contents";
-import { excludesFileRpc, ignoreRpc, patternsRpc } from "../shared/ignore";
 import type { Controls } from "./actions";
-import { barShown, groupsOf, tabShown, uncommittedListed } from "./compared-model";
+import { groupsOf, tabShown, uncommittedListed } from "./compared-model";
 import type { CommitsRead, Compared } from "./compared-model";
 import type { Picked } from "./comparison";
-import { SidebarBar } from "./comparison-bar";
-import { copy } from "./copy";
-import type { CopyItem } from "./copy";
-import { FileList } from "./file-list";
-import type { Open, OpenFile, SectionName } from "./groups";
-import { linkedMessage } from "./ignore";
-import type { Place } from "./ignore";
-import type { Ignoring } from "./ignore-prompt";
-import { ListedCommits } from "./listed-commits";
+import { KeyboardFocusContext } from "./focus";
+import { listedBy } from "./groups";
+import type { Open, OpenFile, SectionName, SidebarGroup } from "./groups";
 import type { ListedPages } from "./listed-commits";
+import { toOpenFile } from "./panel-keys";
 import type { Picking } from "./picker";
-import { Queried } from "./queried";
 import { fileListWidth, fittedWidth } from "./resize";
+import { uncommittedUnlisted } from "./selecting";
 import { Separator } from "./separator";
+import { SidebarList } from "./sidebar-list";
+import { sidebarLook } from "./sidebar-look";
+import { selectedStop } from "./sidebar-stops";
+import { SidebarTabs } from "./sidebar-tabs";
+import { landingIn } from "./tab-focus";
 import type { Selected, SidebarTab } from "./tab-state";
-import { fittingWidth } from "./web";
+import { fittingWidth, useLatest } from "./web";
 
 type Listed = RpcOutput<typeof changesRpc>;
 
@@ -56,88 +51,15 @@ export interface SidebarState extends ListedPages {
   // Which of the sidebar's tabs shows, while it has them, and what shows the other.
   sidebarTab: SidebarTab;
   onSidebarTab: (tab: SidebarTab) => void;
+  // Whether the sidebar is hidden, but for the button that shows it, and what hides it or shows it.
+  sidebarHidden: boolean;
+  onSidebarHidden: (hidden: boolean) => void;
   // What the tab picked of the base and the head, and what hears it pick another.
   picked: Picked;
   onPick: (picked: Picked) => void;
   // Which of the two is being picked, if either is, and what hears a picker open or close.
   picking: Picking | undefined;
   onPicking: (picking?: Picking) => void;
-}
-
-// Copies what a file's menu item names of the file at the path, and says why where it copies
-// nothing.
-function useCopy(directory: string): (item: CopyItem, path: string) => void {
-  const toast = useToast();
-  const readContents = useRpc(contentsRpc);
-
-  const run = useMutation({
-    mutationFn: async ({ item, path }: { item: CopyItem; path: string }) => {
-      const refused = await copy(item, directory, path, { readContents, write: copyText });
-
-      return refused;
-    },
-    onSuccess: (refused) => {
-      if (refused !== undefined) {
-        toast.show(refused, { variant: "warning" });
-      }
-    },
-    onError: (error) => {
-      toast.error(error.message);
-    },
-  });
-
-  return (item, path) => {
-    run.mutate({ item, path });
-  };
-}
-
-// Ignores untracked files with the rules their menus add, and then shows the changes as they are,
-// and says why where it can't.
-function useIgnoring(directory: string, refresh: () => Promise<void>): Ignoring {
-  const toast = useToast();
-  const readExcludesFile = useRpc(excludesFileRpc);
-  const readPatterns = useRpc(patternsRpc);
-  const ignore = useRpc(ignoreRpc);
-
-  const run = useMutation({
-    mutationFn: async ({ place, rule }: { place: Place; rule: string }) => {
-      const ignored = await ignore({ directory, place, rule });
-
-      await refresh();
-
-      return ignored;
-    },
-    onSuccess: (ignored) => {
-      if (ignored.status === "linked") {
-        toast.show(linkedMessage(ignored.link), { variant: "warning" });
-      }
-    },
-    onError: (error) => {
-      toast.error(error.message);
-    },
-  });
-
-  return {
-    excludesFile: {
-      queryKey: [directory, "excludes file"],
-      queryFn: async () => {
-        const { path } = await readExcludesFile({ directory });
-
-        return path;
-      },
-    },
-    patterns: (path) => (inDirectory) => ({
-      queryKey: [directory, "ignore patterns", path, inDirectory],
-      queryFn: async () => {
-        const patterns = await readPatterns({ directory, path, inDirectory });
-
-        return patterns;
-      },
-    }),
-    onIgnore: (place, rule) => {
-      run.mutate({ place, rule });
-    },
-  };
 }
 
 // The file list's width, from the one kept, as its separator is dragged, or fit to what the list
@@ -184,108 +106,166 @@ interface SidebarProps extends SidebarState {
   theme: PluginTheme;
 }
 
-// The changed files, once they're listed, beside the separator that resizes their list.
-export function Sidebar({
-  directory,
-  changes,
-  compared,
-  commits,
-  selected,
-  onSelect,
-  sidebarTab,
-  onSidebarTab,
-  picked,
-  onPick,
-  picking,
-  onPicking,
-  pages,
-  onPagesAsked,
-  open,
-  onOpen,
-  filter,
-  onFilter,
-  collapsed,
-  onToggle,
-  width: kept,
-  onWidth,
-  controls,
-  refresh,
-  panelWidth,
-  pending,
-  theme,
-}: SidebarProps): ReactElement {
+// The sidebar, as keys move focus into it: what it lists, and what's open and selected in it, which
+// of its tabs shows, while it has them, and what moves focus to it, and whether it's hidden, what
+// moves focus to its button, and what shows it.
+interface SidebarFocus {
+  groups: SidebarGroup[];
+  collapsed: readonly SectionName[];
+  open: Open | undefined;
+  onOpen: (file: OpenFile) => void;
+  selected: Selected | undefined;
+  tab: SidebarTab | undefined;
+  tabRef: RefObject<View | null>;
+  hidden: boolean;
+  buttonRef: RefObject<View | null>;
+  onShow: () => void;
+}
+
+// Has keys move focus into the sidebar as it shows its tab: in Files, to the open file's row or the
+// open group's heading, or with nothing open, where focus lands without them, the tab itself, or
+// without tabs the filter, or nowhere, and in Commits, to the row or heading of what's selected;
+// and while it's hidden, to its button, or show it. Has keys in the view of a file open the file
+// the sidebar lists after it or before it, whether it shows or not. Used where it's rendered, so
+// that what it lists takes focus by the time its tab shows.
+function useSidebarFocus({
+  tab,
+  tabRef,
+  hidden,
+  buttonRef,
+  onShow,
+  ...listed
+}: SidebarFocus): void {
+  const focus = useContext(KeyboardFocusContext);
+  const latest = useLatest({ ...listed, onShow });
+
+  useLayoutEffect(
+    () =>
+      focus.addSidebar({
+        tab,
+        hidden,
+        toOpen: (orLanding) => {
+          const { open, selected } = latest.current;
+
+          const landing = landingIn(tab, focus, () => {
+            tabRef.current?.focus();
+          });
+
+          if (tab !== "commits") {
+            toOpenFile(open, landing, orLanding);
+          } else if (selected !== undefined) {
+            focus.toStop(selectedStop(selected));
+          }
+        },
+        toButton: () => {
+          buttonRef.current?.focus();
+        },
+        show: () => {
+          latest.current.onShow();
+        },
+      }),
+    [focus, tab, tabRef, hidden, buttonRef, latest],
+  );
+
+  useLayoutEffect(
+    () =>
+      focus.addListed({
+        listed: (file, step) =>
+          listedBy(latest.current.groups, latest.current.collapsed, file, step),
+        open: (file) => {
+          latest.current.onOpen(file);
+        },
+      }),
+    [focus, latest],
+  );
+}
+
+// The strip under the button that shows the sidebar again while it's hidden, as wide as the button,
+// down the panel's side, with a line after it, where the separator was.
+function useStyles(theme: PluginTheme) {
+  return useMemo(
+    () =>
+      StyleSheet.create({
+        rail: { flex: 1, borderRightWidth: 1, borderRightColor: theme.colors.border },
+      }),
+    [theme],
+  );
+}
+
+// The bar at the sidebar's top, with its button and its tabs, and under it, the changed files, once
+// they're listed, beside the separator that resizes their list; or while the sidebar is hidden, the
+// bar with only its button, over a strip as wide as it, and the diff has the rest of the panel.
+export function Sidebar(props: SidebarProps): ReactElement {
+  const { compared, selected, sidebarTab, onSidebarTab, sidebarHidden, onSidebarHidden } = props;
+  const { open, onOpen, filter, collapsed, width: kept, onWidth, panelWidth, theme } = props;
   const fileList = useId();
-  const onCopy = useCopy(directory);
-  const ignoring = useIgnoring(directory, refresh);
+  const styles = useStyles(theme);
+  const shownTab = useRef<View>(null);
+  const button = useRef<View>(null);
+  const tab = tabShown(compared, sidebarTab);
+  const uncommitted = uncommittedListed(compared);
+  const groups = groupsOf(compared, filter, open);
 
   const { width, onResize, onResized, onFit } = useFileListWidth(
     kept,
     onWidth,
-    { id: fileList, tab: tabShown(compared, sidebarTab) },
+    { id: fileList, tab },
     panelWidth,
   );
 
+  const look = sidebarLook(sidebarHidden, width, tab);
+
+  useSidebarFocus({
+    groups,
+    collapsed,
+    open,
+    onOpen,
+    selected,
+    tab,
+    tabRef: shownTab,
+    hidden: sidebarHidden,
+    buttonRef: button,
+    onShow: () => {
+      onSidebarHidden(false);
+    },
+  });
+
   return (
     <>
-      <View nativeID={fileList} style={{ width }}>
-        <ListedCommits
-          directory={directory}
-          compared={compared}
-          collapsed={collapsed}
-          pages={pages}
-          onPagesAsked={onPagesAsked}
-        >
-          {(sections) => (
-            <Queried query={changes} theme={theme}>
-              {(data) => (
-                <FileList
-                  bar={
-                    <SidebarBar
-                      shown={barShown(commits)}
-                      directory={directory}
-                      picking={picking}
-                      onPicking={onPicking}
-                      picked={picked}
-                      onPick={onPick}
-                      panelWidth={panelWidth}
-                      theme={theme}
-                    />
-                  }
-                  groups={groupsOf(compared, filter, open)}
-                  tab={tabShown(compared, sidebarTab)}
-                  onTab={onSidebarTab}
-                  uncommitted={uncommittedListed(compared)}
-                  sections={sections}
-                  selected={selected}
-                  onSelect={onSelect}
-                  repositories={data.repositories}
-                  open={open}
-                  onOpen={onOpen}
-                  onOpenGroup={(group) => {
-                    onOpen({ group });
-                  }}
-                  filter={filter}
-                  onFilter={onFilter}
-                  collapsed={collapsed}
-                  onToggle={onToggle}
-                  controls={controls}
-                  onCopy={onCopy}
-                  ignoring={ignoring}
-                  pending={pending}
-                  theme={theme}
-                />
-              )}
-            </Queried>
-          )}
-        </ListedCommits>
+      <View nativeID={fileList} style={look.column}>
+        <SidebarTabs
+          tab={look.tab}
+          shownRef={shownTab}
+          onTab={onSidebarTab}
+          unlisted={uncommittedUnlisted(uncommitted, selected)}
+          button={look.button}
+          buttonRef={button}
+          onToggle={() => {
+            onSidebarHidden(!sidebarHidden);
+          }}
+          theme={theme}
+        />
+        {look.listed ? (
+          <SidebarList
+            {...props}
+            groups={groups}
+            tab={tab}
+            tabRef={shownTab}
+            uncommitted={uncommitted}
+          />
+        ) : (
+          <View style={styles.rail} />
+        )}
       </View>
-      <Separator
-        width={width}
-        onResize={onResize}
-        onResized={onResized}
-        onFit={onFit}
-        theme={theme}
-      />
+      {look.listed ? (
+        <Separator
+          width={width}
+          onResize={onResize}
+          onResized={onResized}
+          onFit={onFit}
+          theme={theme}
+        />
+      ) : null}
     </>
   );
 }

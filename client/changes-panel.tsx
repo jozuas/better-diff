@@ -237,7 +237,11 @@ function ChangesView({
     controls,
     findBar.keys,
     compareTargets(comparisonIn(compared), sidebar.onPicking, sidebar.onPick),
-    tabTargets(compared, sidebar.onSidebarTab),
+    tabTargets(compared, {
+      onTab: sidebar.onSidebarTab,
+      hidden: sidebar.sidebarHidden,
+      onHidden: sidebar.onSidebarHidden,
+    }),
   );
   useFocusFallback(id, focus, controls);
   useFocusOnOpen(requests, { workspace, panel: id }, focus, listing !== undefined);
@@ -275,7 +279,7 @@ function ChangesView({
       />
       <KeyboardFocusContext value={focus}>
         <ListShownContext value={tabShown(compared, sidebar.sidebarTab)}>
-          <WithKeyStrip panel={id} theme={theme}>
+          <WithKeyStrip panel={id} sidebarHidden={sidebar.sidebarHidden} theme={theme}>
             <Sidebar
               {...sidebar}
               directory={directory}

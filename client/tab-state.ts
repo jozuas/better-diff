@@ -65,8 +65,9 @@ export type SidebarTab = z.infer<typeof sidebarTab>;
 // anything, the sections collapsed, and of those that start collapsed, the ones expanded, the
 // filter, the base and the head picked, or nothing for either, which is the default base, as the
 // base, and the worktree, as the head, what's selected in Commits, once the tab has started with
-// something, which of the sidebar's tabs shows, and the pages of commits each group of commits was
-// asked for. A tab kept with only the width has the rest as a tab starts. What a tab kept besides,
+// something, which of the sidebar's tabs shows, the pages of commits each group of commits was
+// asked for, and whether the sidebar is hidden. A tab kept with only the width has the rest as a
+// tab starts. What a tab kept besides,
 // as the review it kept before the workspace kept reviews, isn't read.
 export const tabState = z.object({
   fileListWidth: z.number(),
@@ -79,6 +80,7 @@ export const tabState = z.object({
   selected: selected.nullable().default(null),
   sidebarTab: sidebarTab.default("files"),
   pages: pages.default({ commits: null, newOnBase: null }),
+  sidebarHidden: z.boolean().default(false),
 });
 
 export type TabState = z.infer<typeof tabState>;
@@ -112,8 +114,8 @@ function keptCollapse(collapsed: readonly SectionName[]): Pick<TabState, "collap
 
 // What a tab shows, as the panel has it: what's open, if anything, the sections collapsed, the
 // filter, the file list's width, the base and the head picked, what's selected in Commits, until
-// the tab starts with something, which of the sidebar's tabs shows, and the pages of commits each
-// group of commits was asked for.
+// the tab starts with something, which of the sidebar's tabs shows, the pages of commits each
+// group of commits was asked for, and whether the sidebar is hidden.
 export interface Shown {
   fileListWidth: number;
   open: NonNullable<TabState["open"]> | undefined;
@@ -124,6 +126,7 @@ export interface Shown {
   selected: Selected | undefined;
   sidebarTab: SidebarTab;
   pages: Pages;
+  sidebarHidden: boolean;
 }
 
 // What a tab shows, from what it kept.
@@ -138,6 +141,7 @@ export function shownIn(kept: TabState): Shown {
     selected: kept.selected ?? undefined,
     sidebarTab: kept.sidebarTab,
     pages: kept.pages,
+    sidebarHidden: kept.sidebarHidden,
   };
 }
 
@@ -153,5 +157,6 @@ export function keptOf(shown: Shown): TabState {
     selected: shown.selected ?? null,
     sidebarTab: shown.sidebarTab,
     pages: shown.pages,
+    sidebarHidden: shown.sidebarHidden,
   };
 }

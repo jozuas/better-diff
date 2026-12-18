@@ -52,7 +52,7 @@ test("while HEAD has a commit, the sidebar has two tabs, Commits and after it Fi
   expect(status(repository)).toBe("?? b.txt\n");
 });
 
-test("while HEAD has no commit, the sidebar has neither tab, and is as in version 1", async ({
+test("while HEAD has no commit, the sidebar has neither tab, and is as in version 1, under its button's bar", async ({
   app,
   page,
   repository,
@@ -63,6 +63,7 @@ test("while HEAD has no commit, the sidebar has neither tab, and is as in versio
 
   await expect(group(page, "UNTRACKED FILES (1)")).toHaveText(["a.txt"]);
   await expect(page.getByRole("tablist")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Hide sidebar", exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Filter files" })).toBeVisible();
   expect(runGit(repository, ["rev-list", "--all"])).toBe("");
 });

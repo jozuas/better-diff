@@ -21,7 +21,7 @@ import type { CopyItem } from "./copy";
 import { FilesPane, RowMenus } from "./files-pane";
 import type { RowMenu, RulePrompt } from "./files-pane";
 import { KeyboardFocusContext } from "./focus";
-import { listedBy, selectedTo } from "./groups";
+import { selectedTo } from "./groups";
 import type {
   GroupName,
   Open,
@@ -34,15 +34,12 @@ import type {
 import type { Ignoring } from "./ignore-prompt";
 import { useKeyUp } from "./keyboard";
 import type { Point } from "./menu";
-import { toOpenFile } from "./panel-keys";
 import { passing } from "./passing";
 import type { Passing } from "./passing";
-import { uncommittedUnlisted } from "./selecting";
 import { filterKey, headingKey, listed, rowKey, settledStop } from "./sidebar-keys";
 import type { SidebarList } from "./sidebar-keys";
 import type { StopHandlers } from "./sidebar-rows";
-import { commitStops, fileStops, indexOfStop, listedCommits, selectedStop } from "./sidebar-stops";
-import { SidebarTabs } from "./sidebar-tabs";
+import { commitStops, fileStops, indexOfStop, listedCommits } from "./sidebar-stops";
 import { landingIn } from "./tab-focus";
 import type { Landing } from "./tab-focus";
 import type { Selected, SelectedIn, SidebarTab } from "./tab-state";
@@ -56,13 +53,13 @@ const styles = StyleSheet.create({
 type LandingRef = RefObject<Landing>;
 
 interface FileListProps {
-  // The bar that names what's compared, which Commits has under the tabs, and the sidebar at its
-  // top while it has no tabs.
+  // The bar that names what's compared, which Commits has under the tabs, and the sidebar under its
+  // button while it has no tabs.
   bar: ReactNode;
   groups: SidebarGroup[];
-  // Which of the tabs shows, while the sidebar has them, and what shows the other.
+  // Which of the tabs shows, while the sidebar has them, and what moves focus to it.
   tab: SidebarTab | undefined;
-  onTab: (tab: SidebarTab) => void;
+  tabRef: RefObject<View | null>;
   // How many files the uncommitted changes change, while Commits has their row: while the head is
   // the worktree.
   uncommitted: number | undefined;
@@ -187,57 +184,14 @@ function usePassingSelected(
   return passes;
 }
 
-// Has the sidebar show its tab, so that keys move focus to what's open in it: in Files, the open
-// file's row or the open group's heading, or with nothing open, where focus lands without them,
-// or nowhere, and in Commits, the row or heading of what's selected.
-function useShownTab(tab: SidebarTab | undefined, list: ListState, landing: LandingRef): void {
-  const focus = useContext(KeyboardFocusContext);
-  const latest = useLatest(list);
-
-  useLayoutEffect(
-    () =>
-      focus.addSidebar({
-        tab,
-        toOpen: (orLanding) => {
-          const { open, selected } = latest.current;
-
-          if (tab !== "commits") {
-            toOpenFile(open, landing.current, orLanding);
-          } else if (selected !== undefined) {
-            focus.toStop(selectedStop(selected));
-          }
-        },
-      }),
-    [focus, tab, latest, landing],
-  );
-}
-
-// Has keys in the view of a file open the file the sidebar lists after it or before it.
-function useListedFiles(list: ListState): void {
-  const focus = useContext(KeyboardFocusContext);
-  const latest = useLatest(list);
-
-  useLayoutEffect(
-    () =>
-      focus.addListed({
-        listed: (file, step) =>
-          listedBy(latest.current.groups, latest.current.collapsed, file, step),
-        open: (file) => {
-          latest.current.onOpen(file);
-        },
-      }),
-    [focus, latest],
-  );
-}
-
-// While HEAD has a commit, the tabs, Commits and Files, and under them, what the one that shows
-// lists. Without them, the bar that names what's compared, and what Files lists. Files has the
-// changed files, in their groups, under the filter they're listed by. Each
-// file and group has its actions at the end of its row, shown while the pointer is over it or
-// focus is in it, and always for the open file or group, or the file the selection reaches. A
-// file's row opens its file, or if shift-clicked selects the files from the open one to it, and
-// opens its menu when right-clicked. Commits has the bar that names what's compared, the uncommitted changes' row, and the groups of
-// commits, and what's selected there is what Files lists. Keys move focus through the headings and
+// Under the sidebar's tabs, while HEAD has a commit, what the one that shows lists. Without them,
+// the bar that names what's compared, and what Files lists. Files has the changed files, in their
+// groups, under the filter they're listed by. Each file and group has its actions at the end of its
+// row, shown while the pointer is over it or focus is in it, and always for the open file or group,
+// or the file the selection reaches. A file's row opens its file, or if shift-clicked selects the
+// files from the open one to it, and opens its menu when right-clicked. Commits has the bar that
+// names what's compared, the uncommitted changes' row, and the groups of commits, and what's
+// selected there is what Files lists. Keys move focus through the headings and
 // rows of the tab that shows, opening each file they reach, or selecting the uncommitted changes or
 // the commit of each row, or while one is held down, what they stop at, once it's let go, and from
 // a row into its diff. Shift+↑/↓ selects one more file or one fewer, and moves focus to the file
@@ -247,7 +201,7 @@ export function FileList({
   bar,
   groups,
   tab,
-  onTab,
+  tabRef,
   uncommitted,
   sections,
   selected,
@@ -298,19 +252,16 @@ export function FileList({
     },
   };
 
-  const shownTab = useRef<View>(null);
   const landing = useRef<Landing>(focus);
 
   useLayoutEffect(() => {
     landing.current = landingIn(tab, focus, () => {
-      shownTab.current?.focus();
+      tabRef.current?.focus();
     });
-  }, [tab, focus]);
+  }, [tab, focus, tabRef]);
 
   const stops = useStopHandlers(list, controls, landing);
 
-  useListedFiles(list);
-  useShownTab(tab, list, landing);
   useKeyUp(id, () => {
     passes.flush();
     selectPasses.flush();
@@ -318,13 +269,6 @@ export function FileList({
 
   return (
     <View nativeID={id} style={styles.fileList}>
-      <SidebarTabs
-        tab={tab}
-        shownRef={shownTab}
-        onTab={onTab}
-        unlisted={uncommittedUnlisted(uncommitted, selected)}
-        theme={theme}
-      />
       {tab === "files" ? null : bar}
       {showsCommits ? (
         <CommitSections

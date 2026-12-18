@@ -62,6 +62,47 @@ test("→ opens a file the view shows none of the bars of, and moves focus to it
   expect(done).toStrictEqual(["open", ...shown([0, fileBar])]);
 });
 
+// Has the sidebar show Files, hidden, with what's done to it recorded.
+function hiddenSidebar(focus: ReturnType<typeof recorded>["focus"], done: string[]): void {
+  focus.addSidebar({
+    tab: "files",
+    hidden: true,
+    toOpen: () => {
+      done.push("open in files");
+    },
+    toButton: () => {
+      done.push("button");
+    },
+    show: () => {
+      done.push("show the sidebar");
+    },
+  });
+}
+
+test("while the sidebar is hidden, an arrow pressed where keys act on nothing moves focus to the first hunk of the view's first file, or its bar if it has none, and shows it", () => {
+  const withHunks = recorded();
+  const withoutHunks = recorded();
+
+  hiddenSidebar(withHunks.focus, withHunks.done);
+  withHunks.add([1, 0], [0, 1], [0, fileBar], [0, 0]);
+  withHunks.focus.toSidebar("open");
+  hiddenSidebar(withoutHunks.focus, withoutHunks.done);
+  withoutHunks.add([1, 0], [0, modeBar], [0, fileBar]);
+  withoutHunks.focus.toSidebar("open");
+
+  expect(withHunks.done).toStrictEqual(shown([0, 0]));
+  expect(withoutHunks.done).toStrictEqual(shown([0, fileBar]));
+});
+
+test("while the sidebar is hidden, an arrow pressed where keys act on nothing moves focus nowhere in a view without bars", () => {
+  const { done, focus } = recorded();
+
+  hiddenSidebar(focus, done);
+  focus.toSidebar("open");
+
+  expect(done).toStrictEqual([]);
+});
+
 test("a press of the pointer moves focus to the bar at the place, without showing it, and to none where there's none", () => {
   const { done, focus, add } = recorded();
 

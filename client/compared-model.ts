@@ -298,21 +298,39 @@ export function branchBetween(compared: Compared | undefined): Between | undefin
   return takesComments(compared) ? betweenRead(compared?.comparison, { kind: "all" }) : undefined;
 }
 
+// The sidebar as keys show it: what shows one of its tabs, whether it's hidden, and what hides it or
+// shows it.
+interface SidebarShowing {
+  onTab: (tab: SidebarTab) => void;
+  hidden: boolean;
+  onHidden: (hidden: boolean) => void;
+}
+
 // What keys show the sidebar's tabs with, of what the tab compares: either tab, while the sidebar
-// has them, which `onTab` shows, and without them, Files only, as it then lists what Files does.
+// has them, which `onTab` shows, and without them, Files only, as it then lists what Files does,
+// showing the sidebar too where it's hidden, as what they show is in it; and what hides the
+// sidebar, or shows it again.
 export function tabTargets(
   compared: Compared | undefined,
-  onTab: (tab: SidebarTab) => void,
+  { onTab, hidden, onHidden }: SidebarShowing,
 ): SidebarTargets {
   return {
     show: (tab) => {
       const tabbed = hasTabs(compared?.comparison);
+      const shown = tabbed || tab === "files";
 
       if (tabbed) {
         onTab(tab);
       }
 
-      return tabbed || tab === "files";
+      if (shown) {
+        onHidden(false);
+      }
+
+      return shown;
+    },
+    toggle: () => {
+      onHidden(!hidden);
     },
   };
 }

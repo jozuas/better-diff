@@ -16,17 +16,28 @@ function recorded() {
     toRow: (row) => {
       done.push({ row });
     },
+    toFirst: () => {
+      done.push("first hunk");
+    },
     abandon: () => {
       done.push("abandon");
     },
   });
 
-  // Has the sidebar show the tab, or none, with what moves focus to what's open in it.
-  function show(tab: SidebarTab | undefined): () => void {
+  // Has the sidebar show the tab, or none, or hide it, with what moves focus to what's open in it,
+  // what moves focus to its button, and what shows it.
+  function show(tab: SidebarTab | undefined, hidden = false): () => void {
     return focus.addSidebar({
       tab,
+      hidden,
       toOpen: (orLanding) => {
         done.push(`open in ${tab ?? "the sidebar"}${orLanding ? "" : ", if anything is"}`);
+      },
+      toButton: () => {
+        done.push("button");
+      },
+      show: () => {
+        done.push("show the sidebar");
       },
     });
   }
@@ -64,6 +75,86 @@ test.each<[SidebarTab | undefined, string]>([
     focus.toSidebar("openOnly");
 
     expect(done).toStrictEqual(["abandon", moved]);
+  },
+);
+
+test.each<[SidebarTab | undefined, string]>([
+  ["files", "open in files"],
+  ["commits", "open in commits"],
+  [undefined, "open in the sidebar"],
+])(
+  "with %s showing, once what focus was on is gone, it moves at once to what's open there, as an arrow moves it",
+  (shown, moved) => {
+    const { done, focus, show } = recorded();
+
+    show(shown);
+    focus.toSidebar("fallback");
+
+    expect(done).toStrictEqual(["abandon", moved]);
+  },
+);
+
+test.each<[SidebarTab | undefined]>([["files"], ["commits"], [undefined]])(
+  "while the sidebar is hidden, with %s in it, an arrow moves focus into the diff, and focus moving on its own, as the panel opens or once what it was on is gone, moves to the sidebar's button",
+  (tab) => {
+    const { done, focus, show } = recorded();
+
+    show(tab, true);
+    focus.toSidebar("open");
+    focus.toSidebar("openOnly");
+    focus.toSidebar("fallback");
+
+    expect(done).toStrictEqual(["abandon", "first hunk", "abandon", "button", "abandon", "button"]);
+  },
+);
+
+test.each<["open" | "filter", SidebarTab, string]>([
+  ["open", "files", "open in files"],
+  ["open", "commits", "open in commits"],
+  ["filter", "files", "filter"],
+])(
+  "while the sidebar is hidden, focus asked for at %s in %s moves there once the sidebar shows it, and only then",
+  (place, tab, moved) => {
+    const { done, focus, show } = recorded();
+
+    show(tab, true);
+    focus.toSidebar(place, tab);
+    show(tab, true);
+
+    expect(done).toStrictEqual(["abandon"]);
+
+    show(tab);
+    show(tab);
+
+    expect(done).toStrictEqual(["abandon", moved]);
+  },
+);
+
+test("while the sidebar is hidden without tabs, focus asked for in Files moves there once it shows", () => {
+  const { done, focus, show } = recorded();
+
+  show(undefined, true);
+  focus.toSidebar("open", "files");
+  show(undefined, false);
+
+  expect(done).toStrictEqual(["abandon", "open in the sidebar"]);
+});
+
+test.each<["open" | "openOnly" | "fallback", string]>([
+  ["open", "first hunk"],
+  ["openOnly", "button"],
+  ["fallback", "button"],
+])(
+  "focus asked for in a tab of a hidden sidebar is no longer pending once it moves on its own, %s, to %s",
+  (place, moved) => {
+    const { done, focus, show } = recorded();
+
+    show("files", true);
+    focus.toSidebar("open", "commits");
+    focus.toSidebar(place);
+    show("commits");
+
+    expect(done).toStrictEqual(["abandon", "abandon", moved]);
   },
 );
 
@@ -171,6 +262,27 @@ test.each<[string, SidebarTab | undefined, unknown[]]>([
 
   expect(done).toStrictEqual(moved);
 });
+
+test.each<[string, SidebarTab | undefined, unknown[]]>([
+  ["the file's row in Files", "files", [{ row: file }]],
+  ["the file's row in a sidebar without tabs", undefined, [{ row: file }]],
+  ["what's selected in Commits", "commits", ["abandon", "open in commits"]],
+])(
+  "← from a file's bar while the sidebar is hidden shows it, and once it shows, moves focus back to %s",
+  (_, shown, moved) => {
+    const { done, focus, show } = recorded();
+
+    show(shown, true);
+    focus.toSidebarFrom(file);
+
+    expect(done).toStrictEqual(["show the sidebar"]);
+
+    show(shown);
+    show(shown);
+
+    expect(done).toStrictEqual(["show the sidebar", ...moved]);
+  },
+);
 
 test("← from a file's bar moves focus to its row while no sidebar shows", () => {
   const { done, focus } = recorded();

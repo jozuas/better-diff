@@ -35,6 +35,9 @@ function targets(open: boolean, comparable = true, tabbed = true) {
 
           return tabbed || tab === "files";
         },
+        toggle: () => {
+          done.push("toggle the sidebar");
+        },
       },
       find,
       compare: {
@@ -86,6 +89,15 @@ test("without the sidebar's tabs, F moves focus to what's open, and C does nothi
   ]);
   expect(done).toStrictEqual(["show files", "open in files", "show commits"]);
 });
+
+test.each([true, false])(
+  "the key S anywhere in the panel hides the sidebar, or shows it again, and moves focus nowhere, with tabs or without (tabs: %s)",
+  (tabbed) => {
+    const { done, targets: panel } = targets(false, true, tabbed);
+
+    expect([panelCommand("sidebar", panel), done]).toStrictEqual([true, ["toggle the sidebar"]]);
+  },
+);
 
 test("⌘F anywhere in the panel opens the find bar, open or not", () => {
   const closed = targets(false);

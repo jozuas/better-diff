@@ -19,6 +19,7 @@ const anywhere = [
   "Ctrl+F: Find",
   "F: Files",
   "C: Commits",
+  "S: Sidebar",
   "B: Base",
   "H: Head",
   "R: Swap",
@@ -87,6 +88,7 @@ test("a group's heading has Enter, which opens it, its actions' keys with Shift 
     "⌘F: Find",
     "F: Files",
     "C: Commits",
+    "S: Sidebar",
     "B: Base",
     "H: Head",
     "R: Swap",
@@ -181,14 +183,29 @@ test("the find bar has its own keys, and nowhere in the panel, the first arrow a
     "Esc: Close",
   ]);
   expect(said(hintsIn.findBar(false))[0]).toBe("Enter: Next");
-  expect(said(hintsIn.nowhere("files", false))).toStrictEqual(["↓: File list", ...anywhere]);
+  expect(said(hintsIn.nowhere({ list, hidden: false }, false))).toStrictEqual([
+    "↓: File list",
+    ...anywhere,
+  ]);
 });
+
+test.each<["files" | "commits" | undefined]>([["files"], ["commits"], [undefined]])(
+  "nowhere in the panel while the sidebar is hidden, with %s in it, the first arrow moves focus into the diff",
+  (shown) => {
+    expect(said(hintsIn.nowhere({ list: shown, hidden: true }, false))).toStrictEqual([
+      "↓: Diff",
+      ...anywhere,
+    ]);
+  },
+);
 
 test("without tabs in the sidebar, the keys that move focus to it name the file list, as with Files showing", () => {
   const [none]: ("files" | "commits")[] = [];
   const acted = { part: hunkActions.modified, file: fileActions.modified };
 
-  expect(hintsIn.nowhere(none, false)).toStrictEqual(hintsIn.nowhere("files", false));
+  expect(hintsIn.nowhere({ list: none, hidden: false }, false)).toStrictEqual(
+    hintsIn.nowhere({ list, hidden: false }, false),
+  );
   expect(hintsIn.hunkBar({ ...acted, list: none }, false)).toStrictEqual(
     hintsIn.hunkBar({ ...acted, list }, false),
   );
@@ -198,7 +215,10 @@ test("the keys that move focus to the sidebar name what its tab that shows lists
   const commits = { list: "commits" } as const;
   const acted = { part: hunkActions.committed, file: fileActions.committed };
 
-  expect(said(hintsIn.nowhere("commits", false))).toStrictEqual(["↓: Commit list", ...anywhere]);
+  expect(said(hintsIn.nowhere({ list: "commits", hidden: false }, false))).toStrictEqual([
+    "↓: Commit list",
+    ...anywhere,
+  ]);
 
   for (const hints of [
     hintsIn.fileBar({ part: undefined, collapsed: false, ...commits }, false),
@@ -236,8 +256,8 @@ function everyHint(name: GroupName, mac: boolean): Hint[] {
     ...hintsIn.hunk(name, { selected: true, sideBySide: true, list }, mac),
     ...hintsIn.findBar(mac),
     ...hintsIn.picker(mac),
-    ...hintsIn.nowhere(list, mac),
-    ...hintsIn.nowhere("commits", mac),
+    ...hintsIn.nowhere({ list, hidden: false }, mac),
+    ...hintsIn.nowhere({ list: "commits", hidden: true }, mac),
   ];
 }
 

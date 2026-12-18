@@ -22,7 +22,7 @@ import {
   tabTargets,
   uncommittedListed,
 } from "./compared-model";
-import type { SidebarTab } from "./tab-state";
+import type { Compared } from "./compared-model";
 
 const nothing = { modified: [], untracked: [], staged: [] };
 const onlyUntracked = { modified: [], untracked: ["u"], staged: [] };
@@ -219,32 +219,64 @@ test.each([
   },
 );
 
-test("a key shows either of the sidebar's tabs while it has them", () => {
-  const shown: SidebarTab[] = [];
+// What keys did to the sidebar, hidden or not, in order, with the targets they act on, of what's
+// compared.
+function sidebarTargets(compared: Compared | undefined, hidden: boolean) {
+  const done: string[] = [];
 
-  const targets = tabTargets(readCompared(), (tab) => {
-    shown.push(tab);
+  const targets = tabTargets(compared, {
+    onTab: (tab) => {
+      done.push(`show ${tab}`);
+    },
+    hidden,
+    onHidden: (hiding) => {
+      done.push(hiding ? "hide the sidebar" : "show the sidebar");
+    },
   });
 
-  expect([targets.show("commits"), targets.show("files")]).toStrictEqual([true, true]);
-  expect(shown).toStrictEqual(["commits", "files"]);
-});
+  return { done, targets };
+}
+
+test.each([false, true])(
+  "a key shows either of the sidebar's tabs while it has them, and the sidebar with it, hidden or not (hidden: %s)",
+  (hidden) => {
+    const { done, targets } = sidebarTargets(readCompared(), hidden);
+
+    expect([targets.show("commits"), targets.show("files")]).toStrictEqual([true, true]);
+    expect(done).toStrictEqual([
+      "show commits",
+      "show the sidebar",
+      "show files",
+      "show the sidebar",
+    ]);
+  },
+);
 
 test.each([
   ["while HEAD has no commit", withoutCommit],
   ["where the comparison can't be read", failed],
   ["until what's compared is read", undefined],
 ] as const)(
-  "without the sidebar's tabs, %s, a key shows Files, as all it lists, and not Commits",
+  "without the sidebar's tabs, %s, a key shows Files, as all it lists, with the sidebar, and not Commits, which leaves the sidebar as it is",
   (_, compared) => {
-    const shown: SidebarTab[] = [];
-
-    const targets = tabTargets(compared, (tab) => {
-      shown.push(tab);
-    });
+    const { done, targets } = sidebarTargets(compared, true);
 
     expect([targets.show("files"), targets.show("commits")]).toStrictEqual([true, false]);
-    expect(shown).toStrictEqual([]);
+    expect(done).toStrictEqual(["show the sidebar"]);
+  },
+);
+
+test.each<[boolean, string]>([
+  [false, "hide the sidebar"],
+  [true, "show the sidebar"],
+])(
+  "the key S hides the sidebar while it shows, and shows it while it's hidden (hidden: %s)",
+  (hidden, did) => {
+    const { done, targets } = sidebarTargets(readCompared(), hidden);
+
+    targets.toggle();
+
+    expect(done).toStrictEqual([did]);
   },
 );
 

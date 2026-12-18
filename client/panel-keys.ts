@@ -22,10 +22,12 @@ export interface CompareTargets {
   swap: () => boolean;
 }
 
-// The sidebar's tabs, as keys anywhere in the panel act on them: shows one, and says whether it
-// could, as Commits can't while the sidebar has no tabs, and lists what Files does.
+// The sidebar and its tabs, as keys anywhere in the panel act on them: shows one, and the sidebar
+// where it's hidden, and says whether it could, as Commits can't while the sidebar has no tabs, and
+// lists what Files does; and hides the sidebar, or shows it again.
 export interface SidebarTargets {
   show: (tab: SidebarTab) => boolean;
+  toggle: () => void;
 }
 
 // What keys anywhere in the panel act on.
@@ -77,9 +79,9 @@ function picking(picked: Picking) {
 
 // What each command does with focus anywhere in the panel, and whether it did something: `/` shows
 // Files and moves focus to the filter, F and C show Files and Commits, with focus in what's open or
-// selected there, ⌘F opens the find bar, ⌘G and ⇧⌘G move from match to match while it's open, B
-// and H open the base's picker and the head's, showing Commits, which has the bar they open under,
-// and R swaps the two.
+// selected there, S hides the sidebar or shows it again, ⌘F opens the find bar, ⌘G and ⇧⌘G move
+// from match to match while it's open, B and H open the base's picker and the head's, showing
+// Commits, which has the bar they open under, and R swaps the two.
 const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boolean> = {
   filter: ({ focus, sidebar }) => {
     sidebar.show("files");
@@ -89,6 +91,11 @@ const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boole
   },
   files: showing("files"),
   commits: showing("commits"),
+  sidebar: ({ sidebar }) => {
+    sidebar.toggle();
+
+    return true;
+  },
   find: ({ find }) => {
     find.open();
 
@@ -123,8 +130,8 @@ export function toOpenFile(
 }
 
 // An arrow with focus nowhere in the panel that keys act on: moves focus to what's open in the
-// sidebar's tab that shows, and says it did something, so that no arrow pressed in the panel does
-// nothing.
+// sidebar's tab that shows, or while the sidebar is hidden, into the diff, and says it did
+// something, so that no arrow pressed in the panel does nothing.
 export function openCommand(focus: Pick<KeyboardFocus, "toSidebar">): boolean {
   focus.toSidebar("open");
 
