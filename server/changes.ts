@@ -100,11 +100,14 @@ const indexes = askedOnce(async (directory) => {
 
 export const indexOf = indexes.of;
 
+// Copies the index with its modification time, to the second it's in, never a later one: rounded up
+// to the next, git would take a file changed in what's left of the second for unchanged.
 async function copyIndex(index: string, copy: string): Promise<void> {
-  const { atime, mtime } = await stat(index);
+  const { mtimeMs } = await stat(index, { bigint: true });
+  const written = Number(mtimeMs / 1000n);
 
   await copyFile(index, copy);
-  await utimes(copy, atime, mtime);
+  await utimes(copy, written, written);
 }
 
 // Runs `act` with an index of its own, as `start` writes it, or else empty. The index sits in a

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "vitest";
@@ -91,6 +91,29 @@ test("still reads what changed once git has collected the repository's garbage",
 
     writeFile(repository, "a", "since\n");
     runGit(repository, ["gc", "--quiet", "--prune=now"]);
+
+    await expect(changedSince(repository, kept)).resolves.toStrictEqual(["a"]);
+  });
+});
+
+// git reads a file whose size and modification time are as the index has them only if the index was
+// written no later than the second the file was modified in. This one is so near its end that its
+// time rounds to the next.
+test("keeps a file changed as the index was written, and as long as it was, as it is", async () => {
+  await inRepository(async (repository) => {
+    const written = 946_684_800.9997;
+
+    runGit(repository, ["config", "core.trustctime", "false"]);
+    writeFile(repository, "a", "a\n");
+    utimesSync(join(repository, "a"), written, written);
+    commitAll(repository);
+    writeFile(repository, "a", "b\n");
+    utimesSync(join(repository, "a"), written, written);
+    utimesSync(join(repository, ".git", "index"), written, written);
+
+    const kept = await keep(repository);
+
+    writeFile(repository, "a", "a\n");
 
     await expect(changedSince(repository, kept)).resolves.toStrictEqual(["a"]);
   });
