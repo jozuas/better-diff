@@ -83,6 +83,11 @@ export const keyList: readonly KeySection[] = [
         commands: ["discard", "discardFile"],
         does: "Discard the file, or the files selected, or in STAGED unstage them",
       },
+      {
+        place: "row",
+        commands: ["reviewed"],
+        does: "Mark the file, or the files selected, as reviewed, or take that back",
+      },
       { place: "row", commands: ["menu"], does: "Open the file's menu" },
       { place: "row", commands: ["single"], does: "Open just this one of the files selected" },
     ],
@@ -151,8 +156,13 @@ export const keyList: readonly KeySection[] = [
       { place: "bar", commands: ["discardFile"], does: "Discard the whole file" },
       {
         place: "bar",
+        commands: ["reviewed"],
+        does: "Mark the file as reviewed, or take that back",
+      },
+      {
+        place: "bar",
         commands: ["more"],
-        does: "Show the unchanged lines above the hunk, or hide them, or show a collapsed diff",
+        does: "Show the unchanged lines above the hunk, or hide them, or show a collapsed diff, or a reviewed file's, or hide that",
       },
       {
         place: "bar",
@@ -184,6 +194,11 @@ export const keyList: readonly KeySection[] = [
       { place: "lines", commands: ["discard"], does: "Discard the lines" },
       { place: "lines", commands: ["stageFile"], does: "Stage the whole file" },
       { place: "lines", commands: ["discardFile"], does: "Discard the whole file" },
+      {
+        place: "lines",
+        commands: ["reviewed"],
+        does: "Mark the file as reviewed, or take that back",
+      },
       { place: "lines", commands: ["leave"], does: "Clear the selection" },
       {
         place: "lines",

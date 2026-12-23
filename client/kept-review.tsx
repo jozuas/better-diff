@@ -20,10 +20,10 @@ interface KeptReviewProps {
 
 const notSaved = "The review isn't saved on the workspace yet. Better Diff will keep trying.";
 
-// The review comments pending on the workspace, and the message they're to be sent with, with what
-// changes them, as the plugin's server keeps them on the workspace, so that they stay once the tab
-// closes or Paseo reloads, and show in its other tabs, and on the host's other clients, as Paseo
-// tells each of them of the workspace's metadata.
+// The review comments pending on the workspace, the message they're to be sent with, and the files
+// marked as reviewed, with what changes them, as the plugin's server keeps them on the workspace,
+// so that they stay once the tab closes or Paseo reloads, and show in its other tabs, and on the
+// host's other clients, as Paseo tells each of them of the workspace's metadata.
 export function KeptReview({ workspace, tab, children }: KeptReviewProps): ReactNode {
   const toast = useToast();
   const change = useRpc(reviewChangeRpc);
@@ -58,6 +58,7 @@ export function KeptReview({ workspace, tab, children }: KeptReviewProps): React
       comments: shown.comments,
       message: shown.message,
       reviewed,
+      marks: shown.marks,
       onChange: (...changes) => {
         void review.change(...changes);
       },

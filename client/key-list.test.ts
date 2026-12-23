@@ -51,6 +51,7 @@ test("each line has its commands' keys, each in turn", () => {
     "→",
     "Enter  Shift+Enter",
     "Backspace  Shift+Backspace",
+    "V",
     "Menu  Shift+F10",
     "Esc",
   ]);

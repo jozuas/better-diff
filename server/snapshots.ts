@@ -1,9 +1,10 @@
-import { mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
-import type { keepWorktreeRpc, worktreeSinceRpc } from "../shared/snapshots";
+import type { keepWorktreeRpc } from "../shared/snapshots";
 import { indexOf, withIndexCopy } from "./changes";
 import { git } from "./git";
 import { gitPathOf } from "./repository";
@@ -100,32 +101,74 @@ async function storesOf(directory: string, kind: Kind): Promise<string[]> {
   return names.map((name) => join(stores, name));
 }
 
-async function reviewedStores(directory: string, tree: string): Promise<string[]> {
-  const stores = await storesOf(directory, "reviewed");
+// The tree of the worktree reviewed that the object directory was made for.
+function treeOf(store: string): string {
+  return store.slice(store.lastIndexOf("-") + 1);
+}
 
-  return stores.filter((store) => store.endsWith(`-${tree}`));
+// A worktree kept as a tree, as a review was sent of it, and the object directories that have it,
+// the latest last: several, where it was the same as each of several reviews was sent of it.
+export interface Kept {
+  kept: string;
+  store: string;
+  stores: readonly string[];
+}
+
+// The worktree kept as the tree, if one is.
+export async function keptAs(
+  directory: string,
+  tree: string | undefined,
+): Promise<Kept | undefined> {
+  const stores = await storesOf(directory, "reviewed");
+  const having = stores.filter((store) => treeOf(store) === tree).toSorted();
+  const store = having.at(-1);
+
+  return store === undefined ? undefined : { kept: treeOf(store), store, stores: having };
+}
+
+// What says, in the object directory of a worktree reviewed, that the tree is that worktree's but
+// for files as they were marked since.
+function markOf(store: string, tree: string): string {
+  return join(store, `from-${tree}`);
+}
+
+// The object directories that have what the repository hasn't of the worktree as it was read in the
+// last hour it was.
+export async function nowStores(directory: string): Promise<string[]> {
+  const stores = await storesOf(directory, "now");
+
+  return stores;
+}
+
+// Has diffs from the tree, which the object directory of a worktree reviewed has, read as those from
+// that worktree are.
+export async function diffedFrom(store: string, tree: string): Promise<void> {
+  // Stryker disable next-line StringLiteral: that the file is there is all that's read of it.
+  await writeFile(markOf(store, tree), "");
 }
 
 // The object directories that have the objects the repository hasn't of a worktree kept as the tree,
-// and of the worktree since, for a diff that goes from the one to the other. None for a diff that
-// goes from anything else, as a commit.
+// or of one with files as they were marked since, and of the worktree since, for a diff that goes
+// from the one to the other. None for a diff that goes from anything else, as a commit.
 export async function storesFrom(directory: string, from: string): Promise<string[]> {
-  const reviewed = await reviewedStores(directory, from);
+  const stores = await storesOf(directory, "reviewed");
 
-  return reviewed.length === 0 ? [] : [...reviewed, ...(await storesOf(directory, "now"))];
+  const reviewed = stores.filter(
+    (store) => treeOf(store) === from || existsSync(markOf(store, from)),
+  );
+
+  return reviewed.length === 0 ? [] : [...reviewed, ...(await nowStores(directory))];
 }
 
-export async function readWorktreeSince({
-  directory,
-  kept: tree,
-}: RpcInput<typeof worktreeSinceRpc>): Promise<RpcOutput<typeof worktreeSinceRpc>> {
-  const reviewed = await reviewedStores(directory, tree);
+// The worktree as it is now, as a tree, and the object directories that have what the repository
+// hasn't of it.
+export interface Now {
+  tree: string;
+  stores: string[];
+}
 
-  if (reviewed.length === 0) {
-    return { now: null };
-  }
-
-  const now = await withIndexCopy(directory, async (index) => {
+export async function worktreeNow(directory: string): Promise<Now> {
+  const tree = await withIndexCopy(directory, async (index) => {
     const stores = await directoryOf(directory, "now");
     const store = join(stores, String(Math.floor(Date.now() / anHour)));
 
@@ -138,5 +181,5 @@ export async function readWorktreeSince({
     return written;
   });
 
-  return { now };
+  return { tree, stores: await nowStores(directory) };
 }

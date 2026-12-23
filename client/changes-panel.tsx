@@ -36,7 +36,6 @@ import { usePanelFind } from "./find-page";
 import { KeyboardFocusContext, keyboardFocus } from "./focus";
 import { useFocusFallback } from "./focus-fallback";
 import { fileAfter } from "./groups";
-import { KeptPanel } from "./kept-panel";
 import type { KeptPanelState } from "./kept-panel";
 import { ListShownContext } from "./key-hints";
 import { WithKeyStrip } from "./key-strip";
@@ -45,10 +44,11 @@ import { readAt, refreshOf } from "./refresh";
 import { requests } from "./requests";
 import { ReviewProvider } from "./review";
 import { pendingCounts } from "./review-list";
+import { ReviewedFiles } from "./reviewed-files";
+import type { MarkedRead } from "./reviewed-query";
 import { whileShown } from "./shown";
 import { ShownDiffsContext, shownFileKey } from "./shown-diffs";
 import { Sidebar } from "./sidebar";
-import { ReadSinceReview } from "./since-review-read";
 import { clearSelection } from "./text-selection";
 import { RefreshOnChanges } from "./watching";
 import { useLatest } from "./web";
@@ -166,9 +166,12 @@ interface ChangesViewProps extends Omit<ChangesProps, "tab"> {
   changes: UseQueryResult<Listed>;
   // What the panel shows of its tab, and what the tab compares, as read.
   kept: KeptPanelState;
+  // The files that are as they were marked as reviewed.
+  marked: MarkedRead;
 }
 
-function ChangesView({
+// The panel, with what it shows as read: the sidebar, and the diffs of what's open.
+export function ChangesView({
   workspace,
   directory,
   layout,
@@ -177,6 +180,7 @@ function ChangesView({
   theme,
   changes,
   kept: { sidebar, compared, commits: commitsShown, comparison },
+  marked,
 }: ChangesViewProps): ReactElement {
   const queryClient = useQueryClient();
   const listing = listingIn(compared);
@@ -280,80 +284,60 @@ function ChangesView({
       />
       <KeyboardFocusContext value={focus}>
         <ListShownContext value={tabShown(compared, sidebar.sidebarTab)}>
-          <WithKeyStrip panel={id} sidebarHidden={sidebar.sidebarHidden} theme={theme}>
-            <Sidebar
-              {...sidebar}
-              directory={directory}
-              changes={changes}
-              compared={compared}
-              commits={commitsShown}
-              controls={controls}
-              refresh={refreshNow}
-              panelWidth={panelWidth}
-              pending={pendingShown(compared, pending)}
-              theme={theme}
-            />
-            <View style={styles.diff}>
-              <ReviewProvider
+          <ReviewedFiles
+            {...where}
+            review={review}
+            read={marked}
+            committed={committedIn(compared)}
+            repositories={changes.data?.repositories}
+            shownDiffs={shownDiffs}
+            refresh={refreshNow}
+          >
+            <WithKeyStrip panel={id} sidebarHidden={sidebar.sidebarHidden} theme={theme}>
+              <Sidebar
+                {...sidebar}
                 directory={directory}
-                workspace={workspace}
-                {...review}
-                listed={opens}
-                onOpen={sidebar.onShowFile}
-                hideWhitespace={hideWhitespace}
+                changes={changes}
+                compared={compared}
+                commits={commitsShown}
+                controls={controls}
+                refresh={refreshNow}
+                panelWidth={panelWidth}
+                pending={pendingShown(compared, pending)}
                 theme={theme}
-              >
-                <DiffWithFind panelFind={findBar} theme={theme}>
-                  <ShownDiffsContext value={shownDiffs}>
-                    <DiffView
-                      open={sidebar.open}
-                      placeholder={placeholderOf(compared)}
-                      committed={committedIn(compared)}
-                      layout={layout}
-                      directory={directory}
-                      next={next}
-                      filter={sidebar.filter}
-                      hideWhitespace={hideWhitespace}
-                      controls={controls}
-                      theme={theme}
-                    />
-                  </ShownDiffsContext>
-                </DiffWithFind>
-              </ReviewProvider>
-            </View>
-          </WithKeyStrip>
+              />
+              <View style={styles.diff}>
+                <ReviewProvider
+                  directory={directory}
+                  workspace={workspace}
+                  {...review}
+                  listed={opens}
+                  onOpen={sidebar.onShowFile}
+                  hideWhitespace={hideWhitespace}
+                  theme={theme}
+                >
+                  <DiffWithFind panelFind={findBar} theme={theme}>
+                    <ShownDiffsContext value={shownDiffs}>
+                      <DiffView
+                        open={sidebar.open}
+                        placeholder={placeholderOf(compared)}
+                        committed={committedIn(compared)}
+                        layout={layout}
+                        directory={directory}
+                        next={next}
+                        filter={sidebar.filter}
+                        hideWhitespace={hideWhitespace}
+                        controls={controls}
+                        theme={theme}
+                      />
+                    </ShownDiffsContext>
+                  </DiffWithFind>
+                </ReviewProvider>
+              </View>
+            </WithKeyStrip>
+          </ReviewedFiles>
         </ListShownContext>
       </KeyboardFocusContext>
     </View>
-  );
-}
-
-// The workspace's changed files, uncommitted and committed, and the diff of the one opened, as the
-// tab kept what it shows and compares.
-export function Changes({ tab, ...panel }: ChangesProps): ReactElement {
-  const listChanges = useRpc(changesRpc);
-  const { directory } = panel;
-
-  const changes = useQuery({
-    queryKey: [directory, "changes"],
-    queryFn: async () => {
-      const listed = await listChanges({ directory });
-
-      return listed;
-    },
-  });
-
-  return (
-    <ReadSinceReview
-      directory={directory}
-      reviewed={panel.review.reviewed}
-      listed={changes.data !== undefined}
-    >
-      {(sinceReview) => (
-        <KeptPanel tab={tab} directory={directory} changes={changes.data} sinceReview={sinceReview}>
-          {(kept) => <ChangesView {...panel} changes={changes} kept={kept} />}
-        </KeptPanel>
-      )}
-    </ReadSinceReview>
   );
 }

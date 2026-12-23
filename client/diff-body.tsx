@@ -28,7 +28,7 @@ function Label({ diff, onExpand, theme }: Pick<DiffBodyProps, "diff" | "onExpand
 // lines, and under it, for a diff labelled though it's read with its lines, as a rename on its own,
 // those of them a comment keeps shown.
 export function DiffBody(props: DiffBodyProps): ReactElement {
-  const { diff, file, view, fileIndex, onShowFile, onFileRun, controls, onExpand, theme } = props;
+  const { diff, file, view, fileIndex, onExpand, theme } = props;
 
   useCollapsedFile(view, fileIndex, diff.collapsed !== undefined);
 
@@ -40,9 +40,10 @@ export function DiffBody(props: DiffBodyProps): ReactElement {
           version={diff.version}
           file={file}
           fileIndex={fileIndex}
-          onShow={onShowFile}
-          onFileRun={onFileRun}
-          controls={controls}
+          onShow={props.onShowFile}
+          onFileRun={props.onFileRun}
+          onReviewed={props.onReviewed}
+          controls={props.controls}
           theme={theme}
         />
       )}

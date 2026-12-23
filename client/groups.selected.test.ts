@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { changes, groupName, listedAndThree, modified, nothingHidden } from "../test/changes";
 import { filePath } from "../test/file-names";
 import {
+  actedOn,
   isGroupOpen,
   isOpen,
   isShown,
@@ -29,6 +30,17 @@ test("the diffs of the files selected are shown, and no other file's", () => {
 
   expect(isShown(open, "staged", "c")).toBe(true);
   expect(isShown(open, "staged", "a")).toBe(false);
+});
+
+test("a key in a file's row acts on the files selected, if it's one of them, and else on it alone", () => {
+  const open: OpenFiles = { group: "staged", paths: ["c", "b"] };
+  const a: OpenFile = { group: "staged", path: "a" };
+
+  expect(actedOn(open, { group: "staged", path: "b" })).toStrictEqual(["c", "b"]);
+  expect(actedOn(open, a)).toStrictEqual(["a"]);
+  expect(actedOn(open, { group: "modified", path: "b" })).toStrictEqual(["b"]);
+  expect(actedOn(a, a)).toStrictEqual(["a"]);
+  expect(actedOn([open][1], a)).toStrictEqual(["a"]);
 });
 
 const four = ["a", "b", "c", "d"];

@@ -67,6 +67,8 @@ export interface HunksProps {
   onHunkRun: (top: string, barHeight: number) => void;
   // Called with its index just before a shortcut in one of its hunks' bars runs an action on it.
   onFileRun?: (fileIndex: number) => void;
+  // Marks its file as reviewed, or unmarks it, while it can be marked.
+  onReviewed?: (() => void) | undefined;
   controls: Controls;
   theme: PluginTheme;
 }
@@ -235,6 +237,7 @@ function HunksShown({
   sideBySide,
   onHunkRun,
   onFileRun,
+  onReviewed,
   controls,
   theme,
   shown: around,
@@ -301,6 +304,7 @@ function HunksShown({
         onHeight={bars.onHeight}
         onRun={bars.onRun}
         onFileRun={onFileRun}
+        onReviewed={onReviewed}
         onShow={bars.onShow}
         onReveal={bars.onReveal}
         stuckBelow={barsBelow}

@@ -240,6 +240,11 @@ export function rowOpen(open: Open | undefined, group: GroupName, path: string):
   return isShown(open, group, path) ? open : undefined;
 }
 
+// The files a key in the file's row acts on: those selected, if it's one of them, or else it alone.
+export function actedOn(open: Open | undefined, { group, path }: OpenFile): readonly string[] {
+  return open !== undefined && "paths" in open && isOpen(open, group, path) ? open.paths : [path];
+}
+
 // The file the open file or the files selected reach, which Shift+↑/↓ moves on from.
 export function reachedFile(open: OpenFile | OpenFiles): string | undefined {
   return openPaths(open).at(-1);

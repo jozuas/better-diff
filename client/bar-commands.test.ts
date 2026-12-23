@@ -2,17 +2,8 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { fileActions, hunkActions, lineActions } from "./actions";
-import {
-  barCommand,
-  fileBarActions,
-  fileBarKeys,
-  hunkBarOf,
-  lineBarOf,
-  lineCommand,
-  shownBare,
-} from "./bar-commands";
+import { barCommand, hunkBarOf, lineBarOf, lineCommand } from "./bar-commands";
 import type { BarKeys, LineKeys } from "./bar-commands";
-import { fileBar } from "./focus";
 import type { BarAt } from "./focus";
 import type { CommandIn } from "./keymap";
 import { at } from "./line-cursor";
@@ -22,8 +13,6 @@ const file = { group: "modified", path: "a" } as const;
 const barAt: BarAt = [0, 1];
 
 function onRun(): void {}
-
-function onExpand(): void {}
 
 const bars = {
   part: {
@@ -70,6 +59,7 @@ function barKeys(record: (name: string) => () => void): BarKeys {
     onInto: record("into"),
     onMore: record("more"),
     onMoreFile: record("moreFile"),
+    onReviewed: record("reviewed"),
   };
 }
 
@@ -82,6 +72,7 @@ test.each<[CommandIn<"bar">, string]>([
   ["into", "into"],
   ["more", "more"],
   ["moreFile", "moreFile"],
+  ["reviewed", "reviewed"],
   ["stage", "press 1:hunk 1:stage"],
   ["discard", "press 1:hunk 1:discard"],
   ["stageFile", "press 1:file:stage"],
@@ -105,6 +96,7 @@ test("in a bar, Enter presses a button with focus inside it rather than run the 
         "into",
         "more",
         "moreFile",
+        "reviewed",
         "discard",
         "stageFile",
         "discardFile",
@@ -127,12 +119,13 @@ test("in a bar, Enter presses a button with focus inside it rather than run the 
   expect(done).toStrictEqual([]);
 });
 
-test("a bar without something to move into, or more to show or hide, does nothing with →, E or Shift+E", () => {
+test("a bar without something to move into, or more to show or hide, of a file that can't be marked, does nothing with →, E, Shift+E or V", () => {
   const { done, focus, controls } = recorder();
 
   expect(barCommand("into", true, { file, at: barAt, bars }, focus, controls)).toBe(false);
   expect(barCommand("more", true, { file, at: barAt, bars }, focus, controls)).toBe(false);
   expect(barCommand("moreFile", true, { file, at: barAt, bars }, focus, controls)).toBe(false);
+  expect(barCommand("reviewed", true, { file, at: barAt, bars }, focus, controls)).toBe(false);
   expect(done).toStrictEqual([]);
 });
 
@@ -163,6 +156,7 @@ function lineKeys(
     onLeave: record("leave"),
     onMore: record("more"),
     onMoreFile: record("moreFile"),
+    onReviewed: record("reviewed"),
   };
 }
 
@@ -184,6 +178,7 @@ test.each<[CommandIn<"lines">, Cursor, string[]]>([
   ["leave", at(1), ["leave"]],
   ["more", at(1), ["more"]],
   ["moreFile", at(1), ["moreFile"]],
+  ["reviewed", at(1), ["reviewed"]],
   ["stage", at(1), ["press 1:hunk 1:stage"]],
   ["discard", at(1), ["press 1:hunk 1:discard"]],
   ["stageFile", at(1), ["press 1:file:stage"]],
@@ -193,6 +188,14 @@ test.each<[CommandIn<"lines">, Cursor, string[]]>([
 
   expect(lineCommand(command, true, lineKeys(cursor, record, done, 2), controls)).toBe(true);
   expect(done).toStrictEqual(did);
+});
+
+test("with lines selected in a file that can't be marked as reviewed, V does nothing", () => {
+  const { done, controls, record } = recorder();
+  const keys = { ...lineKeys(at(1), record, done), onReviewed: undefined };
+
+  expect(lineCommand("reviewed", true, keys, controls)).toBe(false);
+  expect(done).toStrictEqual([]);
 });
 
 test("side by side, ← and → select nothing on the other side while it has no line level with the one selected", () => {
@@ -215,6 +218,7 @@ test("with lines selected, Enter presses a button with focus inside the bar rath
         "leave",
         "more",
         "moreFile",
+        "reviewed",
         "discard",
         "stageFile",
         "discardFile",
@@ -243,36 +247,6 @@ test("with lines selected, Enter presses a button with focus inside the bar rath
   expect(done).toStrictEqual([]);
 });
 
-test("a file's bar has the actions on a file whose diff is of its kind", () => {
-  expect(fileBarActions(file, { version: "2", kind: "submodule" }, onRun)?.actions).toStrictEqual([
-    { operation: "stage", label: "Stage", icon: "Plus" },
-  ]);
-  expect(fileBarActions(file, { version: "2", kind: "repository" }, onRun)?.actions).toStrictEqual(
-    [],
-  );
-});
-
-test("a file's bar acts on all of the file once its diff is read, and shows a collapsed diff's lines with E", () => {
-  const read = { version: "2", hunks: [], collapsed: "large" as const };
-  const actions = fileBarActions(file, read, onRun);
-
-  expect(actions).toStrictEqual({
-    actions: fileActions.modified,
-    bar: "2:file",
-    target: { file, version: "2" },
-    onRun,
-  });
-  expect(fileBarActions(file, [read][1], onRun)).toBeUndefined();
-  expect(fileBarKeys(file, 3, { bar: actions, diff: read }, onExpand)).toStrictEqual({
-    file,
-    at: [3, fileBar],
-    bars: { part: actions, file: actions },
-    onMore: onExpand,
-  });
-  expect(fileBarKeys(file, 3, { bar: actions, diff: {} }, onExpand).onMore).toBeUndefined();
-  expect(fileBarKeys(file, 3, { bar: actions, diff: [{}][1] }, onExpand).onMore).toBeUndefined();
-});
-
 test("a hunk's bar acts on its lines, and while lines in it are selected, on those", () => {
   const hunk = {
     oldStart: 1,
@@ -295,10 +269,4 @@ test("a hunk's bar acts on its lines, and while lines in it are selected, on tho
     onRun,
   });
   expect(lineBarOf(file, { version: "2", index: 2, hunk }, [selection][1], onRun)).toBeUndefined();
-});
-
-test("a file's diff shows bare once it's read without hunks", () => {
-  expect(shownBare({ hunks: [] })).toBe(true);
-  expect(shownBare({ hunks: [{ oldStart: 1, newStart: 1, lines: [] }] })).toBe(false);
-  expect(shownBare([{ hunks: [] }][1])).toBe(false);
 });

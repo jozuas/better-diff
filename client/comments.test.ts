@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { bodyOf, changedBy } from "../shared/review";
+import { bodyOf, changedBy, noReview } from "../shared/review";
 import {
   asNumbered,
   commentBody,
@@ -19,7 +19,7 @@ const file = { path: "a.txt", numbering: asNumbered };
 
 // The comments once the one with the id is deleted.
 function without(comments: readonly ReviewComment[], id: number): ReviewComment[] {
-  return changedBy({ comments: [...comments], message: "" }, [{ kind: "delete", id }]).comments;
+  return changedBy({ ...noReview, comments: [...comments] }, [{ kind: "delete", id }]).comments;
 }
 
 // The comments once those sent are.
@@ -27,7 +27,7 @@ function unsent(
   comments: readonly ReviewComment[],
   sent: readonly ReviewComment[],
 ): ReviewComment[] {
-  return changedBy({ comments: [...comments], message: "" }, [
+  return changedBy({ ...noReview, comments: [...comments] }, [
     { kind: "sent", comments: [...sent] },
   ]).comments;
 }

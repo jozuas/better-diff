@@ -59,6 +59,8 @@ interface HunkHintsProps {
   selection: LineRange | undefined;
   // Which side has focus, side by side.
   sides: Focus | undefined;
+  // What marks its file as reviewed, while it can be marked.
+  onReviewed: (() => void) | undefined;
 }
 
 // A hunk's bar's hints, or its selected lines' while it has any.
@@ -68,6 +70,7 @@ export function HunkHints({
   index,
   selection,
   sides,
+  onReviewed,
 }: HunkHintsProps): ReactElement {
   const list = useContext(ListShownContext);
 
@@ -77,7 +80,12 @@ export function HunkHints({
       hints={() =>
         hintsIn.hunk(
           file.group,
-          { selected: selection?.hunk === index, sideBySide: sides !== undefined, list },
+          {
+            selected: selection?.hunk === index,
+            sideBySide: sides !== undefined,
+            list,
+            markable: onReviewed !== undefined,
+          },
           onMac(),
         )
       }

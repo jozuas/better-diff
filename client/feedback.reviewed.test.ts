@@ -2,7 +2,7 @@ import type { RpcOutput } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
-import { changedBy } from "../shared/review";
+import { changedBy, noReview } from "../shared/review";
 import type { ReviewComment } from "./comments";
 import { changesAfter, feedbackTo } from "./feedback";
 import type { FeedbackServer, Told } from "./feedback";
@@ -116,11 +116,10 @@ test.each([
   ["sent, but couldn't be kept, leaves none reviewed", [comment], undefined, {}],
 ] as const)("the worktree, as comments on it were %s", (_, sent, of, left) => {
   const said: Told = { message: "", variant: "success", sent, reviewed: of };
-  const pending = { comments: [comment], message: "Fix it.", reviewed: before };
+  const pending = { ...noReview, comments: [comment], message: "Fix it.", reviewed: before };
 
   expect(changedBy(pending, changesAfter(said, "Fix it."))).toStrictEqual({
-    comments: [],
-    message: "",
+    ...noReview,
     ...left,
   });
 });

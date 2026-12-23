@@ -17,9 +17,9 @@ test("a view shows its changes at once, over the review the server tells of", ()
   const { review } = viewOf();
 
   void review.change(added);
-  review.told(told({ comments: [], message: "Fix." }));
+  review.told(told({ ...noReview, message: "Fix." }));
 
-  expect(review.value()).toStrictEqual({ comments: [comment], message: "Fix." });
+  expect(review.value()).toStrictEqual({ ...noReview, comments: [comment], message: "Fix." });
 });
 
 test("a view shows its changes over the review the server tells of, though kept, until the server tells that the workspace keeps them", async () => {
@@ -27,7 +27,7 @@ test("a view shows its changes over the review the server tells of, though kept,
 
   void review.change(added);
   await keep();
-  review.told(told({ comments: [], message: "Fix." }));
+  review.told(told({ ...noReview, message: "Fix." }));
 
   expect(review.value().comments).toStrictEqual([comment]);
 
@@ -180,15 +180,15 @@ test("a write the server didn't answer shows until the server tells that the wor
 
   expect(review.value().comments).toStrictEqual([comment]);
 
-  review.told(told({ comments: [], message: "Fix." }, 1));
+  review.told(told({ ...noReview, message: "Fix." }, 1));
 
-  expect(review.value()).toStrictEqual({ comments: [], message: "Fix." });
+  expect(review.value()).toStrictEqual({ ...noReview, message: "Fix." });
 
   await vi.advanceTimersByTimeAsync(5000);
   await keep();
 
   expect(sent).toHaveLength(2);
-  expect(review.value()).toStrictEqual({ comments: [], message: "Fix." });
+  expect(review.value()).toStrictEqual({ ...noReview, message: "Fix." });
 });
 
 test("a view shows only those of its writes after the ones the server tells that the workspace keeps", async () => {
@@ -199,7 +199,7 @@ test("a view shows only those of its writes after the ones the server tells that
   await keep();
   review.told(told(noReview, 1));
 
-  expect(review.value()).toStrictEqual({ comments: [], message: "Fix." });
+  expect(review.value()).toStrictEqual({ ...noReview, message: "Fix." });
 });
 
 test("a change of nothing changes nothing, and sends nothing", () => {
@@ -217,20 +217,40 @@ test("a view's review is the same until it changes, and those that listen hear o
   const heard = vi.fn<() => void>();
   const stop = review.subscribe(heard);
 
-  review.told(told({ comments: [], message: "Fix." }));
+  review.told(told({ ...noReview, message: "Fix." }));
 
   const read = review.value();
 
-  review.told(told({ comments: [], message: "Fix." }));
+  review.told(told({ ...noReview, message: "Fix." }));
 
   expect(review.value()).toBe(read);
   expect(heard).toHaveBeenCalledTimes(1);
 
   stop();
-  review.told(told({ comments: [comment], message: "Fix." }));
+  review.told(told({ ...noReview, comments: [comment], message: "Fix." }));
 
   expect(heard).toHaveBeenCalledTimes(1);
   expect(review.value().comments).toStrictEqual([comment]);
+});
+
+test("the files marked as reviewed are the same list until they change, whatever else does", () => {
+  const { review } = viewOf();
+  const marks = [{ path: "a.txt", version: "100644 1111" }];
+
+  review.told(told({ ...noReview, marks }));
+
+  const shown = review.value().marks;
+
+  expect(shown).toStrictEqual(marks);
+
+  review.told(told({ ...noReview, message: "Fix.", marks: structuredClone(marks) }));
+
+  expect(review.value()).toStrictEqual({ ...noReview, message: "Fix.", marks });
+  expect(review.value().marks).toBe(shown);
+
+  void review.change({ kind: "unmark", paths: ["a.txt"] });
+
+  expect(review.value().marks).toStrictEqual([]);
 });
 
 test("a view sends its writes for its workspace, and says those that couldn't be kept couldn't, with the latest of what does each", async () => {

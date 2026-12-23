@@ -2,7 +2,7 @@ import { groupActions } from "./actions";
 import type { Controls, IconAction, RowActions } from "./actions";
 import { settled } from "./focus";
 import type { KeyboardFocus } from "./focus";
-import { isGroupOpen, isOpen, reachedFile, selectedBy } from "./groups";
+import { actedOn, isGroupOpen, isOpen, reachedFile, selectedBy } from "./groups";
 import type { GroupName, Open, OpenFile, OpenFiles, SectionName, SidebarGroup } from "./groups";
 import type { CommandIn } from "./keymap";
 import { runsAction, runShortcut } from "./shortcuts";
@@ -33,6 +33,8 @@ export interface SidebarList {
   selected?: Selected | undefined;
   onSelect?: (selected: Selected) => void;
   onPassSelected?: (selected: RowSelected) => void;
+  // Marks the files at the paths in the group as reviewed, or unmarks them.
+  onReviewed: (group: GroupName, paths: readonly string[]) => void;
 }
 
 type SidebarFocus = Pick<KeyboardFocus, "toRow" | "toStop" | "toFilter" | "toFile" | "toGroup">;
@@ -51,6 +53,8 @@ export interface RowKeys {
   bar: Bar;
   // Whether focus is on the row itself, rather than on one of its actions' buttons.
   own: boolean;
+  // Whether the file can be marked as reviewed.
+  markable: boolean;
   onMenu: () => void;
 }
 
@@ -174,6 +178,13 @@ const rowCommands: Record<CommandIn<"row">, (row: RowKeys & Sidebar) => boolean>
   discard: actingOnFile("discard"),
   stageFile: actingOnFile("stageFile"),
   discardFile: actingOnFile("discardFile"),
+  reviewed: ({ stop, markable, list }) => {
+    if (markable) {
+      list.onReviewed(stop.group, actedOn(list.open, stop));
+    }
+
+    return markable;
+  },
   menu: ({ onMenu }) => {
     onMenu();
 
@@ -186,8 +197,9 @@ const rowCommands: Record<CommandIn<"row">, (row: RowKeys & Sidebar) => boolean>
 // ↑ move focus on through the sidebar, opening the file of each row they reach, and Alt+↓ and Alt+↑
 // move it from heading to heading. Shift+↓ and Shift+↑ select one more file or one fewer, → moves
 // focus into the file's diff, opening it first if the view doesn't show it, Enter and Backspace,
-// with Shift or without, run the row's actions, the menu key opens its menu, and Escape opens just
-// the file, if it's one of the files selected.
+// with Shift or without, run the row's actions, V marks the file, or the files selected if it's one
+// of them, as reviewed, the menu key opens its menu, and Escape opens just the file, if it's one of
+// the files selected.
 export function rowKey(command: CommandIn<"row">, row: RowKeys, sidebar: Sidebar): boolean {
   return rowCommands[command]({ ...row, ...sidebar });
 }

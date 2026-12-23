@@ -176,6 +176,7 @@ async function diffWithoutWhitespace(
     return hidden;
   }
 
+  // Stryker disable next-line BlockStatement,ConditionalExpression: read again through a copy of the index, its diff is the same, only slower.
   if (renamedFrom === undefined) {
     return diff;
   }

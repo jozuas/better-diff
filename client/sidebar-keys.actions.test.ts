@@ -66,6 +66,7 @@ test("a key that runs an action does nothing in the row of a file without that a
     stop: a,
     bar: rowBar(rowActions(undefined, a, "repository"), onRun),
     own: true,
+    markable: false,
     onMenu: onRun,
   };
 
@@ -74,6 +75,32 @@ test("a key that runs an action does nothing in the row of a file without that a
       rowKey(command, bare, sidebar),
     ),
   ).toStrictEqual([true, true, true, true]);
+  expect(done).toStrictEqual([]);
+});
+
+test("in a row, V marks its file as reviewed, or the files selected if it's one of them, with focus on the row or on one of its buttons", () => {
+  const selected: Open = { group: "modified", paths: ["b", "a"] };
+  const groups = { modified: ["a", "b"], untracked: ["c"], staged: ["a"] };
+  const { done, sidebar, row } = sidebarOf(sidebarGroups(groups), selected);
+
+  expect([
+    rowKey("reviewed", row({ group: "modified", path: "a" }), sidebar),
+    rowKey("reviewed", row({ group: "staged", path: "a" }, false), sidebar),
+  ]).toStrictEqual([true, true]);
+  expect(done).toStrictEqual([
+    { reviewed: { group: "modified", paths: ["b", "a"] } },
+    { reviewed: { group: "staged", paths: ["a"] } },
+  ]);
+});
+
+test("in the row of a file that can't be marked as reviewed, V does nothing", () => {
+  const { done, sidebar, row } = sidebarOf(
+    sidebarGroups({ modified: ["a"], untracked: [], staged: [] }),
+  );
+
+  expect(rowKey("reviewed", row({ group: "modified", path: "a" }, true, false), sidebar)).toBe(
+    false,
+  );
   expect(done).toStrictEqual([]);
 });
 

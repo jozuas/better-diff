@@ -12,6 +12,7 @@ const inCommit: Narrowing = { kind: "commit", group: "commits", commit: selected
 const sinceReview: Narrowing = {
   kind: "sinceReview",
   reviewed: { tree: "7777aaaa", sent: 1_700_000_000_000 },
+  from: "7777aaaa",
   now: "8888bbbb",
 };
 

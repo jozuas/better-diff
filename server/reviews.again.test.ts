@@ -69,7 +69,7 @@ test("a write the workspace keeps isn't made again, as one sent again where the 
   await change(reviews, host, { writer: "a", write: 2, changes: [added] });
 
   expect(keptOn(host)).toStrictEqual({
-    review: { comments: [], message: "Fix." },
+    review: { ...noReview, message: "Fix." },
     taken: [
       ["b", 1],
       ["a", 3],
@@ -91,7 +91,7 @@ test("of the writes a view sends together, only those after the ones the workspa
 
   expect(host.writes()).toBe(3);
   expect(keptOn(host)).toStrictEqual({
-    review: { comments: [], message: "Fix." },
+    review: { ...noReview, message: "Fix." },
     taken: [
       ["b", 1],
       ["a", 3],
@@ -113,7 +113,7 @@ test("writes sent together that the workspace keeps already, each of them, aren'
   await changeAll(reviews, host, "a", writes);
 
   expect(host.writes()).toBe(2);
-  expect(keptReview(host)).toStrictEqual({ comments: [comment], message: "" });
+  expect(keptReview(host)).toStrictEqual({ ...noReview, comments: [comment] });
 });
 
 test("writes sent together that the host can't keep are none of them kept, and sent again, all are", async () => {
@@ -134,7 +134,7 @@ test("writes sent together that the host can't keep are none of them kept, and s
   await changeAll(reviews, host, "a", writes);
 
   expect(keptOn(host)).toStrictEqual({
-    review: { comments: [comment], message: "Fix." },
+    review: { ...noReview, comments: [comment], message: "Fix." },
     taken: [["a", 2]],
   });
 });
@@ -153,7 +153,7 @@ test("a change answers once the workspace keeps it, and fails where it can't be 
   await change(reviews, host, write);
 
   expect(keptOn(host)).toStrictEqual({
-    review: { comments: [comment], message: "" },
+    review: { ...noReview, comments: [comment] },
     taken: [["a", 1]],
   });
 });
@@ -166,14 +166,14 @@ test("a write the host kept, though its answer was lost, isn't made again when i
   host.lose(true);
 
   await expect(change(reviews, host, write)).rejects.toThrow("The host's answer is lost.");
-  expect(keptReview(host)).toStrictEqual({ comments: [], message: "From a." });
+  expect(keptReview(host)).toStrictEqual({ ...noReview, message: "From a." });
 
   host.lose(false);
   await change(reviews, host, { writer: "b", write: 1, changes: [typed("From b.")] });
   await change(reviews, host, write);
 
   expect(keptOn(host)).toStrictEqual({
-    review: { comments: [], message: "From b." },
+    review: { ...noReview, message: "From b." },
     taken: [
       ["a", 1],
       ["b", 1],
@@ -213,7 +213,7 @@ test("the server has the workspace keep one write at a time, and a write that fa
   await second;
 
   expect(keptOn(host)).toStrictEqual({
-    review: { comments: [], message: "Fix." },
+    review: { ...noReview, message: "Fix." },
     taken: [["b", 1]],
   });
 });

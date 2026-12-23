@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import { z } from "zod";
 
-import { changedBy } from "../shared/review";
+import { changedBy, noReview } from "../shared/review";
 import { commentBody, keptComment, reviewComments, withoutId } from "../test/comments";
 import { restored } from "./comments";
 import type { ReviewComment } from "./comments";
@@ -15,7 +15,7 @@ function said(comment: ReviewComment): string {
 test("a review restored has its comments pending again, after those pending, in the order they were sent, each with an id greater than those before it, but for those that say what one pending says on the same lines", () => {
   fc.assert(
     fc.property(reviewComments, reviewComments, (pending, sent) => {
-      const { comments } = changedBy({ comments: pending, message: "" }, [
+      const { comments } = changedBy({ ...noReview, comments: pending }, [
         restored(pending, { comments: sent, message: "" }),
       ]);
 
@@ -42,8 +42,8 @@ test("a review restored has the message it was sent with again, while the review
   fc.assert(
     fc.property(blank, commentBody, (message, sent) => {
       expect(
-        changedBy({ comments: [], message }, [restored([], { comments: [], message: sent })]),
-      ).toStrictEqual({ comments: [], message: sent });
+        changedBy({ ...noReview, message }, [restored([], { comments: [], message: sent })]),
+      ).toStrictEqual({ ...noReview, message: sent });
     }),
   );
 });
@@ -52,8 +52,8 @@ test("a review restored keeps the review's message, while it says something", ()
   fc.assert(
     fc.property(saying, commentBody, (message, sent) => {
       expect(
-        changedBy({ comments: [], message }, [restored([], { comments: [], message: sent })]),
-      ).toStrictEqual({ comments: [], message });
+        changedBy({ ...noReview, message }, [restored([], { comments: [], message: sent })]),
+      ).toStrictEqual({ ...noReview, message });
     }),
   );
 });

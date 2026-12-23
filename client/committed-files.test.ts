@@ -17,7 +17,13 @@ const commit = selectedCommit({ hash: "a1b2c3d4e5f6", short: "a1b2c3d", parent: 
 const all: Narrowing = { kind: "all" };
 const newOnBase: Narrowing = { kind: "newOnBase" };
 const inCommit: Narrowing = { kind: "commit", group: "commits", commit };
-const since = { reviewed: { tree: "7777aaaa", sent: 1_700_000_000_000 }, now: "8888bbbb" };
+
+const since = {
+  reviewed: { tree: "7777aaaa", sent: 1_700_000_000_000 },
+  from: "1111eeee",
+  now: "8888bbbb",
+};
+
 const sinceReview: Narrowing = { kind: "sinceReview", ...since };
 const unborn = { name: "new", ref: "refs/heads/new", commit: null };
 const noBase = { base: null, mergeBase: null, ahead: 0, behind: 0 };
@@ -111,10 +117,10 @@ test.each([
     { from: null, to: "0123" },
   ],
   [
-    "from the worktree as it was reviewed to the worktree as it is",
+    "from the worktree as it was reviewed, or as its files were marked since, to the worktree as it is",
     sinceReview,
     noBase,
-    { from: "7777aaaa", to: "8888bbbb" },
+    { from: "1111eeee", to: "8888bbbb" },
   ],
 ] as const)("the committed files' diffs go %s", (_, narrowing, given, between) => {
   expect(committedOf(comparisonOf(given), narrowing, []).between).toStrictEqual(between);
@@ -154,6 +160,7 @@ test("the committed files are those listed, with the commit selected, if one is"
     between: { from: "9f8e7d6c5b4a", to: "a1b2c3d4e5f6" },
     view: '["commit","a1b2c3d4e5f6"]',
     commentable: false,
+    markedVersion: undefined,
     files,
     commit,
     reviewed: undefined,
@@ -208,6 +215,18 @@ test.each([
     expect(committedOf(comparisonOf(), narrowing, []).commentable).toBe(false);
   },
 );
+
+test.each([
+  ["as HEAD has them, of all the head's commits", "head", all, {}],
+  ["as the worktree has them, of what changed since the last review", "worktree", sinceReview, {}],
+  ["nowhere, of a commit", undefined, inCommit, {}],
+  ["nowhere, of the commit HEAD is at", undefined, atHead, {}],
+  ["nowhere, of what's new on the base", undefined, newOnBase, {}],
+  ["nowhere, of another branch", undefined, all, { head: feature }],
+  ["nowhere, of a commit picked as the head", undefined, all, { head: comparedCommit(head) }],
+])("the committed files can be marked as reviewed %s", (_, version, narrowing, given) => {
+  expect(committedOf(comparisonOf(given), narrowing, []).markedVersion).toBe(version);
+});
 
 test("the committed files' diffs go to nothing HEAD is at where they go between nothing, and aren't read with how the review numbers their lines", () => {
   expect(committedOf(comparisonOf(noBase), all, []).commentable).toBe(false);

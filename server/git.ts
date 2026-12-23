@@ -57,14 +57,25 @@ const commandOptions = {
   "hash-object": [],
   // Stryker disable next-line ArrayDeclaration: git write-tree ignores what isn't an option.
   "write-tree": [],
+  "read-tree": [],
+  // Entries read NUL-terminated, their paths never quoted.
+  "update-index": ["-z"],
+  // Paths NUL-terminated and never quoted.
+  "ls-tree": ["-z"],
+  "cat-file": [],
 };
 
 // Commands that read their paths from their input: as arguments, as many as a group of files can
 // have would be more than a process can start with.
 const readsPaths = new Set<keyof typeof commandOptions>(["add", "reset", "restore", "rm"]);
 
-// Commands that take no paths: `git config` reads a `--` after its options as a value to look for.
-const takesNoPaths = new Set<keyof typeof commandOptions>(["config"]);
+// Commands that take no paths: `git config` reads a `--` after its options as a value to look for,
+// and `git update-index --index-info` takes nothing after it.
+const takesNoPaths = new Set<keyof typeof commandOptions>(["config", "update-index"]);
+
+// Commands that take no pathspec that leaves files out, and list a directory a path names rather
+// than the files in it.
+const takesNoExcludes = new Set<keyof typeof commandOptions>(["ls-tree"]);
 
 // Commands that exit with 1 to answer: `git check-ignore` when it ignores none of the paths,
 // `git config` when the config doesn't set what it looks for, `git merge-base` when the commits
@@ -149,7 +160,10 @@ export async function git(
   const pathspecs = noIndex
     ? paths
     : paths.flatMap((path) =>
-        pathspecsOf(path, symlinks.has(path) || submodules?.includes(path) === true),
+        pathspecsOf(
+          path,
+          takesNoExcludes.has(command) || symlinks.has(path) || submodules?.includes(path) === true,
+        ),
       );
 
   const child = spawnProcess(

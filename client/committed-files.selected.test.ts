@@ -7,7 +7,13 @@ import type { Narrowing } from "./committed-files";
 const head = "aaaa1111";
 const base = "bbbb2222";
 const commit = selectedCommit({ hash: "a1b2c3d4e5f6", short: "a1b2c3d", parent: "9f8e7d6c5b4a" });
-const since = { reviewed: { tree: "7777aaaa", sent: 1_700_000_000_000 }, now: "8888bbbb" };
+
+const since = {
+  reviewed: { tree: "7777aaaa", sent: 1_700_000_000_000 },
+  from: "1111eeee",
+  now: "8888bbbb",
+};
+
 const all: Narrowing = { kind: "all" };
 const unborn = { name: "new", ref: "refs/heads/new", commit: null };
 const noBase = { base: null, mergeBase: null, ahead: 0, behind: 0 };

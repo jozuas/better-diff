@@ -44,8 +44,9 @@ interface RecordedSidebar {
   // What keys did, in order.
   done: unknown[];
   sidebar: Sidebar;
-  // What keys in the file's row act with, with focus on the row itself unless said otherwise.
-  row: (file: OpenFile, own?: boolean) => RowKeys;
+  // What keys in the file's row act with, with focus on the row itself, and of a file that can be
+  // marked as reviewed, unless said otherwise.
+  row: (file: OpenFile, own?: boolean, markable?: boolean) => RowKeys;
   // What keys in the group's heading act with, expanded unless said otherwise, of a group not open.
   heading: (group: GroupName, state?: HeadingState) => HeadingKeys;
   // What keys in the heading of the group of commits act with, which shows the committed files and
@@ -100,6 +101,9 @@ export function sidebarOf(
       onPass: (passed) => {
         done.push({ pass: passed });
       },
+      onReviewed: (group, paths) => {
+        done.push({ reviewed: { group, paths } });
+      },
       selected,
       ...selecting,
     },
@@ -129,11 +133,12 @@ export function sidebarOf(
     repeat,
   };
 
-  function row(file: OpenFile, own = true): RowKeys {
+  function row(file: OpenFile, own = true, markable = true): RowKeys {
     return {
       stop: file,
       bar: rowBar(rowActions(open, file), onRun),
       own,
+      markable,
       onMenu: () => {
         done.push("menu");
       },

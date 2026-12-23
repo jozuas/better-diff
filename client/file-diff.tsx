@@ -22,6 +22,7 @@ import { FileBar } from "./file-bar";
 import { KeyboardFocusContext } from "./focus";
 import type { OpenFile } from "./groups";
 import { useFocusOnPress } from "./keyboard";
+import { isMarked, MarksContext } from "./marks";
 import { Queried } from "./queried";
 import type { Selected } from "./tab-state";
 import { useSelectedLines } from "./text-selection";
@@ -74,9 +75,10 @@ interface FileDiffProps {
 // The file's diff, as opened from its group, under its bar. A collapsed diff shows its lines once
 // asked to, until another file is opened. Just before an action on a hunk runs, the view scrolls up
 // to the hunk's start if it's above, so the next hunk, which then takes its place, shows from its
-// start, and focus moves on to it if it was in the hunk's bar. Keys move focus past its first bar or
-// its last to the file the sidebar lists before it or after it, and a press of the pointer on a
-// hunk's lines to the hunk's bar.
+// start, and focus moves on to it if it was in the hunk's bar. Keys move focus past its first bar
+// or its last to the file the sidebar lists before it or after it, and a press of the pointer on a
+// hunk's lines to the hunk's bar. Marked as reviewed, its diff stays shown, as it's all the view
+// has.
 function DiffOfFile({
   query,
   file,
@@ -101,6 +103,13 @@ function DiffOfFile({
     setExpand(true);
   }, []);
 
+  const { marked, toggle } = useContext(MarksContext);
+  const reviewed = isMarked(marked, file, diff.data?.kind);
+
+  const onReviewed = useCallback(() => {
+    toggle(file.group, [file.path]);
+  }, [toggle, file]);
+
   useLayoutEffect(() => focus.addCrossing(), [focus]);
   useFocusOnPress(pressed, view, focus);
 
@@ -113,6 +122,8 @@ function DiffOfFile({
         diff={diff.data}
         onShow={onShow}
         onExpand={onExpand}
+        reviewed={reviewed}
+        onReviewed={onReviewed}
         controls={controls}
         theme={theme}
       />
@@ -134,6 +145,7 @@ function DiffOfFile({
                     scrollUpTo(view, top, barHeight);
                   }}
                   onShowFile={onShow}
+                  onReviewed={reviewed === undefined ? undefined : onReviewed}
                   controls={controls}
                   onExpand={onExpand}
                   theme={theme}

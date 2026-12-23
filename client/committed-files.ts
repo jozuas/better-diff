@@ -11,10 +11,12 @@ import { commitsOf } from "./refresh";
 import { commitSelected } from "./selecting";
 import type { Narrowed, Selected } from "./tab-state";
 
-// The changes since the last review, as they're read: of the worktree it was sent of, to the tree
-// of the worktree as it is now.
+// The changes since the last review, as they're read: of the worktree it was sent of, from its tree,
+// but with each file marked as reviewed since as it was marked, to the tree of the worktree as it is
+// now.
 export interface SinceReview {
   reviewed: ReviewedWorktree;
+  from: string;
   now: string;
 }
 
@@ -62,9 +64,10 @@ export interface Between {
 }
 
 // What the diffs of the files changed since the last review go between, once it's read, if there's
-// a worktree reviewed to read them from: the worktree as it was then, and as it is now.
+// a worktree reviewed to read them from: the worktree as it was then, or as its files were marked
+// since, and as it is now.
 export function betweenReviews(since: SinceReview | null | undefined): Between | undefined {
-  return since ? { from: since.reviewed.tree, to: since.now } : undefined;
+  return since ? { from: since.from, to: since.now } : undefined;
 }
 
 // What the committed files' diffs go between, as narrowed: a commit's, from its first parent to it,
@@ -193,6 +196,22 @@ function rangeOf(comparison: Comparison, narrowing: Narrowing): string | undefin
   return ahead === 0 ? undefined : `${head} since ${base.name} \u00B7 ${commitsText(ahead)}`;
 }
 
+// Which of the versions of a file that can be marked as reviewed the committed files' diffs go to,
+// as narrowed: the commit HEAD is at's, of all the head's commits while the head is the worktree,
+// and the worktree's, of the changes since the last review. None of a commit selected, which only a
+// newer one changes, of what's new on the base, or of another head, which aren't the workspace's to
+// review file by file.
+function markedVersionOf(
+  narrowing: Narrowing,
+  commentable: boolean,
+): "head" | "worktree" | undefined {
+  if (narrowing.kind === "sinceReview") {
+    return "worktree";
+  }
+
+  return narrowing.kind === "all" && commentable ? "head" : undefined;
+}
+
 // The committed files, as the sidebar lists them and the view shows their diffs.
 export interface Committed {
   title: string;
@@ -211,6 +230,9 @@ export interface Committed {
   // can be commented on: while the head is the worktree, which an agent in the workspace works on,
   // and they go to the commit HEAD is at.
   commentable: boolean;
+  // Which of the versions of a file that can be marked as reviewed their diffs go to, while they can
+  // be.
+  markedVersion: "head" | "worktree" | undefined;
   files: readonly CommittedFile[];
   // The commit selected, if one is, whose bar shows above its files.
   commit: SelectedCommit | undefined;
@@ -258,6 +280,7 @@ export function committedOf(
   files: readonly CommittedFile[],
 ): Committed {
   const between = betweenOf(comparison, narrowing);
+  const commentable = comparison.head === null && between?.to === comparison.worktree.commit;
 
   return {
     title: committedTitle(narrowing),
@@ -265,7 +288,8 @@ export function committedOf(
     range: rangeOf(comparison, narrowing),
     between,
     view: viewOf(comparison, narrowing),
-    commentable: comparison.head === null && between?.to === comparison.worktree.commit,
+    commentable,
+    markedVersion: markedVersionOf(narrowing, commentable),
     files,
     commit: narrowing.commit,
     reviewed: narrowing.reviewed,
@@ -280,8 +304,6 @@ export function viewShows(group: GroupName, committed?: Committed): Selected | u
   return group === "committed" ? committed?.selected : "uncommitted";
 }
 
-// The files whose diffs one view shows, of those listed: the first so many, and how many it leaves
-// out.
 // The committed files a view shows, and how many it leaves out.
 interface Viewed {
   shown: CommittedFile[];

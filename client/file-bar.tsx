@@ -6,7 +6,8 @@ import { StyleSheet, Text, View } from "react-native";
 import type { diffRpc } from "../shared/diff";
 import { ActionButtons } from "./action-buttons";
 import type { Controls } from "./actions";
-import { barCommand, fileBarActions, fileBarKeys, shownBare } from "./bar-commands";
+import { barCommand, fileBarActions, fileBarKeys, shownBare, shownByMore } from "./bar-commands";
+import type { Folded } from "./bar-commands";
 import { barLabel, countsOf } from "./counts";
 import { fileBar, KeyboardFocusContext } from "./focus";
 import { FontSizesContext } from "./fonts";
@@ -15,7 +16,9 @@ import type { OpenFile } from "./groups";
 import { hintsIn, ListShownContext } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useBarFocus, useCommands } from "./keyboard";
+import { ReviewedBox } from "./reviewed-box";
 import type { Bar } from "./shortcuts";
+import { ShowDiffButton } from "./show-diff-button";
 import { whileShown } from "./shown";
 import { ShownDiffsContext, shownFileKey } from "./shown-diffs";
 import { SinceReviewContext } from "./since-review";
@@ -115,21 +118,27 @@ interface FileBarProps {
   onShow: () => void;
   // Asks for a collapsed diff's lines.
   onExpand: () => void;
+  // Whether it's marked as reviewed, if it can be, and what marks it, or unmarks it.
+  reviewed: boolean | undefined;
+  onReviewed: () => void;
+  // While its view shows only its bar, as it's marked as reviewed, until its diff's asked for.
+  folded?: Folded | undefined;
   controls: Controls;
   theme: PluginTheme;
 }
 
 // Lets the panel's keyboard focus move to the bar, and show its file with `onShow`, and once the
-// file's diff shows without hunks, move on to it once an action is done.
+// file's diff shows without hunks, or its view shows only the bar, move on to it once an action is
+// done.
 function useFileFocus(
-  { file, index, diff }: Pick<FileBarProps, "file" | "index" | "diff">,
+  { file, index, diff, folded }: Pick<FileBarProps, "file" | "index" | "diff" | "folded">,
   bar: RefObject<View | null>,
   onShow: () => void,
 ) {
   const focus = useContext(KeyboardFocusContext);
   const latest = useLatest(onShow);
   const { group, path } = file;
-  const bare = shownBare(diff);
+  const bare = shownBare(diff, folded);
 
   useLayoutEffect(
     () =>
@@ -166,43 +175,53 @@ function BarPath({ file, diff, styles }: BarPathProps): ReactElement {
   );
 }
 
-interface FileActionsProps {
+interface FileActionsProps extends Pick<
+  FileBarProps,
+  "reviewed" | "onReviewed" | "folded" | "controls" | "theme"
+> {
   // Undefined until the file's diff is read.
   bar: Bar | undefined;
-  controls: Controls;
-  theme: PluginTheme;
 }
 
-function FileActions({ bar, controls, theme }: FileActionsProps): ReactElement | null {
-  return bar === undefined ? null : (
-    <ActionButtons
-      {...bar}
-      level="file"
-      place="bar"
-      controls={controls}
-      color={theme.colors.foreground}
-      theme={theme}
-    />
+// What shows the file's diff, or hides it, while its view shows only its bar, its checkbox, and its
+// actions, once its diff is read.
+function FileActions({
+  bar,
+  reviewed,
+  onReviewed,
+  folded,
+  controls,
+  theme,
+}: FileActionsProps): ReactElement {
+  return (
+    <>
+      {folded === undefined ? null : (
+        <ShowDiffButton shown={folded.shown} onPress={folded.onToggle} theme={theme} />
+      )}
+      <ReviewedBox reviewed={reviewed} onPress={onReviewed} theme={theme} />
+      {bar === undefined ? null : (
+        <ActionButtons
+          {...bar}
+          level="file"
+          place="bar"
+          controls={controls}
+          color={theme.colors.foreground}
+          theme={theme}
+        />
+      )}
+    </>
   );
 }
 
-// Which file a diff is of, as opened from its group, how many lines it adds and removes, and the
-// actions on the file. The diff it's rendered with is the one shown. Keys move focus to the bar
-// itself, and in it move focus on through the view's bars, or back to its file's row, run its
-// file's actions, and show a collapsed diff's lines. Once an action runs with focus in it, focus
-// moves on to the first hunk of the file that takes its place.
-export function FileBar({
-  file,
-  index,
-  diff,
-  minHeight,
-  onHeight,
-  onRun,
-  onShow,
-  onExpand,
-  controls,
-  theme,
-}: FileBarProps): ReactElement {
+// Which file a diff is of, as opened from its group, how many lines it adds and removes, whether
+// it's marked as reviewed, and the actions on the file. The diff it's rendered with is the one
+// shown. Keys move focus to the bar itself, and in it move focus on through the view's bars, or
+// back to its file's row, run its file's actions, mark it as reviewed, and show a diff the view
+// doesn't. Once an action runs with focus in it, focus moves on to the first hunk of the file that
+// takes its place.
+export function FileBar(props: FileBarProps): ReactElement {
+  const { file, index, diff, minHeight, onHeight, onRun, onShow } = props;
+  const { reviewed, folded, controls, theme } = props;
   const styles = useStyles(theme);
   const id = useId();
   const header = useRef<View>(null);
@@ -219,10 +238,10 @@ export function FileBar({
   });
 
   useShownDiff(file, diff);
-  useFileFocus({ file, index, diff }, header, onShow);
+  useFileFocus(props, header, onShow);
   useInsetFocusRing(id);
   useCommands(id, "bar", (command, own) =>
-    barCommand(command, own, fileBarKeys(file, index, { bar, diff }, onExpand), focus, controls),
+    barCommand(command, own, fileBarKeys(file, index, bar, props), focus, controls),
   );
 
   const status = statusOf(file.group, useContext(SinceReviewContext) !== undefined);
@@ -242,7 +261,12 @@ export function FileBar({
         focused={focused}
         hints={() =>
           hintsIn.fileBar(
-            { part: bar?.actions, collapsed: diff?.collapsed !== undefined, list },
+            {
+              part: bar?.actions,
+              more: shownByMore(diff, folded),
+              list,
+              markable: reviewed !== undefined,
+            },
             onMac(),
           )
         }
@@ -259,7 +283,14 @@ export function FileBar({
         <BarPath file={file} diff={diff} styles={styles} />
         <LineCounts diff={diff} styles={styles} />
         <View style={styles.controls}>
-          <FileActions bar={bar} controls={controls} theme={theme} />
+          <FileActions
+            bar={bar}
+            reviewed={reviewed}
+            onReviewed={props.onReviewed}
+            folded={folded}
+            controls={controls}
+            theme={theme}
+          />
         </View>
       </View>
     </View>

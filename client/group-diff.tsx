@@ -32,6 +32,7 @@ import type { GroupName, Open, OpenFile } from "./groups";
 import { restingView, useFocusOnPress } from "./keyboard";
 import { Queried } from "./queried";
 import { filesToRender, linesShown, stillRendered } from "./rendering";
+import { ReviewedInGroup } from "./reviewed-in-group";
 import { fileId, rangeIn } from "./selection";
 import { SelectionBarLayer } from "./selection-bar";
 import type { Selected } from "./tab-state";
@@ -230,57 +231,67 @@ function GroupFiles({
   return (
     <SelectionBarLayer theme={theme}>
       {(layer) => (
-        <ScrollView
-          {...restingView}
-          nativeID={view}
-          stickyHeaderIndices={files.map((_, index) => 2 * index + 1)}
-        >
-          <View>{above}</View>
-          {files.length === 0 ? (
-            <Text style={styles.hint}>{empty}</Text>
-          ) : (
-            files.flatMap((shown, index) => [
-              <GroupFileBar
-                key={`bar ${shown.path}`}
-                group={group}
-                path={shown.path}
-                index={index}
-                diff={shownDiffs[index]}
-                barHeight={barHeight}
-                onHeights={setHeights}
-                onRun={onFileRun}
-                onShow={onShowFile}
-                onExpand={onExpand}
-                controls={controls}
-                theme={theme}
-              />,
-              <View key={`diff ${shown.path}`}>
-                <View nativeID={fileId(view, index)} />
-                {index < rendered ? (
-                  <GroupFileDiff
+        <ReviewedInGroup group={group} files={files} onRun={onFileRun}>
+          {(inGroup, onReviewed, onFold) => (
+            <ScrollView
+              {...restingView}
+              nativeID={view}
+              stickyHeaderIndices={files.map((_, index) => 2 * index + 1)}
+            >
+              <View>{above}</View>
+              {files.length === 0 ? (
+                <Text style={styles.hint}>{empty}</Text>
+              ) : (
+                inGroup.flatMap(({ shown, reviewed, unfolded, folded, onDiffReviewed }, index) => [
+                  <GroupFileBar
+                    key={`bar ${shown.path}`}
                     group={group}
-                    query={expanded}
-                    read={shown}
-                    expanded={expandedDiff(shown.path)}
-                    view={view}
-                    fileIndex={index}
-                    selection={rangeIn(selection, index)}
-                    sideBySide={sideBySide}
-                    barsBelow={barHeight}
-                    onHunkRun={onHunkRun}
-                    onFileRun={onFileRun}
-                    onShowFile={onShowFile}
-                    controls={controls}
+                    path={shown.path}
+                    index={index}
+                    diff={shownDiffs[index]}
+                    barHeight={barHeight}
+                    onHeights={setHeights}
+                    onRun={onFileRun}
+                    onShow={onShowFile}
                     onExpand={onExpand}
+                    reviewed={reviewed}
+                    onReviewed={onReviewed}
+                    unfolded={unfolded}
+                    onFold={onFold}
+                    controls={controls}
                     theme={theme}
-                  />
-                ) : null}
-              </View>,
-            ])
+                  />,
+                  <View key={`diff ${shown.path}`}>
+                    <View nativeID={fileId(view, index)} />
+                    {index < rendered ? (
+                      <GroupFileDiff
+                        group={group}
+                        query={expanded}
+                        read={shown}
+                        expanded={expandedDiff(shown.path)}
+                        view={view}
+                        fileIndex={index}
+                        selection={rangeIn(selection, index)}
+                        sideBySide={sideBySide}
+                        barsBelow={barHeight}
+                        onHunkRun={onHunkRun}
+                        onFileRun={onFileRun}
+                        onShowFile={onShowFile}
+                        onReviewed={onDiffReviewed}
+                        folded={folded}
+                        controls={controls}
+                        onExpand={onExpand}
+                        theme={theme}
+                      />
+                    ) : null}
+                  </View>,
+                ])
+              )}
+              {left === 0 ? null : <Text style={styles.hint}>{leftOutText(left)}</Text>}
+              {layer}
+            </ScrollView>
           )}
-          {left === 0 ? null : <Text style={styles.hint}>{leftOutText(left)}</Text>}
-          {layer}
-        </ScrollView>
+        </ReviewedInGroup>
       )}
     </SelectionBarLayer>
   );
@@ -292,15 +303,16 @@ interface GroupDiffProps extends Omit<GroupFilesProps, "read" | "view" | "sideBy
   layout: Layout;
 }
 
-// The diffs of the files the group lists, one after another in one view, each under its file's
-// bar, which stays at the top while the diff scrolls under it, until the next file's bar covers it,
-// with each hunk's bar under it while the hunk's lines scroll under them both. The files' bars are
-// as tall as the tallest, so none shows from under the one that covers it. A collapsed diff shows
-// its lines once asked to, until another file or group is opened. Just before an action on a file
-// or a hunk runs, the view scrolls up to its start if it's above, so what then takes its place
-// shows from its start, and focus moves on to the hunk that takes the place of one an action ran
-// on with focus in its bar. Once it shows, focus moves into it if keys opened the group. A press of
-// the pointer on a hunk's lines moves focus to the hunk's bar.
+// The diffs of the files the group lists, one after another in one view, each under its file's bar,
+// which stays at the top while the diff scrolls under it, until the next file's bar covers it, with
+// each hunk's bar under it while the hunk's lines scroll under them both. The files' bars are as
+// tall as the tallest, so none shows from under the one that covers it. A collapsed diff shows its
+// lines once asked to, until another file or group is opened, and a file marked as reviewed only
+// its bar, until its diff's asked for. Just before an action on a file or a hunk runs, the view
+// scrolls up to its start if it's above, so what then takes its place shows from its start, and
+// focus moves on to the hunk that takes the place of one an action ran on with focus in its bar.
+// Once it shows, focus moves into it if keys opened the group. A press of the pointer on a hunk's
+// lines moves focus to the hunk's bar.
 export function GroupDiff({ query, layout, theme, ...files }: GroupDiffProps): ReactElement {
   const read = useQuery(query);
   const view = useId();

@@ -1,0 +1,40 @@
+import { useRpc } from "@getpaseo/plugin/client";
+import { useQuery } from "@tanstack/react-query";
+import type { ReactElement } from "react";
+
+import { changesRpc } from "../shared/changes";
+import { ChangesView } from "./changes-panel";
+import type { ChangesProps } from "./changes-panel";
+import { KeptPanel } from "./kept-panel";
+import { ReadReviewed } from "./reviewed-read";
+
+// The workspace's changed files, uncommitted and committed, and the diff of the one opened, as the
+// tab kept what it shows and compares.
+export function Changes({ tab, ...panel }: ChangesProps): ReactElement {
+  const listChanges = useRpc(changesRpc);
+  const { directory } = panel;
+
+  const changes = useQuery({
+    queryKey: [directory, "changes"],
+    queryFn: async () => {
+      const listed = await listChanges({ directory });
+
+      return listed;
+    },
+  });
+
+  return (
+    <ReadReviewed
+      directory={directory}
+      reviewed={panel.review.reviewed}
+      marks={panel.review.marks}
+      listed={changes.data !== undefined}
+    >
+      {(sinceReview, marked) => (
+        <KeptPanel tab={tab} directory={directory} changes={changes.data} sinceReview={sinceReview}>
+          {(kept) => <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />}
+        </KeptPanel>
+      )}
+    </ReadReviewed>
+  );
+}

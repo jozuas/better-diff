@@ -11,8 +11,8 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
   return {
     ...StyleSheet.create({
       group: { marginBottom: 12 },
-      // Hovering it reveals its buttons, though it does nothing pressed, but for its triangle and its
-      // heading, which fill it.
+      // Hovering it reveals its buttons, though it does nothing pressed, but for its triangle and
+      // its heading, which fill it.
       headingRow: {
         flexDirection: "row",
         alignItems: "center",
@@ -36,13 +36,21 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       turned: { transform: [{ rotate: "90deg" }] },
       // As tall as its row, so a press anywhere beside the triangle opens the group, rather than
       // only one on the heading's text.
-      headingButton: { flex: 1, alignSelf: "stretch", justifyContent: "center" },
+      headingButton: {
+        flex: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        alignSelf: "stretch",
+        gap: 8,
+      },
       heading: {
         fontSize: fonts.label,
         fontWeight: "600",
         letterSpacing: 0.5,
         color: theme.colors.foreground,
       },
+      // After the heading, of how many of the files under it are marked as reviewed.
+      reviewed: { fontSize: fonts.label, color: theme.colors.foregroundMuted },
       row: { minHeight: fonts.row, justifyContent: "center", paddingLeft: 16, paddingRight: 12 },
       path: { fontSize: fonts.text, color: theme.colors.foreground },
       // As Paseo's Changes tab dims a file's name while it isn't hovered or selected.

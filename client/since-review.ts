@@ -1,8 +1,10 @@
+import type { RpcOutput } from "@getpaseo/plugin";
 import { createContext } from "react";
 
 import type { CommittedFile } from "../shared/comparison";
 import type { LastReviewed } from "../shared/kept-review";
 import type { ReviewedWorktree } from "../shared/review";
+import type { reviewedRpc } from "../shared/snapshots";
 import type { SinceReview } from "./committed-files";
 import type { Read } from "./compared-model";
 import type { Comparison } from "./comparison";
@@ -19,20 +21,20 @@ export function treeReviewed(reviewed?: LastReviewed): string | undefined {
 
 const nothingReviewed: SinceReviewRead = { isPending: false, data: null, error: null };
 
-// The changes since the last review, of the worktree reviewed, once it's known, and the tree of the
-// worktree now as its query has it, null where the worktree reviewed is no longer kept.
+// The changes since the last review, of the worktree reviewed, once it's known, and the trees they
+// go between as their query has them, null where the worktree reviewed is no longer kept.
 export function sinceReviewRead(
   reviewed: LastReviewed | undefined,
-  now: string | null | undefined,
+  since: RpcOutput<typeof reviewedRpc>["since"] | undefined,
   error: Error | null,
 ): SinceReviewRead {
-  if (reviewed === "none" || now === null) {
+  if (reviewed === "none" || since === null) {
     return nothingReviewed;
   }
 
-  return reviewed === undefined || now === undefined
+  return reviewed === undefined || since === undefined
     ? { isPending: error === null, data: undefined, error }
-    : { isPending: false, data: { reviewed, now }, error: null };
+    : { isPending: false, data: { reviewed, ...since }, error: null };
 }
 
 // The changes since the last review, as read, of what a tab compares, once that's read: none with a

@@ -40,14 +40,6 @@ import { afterRender, onMac, useInsetFocusRing, useLatest, useStuckAt } from "./
 
 type Hunk = RpcOutput<typeof diffRpc>["hunks"][number];
 
-// The hunk the pointer is over, if it's the one at the index. Only the pointer coming over the
-// hunk or leaving it renders the caller again.
-function usePointedAt(pointed: PointedHunk, hunk: number): number | undefined {
-  return useSyncExternalStore(pointed.subscribe, () =>
-    pointed.hunk() === hunk ? hunk : undefined,
-  );
-}
-
 function useStyles(theme: PluginTheme) {
   return useMemo(
     () =>
@@ -107,6 +99,8 @@ interface HunkBarProps {
   onRun: (hunk: number) => void;
   // Called with its file's index just before one of the bar's shortcuts runs an action on the file.
   onFileRun: ((fileIndex: number) => void) | undefined;
+  // Marks its file as reviewed, or unmarks it, while it can be marked.
+  onReviewed: (() => void) | undefined;
   // Called with the hunk's index to scroll the view to show the hunk from its start.
   onShow: (hunk: number) => void;
   // Scrolls the view to show the line with the id.
@@ -201,13 +195,13 @@ function useLineSelection({
 // A line across the diff, with how many unchanged lines are left out before the hunk in its middle,
 // which shows them, or once they show and the hunk is revealed, what hides them again. On its left,
 // the toggle between the entire file and only its hunks, and on its right, the hunk's actions, both
-// hidden until the hunk is revealed. The bar over its selected lines has their actions, which keys here press too.
-// Keys move focus to the bar itself, and in it move focus on through the view's bars, or back to
-// its file's row, run the hunk's actions or its file's, show or hide the unchanged lines above the
-// hunk, or the entire file, and select its lines and move the selection on, while the actions they
-// run act on the lines. Once an action on the hunk or its lines runs with focus in it, focus moves on
-// with the view, and once one on its file does, to the first hunk of the file that takes the file's
-// place.
+// hidden until the hunk is revealed. The bar over its selected lines has their actions, which keys
+// here press too. Keys move focus to the bar itself, and in it move focus on through the view's
+// bars, or back to its file's row, run the hunk's actions or its file's, mark its file as reviewed,
+// show or hide the unchanged lines above the hunk, or the entire file, and select its lines and
+// move the selection on, while the actions they run act on the lines. Once an action on the hunk or
+// its lines runs with focus in it, focus moves on with the view, and once one on its file does, to
+// the first hunk of the file that takes the file's place.
 function BarOfHunk(props: HunkBarProps): ReactElement {
   const {
     hunk,
@@ -229,13 +223,20 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
     onHeight,
     onRun,
     onFileRun,
+    onReviewed,
     stuckBelow,
     theme,
   } = props;
 
   const styles = useStyles(theme);
   const { focused, handlers } = useBarFocus();
-  const revealed = hunkRevealed(index, usePointedAt(pointed, index), focused, selection?.hunk);
+
+  // Only the pointer coming over the hunk, or leaving it, renders the bar again.
+  const pointedAt = useSyncExternalStore(pointed.subscribe, () =>
+    pointed.hunk() === index ? index : undefined,
+  );
+
+  const revealed = hunkRevealed(index, pointedAt, focused, selection?.hunk);
   const id = useId();
   const bar = useRef<View>(null);
   const focus = useContext(KeyboardFocusContext);
@@ -290,6 +291,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
             },
             onMore: toggleUnchanged,
             onMoreFile: toggleEntire,
+            onReviewed,
           },
           focus,
           controls,
@@ -320,6 +322,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
           onLeave: lines.leave,
           onMore: toggleUnchanged,
           onMoreFile: toggleEntire,
+          onReviewed,
         },
         controls,
       ),

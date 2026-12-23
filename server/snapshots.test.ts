@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readdirSync, utimesSync } from "node:fs";
+import { mkdirSync, readdirSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "vitest";
@@ -12,7 +12,7 @@ import {
   runGit,
   writeFile,
 } from "../test/repository";
-import { changedSince, keep, treeNow } from "../test/snapshots";
+import { changedSince, gitDirectory, keep, treeNow } from "../test/snapshots";
 
 test("reads the diff of an untracked file changed since, and changed again", async () => {
   await inRepository(async (repository) => {
@@ -47,21 +47,6 @@ test("reads the diff of an untracked file changed since, and changed again", asy
   });
 });
 
-// Everything in the repository's git directory but what Better Diff keeps there, by path.
-function gitDirectory(repository: string): Record<string, string> {
-  const top = join(repository, ".git");
-
-  return Object.fromEntries(
-    readdirSync(top, { recursive: true, withFileTypes: true }).flatMap((entry) => {
-      const path = join(entry.parentPath, entry.name);
-
-      return entry.isFile() && !path.startsWith(join(top, "better-diff"))
-        ? [[path, readFileSync(path).toString("latin1")]]
-        : [];
-    }),
-  );
-}
-
 test("leaves the repository's index, objects and refs as they are", async () => {
   await inRepository(async (repository) => {
     writeFile(repository, "a", "a\n");
@@ -93,6 +78,18 @@ test("still reads what changed once git has collected the repository's garbage",
     runGit(repository, ["gc", "--quiet", "--prune=now"]);
 
     await expect(changedSince(repository, kept)).resolves.toStrictEqual(["a"]);
+  });
+});
+
+test("keeps the worktree of a repository that has no index yet", async () => {
+  await inRepository(async (repository) => {
+    writeFile(repository, "a", "a\n");
+
+    const kept = await keep(repository);
+
+    writeFile(repository, "new", "new\n");
+
+    await expect(changedSince(repository, kept)).resolves.toStrictEqual(["new"]);
   });
 });
 

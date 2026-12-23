@@ -7,8 +7,8 @@ import { numberLines } from "../client/lines";
 import type { NumberedLine } from "../client/lines";
 import type { Numbering } from "../client/numbering";
 import type { diffRpc } from "../shared/diff";
-import { changedBy, review } from "../shared/review";
-import type { ReviewChange, ReviewedWorktree } from "../shared/review";
+import { changedBy, noReview, review } from "../shared/review";
+import type { Mark, ReviewChange, ReviewedWorktree } from "../shared/review";
 import { filePath } from "./file-names";
 import { hunkLines } from "./hunk-lines";
 
@@ -84,6 +84,17 @@ export const reviewedWorktree: fc.Arbitrary<ReviewedWorktree> = fc.record(
   { noNullPrototype: true },
 );
 
+// A file marked as reviewed, as one of few versions, so that a file's often marked as it was before,
+// or again as another.
+export const mark: fc.Arbitrary<Mark> = fc.record(
+  {
+    path,
+    version: fc.constantFrom("100644 1111aaaa", "100644 2222bbbb", "none"),
+    kept: fc.constantFrom("7777aaaa", "8888bbbb"),
+  },
+  { requiredKeys: ["path", "version"], noNullPrototype: true },
+);
+
 // Any change of a review, as a view makes it.
 export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
   reviewComment.map((comment): ReviewChange => ({ kind: "add", comment })),
@@ -112,6 +123,14 @@ export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
     },
     { noNullPrototype: true },
   ),
+  fc.record(
+    { kind: fc.constant("mark" as const), marks: fc.array(mark, { maxLength: 3 }) },
+    { noNullPrototype: true },
+  ),
+  fc.record(
+    { kind: fc.constant("unmark" as const), paths: fc.array(path, { maxLength: 2 }) },
+    { noNullPrototype: true },
+  ),
 );
 
 // Pending comments, each with an id of its own, in the order they were made, which is the order of
@@ -132,7 +151,7 @@ export function savedIn(
 
   return change === undefined
     ? comments
-    : changedBy({ comments: [...comments], message: "" }, [change]).comments;
+    : changedBy({ ...noReview, comments: [...comments] }, [change]).comments;
 }
 
 // What a comment is but its id.

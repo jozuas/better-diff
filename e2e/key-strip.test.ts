@@ -26,7 +26,9 @@ test("a strip along the bottom of the panel shows the keys that work where focus
 
   await expect(hint(page, "↩|Enter", "Stage")).toBeVisible();
   await expect(hint(page, "⌫|Backspace", "Discard")).toBeVisible();
-  await expect(strip(page)).toHaveText(/^(?:↩|Enter) Stage(?:⌫|Backspace) Discard↓ ↑ Move→ Diff/u);
+  await expect(strip(page)).toHaveText(
+    /^(?:↩|Enter) Stage(?:⌫|Backspace) DiscardV Reviewed↓ ↑ Move→ Diff/u,
+  );
 
   await page.keyboard.press("ArrowRight");
   await expect(hunkBar(page, "a.txt")).toBeFocused();

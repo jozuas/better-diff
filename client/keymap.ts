@@ -43,6 +43,7 @@ const shiftEnter = { ...enter, shift: true } as const;
 const shiftBackspace = { ...backspace, shift: true } as const;
 const more = { key: "e" } as const;
 const moreFile = { ...more, shift: true } as const;
+const reviewed = { key: "v" } as const;
 const find = { key: "f", primary: true } as const;
 const findNext = { key: "g", primary: true, mac: true } as const;
 const findPrevious = { ...findNext, shift: true } as const;
@@ -65,6 +66,7 @@ const bindings = [
   { place: "row", command: "discard", chords: [backspace] },
   { place: "row", command: "stageFile", chords: [shiftEnter] },
   { place: "row", command: "discardFile", chords: [shiftBackspace] },
+  { place: "row", command: "reviewed", chords: [reviewed] },
   { place: "row", command: "menu", chords: [{ key: "ContextMenu" }, { key: "F10", shift: true }] },
   { place: "row", command: "single", chords: [escape] },
   { place: "heading", command: "down", chords: [down] },
@@ -87,6 +89,7 @@ const bindings = [
   { place: "bar", command: "discard", chords: [backspace] },
   { place: "bar", command: "stageFile", chords: [shiftEnter] },
   { place: "bar", command: "discardFile", chords: [shiftBackspace] },
+  { place: "bar", command: "reviewed", chords: [reviewed] },
   { place: "bar", command: "more", chords: [more] },
   { place: "bar", command: "moreFile", chords: [moreFile] },
   { place: "lines", command: "down", chords: [down] },
@@ -99,6 +102,7 @@ const bindings = [
   { place: "lines", command: "discard", chords: [backspace] },
   { place: "lines", command: "stageFile", chords: [shiftEnter] },
   { place: "lines", command: "discardFile", chords: [shiftBackspace] },
+  { place: "lines", command: "reviewed", chords: [reviewed] },
   { place: "lines", command: "leave", chords: [escape] },
   { place: "lines", command: "more", chords: [more] },
   { place: "lines", command: "moreFile", chords: [moreFile] },
@@ -155,6 +159,7 @@ const once: ReadonlySet<Command | undefined> = new Set<Command | undefined>([
   "discard",
   "stageFile",
   "discardFile",
+  "reviewed",
   "menu",
   "more",
   "moreFile",

@@ -61,7 +61,7 @@ test("a view reads from the workspace how many of its own writes it keeps, and n
   await change(reviewsKept(), host, { writer: "a", write: 2, changes: [added] });
   await change(reviewsKept(), host, { writer: "b", write: 4, changes: [typed("Fix.")] });
 
-  const review = { comments: [comment], message: "Fix." };
+  const review = { ...noReview, comments: [comment], message: "Fix." };
 
   expect(toldIn(host.metadata("w"), "a")).toStrictEqual({ taken: 2, review });
   expect(toldIn(host.metadata("w"), "c")).toStrictEqual({ taken: 0, review });
@@ -79,7 +79,7 @@ test("a review the workspace keeps that can't be read is read as none, other plu
   await change(reviews, host, { writer: "a", write: 1, changes: [added] });
 
   expect(host.metadata("w")).toStrictEqual({
-    [reviewKey]: { review: { comments: [comment], message: "" }, taken: [["a", 1]] },
+    [reviewKey]: { review: { ...noReview, comments: [comment] }, taken: [["a", 1]] },
     other: { kept: true },
   });
 
@@ -107,7 +107,7 @@ test("a change of a workspace the host hasn't is refused, reading it again each 
   await change(reviews, host, { writer: "a", write: 1, changes: [added] });
 
   expect(host.reads()).toBe(3);
-  expect(keptReview(host)).toStrictEqual({ comments: [comment], message: "" });
+  expect(keptReview(host)).toStrictEqual({ ...noReview, comments: [comment] });
 });
 
 test("the review is read from the workspace once, whatever changes need it, until a write fails", async () => {
@@ -127,7 +127,7 @@ test("the review is read from the workspace once, whatever changes need it, unti
   await change(reviews, host, { writer: "a", write: 3, changes: [typed("")] });
 
   expect(host.reads()).toBe(2);
-  expect(keptReview(host)).toStrictEqual({ comments: [comment], message: "" });
+  expect(keptReview(host)).toStrictEqual({ ...noReview, comments: [comment] });
 });
 
 test("each workspace's review is its own", async () => {

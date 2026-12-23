@@ -31,10 +31,20 @@ export interface BarKeys {
   bars: Bars;
   // A hunk's bar's: selects the hunk's first changed line.
   onInto?: (() => void) | undefined;
-  // Shows the unchanged lines above a hunk, or hides them, or shows a collapsed diff's lines.
+  // Shows the unchanged lines above a hunk, or hides them, or shows a collapsed diff's lines, or the
+  // diff of a file marked as reviewed, or hides that.
   onMore?: (() => void) | undefined;
   // A hunk's bar's: shows the entire file, or only its hunks.
   onMoreFile?: (() => void) | undefined;
+  // Marks the file as reviewed, or unmarks it, while it can be marked.
+  onReviewed?: (() => void) | undefined;
+}
+
+// A file marked as reviewed in a view of several, which shows only its bar until its diff's asked
+// for: whether it shows, and what shows it, or hides it again.
+export interface Folded {
+  shown: boolean;
+  onToggle: () => void;
 }
 
 // A file's bar's actions, once its diff is read, as its buttons and keys run them, calling `onRun`
@@ -87,24 +97,53 @@ export function lineBarOf(
       };
 }
 
-// Whether the file's diff shows without hunks, once it's read, as a binary file's does.
-export function shownBare(diff: Pick<Diff, "hunks"> | undefined): boolean {
-  return diff?.hunks.length === 0;
+// Whether the file shows without its hunks: once its diff is read without any, as a binary file's is,
+// or while its view shows only its bar.
+export function shownBare(
+  diff: Pick<Diff, "hunks"> | undefined,
+  folded?: Pick<Folded, "shown">,
+): boolean {
+  return diff?.hunks.length === 0 || folded?.shown === false;
 }
 
-// What keys in the bar of the file at the index in the view act with: its actions, and E showing a
-// collapsed diff's lines with `onExpand`.
+// What E in a file's bar shows, if anything, as it's called: the diff of one marked as reviewed,
+// while its view shows only its bar, or hides it again, or a collapsed diff.
+export function shownByMore(
+  diff: Pick<Diff, "collapsed"> | undefined,
+  folded: Pick<Folded, "shown"> | undefined,
+): "Show diff" | "Hide diff" | undefined {
+  if (folded !== undefined) {
+    return folded.shown ? "Hide diff" : "Show diff";
+  }
+
+  return diff?.collapsed === undefined ? undefined : "Show diff";
+}
+
+// What a file's bar's keys act with, but its actions.
+interface FileBarContext {
+  diff: Pick<Diff, "collapsed"> | undefined;
+  // Whether it's marked as reviewed, if it can be, and what marks it, or unmarks it.
+  reviewed: boolean | undefined;
+  onReviewed: () => void;
+  folded?: Folded | undefined;
+  // Asks for a collapsed diff's lines.
+  onExpand: () => void;
+}
+
+// What keys in the bar of the file at the index in the view act with: its actions, V marking it as
+// reviewed, and E showing its diff, or hiding it, as shownByMore has it.
 export function fileBarKeys(
   file: OpenFile,
   index: number,
-  { bar, diff }: { bar: Bar | undefined; diff: Pick<Diff, "collapsed"> | undefined },
-  onExpand: () => void,
+  bar: Bar | undefined,
+  { diff, reviewed, onReviewed, folded, onExpand }: FileBarContext,
 ): BarKeys {
   return {
     file,
     at: [index, fileBar],
     bars: { part: bar, file: bar },
-    onMore: diff?.collapsed === undefined ? undefined : onExpand,
+    onMore: shownByMore(diff, folded) === undefined ? undefined : (folded?.onToggle ?? onExpand),
+    onReviewed: reviewed === undefined ? undefined : onReviewed,
   };
 }
 
@@ -126,8 +165,8 @@ function moving(by: "toBarBy" | "toFileBy", step: 1 | -1) {
   };
 }
 
-// Does what the bar does with `onInto`, `onMore` or `onMoreFile`, if it does anything.
-function calling(handler: "onInto" | "onMore" | "onMoreFile") {
+// Does what the bar does with the handler, if it does anything.
+function calling(handler: "onInto" | "onMore" | "onMoreFile" | "onReviewed") {
   return ({ keys }: BarContext): boolean => {
     keys[handler]?.();
 
@@ -155,6 +194,7 @@ const barCommands: Record<CommandIn<"bar">, (bar: BarContext) => boolean> = {
   into: calling("onInto"),
   more: calling("onMore"),
   moreFile: calling("onMoreFile"),
+  reviewed: calling("onReviewed"),
   stage: running("stage"),
   discard: running("discard"),
   stageFile: running("stageFile"),
@@ -163,7 +203,7 @@ const barCommands: Record<CommandIn<"bar">, (bar: BarContext) => boolean> = {
 
 // Does what the command does with focus in the bar, and says whether it did anything: moves focus
 // on through the view's bars, or back to the file's row, runs the bars' actions, or what `onInto`,
-// `onMore` or `onMoreFile` does.
+// `onMore`, `onMoreFile` or `onReviewed` does.
 export function barCommand(
   command: CommandIn<"bar">,
   own: boolean,
@@ -193,6 +233,8 @@ export interface LineKeys {
   // hunks.
   onMore: () => void;
   onMoreFile: () => void;
+  // Marks the file as reviewed, or unmarks it, while it can be marked.
+  onReviewed: (() => void) | undefined;
 }
 
 // What keys in a hunk's selected lines act with.
@@ -282,6 +324,11 @@ const lineCommands: Record<CommandIn<"lines">, (lines: LineContext) => boolean> 
 
     return true;
   },
+  reviewed: ({ keys }) => {
+    keys.onReviewed?.();
+
+    return keys.onReviewed !== undefined;
+  },
   stage: runningOnLines("stage"),
   discard: runningOnLines("discard"),
   stageFile: runningOnLines("stageFile"),
@@ -290,7 +337,7 @@ const lineCommands: Record<CommandIn<"lines">, (lines: LineContext) => boolean> 
 
 // Does what the command does with focus in a hunk's bar while lines in it are selected, and says
 // whether it did anything: moves the selection on, or extends it, crosses sides, clears it, shows
-// more of the file, or runs the actions on the lines or on their file.
+// more of the file, marks it as reviewed, or runs the actions on the lines or on their file.
 export function lineCommand(
   command: CommandIn<"lines">,
   own: boolean,

@@ -85,19 +85,36 @@ interface BarKeys {
   list: SidebarTab | undefined;
 }
 
-// What a file's bar's keys act on: its actions, once its diff is read, and whether it's collapsed.
-interface FileBarKeys extends BarKeys {
+// Whether the file whose bar or row it is can be marked as reviewed.
+interface MarkKeys {
+  markable: boolean;
+}
+
+// What a file's bar's keys act on: its actions, once its diff is read, and what E does there, if
+// anything.
+interface FileBarKeys extends BarKeys, MarkKeys {
   part: Actions | undefined;
-  collapsed: boolean;
+  more: string | undefined;
 }
 
 // What a hunk's or a mode change's bar's keys act on: its actions, and its file's.
-interface PartKeys {
+interface PartKeys extends MarkKeys {
   part: Actions;
   file: Actions;
 }
 
 type PartBarKeys = PartKeys & BarKeys;
+
+// What a hunk's keys act on: whether lines in it are selected, and whether they show side by side.
+interface HunkKeys extends BarKeys, MarkKeys {
+  selected: boolean;
+  sideBySide: boolean;
+}
+
+// The key that marks the file as reviewed, in the place, while it can be.
+function marking(place: "row" | "bar" | "lines", { markable }: MarkKeys, mac: boolean): Hint[] {
+  return markable ? hinted(place, ["reviewed"], "Reviewed", mac) : [];
+}
 
 // The keys that move focus from a bar.
 function fromBar(list: SidebarTab | undefined, mac: boolean): Hint[] {
@@ -114,8 +131,9 @@ function fromBar(list: SidebarTab | undefined, mac: boolean): Hint[] {
 // all of a file where others act on a part of it, and then those that move focus from it.
 export const hintsIn = {
   // A file's row, with its actions.
-  row: (part: Actions, mac: boolean): Hint[] => [
+  row: ({ part, ...file }: { part: Actions } & MarkKeys, mac: boolean): Hint[] => [
     ...acting("row", "part", part, mac),
+    ...marking("row", file, mac),
     ...keyed("row", ["down", "up"], "Move", mac),
     ...keyed("row", ["into"], "Diff", mac),
     ...keyed("row", ["selectDown", "selectUp"], "Select", mac),
@@ -167,41 +185,54 @@ export const hintsIn = {
     ...keyed("filter", ["clear"], empty ? "File list" : "Clear", mac),
     ...keyed("panel", ["find"], "Find", mac),
   ],
-  fileBar: ({ part, collapsed, list }: FileBarKeys, mac: boolean): Hint[] => [
+  fileBar: ({ part, more, list, markable }: FileBarKeys, mac: boolean): Hint[] => [
     ...acting("bar", "part", part, mac),
-    ...(collapsed ? keyed("bar", ["more"], "Show diff", mac) : []),
+    ...marking("bar", { markable }, mac),
+    ...(more === undefined ? [] : keyed("bar", ["more"], more, mac)),
     ...fromBar(list, mac),
   ],
-  modeBar: ({ part, file, list }: PartBarKeys, mac: boolean): Hint[] => [
+  modeBar: ({ part, file, list, markable }: PartBarKeys, mac: boolean): Hint[] => [
     ...acting("bar", "part", part, mac),
     ...acting("bar", "file", file, mac, " File"),
+    ...marking("bar", { markable }, mac),
     ...fromBar(list, mac),
   ],
   // A hunk's bar, or its selected lines while it has any, by its file's group.
   hunk: (
     group: GroupName,
-    { selected, sideBySide, list }: { selected: boolean; sideBySide: boolean } & BarKeys,
+    { selected, sideBySide, list, markable }: HunkKeys,
     mac: boolean,
   ): Hint[] =>
     selected
-      ? hintsIn.lines({ part: lineActions[group], file: fileActions[group], sideBySide }, mac)
-      : hintsIn.hunkBar({ part: hunkActions[group], file: fileActions[group], list }, mac),
-  hunkBar: ({ part, file, list }: PartBarKeys, mac: boolean): Hint[] => [
+      ? hintsIn.lines(
+          { part: lineActions[group], file: fileActions[group], sideBySide, markable },
+          mac,
+        )
+      : hintsIn.hunkBar(
+          { part: hunkActions[group], file: fileActions[group], list, markable },
+          mac,
+        ),
+  hunkBar: ({ part, file, list, markable }: PartBarKeys, mac: boolean): Hint[] => [
     ...acting("bar", "part", part, mac),
     ...acting("bar", "file", file, mac, " File"),
+    ...marking("bar", { markable }, mac),
     ...keyed("bar", ["into"], "Lines", mac),
     ...keyed("bar", ["more"], "Lines above", mac),
     ...keyed("bar", ["moreFile"], "Entire file", mac),
     ...fromBar(list, mac),
   ],
   // A hunk's selected lines, side by side or inline.
-  lines: ({ part, file, sideBySide }: PartKeys & { sideBySide: boolean }, mac: boolean): Hint[] => [
+  lines: (
+    { part, file, sideBySide, markable }: PartKeys & { sideBySide: boolean },
+    mac: boolean,
+  ): Hint[] => [
     ...acting("lines", "part", part, mac),
     ...keyed("lines", ["extendDown", "extendUp"], "Select", mac),
     ...keyed("lines", ["down", "up"], "Move", mac),
     ...(sideBySide ? keyed("lines", ["left", "right"], "Side", mac) : []),
     ...keyed("lines", ["leave"], "Hunk", mac),
     ...acting("lines", "file", file, mac, " File"),
+    ...marking("lines", { markable }, mac),
     ...keyed("lines", ["more"], "Lines above", mac),
     ...keyed("lines", ["moreFile"], "Entire file", mac),
     ...anywhere(mac),

@@ -1,9 +1,20 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { commentBody, reviewChange, reviewComments, reviewedWorktree } from "../test/comments";
-import { changedBy, noReview, reviewChange as reviewChangeSchema } from "./review";
-import type { Review, ReviewComment } from "./review";
+import {
+  commentBody,
+  mark,
+  reviewChange,
+  reviewComments,
+  reviewedWorktree,
+} from "../test/comments";
+import {
+  changedBy,
+  noReview,
+  review as reviewSchema,
+  reviewChange as reviewChangeSchema,
+} from "./review";
+import type { Mark, Review, ReviewComment } from "./review";
 
 const comment: ReviewComment = { path: "a.txt", side: "new", line: 3, id: 2, body: "Why?" };
 
@@ -16,7 +27,7 @@ test("a comment made is pending among the others in the order of their ids", () 
   fc.assert(
     fc.property(withFreeId, ([comments, id]) => {
       const made = { ...comment, id, body: "And?" };
-      const after = changedBy({ comments, message: "" }, [{ kind: "add", comment: made }]);
+      const after = changedBy({ ...noReview, comments }, [{ kind: "add", comment: made }]);
 
       expect(after.comments).toStrictEqual(
         [...comments, made].toSorted((one, other) => one.id - other.id),
@@ -31,7 +42,7 @@ test("a review restored has its comments among those pending in the order of the
   const taken = { ...comment, id: 5, body: "Taken." };
 
   expect(
-    changedBy({ comments: [pending], message: "" }, [
+    changedBy({ ...noReview, comments: [pending] }, [
       { kind: "restore", comments: [taken, earlier], message: "" },
     ]).comments,
   ).toStrictEqual([earlier, pending]);
@@ -53,7 +64,7 @@ const oneOfSome = reviewComments
 test("a comment made with the id of one pending changes nothing", () => {
   fc.assert(
     fc.property(oneOfSome, commentBody, ({ comments, each }, body) => {
-      const review = { comments, message: "" };
+      const review = { ...noReview, comments };
 
       expect(
         changedBy(review, [{ kind: "add", comment: { ...comment, id: each.id, body } }]),
@@ -65,7 +76,10 @@ test("a comment made with the id of one pending changes nothing", () => {
 test("a comment deleted is no longer pending, and the others stay as they were", () => {
   fc.assert(
     fc.property(reviewComments, fc.integer({ min: 1, max: 20 }), (comments, id) => {
-      expect(changedBy({ comments, message: "Fix." }, [{ kind: "delete", id }])).toStrictEqual({
+      expect(
+        changedBy({ ...noReview, comments, message: "Fix." }, [{ kind: "delete", id }]),
+      ).toStrictEqual({
+        ...noReview,
         comments: comments.filter((each) => each.id !== id),
         message: "Fix.",
       });
@@ -76,8 +90,8 @@ test("a comment deleted is no longer pending, and the others stay as they were",
 test("the message typed takes the place of the review's, and so does one changed from what it said, while it still says it", () => {
   fc.assert(
     fc.property(commentBody, commentBody, (message, text) => {
-      const review = { comments: [comment], message };
-      const typed = { comments: [comment], message: text };
+      const review = { ...noReview, comments: [comment], message };
+      const typed = { ...noReview, comments: [comment], message: text };
 
       expect(changedBy(review, [{ kind: "message", text }])).toStrictEqual(typed);
       expect(changedBy(review, [{ kind: "message", text, said: message }])).toStrictEqual(typed);
@@ -91,7 +105,7 @@ test("a message changed from what it said changes nothing once it says something
       fc.tuple(commentBody, commentBody).filter(([message, said]) => message !== said),
       commentBody,
       ([message, said], text) => {
-        const review = { comments: [comment], message };
+        const review = { ...noReview, comments: [comment], message };
 
         expect(changedBy(review, [{ kind: "message", text, said }])).toStrictEqual(review);
       },
@@ -100,15 +114,15 @@ test("a message changed from what it said changes nothing once it says something
 });
 
 test("an edit of a comment none pending has, or that says something else, changes nothing", () => {
-  const review = { comments: [comment], message: "" };
+  const review = { ...noReview, comments: [comment] };
 
   expect(changedBy(review, [{ kind: "edit", id: 3, body: "And?" }])).toStrictEqual(review);
   expect(changedBy(review, [{ kind: "edit", id: 2, body: "And?", said: "How?" }])).toStrictEqual(
     review,
   );
   expect(changedBy(review, [{ kind: "edit", id: 2, body: "And?", said: "Why?" }])).toStrictEqual({
+    ...noReview,
     comments: [{ ...comment, body: "And?" }],
-    message: "",
   });
 });
 
@@ -133,13 +147,23 @@ test("changes are made one after another, each on what those before it made", ()
       { kind: "delete", id: 2 },
       { kind: "add", comment },
     ]),
-  ).toStrictEqual({ comments: [comment], message: "" });
+  ).toStrictEqual({ ...noReview, comments: [comment] });
 });
+
+// A review with comments, of a worktree reviewed before, if any was.
+const reviewBefore: fc.Arbitrary<Review> = fc.record(
+  {
+    comments: reviewComments,
+    message: commentBody,
+    reviewed: reviewedWorktree,
+    marks: fc.array(mark, { maxLength: 6 }),
+  },
+  { requiredKeys: ["comments", "message", "marks"], noNullPrototype: true },
+);
 
 test("making a change leaves the review it's made on as it was", () => {
   fc.assert(
-    fc.property(reviewComments, commentBody, reviewChange, (comments, message, change) => {
-      const review = { comments, message };
+    fc.property(reviewBefore, reviewChange, (review, change) => {
       const before = structuredClone(review);
 
       changedBy(review, [change]);
@@ -148,12 +172,6 @@ test("making a change leaves the review it's made on as it was", () => {
     }),
   );
 });
-
-// A review with comments, of a worktree reviewed before, if any was.
-const reviewBefore: fc.Arbitrary<Review> = fc.record(
-  { comments: reviewComments, message: commentBody, reviewed: reviewedWorktree },
-  { requiredKeys: ["comments", "message"], noNullPrototype: true },
-);
 
 // Changes that send no comments.
 const unsending = reviewChange.filter(({ kind }) => kind !== "sent");
@@ -177,7 +195,68 @@ test("once comments are sent, the worktree reviewed is the one they were sent of
 });
 
 test("a review sent without the worktree it was of leaves the review without one", () => {
-  const review = { comments: [comment], message: "", reviewed: { tree: "7777aaaa", sent: 1 } };
+  const review = { ...noReview, comments: [comment], reviewed: { tree: "7777aaaa", sent: 1 } };
 
   expect(changedBy(review, [{ kind: "sent", comments: [comment] }])).toStrictEqual(noReview);
+});
+
+// What tells a file marked as one version from the same file marked as another.
+function markedAs({ path, version }: Mark): string {
+  return JSON.stringify([path, version]);
+}
+
+test("files marked are marked after those marked before, each once as each version, with what they were marked with last", () => {
+  fc.assert(
+    fc.property(
+      reviewBefore,
+      fc.uniqueArray(mark, { selector: markedAs, maxLength: 3 }),
+      (before, made) => {
+        const { marks, ...others } = changedBy(before, [{ kind: "mark", marks: made }]);
+        const { marks: earlier, ...unchanged } = before;
+
+        expect(others).toStrictEqual(unchanged);
+        expect(marks.slice(marks.length - made.length)).toStrictEqual(made);
+        expect(marks.slice(0, marks.length - made.length)).toStrictEqual(
+          earlier.filter((each) => made.every((other) => markedAs(other) !== markedAs(each))),
+        );
+      },
+    ),
+  );
+});
+
+test("files unmarked aren't marked as any version, and the others stay as they were", () => {
+  fc.assert(
+    fc.property(reviewBefore, fc.array(mark, { maxLength: 2 }), (before, some) => {
+      const paths = some.map(({ path }) => path);
+      const { marks, ...others } = changedBy(before, [{ kind: "unmark", paths }]);
+      const { marks: earlier, ...unchanged } = before;
+
+      expect(others).toStrictEqual(unchanged);
+      expect(marks).toStrictEqual(earlier.filter(({ path }) => !paths.includes(path)));
+    }),
+  );
+});
+
+test("a workspace keeps the 500 files marked last", () => {
+  const made = Array.from({ length: 501 }, (_, at) => ({ path: String(at), version: "none" }));
+
+  expect(changedBy(noReview, [{ kind: "mark", marks: made }]).marks).toStrictEqual(made.slice(1));
+});
+
+test("files marked stay so once a review is sent, but not as marked since the one before it", () => {
+  fc.assert(
+    fc.property(reviewBefore, reviewComments, reviewedWorktree, (before, comments, reviewed) => {
+      expect(changedBy(before, [{ kind: "sent", comments, reviewed }]).marks).toStrictEqual(
+        before.marks.map(({ path, version }) => ({ path, version })),
+      );
+    }),
+  );
+});
+
+test("a review kept before files could be marked has none marked", () => {
+  expect(reviewSchema.parse({ comments: [comment], message: "Fix." })).toStrictEqual({
+    comments: [comment],
+    message: "Fix.",
+    marks: [],
+  });
 });

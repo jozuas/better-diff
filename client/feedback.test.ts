@@ -350,11 +350,11 @@ test("a send that fails says why, and has sent nothing", async () => {
 test("once comments have been sent with the message, they no longer pend, and the message is empty again, unless it's changed since, and where none were sent, nothing changes", () => {
   const sent = { message: "", variant: "success", sent: [comment], reviewed: undefined } as const;
   const none = { message: "", variant: "warning", sent: [], reviewed: undefined } as const;
-  const pending = { comments: [comment], message: "Fix these." };
+  const pending = { ...noReview, comments: [comment], message: "Fix these." };
 
   expect(changedBy(pending, changesAfter(sent, "Fix these."))).toStrictEqual(noReview);
   expect(
     changedBy({ ...pending, message: "Fix these, and test." }, changesAfter(sent, "Fix these.")),
-  ).toStrictEqual({ comments: [], message: "Fix these, and test." });
+  ).toStrictEqual({ ...noReview, message: "Fix these, and test." });
   expect(changesAfter(none, "Fix these.")).toStrictEqual([]);
 });

@@ -2,7 +2,7 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
 import type { LastReviewed, Told } from "../shared/kept-review";
 import { changedBy, noReview, reviewChange } from "../shared/review";
-import type { Review, ReviewChange, ReviewComment, reviewChangeRpc } from "../shared/review";
+import type { Mark, Review, ReviewChange, ReviewComment, reviewChangeRpc } from "../shared/review";
 import { debounced } from "./debounce";
 
 // What tells a view from every other, on this client and the host's others.
@@ -19,6 +19,8 @@ export interface ReviewState {
   message: string;
   // The worktree as the last review was sent of it, or that there's none, once it's known.
   reviewed: LastReviewed | undefined;
+  // The files marked as reviewed.
+  marks: readonly Mark[];
   onChange: (...changes: ReviewChange[]) => void;
 }
 
@@ -26,8 +28,8 @@ export interface ReviewState {
 export interface Reviewing {
   // What tells the view's writes from others'.
   writer: string;
-  // What the view shows, the same until it changes, and what hears that it has, until the function
-  // it gives is called.
+  // What the view shows, the same until it changes, with the same marks until those do, and what
+  // hears that it has, until the function it gives is called.
   value: () => Review;
   subscribe: (listener: () => void) => () => void;
   // Makes the changes, which show at once, and resolves once the workspace keeps them.
@@ -91,7 +93,9 @@ function reviewing({ writer, send, failed }: Keeping): Reviewing {
     const next = changedBy(heard, [...unseen.flatMap(({ changes }) => changes), ...unsent]);
 
     if (JSON.stringify(next) !== JSON.stringify(shown)) {
-      shown = next;
+      const same = JSON.stringify(next.marks) === JSON.stringify(shown.marks);
+
+      shown = { ...next, marks: same ? shown.marks : next.marks };
 
       for (const listener of listeners) {
         listener();

@@ -1,5 +1,4 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
-import { Icon } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
 import { memo, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -17,9 +16,10 @@ import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands, useContextMenu, useKeys } from "./keyboard";
 import type { CommandIn } from "./keymap";
+import { headingLabel } from "./marks";
 import type { Point } from "./menu";
 import { lookOf } from "./reveal";
-import { pendingLabel } from "./review-list";
+import { Pending, ReviewedCheck, ReviewedCount } from "./row-marks";
 import { withShift } from "./shift";
 import { SidebarButtons } from "./sidebar-buttons";
 import { groupBar, rowBar } from "./sidebar-keys";
@@ -71,22 +71,6 @@ export interface StopHandlers {
   onHold: (stop: SidebarStop) => void;
 }
 
-interface PendingProps {
-  count: number;
-  styles: Styles;
-  theme: PluginTheme;
-}
-
-// How many review comments are pending on the file, after its path, if any are.
-function Pending({ count, styles, theme }: PendingProps): ReactElement | null {
-  return count === 0 ? null : (
-    <View accessibilityLabel={pendingLabel(count)} style={styles.pending}>
-      <Icon name="MessageSquare" size={styles.pendingIcon} color={theme.colors.foregroundMuted} />
-      <Text style={styles.pendingCount}>{count}</Text>
-    </View>
-  );
-}
-
 interface FileRowProps extends Omit<StopHandlers, "onHeadingKey"> {
   group: GroupName;
   path: string;
@@ -94,6 +78,8 @@ interface FileRowProps extends Omit<StopHandlers, "onHeadingKey"> {
   kind: RpcOutput<typeof diffRpc>["kind"] | undefined;
   // How many review comments are pending on its diff.
   pending: number;
+  // Whether it's marked as reviewed, if it can be.
+  reviewed: boolean | undefined;
   // What's open, as the row shows it.
   open: Open | undefined;
   controls: Controls;
@@ -108,6 +94,7 @@ function RowOfFile({
   path,
   kind,
   pending,
+  reviewed,
   open,
   onPress,
   onRowKey,
@@ -156,6 +143,7 @@ function RowOfFile({
           stop: file,
           bar,
           own: event.target?.id === button,
+          markable: reviewed !== undefined,
           onMenu: () => {
             onMenu(file, pointUnder(id));
           },
@@ -167,7 +155,12 @@ function RowOfFile({
 
   return (
     <View role="listitem" nativeID={id}>
-      <Hinted focused={focused} hints={() => hintsIn.row(actions.actions, onMac())} />
+      <Hinted
+        focused={focused}
+        hints={() =>
+          hintsIn.row({ part: actions.actions, markable: reviewed !== undefined }, onMac())
+        }
+      />
       <Pressable
         ref={buttonRef}
         nativeID={button}
@@ -183,6 +176,7 @@ function RowOfFile({
       >
         <FileLabel path={path} style={[styles.path, look === "plain" && styles.dimmedPath]}>
           <Pending count={pending} styles={styles} theme={theme} />
+          <ReviewedCheck reviewed={reviewed} styles={styles} theme={theme} />
         </FileLabel>
       </Pressable>
       <SidebarButtons
@@ -212,6 +206,8 @@ interface GroupHeadingProps extends Pick<StopHandlers, "onHeadingKey" | "onHold"
   // All of the files of the group it shows, which its actions act on, while it has any and lists
   // them all. None for a group of commits.
   files: string[] | undefined;
+  // How many of the files it lists are marked as reviewed.
+  reviewed?: number;
   open: boolean;
   // For a group of commits, what its heading selects in Commits.
   selects?: Selected | undefined;
@@ -231,6 +227,7 @@ export function GroupHeading({
   group: { name, title, heading },
   shows,
   files,
+  reviewed = 0,
   open,
   selects,
   onOpen,
@@ -303,7 +300,7 @@ export function GroupHeading({
           ref={buttonRef}
           tabIndex={-1}
           accessibilityRole="button"
-          accessibilityLabel={heading}
+          accessibilityLabel={headingLabel(heading, reviewed)}
           accessibilityState={{ selected: open }}
           style={styles.headingButton}
           onPress={onOpen}
@@ -312,6 +309,7 @@ export function GroupHeading({
           <Text accessibilityRole="header" style={styles.heading}>
             {heading}
           </Text>
+          <ReviewedCount count={reviewed} styles={styles} />
         </Pressable>
       </Pressable>
       {bar === undefined ? null : (

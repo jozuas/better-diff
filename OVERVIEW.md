@@ -4,7 +4,7 @@ Diffs are syntax highlighted, and the words that changed within a line stand out
 
 Stage, unstage or discard a whole file, a hunk, or only the lines you select, with the pointer or the keyboard. The arrows move between files, hunks and lines, Enter stages and Backspace discards, and a strip along the bottom shows the keys that work where you are.
 
-Comment on lines as you read, in uncommitted changes or in a branch's commits. Comments stay pending, kept with the workspace, and follow their lines as the files change. When you're ready, send them with a message of your own to an agent in the workspace, or to a new one.
+Comment on lines as you read, in uncommitted changes or in a branch's commits. Comments stay pending, kept with the workspace, and follow their lines as the files change. When you're ready, send them with a message of your own to an agent in the workspace, or to a new one. Mark each file as reviewed as you read it, and it folds away until it changes.
 
 The Commits tab lists a branch's commits since it left its base, and the commits that have landed on the base since. Read everything the branch changed in one view, or one commit at a time, or compare any two branches or commits. Once you've sent a review, it has the changes since too, committed or not, without what you'd read already.
 
@@ -12,9 +12,9 @@ Needs Paseo 0.18.2 or later, and git on the host Paseo's daemon runs on.
 
 ## What it reads and changes
 
-Better Diff runs git in the workspace's worktree, on the host Paseo's daemon runs on. It reads the repository's commits and branches, and the base Paseo keeps for a worktree it made, and changes none of them. Staging and unstaging change the index, and discarding changes the worktree's files, which git can't bring back. Its only other writes are the ignore rules you add, to the file you pick, a copy of the index it makes in the system's temporary directory and deletes again, and as you send a review, a copy of the worktree's files, but for those git ignores, for the changes since to be read from. That's kept in `better-diff/` in the worktree's git directory, apart from the repository's own objects, and never leaves the host: the last 16 reviews' are kept, and the older ones deleted. Copy file contents reads a file from the worktree to the clipboard.
+Better Diff runs git in the workspace's worktree, on the host Paseo's daemon runs on. It reads the repository's commits and branches, and the base Paseo keeps for a worktree it made, and changes none of them. Staging and unstaging change the index, and discarding changes the worktree's files, which git can't bring back. Its only other writes are the ignore rules you add, to the file you pick, a copy of the index it makes in the system's temporary directory and deletes again, and as you send a review or mark a file as reviewed, a copy of the worktree's files, but for those git ignores, for telling what changes since. That's kept in `better-diff/` in the worktree's git directory, apart from the repository's own objects, and never leaves the host: the last 16 reviews' are kept, and the older ones deleted. Copy file contents reads a file from the worktree to the clipboard.
 
-Pending review comments and the review's message are kept on the workspace by Paseo's daemon. A review goes only to the agent you pick when you send it, as a message with each comment and the lines around it, and so to that agent's provider, as any message to it does. A new agent started for it takes the provider, model and mode of the agent last active.
+Pending review comments, the review's message and which files you've marked as reviewed are kept on the workspace by Paseo's daemon. A review goes only to the agent you pick when you send it, as a message with each comment and the lines around it, and so to that agent's provider, as any message to it does. A new agent started for it takes the provider, model and mode of the agent last active.
 
 Better Diff makes no network requests of its own.
 

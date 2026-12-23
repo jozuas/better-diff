@@ -5,7 +5,7 @@ import type { ReactElement } from "react";
 
 import { layoutSettings, viewSettings } from "../shared/settings";
 import type { LayoutValues, ViewValues } from "../shared/settings";
-import { Changes } from "./changes-panel";
+import { Changes } from "./changes";
 import { TabSizeContext } from "./diff-styles";
 import { FontSizesProvider } from "./font-sizes";
 import { KeptReview } from "./kept-review";

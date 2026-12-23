@@ -29,6 +29,13 @@ interface GroupFileBarProps {
   onShow: (index: number) => void;
   // Asks for the lines of the collapsed diff of the file at the path.
   onExpand: (path: string) => void;
+  // Whether it's marked as reviewed, if it can be, and what marks it, or unmarks it, by its index.
+  reviewed: boolean | undefined;
+  onReviewed: (index: number) => void;
+  // While it's marked, whether its diff shows all the same, and what shows it, or hides it again, by
+  // its path.
+  unfolded: boolean | undefined;
+  onFold: (path: string) => void;
   controls: Controls;
   theme: PluginTheme;
 }
@@ -43,6 +50,10 @@ function BarOfGroupFile({
   onRun,
   onShow,
   onExpand,
+  reviewed,
+  onReviewed,
+  unfolded,
+  onFold,
   controls,
   theme,
 }: GroupFileBarProps): ReactElement {
@@ -66,6 +77,20 @@ function BarOfGroupFile({
       onExpand={() => {
         onExpand(path);
       }}
+      reviewed={reviewed}
+      onReviewed={() => {
+        onReviewed(index);
+      }}
+      folded={
+        reviewed === true
+          ? {
+              shown: unfolded === true,
+              onToggle: () => {
+                onFold(path);
+              },
+            }
+          : undefined
+      }
       controls={controls}
       theme={theme}
     />

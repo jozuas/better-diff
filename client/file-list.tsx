@@ -33,6 +33,7 @@ import type {
 } from "./groups";
 import type { Ignoring } from "./ignore-prompt";
 import { useKeyUp } from "./keyboard";
+import { MarksContext } from "./marks";
 import type { Point } from "./menu";
 import { passing } from "./passing";
 import type { Passing } from "./passing";
@@ -194,13 +195,12 @@ function usePassingSelected(
 // or the file the selection reaches. A file's row opens its file, or if shift-clicked selects the
 // files from the open one to it, and opens its menu when right-clicked. Commits has the bar that
 // names what's compared, the uncommitted changes' row, that of the changes since the last review,
-// and the groups of commits, and what's
-// selected there is what Files lists. Keys move focus through the headings and
-// rows of the tab that shows, opening each file they reach, or selecting the uncommitted changes or
-// the commit of each row, or while one is held down, what they stop at, once it's let go, and from
-// a row into its diff. Shift+↑/↓ selects one more file or one fewer, and moves focus to the file
-// the selection reaches. A place picked in an untracked file's menu asks for the rule ignoring it,
-// where the menu was.
+// and the groups of commits, and what's selected there is what Files lists. Keys move focus through
+// the headings and rows of the tab that shows, opening each file they reach, or selecting the
+// uncommitted changes or the commit of each row, or while one is held down, what they stop at, once
+// it's let go, and from a row into its diff. Shift+↑/↓ selects one more file or one fewer, and
+// moves focus to the file the selection reaches. A place picked in an untracked file's menu asks
+// for the rule ignoring it, where the menu was.
 export function FileList({
   bar,
   groups,
@@ -228,6 +228,7 @@ export function FileList({
   const [menu, setMenu] = useState<RowMenu>();
   const [prompt, setPrompt] = useState<RulePrompt>();
   const focus = useContext(KeyboardFocusContext);
+  const { toggle } = useContext(MarksContext);
   const id = useId();
   const passes = usePassing(onOpen);
   const selectPasses = usePassingSelected(onSelect);
@@ -245,6 +246,7 @@ export function FileList({
     selected,
     onSelect: selectPasses.open,
     onPassSelected: selectPasses.pass,
+    onReviewed: toggle,
     collapsed,
     stops: useMemo(
       () =>

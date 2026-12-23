@@ -1,14 +1,9 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import type { Page } from "@playwright/test";
-
 import { deleteFile, runGit, writeFile } from "../test/repository";
-import type { Agents } from "./agents";
 import {
-  branchOff,
   commitBar,
-  commitFile,
   commitRow,
   comparisonBar,
   gitLines,
@@ -25,40 +20,7 @@ import { expect, test } from "./fixtures";
 import { heading, hunkBar, status } from "./keyboard";
 import { button, group, line, openFile } from "./panel";
 import { comment, openReview, pending, review, sendTo } from "./review";
-
-// Starts `fix-login` with a commit that changes `a.txt`, and leaves a change to its last line, and
-// `new.txt`, uncommitted.
-function startWork(repository: string): void {
-  writeFile(repository, "a.txt", "kept\nalpha\nbravo\ncharlie\n");
-  branchOff(repository);
-  commitFile(repository, "a.txt", "kept\nalpha\nBRAVO\ncharlie\n", "Shout bravo");
-  writeFile(repository, "a.txt", "kept\nalpha\nBRAVO\nCHARLIE\n");
-  writeFile(repository, "new.txt", "new\n");
-}
-
-// Sends the review of the worktree, with one comment, to an agent it starts.
-async function sendReview(page: Page, agents: Agents, title = "Reviewer"): Promise<void> {
-  await openFile(page, "MODIFIED FILES (1)", "a.txt");
-  await comment(page, "CHARLIE", "Why uppercase?");
-  await agents.start(title);
-  await sendTo(page, await openReview(page, 1), title);
-  await expect(page.getByText(`Feedback sent to ${title}.`, { exact: true })).toBeVisible();
-  await expect(review(page)).toBeHidden();
-}
-
-// Does what an agent does with a review: commits what was uncommitted with a change to it, then
-// changes it again, and adds a file, uncommitted.
-function answer(repository: string): void {
-  writeFile(repository, "a.txt", "kept\nalpha\nBRAVO\nCharlie\n");
-  commitFile(repository, "new.txt", "new\nnewer\n", "Answer the review");
-  writeFile(repository, "a.txt", "kept\nALPHA\nBRAVO\nCharlie\n");
-  writeFile(repository, "later.txt", "later\n");
-}
-
-// The bars of the files whose diffs show, each by its status and its path.
-function changedBars(page: Page) {
-  return page.getByRole("group", { name: /^CHANGED /u });
-}
+import { answer, changedBars, sendReview, startWork } from "./since-review";
 
 test("once a review's sent, Commits has a row of the changes since, which says there are none until something changes, and then lists the files changed since, committed or not, and new ones, each diff going from the worktree as it was reviewed to the worktree as it is", async ({
   agents,
@@ -244,7 +206,28 @@ test("a line changed since the last review is commented on as the worktree's, co
   await expect(sinceReviewRow(page, true)).toBeVisible();
 });
 
-test("the changes since the last review stay selected once Paseo reloads, and show on the host's other clients", async ({
+test("the changes since the last review stay selected once Paseo reloads", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  startWork(repository);
+
+  await app.openPanel();
+  await sendReview(page, agents);
+  answer(repository);
+  await showTab(page, "Commits");
+  await sinceReviewRow(page).click();
+  await expect(line(page, "later")).toBeVisible();
+
+  await page.reload();
+
+  await expect(sinceReviewBar(page)).toBeVisible();
+  await expect(changedBars(page)).toHaveCount(3);
+});
+
+test("the changes since a review sent from one of the host's clients show on its others", async ({
   agents,
   app,
   otherDevice,
@@ -257,15 +240,6 @@ test("the changes since the last review stay selected once Paseo reloads, and sh
   await otherDevice.app.openPanel();
   await sendReview(page, agents);
   answer(repository);
-  await showTab(page, "Commits");
-  await sinceReviewRow(page).click();
-  await expect(line(page, "later")).toBeVisible();
-
-  await page.reload();
-
-  await expect(sinceReviewBar(page)).toBeVisible();
-  await expect(changedBars(page)).toHaveCount(3);
-
   await showTab(otherDevice.page, "Commits");
 
   await expect(sinceReviewRow(otherDevice.page)).toHaveText(/^Changes since last review3 files$/u);

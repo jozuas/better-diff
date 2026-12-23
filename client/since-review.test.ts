@@ -4,11 +4,11 @@ import { committedFile, comparisonOf, feature } from "../test/compared";
 import { sinceReviewIn, sinceReviewRead, sinceReviewRow, treeReviewed } from "./since-review";
 
 const reviewed = { tree: "7777aaaa", sent: 1_700_000_000_000 };
-const now = "8888bbbb";
+const trees = { from: "1111eeee", now: "8888bbbb" };
 const failed = new Error("git failed");
 const nothing = { isPending: false, data: null, error: null };
 const pending = { isPending: true, data: undefined, error: null };
-const read = { isPending: false, data: { reviewed, now }, error: null };
+const read = { isPending: false, data: { reviewed, ...trees }, error: null };
 
 test("the tree of the worktree reviewed is known once there's one", () => {
   expect([treeReviewed(reviewed), treeReviewed("none"), treeReviewed()]).toStrictEqual([
@@ -19,8 +19,8 @@ test("the tree of the worktree reviewed is known once there's one", () => {
 });
 
 test.each([
-  ["read, once the worktree is", reviewed, now, null, read],
-  ["still read once the worktree can't be read again", reviewed, now, failed, read],
+  ["read, once the worktree is", reviewed, trees, null, read],
+  ["still read once the worktree can't be read again", reviewed, trees, failed, read],
   ["none, with no worktree reviewed", "none", undefined, null, nothing],
   ["none, with the worktree reviewed no longer kept", reviewed, null, null, nothing],
   [
@@ -30,7 +30,7 @@ test.each([
     null,
     pending,
   ],
-  ["pending, until that's known, whatever's read of the worktree", undefined, now, null, pending],
+  ["pending, until that's known, whatever's read of the worktree", undefined, trees, null, pending],
   ["pending, until the worktree is read", reviewed, undefined, null, pending],
   [
     "failed to read, where the worktree can't be",
@@ -39,8 +39,8 @@ test.each([
     failed,
     { isPending: false, data: undefined, error: failed },
   ],
-] as const)("the changes since the last review are %s", (_, of, tree, error, since) => {
-  expect(sinceReviewRead(of, tree, error)).toStrictEqual(since);
+] as const)("the changes since the last review are %s", (_, of, between, error, since) => {
+  expect(sinceReviewRead(of, between, error)).toStrictEqual(since);
 });
 
 test("the changes since the last review are the worktree's, and there are none with another head", () => {

@@ -52,19 +52,36 @@ const reviewedWorktree = z.object({ tree: hash, sent: z.int() });
 
 export type ReviewedWorktree = z.infer<typeof reviewedWorktree>;
 
+// A file marked as reviewed, as it was then: its path, and its version there, as git has it, by its
+// mode and its blob, or that there was no file. The version is the one the diff it was marked in
+// went to, so whichever diffs go to that version show the file as marked, whatever's been staged,
+// committed, amended or rebased since. With the worktree last reviewed as it was marked, if one was
+// kept, by its tree, beside which the file's content is kept too, for what's changed since to be
+// read from.
+const mark = z.object({ path: z.string(), version: z.string(), kept: hash.exactOptional() });
+
+export type Mark = z.infer<typeof mark>;
+
+export const marks = z.array(mark);
+
+// How many marks a workspace keeps, the latest.
+const marksKept = 500;
+
 // The review comments pending on a workspace, in the order of their ids, which is the order they
 // were made in, and the message they're to be sent with, and the worktree as the last review was
-// sent of it: none before the first, or where it couldn't be kept.
+// sent of it: none before the first, or where it couldn't be kept. And the files marked as reviewed,
+// the latest last: none in what a workspace kept before files could be marked.
 export const review = z.object({
   comments: z.array(reviewComment),
   message: z.string(),
   reviewed: reviewedWorktree.exactOptional(),
+  marks: marks.default([]),
 });
 
 export type Review = z.infer<typeof review>;
 
 // The review of a workspace that has none.
-export const noReview: Review = { comments: [], message: "" };
+export const noReview: Review = { comments: [], message: "", marks: [] };
 
 // What a comment written as the text says, without whitespace at either end, or undefined if it
 // says nothing, which isn't kept.
@@ -106,6 +123,9 @@ export const reviewChange = z.discriminatedUnion("kind", [
   // pending, but for those that say what one pending already says on the same lines, and its
   // message, while the review's says nothing.
   z.object({ kind: z.literal("restore"), comments: z.array(reviewComment), message: z.string() }),
+  // Files marked as reviewed, as they are, and those at the paths unmarked, however they were.
+  z.object({ kind: z.literal("mark"), marks }),
+  z.object({ kind: z.literal("unmark"), paths: z.array(z.string()) }),
 ]);
 
 export type ReviewChange = z.infer<typeof reviewChange>;
@@ -169,14 +189,44 @@ function added(comments: readonly ReviewComment[], comment: ReviewComment): Revi
     : [...comments, comment].toSorted(byId);
 }
 
-// The review once the comments are sent, of the worktree as it was then, if it was kept.
+// The review once the comments are sent, of the worktree as it was then, if it was kept. The files
+// marked stay so, but what's changed since then is read from the worktree reviewed, rather than from
+// how any was marked before.
 function sentFrom(
-  { comments, message }: Review,
+  { comments, message, marks: marked }: Review,
   { comments: sent, reviewed }: Extract<ReviewChange, { kind: "sent" }>,
 ): Review {
-  const left = { comments: unsent(comments, sent), message };
+  const left = {
+    comments: unsent(comments, sent),
+    message,
+    marks: marked.map(({ path, version }) => ({ path, version })),
+  };
 
   return reviewed === undefined ? left : { ...left, reviewed };
+}
+
+// The marks with those made after them, each file's of a version once, as many as a workspace keeps.
+function markedAlso(before: readonly Mark[], made: readonly Mark[]): Mark[] {
+  const again = new Set(made.map(({ path, version }) => JSON.stringify([path, version])));
+
+  return [
+    ...before.filter(({ path, version }) => !again.has(JSON.stringify([path, version]))),
+    ...made,
+  ].slice(-marksKept);
+}
+
+// The review once files are marked, or unmarked.
+function remarked(
+  current: Review,
+  change: Extract<ReviewChange, { kind: "mark" | "unmark" }>,
+): Review {
+  return {
+    ...current,
+    marks:
+      change.kind === "mark"
+        ? markedAlso(current.marks, change.marks)
+        : current.marks.filter(({ path }) => !change.paths.includes(path)),
+  };
 }
 
 // The review once the change is made.
@@ -203,6 +253,10 @@ function changed(current: Review, change: ReviewChange): Review {
     return change.said === undefined || change.said === message
       ? { ...current, message: change.text }
       : current;
+  }
+
+  if (change.kind === "mark" || change.kind === "unmark") {
+    return remarked(current, change);
   }
 
   return {

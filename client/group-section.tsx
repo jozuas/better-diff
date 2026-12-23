@@ -1,10 +1,12 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
+import { useContext } from "react";
 import { View } from "react-native";
 
 import type { Controls } from "./actions";
 import { isGroupOpen, rowOpen } from "./groups";
 import type { Open, Repositories, SidebarGroup } from "./groups";
+import { isMarked, markedCount, MarksContext } from "./marks";
 import { pendingOn } from "./review-list";
 import { FileRow, GroupHeading } from "./sidebar-rows";
 import type { StopHandlers } from "./sidebar-rows";
@@ -41,6 +43,7 @@ export function GroupSection({
 }: GroupSectionProps): ReactElement {
   const styles = useStyles(theme);
   const kinds = new Map(repositories);
+  const { marked } = useContext(MarksContext);
 
   return (
     <View style={styles.group}>
@@ -48,6 +51,7 @@ export function GroupSection({
         group={group}
         shows={group.name}
         files={group.files}
+        reviewed={markedCount(marked, group.name, group.paths)}
         open={isGroupOpen(open, group.name)}
         onOpen={onOpenGroup}
         expanded={expanded}
@@ -66,6 +70,7 @@ export function GroupSection({
             path={path}
             kind={kinds.get(path)}
             pending={pendingOn(pending, { group: group.name, path })}
+            reviewed={isMarked(marked, { group: group.name, path }, kinds.get(path))}
             open={rowOpen(open, group.name, path)}
             {...stops}
             controls={controls}

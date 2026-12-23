@@ -55,6 +55,8 @@ interface ModeBarProps {
   onShow: (fileIndex: number) => void;
   // Called with its file's index just before one of the bar's shortcuts runs an action on the file.
   onFileRun: ((fileIndex: number) => void) | undefined;
+  // Marks the file as reviewed, or unmarks it, while it can be marked.
+  onReviewed: (() => void) | undefined;
   controls: Controls;
   theme: PluginTheme;
 }
@@ -70,6 +72,7 @@ export function ModeBar({
   fileIndex,
   onShow,
   onFileRun,
+  onReviewed,
   controls,
   theme,
 }: ModeBarProps): ReactElement {
@@ -123,7 +126,7 @@ export function ModeBar({
 
   useInsetFocusRing(id);
   useCommands(id, "bar", (command, own) =>
-    barCommand(command, own, { file, at: [fileIndex, modeBar], bars }, focus, controls),
+    barCommand(command, own, { file, at: [fileIndex, modeBar], bars, onReviewed }, focus, controls),
   );
 
   return (
@@ -139,7 +142,15 @@ export function ModeBar({
       <Hinted
         focused={focused}
         hints={() =>
-          hintsIn.modeBar({ part: bars.part.actions, file: bars.file.actions, list }, onMac())
+          hintsIn.modeBar(
+            {
+              part: bars.part.actions,
+              file: bars.file.actions,
+              list,
+              markable: onReviewed !== undefined,
+            },
+            onMac(),
+          )
         }
       />
       <Text style={styles.text}>

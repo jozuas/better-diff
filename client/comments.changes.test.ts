@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { changedBy, reviewChange } from "../shared/review";
+import { changedBy, noReview, reviewChange } from "../shared/review";
 import { commentBody, commentTarget, reviewComments } from "../test/comments";
 import { discarded, saved } from "./comments";
 import type { ReviewComment } from "./comments";
@@ -33,8 +33,8 @@ test("discarding the review deletes the comments pending and empties the message
       const since = { ...comment, id: 99 };
 
       expect(
-        changedBy({ comments: [...comments, since], message }, discarded(comments)),
-      ).toStrictEqual({ comments: [since], message: "" });
+        changedBy({ ...noReview, comments: [...comments, since], message }, discarded(comments)),
+      ).toStrictEqual({ ...noReview, comments: [since] });
     }),
   );
 });

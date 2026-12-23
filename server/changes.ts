@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { copyFile, lstat, mkdtemp, rm, stat, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -113,7 +114,7 @@ async function copyIndex(index: string, copy: string): Promise<void> {
 // Runs `act` with an index of its own, as `start` writes it, or else empty. The index sits in a
 // temporary directory, not the repository, where one left by a process that was stopped would stay,
 // and goes once `act` is done.
-async function inOwnIndex<T>(
+export async function inOwnIndex<T>(
   start: (index: string) => Promise<void>,
   act: (index: string) => Promise<T>,
 ): Promise<T> {
@@ -133,8 +134,9 @@ async function inOwnIndex<T>(
 }
 
 // Runs `act` with a copy of the index, which keeps the index's modification time, by which git tells
-// that a file changed as the index was written may look unchanged. Where the index git named before
-// is gone, as once the repository's git directory has moved, git is asked again.
+// that a file changed as the index was written may look unchanged, or with an empty one, in a
+// repository that has none yet. Where the index git named before is gone, as once the repository's
+// git directory has moved, git is asked again.
 export async function withIndexCopy<T>(
   directory: string,
   act: (index: string) => Promise<T>,
@@ -142,7 +144,12 @@ export async function withIndexCopy<T>(
   const result = await inOwnIndex(async (copy) => {
     await copyIndex(await indexOf(directory), copy).catch(async () => {
       indexes.forget(directory);
-      await copyIndex(await indexOf(directory), copy);
+
+      const index = await indexOf(directory);
+
+      if (existsSync(index)) {
+        await copyIndex(index, copy);
+      }
     });
   }, act);
 

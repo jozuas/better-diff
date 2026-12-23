@@ -36,6 +36,7 @@ export function committedOver(
     between,
     view: "all",
     commentable,
+    markedVersion: undefined,
     files,
     commit: undefined,
     reviewed: undefined,

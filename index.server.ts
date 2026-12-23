@@ -22,9 +22,11 @@ import { applyFile, applyLines, applyMode, readDiff } from "./server/diff";
 import { applyGroup, readGroup } from "./server/groups";
 import { syntaxColors } from "./server/highlight";
 import { ignore, readExcludesFile, readPatterns } from "./server/ignore";
+import { markFiles, readReviewed } from "./server/marks";
 import { reviewsKept } from "./server/reviews";
-import { keepWorktree, readWorktreeSince } from "./server/snapshots";
+import { keepWorktree } from "./server/snapshots";
 import { unsubscribeAll } from "./server/subscribers";
+import { turns } from "./server/turns";
 import { readVersion, watchChanges } from "./server/versions";
 import { changesRpc, versionRpc, watchRpc } from "./shared/changes";
 import {
@@ -53,22 +55,23 @@ import {
 import { excludesFileRpc, ignoreRpc, patternsRpc } from "./shared/ignore";
 import { reviewChangeRpc } from "./shared/review";
 import { viewSettings } from "./shared/settings";
-import { keepWorktreeRpc, worktreeSinceRpc } from "./shared/snapshots";
+import { keepWorktreeRpc, markRpc, reviewedRpc } from "./shared/snapshots";
 import { syntaxColorsRpc } from "./shared/syntax";
 
 export default function contribute(server: PluginServerContext): PluginCleanup {
   const reviews = reviewsKept();
+  const { first, after } = turns();
 
   server.registerSettings(viewSettings);
   server.handle(changesRpc, listChanges);
   server.handle(watchRpc, watchChanges);
   server.handle(versionRpc, readVersion);
   server.handle(diffRpc, readDiff);
-  server.handle(applyLinesRpc, applyLines);
-  server.handle(applyFileRpc, applyFile);
-  server.handle(applyModeRpc, applyMode);
+  server.handle(applyLinesRpc, after(applyLines));
+  server.handle(applyFileRpc, after(applyFile));
+  server.handle(applyModeRpc, after(applyMode));
   server.handle(groupRpc, readGroup);
-  server.handle(applyGroupRpc, applyGroup);
+  server.handle(applyGroupRpc, after(applyGroup));
   server.handle(contentsRpc, readContents);
   server.handle(patternsRpc, readPatterns);
   server.handle(excludesFileRpc, readExcludesFile);
@@ -88,7 +91,8 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(committedNumberingRpc, readNumbering);
   server.handle(reviewChangeRpc, reviews.change);
   server.handle(keepWorktreeRpc, keepWorktree);
-  server.handle(worktreeSinceRpc, readWorktreeSince);
+  server.handle(reviewedRpc, readReviewed);
+  server.handle(markRpc, first(markFiles));
 
   return unsubscribeAll;
 }

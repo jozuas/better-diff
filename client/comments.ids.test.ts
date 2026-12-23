@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import { z } from "zod";
 
-import { changedBy } from "../shared/review";
+import { changedBy, noReview } from "../shared/review";
 import type { ReviewChange } from "../shared/review";
 import { keptComment, reviewComments, savedIn } from "../test/comments";
 import { restored, saved } from "./comments";
@@ -95,7 +95,7 @@ test("comments restored have ids greater than those pending, and than each other
   fc.assert(
     fc.property(madeBefore, reviewComments, fc.array(pickedNumber), (pending, sent, numbers) => {
       const change = restored(pending, { comments: sent, message: "" }, picking(numbers));
-      const { comments } = changedBy({ comments: pending, message: "" }, [change]);
+      const { comments } = changedBy({ ...noReview, comments: pending }, [change]);
 
       expect(increasing([...pending, ...madeBy(change)])).toBe(true);
       expect(z.array(keptComment).safeParse(comments).success).toBe(true);
