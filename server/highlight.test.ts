@@ -1,3 +1,5 @@
+import { runInNewContext } from "node:vm";
+
 import { highlightCode } from "@getpaseo/highlight";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
@@ -154,6 +156,51 @@ test("leaves the lines of a version Paseo's highlighter fails on, as its Nix gra
   );
 
   expect(hunks[0]?.lines.map(({ runs }) => runs[0])).toStrictEqual([undefined, [5, "keyword"]]);
+});
+
+test.each([
+  ["\r", "a.toml"],
+  ["\u2028", "a.toml"],
+  ["\u2029", "a.toml"],
+  ["\r", "a.b.TOML"],
+  ["\r", "toml"],
+])(
+  "highlights a TOML file with a string of several lines that each end with %j, which Paseo's highlighter would never finish, at %s",
+  async (end, path) => {
+    const code = ['a = """', "", "b", '"""'].map((line) => `${line}${end}`);
+
+    const highlighting: ReturnType<typeof highlightLines>[] = [];
+
+    function highlight(): void {
+      highlighting.push(highlightLines(code, path));
+    }
+
+    // Highlighting that loops forever holds the thread, where Vitest's own timeout can't end it.
+    runInNewContext("highlight()", { highlight }, { timeout: 5000 });
+
+    await expect(Promise.all(highlighting)).resolves.toStrictEqual([
+      [
+        [
+          [1, "property"],
+          [3, null],
+          [4, "string"],
+        ],
+        [[1, "string"]],
+        [[2, "string"]],
+        [
+          [3, "string"],
+          [1, null],
+        ],
+      ],
+    ]);
+  },
+);
+
+test("highlights a CRLF file in another language as it is, since in Markdown a space in place of a `\\r` can make a line break", async () => {
+  await expect(highlightLines(["a \r", "b\r"], "a.md")).resolves.toStrictEqual([
+    [[3, null]],
+    [[2, null]],
+  ]);
 });
 
 test("gives a version without lines, as of a file it doesn't have, no runs", async () => {

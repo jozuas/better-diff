@@ -52,11 +52,20 @@ async function finish(steps: Steps): Promise<HighlightToken[][]> {
   return lines;
 }
 
+// The code as Paseo's highlighter can finish it. Its TOML grammar loops forever where the rest of a
+// line inside a string starts with a line separator other than a newline, as after the `"""` that
+// starts a string of several lines in a CRLF file. A space in its place keeps each line's length.
+function finishable(code: string, path: string): string {
+  return path.toLowerCase().split(".").at(-1) === "toml"
+    ? code.replaceAll(/[\r\u2028\u2029]/gu, " ")
+    : code;
+}
+
 // The lines of the code highlighted, or none where Paseo's highlighter fails on it, as its Nix
 // grammar fails on code that ends in a backslash.
 async function tokensOf(code: string, path: string): Promise<HighlightToken[][]> {
   try {
-    const tokens = await finish(highlightCodeInSteps(code, path));
+    const tokens = await finish(highlightCodeInSteps(finishable(code, path), path));
 
     return tokens;
   } catch {
