@@ -50,7 +50,7 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     pane: { flex: 1 },
     groups: { paddingVertical: 8 },
     // Apart from the groups under it, as they're apart from each other.
-    uncommitted: { marginBottom: 12 },
+    changes: { marginBottom: 12 },
   });
 }
 

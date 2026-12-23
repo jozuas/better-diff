@@ -18,6 +18,14 @@ export const diffOptions: Record<Side, string[]> = { unstaged: [], staged: ["--c
 // or the worktree.
 export const others: Readonly<Record<Side, Side>> = { unstaged: "staged", staged: "unstaged" };
 
+// What `git diff` takes a diff to go between, where it's not of an untracked file: the options of an
+// uncommitted diff's side, or two commits or trees, with the object directories that have what the
+// repository hasn't of them.
+export interface Between {
+  options: readonly string[];
+  alternates?: readonly string[];
+}
+
 // Hides changes only to whitespace, as lazygit's toggle hides them.
 export const ignoringWhitespace = ["--ignore-all-space"];
 
@@ -158,10 +166,12 @@ async function diffWithoutWhitespace(
   directory: string,
   path: string,
   { diff, renamedFrom, paths, untracked }: Changes,
-  between: readonly string[],
+  { options, alternates }: Between,
 ): Promise<Buffer> {
   if (!untracked) {
-    const hidden = await git(directory, "diff", [...between, ...ignoringWhitespace], paths);
+    const hidden = await git(directory, "diff", [...options, ...ignoringWhitespace], paths, {
+      alternates,
+    });
 
     return hidden;
   }
@@ -180,12 +190,12 @@ async function diffWithoutWhitespace(
 }
 
 // The changes, with their diff with whitespace changes hidden where they're to be hidden, read of
-// what `git diff` takes their diff to go between: a side's options, or two commits.
+// what their diff goes between.
 export async function hiding(
   directory: string,
   path: string,
   changes: Changes,
-  between: readonly string[],
+  between: Between,
   hideWhitespace: boolean | undefined,
 ): Promise<Changes> {
   if (hideWhitespace !== true) {
@@ -239,8 +249,9 @@ export async function changesIn(
     return changesFrom(diff, path, undefined, listing);
   }
 
+  const between = { options: diffOptions[side] };
   const changes = await listedChanges(directory, listing, path, side);
-  const shown = await hiding(directory, path, changes, diffOptions[side], hideWhitespace);
+  const shown = await hiding(directory, path, changes, between, hideWhitespace);
 
   return shown;
 }

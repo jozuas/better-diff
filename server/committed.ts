@@ -14,21 +14,25 @@ import { collapsed, generatedPaths } from "./collapse";
 import { diffOf } from "./diff";
 import { withEveryLine } from "./every-line";
 import { changesFrom, hiding } from "./file-changes";
-import type { Changes, Listing } from "./file-changes";
+import type { Between, Changes, Listing } from "./file-changes";
 import { git } from "./git";
 import { highlighted, highlightedTogether } from "./highlight";
 import type { UnhighlightedDiff } from "./highlight";
 import { isRename } from "./patch";
 import { emptyTree } from "./repository";
+import { storesFrom } from "./snapshots";
 import { uncommittedOf, uncommittedSince } from "./uncommitted";
 
-// What a committed diff goes between, as `git diff` takes them.
-async function revisionsOf(
+// What a committed diff goes between: two commits, or the trees of the worktree as it was reviewed
+// and as it is since.
+async function betweenOf(
   directory: string,
   from: string | null,
   to: string,
-): Promise<readonly [string, string]> {
-  return [from ?? (await emptyTree(directory)), to];
+): Promise<Required<Between>> {
+  const start = from ?? (await emptyTree(directory));
+
+  return { options: [start, to], alternates: await storesFrom(directory, start) };
 }
 
 // The mode git has for a submodule, at the commit it's at.
@@ -61,8 +65,8 @@ export async function listCommittedFiles({
   from,
   to,
 }: RpcInput<typeof committedFilesRpc>): Promise<RpcOutput<typeof committedFilesRpc>> {
-  const revisions = await revisionsOf(directory, from, to);
-  const output = await git(directory, "diff-tree", revisions);
+  const { options, alternates } = await betweenOf(directory, from, to);
+  const output = await git(directory, "diff-tree", options, [], { alternates });
 
   return { files: [...filesOf(output.toString().split("\0").values())] };
 }
@@ -109,12 +113,15 @@ export async function countCommitted({
   from,
   to,
 }: RpcInput<typeof committedCountsRpc>): Promise<RpcOutput<typeof committedCountsRpc>> {
-  const [revisions, algorithm] = await Promise.all([
-    revisionsOf(directory, from, to),
+  const [{ options, alternates }, algorithm] = await Promise.all([
+    betweenOf(directory, from, to),
     algorithmOf(directory),
   ]);
 
-  const output = await git(directory, "diff-tree", ["--numstat", ...algorithm, ...revisions]);
+  const output = await git(directory, "diff-tree", ["--numstat", ...algorithm, ...options], [], {
+    alternates,
+  });
+
   const files = [...fileCountsOf(output.toString().split("\0").values())];
 
   let added = 0;
@@ -143,21 +150,21 @@ function listingOf({ renamedFrom, submodule }: CommittedFile): Listing {
 // pairs its two paths. A submodule's shows without lines, whatever git prints of it.
 async function changesBetween(
   directory: string,
-  revisions: readonly [string, string],
+  { options, alternates }: Between,
   file: CommittedFile,
 ): Promise<Changes> {
   const { path, renamedFrom } = file;
   const listing = listingOf(file);
 
   if (renamedFrom !== null) {
-    const renamed = await git(directory, "diff", revisions, [renamedFrom, path]);
+    const renamed = await git(directory, "diff", options, [renamedFrom, path], { alternates });
 
     if (isRename(renamed)) {
       return changesFrom(renamed, path, renamedFrom, listing);
     }
   }
 
-  const diff = await git(directory, "diff", revisions, [path]);
+  const diff = await git(directory, "diff", options, [path], { alternates });
 
   return changesFrom(diff, path, undefined, listing);
 }
@@ -166,12 +173,12 @@ async function changesBetween(
 // to be hidden.
 async function committedChanges(
   directory: string,
-  revisions: readonly [string, string],
+  between: Between,
   file: CommittedFile,
   hideWhitespace: boolean | undefined,
 ): Promise<Changes> {
-  const changes = await changesBetween(directory, revisions, file);
-  const shown = await hiding(directory, file.path, changes, revisions, hideWhitespace);
+  const changes = await changesBetween(directory, between, file);
+  const shown = await hiding(directory, file.path, changes, between, hideWhitespace);
 
   return shown;
 }
@@ -209,14 +216,14 @@ export async function readCommittedDiff({
   entire,
   hideWhitespace,
 }: RpcInput<typeof committedDiffRpc>): Promise<RpcOutput<typeof committedDiffRpc>> {
-  const revisions = await revisionsOf(directory, from, to);
+  const between = await betweenOf(directory, from, to);
 
   const [changes, generated] = await Promise.all([
-    committedChanges(directory, revisions, file, hideWhitespace),
+    committedChanges(directory, between, file, hideWhitespace),
     expand === true ? undefined : generatedPaths(directory, [file.path]),
   ]);
 
-  const version = { path: file.path, to: { commit: to } };
+  const version = { path: file.path, to: { commit: to, alternates: between.alternates } };
   const changed = diffOf(changes);
 
   // A read sends the lines of a diff without hunks only where it asks for every line.
@@ -234,17 +241,17 @@ export async function readCommittedDiff({
 // A file with its diff, or why it can't be read, which leaves the others to be read.
 type ReadFile = { path: string; diff: UnhighlightedDiff } | { path: string; error: string };
 
-// The diff of each of the files between the revisions, as listed, or why it can't be read.
+// The diff of each of the files between the two, as listed, or why it can't be read.
 async function committedDiffsOf(
   directory: string,
-  revisions: readonly [string, string],
+  between: Between,
   files: readonly CommittedFile[],
   hideWhitespace: boolean | undefined,
 ): Promise<ReadFile[]> {
   const batched = await batchedFiles(
     directory,
     files.map((file) => ({ path: file.path, listing: listingOf(file) })),
-    revisions,
+    between,
     hideWhitespace,
   );
 
@@ -253,7 +260,7 @@ async function committedDiffsOf(
 
     try {
       const changes =
-        batched.get(path) ?? (await committedChanges(directory, revisions, file, hideWhitespace));
+        batched.get(path) ?? (await committedChanges(directory, between, file, hideWhitespace));
 
       return { path, diff: diffOf(changes) };
     } catch (error) {
@@ -271,11 +278,11 @@ export async function readCommittedDiffs({
   files,
   hideWhitespace,
 }: RpcInput<typeof committedDiffsRpc>): Promise<RpcOutput<typeof committedDiffsRpc>> {
-  const revisions = await revisionsOf(directory, from, to);
+  const between = await betweenOf(directory, from, to);
   const paths = files.map(({ path }) => path);
 
   const [read, generated] = await Promise.all([
-    committedDiffsOf(directory, revisions, files, hideWhitespace),
+    committedDiffsOf(directory, between, files, hideWhitespace),
     generatedPaths(directory, paths),
   ]);
 

@@ -48,6 +48,7 @@ import { pendingCounts } from "./review-list";
 import { whileShown } from "./shown";
 import { ShownDiffsContext, shownFileKey } from "./shown-diffs";
 import { Sidebar } from "./sidebar";
+import { ReadSinceReview } from "./since-review-read";
 import { clearSelection } from "./text-selection";
 import { RefreshOnChanges } from "./watching";
 import { useLatest } from "./web";
@@ -343,8 +344,16 @@ export function Changes({ tab, ...panel }: ChangesProps): ReactElement {
   });
 
   return (
-    <KeptPanel tab={tab} directory={directory} changes={changes.data}>
-      {(kept) => <ChangesView {...panel} changes={changes} kept={kept} />}
-    </KeptPanel>
+    <ReadSinceReview
+      directory={directory}
+      reviewed={panel.review.reviewed}
+      listed={changes.data !== undefined}
+    >
+      {(sinceReview) => (
+        <KeptPanel tab={tab} directory={directory} changes={changes.data} sinceReview={sinceReview}>
+          {(kept) => <ChangesView {...panel} changes={changes} kept={kept} />}
+        </KeptPanel>
+      )}
+    </ReadSinceReview>
   );
 }

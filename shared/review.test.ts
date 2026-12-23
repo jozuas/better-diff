@@ -1,9 +1,9 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { commentBody, reviewChange, reviewComments } from "../test/comments";
+import { commentBody, reviewChange, reviewComments, reviewedWorktree } from "../test/comments";
 import { changedBy, noReview, reviewChange as reviewChangeSchema } from "./review";
-import type { ReviewComment } from "./review";
+import type { Review, ReviewComment } from "./review";
 
 const comment: ReviewComment = { path: "a.txt", side: "new", line: 3, id: 2, body: "Why?" };
 
@@ -147,4 +147,37 @@ test("making a change leaves the review it's made on as it was", () => {
       expect(review).toStrictEqual(before);
     }),
   );
+});
+
+// A review with comments, of a worktree reviewed before, if any was.
+const reviewBefore: fc.Arbitrary<Review> = fc.record(
+  { comments: reviewComments, message: commentBody, reviewed: reviewedWorktree },
+  { requiredKeys: ["comments", "message"], noNullPrototype: true },
+);
+
+// Changes that send no comments.
+const unsending = reviewChange.filter(({ kind }) => kind !== "sent");
+
+test("the worktree reviewed stays the one the last review was sent of, whatever else changes", () => {
+  fc.assert(
+    fc.property(reviewBefore, fc.array(unsending, { maxLength: 6 }), (before, changes) => {
+      expect(changedBy(before, changes).reviewed).toStrictEqual(before.reviewed);
+    }),
+  );
+});
+
+test("once comments are sent, the worktree reviewed is the one they were sent of, in place of any before", () => {
+  fc.assert(
+    fc.property(reviewBefore, reviewComments, reviewedWorktree, (before, comments, reviewed) => {
+      expect(changedBy(before, [{ kind: "sent", comments, reviewed }]).reviewed).toStrictEqual(
+        reviewed,
+      );
+    }),
+  );
+});
+
+test("a review sent without the worktree it was of leaves the review without one", () => {
+  const review = { comments: [comment], message: "", reviewed: { tree: "7777aaaa", sent: 1 } };
+
+  expect(changedBy(review, [{ kind: "sent", comments: [comment] }])).toStrictEqual(noReview);
 });

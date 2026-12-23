@@ -17,6 +17,7 @@ import {
   indexOfStop,
   openRow,
   openStop,
+  sinceReviewRow,
   stopBy,
   stopInPlace,
   uncommittedRow,
@@ -29,19 +30,20 @@ const files = fc.tuple(
   collapsedSections,
 );
 
-// The stops of the tab that shows, and its sections in order: Files, or Commits, with the
-// uncommitted changes' row or without, and its groups of commits.
+// Which of the rows of the worktree's changes Commits has.
+const rowsShown = fc.record({ uncommitted: fc.boolean(), sinceReview: fc.boolean() });
+
+// The stops of the tab that shows, and its sections in order: Files, or Commits, with each of the
+// rows of the worktree's changes or without, and its groups of commits.
 const tab = fc.oneof(
   files.map(([groups, collapsed]) => ({
     stops: fileStops(groups, collapsed),
     order: groups.map(({ name }) => name),
   })),
-  fc
-    .tuple(fc.boolean(), listedCommitGroups, collapsedSections)
-    .map(([uncommitted, commits, collapsed]) => ({
-      stops: commitStops(uncommitted, commits, collapsed),
-      order: commits.map(({ group }) => group),
-    })),
+  fc.tuple(rowsShown, listedCommitGroups, collapsedSections).map(([rows, commits, collapsed]) => ({
+    stops: commitStops(rows, commits, collapsed),
+    order: commits.map(({ group }) => group),
+  })),
 );
 
 test("the stops of Files are each group's heading followed by the rows of the files it lists while it's expanded", () => {
@@ -60,21 +62,26 @@ test("the stops of Files are each group's heading followed by the rows of the fi
   ]);
 });
 
-test("the stops of Commits are the uncommitted changes' row, while it has it, and then each group of commits' heading followed by its commits' rows, and the row that lists more, while it's expanded", () => {
+test("the stops of Commits are the uncommitted changes' row, and that of the changes since the last review, while it has each, and then each group of commits' heading followed by its commits' rows, and the row that lists more, while it's expanded", () => {
+  const neither = { uncommitted: false, sinceReview: false };
+
   const commits = [
     { group: "commits" as const, rows: ["a1b2c3d", "e4f5a6b", "more"] },
     { group: "newOnBase" as const, rows: ["c7d8e9f"] },
   ];
 
-  expect(commitStops(true, commits, ["newOnBase"])).toStrictEqual([
+  expect(
+    commitStops({ uncommitted: true, sinceReview: true }, commits, ["newOnBase"]),
+  ).toStrictEqual([
     { group: "uncommitted", path: "uncommitted" },
+    { group: "sinceReview", path: "sinceReview" },
     { group: "commits" },
     { group: "commits", path: "a1b2c3d" },
     { group: "commits", path: "e4f5a6b" },
     { group: "commits", path: "more" },
     { group: "newOnBase" },
   ]);
-  expect(commitStops(false, commits, ["committed", "commits"])).toStrictEqual([
+  expect(commitStops(neither, commits, ["committed", "commits"])).toStrictEqual([
     { group: "commits" },
     { group: "newOnBase" },
     { group: "newOnBase", path: "c7d8e9f" },
@@ -99,8 +106,8 @@ test("↓ from the first stop reaches each stop of the tab once, in order, and �
   );
 });
 
-// Where the stop's section is in the order: before the first for the uncommitted changes' row,
-// which is above the groups of commits.
+// Where the stop's section is in the order: before the first for the rows of the worktree's
+// changes, which are above the groups of commits.
 function indexIn(order: readonly SectionName[], { group }: SidebarStop): number {
   const groups: readonly StopGroup[] = order;
 
@@ -115,7 +122,7 @@ function headingAfter(order: readonly SectionName[], stop: SidebarStop) {
 }
 
 // The heading before the stop: its own section's for a row, and the section before's for a
-// heading. None for the uncommitted changes' row, above them all.
+// heading. None for the rows of the worktree's changes, above them all.
 function headingBefore(order: readonly SectionName[], stop: SidebarStop) {
   const at = indexIn(order, stop);
   const previous = stop.path === undefined ? order[at - 1] : order[at];
@@ -130,7 +137,7 @@ const someStop = tab
     fc.tuple(fc.constant(stops), fc.constantFrom(...stops), fc.constant(order)),
   );
 
-test("with Alt, ↓ moves from any stop to the next group's heading in its tab, and ↑ to the heading before it, its own group's from a row, and none from the uncommitted changes' row", () => {
+test("with Alt, ↓ moves from any stop to the next group's heading in its tab, and ↑ to the heading before it, its own group's from a row, and none from the rows of the worktree's changes", () => {
   fc.assert(
     fc.property(someStop, ([stops, from, order]) => {
       expect(stopBy(stops, from, 1, true)).toStrictEqual(headingAfter(order, from));
@@ -168,11 +175,17 @@ test("the first row is that of the first file the sidebar lists, past headings a
   expect(firstRow(fileStops(groups, ["modified", "untracked"]))).toBeUndefined();
 });
 
-test("↓ from the uncommitted changes' row moves to the first group of commits' heading, and ↑ from that heading back to the row", () => {
-  const stops = commitStops(true, [{ group: "commits", rows: ["a1b2c3d"] }], []);
+test("↓ from the uncommitted changes' row moves to that of the changes since the last review, and from there to the first group of commits' heading, and ↑ back through them", () => {
+  const stops = commitStops(
+    { uncommitted: true, sinceReview: true },
+    [{ group: "commits", rows: ["a1b2c3d"] }],
+    [],
+  );
 
-  expect(stopBy(stops, uncommittedRow, 1)).toStrictEqual({ group: "commits" });
-  expect(stopBy(stops, { group: "commits" }, -1)).toStrictEqual(uncommittedRow);
+  expect(stopBy(stops, uncommittedRow, 1)).toStrictEqual(sinceReviewRow);
+  expect(stopBy(stops, sinceReviewRow, 1)).toStrictEqual({ group: "commits" });
+  expect(stopBy(stops, { group: "commits" }, -1)).toStrictEqual(sinceReviewRow);
+  expect(stopBy(stops, sinceReviewRow, -1)).toStrictEqual(uncommittedRow);
   expect(stopBy(stops, uncommittedRow, -1)).toBeUndefined();
 });
 

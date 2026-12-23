@@ -19,6 +19,7 @@ import type { OpenFile } from "./groups";
 
 const commit = selectedCommit();
 const inCommit = committedOf(comparisonOf(), { kind: "commit", group: "commits", commit }, []);
+const reviewed = { tree: "7777aaaa", sent: 1_700_000_000_000 };
 
 // As many committed files, in the order the sidebar lists them.
 function filesOf(count: number) {
@@ -147,6 +148,10 @@ const ofAll = committedOf(comparisonOf(), { kind: "all" }, []);
 test.each([
   ["the commit selected", inCommit],
   ["what says which commits it's a file of, with none selected", ofAll],
+  [
+    "the review it changed since",
+    committedOf(comparisonOf(), { kind: "sinceReview", reviewed, now: "8888bbbb" }, []),
+  ],
 ])("a committed file opened on its own has %s above it, as its files' view has", (_, committed) => {
   expect(aboveFile("committed", committed)).toBe(committed);
 });
@@ -156,7 +161,11 @@ test.each([
   ["one of the worktree's files", "modified", inCommit],
   ["a staged file", "staged", ofAll],
 ] as const)("%s has nothing of the committed files above it", (_, group, committed) => {
-  expect(aboveFile(group, committed)).toStrictEqual({ commit: undefined, range: undefined });
+  expect(aboveFile(group, committed)).toStrictEqual({
+    commit: undefined,
+    reviewed: undefined,
+    range: undefined,
+  });
 });
 
 const between: fc.Arbitrary<Between | undefined> = fc.option(
@@ -208,7 +217,7 @@ test("a view of one file is told apart by its group and its path", () => {
 });
 
 // What a view of the committed files is of, as the tab has it, and the commits HEAD and the merge
-// base are at, which move as an agent commits.
+// base are at, and the tree of the worktree, which move as an agent works.
 const viewed = fc.record({
   narrowing: fc.oneof(
     fc.constant<Narrowing>({ kind: "all" }),
@@ -218,6 +227,13 @@ const viewed = fc.record({
       group: "commits",
       commit: selectedCommit({ hash }),
     })),
+    fc
+      .record({
+        tree: fc.constantFrom("7777aaaa", "9999cccc"),
+        sent: fc.constantFrom(1_700_000_000_000, 1_700_000_000_001),
+        now: fc.constantFrom("8888bbbb", "0000dddd"),
+      })
+      .map(({ now, ...of }): Narrowing => ({ kind: "sinceReview", reviewed: of, now })),
   ),
   picked: fc.record({
     base: fc.constantFrom<Pickable>("default", "refs/remotes/origin/main"),
@@ -235,19 +251,28 @@ function committedViewed({ narrowing, picked, head, mergeBase: from }: Viewed) {
   return committedOf(comparisonOf({ worktree, picked, mergeBase: from }), narrowing, []);
 }
 
-// Whether the two show the same: the same commit, or all the head's commits or all that's new on
-// the base, of the same base and head picked.
-function sameView(one: Viewed, other: Viewed): boolean {
-  const [first, second] = [one.narrowing, other.narrowing];
-
-  return first.kind === "commit" || second.kind === "commit"
-    ? first.commit?.hash === second.commit?.hash
-    : first.kind === second.kind &&
-        one.picked.base === other.picked.base &&
-        one.picked.head === other.picked.head;
+// Whether the two are narrowed to the same: the same commit, the changes since the same review, or
+// both to neither, and to what's new on the base or not.
+function sameNarrowed(one: Narrowing, other: Narrowing): boolean {
+  return (
+    one.kind === other.kind &&
+    one.commit?.hash === other.commit?.hash &&
+    one.reviewed?.tree === other.reviewed?.tree &&
+    one.reviewed?.sent === other.reviewed?.sent
+  );
 }
 
-test("a view of a committed file is told apart by the commit selected, or else by what it's narrowed to, of the base and the head picked, and is the same as the commits they're at move", () => {
+// Whether the two show the same: what they're narrowed to, and but for a commit or the changes since
+// a review, of the same base and head picked.
+function sameView(one: Viewed, other: Viewed): boolean {
+  return (
+    sameNarrowed(one.narrowing, other.narrowing) &&
+    (["commit", "sinceReview"].includes(one.narrowing.kind) ||
+      JSON.stringify(one.picked) === JSON.stringify(other.picked))
+  );
+}
+
+test("a view of a committed file is told apart by the commit selected, the review it changed since, or else by what it's narrowed to, of the base and the head picked, and is the same as the commits they're at and the worktree move", () => {
   fc.assert(
     fc.property(filePath, viewed, viewed, (path, one, other) => {
       const key = fileViewKey({ group: "committed", path }, committedViewed(one));

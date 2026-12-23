@@ -28,11 +28,13 @@ interface HeadingState {
 }
 
 // What a sidebar has besides its groups of files: the groups of commits it lists, whether Commits
-// has the uncommitted changes' row, the sections collapsed, what's selected in Commits, and whether
+// has the uncommitted changes' row and that of the changes since the last review, the sections
+// collapsed, what's selected in Commits, and whether
 // it selects anything there at all.
 interface Commits {
   commits?: readonly ListedCommits[];
   uncommitted?: boolean;
+  sinceReview?: boolean;
   collapsed?: readonly SectionName[];
   selected?: Selected | undefined;
   selects?: boolean;
@@ -61,7 +63,14 @@ export function sidebarOf(
   groups: SidebarGroup[],
   open?: Open,
   repeat = false,
-  { commits = [], uncommitted = false, collapsed = [], selected, selects = true }: Commits = {},
+  {
+    commits = [],
+    uncommitted = false,
+    sinceReview = false,
+    collapsed = [],
+    selected,
+    selects = true,
+  }: Commits = {},
 ): RecordedSidebar {
   const done: unknown[] = [];
 
@@ -82,7 +91,7 @@ export function sidebarOf(
       groups,
       stops:
         commits.length > 0 || uncommitted
-          ? commitStops(uncommitted, commits, collapsed)
+          ? commitStops({ uncommitted, sinceReview }, commits, collapsed)
           : fileStops(groups, collapsed),
       open,
       onOpen: (opened) => {

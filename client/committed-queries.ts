@@ -1,6 +1,6 @@
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
-import type { QueryClient, UseQueryOptions } from "@tanstack/react-query";
+import type { Query, QueryClient, UseQueryOptions } from "@tanstack/react-query";
 
 import type {
   CommittedFile,
@@ -23,8 +23,10 @@ type Diffs = RpcOutput<typeof committedDiffsRpc>;
 
 type Counts = RpcOutput<typeof committedCountsRpc>;
 
+type DiffKey = (string | boolean)[];
+
 // The query of a file's diff, of the diffs of several files, and of a commit's counts.
-type DiffQuery = UseQueryOptions<Diff, Error, Diff, (string | boolean)[]>;
+type DiffQuery = UseQueryOptions<Diff, Error, Diff, DiffKey>;
 
 type GroupQuery = UseQueryOptions<Diffs, Error, Diffs, (string | boolean)[]>;
 
@@ -52,6 +54,24 @@ interface CommittedQueries {
   committedGroupQuery: (files: readonly CommittedFile[]) => GroupQuery;
 }
 
+// How long, in milliseconds, what's read since the last review stays once no view shows it: long
+// enough to open the file read ahead, and no longer, as each change of the worktree has it all read
+// anew, of another tree.
+const sinceReviewKept = 30_000;
+
+// What a query of a committed file's diff, by its key, shows while it's read: what was last read in
+// its place, but where it's of every line of the file, only every line of it as read between other
+// commits, which come last in the key.
+function lastShown(key: DiffKey, entire: boolean) {
+  const alike = JSON.stringify(key.slice(0, -1));
+
+  return (
+    previous: Diff | undefined,
+    last: Query<Diff, Error, Diff, DiffKey> | undefined,
+  ): Diff | undefined =>
+    entire && JSON.stringify(last?.queryKey.slice(0, -1)) !== alike ? undefined : previous;
+}
+
 // The queries of a commit's counts, of a committed file's diff, and of the diffs of several, between
 // the commits the committed files' diffs go between. Each is of the directory's commits, read again
 // only once those may have changed, and never for having been read long ago, as a diff between two
@@ -66,8 +86,14 @@ export function committedQueries(
   read: CommittedReads,
 ): CommittedQueries {
   const between = betweenKey(committed);
+  const kept = committed?.reviewed === undefined ? {} : { gcTime: sinceReviewKept };
   // The commit the diffs go to, while their lines can be commented on, if they go between any.
   const numberedTo = committed?.commentable === true ? committed.between?.to : undefined;
+
+  // What comes after what starts the key of the query of a committed file's diff.
+  function diffKey(path: string, expand: boolean, entire: boolean): DiffKey {
+    return ["committed diff", path, expand, entire, hideWhitespace, between];
+  }
 
   // How the review numbers the lines of the commit that the diffs of the files at the paths go to.
   async function numberingOf(to: string, paths: readonly string[]): Promise<Numbered> {
@@ -78,15 +104,7 @@ export function committedQueries(
 
   function asCommitted(path: string, expand: boolean, entire: boolean) {
     return queryOptions({
-      queryKey: [
-        ...commitsOf(directory),
-        "committed diff",
-        between,
-        path,
-        expand,
-        entire,
-        hideWhitespace,
-      ],
+      queryKey: [...commitsOf(directory), ...diffKey(path, expand, entire)],
       queryFn: async () => {
         const input = committedInput(committed, path);
 
@@ -99,6 +117,7 @@ export function committedQueries(
         return diff;
       },
       staleTime: Infinity,
+      ...kept,
     });
   }
 
@@ -126,6 +145,7 @@ export function committedQueries(
         return diffs;
       },
       staleTime: Infinity,
+      ...kept,
     });
   }
 
@@ -143,25 +163,14 @@ export function committedQueries(
     committedQuery: (path, expand, entire) => {
       const diff = asCommitted(path, expand, entire);
 
-      // What one read last stays shown while it reads another, but for every line of the file.
-      function placeholderData(previous: Diff | undefined): Diff | undefined {
-        return entire ? undefined : previous;
+      if (numberedTo === undefined) {
+        return queryOptions({ ...diff, placeholderData: lastShown(diff.queryKey, entire) });
       }
 
-      if (numberedTo === undefined) {
-        return queryOptions({ ...diff, placeholderData });
-      }
+      const queryKey = [...numberedOf(directory), ...diffKey(path, expand, entire)];
 
       return queryOptions({
-        queryKey: [
-          ...numberedOf(directory),
-          "committed diff",
-          between,
-          path,
-          expand,
-          entire,
-          hideWhitespace,
-        ],
+        queryKey,
         queryFn: async () => {
           const [unnumbered, numbered] = await Promise.all([
             client.fetchQuery(diff),
@@ -170,7 +179,7 @@ export function committedQueries(
 
           return numberedDiff(unnumbered, path, numbered);
         },
-        placeholderData,
+        placeholderData: lastShown(queryKey, entire),
       });
     },
     committedGroupQuery: (files) => {

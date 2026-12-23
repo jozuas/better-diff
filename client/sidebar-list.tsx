@@ -118,6 +118,8 @@ interface SidebarListProps extends ListedPages {
   tabRef: RefObject<View | null>;
   // How many files the uncommitted changes change, while Commits has their row.
   uncommitted: number | undefined;
+  // How many files changed since the last review, while Commits has the row of those changes.
+  sinceReview: number | undefined;
   selected: Selected | undefined;
   onSelect: (selected: Selected) => void;
   open: Open | undefined;

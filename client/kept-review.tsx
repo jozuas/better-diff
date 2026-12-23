@@ -4,7 +4,7 @@ import { useToast } from "@getpaseo/plugin/client/ui";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 
-import { toldIn } from "../shared/kept-review";
+import { reviewedIn, sameReviewed, toldIn } from "../shared/kept-review";
 import { reviewChangeRpc } from "../shared/review";
 import { useLatest } from "./web";
 import { usePageHide } from "./window-events";
@@ -40,6 +40,9 @@ export function KeptReview({ workspace, tab, children }: KeptReviewProps): React
   const shown = useSyncExternalStore(review.subscribe, review.value);
   const metadata = useWorkspace(workspace, (each) => each.metadata);
 
+  const reviewed =
+    useWorkspace(workspace, (each) => reviewedIn(each.metadata), sameReviewed) ?? undefined;
+
   useEffect(() => {
     if (metadata !== null) {
       review.told(toldIn(metadata, review.writer));
@@ -54,11 +57,12 @@ export function KeptReview({ workspace, tab, children }: KeptReviewProps): React
     (): ReviewState => ({
       comments: shown.comments,
       message: shown.message,
+      reviewed,
       onChange: (...changes) => {
         void review.change(...changes);
       },
     }),
-    [shown, review],
+    [shown, reviewed, review],
   );
 
   // A tab showed unsaved work while it kept comments, before reviews were kept on the workspace,

@@ -10,7 +10,7 @@ import { barCommand, fileBarActions, fileBarKeys, shownBare } from "./bar-comman
 import { barLabel, countsOf } from "./counts";
 import { fileBar, KeyboardFocusContext } from "./focus";
 import { FontSizesContext } from "./fonts";
-import { groups } from "./groups";
+import { statusOf } from "./groups";
 import type { OpenFile } from "./groups";
 import { hintsIn, ListShownContext } from "./key-hints";
 import { Hinted } from "./key-strip";
@@ -18,6 +18,7 @@ import { useBarFocus, useCommands } from "./keyboard";
 import type { Bar } from "./shortcuts";
 import { whileShown } from "./shown";
 import { ShownDiffsContext, shownFileKey } from "./shown-diffs";
+import { SinceReviewContext } from "./since-review";
 import { onMac, useInsetFocusRing, useLatest } from "./web";
 
 type Diff = RpcOutput<typeof diffRpc>;
@@ -224,7 +225,8 @@ export function FileBar({
     barCommand(command, own, fileBarKeys(file, index, { bar, diff }, onExpand), focus, controls),
   );
 
-  const label = barLabel(groups[file.group].status, file.path, diff);
+  const status = statusOf(file.group, useContext(SinceReviewContext) !== undefined);
+  const label = barLabel(status, file.path, diff);
 
   return (
     <View
@@ -253,7 +255,7 @@ export function FileBar({
           onHeight?.(height);
         })}
       >
-        <Text style={styles.status}>{groups[file.group].status}</Text>
+        <Text style={styles.status}>{status}</Text>
         <BarPath file={file} diff={diff} styles={styles} />
         <LineCounts diff={diff} styles={styles} />
         <View style={styles.controls}>

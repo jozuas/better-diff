@@ -89,6 +89,11 @@ function server({ pages, last, diffs, send }: Daemon, asked: Asked): FeedbackSer
 
       return diff;
     },
+    keepWorktree: async () => {
+      await Promise.resolve();
+
+      return { tree: "7777aaaa" };
+    },
     send: async (agent, prompt, review, delivery) => {
       asked.sends.push([agent, prompt, review, delivery]);
       await send?.(agent, prompt, review, delivery);
@@ -289,7 +294,7 @@ async function told(
 const offDiff = { ...comment, line: 7, id: 2 };
 
 test("once comments are sent, the panel says who to, and how many weren't, as their lines are no longer in their diffs", async () => {
-  await expect(told([comment])).resolves.toStrictEqual({
+  await expect(told([comment])).resolves.toMatchObject({
     message: "Feedback sent to Reviewer.",
     variant: "success",
     sent: [comment],
@@ -301,7 +306,7 @@ test("once comments are sent, the panel says who to, and how many weren't, as th
     message:
       "Feedback sent to Reviewer. 2 comments weren't, as their lines are no longer in their diffs.",
   });
-  await expect(told([offDiff])).resolves.toStrictEqual({
+  await expect(told([offDiff])).resolves.toMatchObject({
     message: "Nothing was sent. 1 comment wasn't, as its line is no longer in its diffs.",
     variant: "warning",
     sent: [],
@@ -335,6 +340,7 @@ test("a send that fails says why, and has sent nothing", async () => {
     message: "Couldn't send feedback: The agent is gone.",
     variant: "error",
     sent: [],
+    reviewed: undefined,
   });
   await expect(told([comment], other)).resolves.toMatchObject({
     message: "Couldn't send feedback: gone",
@@ -342,9 +348,8 @@ test("a send that fails says why, and has sent nothing", async () => {
 });
 
 test("once comments have been sent with the message, they no longer pend, and the message is empty again, unless it's changed since, and where none were sent, nothing changes", () => {
-  const sent = { message: "", variant: "success", sent: [comment] } as const;
-  const none = { message: "", variant: "warning", sent: [] } as const;
-
+  const sent = { message: "", variant: "success", sent: [comment], reviewed: undefined } as const;
+  const none = { message: "", variant: "warning", sent: [], reviewed: undefined } as const;
   const pending = { comments: [comment], message: "Fix these." };
 
   expect(changedBy(pending, changesAfter(sent, "Fix these."))).toStrictEqual(noReview);

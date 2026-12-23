@@ -8,7 +8,7 @@ import type { NumberedLine } from "../client/lines";
 import type { Numbering } from "../client/numbering";
 import type { diffRpc } from "../shared/diff";
 import { changedBy, review } from "../shared/review";
-import type { ReviewChange } from "../shared/review";
+import type { ReviewChange, ReviewedWorktree } from "../shared/review";
 import { filePath } from "./file-names";
 import { hunkLines } from "./hunk-lines";
 
@@ -78,6 +78,12 @@ export const keptComment = review.shape.comments.element;
 // A comment's id, few, so that changes are often of the same comment.
 const commentId = fc.integer({ min: 1, max: 20 });
 
+// The worktree as a review was sent of it.
+export const reviewedWorktree: fc.Arbitrary<ReviewedWorktree> = fc.record(
+  { tree: fc.constantFrom("7777aaaa", "8888bbbb"), sent: fc.integer({ min: 0, max: 3 }) },
+  { noNullPrototype: true },
+);
+
 // Any change of a review, as a view makes it.
 export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
   reviewComment.map((comment): ReviewChange => ({ kind: "add", comment })),
@@ -87,8 +93,12 @@ export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
   ),
   fc.record({ kind: fc.constant("delete" as const), id: commentId }, { noNullPrototype: true }),
   fc.record(
-    { kind: fc.constant("sent" as const), comments: fc.array(reviewComment, { maxLength: 3 }) },
-    { noNullPrototype: true },
+    {
+      kind: fc.constant("sent" as const),
+      comments: fc.array(reviewComment, { maxLength: 3 }),
+      reviewed: reviewedWorktree,
+    },
+    { requiredKeys: ["kind", "comments"], noNullPrototype: true },
   ),
   fc.record(
     { kind: fc.constant("message" as const), text: commentBody, said: commentBody },

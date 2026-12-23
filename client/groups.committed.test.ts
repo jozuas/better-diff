@@ -9,6 +9,7 @@ import {
   fileGroups,
   openAfter,
   placeholder,
+  statusOf,
   sidebarGroups,
   uncommittedSide,
   underFilter,
@@ -301,4 +302,14 @@ test("the files under the filter are those whose rows the sidebar lists under it
       );
     }),
   );
+});
+
+test("a file's bar says which group it was opened from, and for a file changed since the last review, that it changed, committed or not", () => {
+  const statuses = ["MODIFIED", "UNTRACKED", "STAGED", "COMMITTED"];
+
+  expect(fileGroups.map((group) => statusOf(group, false))).toStrictEqual(statuses);
+  expect(fileGroups.map((group) => statusOf(group, true))).toStrictEqual([
+    ...statuses.slice(0, 3),
+    "CHANGED",
+  ]);
 });

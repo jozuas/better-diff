@@ -4,7 +4,7 @@ import { z } from "zod";
 import { diff, hideWhitespace, numbering } from "./diff";
 
 // A commit's name, in full, which names nothing else to git, as an option would.
-const hash = z.string().regex(/^[0-9a-f]+$/u);
+export const hash = z.string().regex(/^[0-9a-f]+$/u);
 
 // What a tab picks as either of the two: the worktree, the default base, a branch, by its full
 // name, as `refs/remotes/origin/main`, or a commit, by its hash. Each is the same whichever of the

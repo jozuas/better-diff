@@ -8,15 +8,9 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { changesRpc } from "../shared/changes";
 import { commitRpc, committedFilesRpc, comparisonRpc } from "../shared/comparison";
-import {
-  betweenRead,
-  committedFilesQuery,
-  narrowingRead,
-  selectedRead,
-  selectionGone,
-} from "./committed-files";
-import type { Narrowing } from "./committed-files";
-import { commitsReadOf, comparedOf } from "./compared-model";
+import { betweenRead, committedFilesQuery, selectedRead, selectionGone } from "./committed-files";
+import type { SelectedRead } from "./committed-files";
+import { commitsReadOf, comparedOf, narrowingReadOf } from "./compared-model";
 import type { CommitsRead, Compared, Read } from "./compared-model";
 import { forgotten } from "./comparison";
 import type { Comparison, Picked, SelectedCommit } from "./comparison";
@@ -31,6 +25,8 @@ import { commitsOf } from "./refresh";
 import { narrowedOf } from "./selecting";
 import type { Seen } from "./selecting";
 import type { SidebarState } from "./sidebar";
+import { sinceReviewIn } from "./since-review";
+import type { SinceReviewState } from "./since-review";
 import { keptOf, shownIn, startingTab, tabState } from "./tab-state";
 import type { Narrowed, Selected } from "./tab-state";
 import { useLatest } from "./web";
@@ -41,7 +37,7 @@ type Listed = RpcOutput<typeof changesRpc>;
 interface Comparing extends Picked {
   selected: Selected | undefined;
   onPicked: (picked: Picked) => void;
-  // Selects COMMITS's heading in place of a commit its group no longer lists.
+  // Selects COMMITS's heading in place of what's gone, as a commit its group no longer lists is.
   onGone: () => void;
 }
 
@@ -56,7 +52,7 @@ function useSelected(
   const readCommit = useRpc(commitRpc);
   const input = selectedRead(comparison, narrowed);
 
-  const read = useQuery({
+  const { isPending, data, error } = useQuery({
     queryKey: [...commitsOf(directory), "commit", JSON.stringify(input)],
     queryFn: async () => {
       if (input === undefined) {
@@ -71,14 +67,14 @@ function useSelected(
     staleTime: Infinity,
   });
 
-  return read;
+  return useMemo(() => ({ isPending, data, error }), [isPending, data, error]);
 }
 
 // Tells the tab to forget a base or a head the repository no longer has, once the comparison is
-// read of it, and a commit selected that its group no longer lists.
+// read of it, and what's selected that's gone, as selectionGone has it.
 function useForgetting(
   comparison: Comparison | undefined,
-  selected: SelectedCommit | null | undefined,
+  { commit, since }: SelectedRead,
   comparing: Comparing,
 ): void {
   const latest = useLatest(comparing);
@@ -92,10 +88,10 @@ function useForgetting(
   }, [latest, comparison]);
 
   useEffect(() => {
-    if (selectionGone(selected, narrowedOf(latest.current.selected))) {
+    if (selectionGone({ commit, since }, narrowedOf(latest.current.selected))) {
       latest.current.onGone();
     }
-  }, [latest, selected]);
+  }, [latest, commit, since]);
 }
 
 // The last of what was read, while more is being read.
@@ -110,24 +106,15 @@ function useLastRead<Data>(read: Data | undefined): Data | undefined {
   return now;
 }
 
-// What narrows the committed files, as read of the commit the tab keeps selected.
-function useNarrowing(selected: Read<SelectedCommit | null>, narrowed: Narrowed | undefined) {
-  const { isPending, data, error } = selected;
-
-  return useMemo<Read<Narrowing>>(
-    () => ({ isPending, data: narrowingRead(narrowed, data), error }),
-    [isPending, data, error, narrowed],
-  );
-}
-
 // What the tab compares, as read, and its commits, each as last read: the worktree's changes as
 // they're listed, and the commits all as read together, while more of them is read, so that the
 // sidebar and the view never show the files of one comparison with the commits of another, and
 // the worktree's changes refresh while they're read. Tells the tab to forget a base or a head the
-// repository no longer has, and a commit selected that its group no longer lists.
+// repository no longer has, and what's selected that's gone.
 function useCompared(
   directory: string,
   changes: Listed | undefined,
+  sinceReview: SinceReviewState,
   comparing: Comparing,
 ): [Compared | undefined, CommitsRead | undefined, UseQueryResult<Comparison>] {
   const { base, head } = comparing;
@@ -145,7 +132,13 @@ function useCompared(
   });
 
   const selected = useSelected(directory, comparison.data, narrowed);
-  const narrowing = useNarrowing(selected, narrowed);
+  const since = sinceReviewIn(comparison.data, sinceReview.read);
+
+  const narrowing = useMemo(
+    () => narrowingReadOf(narrowed, selected, since),
+    [narrowed, selected, since],
+  );
+
   const between = betweenRead(comparison.data, narrowing.data);
 
   const files = useQuery({
@@ -177,9 +170,14 @@ function useCompared(
   );
 
   const commits = useLastRead(read) ?? otherwise;
-  const compared = useMemo(() => comparedOf(changes, commits), [changes, commits]);
+  const sinceReviewCount = useLastRead(sinceReview.row)?.count;
 
-  useForgetting(comparison.data, selected.data, comparing);
+  const compared = useMemo(
+    () => comparedOf(changes, commits, sinceReviewCount),
+    [changes, commits, sinceReviewCount],
+  );
+
+  useForgetting(comparison.data, { commit: selected.data, since: since.data }, comparing);
 
   return [compared, commits, comparison];
 }
@@ -251,7 +249,12 @@ export interface KeptPanelState {
 // nothing uncommitted while the uncommitted changes are selected, as once an agent commits them
 // all, COMMITS's heading is selected in their place, where the branch has commits, and the first
 // committed file opens, as when a tab starts.
-function useKeptState(tab: PluginTab, directory: string, changes: Listed | undefined) {
+function useKeptState(
+  tab: PluginTab,
+  directory: string,
+  changes: Listed | undefined,
+  sinceReview: SinceReviewState,
+) {
   const [kept, keep] = useTabState(tab, tabState, startingTab);
   const started = shownIn(kept);
   const [filter, setFilter] = useState(started.filter);
@@ -267,7 +270,7 @@ function useKeptState(tab: PluginTab, directory: string, changes: Listed | undef
   const [uncommitted, setUncommitted] = useState<Open>();
   const hidden = { filter, collapsed };
 
-  const [compared, commits, comparison] = useCompared(directory, changes, {
+  const [compared, commits, comparison] = useCompared(directory, changes, sinceReview, {
     ...picked,
     selected: keptSelection,
     onPicked: setPicked,
@@ -364,11 +367,19 @@ interface KeptPanelProps {
   directory: string;
   // The worktree's changes, once they're listed.
   changes: Listed | undefined;
+  // The changes since the last review, as read.
+  sinceReview: SinceReviewState;
   children: (kept: KeptPanelState) => ReactElement;
 }
 
 // What the panel shows of its tab, as the tab kept it, and keeps it, and what the tab compares, as
 // read, for what's rendered with them.
-export function KeptPanel({ tab, directory, changes, children }: KeptPanelProps): ReactElement {
-  return <>{children(useKeptState(tab, directory, changes))}</>;
+export function KeptPanel({
+  tab,
+  directory,
+  changes,
+  sinceReview,
+  children,
+}: KeptPanelProps): ReactElement {
+  return <>{children(useKeptState(tab, directory, changes, sinceReview))}</>;
 }

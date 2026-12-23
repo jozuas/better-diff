@@ -2,13 +2,13 @@ import { fileGroups, reachedFile } from "./groups";
 import type { CommitGroup, Open, OpenFile, SectionName, SidebarGroup } from "./groups";
 import type { Selected, SelectedIn } from "./tab-state";
 
-// What a stop in the sidebar is in: a section, or the row of the uncommitted changes, at the top of
-// Commits.
-export type StopGroup = SectionName | "uncommitted";
+// What a stop in the sidebar is in: a section, or one of the rows at the top of Commits, of the
+// uncommitted changes, or of the changes since the last review.
+export type StopGroup = SectionName | "uncommitted" | "sinceReview";
 
 // A place in the sidebar that keys move focus to: a group's heading, without a path, a file's row,
 // or in a group of commits, a row by its commit's hash, or the row that lists more of them, or the
-// row of the uncommitted changes.
+// row of the uncommitted changes, or of the changes since the last review.
 export interface SidebarStop {
   group: StopGroup;
   path?: string | undefined;
@@ -17,8 +17,15 @@ export interface SidebarStop {
 // The row of the uncommitted changes, at the top of Commits.
 export const uncommittedRow = { group: "uncommitted", path: "uncommitted" } as const;
 
-export function isUncommittedRow({ group }: SidebarStop): boolean {
-  return group === uncommittedRow.group;
+// The row of the changes since the last review, under it.
+export const sinceReviewRow = { group: "sinceReview", path: "sinceReview" } as const;
+
+export type ChangesStop = typeof uncommittedRow | typeof sinceReviewRow;
+
+// Which of the two rows Commits has above its groups of commits.
+export interface RowsShown {
+  uncommitted: boolean;
+  sinceReview: boolean;
 }
 
 // What the row that lists more of a group's commits has in place of a commit's hash.
@@ -71,16 +78,17 @@ export function fileStops(
   return sidebar.flatMap(({ name, paths }) => stopsOf(name, paths, collapsed));
 }
 
-// The rows and headings of Commits, in order: the row of the uncommitted changes, while it has it,
-// and then each group of commits' heading, and the rows of the commits it lists under it, while
-// it's expanded.
+// The rows and headings of Commits, in order: the row of the uncommitted changes, and that of the
+// changes since the last review, while it has each, and then each group of commits' heading, and
+// the rows of the commits it lists under it, while it's expanded.
 export function commitStops(
-  uncommitted: boolean,
+  { uncommitted, sinceReview }: RowsShown,
   commits: readonly ListedCommits[],
   collapsed: readonly SectionName[],
 ): SidebarStop[] {
   return [
     ...(uncommitted ? [uncommittedRow] : []),
+    ...(sinceReview ? [sinceReviewRow] : []),
     ...commits.flatMap(({ group, rows }) => stopsOf(group, rows, collapsed)),
   ];
 }
@@ -139,15 +147,25 @@ export function commitOfStop({ group, path }: SidebarStop): SelectedIn | undefin
     : { group: name, hash: path };
 }
 
-// What the row selects in Commits, if it's the row of the uncommitted changes or a commit's.
-export function rowSelects(stop: SidebarStop): SelectedIn | "uncommitted" | undefined {
-  return isUncommittedRow(stop) ? "uncommitted" : commitOfStop(stop);
+// What a row of Commits selects: the uncommitted changes, the changes since the last review, or a
+// commit.
+export type RowSelected = SelectedIn | "uncommitted" | "sinceReview";
+
+// What the row selects in Commits, if it's one that selects something.
+export function rowSelects(stop: SidebarStop): RowSelected | undefined {
+  return stop.group === "uncommitted" || stop.group === "sinceReview"
+    ? stop.group
+    : commitOfStop(stop);
 }
 
 // The stop of what's selected in Commits: its row, or for all of a group of commits, its heading.
 export function selectedStop(selected: Selected): SidebarStop {
   if (selected === "uncommitted") {
     return uncommittedRow;
+  }
+
+  if (selected === "sinceReview") {
+    return sinceReviewRow;
   }
 
   return selected === "commits" || selected === "newOnBase"

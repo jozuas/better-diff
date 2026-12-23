@@ -11,9 +11,10 @@ import type { diffRpc } from "../shared/diff";
 import { hashOf } from "./commits";
 import { plainFile, readFileDiff } from "./committed";
 import { filePath } from "./file-names";
-import { allText, formedVersions, setUpForms, textLines } from "./forms";
+import { allText, formedVersions, setUpForms, textLines, writeTree } from "./forms";
 import type { FormedVersions } from "./forms";
 import { inRepository, timeout } from "./repository";
+import { keep, treeNow } from "./snapshots";
 import { diffAlgorithm } from "./staging";
 
 type Diff = RpcOutput<typeof diffRpc>;
@@ -26,8 +27,35 @@ function shownLines(diff: Pick<Diff, "hunks" | "contents">): NumberedLine[] {
   return [before, ...after, ...diff.hunks.map(numberLines)].flat();
 }
 
+// The file's diff since a review sent of the worktree while it had the file as the index has it.
+async function diffSinceReview(
+  repository: string,
+  path: string,
+  formed: FormedVersions,
+  hideWhitespace: boolean,
+): Promise<[CommentableDiff, Diff]> {
+  writeTree(repository, path, formed, "index");
+
+  const kept = await keep(repository);
+
+  writeTree(repository, path, formed, "worktree");
+
+  const diff = await readFileDiff({
+    directory: repository,
+    from: kept,
+    to: (await treeNow(repository, kept)) ?? "",
+    file: plainFile(path),
+    expand: true,
+    entire: true,
+    hideWhitespace,
+  });
+
+  return [{ diff: "sinceReview", path }, diff];
+}
+
 // The diffs of the file whose lines can be commented on, as the review reads them: its staged and
-// unstaged ones, and where HEAD has the file, its committed one, from no commit to HEAD.
+// unstaged ones, that since a review, and where HEAD has the file, its committed one, from no commit
+// to HEAD.
 async function commentedDiffs(
   repository: string,
   path: string,
@@ -44,8 +72,13 @@ async function commentedDiffs(
     }),
   );
 
+  const toWorktree = [
+    ...uncommitted,
+    await diffSinceReview(repository, path, formed, hideWhitespace),
+  ];
+
   if (formed.versions.head === undefined) {
-    return uncommitted;
+    return toWorktree;
   }
 
   const committed = await readFileDiff({
@@ -59,7 +92,7 @@ async function commentedDiffs(
     commentable: true,
   });
 
-  return [...uncommitted, [{ diff: "committed", path }, committed]];
+  return [...toWorktree, [{ diff: "committed", path }, committed]];
 }
 
 // The text without the whitespace git's --ignore-all-space ignores, of what a generated line has,
@@ -102,7 +135,7 @@ function wrongIn(
 }
 
 test(
-  "a line a file's staged, unstaged or committed diff numbers in HEAD or the worktree is that version's line at that number, and none is numbered in a version without lines, as a binary file or a symlink",
+  "a line a file's staged, unstaged or committed diff, or the one since a review, numbers in HEAD or the worktree is that version's line at that number, and none is numbered in a version without lines, as a binary file or a symlink",
   async () => {
     await fc.assert(
       fc.asyncProperty(
@@ -129,12 +162,13 @@ test(
 );
 
 // The version of the review's that each kind of diff shows in a column, as HEAD's lines show in a
-// staged diff's old one and a committed diff's new one, and the worktree's in an unstaged diff's
-// new one, with the column.
+// staged diff's old one and a committed diff's new one, and the worktree's in the new one of an
+// unstaged diff and of one since a review, with the column.
 const ownVersions = {
   staged: { version: "head", column: "old" },
   unstaged: { version: "worktree", column: "new" },
   committed: { version: "head", column: "new" },
+  sinceReview: { version: "worktree", column: "new" },
 } as const;
 
 // The numbers of the lines the diff shows of the version of the review's that it shows in a column,

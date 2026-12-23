@@ -19,6 +19,7 @@ import {
   comparisonIn,
   groupsOf,
   listingIn,
+  narrowingReadOf,
   sectionsOf,
 } from "./compared-model";
 import type { CommitsRead, Compared, Read, Reads } from "./compared-model";
@@ -123,6 +124,7 @@ test.each([
       uncommitted: uncommittedChanges,
       sections: [],
       committed: undefined,
+      sinceReview: undefined,
     });
     expect(groupsOf(compared, "").map(({ heading }) => heading)).toStrictEqual([
       "MODIFIED FILES (2)",
@@ -138,6 +140,35 @@ test("what was read of the commits before stays shown once the commit selected c
   expect(
     commitsReadOf(readsOf({ comparison: failedRead("git failed") })).otherwise,
   ).toBeUndefined();
+});
+
+const since = { reviewed: { tree: "7777aaaa", sent: 1_700_000_000_000 }, now: "8888bbbb" };
+const sinceReview = { kind: "sinceReview", ...since } as const;
+const atCommit = { group: "commits", hash: commit.hash } as const;
+
+test("what narrows the committed files is read with the commit selected, whatever's read of the changes since the last review", () => {
+  const narrowing = { kind: "commit", group: "commits", commit } as const;
+
+  expect(narrowingReadOf(atCommit, readOf(commit), failedRead("git failed"))).toStrictEqual(
+    readOf(narrowing),
+  );
+  expect(narrowingReadOf(undefined, readOf(null), pendingRead())).toStrictEqual(
+    readOf({ kind: "all" }),
+  );
+  expect(narrowingReadOf(atCommit, pendingRead(), readOf(since))).toStrictEqual(pendingRead());
+  expect(narrowingReadOf(atCommit, failedRead("git failed"), readOf(since))).toStrictEqual(
+    failedRead("git failed"),
+  );
+});
+
+test("what narrows the committed files is read with the changes since the last review while those are selected, whatever's read of a commit", () => {
+  expect(narrowingReadOf("sinceReview", failedRead("git failed"), readOf(since))).toStrictEqual(
+    readOf(sinceReview),
+  );
+  expect(narrowingReadOf("sinceReview", readOf(null), pendingRead())).toStrictEqual(pendingRead());
+  expect(narrowingReadOf("sinceReview", readOf(null), failedRead("git failed"))).toStrictEqual(
+    failedRead("git failed"),
+  );
 });
 
 const groupFiles = fc.uniqueArray(filePath, { maxLength: 3 });

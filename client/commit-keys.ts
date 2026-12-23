@@ -1,15 +1,15 @@
 import { isGroupOpen } from "./groups";
 import type { CommitGroup } from "./groups";
 import type { CommandIn } from "./keymap";
-import { narrowedOf } from "./selecting";
+import { commitSelected, sameSelected } from "./selecting";
 import { moving } from "./sidebar-keys";
 import type { Sidebar } from "./sidebar-keys";
-import { commitOfStop, isUncommittedRow } from "./sidebar-stops";
+import { commitOfStop, rowSelects } from "./sidebar-stops";
 import type { SidebarStop } from "./sidebar-stops";
 import type { Selected } from "./tab-state";
 
-// What keys in a row of Commits act with: the uncommitted changes' row, a commit's, or the row that
-// lists more commits.
+// What keys in a row of Commits act with: the uncommitted changes' row, that of the changes since the
+// last review, a commit's, or the row that lists more commits.
 export interface CommitKeys {
   stop: SidebarStop;
 }
@@ -27,14 +27,9 @@ export function headingSelected(group: CommitGroup, selected: Selected | undefin
 
 // The hash of the commit selected in the group, if one is.
 export function selectedIn(selected: Selected | undefined, group: CommitGroup): string | undefined {
-  const narrowed = narrowedOf(selected);
+  const commit = commitSelected(selected);
 
-  return narrowed !== undefined &&
-    // Stryker disable next-line ConditionalExpression,StringLiteral: all that's new on the base has no group, so it's never one selected in a group all the same.
-    narrowed !== "newOnBase" &&
-    narrowed.group === group
-    ? narrowed.hash
-    : undefined;
+  return commit?.group === group ? commit.hash : undefined;
 }
 
 // → in the uncommitted changes' row: selects them, if they aren't, and moves focus into the view of
@@ -56,26 +51,22 @@ const commitCommands: Record<CommandIn<"commit">, (row: CommitKeys & Sidebar) =>
   groupDown: moving(1, true),
   groupUp: moving(-1, true),
   into: ({ stop, ...sidebar }) => {
-    const commit = commitOfStop(stop);
+    const selects = rowSelects(stop);
     const { list, focus } = sidebar;
 
-    if (isUncommittedRow(stop)) {
+    if (selects === "uncommitted") {
       return intoUncommitted(sidebar);
     }
 
-    if (commit === undefined) {
+    if (selects === undefined) {
       return false;
     }
 
-    const opened =
-      selectedIn(list.selected, commit.group) === commit.hash &&
-      isGroupOpen(list.open, "committed");
-
-    if (!opened) {
-      list.onSelect?.(commit);
+    if (!sameSelected(list.selected, selects) || !isGroupOpen(list.open, "committed")) {
+      list.onSelect?.(selects);
     }
 
-    focus.toGroup("committed", commit);
+    focus.toGroup("committed", selects);
 
     return true;
   },
@@ -91,10 +82,10 @@ const commitCommands: Record<CommandIn<"commit">, (row: CommitKeys & Sidebar) =>
 };
 
 // Does what the command does with focus in a row of Commits, and says whether it did anything: ↓
-// and ↑ move focus on through Commits, selecting the uncommitted changes or the commit of each row
-// they reach, Alt+↓ and Alt+↑ move it from heading to heading, → moves focus into the diffs of
-// what the row selects, selecting it first if it isn't, and Escape in a commit's row selects
-// COMMITS's heading.
+// and ↑ move focus on through Commits, selecting the uncommitted changes, the changes since the
+// last review, or the commit of each row they reach, Alt+↓ and Alt+↑ move it from heading to
+// heading, → moves focus into the diffs of what the row selects, selecting it first if it isn't,
+// and Escape in a commit's row selects COMMITS's heading.
 export function commitKey(
   command: CommandIn<"commit">,
   row: CommitKeys,

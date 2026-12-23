@@ -1,5 +1,6 @@
 import { agoOf } from "./commit-lists";
 import type { SelectedCommit } from "./comparison";
+import { agoLabel } from "./feedback";
 
 // How the bar of a commit dates it: its day and its time to the minute, in the user's locale, as
 // "1 Dec 2026, 16:38".
@@ -73,4 +74,10 @@ export function factsOf(
     ...(committed === written ? [] : [{ label: "Committed", value: committed }]),
     ...parentsOf(commit.parents),
   ];
+}
+
+// What the bar over the changes since the last review says: when the review was sent, in
+// milliseconds since 1970, and how long ago that is as of `now`.
+export function sinceReviewLabel(sent: number, now: number, format: Intl.DateTimeFormat): string {
+  return `Since the review sent ${format.format(sent)} · ${agoLabel(now - sent)}`;
 }

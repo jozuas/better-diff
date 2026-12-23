@@ -5,7 +5,7 @@ import type { ReactElement, ReactNode } from "react";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { dateStyle, factsOf, titled } from "./commit-details";
+import { dateStyle, factsOf, sinceReviewLabel, titled } from "./commit-details";
 import type { SelectedCommit } from "./comparison";
 import { totalsOf } from "./counts";
 import type { DiffQueriesOf } from "./diff-queries";
@@ -235,21 +235,39 @@ export function CommitBar({ commit, countsQuery, theme }: CommitBarProps): React
 }
 
 interface RangeBarProps {
+  // What it says.
   range: string;
+  // What it's called.
+  label?: string;
   theme: PluginTheme;
 }
 
 // Which commits the files under it are the files of, above their diffs, while no commit is selected:
 // in a bar as a commit's is, so the head's changes and what's new on the base aren't taken for
 // each other.
-export function RangeBar({ range, theme }: RangeBarProps): ReactElement {
+export function RangeBar({ range, label = "Commits shown", theme }: RangeBarProps): ReactElement {
   const styles = useStyles(theme);
 
   return (
-    <View role="group" accessibilityLabel="Commits shown" style={styles.bar}>
+    <View role="group" accessibilityLabel={label} style={styles.bar}>
       <Text selectable style={styles.range}>
         {range}
       </Text>
     </View>
+  );
+}
+
+interface SinceReviewBarProps {
+  // When the review was sent, in milliseconds since 1970.
+  sent: number;
+  theme: PluginTheme;
+}
+
+// Which review the files under it changed since, above their diffs, by when it was sent.
+export function SinceReviewBar({ sent, theme }: SinceReviewBarProps): ReactElement {
+  const now = useMinutes();
+
+  return (
+    <RangeBar range={sinceReviewLabel(sent, now, dateFormat)} label="Changes shown" theme={theme} />
   );
 }

@@ -1,6 +1,8 @@
+import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { pendingIn } from "./kept-review";
+import { reviewedWorktree } from "../test/comments";
+import { pendingIn, reviewedIn, sameReviewed } from "./kept-review";
 import type { ReviewComment } from "./review";
 
 const comment: ReviewComment = { path: "a.txt", side: "new", line: 3, id: 2, body: "Why?" };
@@ -21,4 +23,35 @@ test("a workspace whose metadata keeps a review has its comments pending, whatev
       other: { kept: true },
     }),
   ).toBe(2);
+});
+
+const reviewed = { tree: "7777aaaa", sent: 1_700_000_000_000 };
+
+test("the worktree last reviewed from a workspace is the one its metadata keeps with the review", () => {
+  expect(
+    reviewedIn({
+      "better-diff.review": { review: { comments: [], message: "", reviewed }, taken: [] },
+    }),
+  ).toStrictEqual(reviewed);
+});
+
+test("no worktree was reviewed from a workspace whose metadata keeps no review, or one from before any was sent", () => {
+  expect([
+    reviewedIn(),
+    reviewedIn({}),
+    reviewedIn({
+      "better-diff.review": { review: { comments: [comment], message: "" }, taken: [] },
+    }),
+  ]).toStrictEqual(["none", "none", "none"]);
+});
+
+test("the worktree reviewed is the same as read again where it's of the same tree, sent at the same time, or where neither is any", () => {
+  const last = fc.oneof(reviewedWorktree, fc.constantFrom("none" as const, null));
+
+  fc.assert(
+    fc.property(last, last, (one, other) => {
+      expect(sameReviewed(one, structuredClone(one))).toBe(true);
+      expect(sameReviewed(one, other)).toBe(fc.stringify(one) === fc.stringify(other));
+    }),
+  );
 });

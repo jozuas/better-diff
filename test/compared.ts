@@ -127,14 +127,19 @@ export function readsOf(given: Partial<Reads> = {}): Reads {
   };
 }
 
-// What's given of what's read of a comparison: its commits, and the worktree's changes.
-type Given = Partial<Reads> & { changes?: Uncommitted };
+// What's given of what's read of a comparison: its commits, the worktree's changes, and how many
+// files changed since the last review.
+type Given = Partial<Reads> & { changes?: Uncommitted; since?: number };
 
 // What's compared, once all that's given is read, with its commits as they show while nothing's
 // read of them before.
-export function readCompared({ changes = uncommittedChanges, ...given }: Given = {}): ComparedRead {
+export function readCompared({
+  changes = uncommittedChanges,
+  since,
+  ...given
+}: Given = {}): ComparedRead {
   const { read, otherwise } = commitsReadOf(readsOf(given));
-  const compared = comparedOf(changes, read ?? otherwise);
+  const compared = comparedOf(changes, read ?? otherwise, since);
 
   if (compared === undefined) {
     throw new Error("What's compared isn't read.");

@@ -43,10 +43,11 @@ export const hiddenSections: fc.Arbitrary<Hidden> = fc
 // A commit's hash, as git abbreviates one or writes it whole.
 export const commitHash = fc.stringMatching(/^[0-9a-f]{7,40}$/u);
 
-// Anything that can be selected in Commits: the uncommitted changes, all the head's commits, all
-// that's new on the base, or a commit selected in a group of commits.
+// Anything that can be selected in Commits: the uncommitted changes, the changes since the
+// last review, all the head's commits, all that's new on the base, or a commit selected in a group
+// of commits.
 export const selectable: fc.Arbitrary<Selected> = fc.oneof(
-  fc.constantFrom<Selected>("uncommitted", "commits", "newOnBase"),
+  fc.constantFrom<Selected>("uncommitted", "sinceReview", "commits", "newOnBase"),
   fc.record({ group: commitGroup, hash: commitHash }, { noNullPrototype: true }),
 );
 

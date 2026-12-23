@@ -1,6 +1,8 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
+import { hash } from "./comparison";
+
 const side = z.enum(["old", "new"]);
 
 // What tells a line apart from the others of its version, as a comment on it was started: its text,
@@ -44,9 +46,20 @@ const reviewComment = commentTarget.extend({ id: commentId, body: z.string() });
 
 export type ReviewComment = z.infer<typeof reviewComment>;
 
+// The worktree as it was when a review of it was sent: the tree worktree.keep kept it as, and when
+// that was, in milliseconds since 1970.
+const reviewedWorktree = z.object({ tree: hash, sent: z.int() });
+
+export type ReviewedWorktree = z.infer<typeof reviewedWorktree>;
+
 // The review comments pending on a workspace, in the order of their ids, which is the order they
-// were made in, and the message they're to be sent with.
-export const review = z.object({ comments: z.array(reviewComment), message: z.string() });
+// were made in, and the message they're to be sent with, and the worktree as the last review was
+// sent of it: none before the first, or where it couldn't be kept.
+export const review = z.object({
+  comments: z.array(reviewComment),
+  message: z.string(),
+  reviewed: reviewedWorktree.exactOptional(),
+});
 
 export type Review = z.infer<typeof review>;
 
@@ -75,8 +88,14 @@ export const reviewChange = z.discriminatedUnion("kind", [
     said: z.string().exactOptional(),
   }),
   z.object({ kind: z.literal("delete"), id: commentId }),
-  // Comments sent to an agent, which no longer pend, but for those changed since.
-  z.object({ kind: z.literal("sent"), comments: z.array(reviewComment) }),
+  // Comments sent to an agent, which no longer pend, but for those changed since, and the worktree
+  // as they were sent of it, which takes the place of the one the review before was sent of, and
+  // where it couldn't be kept, leaves none.
+  z.object({
+    kind: z.literal("sent"),
+    comments: z.array(reviewComment),
+    reviewed: reviewedWorktree.exactOptional(),
+  }),
   // The message as it's typed, or where the change says what it said, only while it still does.
   z.object({
     kind: z.literal("message"),
@@ -150,33 +169,44 @@ function added(comments: readonly ReviewComment[], comment: ReviewComment): Revi
     : [...comments, comment].toSorted(byId);
 }
 
+// The review once the comments are sent, of the worktree as it was then, if it was kept.
+function sentFrom(
+  { comments, message }: Review,
+  { comments: sent, reviewed }: Extract<ReviewChange, { kind: "sent" }>,
+): Review {
+  const left = { comments: unsent(comments, sent), message };
+
+  return reviewed === undefined ? left : { ...left, reviewed };
+}
+
 // The review once the change is made.
 function changed(current: Review, change: ReviewChange): Review {
   const { comments, message } = current;
 
   if (change.kind === "add") {
-    return { comments: added(comments, change.comment), message };
+    return { ...current, comments: added(comments, change.comment) };
   }
 
   if (change.kind === "edit") {
-    return { comments: edited(comments, change), message };
+    return { ...current, comments: edited(comments, change) };
   }
 
   if (change.kind === "delete") {
-    return { comments: without(comments, change.id), message };
+    return { ...current, comments: without(comments, change.id) };
   }
 
   if (change.kind === "sent") {
-    return { comments: unsent(comments, change.comments), message };
+    return sentFrom(current, change);
   }
 
   if (change.kind === "message") {
     return change.said === undefined || change.said === message
-      ? { comments, message: change.text }
+      ? { ...current, message: change.text }
       : current;
   }
 
   return {
+    ...current,
     comments: restored(comments, change.comments),
     message: bodyOf(message) === undefined ? change.message : message,
   };

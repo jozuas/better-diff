@@ -36,6 +36,7 @@ test("a tab with the uncommitted changes selected lists the worktree's files, an
     uncommitted: changes,
     sections: commitSections(comparison),
     committed: committedOf(comparison, { kind: "all" }, files),
+    sinceReview: undefined,
   });
 });
 
@@ -50,6 +51,7 @@ test("a tab with all the branch's commits selected lists the committed files, an
     uncommitted: changes,
     sections: commitSections(comparison),
     committed: committedOf(comparison, { kind: "all" }, files),
+    sinceReview: undefined,
   });
 });
 

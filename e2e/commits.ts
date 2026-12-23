@@ -140,6 +140,15 @@ export function uncommittedRow(page: Page, none = false): Locator {
   });
 }
 
+// The row of the changes since the last review, under it, by what it says: that there are some, or
+// none.
+export function sinceReviewRow(page: Page, none = false): Locator {
+  return page.getByRole("button", {
+    name: none ? "No changes since last review" : "Changes since last review",
+    exact: true,
+  });
+}
+
 // A row of a commits' group, by the group's heading and the commit's subject.
 export function commitRow(page: Page, heading: string, subject: string): Locator {
   return group(page, heading).getByRole("button", { name: new RegExp(` ${subject}$`, "u") });
@@ -159,6 +168,11 @@ export function fact(bar: Locator, label: string): Locator {
 // is selected.
 export function rangeBar(page: Page): Locator {
   return page.getByRole("group", { name: "Commits shown", exact: true });
+}
+
+// What says, above the diffs of the files changed since the last review, when it was sent.
+export function sinceReviewBar(page: Page): Locator {
+  return page.getByRole("group", { name: "Changes shown", exact: true });
 }
 
 // The bars of the committed files whose diffs show, each by its status and its path.

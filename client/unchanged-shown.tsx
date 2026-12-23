@@ -29,6 +29,7 @@ import {
   toggledEntire,
 } from "./runs";
 import type { CarriedRuns, ShownRuns } from "./runs";
+import { SinceReviewContext } from "./since-review";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -241,18 +242,19 @@ function useUnchangedShown(
 }
 
 // The file the diff's lines are commented on as, of the file a group lists, while they can be
-// commented on, as commentableDiff has it: an uncommitted diff's, and a committed one's that was read
-// with how the review numbers its lines.
+// commented on, as commentableDiff has it: an uncommitted diff's, one's since the last review, and a
+// committed one's that was read with how the review numbers its lines.
 function useCommented({ group, path }: OpenFile, { review }: Diff): CommentableDiff | undefined {
   const commented = useContext(ReviewContext) !== undefined;
+  const sinceReview = useContext(SinceReviewContext) !== undefined;
   const side = uncommittedSide(group);
   const numberedAt = review?.path;
 
   return useMemo(() => {
     const read = numberedAt === undefined ? undefined : { path: numberedAt };
 
-    return commented ? commentableDiff(path, { side, review: read }) : undefined;
-  }, [commented, side, path, numberedAt]);
+    return commented ? commentableDiff(path, { side, review: read, sinceReview }) : undefined;
+  }, [commented, sinceReview, side, path, numberedAt]);
 }
 
 interface UnchangedLinesShownProps {

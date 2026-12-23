@@ -4,14 +4,14 @@ import { sidebarOf } from "../test/sidebar-keys";
 import { commitKey, headingSelected, headingSelects, selectedIn } from "./commit-keys";
 import { sidebarGroups } from "./groups";
 import type { CommitGroup, Open } from "./groups";
-import { moreCommits, uncommittedRow } from "./sidebar-stops";
+import { moreCommits, sinceReviewRow, uncommittedRow } from "./sidebar-stops";
 import type { SidebarStop } from "./sidebar-stops";
 import type { Selected } from "./tab-state";
 
 // A file in COMMITTED FILES, which Files lists while Commits shows.
 const files = sidebarGroups({ modified: [], untracked: [], staged: [], committed: ["c"] });
 
-// Commits: the uncommitted changes' row, then COMMITS's two commits and the row that lists more,
+// Commits: the uncommitted changes' row, that of the changes since the last review, then COMMITS's two commits and the row that lists more,
 // and NEW ON BASE's one commit.
 const commits = [
   { group: "commits", rows: ["h1", "h2", moreCommits] },
@@ -36,6 +36,7 @@ function sidebar({ open, selected, repeat = false, selects = true }: Options = {
   const recorded = sidebarOf(files, open, repeat, {
     commits,
     uncommitted: true,
+    sinceReview: true,
     selected,
     selects,
   });
@@ -68,25 +69,37 @@ test("held down, ↓ selects the commit of the row it stops at only once keys st
   expect(done).toStrictEqual([{ passSelected: { group: "commits", hash: "h2" } }, { stop: h2 }]);
 });
 
-test("↑ from COMMITS's heading moves focus to the uncommitted changes' row, selecting them, and ↓ from there to the heading, selecting nothing", () => {
+test("↑ from COMMITS's heading moves focus to the row of the changes since the last review, and then to the uncommitted changes', selecting them, and ↓ from there back, selecting nothing at the heading", () => {
   const { done, key } = sidebar();
 
   key({ group: "commits" }, "up");
+  key(sinceReviewRow, "up");
   key(uncommittedRow, "down");
+  key(sinceReviewRow, "down");
 
   expect(done).toStrictEqual([
+    { select: "sinceReview" },
+    { stop: sinceReviewRow },
     { select: "uncommitted" },
     { stop: uncommittedRow },
+    { select: "sinceReview" },
+    { stop: sinceReviewRow },
     { stop: { group: "commits" } },
   ]);
 });
 
-test("held down, ↑ selects the uncommitted changes only once keys stop passing their row", () => {
+test("held down, ↑ selects the uncommitted changes, or those since the last review, only once keys stop passing their row", () => {
   const { done, key } = sidebar({ repeat: true });
 
   key({ group: "commits" }, "up");
+  key(sinceReviewRow, "up");
 
-  expect(done).toStrictEqual([{ passSelected: "uncommitted" }, { stop: uncommittedRow }]);
+  expect(done).toStrictEqual([
+    { passSelected: "sinceReview" },
+    { stop: sinceReviewRow },
+    { passSelected: "uncommitted" },
+    { stop: uncommittedRow },
+  ]);
 });
 
 test("↓ and ↑ select nothing on the row that lists more commits, nor on a heading", () => {
@@ -118,10 +131,12 @@ test("with Alt, ↓ and ↑ move focus from a row of Commits to the next heading
   key(n1, "groupUp");
   key(h2, "groupUp");
   key(uncommittedRow, "groupDown");
+  key(sinceReviewRow, "groupDown");
 
   expect(done).toStrictEqual([
     { stop: { group: "newOnBase" } },
     { stop: { group: "newOnBase" } },
+    { stop: { group: "commits" } },
     { stop: { group: "commits" } },
     { stop: { group: "commits" } },
   ]);
@@ -201,6 +216,27 @@ test("→ on the uncommitted changes' row, while they're selected, moves focus i
   expect(done).toStrictEqual([{ into: undefined, shows: "uncommitted" }]);
 });
 
+test("→ on the row of the changes since the last review selects them, and moves focus into their files' diffs once their view shows", () => {
+  const { done, commitRowKey } = sidebar({ open: { group: "committed" }, selected: "commits" });
+
+  expect(commitRowKey(sinceReviewRow, "into")).toBe(true);
+  expect(done).toStrictEqual([
+    { select: "sinceReview" },
+    { into: "committed", shows: "sinceReview" },
+  ]);
+});
+
+test("→ on the row of the changes since the last review, while their files' view is open, moves focus into it without selecting them again", () => {
+  const { done, commitRowKey } = sidebar({
+    open: { group: "committed" },
+    selected: "sinceReview",
+  });
+
+  commitRowKey(sinceReviewRow, "into");
+
+  expect(done).toStrictEqual([{ into: "committed", shows: "sinceReview" }]);
+});
+
 test("the Escape key on a commit's row selects COMMITS's heading, showing all the branch's committed files", () => {
   const { done, commitRowKey } = sidebar({ selected: { group: "commits", hash: "h1" } });
 
@@ -211,6 +247,7 @@ test("the Escape key on a commit's row selects COMMITS's heading, showing all th
 test.each<[string, SidebarStop]>([
   ["the row that lists more commits", more],
   ["the uncommitted changes' row", uncommittedRow],
+  ["the row of the changes since the last review", sinceReviewRow],
 ])("the Escape key does nothing on %s, and the page hears it", (_, stop) => {
   const { done, commitRowKey } = sidebar({ selected: "uncommitted" });
 
@@ -254,6 +291,7 @@ test.each<[CommitGroup, Selected | undefined, boolean]>([
   ["commits", "newOnBase", false],
   ["newOnBase", "commits", false],
   ["commits", "uncommitted", false],
+  ["commits", "sinceReview", false],
   ["commits", { group: "commits", hash: "h1" }, false],
   ["newOnBase", { group: "newOnBase", hash: "n1" }, false],
   ["commits", undefined, false],
@@ -268,6 +306,7 @@ test.each<[Selected | undefined, CommitGroup, string | undefined]>([
   ["newOnBase", "newOnBase", undefined],
   ["commits", "commits", undefined],
   ["uncommitted", "commits", undefined],
+  ["sinceReview", "commits", undefined],
   [undefined, "commits", undefined],
 ])("with %j selected, %s has selected %j", (selected, group, hash) => {
   expect(selectedIn(selected, group)).toBe(hash);

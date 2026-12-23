@@ -9,6 +9,12 @@ const all: Narrowing = { kind: "all" };
 const newOnBase: Narrowing = { kind: "newOnBase" };
 const inCommit: Narrowing = { kind: "commit", group: "commits", commit: selectedCommit() };
 
+const sinceReview: Narrowing = {
+  kind: "sinceReview",
+  reviewed: { tree: "7777aaaa", sent: 1_700_000_000_000 },
+  now: "8888bbbb",
+};
+
 test.each([
   ["fix-login since origin/main \u00B7 2 commits", all, {}],
   ["fix-login since origin/main \u00B7 1 commit", all, { ahead: 1 }],
@@ -25,6 +31,7 @@ test.each([
 
 test.each([
   ["a commit is selected, whose bar says it", inCommit, {}],
+  ["what changed since the last review is, whose bar says it", sinceReview, {}],
   ["the head has no commits the base hasn't", all, { ahead: 0 }],
   ["the base has no commits the head hasn't", newOnBase, { behind: 0 }],
   ["there's no base", all, { base: null }],

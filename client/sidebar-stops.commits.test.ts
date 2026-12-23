@@ -17,11 +17,11 @@ import {
   fileOfStop,
   fileStops,
   firstRow,
-  isUncommittedRow,
   listedCommits,
   moreCommits,
   rowSelects,
   selectedStop,
+  sinceReviewRow,
   uncommittedRow,
 } from "./sidebar-stops";
 import type { SidebarStop } from "./sidebar-stops";
@@ -82,28 +82,28 @@ test("a commit's row is its commit's, selected in its group, and a heading, a fi
 });
 
 // What each of the sidebar's stops is: a heading, a file's row, a commit's, the row that lists
-// more commits, or the uncommitted changes' row.
+// more commits, or one of the rows of the worktree's changes.
 function kindsOf({ path, ...stop }: SidebarStop): string[] {
   return [
     ...(path === undefined ? ["heading"] : []),
     ...(fileOfStop({ ...stop, path }) === undefined ? [] : ["file"]),
     ...(commitOfStop({ ...stop, path }) === undefined ? [] : ["commit"]),
     ...(path === moreCommits && fileOfStop({ ...stop, path }) === undefined ? ["more"] : []),
-    ...(isUncommittedRow({ ...stop, path }) ? ["uncommitted"] : []),
+    ...["uncommitted", "sinceReview"].filter((row) => row === stop.group),
   ];
 }
 
-test("each of the stops of Files and of Commits is one of a heading, a file's row, a commit's row, the row that lists more commits, or the uncommitted changes' row", () => {
+test("each of the stops of Files and of Commits is one of a heading, a file's row, a commit's row, the row that lists more commits, or one of the rows of the worktree's changes", () => {
   fc.assert(
     fc.property(
       comparedChanges,
       collapsedSections,
       listedCommitGroups,
-      fc.boolean(),
-      (listed, collapsed, commits, uncommitted) => {
+      fc.record({ uncommitted: fc.boolean(), sinceReview: fc.boolean() }),
+      (listed, collapsed, commits, rows) => {
         const stops = [
           ...fileStops(sidebarGroups(listed), collapsed),
-          ...commitStops(uncommitted, commits, collapsed),
+          ...commitStops(rows, commits, collapsed),
         ];
 
         expect(stops.map((stop) => kindsOf(stop).length)).toStrictEqual(stops.map(() => 1));
@@ -112,10 +112,11 @@ test("each of the stops of Files and of Commits is one of a heading, a file's ro
   );
 });
 
-test("the uncommitted changes' row selects them, a commit's row its commit, and no other stop selects anything", () => {
+test("the rows of the uncommitted changes and of the changes since the last review select those, a commit's row its commit, and no other stop selects anything", () => {
   fc.assert(
     fc.property(fileGroup, filePath, commitGroup, commitHash, (files, path, group, hash) => {
       expect(rowSelects(uncommittedRow)).toBe("uncommitted");
+      expect(rowSelects(sinceReviewRow)).toBe("sinceReview");
       expect(rowSelects({ group, path: hash })).toStrictEqual({ group, hash });
       expect([
         rowSelects({ group }),
@@ -127,16 +128,20 @@ test("the uncommitted changes' row selects them, a commit's row its commit, and 
   );
 });
 
-test("what's selected in Commits has its stop: the uncommitted changes' row, a commit's row, or a group of commits' heading", () => {
+test("what's selected in Commits has its stop: a commit's row, or a group of commits' heading", () => {
   fc.assert(
     fc.property(commitGroup, commitHash, (group, hash) => {
-      expect(selectedStop("uncommitted")).toStrictEqual(uncommittedRow);
       expect(selectedStop({ group, hash })).toStrictEqual({ group, path: hash });
       expect(rowSelects(selectedStop({ group, hash }))).toStrictEqual({ group, hash });
       expect(selectedStop("commits")).toStrictEqual({ group: "commits" });
       expect(selectedStop("newOnBase")).toStrictEqual({ group: "newOnBase" });
     }),
   );
+});
+
+test("the changes selected in Commits have their rows as their stops", () => {
+  expect(selectedStop("uncommitted")).toStrictEqual(uncommittedRow);
+  expect(selectedStop("sinceReview")).toStrictEqual(sinceReviewRow);
 });
 
 test("the first row is that of the first file the sidebar lists, and no commit's, wherever the sidebar has them", () => {
@@ -153,7 +158,11 @@ test("the first row is that of the first file the sidebar lists, and no commit's
   expect(
     firstRow([
       ...fileStops(sidebarGroups({ modified: ["a"], untracked: [], staged: [] }), ["modified"]),
-      ...commitStops(true, [{ group: "commits", rows: ["a1b2c3d", moreCommits] }], []),
+      ...commitStops(
+        { uncommitted: true, sinceReview: true },
+        [{ group: "commits", rows: ["a1b2c3d", moreCommits] }],
+        [],
+      ),
     ]),
   ).toBeUndefined();
 });

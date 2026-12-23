@@ -15,13 +15,13 @@ import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import type { CommandIn } from "./keymap";
 import { lookOf } from "./reveal";
-import { uncommittedText } from "./selecting";
-import { moreCommits, uncommittedRow } from "./sidebar-stops";
+import { moreCommits } from "./sidebar-stops";
+import type { ChangesStop } from "./sidebar-stops";
 import type { SidebarStyles } from "./sidebar-styles";
 import { onMac } from "./web";
 
-// What a row of Commits hears keys with: a commit's, the one that lists more, or the uncommitted
-// changes'.
+// What a row of Commits hears keys with: a commit's, the one that lists more, or a row of the
+// worktree's changes.
 export type OnCommitKey = (
   command: CommandIn<"commit">,
   row: CommitKeys,
@@ -214,9 +214,10 @@ export function MoreRow({
   );
 }
 
-interface UncommittedRowProps {
-  // How many files the uncommitted changes change.
-  count: number;
+interface ChangesRowProps {
+  stop: ChangesStop;
+  // What it says, and at its end, how many files its changes change, if any.
+  text: { label: string; files: string | undefined };
   selected: boolean;
   onSelect: () => void;
   onCommitKey: OnCommitKey;
@@ -224,41 +225,39 @@ interface UncommittedRowProps {
   commitStyles: CommitStyles;
 }
 
-// The row of the uncommitted changes, at the top of Commits: "Uncommitted changes", with how many
-// files they change at its end, or "No uncommitted changes". Pressed, it selects them, so Files
-// lists them. With focus in it, keys move focus on through Commits, and → moves it into the diff
-// of what's open of them.
-export function UncommittedRow({
-  count,
+// A row of the worktree's changes, at the top of Commits: those uncommitted, or those since the last
+// review, with how many files they change at its end, or that there are none. Pressed, it selects
+// them, so Files lists them. With focus in it, keys move focus on through Commits, and → moves it
+// into the diff of what's open of them.
+export function ChangesRow({
+  stop,
+  text: { label, files },
   selected,
   onSelect,
   onCommitKey,
   styles,
   commitStyles,
-}: UncommittedRowProps): ReactElement {
+}: ChangesRowProps): ReactElement {
   const { focused, revealed, handlers } = useRowFocus();
   const look = lookOf(selected, true, revealed);
   const id = useId();
   const focus = useContext(KeyboardFocusContext);
   const buttonRef = useRef<View>(null);
-  const { label, files } = uncommittedText(count);
 
   useLayoutEffect(
     () =>
-      focus.addRow(uncommittedRow, {
+      focus.addRow(stop, {
         focus: () => {
           buttonRef.current?.focus();
         },
       }),
-    [focus],
+    [focus, stop],
   );
 
-  useCommands(id, "commit", (command, _own, repeat) =>
-    onCommitKey(command, { stop: uncommittedRow }, repeat),
-  );
+  useCommands(id, "commit", (command, _own, repeat) => onCommitKey(command, { stop }, repeat));
 
   return (
-    <View nativeID={id} style={commitStyles.uncommitted}>
+    <View nativeID={id}>
       <Hinted focused={focused} hints={() => hintsIn.uncommitted(onMac())} />
       <Pressable
         ref={buttonRef}

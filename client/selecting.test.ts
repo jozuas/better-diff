@@ -5,6 +5,7 @@ import { commitGroup, selectable as selected } from "../test/committed-changes";
 import { comparisonOf, feature } from "../test/compared";
 import { filePath } from "../test/file-names";
 import {
+  commitSelected,
   committedAway,
   groupsShown,
   hasTabs,
@@ -15,6 +16,7 @@ import {
   seenAgain,
   seenOf,
   selectedOf,
+  sinceReviewText,
   tabLabel,
   uncommittedCount,
   uncommittedText,
@@ -53,10 +55,22 @@ test("the row of the uncommitted changes says there are none, without a count, w
   expect(uncommittedText(0)).toStrictEqual({ label: "No uncommitted changes", files: undefined });
 });
 
+test.each([
+  [0, "No changes since last review", undefined],
+  [1, "Changes since last review", "1 file"],
+  [6, "Changes since last review", "6 files"],
+])(
+  "the row of the changes since the last review, to %i files, says %j, with %j at its end",
+  (count, label, files) => {
+    expect(sinceReviewText(count)).toStrictEqual({ label, files });
+  },
+);
+
 test.each<[number | undefined, Selected | undefined, boolean]>([
   [3, "commits", true],
   [3, { group: "commits", hash: "h1" }, true],
   [3, undefined, true],
+  [3, "sinceReview", true],
   [3, "uncommitted", false],
   [0, "commits", false],
   [undefined, "commits", false],
@@ -112,12 +126,24 @@ test.each<[Selected | undefined, unknown]>([
   ["commits", undefined],
   [undefined, undefined],
   ["newOnBase", "newOnBase"],
+  ["sinceReview", "sinceReview"],
   [
     { group: "commits", hash: "h1" },
     { group: "commits", hash: "h1" },
   ],
 ])("with %j selected, the committed files are narrowed to %j", (shown, narrowed) => {
   expect(narrowedOf(shown)).toStrictEqual(narrowed);
+});
+
+test("a commit is selected in Commits where neither the changes of the worktree nor all of a group of commits are", () => {
+  const commit = { group: "commits", hash: "h1" } as const;
+
+  expect(commitSelected(commit)).toBe(commit);
+  expect(
+    (["uncommitted", "sinceReview", "commits", "newOnBase", undefined] as const).map(
+      commitSelected,
+    ),
+  ).toStrictEqual([undefined, undefined, undefined, undefined, undefined]);
 });
 
 test.each([
@@ -153,15 +179,18 @@ test.each<[string, Parameters<typeof selectedOf>[2], number, Selected]>([
   expect(selectedOf(undefined, comparisonOf({ ahead }), uncommitted)).toBe(starts);
 });
 
-// Anything committed that can be selected in Commits.
+// Anything that can be selected in Commits but the uncommitted changes.
 const committed = selected.filter((each) => each !== "uncommitted");
 
-test("with a head other than the worktree, which has no uncommitted changes, COMMITS's heading is selected in their place, as a tab starts, and anything else as kept", () => {
+test("with a head other than the worktree, which has no uncommitted changes, nor any since a review, COMMITS's heading is selected in their place, as a tab starts, and anything else as kept", () => {
+  const compared = committed.filter((each) => each !== "sinceReview");
+
   fc.assert(
-    fc.property(committed, someOrNone, (kept, changes) => {
+    fc.property(compared, someOrNone, (kept, changes) => {
       const comparison = comparisonOf({ head: feature });
 
       expect(selectedOf("uncommitted", comparison, changes)).toBe("commits");
+      expect(selectedOf("sinceReview", comparison, changes)).toBe("commits");
       expect(selectedOf(undefined, comparison, changes)).toBe("commits");
       expect(selectedOf(kept, comparison, changes)).toBe(kept);
     }),
@@ -260,7 +289,7 @@ test.each<[string, Seen | undefined, Seen]>([
 
 // What's selected in Commits, of a few commits, by hashes that may be the names of the rest.
 const someSelected: fc.Arbitrary<Selected> = fc.oneof(
-  fc.constantFrom<Selected>("uncommitted", "commits", "newOnBase"),
+  fc.constantFrom<Selected>("uncommitted", "sinceReview", "commits", "newOnBase"),
   fc.record(
     { group: commitGroup, hash: fc.constantFrom("a1b2c3d", "e4f5a6b", "commits") },
     { noNullPrototype: true },

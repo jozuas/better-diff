@@ -1,7 +1,7 @@
 import { withIntentToAdd } from "./changes";
 import type { Entry } from "./changes";
 import { changesFrom, diffOptions, ignoringWhitespace, listingOf } from "./file-changes";
-import type { Changes, Listing, Side } from "./file-changes";
+import type { Between, Changes, Listing, Side } from "./file-changes";
 import { git } from "./git";
 import { headerOf, lineStarts } from "./patch";
 import type { Header } from "./patch";
@@ -62,7 +62,7 @@ function pathsOf({ path, listing }: ListedFile): string[] {
 async function diffOf(
   directory: string,
   batch: Batch,
-  between: readonly string[],
+  between: Between,
   paths: string[],
   added: string[],
   options: readonly string[],
@@ -77,8 +77,9 @@ async function diffOf(
       : await git(
           directory,
           "diff",
-          [...between, ...(batch === "own" ? ["--no-renames"] : []), ...options],
+          [...between.options, ...(batch === "own" ? ["--no-renames"] : []), ...options],
           paths,
+          { alternates: between.alternates },
         );
 
   return diff;
@@ -95,7 +96,7 @@ interface Diffs {
 async function diffsOf(
   directory: string,
   batch: Batch,
-  between: readonly string[],
+  between: Between,
   files: readonly ListedFile[],
   hideWhitespace: boolean | undefined,
 ): Promise<Diffs | undefined> {
@@ -237,7 +238,7 @@ function changesIn(
 // Each file's changes that the diffs of several read.
 async function readBatch(
   directory: string,
-  between: readonly string[],
+  between: Between,
   batch: Batch,
   files: readonly ListedFile[],
   hideWhitespace: boolean | undefined,
@@ -253,15 +254,14 @@ function chunksOf<T>(items: readonly T[]): T[][] {
   return items.length === 0 ? [] : [items.slice(0, 50), ...chunksOf(items.slice(50))];
 }
 
-// The changes of each of the files, as listed, by path, that diffs of several read, of what
-// `git diff` takes the diffs to go between, a side's options or two commits, with their diffs with
-// whitespace changes hidden where they're to be hidden.
+// The changes of each of the files, as listed, by path, that diffs of several read, of what the diffs
+// go between, with their diffs with whitespace changes hidden where they're to be hidden.
 // They're the changes the file's diff on its own would read: a file left out has to be read on its
 // own.
 export async function batchedFiles(
   directory: string,
   files: readonly ListedFile[],
-  between: readonly string[],
+  between: Between,
   hideWhitespace?: boolean,
 ): Promise<Map<string, Changes>> {
   const batches = (["own", "renamed", "moved"] as const).flatMap((batch) =>
@@ -289,7 +289,8 @@ export async function batchedChanges(
   hideWhitespace?: boolean,
 ): Promise<Map<string, Changes>> {
   const files = [...listings].map(([path, listed]) => ({ path, listing: listingOf(listed, side) }));
-  const changes = await batchedFiles(directory, files, diffOptions[side], hideWhitespace);
+  const between = { options: diffOptions[side] };
+  const changes = await batchedFiles(directory, files, between, hideWhitespace);
 
   return changes;
 }

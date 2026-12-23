@@ -53,6 +53,16 @@ export const groups: Record<GroupName, Group> = {
   committed: { title: "COMMITTED FILES", status: "COMMITTED", side: "committed" },
 };
 
+// The status of a file changed since the last review, listed as the committed ones are, though what
+// changed it may not be committed.
+const changedStatus = "CHANGED";
+
+// The file bar's status for a file opened from the group, of the files changed since the last review
+// or not.
+export function statusOf(group: GroupName, sinceReview: boolean): string {
+  return sinceReview && group === "committed" ? changedStatus : groups[group].status;
+}
+
 // The worktree's groups, in the sidebar's order.
 export const worktreeGroups: readonly WorktreeGroup[] = ["modified", "untracked", "staged"];
 

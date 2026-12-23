@@ -59,6 +59,11 @@ function server(asked: Asked): FeedbackServer {
 
       return diffOf(diff);
     },
+    keepWorktree: async () => {
+      await Promise.resolve();
+
+      return { tree: "7777aaaa" };
+    },
     send: async (...sent) => {
       asked.sends.push(sent);
       await Promise.resolve();
@@ -75,10 +80,11 @@ test("feedback sent to a new agent starts one in the workspace as the template s
   const told = await feedbackTo(server(asked), "/repository", [comment], { template }, "Fix it.");
   const { attachment } = reviewOf("/repository", [comment], ({ diff }) => diffOf(diff));
 
-  expect(told).toStrictEqual({
+  expect(told).toMatchObject({
     message: "Feedback sent to a new agent.",
     variant: "success",
     sent: [comment],
+    reviewed: { tree: "7777aaaa" },
   });
   expect(asked.starts).toStrictEqual([[template, "Fix it.", attachment]]);
   expect(asked.doing).toStrictEqual([]);

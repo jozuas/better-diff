@@ -1,4 +1,5 @@
 import { once } from "node:events";
+import { delimiter } from "node:path";
 
 import { spawnProcess } from "@getpaseo/plugin/server";
 
@@ -54,6 +55,8 @@ const commandOptions = {
   "for-each-ref": [],
   "symbolic-ref": [],
   "hash-object": [],
+  // Stryker disable next-line ArrayDeclaration: git write-tree ignores what isn't an option.
+  "write-tree": [],
 };
 
 // Commands that read their paths from their input: as arguments, as many as a group of files can
@@ -116,6 +119,18 @@ interface Extras {
   signal?: AbortSignal | undefined;
   // The paths that are submodules'.
   submodules?: readonly string[] | undefined;
+  // An object directory the command writes objects to, those its alternates haven't, in place of
+  // the repository's own, which it then reads only as one of its alternates.
+  store?: string | undefined;
+  // Object directories the command reads objects from too. Never those of a command that writes to
+  // the repository, which would take an object one of them has for one the repository has.
+  alternates?: readonly string[] | undefined;
+}
+
+// The object directories as git takes them from its environment: each quoted, as a path can have
+// what separates them.
+function alternatesOf(directories: readonly string[]): string {
+  return directories.map((path) => `"${path.replaceAll(/["\\]/gu, "\\$&")}"`).join(delimiter);
 }
 
 // Runs a git command and returns what it prints, as bytes: files, and so diffs, needn't be UTF-8.
@@ -124,7 +139,7 @@ export async function git(
   command: keyof typeof commandOptions,
   options: readonly string[],
   paths: readonly string[] = [],
-  { input = new Uint8Array(), index, signal, submodules }: Extras = {},
+  { input = new Uint8Array(), index, signal, submodules, store, alternates = [] }: Extras = {},
 ): Promise<Buffer> {
   const pathsOnInput = readsPaths.has(command);
   // `git diff --no-index` diffs files, which its paths name as they are.
@@ -145,8 +160,11 @@ export async function git(
       // An empty unchanged line in a diff keeps its leading space.
       "-c",
       "diff.suppressBlankEmpty=false",
-      // The repository's hooks, such as post-index-change, are for its own index.
-      ...(index === undefined ? [] : ["-c", "core.hooksPath=/dev/null"]),
+      // The repository's hooks, such as post-index-change, are for its own index, and so is
+      // core.safecrlf, which has `git add` refuse a file whose line endings it would convert.
+      ...(index === undefined
+        ? []
+        : ["-c", "core.hooksPath=/dev/null", "-c", "core.safecrlf=false"]),
       // Reading doesn't refresh the index, so it never holds the index lock while an agent's own
       // git command needs it.
       "--no-optional-locks",
@@ -170,8 +188,8 @@ export async function git(
         GIT_DIR: undefined,
         GIT_WORK_TREE: undefined,
         GIT_COMMON_DIR: undefined,
-        GIT_OBJECT_DIRECTORY: undefined,
-        GIT_ALTERNATE_OBJECT_DIRECTORIES: undefined,
+        GIT_OBJECT_DIRECTORY: store,
+        GIT_ALTERNATE_OBJECT_DIRECTORIES: alternatesOf(alternates),
         GIT_INDEX_FILE: index,
         GIT_LITERAL_PATHSPECS: undefined,
         GIT_ICASE_PATHSPECS: undefined,
@@ -202,10 +220,13 @@ export async function git(
   await once(child, "close");
 
   // `git diff --no-index` exits with 1 when the files differ, as --exit-code makes `git diff`, and
-  // when a file is gone, which leaves the diff empty, and `git rev-parse --verify` when what it's
-  // given names nothing.
+  // when a file is gone, which leaves the diff empty, `git rev-parse --verify` when what it's given
+  // names nothing, and `git add --ignore-errors` when it left out files it couldn't read.
   const answered =
-    (noIndex || answersWithOne.has(command) || options.includes("--verify")) &&
+    (noIndex ||
+      answersWithOne.has(command) ||
+      options.includes("--verify") ||
+      options.includes("--ignore-errors")) &&
     child.exitCode === 1;
 
   if (child.exitCode !== 0 && !answered) {

@@ -1,6 +1,6 @@
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
-import type { Told } from "../shared/kept-review";
+import type { LastReviewed, Told } from "../shared/kept-review";
 import { changedBy, noReview, reviewChange } from "../shared/review";
 import type { Review, ReviewChange, ReviewComment, reviewChangeRpc } from "../shared/review";
 import { debounced } from "./debounce";
@@ -17,6 +17,8 @@ type Sent = Omit<RpcInput<typeof reviewChangeRpc>, "workspace">;
 export interface ReviewState {
   comments: readonly ReviewComment[];
   message: string;
+  // The worktree as the last review was sent of it, or that there's none, once it's known.
+  reviewed: LastReviewed | undefined;
   onChange: (...changes: ReviewChange[]) => void;
 }
 

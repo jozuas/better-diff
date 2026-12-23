@@ -46,7 +46,12 @@ export const formedVersions: fc.Arbitrary<FormedVersions> = fc.record({
 const nul = Buffer.from([0]);
 
 // Writes the tree's version of the file, or deletes it for a version without it.
-function writeTree(repository: string, path: string, formed: FormedVersions, tree: Tree): void {
+export function writeTree(
+  repository: string,
+  path: string,
+  formed: FormedVersions,
+  tree: Tree,
+): void {
   const text = formed.versions[tree];
 
   // A file written over a symlink would be written to where it points.

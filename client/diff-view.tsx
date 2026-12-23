@@ -5,7 +5,7 @@ import { memo, useContext, useEffect, useMemo } from "react";
 import { StyleSheet, Text } from "react-native";
 
 import type { Controls } from "./actions";
-import { CommitBar, RangeBar } from "./commit-bar";
+import { CommitBar, RangeBar, SinceReviewBar } from "./commit-bar";
 import { aboveFile, committedView, fileViewKey, viewShows } from "./committed-files";
 import type { Above, Committed } from "./committed-files";
 import { DiffQueries } from "./diff-queries";
@@ -15,6 +15,7 @@ import { FileDiff } from "./file-diff";
 import { FontSizesContext } from "./fonts";
 import { GroupDiff } from "./group-diff";
 import type { Open, OpenFile } from "./groups";
+import { SinceReviewContext } from "./since-review";
 import { viewOf } from "./views";
 import type { View } from "./views";
 
@@ -80,14 +81,24 @@ interface AboveProps {
   theme: PluginTheme;
 }
 
-// Above the committed files' diffs: the bar of the commit selected, if one is, or else what says
-// which commits they're the files of, while there are some.
-function AboveDiffs({ above: { commit, range }, queries, theme }: AboveProps): ReactElement | null {
-  if (commit !== undefined) {
-    return <CommitBar commit={commit} countsQuery={queries.countsQuery} theme={theme} />;
+// Which changes the files are the files of, while no commit is selected: those since a review, or
+// those of commits, while there are some.
+function AboveChanges({ above: { reviewed, range }, theme }: Omit<AboveProps, "queries">) {
+  if (reviewed !== undefined) {
+    return <SinceReviewBar sent={reviewed.sent} theme={theme} />;
   }
 
   return range === undefined ? null : <RangeBar range={range} theme={theme} />;
+}
+
+// Above the committed files' diffs: the bar of the commit selected, if one is, or of the review they
+// changed since, or else what says which commits they're the files of, while there are some.
+function AboveDiffs({ above, queries, theme }: AboveProps): ReactElement {
+  return above.commit === undefined ? (
+    <AboveChanges above={above} theme={theme} />
+  ) : (
+    <CommitBar commit={above.commit} countsQuery={queries.countsQuery} theme={theme} />
+  );
 }
 
 interface OpenFileDiffProps extends Shown {
@@ -241,9 +252,15 @@ function ViewOfDiff({
   return open === undefined ? (
     <Hint text={placeholder} theme={shown.theme} />
   ) : (
-    <DiffQueries directory={directory} hideWhitespace={hideWhitespace} committed={shown.committed}>
-      {(queries) => <ShownDiff open={open} queries={queries} {...shown} />}
-    </DiffQueries>
+    <SinceReviewContext value={shown.committed?.reviewed}>
+      <DiffQueries
+        directory={directory}
+        hideWhitespace={hideWhitespace}
+        committed={shown.committed}
+      >
+        {(queries) => <ShownDiff open={open} queries={queries} {...shown} />}
+      </DiffQueries>
+    </SinceReviewContext>
   );
 }
 

@@ -6,7 +6,7 @@ import { StyleSheet, View } from "react-native";
 
 import type { changesRpc } from "../shared/changes";
 import type { Controls } from "./actions";
-import { groupsOf, tabShown, uncommittedListed } from "./compared-model";
+import { groupsOf, sinceReviewListed, tabShown, uncommittedListed } from "./compared-model";
 import type { CommitsRead, Compared } from "./compared-model";
 import type { Picked } from "./comparison";
 import { KeyboardFocusContext } from "./focus";
@@ -252,6 +252,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
             tab={tab}
             tabRef={shownTab}
             uncommitted={uncommitted}
+            sinceReview={sinceReviewListed(compared)}
           />
         ) : (
           <View style={styles.rail} />

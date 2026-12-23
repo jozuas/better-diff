@@ -2,15 +2,15 @@ import type { CommittedFile } from "../shared/comparison";
 import { headingSelected, selectedIn } from "./commit-keys";
 import { commitSections } from "./commit-lists";
 import type { CommitSection } from "./commit-lists";
-import { betweenRead, committedOf } from "./committed-files";
-import type { Between, Committed, Narrowing } from "./committed-files";
-import type { Comparison } from "./comparison";
+import { betweenRead, committedOf, narrowingRead } from "./committed-files";
+import type { Between, Committed, Narrowing, SinceReview } from "./committed-files";
+import type { Comparison, SelectedCommit } from "./comparison";
 import { listedGroups, placeholder, sidebarGroups, worktreeGroups } from "./groups";
 import type { Changes, CommitGroup, GroupName, Open, SidebarGroup, WorktreeGroup } from "./groups";
 import type { SidebarTargets } from "./panel-keys";
 import { groupsShown, hasTabs, selectedOf, uncommittedCount } from "./selecting";
 import type { Uncommitted } from "./selecting";
-import type { Selected, SidebarTab } from "./tab-state";
+import type { Narrowed, Selected, SidebarTab } from "./tab-state";
 
 // The uncommitted changes of a head other than the worktree.
 const noChanges: Pick<Changes, WorktreeGroup> = { modified: [], untracked: [], staged: [] };
@@ -46,6 +46,8 @@ export interface Compared {
   uncommitted: Uncommitted;
   sections: readonly CommitSection[];
   committed: Committed | undefined;
+  // How many files changed since the last review of the worktree, where there's one to tell by.
+  sinceReview: number | undefined;
 }
 
 // What's read of something, as its query has it: whether it's still being read, what was read, if
@@ -65,6 +67,22 @@ export interface Reads {
   narrowing: Read<Narrowing>;
   files: Pick<Read<readonly CommittedFile[]>, "isPending" | "data">;
   selected: Selected | undefined;
+}
+
+// What narrows the committed files, as read of what the tab keeps selected: the commit, or the
+// changes since the last review.
+export function narrowingReadOf(
+  narrowed: Narrowed | undefined,
+  commit: Read<SelectedCommit | null>,
+  since: Read<SinceReview | null>,
+): Read<Narrowing> {
+  const { isPending, error } = narrowed === "sinceReview" ? since : commit;
+
+  return {
+    isPending,
+    data: narrowingRead(narrowed, { commit: commit.data, since: since.data }),
+    error,
+  };
 }
 
 // The commits a tab compares, all as read together, so that the commits listed and the committed
@@ -134,6 +152,7 @@ function uncommittedOf({ modified, untracked, staged, head }: Uncommitted): Unco
 export function comparedOf(
   changes: Uncommitted | undefined,
   commits: CommitsRead | undefined,
+  sinceReview?: number,
 ): Compared | undefined {
   if (changes === undefined || commits === undefined) {
     return undefined;
@@ -153,6 +172,7 @@ export function comparedOf(
       uncommitted: uncommittedOf(changes),
       sections: [],
       committed: undefined,
+      sinceReview: undefined,
     };
   }
 
@@ -167,6 +187,7 @@ export function comparedOf(
     uncommitted: uncommittedOf(changes),
     sections: commits.sections,
     committed: commits.committed,
+    sinceReview,
   };
 }
 
@@ -359,4 +380,10 @@ export function tabShown(compared: Compared | undefined, tab: SidebarTab): Sideb
 // the worktree.
 export function uncommittedListed(compared: Compared | undefined): number | undefined {
   return compared?.comparison?.head === null ? uncommittedCount(compared.uncommitted) : undefined;
+}
+
+// How many files changed since the last review, while Commits has the row of those changes: while
+// the head is the worktree, and there's a review to tell by.
+export function sinceReviewListed(compared: Compared | undefined): number | undefined {
+  return compared?.comparison?.head === null ? compared.sinceReview : undefined;
 }

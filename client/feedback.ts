@@ -3,7 +3,7 @@ import type { PluginCommandCapabilities } from "@getpaseo/plugin/client";
 
 import type { diffRpc } from "../shared/diff";
 import { bodyOf } from "../shared/review";
-import type { ReviewChange } from "../shared/review";
+import type { ReviewChange, ReviewedWorktree } from "../shared/review";
 import { reviewOf, reviewedDiffs } from "./attachment";
 import type { ReviewAttachment, Reviewed, Unsent } from "./attachment";
 import { recipientsOf, reviewPrompt, stateOf, templateOf } from "./comments";
@@ -56,13 +56,15 @@ type SendOptions = NonNullable<Parameters<ReturnType<Paseo["agents"]["ref"]>["se
 type Delivery = Extract<NonNullable<SendOptions["activeTurnBehavior"]>, "queue" | "steer">;
 
 // What sending feedback reaches the daemon with: a page of the host's agents, what an agent's doing
-// now, unless the host no longer has it, a file's diff, an agent the review is sent to when the
+// now, unless the host no longer has it, a file's diff, what keeps the worktree as it is, and gives
+// the tree it's kept as, an agent the review is sent to when the
 // delivery says, which interrupts nothing it's doing, and a new agent in the workspace started as
 // the template says, which is sent it first.
 export interface FeedbackServer {
   listAgents: (cursor: string | undefined) => Promise<Page<ListedAgent>>;
   readAgent: (agent: string) => Promise<Doing | null>;
   readDiff: (file: CommentedFile) => Promise<Diff>;
+  keepWorktree: () => Promise<{ tree: string }>;
   send: (
     agent: string,
     prompt: string,
@@ -270,16 +272,29 @@ function unsentSaid(unsent: readonly Unsent[]): string[] {
   });
 }
 
-// What the panel says once it's tried to send feedback, and the comments that no longer pend.
+// What the panel says once it's tried to send feedback, and the comments that no longer pend, with
+// the worktree as they were sent of it, where it could be kept.
 export interface Told {
   message: string;
   variant: "success" | "warning" | "error";
   sent: readonly ReviewComment[];
+  reviewed: ReviewedWorktree | undefined;
+}
+
+// The worktree as it is, kept for the changes since to be read from, or undefined where it can't
+// be, which keeps no review from being sent.
+async function worktreeKept(server: FeedbackServer): Promise<ReviewedWorktree | undefined> {
+  const sent = Date.now();
+
+  const kept = await server.keepWorktree().catch(() => null);
+
+  return kept === null ? undefined : { tree: kept.tree, sent };
 }
 
 // Sends the comments to the agent, or a new one, asking it what the message says, or what Paseo's own
 // diff asks where it says nothing, and says what came of it: who they were sent or queued for, or
-// that nothing was, and how many weren't, and why.
+// that nothing was, and how many weren't, and why. The worktree's kept before they're sent, so that
+// what the agent then changes is among the changes since.
 export async function feedbackTo(
   server: FeedbackServer,
   directory: string,
@@ -290,7 +305,10 @@ export async function feedbackTo(
   const prompt = bodyOf(message) ?? reviewPrompt;
 
   try {
-    const { attachment, sent, unsent } = await reviewNow(directory, comments, server.readDiff);
+    const [{ attachment, sent, unsent }, reviewed] = await Promise.all([
+      reviewNow(directory, comments, server.readDiff),
+      worktreeKept(server),
+    ]);
 
     const went =
       attachment === undefined ? undefined : await sentTo(server, to, prompt, attachment);
@@ -299,24 +317,34 @@ export async function feedbackTo(
       message: [saidOf(to, went), ...unsentSaid(unsent)].join(" "),
       variant: went === undefined ? "warning" : "success",
       sent,
+      reviewed,
     };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
 
-    return { message: `Couldn't send feedback: ${reason}`, variant: "error", sent: [] };
+    return {
+      message: `Couldn't send feedback: ${reason}`,
+      variant: "error",
+      sent: [],
+      reviewed: undefined,
+    };
   }
 }
 
 // What changes the review once its comments have been sent with the message, or haven't: those sent
-// no longer pend, but for those changed since, and once some are, the message is empty again, unless
-// it's changed since.
-export function changesAfter({ sent }: Told, sentWith: string): ReviewChange[] {
-  return sent.length === 0
-    ? []
-    : [
-        { kind: "sent", comments: [...sent] },
-        { kind: "message", text: "", said: sentWith },
-      ];
+// no longer pend, but for those changed since, the worktree they were sent of, if it was kept, is the
+// one last reviewed, and once some are, the message is empty again, unless it's changed since.
+export function changesAfter({ sent, reviewed }: Told, sentWith: string): ReviewChange[] {
+  if (sent.length === 0) {
+    return [];
+  }
+
+  const comments = [...sent];
+
+  return [
+    reviewed === undefined ? { kind: "sent", comments } : { kind: "sent", comments, reviewed },
+    { kind: "message", text: "", said: sentWith },
+  ];
 }
 
 // What the review says of the agents feedback can be sent to, while it can't be sent to one: that

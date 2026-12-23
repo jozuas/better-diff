@@ -203,7 +203,7 @@ export const keyList: readonly KeySection[] = [
       {
         place: "commit",
         commands: ["down", "up"],
-        does: "Move to the next row or heading, or the one before, selecting the uncommitted changes or the commit of a row",
+        does: "Move to the next row or heading, or the one before, selecting the uncommitted changes, the changes since the last review, or the commit of a row",
       },
       {
         place: "commit",
@@ -213,7 +213,7 @@ export const keyList: readonly KeySection[] = [
       {
         place: "commit",
         commands: ["into"],
-        does: "Move into the diffs of the uncommitted changes, or of the commit's files",
+        does: "Move into the diffs of the uncommitted changes, of the changes since the last review, or of the commit's files",
       },
       {
         place: "commit",

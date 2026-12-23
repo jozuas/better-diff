@@ -53,6 +53,11 @@ function server(doing: Doing | null, asked: Asked): FeedbackServer {
 
       return diff === "unstaged" ? added : { ...added, kind: "unchanged", added: 0, hunks: [] };
     },
+    keepWorktree: async () => {
+      await Promise.resolve();
+
+      return { tree: "7777aaaa" };
+    },
     send: async (_agent, _prompt, _review, delivery) => {
       asked.sends.push(delivery);
       await Promise.resolve();
@@ -106,7 +111,7 @@ test("an agent at work as it's sent the review, whatever the menu listed it as, 
 
       const told = await feedbackTo(server(doing, asked), "/repository", [comment], { agent }, "");
 
-      expect(told).toStrictEqual({ message, variant: "success", sent: [comment] });
+      expect(told).toMatchObject({ message, variant: "success", sent: [comment] });
       expect(asked.doing).toStrictEqual(["a"]);
       expect(asked.sends).toStrictEqual([delivery]);
     }),

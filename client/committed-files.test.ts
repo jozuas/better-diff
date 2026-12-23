@@ -8,14 +8,7 @@ import {
   mergeBase,
   selectedCommit,
 } from "../test/compared";
-import {
-  betweenRead,
-  committedOf,
-  narrowingRead,
-  selectedRead,
-  selectionGone,
-  viewShows,
-} from "./committed-files";
+import { betweenRead, committedOf, viewShows } from "./committed-files";
 import type { Narrowing } from "./committed-files";
 
 const head = "aaaa1111";
@@ -24,44 +17,16 @@ const commit = selectedCommit({ hash: "a1b2c3d4e5f6", short: "a1b2c3d", parent: 
 const all: Narrowing = { kind: "all" };
 const newOnBase: Narrowing = { kind: "newOnBase" };
 const inCommit: Narrowing = { kind: "commit", group: "commits", commit };
+const since = { reviewed: { tree: "7777aaaa", sent: 1_700_000_000_000 }, now: "8888bbbb" };
+const sinceReview: Narrowing = { kind: "sinceReview", ...since };
 const unborn = { name: "new", ref: "refs/heads/new", commit: null };
 const noBase = { base: null, mergeBase: null, ahead: 0, behind: 0 };
-
-test.each([
-  ["nothing, with none selected", undefined, null, all],
-  ["nothing, with no commit to read", undefined, commit, all],
-  ["all that's new on the base", "newOnBase", null, newOnBase],
-  ["the commit selected, as read", { group: "commits", hash: commit.hash }, commit, inCommit],
-  [
-    "the commit selected in what's new on the base",
-    { group: "newOnBase", hash: commit.hash },
-    commit,
-    { kind: "commit", group: "newOnBase", commit },
-  ],
-  [
-    "nothing, once the commit's group no longer lists it",
-    { group: "commits", hash: commit.hash },
-    null,
-    all,
-  ],
-] as const)("the committed files are narrowed to %s", (_, narrowed, selected, narrowing) => {
-  expect(narrowingRead(narrowed, selected)).toStrictEqual(narrowing);
-});
-
-test.each([
-  ["a commit is selected", { group: "commits", hash: commit.hash }, undefined],
-  ["none is selected", undefined, undefined],
-] as const)(
-  "what narrows the committed files is unknown until the commit selected is read, where %s",
-  (_, narrowed, selected) => {
-    expect(narrowingRead(narrowed, selected)).toBeUndefined();
-  },
-);
 
 test.each([
   ["COMMITTED FILES", all],
   ["FILES NEW ON BASE", newOnBase],
   ["FILES IN a1b2c3d", inCommit],
+  ["SINCE LAST REVIEW", sinceReview],
 ])("the committed files are called %s", (title, narrowing) => {
   expect(committedOf(comparisonOf(), narrowing, [])).toHaveProperty("title", title);
 });
@@ -75,6 +40,7 @@ test.each([
     { kind: "commit", group: "newOnBase", commit },
     { group: "newOnBase", hash: commit.hash },
   ],
+  ["the changes since the last review", sinceReview, "sinceReview"],
 ] as const)("the committed files are the files of %s", (_, narrowing, selected) => {
   expect(committedOf(comparisonOf(), narrowing, []).selected).toStrictEqual(selected);
 });
@@ -107,6 +73,8 @@ test.each([
   ["No common history", newOnBase, { mergeBase: null }],
   ["No changes", inCommit, noBase],
   ["No changes", inCommit, { mergeBase: null }],
+  ["No changes since the last review", sinceReview, noBase],
+  ["No changes since the last review", sinceReview, {}],
 ])("the committed files' view says %j while it lists none of %j", (empty, narrowing, given) => {
   expect(committedOf(comparisonOf(given), narrowing, [])).toHaveProperty("empty", empty);
 });
@@ -141,6 +109,12 @@ test.each([
     { kind: "commit", group: "newOnBase", commit: selectedCommit({ hash: "0123", parent: null }) },
     {},
     { from: null, to: "0123" },
+  ],
+  [
+    "from the worktree as it was reviewed to the worktree as it is",
+    sinceReview,
+    noBase,
+    { from: "7777aaaa", to: "8888bbbb" },
   ],
 ] as const)("the committed files' diffs go %s", (_, narrowing, given, between) => {
   expect(committedOf(comparisonOf(given), narrowing, []).between).toStrictEqual(between);
@@ -182,10 +156,22 @@ test("the committed files are those listed, with the commit selected, if one is"
     commentable: false,
     files,
     commit,
+    reviewed: undefined,
     selected: { group: "commits", hash: "a1b2c3d4e5f6" },
   });
   expect(committedOf(comparisonOf(), all, files)).toMatchObject({ files, commit: undefined });
   expect(committedOf(comparisonOf(), newOnBase, files).commit).toBeUndefined();
+});
+
+test("the files changed since the last review are those listed, with the worktree reviewed", () => {
+  const files = [committedFile("a")];
+
+  expect(committedOf(comparisonOf(), sinceReview, files)).toMatchObject({
+    files,
+    commit: undefined,
+    reviewed: since.reviewed,
+  });
+  expect(committedOf(comparisonOf(), all, files).reviewed).toBeUndefined();
 });
 
 // The commit HEAD is at, selected among the branch's commits.
@@ -215,8 +201,9 @@ test.each([
   ["a commit HEAD isn't at", inCommit],
   ["what's new on the base", newOnBase],
   ["a commit new on the base", { kind: "commit", group: "newOnBase", commit } as const],
+  ["the worktree, since the last review", sinceReview],
 ])(
-  "the committed files' diffs that go to %s aren't read with how the review numbers their lines, as none of them can be commented on",
+  "the committed files' diffs that go to %s aren't read with how the review numbers their lines",
   (_, narrowing) => {
     expect(committedOf(comparisonOf(), narrowing, []).commentable).toBe(false);
   },
@@ -224,61 +211,4 @@ test.each([
 
 test("the committed files' diffs go to nothing HEAD is at where they go between nothing, and aren't read with how the review numbers their lines", () => {
   expect(committedOf(comparisonOf(noBase), all, []).commentable).toBe(false);
-});
-
-test.each([
-  [
-    "among those the head has that the base hasn't",
-    comparisonOf(),
-    { group: "commits", hash: "1234" },
-    { hash: "1234", to: head, not: base },
-  ],
-  [
-    "among those new on the base",
-    comparisonOf(),
-    { group: "newOnBase", hash: "1234" },
-    { hash: "1234", to: base, not: head },
-  ],
-  [
-    "among the head's newest",
-    comparisonOf({ ahead: 0 }),
-    { group: "commits", hash: "1234" },
-    { hash: "1234", to: head, not: null },
-  ],
-  [
-    "among those of a commit picked as the head",
-    comparisonOf({ head: comparedCommit("5678") }),
-    { group: "commits", hash: "1234" },
-    { hash: "1234", to: "5678", not: base },
-  ],
-] as const)("the commit selected is read %s", (_, comparison, narrowed, read) => {
-  expect(selectedRead(comparison, narrowed)).toStrictEqual(read);
-});
-
-test.each([
-  ["while none is selected", comparisonOf(), undefined],
-  ["while all that's new on the base shows", comparisonOf(), "newOnBase"],
-  ["until the comparison is read", undefined, { group: "commits", hash: "1234" }],
-  [
-    "while its group lists none, without a base",
-    comparisonOf(noBase),
-    { group: "newOnBase", hash: "1234" },
-  ],
-  [
-    "while the head has no commit",
-    comparisonOf({ worktree: unborn }),
-    { group: "commits", hash: "1234" },
-  ],
-] as const)("no commit selected is read %s", (_, comparison, narrowed) => {
-  expect(selectedRead(comparison, narrowed)).toBeUndefined();
-});
-
-test.each([
-  [true, "a commit its group no longer lists", null, { group: "commits", hash: "1234" }],
-  [false, "a commit its group lists", commit, { group: "commits", hash: "1234" }],
-  [false, "a commit not read yet", undefined, { group: "newOnBase", hash: "1234" }],
-  [false, "no commit", null, undefined],
-  [false, "all that's new on the base", null, "newOnBase"],
-] as const)("it's %j that the selection is gone, of %s", (gone, _, selected, narrowed) => {
-  expect(selectionGone(selected, narrowed)).toBe(gone);
 });

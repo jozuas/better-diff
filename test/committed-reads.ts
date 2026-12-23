@@ -38,6 +38,7 @@ export function committedOver(
     commentable,
     files,
     commit: undefined,
+    reviewed: undefined,
     selected: "commits",
   };
 }

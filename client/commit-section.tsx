@@ -8,14 +8,16 @@ import type { Controls } from "./actions";
 import { headingSelected, headingSelects, selectedIn } from "./commit-keys";
 import { lastBefore } from "./commit-lists";
 import type { ListedSection } from "./commit-lists";
-import { CommitRow, MoreRow, UncommittedRow } from "./commit-rows";
+import { ChangesRow, CommitRow, MoreRow } from "./commit-rows";
 import type { OnCommitKey } from "./commit-rows";
 import { useCommitStyles } from "./commit-styles";
 import { KeyboardFocusContext } from "./focus";
 import type { CommitGroup, SectionName } from "./groups";
 import { restingView } from "./keyboard";
+import { sinceReviewText, uncommittedText } from "./selecting";
 import { GroupHeading } from "./sidebar-rows";
 import type { StopHandlers } from "./sidebar-rows";
+import { sinceReviewRow, uncommittedRow } from "./sidebar-stops";
 import { useStyles } from "./sidebar-styles";
 import type { Selected } from "./tab-state";
 
@@ -134,6 +136,8 @@ interface CommitSectionsProps {
   // How many files the uncommitted changes change, while Commits has their row: while the head is
   // the worktree.
   uncommitted: number | undefined;
+  // How many files changed since the last review, while Commits has the row of those changes.
+  sinceReview: number | undefined;
   sections: readonly ListedSection[];
   // What's selected, once the tab has started with something, and what selects something else.
   selected: Selected | undefined;
@@ -146,11 +150,12 @@ interface CommitSectionsProps {
 }
 
 // What Commits lists, with all the room under the bar, which scrolls on its own: the row of the
-// uncommitted changes, while the head is the worktree, and the groups of commits. The row selects
-// the uncommitted changes, a group's heading all its commits, and a commit's row the commit, and
-// Files lists what's selected.
+// uncommitted changes, while the head is the worktree, and under it, that of the changes since the
+// last review, once there's been one, and the groups of commits. Each row selects its changes, a
+// group's heading all its commits, and a commit's row the commit, and Files lists what's selected.
 export function CommitSections({
   uncommitted,
+  sinceReview,
   sections,
   selected,
   onSelect,
@@ -170,16 +175,32 @@ export function CommitSections({
       contentContainerStyle={commitStyles.groups}
     >
       {uncommitted === undefined ? null : (
-        <UncommittedRow
-          count={uncommitted}
-          selected={selected === "uncommitted"}
-          onSelect={() => {
-            onSelect("uncommitted");
-          }}
-          onCommitKey={stops.onCommitKey}
-          styles={styles}
-          commitStyles={commitStyles}
-        />
+        <View style={commitStyles.changes}>
+          <ChangesRow
+            stop={uncommittedRow}
+            text={uncommittedText(uncommitted)}
+            selected={selected === "uncommitted"}
+            onSelect={() => {
+              onSelect("uncommitted");
+            }}
+            onCommitKey={stops.onCommitKey}
+            styles={styles}
+            commitStyles={commitStyles}
+          />
+          {sinceReview === undefined ? null : (
+            <ChangesRow
+              stop={sinceReviewRow}
+              text={sinceReviewText(sinceReview)}
+              selected={selected === "sinceReview"}
+              onSelect={() => {
+                onSelect("sinceReview");
+              }}
+              onCommitKey={stops.onCommitKey}
+              styles={styles}
+              commitStyles={commitStyles}
+            />
+          )}
+        </View>
       )}
       {sections.map((listed) => (
         <CommitSection

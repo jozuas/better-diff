@@ -48,6 +48,10 @@ The Commits tab lists a branch's commits since it left its base, and the commits
   <img alt="A branch five commits ahead of origin/main, named in the bar under the sidebar's Commits tab, its commits listed under a row of the uncommitted changes, each one's subject over its author and when it was written, with how many files it changes where that's more than one, and under them the two commits new on origin/main. One commit is selected: above its files' diffs, its message in a monospace font with its subject in bold and its trailers dimmed, and under it, one to a row, its author, when it was written and when a rebase committed it, how many files and lines it changes, and its hash" src="docs/screenshots/branches-light.png">
 </picture>
 
+### Read what changed since your review
+
+Once you've sent a review, the Commits tab has a row of the changes since: what the agent has done with it, committed or not, without what you'd read already.
+
 ### Keyboard first
 
 The arrows move between files, hunks and lines. Enter stages and Backspace discards, with Shift for the whole file. A strip along the bottom shows the keys that work where you are.
@@ -69,7 +73,7 @@ paseo plugin add npm:@jozuas/better-diff
 
 ## What it reads and changes
 
-Better Diff runs git in the workspace's worktree, on the host Paseo's daemon runs on. It reads the repository's commits and branches, and the base Paseo keeps for a worktree it made, and changes none of them. Staging and unstaging change the index, and discarding changes the worktree's files, which git can't bring back. Its only other writes are the ignore rules you add, to the file you pick, and a copy of the index it makes in the system's temporary directory and deletes again. Copy file contents reads a file from the worktree to the clipboard.
+Better Diff runs git in the workspace's worktree, on the host Paseo's daemon runs on. It reads the repository's commits and branches, and the base Paseo keeps for a worktree it made, and changes none of them. Staging and unstaging change the index, and discarding changes the worktree's files, which git can't bring back. Its only other writes are the ignore rules you add, to the file you pick, a copy of the index it makes in the system's temporary directory and deletes again, and as you send a review, a copy of the worktree's files, but for those git ignores, for the changes since to be read from. That's kept in `better-diff/` in the worktree's git directory, apart from the repository's own objects, and never leaves the host: the last 16 reviews' are kept, and the older ones deleted. Copy file contents reads a file from the worktree to the clipboard.
 
 Pending review comments and the review's message are kept on the workspace by Paseo's daemon. A review goes only to the agent you pick when you send it, as a message with each comment and the lines around it, and so to that agent's provider, as any message to it does. A new agent started for it takes the provider, model and mode of the agent last active.
 

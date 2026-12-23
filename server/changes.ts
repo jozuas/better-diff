@@ -107,13 +107,10 @@ async function copyIndex(index: string, copy: string): Promise<void> {
   await utimes(copy, atime, mtime);
 }
 
-// Runs `act` with an index of its own, as `start` writes it, or else empty, in which the files are
-// then intent-to-add, as `git add -N` would make them: git then diffs them as new files. The index
-// sits in a temporary directory, not the repository, where one left by a process that was stopped
-// would stay, and goes once `act` is done. A file outside a sparse checkout is added too.
+// Runs `act` with an index of its own, as `start` writes it, or else empty. The index sits in a
+// temporary directory, not the repository, where one left by a process that was stopped would stay,
+// and goes once `act` is done.
 async function inOwnIndex<T>(
-  directory: string,
-  paths: readonly string[],
   start: (index: string) => Promise<void>,
   act: (index: string) => Promise<T>,
 ): Promise<T> {
@@ -123,7 +120,6 @@ async function inOwnIndex<T>(
 
   try {
     await start(index);
-    await git(directory, "add", ["--intent-to-add", "--sparse"], paths, { index });
 
     const result = await act(index);
 
@@ -133,27 +129,47 @@ async function inOwnIndex<T>(
   }
 }
 
+// Runs `act` with a copy of the index, which keeps the index's modification time, by which git tells
+// that a file changed as the index was written may look unchanged. Where the index git named before
+// is gone, as once the repository's git directory has moved, git is asked again.
+export async function withIndexCopy<T>(
+  directory: string,
+  act: (index: string) => Promise<T>,
+): Promise<T> {
+  const result = await inOwnIndex(async (copy) => {
+    await copyIndex(await indexOf(directory), copy).catch(async () => {
+      indexes.forget(directory);
+      await copyIndex(await indexOf(directory), copy);
+    });
+  }, act);
+
+  return result;
+}
+
+// Adds the files to the index intent-to-add, as `git add -N` would: git then diffs them as new
+// files. A file outside a sparse checkout is added too.
+async function intendToAdd(
+  directory: string,
+  paths: readonly string[],
+  index: string,
+): Promise<void> {
+  await git(directory, "add", ["--intent-to-add", "--sparse"], paths, { index });
+}
+
 // Runs `act` with a copy of the index in which the files are intent-to-add, as they would be in the
-// index itself, where git pairs one with a deleted file as a rename. The copy keeps the index's
-// modification time, by which git tells that a file changed as the index was written may look
-// unchanged. Where the index git named before is gone, as once the repository's git directory has
-// moved, git is asked again.
+// index itself, where git pairs one with a deleted file as a rename.
 export async function withIntentToAdd<T>(
   directory: string,
   paths: readonly string[],
   act: (index: string) => Promise<T>,
 ): Promise<T> {
-  const result = await inOwnIndex(
-    directory,
-    paths,
-    async (copy) => {
-      await copyIndex(await indexOf(directory), copy).catch(async () => {
-        indexes.forget(directory);
-        await copyIndex(await indexOf(directory), copy);
-      });
-    },
-    act,
-  );
+  const result = await withIndexCopy(directory, async (index) => {
+    await intendToAdd(directory, paths, index);
+
+    const done = await act(index);
+
+    return done;
+  });
 
   return result;
 }
@@ -165,7 +181,9 @@ export async function aloneIntentToAdd<T>(
   paths: readonly string[],
   act: (index: string) => Promise<T>,
 ): Promise<T> {
-  const result = await inOwnIndex(directory, paths, async () => {}, act);
+  const result = await inOwnIndex(async (index) => {
+    await intendToAdd(directory, paths, index);
+  }, act);
 
   return result;
 }

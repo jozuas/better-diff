@@ -2,7 +2,7 @@ import { headOf } from "./comparison";
 import type { Comparison } from "./comparison";
 import { worktreeGroups } from "./groups";
 import type { Changes, GroupName, WorktreeGroup } from "./groups";
-import type { Narrowed, Selected, SidebarTab } from "./tab-state";
+import type { Narrowed, Selected, SelectedIn, SidebarTab } from "./tab-state";
 
 // What each of the sidebar's tabs is called.
 export const tabNames: Record<SidebarTab, string> = { files: "Files", commits: "Commits" };
@@ -51,7 +51,7 @@ export function uncommittedCount(
   return new Set(worktreeGroups.flatMap((group) => changes[group])).size;
 }
 
-// How many files they change, as the row of the uncommitted changes says at its end.
+// How many files changes change, as their row says at its end.
 function filesCount(count: number): string {
   return count === 1 ? "1 file" : `${count} files`;
 }
@@ -64,7 +64,14 @@ export function uncommittedText(count: number): { label: string; files: string |
     : { label: "Uncommitted changes", files: filesCount(count) };
 }
 
-// Whether there are uncommitted changes that Files doesn't list, as while something else is
+// What the row of the changes since the last review says, as that of the uncommitted changes does.
+export function sinceReviewText(count: number): { label: string; files: string | undefined } {
+  return count === 0
+    ? { label: "No changes since last review", files: undefined }
+    : { label: "Changes since last review", files: filesCount(count) };
+}
+
+// Whether there are uncommitted changes that Files doesn't list as such, as while something else is
 // selected in Commits, given how many files they change, while Commits has their row.
 export function uncommittedUnlisted(
   count: number | undefined,
@@ -79,18 +86,23 @@ export function narrowedOf(selected: Selected | undefined): Narrowed | undefined
   return selected === "uncommitted" || selected === "commits" ? undefined : selected;
 }
 
+// The commit selected in Commits, if one is.
+export function commitSelected(selected: Selected | undefined): SelectedIn | undefined {
+  return selected === "uncommitted" ||
+    selected === "sinceReview" ||
+    selected === "commits" ||
+    selected === "newOnBase"
+    ? undefined
+    : selected;
+}
+
 // Whether what's selected in Commits, if anything, is the other: the same commit, by its group and
 // its hash, or else the same of the rest.
 export function sameSelected(selected: Selected | undefined, other: Selected): boolean {
-  const commit = narrowedOf(selected);
-  const otherCommit = narrowedOf(other);
+  const commit = commitSelected(selected);
+  const otherCommit = commitSelected(other);
 
-  return commit === undefined ||
-    otherCommit === undefined ||
-    // Stryker disable next-line ConditionalExpression,StringLiteral: all that's new on the base has neither a group nor a hash, so it's never the same as a commit all the same.
-    commit === "newOnBase" ||
-    // Stryker disable next-line ConditionalExpression,StringLiteral: all that's new on the base has neither a group nor a hash, so it's never the same as a commit all the same.
-    otherCommit === "newOnBase"
+  return commit === undefined || otherCommit === undefined
     ? selected === other
     : commit.group === otherCommit.group && commit.hash === otherCommit.hash;
 }
@@ -101,11 +113,12 @@ export function hasTabs(comparison: Comparison | undefined): boolean {
   return comparison !== undefined && headOf(comparison).commit !== null;
 }
 
-// What's selected in Commits, of what the tab keeps selected, once the comparison is read, where
-// it can be. Without tabs, the uncommitted changes, as all the sidebar lists. With a head other
-// than the worktree, which has none, COMMITS's heading in their place. Until the tab starts with
-// something, the uncommitted changes, or where there are none and the branch has commits,
-// COMMITS's heading, so the work an agent committed shows.
+// What's selected in Commits, of what the tab keeps selected, once the comparison is read, where it
+// can be. Without tabs, the uncommitted changes, as all the sidebar lists. With a head other than
+// the worktree, which has none, COMMITS's heading in their place, and in place of the changes since
+// the last review, which was of the worktree. Until the tab starts with something, the uncommitted
+// changes, or where there are none and the branch has commits, COMMITS's heading, so the work an
+// agent committed shows.
 export function selectedOf(
   kept: Selected | undefined,
   comparison: Comparison | undefined,
@@ -116,7 +129,9 @@ export function selectedOf(
   }
 
   if (comparison.head !== null) {
-    return kept === undefined || kept === "uncommitted" ? "commits" : kept;
+    return kept === undefined || kept === "uncommitted" || kept === "sinceReview"
+      ? "commits"
+      : kept;
   }
 
   if (kept !== undefined) {

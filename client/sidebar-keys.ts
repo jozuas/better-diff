@@ -16,8 +16,8 @@ import {
   stopBy,
   stopInPlace,
 } from "./sidebar-stops";
-import type { SidebarStop } from "./sidebar-stops";
-import type { Selected, SelectedIn } from "./tab-state";
+import type { RowSelected, SidebarStop } from "./sidebar-stops";
+import type { Selected } from "./tab-state";
 
 // What the sidebar lists, and what's open.
 export interface SidebarList {
@@ -32,7 +32,7 @@ export interface SidebarList {
   // at once, or once keys stop moving focus past the row of what's selected.
   selected?: Selected | undefined;
   onSelect?: (selected: Selected) => void;
-  onPassSelected?: (selected: SelectedIn | "uncommitted") => void;
+  onPassSelected?: (selected: RowSelected) => void;
 }
 
 type SidebarFocus = Pick<KeyboardFocus, "toRow" | "toStop" | "toFilter" | "toFile" | "toGroup">;

@@ -23,6 +23,7 @@ import { applyGroup, readGroup } from "./server/groups";
 import { syntaxColors } from "./server/highlight";
 import { ignore, readExcludesFile, readPatterns } from "./server/ignore";
 import { reviewsKept } from "./server/reviews";
+import { keepWorktree, readWorktreeSince } from "./server/snapshots";
 import { unsubscribeAll } from "./server/subscribers";
 import { readVersion, watchChanges } from "./server/versions";
 import { changesRpc, versionRpc, watchRpc } from "./shared/changes";
@@ -52,6 +53,7 @@ import {
 import { excludesFileRpc, ignoreRpc, patternsRpc } from "./shared/ignore";
 import { reviewChangeRpc } from "./shared/review";
 import { viewSettings } from "./shared/settings";
+import { keepWorktreeRpc, worktreeSinceRpc } from "./shared/snapshots";
 import { syntaxColorsRpc } from "./shared/syntax";
 
 export default function contribute(server: PluginServerContext): PluginCleanup {
@@ -85,6 +87,8 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(committedDiffsRpc, readCommittedDiffs);
   server.handle(committedNumberingRpc, readNumbering);
   server.handle(reviewChangeRpc, reviews.change);
+  server.handle(keepWorktreeRpc, keepWorktree);
+  server.handle(worktreeSinceRpc, readWorktreeSince);
 
   return unsubscribeAll;
 }

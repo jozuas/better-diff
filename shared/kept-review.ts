@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { noReview, review } from "./review";
-import type { Review } from "./review";
+import type { Review, ReviewedWorktree } from "./review";
 
 // The key of a workspace's metadata its review is kept under.
 const key = "better-diff.review";
@@ -40,6 +40,20 @@ export function keeping(now: Kept): z.infer<typeof stored> {
 // How many comments are pending on a workspace with the metadata.
 export function pendingIn(metadata: Metadata): number {
   return keptIn(metadata).review.comments.length;
+}
+
+// The worktree as the last review was sent of it from a workspace, or that none is, as before the
+// first.
+export type LastReviewed = ReviewedWorktree | "none";
+
+export function reviewedIn(metadata?: Metadata): LastReviewed {
+  return keptIn(metadata).review.reviewed ?? "none";
+}
+
+// Whether the two are the same worktree reviewed, or neither is any, as each is read anew from the
+// workspace's metadata: null until it's known.
+export function sameReviewed(one: LastReviewed | null, other: LastReviewed | null): boolean {
+  return JSON.stringify(one) === JSON.stringify(other);
 }
 
 // The number of the writer's last write made in the review: none for a writer that's made none, or

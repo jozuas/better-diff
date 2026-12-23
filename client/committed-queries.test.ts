@@ -51,11 +51,11 @@ test("a committed file's diff that can't be commented on is of the directory's c
     "commits",
     "/repository",
     "committed diff",
-    betweenKey,
     "new",
     false,
     true,
     true,
+    betweenKey,
   ]);
 
   await client.fetchQuery(query);
@@ -80,11 +80,11 @@ test("a committed file's diff that can be commented on is read with how the revi
     "numbered",
     "/repository",
     "committed diff",
-    betweenKey,
     "new",
     true,
     false,
     true,
+    betweenKey,
   ]);
   await expect(client.fetchQuery(query)).resolves.toStrictEqual({
     ...diffAt("diff 1"),
@@ -150,8 +150,9 @@ test("with no committed files to have diffs, none is read, of a file or of sever
     "commits",
     "/repository",
     "committed diff",
-    "null",
+    "new",
   ]);
+  expect(query.queryKey.at(-1)).toBe("null");
   await expect(client.fetchQuery(query)).rejects.toThrow(
     "There are no commits to read the file's diff between.",
   );
@@ -271,7 +272,7 @@ test.each([true, false])(
 );
 
 test.each([true, false])(
-  "a committed file's diff last read stays shown while another is read, but for every line of the file, and the diffs of several do, whether they can be commented on (%s) or not",
+  "a committed file's diff last read stays shown while another is read, but not in place of every line of the file, and the diffs of several do, whether they can be commented on (%s) or not",
   async (commentable) => {
     const { client, queries } = queriesOf(commentable);
     const shown = new QueryObserver(client, queries.committedQuery("new", false, false));

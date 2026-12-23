@@ -40,9 +40,10 @@ import { filterKey, headingKey, listed, rowKey, settledStop } from "./sidebar-ke
 import type { SidebarList } from "./sidebar-keys";
 import type { StopHandlers } from "./sidebar-rows";
 import { commitStops, fileStops, indexOfStop, listedCommits } from "./sidebar-stops";
+import type { RowSelected } from "./sidebar-stops";
 import { landingIn } from "./tab-focus";
 import type { Landing } from "./tab-focus";
-import type { Selected, SelectedIn, SidebarTab } from "./tab-state";
+import type { Selected, SidebarTab } from "./tab-state";
 import { nothingFocused, useLatest } from "./web";
 
 const styles = StyleSheet.create({
@@ -63,6 +64,8 @@ interface FileListProps {
   // How many files the uncommitted changes change, while Commits has their row: while the head is
   // the worktree.
   uncommitted: number | undefined;
+  // How many files changed since the last review, while Commits has the row of those changes.
+  sinceReview: number | undefined;
   // The groups of commits, each with the commits it lists.
   sections: readonly ListedSection[];
   // What's selected in Commits, once the tab has started with something, and what selects
@@ -168,12 +171,12 @@ function usePassing(onOpen: (open: OpenFile | OpenFiles) => void): Passing {
 // once keys stop moving focus past them, with the latest `onSelect`.
 function usePassingSelected(
   onSelect: (selected: Selected) => void,
-): Passing<Selected, SelectedIn | "uncommitted"> {
+): Passing<Selected, RowSelected> {
   const latest = useLatest(onSelect);
 
   const passes = useMemo(
     () =>
-      passing<Selected, SelectedIn | "uncommitted">((selected) => {
+      passing<Selected, RowSelected>((selected) => {
         latest.current(selected);
       }, settling),
     [latest],
@@ -190,7 +193,8 @@ function usePassingSelected(
 // row, shown while the pointer is over it or focus is in it, and always for the open file or group,
 // or the file the selection reaches. A file's row opens its file, or if shift-clicked selects the
 // files from the open one to it, and opens its menu when right-clicked. Commits has the bar that
-// names what's compared, the uncommitted changes' row, and the groups of commits, and what's
+// names what's compared, the uncommitted changes' row, that of the changes since the last review,
+// and the groups of commits, and what's
 // selected there is what Files lists. Keys move focus through the headings and
 // rows of the tab that shows, opening each file they reach, or selecting the uncommitted changes or
 // the commit of each row, or while one is held down, what they stop at, once it's let go, and from
@@ -203,6 +207,7 @@ export function FileList({
   tab,
   tabRef,
   uncommitted,
+  sinceReview,
   sections,
   selected,
   onSelect,
@@ -228,6 +233,7 @@ export function FileList({
   const selectPasses = usePassingSelected(onSelect);
   const showsCommits = tab === "commits";
   const hasUncommitted = uncommitted !== undefined;
+  const hasSinceReview = sinceReview !== undefined;
 
   const commits = useMemo(() => listedCommits(sections), [sections]);
 
@@ -243,9 +249,13 @@ export function FileList({
     stops: useMemo(
       () =>
         showsCommits
-          ? commitStops(hasUncommitted, commits, collapsed)
+          ? commitStops(
+              { uncommitted: hasUncommitted, sinceReview: hasSinceReview },
+              commits,
+              collapsed,
+            )
           : fileStops(groups, collapsed),
-      [showsCommits, hasUncommitted, commits, groups, collapsed],
+      [showsCommits, hasUncommitted, hasSinceReview, commits, groups, collapsed],
     ),
     onMenu: (file, point) => {
       setMenu({ file, point });
@@ -273,6 +283,7 @@ export function FileList({
       {showsCommits ? (
         <CommitSections
           uncommitted={uncommitted}
+          sinceReview={sinceReview}
           sections={sections}
           selected={selected}
           onSelect={selectPasses.open}

@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { selectedCommit } from "../test/compared";
-import { dateStyle, factsOf, titled } from "./commit-details";
+import { dateStyle, factsOf, sinceReviewLabel, titled } from "./commit-details";
 
 const format = new Intl.DateTimeFormat("en-GB", { ...dateStyle, timeZone: "UTC" });
 
@@ -106,3 +106,15 @@ test.each([
 
   expect(facts.slice(2)).toStrictEqual(said.map((value) => ({ label: "Parents", value })));
 });
+
+test.each([
+  [0, "Since the review sent 1 Dec 2026, 16:38 \u00B7 Just now"],
+  [2 * hour, "Since the review sent 1 Dec 2026, 16:38 \u00B7 2h ago"],
+])(
+  "the bar over the changes since the last review says when it was sent, to the minute, and how long ago that was: %i ms, as %j",
+  (elapsed, label) => {
+    const sent = written * 1000;
+
+    expect(sinceReviewLabel(sent, sent + elapsed, format)).toBe(label);
+  },
+);

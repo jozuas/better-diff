@@ -24,17 +24,16 @@ const open = z.union([
   z.object({ group }),
 ]);
 
-// What narrows the committed files: a commit selected in a commits' group, by its hash, or all
-// that's new on the base.
-const narrowed = z.union([
-  z.object({ group: commitGroup, hash: z.string() }),
-  z.literal("newOnBase"),
-]);
+// A commit selected in a commits' group, by its hash.
+const selectedIn = z.object({ group: commitGroup, hash: z.string() });
+
+export type SelectedIn = z.infer<typeof selectedIn>;
+
+// What narrows the committed files: a commit selected, all that's new on the base, or what's
+// changed since the last review, committed or not.
+const narrowed = z.union([selectedIn, z.literal("newOnBase"), z.literal("sinceReview")]);
 
 export type Narrowed = z.infer<typeof narrowed>;
-
-// A commit selected in a commits' group.
-export type SelectedIn = Exclude<Narrowed, "newOnBase">;
 
 // What's selected in Commits: the uncommitted changes, all the head's commits, from COMMITS's
 // heading, or what narrows the committed files.

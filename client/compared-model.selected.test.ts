@@ -20,6 +20,7 @@ import {
   selectedListedIn,
   tabShown,
   tabTargets,
+  sinceReviewListed,
   uncommittedListed,
 } from "./compared-model";
 import type { Compared } from "./compared-model";
@@ -110,6 +111,32 @@ test.each([
   "the Commits tab has the uncommitted changes' row, with how many files they change, %s",
   (_, compared, count) => {
     expect(uncommittedListed(compared)).toBe(count);
+  },
+);
+
+test.each([
+  [
+    "while the head is the worktree, and there's a review to tell by",
+    readCompared({ since: 3 }),
+    3,
+  ],
+  ["while nothing changed since", readCompared({ since: 0 }), 0],
+  ["not while there's no review to tell by", readCompared(), undefined],
+  [
+    "not with another head",
+    readCompared({ comparison: readOf(comparisonOf({ head: feature })), since: 3 }),
+    undefined,
+  ],
+  [
+    "not where the comparison can't be read",
+    readCompared({ comparison: failedRead("git failed"), since: 3 }),
+    undefined,
+  ],
+  ["not until what's compared is read", undefined, undefined],
+] as const)(
+  "the Commits tab has the row of the changes since the last review, with how many files they change, %s",
+  (_, compared, count) => {
+    expect(sinceReviewListed(compared)).toBe(count);
   },
 );
 
