@@ -241,13 +241,18 @@ export const keyList: readonly KeySection[] = [
       },
       {
         place: "commit",
+        commands: ["selectDown", "selectUp"],
+        does: "Select one more commit, or one fewer",
+      },
+      {
+        place: "commit",
         commands: ["into"],
-        does: "Move into the diffs of the uncommitted changes, of the changes since the last review, or of the commit's files",
+        does: "Move into the diffs of the uncommitted changes, of the changes since the last review, or of the files of the commit, or of those selected",
       },
       {
         place: "commit",
         commands: ["none"],
-        does: "Select COMMITS's heading, and show all the branch's commits",
+        does: "Select COMMITS's heading, and show all the branch's commits, or with several commits selected, select just this one",
       },
     ],
   },

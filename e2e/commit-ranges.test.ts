@@ -12,10 +12,13 @@ import {
   fact,
   gitLines,
   highlightedIn,
+  hint,
   shortOf,
   showTab,
 } from "./commits";
 import { expect, test } from "./fixtures";
+import { hunkBar, stopTime } from "./keyboard";
+import { countSent, requestOf } from "./messages";
 import { button, group, line } from "./panel";
 import { comment, expectBetween, expectUnder, openReview, pending } from "./review";
 
@@ -269,4 +272,92 @@ test("a range of commits stays selected once Paseo reloads, and as a commit land
 
   await expect.poll(highlightedIn(page, "COMMITS (4)")).toStrictEqual([]);
   await expect(committedBars(page)).toHaveCount(3);
+});
+
+test("with Shift, ↓ and ↑ in a commit's row select one more commit or one fewer, and move focus to it, → moves focus into the diff of all those selected, and Escape selects just the commit with focus, and then COMMITS's heading", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitFour(repository);
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await commitRow(page, "COMMITS (4)", "Add three").click();
+  await page.mouse.move(0, 0);
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("Shift+ArrowDown");
+
+  await expect(commitRow(page, "COMMITS (4)", "Add two")).toBeFocused();
+  await expect
+    .poll(highlightedIn(page, "COMMITS (4)"))
+    .toStrictEqual(["Add three", "Change two", "Add two"]);
+
+  await page.keyboard.press("Shift+ArrowUp");
+
+  await expect(commitRow(page, "COMMITS (4)", "Change two")).toBeFocused();
+  await expect(committedBars(page)).toHaveText([/^COMMITTEDthree\.txt/u, /^COMMITTEDtwo\.txt/u]);
+  await expect(line(page, "two again")).toBeVisible();
+  await expect(hint(page, "Esc", "One commit")).toBeVisible();
+
+  await page.keyboard.press("ArrowRight");
+
+  await expect(hunkBar(page, "three.txt")).toBeFocused();
+
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+
+  await expect(commitRow(page, "COMMITS (4)", "Change two")).toBeFocused();
+
+  await page.keyboard.press("Escape");
+
+  await expect.poll(highlightedIn(page, "COMMITS (4)")).toStrictEqual(["Change two"]);
+  await expect(committedBars(page)).toHaveText([/^COMMITTEDtwo\.txt/u]);
+  await expect(hint(page, "Esc", "All commits")).toBeVisible();
+
+  await page.keyboard.press("Escape");
+
+  await expect(committedBars(page)).toHaveCount(3);
+});
+
+test("with Shift, ↓ held down moves focus on through the commits, stopping at a merge of the base, and reads only those it stops at, once it's let go", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitFour(repository);
+  commitOnBase(repository, "fix-login");
+  mergeIn(repository, "main", "Merge main");
+  commitFile(repository, "four.txt", "four\n", "Add four");
+  commitFile(repository, "five.txt", "five\n", "Add five");
+  commitFile(repository, "six.txt", "six\n", "Add six");
+
+  const reads = countSent(page, requestOf("commits.range"));
+
+  await page.clock.install();
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await commitRow(page, "COMMITS (8)", "Add six").click();
+
+  await expect(committedBars(page)).toHaveText([/^COMMITTEDsix\.txt/u]);
+
+  await page.keyboard.down("Shift");
+  await page.keyboard.down("ArrowDown");
+
+  await expect(committedBars(page)).toHaveCount(2);
+
+  await stopTime(page);
+  await page.keyboard.down("ArrowDown");
+  await page.keyboard.down("ArrowDown");
+
+  await expect(commitRow(page, "COMMITS (8)", "Add four")).toBeFocused();
+  expect(reads()).toBe(1);
+
+  await page.keyboard.up("ArrowDown");
+  await page.keyboard.up("Shift");
+  await page.clock.resume();
+
+  await expect(committedBars(page)).toHaveCount(3);
+  await expect(commitRow(page, "COMMITS (8)", "Add four")).toBeFocused();
+  expect(reads()).toBe(2);
 });

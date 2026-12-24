@@ -68,8 +68,10 @@ interface CommitRowProps {
   files: number | undefined;
   // The name of the remote branch the head is pushed to, if there's one.
   pushedTo: string | undefined;
-  // Whether it's what's selected in Commits, or one of the commits that are.
+  // Whether it's what's selected in Commits, or one of the commits that are, and whether there are
+  // others.
   selected: boolean;
+  ranged: boolean;
   // When the rows were rendered, in milliseconds since 1970.
   now: number;
   onSelect: OnCommitPress;
@@ -83,14 +85,16 @@ interface CommitRowProps {
 // head is pushed to hasn't it, and under it, smaller, dimmed and in italics, its author's name, with
 // when it was written at the line's end, so the subject has the row's width, as narrow as the
 // sidebar starts. Pressed, it selects the commit, so Files lists its files, or with Shift, the
-// commits from the one selected to it. With focus in it, keys move focus on through Commits, → moves
-// it into the commit's files' diffs, and Escape selects COMMITS's heading.
+// commits from the one selected to it. With focus in it, keys move focus on through Commits, or
+// select more commits with Shift, → moves it into the diffs of the files of what's selected, and
+// Escape selects COMMITS's heading, or of several commits selected, just this one.
 function RowOfCommit({
   group,
   commit,
   files,
   pushedTo,
   selected,
+  ranged,
   now,
   onSelect,
   onCommitKey,
@@ -120,7 +124,7 @@ function RowOfCommit({
 
   return (
     <View role="listitem" nativeID={id}>
-      <Hinted focused={focused} hints={() => hintsIn.commit(onMac())} />
+      <Hinted focused={focused} hints={() => hintsIn.commit(ranged, onMac())} />
       <Pressable
         ref={buttonRef}
         tabIndex={-1}

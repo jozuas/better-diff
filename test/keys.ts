@@ -99,6 +99,8 @@ export const keys: [Place, Chord, Command][] = [
   ["commit", up, "up"],
   ["commit", { ...down, alt: true }, "groupDown"],
   ["commit", { ...up, alt: true }, "groupUp"],
+  ["commit", { ...down, shift: true }, "selectDown"],
+  ["commit", { ...up, shift: true }, "selectUp"],
   ["commit", right, "into"],
   ["commit", escape, "none"],
   ["picker", down, "down"],

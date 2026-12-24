@@ -4,6 +4,7 @@ import { sidebarOf } from "../test/sidebar-keys";
 import { commitKey, headingSelected, headingSelects } from "./commit-keys";
 import { sidebarGroups } from "./groups";
 import type { CommitGroup, Open } from "./groups";
+import type { CommandIn } from "./keymap";
 import { moreCommits, sinceReviewRow, uncommittedRow } from "./sidebar-stops";
 import type { SidebarStop } from "./sidebar-stops";
 import type { Selected } from "./tab-state";
@@ -11,8 +12,8 @@ import type { Selected } from "./tab-state";
 // A file in COMMITTED FILES, which Files lists while Commits shows.
 const files = sidebarGroups({ modified: [], untracked: [], staged: [], committed: ["c"] });
 
-// Commits: the uncommitted changes' row, that of the changes since the last review, then COMMITS's two commits and the row that lists more,
-// and NEW ON BASE's one commit.
+// Commits: the uncommitted changes' row, that of the changes since the last review, then COMMITS's
+// two commits and the row that lists more, and NEW ON BASE's one commit.
 const commits = [
   { group: "commits", rows: ["h1", "h2", moreCommits] },
   { group: "newOnBase", rows: ["n1"] },
@@ -22,6 +23,9 @@ const h1 = { group: "commits", path: "h1" } as const;
 const h2 = { group: "commits", path: "h2" } as const;
 const more = { group: "commits", path: moreCommits } as const;
 const n1 = { group: "newOnBase", path: "n1" } as const;
+
+// COMMITS's two commits, selected from the first.
+const range = { group: "commits", anchor: "h1", reached: "h2" } as const;
 
 // What's open, what's selected in Commits, whether the key is held down, and whether Commits
 // selects anything.
@@ -44,7 +48,7 @@ function sidebar({ open, selected, repeat = false, selects = true }: Options = {
   return {
     ...recorded,
     // Gives a command only a row of Commits hears.
-    commitRowKey: (stop: SidebarStop, command: "into" | "none") =>
+    commitRowKey: (stop: SidebarStop, command: CommandIn<"commit">) =>
       commitKey(command, { stop }, recorded.sidebar),
   };
 }
@@ -244,16 +248,84 @@ test("the Escape key on a commit's row selects COMMITS's heading, showing all th
   expect(done).toStrictEqual([{ select: "commits" }]);
 });
 
+test("with Shift, ↓ and ↑ select one more commit, or one fewer, and move focus to the one the selection reaches", () => {
+  const first = sidebar({ selected: { group: "commits", hash: "h1" } });
+  const second = sidebar({ selected: range });
+
+  expect(first.commitRowKey(h1, "selectDown")).toBe(true);
+  expect(second.commitRowKey(h2, "selectUp")).toBe(true);
+  expect(first.done).toStrictEqual([{ select: range }, { stop: h2 }]);
+  expect(second.done).toStrictEqual([{ select: { group: "commits", hash: "h1" } }, { stop: h1 }]);
+});
+
+test("held down with Shift, ↓ selects the commits to the row it stops at only once keys stop passing it", () => {
+  const { done, commitRowKey } = sidebar({
+    repeat: true,
+    selected: { group: "commits", hash: "h1" },
+  });
+
+  commitRowKey(h1, "selectDown");
+
+  expect(done).toStrictEqual([{ passSelected: range }, { stop: h2 }]);
+});
+
+test("with Shift, ↓ and ↑ select nothing past a group's commits, nor move focus", () => {
+  const { done, commitRowKey } = sidebar({ selected: range });
+
+  expect([commitRowKey(h2, "selectDown"), commitRowKey(h1, "selectUp")]).toStrictEqual([
+    true,
+    true,
+  ]);
+  expect(done).toStrictEqual([]);
+});
+
+test("→ on the row of one of several commits selected moves focus into the diffs of all their files", () => {
+  const shown = sidebar({ open: { group: "committed" }, selected: range });
+  const other = sidebar({ open: { group: "committed", path: "c" }, selected: range });
+
+  expect([shown.commitRowKey(h2, "into"), other.commitRowKey(h1, "into")]).toStrictEqual([
+    true,
+    true,
+  ]);
+  expect(shown.done).toStrictEqual([{ into: "committed", shows: range }]);
+  expect(other.done).toStrictEqual([{ select: range }, { into: "committed", shows: range }]);
+});
+
+test("→ on the row of a commit that's not among those selected selects it alone", () => {
+  const { done, commitRowKey } = sidebar({ open: { group: "committed" }, selected: range });
+
+  commitRowKey(n1, "into");
+
+  expect(done).toStrictEqual([
+    { select: { group: "newOnBase", hash: "n1" } },
+    { into: "committed", shows: { group: "newOnBase", hash: "n1" } },
+  ]);
+});
+
+test("the Escape key on the row of one of several commits selected selects just the one, and on another's, COMMITS's heading", () => {
+  const { done, commitRowKey } = sidebar({ selected: range });
+
+  expect([commitRowKey(h2, "none"), commitRowKey(n1, "none")]).toStrictEqual([true, true]);
+  expect(done).toStrictEqual([{ select: { group: "commits", hash: "h2" } }, { select: "commits" }]);
+});
+
 test.each<[string, SidebarStop]>([
   ["the row that lists more commits", more],
   ["the uncommitted changes' row", uncommittedRow],
   ["the row of the changes since the last review", sinceReviewRow],
-])("the Escape key does nothing on %s, and the page hears it", (_, stop) => {
-  const { done, commitRowKey } = sidebar({ selected: "uncommitted" });
+])(
+  "the Escape key, and ↓ and ↑ with Shift, do nothing on %s, and the page hears them",
+  (_, stop) => {
+    const { done, commitRowKey } = sidebar({ selected: "uncommitted" });
 
-  expect(commitRowKey(stop, "none")).toBe(false);
-  expect(done).toStrictEqual([]);
-});
+    expect([
+      commitRowKey(stop, "none"),
+      commitRowKey(stop, "selectDown"),
+      commitRowKey(stop, "selectUp"),
+    ]).toStrictEqual([false, false, false]);
+    expect(done).toStrictEqual([]);
+  },
+);
 
 test("→ does nothing on the row that lists more commits, and the page hears it", () => {
   const { done, commitRowKey } = sidebar();
@@ -269,11 +341,13 @@ test("keys on a row of Commits still move focus where Commits selects nothing", 
     key(h1, "down"),
     commitRowKey(h1, "into"),
     commitRowKey(h1, "none"),
+    commitRowKey(h1, "selectDown"),
     commitRowKey(uncommittedRow, "into"),
-  ]).toStrictEqual([true, true, true, true]);
+  ]).toStrictEqual([true, true, true, true, true]);
   expect(done).toStrictEqual([
     { stop: h2 },
     { into: "committed", shows: { group: "commits", hash: "h1" } },
+    { stop: h2 },
     { into: undefined, shows: "uncommitted" },
   ]);
 });

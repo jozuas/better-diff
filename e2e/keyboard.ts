@@ -6,6 +6,13 @@ export function status(repository: string): string {
   return runGit(repository, ["status", "--porcelain", "--untracked-files=all"]);
 }
 
+// Stops the page's time, which page.clock.install has follow the machine's until then, a little
+// ahead of now, as it goes on until it stops. A key held down presses itself again sooner than what
+// it passes opens, and the test's presses, each a round trip to the page, needn't be.
+export async function stopTime(page: Page): Promise<void> {
+  await page.clock.pauseAt(Date.now() + 5000);
+}
+
 export function staged(repository: string): string {
   return runGit(repository, ["diff", "--cached"]);
 }

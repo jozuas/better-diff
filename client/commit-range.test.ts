@@ -5,8 +5,10 @@ import type { ListedCommit } from "../shared/comparison";
 import { commitOf } from "../test/compared";
 import { askedExamples, askedRange, historyOf, rangeIn, since } from "../test/histories";
 import type { Asked, Group, Planned } from "../test/histories";
-import { rangeTo, selectedRows } from "./commit-range";
+import { rangeBy, rangeTo, selectedAt, selectedRows } from "./commit-range";
 import type { GroupRows } from "./commit-range";
+import { commitOfStop, selectedStop } from "./sidebar-stops";
+import type { Selected, SelectedIn } from "./tab-state";
 
 // The hash of the history's commit in the place.
 function hashOf(place: number): string {
@@ -128,6 +130,119 @@ test.each([
 
 test("shift-clicking a row of a group that's gone selects its commit alone", () => {
   expect(rangeTo({ group: "commits", hash: "c3" }, toC1, [])).toStrictEqual(toC1);
+});
+
+// The commit in the place, as what's selected.
+function commitAt(place: number) {
+  return { group: "commits", hash: hashOf(place) } as const;
+}
+
+// What the steps with Shift, one after another, have selected of the rows, from the row of the
+// commit in the place, with it selected, as each moves focus to the row it reaches.
+function stepped(rows: GroupRows, place: number, steps: readonly (1 | -1)[]): Selected {
+  let [selected, row]: [Selected, SelectedIn] = [commitAt(place), commitAt(place)];
+
+  for (const step of steps) {
+    const next = rangeBy(selected, row, [rows], step);
+
+    selected = next ?? selected;
+    row = commitOfStop(selectedStop(selected)) ?? row;
+  }
+
+  return selected;
+}
+
+// What they should: the commits from the one to that so many rows after it, or as near it as there
+// are rows, whose commits each follow the next.
+function expectedBy(count: number, place: number, steps: readonly (1 | -1)[]): Selected {
+  let reached = place;
+
+  for (const step of steps) {
+    reached = Math.min(count - 1, Math.max(0, reached - step));
+  }
+
+  return reached === place
+    ? commitAt(place)
+    : { group: "commits", anchor: hashOf(place), reached: hashOf(reached) };
+}
+
+test("with Shift, ↓ and ↑ select the commits from the one they started at to the one they reach, stopping at the ends of the rows, and back where they started, it alone", () => {
+  fc.assert(
+    fc.property(
+      fc.integer({ min: 1, max: 6 }),
+      fc.nat(),
+      fc.array(fc.constantFrom<(1 | -1)[]>(1, -1), { maxLength: 8 }),
+      (count, start, steps) => {
+        const history = Array.from({ length: count }, (_, index) => ({
+          parents: [index - 1].filter((parent) => parent >= 0),
+          committed: 1000,
+        }));
+
+        const rows = inCommits(rowsOf(history, { to: count - 1, not: null }));
+
+        expect(stepped(rows, start % count, steps)).toStrictEqual(
+          expectedBy(count, start % count, steps),
+        );
+      },
+    ),
+  );
+});
+
+test("with Shift, ↓ and ↑ select what Shift-clicking the row after or before does, but nothing where that selects its commit alone, in place of a range", () => {
+  fc.assert(
+    fc.property(askedRange, fc.constantFrom(1, -1), ({ history, group, ends: [one] }, step) => {
+      const rows = inCommits(rowsOf(history, group));
+      const index = rows.commits.findIndex(({ hash }) => hash === hashOf(one));
+
+      fc.pre(index !== -1);
+
+      const clicked = rows.commits
+        .slice(Math.max(0, index + step), index + step + 1)
+        .map(({ hash }) => rangeTo(commitAt(one), { group: "commits", hash }, [rows]))
+        .find((selected) => "anchor" in selected);
+
+      expect(rangeBy(commitAt(one), commitAt(one), [rows], step)).toStrictEqual(clicked);
+    }),
+    { examples: askedExamples.map(([asked]) => [asked, 1]) },
+  );
+});
+
+test("with Shift, ↓ and ↑ select from the commit selected, or a range's first, wherever focus is, and from the row with focus where none of its group's rows is selected", () => {
+  const c2Row = { group: "commits", hash: "c2" } as const;
+  const from = { group: "commits", anchor: "c3", reached: "c1" };
+
+  expect(rangeBy({ group: "commits", hash: "c3" }, c2Row, groups, 1)).toStrictEqual(from);
+  expect(
+    rangeBy({ group: "commits", anchor: "c3", reached: "c2" }, c2Row, groups, 1),
+  ).toStrictEqual(from);
+
+  for (const selected of [
+    undefined,
+    "commits",
+    { group: "commits", hash: "gone" },
+    { group: "newOnBase", hash: "c3" },
+  ] as const) {
+    expect(rangeBy(selected, c2Row, groups, 1)).toStrictEqual({ ...from, anchor: "c2" });
+  }
+});
+
+test("with Shift, ↓ selects nothing from a commit whose row is gone", () => {
+  const c2At = { group: "commits", hash: "c2" } as const;
+
+  expect(rangeBy(c2At, { group: "commits", hash: "gone" }, groups, 1)).toBeUndefined();
+  expect(rangeBy(undefined, toC1, [], 1)).toBeUndefined();
+});
+
+test("a commit's row is one of a range of commits selected where the range has the commit, and is else the commit's alone", () => {
+  const range = { group: "commits", anchor: "c2", reached: "c1" } as const;
+  const c3Row = { group: "commits", hash: "c3" } as const;
+  const onBase = { group: "newOnBase", hash: "c1" } as const;
+
+  expect(selectedAt(range, toC1, groups)).toStrictEqual(range);
+  expect(selectedAt(range, c3Row, groups)).toStrictEqual(c3Row);
+  expect(selectedAt(range, onBase, groups)).toStrictEqual(onBase);
+  expect(selectedAt("commits", toC1, groups)).toStrictEqual(toC1);
+  expect(selectedAt(range, toC1, [])).toStrictEqual(toC1);
 });
 
 test("no rows are selected in a group where neither a commit nor a range of them is", () => {

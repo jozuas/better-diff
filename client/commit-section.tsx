@@ -100,6 +100,7 @@ function CommitSection({
             files={changed.get(commit.hash)}
             pushedTo={section.pushed?.name}
             selected={selected.has(commit.hash)}
+            ranged={selected.size > 1 && selected.has(commit.hash)}
             now={readAt}
             onSelect={stops.onCommitPress}
             onCommitKey={stops.onCommitKey}

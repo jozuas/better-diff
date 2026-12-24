@@ -1,5 +1,6 @@
 import { groupActions } from "./actions";
 import type { Controls, IconAction, RowActions } from "./actions";
+import type { GroupRows } from "./commit-range";
 import type { KeyboardFocus } from "./focus";
 import { settled } from "./focus-held";
 import { actedOn, isGroupOpen, isOpen, reachedFile, selectedBy } from "./groups";
@@ -16,12 +17,14 @@ import {
   stopBy,
   stopInPlace,
 } from "./sidebar-stops";
-import type { RowSelected, SidebarStop } from "./sidebar-stops";
+import type { SidebarStop } from "./sidebar-stops";
 import type { Selected } from "./tab-state";
 
 // What the sidebar lists, and what's open.
 export interface SidebarList {
   groups: readonly SidebarGroup[];
+  // The groups of commits, each with the commits it lists.
+  sections: readonly GroupRows[];
   // The headings and rows of the tab that shows, Files or Commits, in order.
   stops: readonly SidebarStop[];
   open: Open | undefined;
@@ -32,7 +35,7 @@ export interface SidebarList {
   // at once, or once keys stop moving focus past the row of what's selected.
   selected?: Selected | undefined;
   onSelect?: (selected: Selected) => void;
-  onPassSelected?: (selected: RowSelected) => void;
+  onPassSelected?: (selected: Selected) => void;
   // Marks the files at the paths in the group as reviewed, or unmarks them.
   onReviewed: (group: GroupName, paths: readonly string[]) => void;
 }

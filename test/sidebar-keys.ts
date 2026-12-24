@@ -1,5 +1,6 @@
 import { rowActions } from "../client/actions";
 import { commitKey, headingSelects } from "../client/commit-keys";
+import type { GroupRows } from "../client/commit-range";
 import { fileGroups } from "../client/groups";
 import type {
   CommitGroup,
@@ -12,9 +13,10 @@ import type {
 import type { CommandIn } from "../client/keymap";
 import { groupBar, headingKey, rowBar, rowKey } from "../client/sidebar-keys";
 import type { HeadingKeys, RowKeys, Sidebar } from "../client/sidebar-keys";
-import { commitStops, fileStops } from "../client/sidebar-stops";
+import { commitStops, fileStops, moreCommits } from "../client/sidebar-stops";
 import type { ListedCommits, SidebarStop, StopGroup } from "../client/sidebar-stops";
 import type { Selected } from "../client/tab-state";
+import { commitOf } from "./compared";
 
 export function onRun(): void {}
 
@@ -27,12 +29,25 @@ interface HeadingState {
   opened?: boolean;
 }
 
-// What a sidebar has besides its groups of files: the groups of commits it lists, whether Commits
-// has the uncommitted changes' row and that of the changes since the last review, the sections
-// collapsed, what's selected in Commits, and whether
-// it selects anything there at all.
+// The rows of a group of commits, each following the one after it, but for the row that lists more.
+function rowsOf({ group, rows }: ListedCommits): GroupRows {
+  const hashes = rows.filter((row) => row !== moreCommits);
+
+  return {
+    section: { group },
+    commits: hashes.map((hash, index) =>
+      commitOf({ hash, follows: hashes.slice(index + 1, index + 2) }),
+    ),
+  };
+}
+
+// What a sidebar has besides its groups of files: the groups of commits it lists, with their
+// commits' rows, each following the one after it unless said otherwise, whether Commits has the
+// uncommitted changes' row and that of the changes since the last review, the sections collapsed,
+// what's selected in Commits, and whether it selects anything there at all.
 interface Commits {
   commits?: readonly ListedCommits[];
+  sections?: readonly GroupRows[];
   uncommitted?: boolean;
   sinceReview?: boolean;
   collapsed?: readonly SectionName[];
@@ -66,6 +81,7 @@ export function sidebarOf(
   repeat = false,
   {
     commits = [],
+    sections = commits.map(rowsOf),
     uncommitted = false,
     sinceReview = false,
     collapsed = [],
@@ -90,6 +106,7 @@ export function sidebarOf(
   const sidebar: Sidebar = {
     list: {
       groups,
+      sections,
       stops:
         commits.length > 0 || uncommitted
           ? commitStops({ uncommitted, sinceReview }, commits, collapsed)

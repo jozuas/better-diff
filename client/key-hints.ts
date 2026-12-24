@@ -177,11 +177,12 @@ export const hintsIn = {
     ...keyed("heading", ["groupDown", "groupUp"], "Group", mac),
     ...anywhere(mac),
   ],
-  // A commit's row.
-  commit: (mac: boolean): Hint[] => [
+  // A commit's row, which a range of commits selected has or not.
+  commit: (ranged: boolean, mac: boolean): Hint[] => [
     ...keyed("commit", ["down", "up"], "Move", mac),
     ...keyed("commit", ["into"], "Diff", mac),
-    ...keyed("commit", ["none"], "All commits", mac),
+    ...keyed("commit", ["selectDown", "selectUp"], "Select", mac),
+    ...keyed("commit", ["none"], ranged ? "One commit" : "All commits", mac),
     ...keyed("commit", ["groupDown", "groupUp"], "Group", mac),
     ...anywhere(mac),
   ],

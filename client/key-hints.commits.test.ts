@@ -14,6 +14,7 @@ test.each<[boolean, string[]]>([
     [
       "↓ ↑: Move",
       "→: Diff",
+      "Shift+↓ Shift+↑: Select",
       "Esc: All commits",
       "Alt+↓ Alt+↑: Group",
       "N: Comments",
@@ -33,6 +34,7 @@ test.each<[boolean, string[]]>([
     [
       "↓ ↑: Move",
       "→: Diff",
+      "⇧↓ ⇧↑: Select",
       "Esc: All commits",
       "⌥↓ ⌥↑: Group",
       "N: Comments",
@@ -48,11 +50,19 @@ test.each<[boolean, string[]]>([
     ],
   ],
 ])(
-  "a commit's row, on a Mac: %s, has the keys that move focus, select none and pick what's compared, and none that act",
+  "a commit's row, on a Mac: %s, has the keys that move focus, select more commits or none, and pick what's compared, and none that act",
   (mac, hints) => {
-    expect(said(hintsIn.commit(mac))).toStrictEqual(hints);
+    expect(said(hintsIn.commit(false, mac))).toStrictEqual(hints);
   },
 );
+
+test("the Escape key on the row of one of several commits selected is said to select just the one", () => {
+  const one = said(hintsIn.commit(false, false));
+
+  expect(said(hintsIn.commit(true, false))).toStrictEqual(
+    one.with(one.indexOf("Esc: All commits"), "Esc: One commit"),
+  );
+});
 
 test.each<[boolean, string[]]>([
   [

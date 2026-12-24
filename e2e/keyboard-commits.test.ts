@@ -227,6 +227,7 @@ test("Enter and Backspace do nothing in a committed file's row or bar, nor on a 
   await page.keyboard.press("Backspace");
 
   await expect(hint(page, "→", "Diff")).toBeVisible();
+  await expect(hint(page, "⇧↓ ⇧↑|Shift\\+↓ Shift\\+↑", "Select")).toBeVisible();
   await expect(hint(page, "Esc", "All commits")).toBeVisible();
   expect(state(repository)).toBe(before);
 });

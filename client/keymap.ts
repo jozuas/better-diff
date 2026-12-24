@@ -140,6 +140,8 @@ const bindings = [
   { place: "commit", command: "up", chords: [up] },
   { place: "commit", command: "groupDown", chords: [altDown] },
   { place: "commit", command: "groupUp", chords: [altUp] },
+  { place: "commit", command: "selectDown", chords: [shiftDown] },
+  { place: "commit", command: "selectUp", chords: [shiftUp] },
   { place: "commit", command: "into", chords: [right] },
   { place: "commit", command: "none", chords: [escape] },
   { place: "picker", command: "down", chords: [down] },

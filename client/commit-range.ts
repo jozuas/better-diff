@@ -99,6 +99,31 @@ export function rangeTo(
   return (rows && selectedFrom(range, rows)) ?? commit;
 }
 
+// What Shift+↓ (1) or Shift+↑ (-1) selects with focus in the commit's row, of the rows of its group:
+// the commits from the one that's selected in the group, or that a range there was selected from, or
+// where the group lists neither, from the one with focus, to the row after or before it. Nothing past
+// either end of the rows, or where there's no such range.
+export function rangeBy(
+  selected: Selected | undefined,
+  { group, hash }: SelectedIn,
+  groups: readonly GroupRows[],
+  step: 1 | -1,
+): SelectedIn | RangeIn | undefined {
+  const rows = rowsIn(groups, group);
+
+  if (rows === undefined) {
+    return undefined;
+  }
+
+  const from = commitsSelected(selected);
+  const kept = from?.group === group ? endsOf(from).anchor : hash;
+  const anchor = rows.some((row) => row.hash === kept) ? kept : hash;
+  const index = rows.findIndex((row) => row.hash === hash);
+  const next = index === -1 ? undefined : rows[index + step];
+
+  return next && selectedFrom({ group, anchor, reached: next.hash }, rows);
+}
+
 const none: ReadonlySet<string> = new Set();
 
 // The hashes of the commits selected in the group: the one selected, or those of the range, whose
@@ -126,4 +151,20 @@ export function selectedRows(
   return new Set(
     rows.map(({ hash }) => hash).filter((hash) => upTo.has(hash) && !before.has(hash)),
   );
+}
+
+// What's selected with the commit's row: the range of commits that has it, where one's selected, or
+// else the commit alone.
+export function selectedAt(
+  selected: Selected | undefined,
+  commit: SelectedIn,
+  groups: readonly GroupRows[],
+): SelectedIn | RangeIn {
+  const { group, hash } = commit;
+  const rows = rowsIn(groups, group);
+
+  const inRange =
+    rows !== undefined && selectedRows(selected, { section: { group }, commits: rows }).has(hash);
+
+  return inRange ? (commitsSelected(selected) ?? commit) : commit;
 }

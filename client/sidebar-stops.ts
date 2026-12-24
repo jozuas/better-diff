@@ -150,7 +150,7 @@ export function commitOfStop({ group, path }: SidebarStop): SelectedIn | undefin
 
 // What a row of Commits selects: the uncommitted changes, the changes since the last review, or a
 // commit.
-export type RowSelected = SelectedIn | "uncommitted" | "sinceReview";
+type RowSelected = SelectedIn | "uncommitted" | "sinceReview";
 
 // What the row selects in Commits, if it's one that selects something.
 export function rowSelects(stop: SidebarStop): RowSelected | undefined {

@@ -42,7 +42,6 @@ import { filterKey, headingKey, listed, rowKey, settledStop } from "./sidebar-ke
 import type { SidebarList } from "./sidebar-keys";
 import type { StopHandlers } from "./sidebar-rows";
 import { commitStops, fileStops, indexOfStop, listedCommits } from "./sidebar-stops";
-import type { RowSelected } from "./sidebar-stops";
 import { landingIn } from "./tab-focus";
 import type { Landing } from "./tab-focus";
 import type { Selected, SidebarTab } from "./tab-state";
@@ -95,7 +94,7 @@ interface FileListProps {
 }
 
 type ListState = SidebarList &
-  Pick<FileListProps, "collapsed" | "sections"> & {
+  Pick<FileListProps, "collapsed"> & {
     onMenu: (file: OpenFile, point: Point) => void;
   };
 
@@ -177,14 +176,12 @@ function usePassing(onOpen: (open: OpenFile | OpenFiles) => void): Passing {
 
 // What selects in Commits, as keys move focus through its rows at once, or while one is held down,
 // once keys stop moving focus past them, with the latest `onSelect`.
-function usePassingSelected(
-  onSelect: (selected: Selected) => void,
-): Passing<Selected, RowSelected> {
+function usePassingSelected(onSelect: (selected: Selected) => void): Passing<Selected, Selected> {
   const latest = useLatest(onSelect);
 
   const passes = useMemo(
     () =>
-      passing<Selected, RowSelected>((selected) => {
+      passing<Selected, Selected>((selected) => {
         latest.current(selected);
       }, settling),
     [latest],
@@ -203,12 +200,12 @@ function usePassingSelected(
 // files from the open one to it, and opens its menu when right-clicked. Commits has the bar that
 // names what's compared, the uncommitted changes' row, that of the changes since the last review,
 // and the groups of commits, and what's selected there is what Files lists: a commit's row pressed
-// selects the commit, or if shift-clicked the commits from the one selected to it. Keys move focus through
-// the headings and rows of the tab that shows, opening each file they reach, or selecting the
-// uncommitted changes or the commit of each row, or while one is held down, what they stop at, once
-// it's let go, and from a row into its diff. Shift+↑/↓ selects one more file or one fewer, and
-// moves focus to the file the selection reaches. A place picked in an untracked file's menu asks
-// for the rule ignoring it, where the menu was.
+// selects the commit, or if shift-clicked the commits from the one selected to it. Keys move focus
+// through the headings and rows of the tab that shows, opening each file they reach, or selecting
+// the uncommitted changes or the commit of each row, or while one is held down, what they stop at,
+// once it's let go, and from a row into its diff. Shift+↑/↓ selects one more file or commit or one
+// fewer, and moves focus to the one the selection reaches. A place picked in an untracked file's
+// menu asks for the rule ignoring it, where the menu was.
 export function FileList({
   bar,
   groups,

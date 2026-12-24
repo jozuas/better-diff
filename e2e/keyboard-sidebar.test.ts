@@ -1,16 +1,7 @@
-import type { Page } from "@playwright/test";
-
 import { commitAll, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
-import { fileBar, heading, headingOf, hunkBar, status } from "./keyboard";
+import { fileBar, heading, headingOf, hunkBar, status, stopTime } from "./keyboard";
 import { button, group, openFile } from "./panel";
-
-// Stops the page's time, which page.clock.install has follow the machine's until then, a little
-// ahead of now, as it goes on until it stops. A key held down presses itself again sooner than a
-// file it passes opens, and the test's presses, each a round trip to the page, needn't be.
-async function stopTime(page: Page): Promise<void> {
-  await page.clock.pauseAt(Date.now() + 5000);
-}
 
 // Commits `a.txt` and `b.txt`, changes both, and adds `c.txt`.
 function changeTwoAddOne(repository: string): void {
