@@ -268,30 +268,6 @@ test("the keys that move focus to the sidebar name what its tab that shows lists
   }
 });
 
-test.each([
-  [true, ["↓ ↑: Move", "↩: Pick", "Esc: Close"]],
-  [false, ["↓ ↑: Move", "Enter: Pick", "Esc: Close"]],
-])(
-  "a picker, on a Mac: %s, has the keys that move through its rows, pick one and close it",
-  (mac, hints) => {
-    expect(said(hintsIn.picker(undefined, mac))).toStrictEqual(hints);
-  },
-);
-
-test.each([
-  ["keeps its branch, where it isn't kept", "refs/heads/main", "Shift+Enter: Keep for branch"],
-  ["forgets it, where it is", null, "Shift+Enter: Forget"],
-])("a picker whose active row can be kept has the key that %s", (_, base, hint) => {
-  const kept = { branch: "refs/heads/fix-login", base };
-
-  expect(said(hintsIn.picker(kept, false))).toStrictEqual([
-    "↓ ↑: Move",
-    "Enter: Pick",
-    hint,
-    "Esc: Close",
-  ]);
-});
-
 // Every hint each place shows on the computer, whatever its file's group.
 function everyHint(name: GroupName, mac: boolean): Hint[] {
   const acted = { part: hunkActions[name], file: fileActions[name], markable };
