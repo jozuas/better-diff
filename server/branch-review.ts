@@ -15,10 +15,16 @@ const leftBase = z.object({
 
 type LeftBase = z.infer<typeof leftBase>;
 
+type Input = RpcInput<typeof branchReviewRpc>;
+
 // The branch checked out compared with the base it's reviewed against, the default one, if it left
 // it.
-async function comparedToReview(directory: string): Promise<LeftBase | undefined> {
-  const given = { directory, bases: {}, pullRequest: null };
+async function comparedToReview({
+  directory,
+  bases,
+  pullRequest,
+}: Omit<Input, "paths">): Promise<LeftBase | undefined> {
+  const given = { directory, bases, pullRequest };
 
   // Stryker disable next-line StringLiteral: anything else that names neither a branch nor a commit is compared as the default base and the worktree are.
   const comparison = await readComparison({ ...given, base: "default", head: "worktree" });
@@ -30,8 +36,9 @@ export async function readBranch({
   directory,
   paths,
   hideWhitespace,
-}: RpcInput<typeof branchReviewRpc>): Promise<RpcOutput<typeof branchReviewRpc>> {
-  const comparison = await comparedToReview(directory);
+  ...given
+}: Input): Promise<RpcOutput<typeof branchReviewRpc>> {
+  const comparison = await comparedToReview({ directory, ...given });
 
   if (comparison === undefined) {
     return { branch: null };

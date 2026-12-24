@@ -13,6 +13,7 @@ import { bothDiffs } from "./attachment";
 import { branchQuery } from "./branch-query";
 import { restored, saved } from "./comments";
 import type { Editing, ReviewComment, SentReview } from "./comments";
+import type { GivenBases } from "./comparison";
 import { KeyboardFocusContext } from "./focus";
 import type { GroupName, OpenFile } from "./groups";
 import { fileKey } from "./numbering";
@@ -160,6 +161,8 @@ interface ReviewProviderProps {
   panel: string;
   // Whether diffs are read with whitespace changes hidden.
   hideWhitespace: boolean;
+  // What the default base, which the branch is reviewed against, is worked out by.
+  given: GivenBases;
   theme: PluginTheme;
   // The diffs commented on.
   children: ReactNode;
@@ -191,9 +194,14 @@ export function ReviewProvider({
   const [revealing, setRevealing] = useState<Revealing>();
   const latest = useLatest({ listed, onOpen });
   const paths = useCommentedPaths(comments, editing);
-  const diffOf = useReviewedDiffs(bar.directory, bar.hideWhitespace, paths);
+  const { directory, hideWhitespace, given } = bar;
+  const diffOf = useReviewedDiffs(directory, hideWhitespace, paths);
   const readBranch = useRpc(branchReviewRpc);
-  const branch = useQuery(branchQuery(bar.directory, paths, bar.hideWhitespace, readBranch)).data;
+
+  const { data: branch } = useQuery(
+    branchQuery({ directory, hideWhitespace, ...given }, paths, readBranch),
+  );
+
   const versions = useMemo(() => versionsByPath(paths, diffOf), [paths, diffOf]);
   const threadsIn = useMemo(() => threadsByPath(comments, versions), [comments, versions]);
 

@@ -182,7 +182,7 @@ export function ChangesView({
   review,
   theme,
   changes,
-  kept: { sidebar, compared, commits: commitsShown, comparison },
+  kept: { sidebar, compared, commits: commitsShown, comparison, given },
   marked,
 }: ChangesViewProps): ReactElement {
   const queryClient = useQueryClient();
@@ -327,6 +327,7 @@ export function ChangesView({
                   keys={reviewing}
                   panel={id}
                   hideWhitespace={hideWhitespace}
+                  given={given}
                   theme={theme}
                 >
                   <DiffWithFind panelFind={findBar} theme={theme}>

@@ -5,11 +5,11 @@ import { expect, test, vi } from "vitest";
 
 import type { branchReviewRpc } from "../shared/branch-review";
 import { filePath } from "../test/file-names";
-import { branchQuery } from "./branch-query";
+import { branchInput, branchQuery } from "./branch-query";
 
 type Input = RpcInput<typeof branchReviewRpc>;
 
-type Asked = Pick<Input, "directory" | "paths"> & { hideWhitespace: boolean };
+type Given = Parameters<typeof branchQuery>[0];
 
 // Reads the branch, as one that changes no files.
 const branch = { base: "origin/main", files: [] };
@@ -20,19 +20,34 @@ function reading() {
     .mockResolvedValue({ branch });
 }
 
-test("how the branch changes the files comments are on is read in the directory, as the diffs are, with whitespace changes hidden or not", async () => {
+const bases = { "refs/heads/work": "refs/heads/next" };
+
+const pullRequest = { number: 1, branch: "work", base: "main", repository: "owner/name" };
+
+const given: Given = { directory: "/repository", hideWhitespace: false, bases, pullRequest };
+
+test("how the branch changes the files comments are on is read in the directory, against the default base by the bases kept and the pull request, as a comparison is, and as the diffs are, with whitespace changes hidden or not", async () => {
   const read = reading();
 
   await expect(
-    branchQuery("/repository", ["a.txt", "b.txt"], true, read).queryFn(),
+    branchQuery({ ...given, hideWhitespace: true }, ["a.txt", "b.txt"], read).queryFn(),
   ).resolves.toStrictEqual(branch);
   expect(read.mock.calls).toStrictEqual([
-    [{ directory: "/repository", paths: ["a.txt", "b.txt"], hideWhitespace: true }],
+    [
+      {
+        directory: "/repository",
+        paths: ["a.txt", "b.txt"],
+        hideWhitespace: true,
+        bases,
+        pullRequest,
+      },
+    ],
   ]);
+  expect(branchInput({ ...given, pullRequest: undefined }, []).pullRequest).toBeNull();
 });
 
-test("it's read again only once the directory's commits or branches may have changed, stays as last read while it's read of other files, and isn't read while no comments are pending", () => {
-  const query = branchQuery("/repository", ["a.txt"], false, reading());
+test("it's read again only once the directory's commits or branches may have changed, stays as last read while it's read of other files, and isn't read while no comments are pending, nor before the pull request has been asked for", () => {
+  const query = branchQuery(given, ["a.txt"], reading());
 
   expect(query.queryKey.slice(0, 2)).toStrictEqual(["commits", "/repository"]);
   expect(query).toMatchObject({
@@ -40,26 +55,32 @@ test("it's read again only once the directory's commits or branches may have cha
     staleTime: Infinity,
     placeholderData: keepPreviousData,
   });
-  expect(branchQuery("/repository", [], false, reading()).enabled).toBe(false);
+  expect(branchQuery({ ...given, pullRequest: null }, ["a.txt"], reading()).enabled).toBe(true);
+  expect(branchQuery({ ...given, pullRequest: undefined }, ["a.txt"], reading()).enabled).toBe(
+    false,
+  );
+  expect(branchQuery(given, [], reading()).enabled).toBe(false);
 });
 
 const asked = fc.record({
   directory: fc.constantFrom("/one", "/other"),
   paths: fc.array(fc.oneof(filePath, fc.constantFrom("a.txt", "b.txt")), { maxLength: 2 }),
   hideWhitespace: fc.boolean(),
+  bases: fc.constantFrom({}, bases),
+  pullRequest: fc.constantFrom(null, pullRequest),
 });
 
-function keyOf({ directory, paths, hideWhitespace }: Asked): string {
-  return JSON.stringify(branchQuery(directory, paths, hideWhitespace, reading()).queryKey);
+type Asked = Given & { paths: readonly string[] };
+
+function keyOf({ paths, ...by }: Asked): string {
+  return JSON.stringify(branchQuery(by, paths, reading()).queryKey);
 }
 
-test("reads of the branch are told apart by their directory, their files, and whether whitespace changes are hidden, and apart from the other reads of its commits", () => {
+test("reads of the branch are told apart by their directory, their files, what the default base is worked out by, and whether whitespace changes are hidden, and apart from the other reads of its commits", () => {
   fc.assert(
     fc.property(asked, asked, (one, other) => {
       expect(keyOf(one) === keyOf(other)).toBe(JSON.stringify(one) === JSON.stringify(other));
     }),
   );
-  expect(branchQuery("/repository", ["a.txt"], true, reading()).queryKey).toContain(
-    "branch review",
-  );
+  expect(branchQuery(given, ["a.txt"], reading()).queryKey).toContain("branch review");
 });

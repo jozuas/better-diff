@@ -2,9 +2,12 @@ import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
 import { diff, hideWhitespace } from "./diff";
+import { bases } from "./kept-base";
+import { pullRequest } from "./pull-request";
 
-// The lines of the files at the paths that the branch checked out changes, since it left its base,
-// for a review to tell which of the lines HEAD has the branch added, and to send the comments on
+// The lines of the files at the paths that the branch checked out changes, since it left the default
+// base, as comparison.read works that out by the bases and the pull request it's given too, for a
+// review to tell which of the lines HEAD has the branch added, and to send the comments on
 // those as a review of the branch against its base.
 export const branchReviewRpc = defineRpc({
   name: "review.branch",
@@ -12,6 +15,8 @@ export const branchReviewRpc = defineRpc({
     directory: z.string(),
     paths: z.array(z.string()).readonly(),
     hideWhitespace,
+    bases,
+    pullRequest: pullRequest.nullable(),
   }),
   output: z.object({
     // None without a base, while HEAD has no commit, or where the two have no common history.

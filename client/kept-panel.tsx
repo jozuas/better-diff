@@ -229,6 +229,8 @@ export interface KeptPanelState {
   compared: Compared | undefined;
   commits: CommitsRead | undefined;
   comparison: UseQueryResult<Comparison>;
+  // What the workspace's default base is worked out by.
+  given: GivenBases;
 }
 
 // What the panel shows, with what changes it, as the tab kept it before Paseo reloaded, if it did,
@@ -353,7 +355,7 @@ function useKeptState(
     },
   };
 
-  return { sidebar, compared, commits, comparison };
+  return { sidebar, compared, commits, comparison, given: bases.given };
 }
 
 interface KeptPanelProps {

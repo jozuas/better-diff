@@ -1,4 +1,4 @@
-import type { RpcOutput } from "@getpaseo/plugin";
+import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import * as fc from "fast-check";
 
 import { readBranch } from "../server/branch-review";
@@ -11,14 +11,16 @@ import type { File } from "./staging";
 
 type Branch = NonNullable<RpcOutput<typeof branchReviewRpc>["branch"]>;
 
-// Reads how the branch checked out changes the files at the paths, as the RPC's schemas take and
-// give it.
+// Reads how the branch checked out changes the files at the paths since it left the default base, as
+// the bases and the pull request given have it be, as the RPC's schemas take and give it.
 export async function readBranchOf(
   directory: string,
   paths: readonly string[],
   hideWhitespace = false,
+  given: Partial<Pick<RpcInput<typeof branchReviewRpc>, "bases" | "pullRequest">> = {},
 ): Promise<Branch | null> {
-  const read = await readBranch(branchReviewRpc.input.parse({ directory, paths, hideWhitespace }));
+  const input = { directory, paths, hideWhitespace, bases: {}, pullRequest: null, ...given };
+  const read = await readBranch(branchReviewRpc.input.parse(input));
 
   return branchReviewRpc.output.parse(read).branch;
 }

@@ -20,6 +20,16 @@ function filesOf(branch: Branch): Files {
 
 const range = "origin/main...HEAD";
 
+// The base the branch is reviewed against, as the bases and the pull request given have it be, and
+// the lines the branch added to `a` since it left that.
+async function addedTo(repository: string, given: Parameters<typeof readBranchOf>[3]) {
+  const branch = await readBranchOf(repository, ["a"], false, given);
+
+  const lines = filesOf(branch).flatMap(({ hunks }) => hunks.flatMap((hunk) => hunk.lines));
+
+  return [branch?.base, lines.filter(({ kind }) => kind === "added").map(({ text }) => text)];
+}
+
 // The paths of the files the branch changes since it left the base, as git lists them, of those
 // asked for.
 function changedPaths(repository: string, asked: readonly string[]): string[] {
@@ -148,6 +158,43 @@ test("the branch is reviewed against the default base, as the one Paseo keeps fo
       base: "origin/next",
       files: [{ hunks: [{ lines: [{ text: "a" }, { text: "b" }, { kind: "added", text: "c" }] }] }],
     });
+  });
+});
+
+test("the branch is reviewed against the base kept for it, before its pull request's, before Paseo's, as a comparison with the default base is", async () => {
+  await inRepository(async (repository) => {
+    startOn(repository, "work");
+    writeFile(repository, "a", "a\n");
+    commit(repository);
+
+    for (const [name, content] of [
+      ["origin/paseo", "a\nb\n"],
+      ["origin/into", "a\nb\nc\n"],
+      ["origin/kept", "a\nb\nc\nd\n"],
+    ] as const) {
+      writeFile(repository, "a", content);
+      commit(repository);
+      remoteBranch(repository, name);
+    }
+
+    writeFile(repository, "a", "a\nb\nc\nd\ne\n");
+    commit(repository);
+    keepPaseoBase(repository, "refs/remotes/origin/paseo");
+
+    const pullRequest = { number: 1, branch: "work", base: "into", repository: "owner/name" };
+    const bases = { "refs/heads/work": "refs/remotes/origin/kept" };
+
+    await expect(addedTo(repository, { bases, pullRequest })).resolves.toStrictEqual([
+      "origin/kept",
+      ["e"],
+    ]);
+    await expect(addedTo(repository, { pullRequest })).resolves.toStrictEqual([
+      "origin/into",
+      ["d", "e"],
+    ]);
+    await expect(
+      addedTo(repository, { bases: { "refs/heads/other": "refs/remotes/origin/kept" } }),
+    ).resolves.toStrictEqual(["origin/paseo", ["c", "d", "e"]]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { runGit, writeFile } from "../test/repository";
 import { startedAgentsSent } from "./agents";
-import { commitFile, commitRow, commitTwice, showTab } from "./commits";
+import { commitFile, commitRow, commitTwice, comparisonBar, pressOn, showTab } from "./commits";
 import { expect, test } from "./fixtures";
 import { fileBar } from "./keyboard";
 import { button, openFile } from "./panel";
@@ -62,6 +62,55 @@ test("comments on lines the branch committed go to the agent as a review of the 
 
   await expect(page.getByText("Feedback sent to a new agent.", { exact: true })).toBeVisible();
   await expect.poll(() => startedAgentsSent(repository)).toMatchObject([sent]);
+});
+
+test("a base kept for the branch in one tab is the one a review sent from another is of the branch against, with only the lines it has added since it left that, whatever the tab it's sent from compares with", async ({
+  agents,
+  app,
+  otherDevice,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+  runGit(repository, ["branch", "next", "HEAD~1"]);
+  runGit(repository, ["branch", "start", "origin/main"]);
+
+  const other = otherDevice.page;
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await otherDevice.app.openPanel();
+  await showTab(other, "Commits");
+  await pressOn(page, "origin/main", "start", "Enter");
+
+  await expect(comparisonBar(page, "start...fix-login")).toBeVisible();
+
+  await comment(page, "BRAVO", "Why uppercase?");
+  await comment(page, "delta", "Why delta?");
+
+  const reviewer = await agents.start("Reviewer");
+  const opened = await openReview(page, 2);
+  const listed = opened.getByRole("group", { name: "Pending review comment" });
+
+  await expect(listed).toContainText([/^\+3 committed\s*BRAVO/u, /^\+5 committed\s*delta/u]);
+
+  await pressOn(other, "origin/main", "next", "Shift+Enter");
+  await expect(comparisonBar(other, "next...fix-login")).toBeVisible();
+
+  await expect(listed).toContainText([/^3\s*BRAVO/u, /^\+5 committed\s*delta/u]);
+
+  await sendTo(page, opened, "Reviewer");
+
+  await expect
+    .poll(reviewer.sent)
+    .toMatchObject([
+      [
+        prompt,
+        { mode: "uncommitted", comments: [{ lineNumber: 3, body: "Why uppercase?" }] },
+        { mode: "base", baseRef: "next", comments: [{ lineNumber: 5, body: "Why delta?" }] },
+      ],
+    ]);
+  await expect(comparisonBar(page, "start...fix-login")).toBeVisible();
 });
 
 test("without a base, a comment on a committed line is sent as one on a line the uncommitted changes leave as it is", async ({

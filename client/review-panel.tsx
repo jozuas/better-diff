@@ -11,9 +11,11 @@ import { branchReviewRpc } from "../shared/branch-review";
 import { diffRpc } from "../shared/diff";
 import type { ReviewChange } from "../shared/review";
 import { keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
+import { branchInput } from "./branch-query";
 import type { Branch } from "./branch-review";
 import { discarded, editorKeyUp } from "./comments";
 import type { ReviewComment, SentReview } from "./comments";
+import type { GivenBases } from "./comparison";
 import { agentsIn, agentsPage, canSendTo, changesAfter, configOf, feedbackTo } from "./feedback";
 import type { Agents, Destination, FeedbackServer } from "./feedback";
 import { useContextMenu, useKeyUp } from "./keyboard";
@@ -37,11 +39,12 @@ type Diff = RpcOutput<typeof diffRpc>;
 // with whitespace changes hidden or not, how the branch changes files, read the same way, what keeps
 // the worktree as it is, and then as the one reviewed, an agent sent a review, once the turn it's
 // taking ends or in it, as the delivery says, and a new agent in the workspace, which starts with it.
-function useFeedbackServer(
-  directory: string,
-  workspace: string,
-  hideWhitespace: boolean,
-): FeedbackServer {
+function useFeedbackServer({
+  directory,
+  workspace,
+  hideWhitespace,
+  given,
+}: ReviewPanelProps): FeedbackServer {
   const paseo = usePaseo();
   const readDiff = useRpc(diffRpc);
   const readBranch = useRpc(branchReviewRpc);
@@ -76,7 +79,9 @@ function useFeedbackServer(
         return read;
       },
       readBranch: async (paths) => {
-        const { branch } = await readBranch({ directory, paths, hideWhitespace });
+        const { branch } = await readBranch(
+          branchInput({ directory, hideWhitespace, ...given }, paths),
+        );
 
         return branch;
       },
@@ -99,7 +104,17 @@ function useFeedbackServer(
           .agents.create({ config: configOf(template), prompt, attachments });
       },
     }),
-    [paseo, readDiff, readBranch, keepWorktree, keepReviewed, directory, workspace, hideWhitespace],
+    [
+      paseo,
+      readDiff,
+      readBranch,
+      keepWorktree,
+      keepReviewed,
+      directory,
+      workspace,
+      hideWhitespace,
+      given,
+    ],
   );
 }
 
@@ -116,6 +131,8 @@ export interface ReviewPanelProps {
   onChange: (...changes: ReviewChange[]) => void;
   // Whether diffs are read with whitespace changes hidden.
   hideWhitespace: boolean;
+  // What the default base, which the branch is reviewed against, is worked out by.
+  given: GivenBases;
   // Whether it's being sent, and what sends it, unless it's being sent.
   sending: boolean;
   onSending: (send: () => Promise<void>) => Promise<void>;
@@ -232,7 +249,7 @@ export function ReviewPanel(props: ReviewPanelProps): ReactElement {
   const window = useWindowDimensions();
   const dialog = useId();
   const backdrop = useId();
-  const server = useFeedbackServer(props.directory, props.workspace, props.hideWhitespace);
+  const server = useFeedbackServer(props);
 
   const agents = useQuery({
     queryKey: ["better-diff agents", props.workspace],
