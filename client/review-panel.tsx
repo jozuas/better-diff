@@ -11,6 +11,7 @@ import { branchReviewRpc } from "../shared/branch-review";
 import { diffRpc } from "../shared/diff";
 import type { ReviewChange } from "../shared/review";
 import { keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
+import type { Branch } from "./branch-review";
 import { discarded, editorKeyUp } from "./comments";
 import type { ReviewComment, SentReview } from "./comments";
 import { agentsIn, agentsPage, canSendTo, changesAfter, configOf, feedbackTo } from "./feedback";
@@ -122,6 +123,8 @@ export interface ReviewPanelProps {
   onSent: (sent: SentReview) => void;
   // Both diffs of each file comments are on, as read now, if they are.
   diffOf: (file: CommentedFile) => Diff | undefined;
+  // How the branch changes them, as read now, if it is.
+  branch: Branch | null | undefined;
   // Opens the file's diff, and shows the comment in it, and whether it can open it.
   onShow: (comment: ReviewComment, file: CommentedFile) => void;
   canShow: (file: CommentedFile) => boolean;
@@ -244,7 +247,7 @@ export function ReviewPanel(props: ReviewPanelProps): ReactElement {
   const { sending, questions } = props;
   const focus = useMemo(() => listFocus(), []);
   const armed = useDiscardArmed(questions);
-  const files = reviewList(comments, props.diffOf);
+  const files = reviewList(comments, props.diffOf, props.branch);
   const order = files.flatMap((file) => file.comments.map(({ comment }) => comment.id));
   const choice = useAgentChoice(agents, sending);
 

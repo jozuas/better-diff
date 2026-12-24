@@ -270,7 +270,7 @@ test('with whitespace changes hidden, a file whose only changes are to whitespac
   expect(worktreeFile(repository, "a.txt")?.toString()).toBe("a\n  b\n");
 });
 
-test('with whitespace changes hidden, a comment on a committed line of a file whose uncommitted changes are only to whitespace shows under it in their diff, under "Only whitespace changes", and is listed as one on an unchanged line', async ({
+test('with whitespace changes hidden, a comment on a committed line of a file whose uncommitted changes are only to whitespace shows under it in their diff, under "Only whitespace changes", and is listed as committed', async ({
   app,
   page,
   repository,
@@ -304,6 +304,6 @@ test('with whitespace changes hidden, a comment on a committed line of a file wh
   const opened = await openReview(page, 1);
 
   await expect(opened.getByRole("list")).toHaveAccessibleName("a.txt");
-  await expect(pending(opened, "Why uppercase?")).toContainText(/^3\s*BRAVO/u);
+  await expect(pending(opened, "Why uppercase?")).toContainText(/^\+3 committed\s*BRAVO/u);
   expect(status(repository)).toBe(" M a.txt\n");
 });

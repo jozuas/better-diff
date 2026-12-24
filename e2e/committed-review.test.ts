@@ -66,6 +66,11 @@ test("a comment made on a committed line is the line's, whichever diff it's made
   const reviewer = await agents.start("Reviewer");
   const opened = await openReview(page, 2);
 
+  await expect(opened.getByRole("group", { name: "Pending review comment" })).toContainText([
+    /^3\s*alpha/u,
+    /^\+3 committed\s*BRAVO/u,
+  ]);
+
   await sendTo(page, opened, "Reviewer");
 
   const lines = [
@@ -136,7 +141,7 @@ test("a committed line the uncommitted changes remove is commented on in HEAD, a
   await expect(pending(opened, "Why uppercase?")).toContainText(/−3\s*BRAVO/u);
 });
 
-test("a comment on a line committed in a worktree that's clean since is listed as an unchanged line is, under its file, and sent as of the branch against its base, by its name, with the lines around it in the branch's diff, under its hunk's header", async ({
+test("a comment on a line committed in a worktree that's clean since is listed under its file, marked as added and committed, and sent as of the branch against its base, by its name, with the lines around it in the branch's diff, under its hunk's header", async ({
   agents,
   app,
   page,
@@ -151,7 +156,7 @@ test("a comment on a line committed in a worktree that's clean since is listed a
   const opened = await openReview(page, 1);
 
   await expect(opened.getByRole("list")).toHaveAccessibleName("a.txt");
-  await expect(pending(opened, "Why uppercase?")).toContainText(/^3\s*BRAVO/u);
+  await expect(pending(opened, "Why uppercase?")).toContainText(/^\+3 committed\s*BRAVO/u);
 
   await sendTo(page, opened, "Reviewer");
 
@@ -207,7 +212,7 @@ test("a comment on uncommitted work stays in the review once the work's committe
   const reviewer = await agents.start("Reviewer");
   const opened = await openReview(page, 1);
 
-  await expect(pending(opened, "Why uppercase?")).toContainText(/^3\s*BRAVO/u);
+  await expect(pending(opened, "Why uppercase?")).toContainText(/^\+3 committed\s*BRAVO/u);
 
   await sendTo(page, opened, "Reviewer");
 
@@ -234,7 +239,7 @@ test("a comment follows its committed line as HEAD moves, as by another commit t
 
   const opened = await openReview(page, 1);
 
-  await expect(pending(opened, "Why uppercase?")).toContainText(/^5\s*BRAVO/u);
+  await expect(pending(opened, "Why uppercase?")).toContainText(/^\+5 committed\s*BRAVO/u);
 });
 
 test("pressing a comment in the review opens a diff that has its line: an uncommitted one where one does, or else the branch's, with COMMITS's heading selected", async ({

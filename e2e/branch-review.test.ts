@@ -1,10 +1,19 @@
-import { writeFile } from "../test/repository";
+import { runGit, writeFile } from "../test/repository";
 import { startedAgentsSent } from "./agents";
 import { commitFile, commitRow, commitTwice, showTab } from "./commits";
 import { expect, test } from "./fixtures";
 import { fileBar } from "./keyboard";
-import { button } from "./panel";
-import { comment, openReview, prompt, sendTo } from "./review";
+import { button, openFile } from "./panel";
+import {
+  comment,
+  confirmDelete,
+  messageBox,
+  openReview,
+  pending,
+  prompt,
+  review,
+  sendTo,
+} from "./review";
 
 test("comments on lines the branch committed go to the agent as a review of the branch against its base, beside the one of the uncommitted changes, in the one message, though it waits for a turn to end, or starts a new agent", async ({
   agents,
@@ -85,4 +94,105 @@ test("without a base, a comment on a committed line is sent as one on a line the
       },
     ],
   ]);
+});
+
+test("the review lists comments on lines the branch added after the others, under their files again, by their lines in HEAD, marked as committed, and among the others, while it's open, within a second or so of the base having the lines too", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+  writeFile(repository, "a.txt", "first\nkept\nalpha\nBRAVO\ncharlie\ndelta\n");
+  writeFile(repository, "b.txt", "one\n");
+
+  await app.openPanel();
+
+  await expect(fileBar(page, "MODIFIED a.txt")).toBeVisible();
+
+  await comment(page, "BRAVO", "Why uppercase?");
+  await comment(page, "first", "Why first?");
+  await openFile(page, "UNTRACKED FILES (1)", "b.txt");
+  await comment(page, "one", "Why one?");
+
+  const opened = await openReview(page, 3);
+  const listed = opened.getByRole("group", { name: "Pending review comment" });
+
+  await expect(listed).toContainText([
+    /^\+1\s*first\s*Why first\?/u,
+    /^\+1\s*one\s*Why one\?/u,
+    /^\+3 committed\s*BRAVO\s*Why uppercase\?/u,
+  ]);
+  await expect(opened.getByText("a.txt", { exact: true })).toHaveCount(2);
+
+  runGit(repository, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+
+  await expect(listed).toContainText([
+    /^\+1\s*first\s*Why first\?/u,
+    /^4\s*BRAVO\s*Why uppercase\?/u,
+    /^\+1\s*one\s*Why one\?/u,
+  ]);
+  await expect(opened.getByText("a.txt", { exact: true })).toHaveCount(1);
+});
+
+test("N and the arrow down in the review go on to comments on lines the branch added after the others, as it lists them, and deleting one there asks first", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+  writeFile(repository, "a.txt", "first\nkept\nalpha\nBRAVO\ncharlie\ndelta\n");
+  writeFile(repository, "b.txt", "one\n");
+
+  await app.openPanel();
+
+  await expect(fileBar(page, "MODIFIED a.txt")).toBeVisible();
+
+  await comment(page, "BRAVO", "Why uppercase?");
+  await comment(page, "first", "Why first?");
+  await openFile(page, "UNTRACKED FILES (1)", "b.txt");
+  await comment(page, "one", "Why one?");
+  await button(page, "b.txt").focus();
+  await page.keyboard.press("n");
+
+  await expect(pending(page, "Why first?")).toBeFocused();
+
+  await page.keyboard.press("n");
+
+  await expect(pending(page, "Why one?")).toBeFocused();
+
+  await page.keyboard.press("n");
+
+  await expect(pending(page, "Why uppercase?")).toBeFocused();
+
+  await page.keyboard.press("n");
+
+  await expect(pending(page, "Why first?")).toBeFocused();
+
+  await page.keyboard.press("Shift+N");
+
+  await expect(pending(page, "Why uppercase?")).toBeFocused();
+
+  await page.keyboard.press("a");
+
+  const opened = review(page);
+
+  await expect(messageBox(opened)).toBeFocused();
+
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+
+  await expect(pending(opened, "Why one?")).toBeFocused();
+
+  await page.keyboard.press("ArrowDown");
+
+  await expect(pending(opened, "Why uppercase?")).toBeFocused();
+
+  await page.keyboard.press("Backspace");
+
+  await expect(confirmDelete(pending(opened, "Why uppercase?"))).toBeVisible();
+
+  await page.keyboard.press("Backspace");
+
+  await expect(pending(opened, "Why uppercase?")).toHaveCount(0);
+  await expect(pending(opened, "Why one?")).toBeFocused();
 });

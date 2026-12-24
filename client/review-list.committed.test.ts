@@ -47,7 +47,7 @@ const line: NumberedLine = {
 function on(path: string, placed: Placed): ListedComment {
   const target = { path, side: "new", line: 1 } as const;
 
-  return { comment: { ...target, id: 1, body: "" }, target, placed };
+  return { comment: { ...target, id: 1, body: "" }, target, placed, committed: false };
 }
 
 test("the file that shows a comment is the one whose diff has its line, as a group lists it, and none where neither diff has it, or no group lists it", () => {

@@ -83,9 +83,9 @@ interface CommentLinkProps extends Showing {
   styles: Styles;
 }
 
-// The comment's line, its number, marked as removed or added, and as staged, and its text, or
-// what's said of it, and what the comment says, which shows the comment in the diff that has its
-// line where it can.
+// The comment's line, its number, marked as removed or added, and as staged or committed, and its
+// text, or what's said of it, and what the comment says, which shows the comment in the diff that
+// has its line where it can.
 function CommentLink({ listed, onShow, canShow, styles }: CommentLinkProps): ReactElement {
   const { comment } = listed;
   const file = fileOf(listed);
@@ -273,15 +273,20 @@ interface ReviewFilesProps extends Showing, Listing {
   theme: PluginTheme;
 }
 
-// The comments pending, under the file each is on.
+// The comments pending, under the file each is on, those sent as of the branch apart from its others.
 export function ReviewFiles({ files, theme, ...showing }: ReviewFilesProps): ReactElement | null {
   const review = useContext(ReviewContext);
   const styles = useStyles(theme);
 
   return review === undefined ? null : (
     <>
-      {files.map(({ path, comments }) => (
-        <View key={path} role="list" accessibilityLabel={path} style={styles.file}>
+      {files.map(({ path, committed, comments }) => (
+        <View
+          key={`${String(committed)} ${path}`}
+          role="list"
+          accessibilityLabel={path}
+          style={styles.file}
+        >
           <Text style={styles.path}>{path}</Text>
           {comments.map((listed) => (
             <ReviewedComment

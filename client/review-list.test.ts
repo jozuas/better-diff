@@ -283,7 +283,7 @@ const made = { path: "a.txt", side: "new", line: 1, id: 1, body: "" } as const;
 
 // A comment listed on the target's lines, as its file's diffs place it, where its line is.
 function listedOn(target: CommentTarget, placed: Placed): ListedComment {
-  return { comment: made, target, placed };
+  return { comment: made, target, placed, committed: false };
 }
 
 // The comment is on line 7 of HEAD, and the line is numbered 2 in the old version of the diff that

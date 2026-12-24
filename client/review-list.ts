@@ -3,6 +3,7 @@ import type { RpcOutput } from "@getpaseo/plugin";
 import type { diffRpc } from "../shared/diff";
 import { placedByFile } from "./attachment";
 import type { PlacedComment, Unsent } from "./attachment";
+import type { Branch } from "./branch-review";
 import { rangeNumbers } from "./comments";
 import type { CommentTarget, ReviewComment } from "./comments";
 import type { GroupName, OpenFile } from "./groups";
@@ -28,28 +29,34 @@ function placedLine(placed: Placed): PlacedLine | undefined {
 }
 
 // A comment the review lists, the lines it's on now, as its file's diffs place it, or where they
-// don't, as it was made, and where its line is in them.
+// don't, as it was made, where its line is in them, and whether it's sent as of the branch, by its
+// lines in HEAD.
 export interface ListedComment {
   comment: ReviewComment;
   target: CommentTarget;
   placed: Placed;
+  committed: boolean;
 }
 
+// A file the review lists comments under: those sent as of the branch, or the others.
 export interface ListedFile {
   path: string;
+  committed: boolean;
   comments: ListedComment[];
 }
 
 // What the review lists of a comment: where its line is in the diff that has it, or why it isn't
 // sent.
 function listedOf({ comment, placement }: PlacedComment): ListedComment {
+  const committed = placement.base !== null;
+
   if (placement.located === undefined) {
-    return { comment, target: comment, placed: placement.unsent };
+    return { comment, target: comment, placed: placement.unsent, committed };
   }
 
   const { target, line } = placement.located;
 
-  return { comment, target, placed: { line, diff: placement.diff } };
+  return { comment, target, placed: { line, diff: placement.diff }, committed };
 }
 
 // The diff of a file, as read now, if it is, with what the review numbers its lines by, unless it was
@@ -63,10 +70,16 @@ type DiffOf = (
 // as read now, if they are, in the order the review sends them: each file by path, and each file's
 // comments in the order of their lines in its unstaged diff and then its staged one, comments on one
 // line in the order they were made, and after them those on lines neither diff has, or whose diffs
-// aren't read, in the order they were made.
-export function reviewList(comments: readonly ReviewComment[], diffOf: DiffOf): ListedFile[] {
-  return placedByFile(comments, diffOf).map((file) => ({
+// aren't read, in the order they were made, and after all of those files, each again with those sent
+// as of the branch, as it's read now, if it is, in the order of their lines in its diff.
+export function reviewList(
+  comments: readonly ReviewComment[],
+  diffOf: DiffOf,
+  branch?: Branch | null,
+): ListedFile[] {
+  return placedByFile(comments, diffOf, branch).map((file) => ({
     path: file.path,
+    committed: file.base !== null,
     comments: file.comments.map(listedOf),
   }));
 }
@@ -130,9 +143,19 @@ export function pendingOn(counts: ReadonlyMap<string, number>, { path }: OpenFil
 
 const marks = { context: "", removed: "\u2212", added: "+" };
 
+// What says, after a comment's lines in the review, what has them, where it's not the unstaged diff:
+// the branch, for one sent as of it, or else the staged diff.
+function markOf(committed: boolean, diff: CommentedFile["diff"]): string {
+  if (committed) {
+    return " committed";
+  }
+
+  return diff === "staged" ? " staged" : "";
+}
+
 // What a comment's line is labelled with in the review: its number in the diff that has it, marked
 // as removed or added there, or else the number the review has it at, or for a comment on several
-// lines, their numbers as the review has them, and whether the diff is the staged one.
+// lines, their numbers as the review has them, and whether the branch has them, or the staged diff.
 export function lineLabel(listed: ListedComment): string {
   const placed = placedLine(listed.placed);
   const range = rangeNumbers(listed.target);
@@ -142,7 +165,7 @@ export function lineLabel(listed: ListedComment): string {
     return range ?? number;
   }
 
-  return `${range ?? marks[placed.line.kind] + number}${placed.diff === "staged" ? " staged" : ""}`;
+  return `${range ?? marks[placed.line.kind] + number}${markOf(listed.committed, placed.diff)}`;
 }
 
 // What the button that shows a comment in its diff is called: by its line, or its lines.

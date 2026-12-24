@@ -1,14 +1,16 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 
+import { branchReviewRpc } from "../shared/branch-review";
 import { diffRpc } from "../shared/diff";
 import type { ReviewChange } from "../shared/review";
 import { bothDiffs } from "./attachment";
+import { branchQuery } from "./branch-query";
 import { restored, saved } from "./comments";
 import type { Editing, ReviewComment, SentReview } from "./comments";
 import { KeyboardFocusContext } from "./focus";
@@ -190,6 +192,8 @@ export function ReviewProvider({
   const latest = useLatest({ listed, onOpen });
   const paths = useCommentedPaths(comments, editing);
   const diffOf = useReviewedDiffs(bar.directory, bar.hideWhitespace, paths);
+  const readBranch = useRpc(branchReviewRpc);
+  const branch = useQuery(branchQuery(bar.directory, paths, bar.hideWhitespace, readBranch)).data;
   const versions = useMemo(() => versionsByPath(paths, diffOf), [paths, diffOf]);
   const threadsIn = useMemo(() => threadsByPath(comments, versions), [comments, versions]);
 
@@ -199,8 +203,8 @@ export function ReviewProvider({
   );
 
   const inOrder = useMemo(
-    () => reviewList(comments, diffOf).flatMap((file) => file.comments),
-    [comments, diffOf],
+    () => reviewList(comments, diffOf, branch).flatMap((file) => file.comments),
+    [comments, diffOf, branch],
   );
 
   const { onStep, onVisit, onShown } = useCommentSteps(inOrder, listed, onOpen);
@@ -292,6 +296,7 @@ export function ReviewProvider({
           setEditing(undefined);
         }}
         diffOf={diffOf}
+        branch={branch}
         onShow={onShow}
         canShow={(file) => listed !== undefined && openFileOf(file, listed) !== undefined}
         questions={questions}

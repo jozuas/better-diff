@@ -82,7 +82,7 @@ test("a comment on a committed line of a file whose uncommitted changes show non
   expect(status(repository)).toBe(" D a.txt\n?? b.txt\n");
 });
 
-test("a comment on a committed line of a file whose uncommitted changes only change its mode shows under it in their diff, under the mode change's bar, and is listed as one on an unchanged line, and sent as of the branch", async ({
+test("a comment on a committed line of a file whose uncommitted changes only change its mode shows under it in their diff, under the mode change's bar, and is listed as committed, and sent as of the branch", async ({
   agents,
   app,
   page,
@@ -116,7 +116,7 @@ test("a comment on a committed line of a file whose uncommitted changes only cha
   const opened = await openReview(page, 1);
 
   await expect(opened.getByRole("list")).toHaveAccessibleName("a.txt");
-  await expect(pending(opened, "Why uppercase?")).toContainText(/^3\s*BRAVO/u);
+  await expect(pending(opened, "Why uppercase?")).toContainText(/^\+3 committed\s*BRAVO/u);
 
   await sendTo(page, opened, "Reviewer");
 
