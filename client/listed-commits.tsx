@@ -42,8 +42,9 @@ function useLastRead<T>(read: T | undefined): T | undefined {
 // more, a page at a time, so that those it lists stay while more are read, until it lists other
 // commits, as of another base. Those it listed last stay until the others are all read, as do how
 // many files each changes, which are counted a page at a time too, apart from them, so they're
-// listed without waiting. It's asked for more of them while the commit selected in it, which it
-// lists as read, isn't among them, as once commits land on top of it.
+// listed without waiting. It's asked for more of them while the commit selected in it, or
+// an end of the range that is, which it lists as read, isn't among them, as once commits land on top
+// of it.
 function useListedGroup(
   directory: string,
   section: CommitSection | undefined,
@@ -80,11 +81,12 @@ function useListedGroup(
 }
 
 // The pages of commits a group of commits was asked for, if it was, what hears it asked for more,
-// and the commit selected in it, by its hash, where it lists it, as read.
+// and the commit selected in it, or both ends of the range that is, by their hashes, where it lists
+// them, as read.
 interface GroupPages {
   asked: PagesAsked | undefined;
   onAsked: (asked: PagesAsked) => void;
-  selected: string | undefined;
+  selected: readonly string[];
 }
 
 // Each of the groups of commits with the commits it lists: the head's own, and those new on the

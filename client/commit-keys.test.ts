@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { sidebarOf } from "../test/sidebar-keys";
-import { commitKey, headingSelected, headingSelects, selectedIn } from "./commit-keys";
+import { commitKey, headingSelected, headingSelects } from "./commit-keys";
 import { sidebarGroups } from "./groups";
 import type { CommitGroup, Open } from "./groups";
 import { moreCommits, sinceReviewRow, uncommittedRow } from "./sidebar-stops";
@@ -297,19 +297,6 @@ test.each<[CommitGroup, Selected | undefined, boolean]>([
   ["commits", undefined, false],
 ])("the heading of %s, with %j selected, is selected: %s", (group, selected, shown) => {
   expect(headingSelected(group, selected)).toBe(shown);
-});
-
-test.each<[Selected | undefined, CommitGroup, string | undefined]>([
-  [{ group: "commits", hash: "h1" }, "commits", "h1"],
-  [{ group: "commits", hash: "h1" }, "newOnBase", undefined],
-  [{ group: "newOnBase", hash: "n1" }, "newOnBase", "n1"],
-  ["newOnBase", "newOnBase", undefined],
-  ["commits", "commits", undefined],
-  ["uncommitted", "commits", undefined],
-  ["sinceReview", "commits", undefined],
-  [undefined, "commits", undefined],
-])("with %j selected, %s has selected %j", (selected, group, hash) => {
-  expect(selectedIn(selected, group)).toBe(hash);
 });
 
 test("a commit's row's keys are told apart from a file's", () => {

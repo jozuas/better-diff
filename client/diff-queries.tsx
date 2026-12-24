@@ -14,9 +14,8 @@ import {
 import type { CommittedFile } from "../shared/comparison";
 import { diffRpc, groupRpc } from "../shared/diff";
 import type { Where } from "./apply";
-import type { Committed } from "./committed-files";
+import type { Between, Committed } from "./committed-files";
 import { committedQueries } from "./committed-queries";
-import type { SelectedCommit } from "./comparison";
 import { uncommittedSide } from "./groups";
 import type { OpenFile, WorktreeGroup } from "./groups";
 
@@ -45,9 +44,9 @@ export interface DiffQueriesOf {
   // The query of a file's diff with its lines, though it would be collapsed, and with every line of
   // the file where `entire` says.
   expandedQuery: (file: OpenFile, entire?: boolean) => DiffQuery;
-  // The query of how many files the commit changes, from its first parent, and lines it adds and
-  // removes.
-  countsQuery: (commit: SelectedCommit) => CountsQuery;
+  // The query of how many files differ between the commits, as a commit and its first parent, and
+  // how many lines were added and removed.
+  countsQuery: (between: Between) => CountsQuery;
 }
 
 // The queries of what's committed, as committedQueries has them, read from the plugin's server.

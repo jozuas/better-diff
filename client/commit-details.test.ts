@@ -1,8 +1,16 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { selectedCommit } from "../test/compared";
-import { dateStyle, factsOf, sinceReviewLabel, titled } from "./commit-details";
+import { selectedCommit, selectedRange } from "../test/compared";
+import {
+  againstOf,
+  commitsNamed,
+  dateStyle,
+  factsOf,
+  rangeTitle,
+  sinceReviewLabel,
+  titled,
+} from "./commit-details";
 
 const format = new Intl.DateTimeFormat("en-GB", { ...dateStyle, timeZone: "UTC" });
 
@@ -105,6 +113,39 @@ test.each([
   const facts = factsOf(selectedCommit({ parents }), written * 1000, format);
 
   expect(facts.slice(2)).toStrictEqual(said.map((value) => ({ label: "Parents", value })));
+});
+
+test("the bar of a range of commits says how many they are, and from which to which", () => {
+  expect(rangeTitle(selectedRange())).toBe("3 commits, 1111aaa to 3333ccc");
+});
+
+test.each([
+  [2, 2, undefined],
+  [10, 10, undefined],
+  [11, 10, "and 1 more"],
+  [345, 10, "and 335 more"],
+])(
+  "the bar of a range of %i commits names the newest %i of them, and says how many others there are: %j",
+  (count, first, others) => {
+    const commits = Array.from({ length: count }, (_, index) => ({
+      hash: `hash ${index}`,
+      short: `short ${index}`,
+      subject: `Commit ${index}`,
+    }));
+
+    expect(commitsNamed({ commits })).toStrictEqual({ named: commits.slice(0, first), others });
+  },
+);
+
+test("the bar of a range of commits says which its files are diffed against, or that they're against none", () => {
+  expect(againstOf(selectedRange())).toStrictEqual({
+    label: "Against",
+    value: "0000fff, just before 1111aaa",
+  });
+  expect(againstOf(selectedRange({ parent: null }))).toStrictEqual({
+    label: "Against",
+    value: "Nothing, as 1111aaa is a root commit",
+  });
 });
 
 test.each([

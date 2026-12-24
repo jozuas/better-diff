@@ -1,15 +1,25 @@
 import type { CommittedFile } from "../shared/comparison";
-import { headingSelected, selectedIn } from "./commit-keys";
+import { headingSelected } from "./commit-keys";
 import { commitSections } from "./commit-lists";
 import type { CommitSection } from "./commit-lists";
-import { betweenRead, committedOf, narrowingRead } from "./committed-files";
+import { betweenRead, committedOf } from "./committed-files";
 import type { Between, Committed, Narrowing, SinceReview } from "./committed-files";
-import type { Comparison, SelectedCommit } from "./comparison";
+import type { Comparison } from "./comparison";
 import { listedGroups, placeholder, sidebarGroups, worktreeGroups } from "./groups";
 import type { Changes, CommitGroup, GroupName, Open, SidebarGroup, WorktreeGroup } from "./groups";
 import type { SidebarTargets } from "./panel-keys";
 import type { Opens } from "./review-list";
-import { groupsShown, hasTabs, selectedOf, uncommittedCount } from "./selecting";
+import { narrowingRead } from "./selected-read";
+import type { SelectedCommits } from "./selected-read";
+import {
+  commitsSelected,
+  endsOf,
+  groupsShown,
+  hasTabs,
+  sameSelected,
+  selectedOf,
+  uncommittedCount,
+} from "./selecting";
 import type { Uncommitted } from "./selecting";
 import type { Narrowed, Selected, SidebarTab } from "./tab-state";
 
@@ -70,18 +80,18 @@ export interface Reads {
   selected: Selected | undefined;
 }
 
-// What narrows the committed files, as read of what the tab keeps selected: the commit, or the
-// changes since the last review.
+// What narrows the committed files, as read of what the tab keeps selected: the commit or the range
+// of commits, or the changes since the last review.
 export function narrowingReadOf(
   narrowed: Narrowed | undefined,
-  commit: Read<SelectedCommit | null>,
+  commits: Read<SelectedCommits>,
   since: Read<SinceReview | null>,
 ): Read<Narrowing> {
-  const { isPending, error } = narrowed === "sinceReview" ? since : commit;
+  const { isPending, error } = narrowed === "sinceReview" ? since : commits;
 
   return {
     isPending,
-    data: narrowingRead(narrowed, { commit: commit.data, since: since.data }),
+    data: narrowingRead(narrowed, { commits: commits.data, since: since.data }),
     error,
   };
 }
@@ -240,15 +250,25 @@ export function sectionsOf(compared: Compared | undefined): readonly CommitSecti
       );
 }
 
-// The commit selected in the group of commits, by its hash, where the group lists it, as read: none
-// while it's read, or once its group no longer lists it.
+// The commit selected in the group of commits, or both ends of the range of them that is, by their
+// hashes, where the group lists them, as read: none while they're read, or once it no longer does.
 export function selectedListedIn(
   compared: Compared | undefined,
   group: CommitGroup,
-): string | undefined {
-  const hash = selectedIn(compared?.selected, group);
+): readonly string[] {
+  if (compared?.committed === undefined) {
+    return [];
+  }
 
-  return compared?.committed?.commit?.hash === hash ? hash : undefined;
+  const selected = commitsSelected(compared.selected);
+
+  if (selected?.group !== group || !sameSelected(compared.committed.selected, selected)) {
+    return [];
+  }
+
+  const { anchor, reached } = endsOf(selected);
+
+  return [anchor, reached];
 }
 
 // Whether what the tab compares has a head other than the worktree, which has no uncommitted

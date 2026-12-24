@@ -5,8 +5,9 @@ import { commitGroup, selectable as selected } from "../test/committed-changes";
 import { comparisonOf, feature } from "../test/compared";
 import { filePath } from "../test/file-names";
 import {
-  commitSelected,
+  commitsSelected,
   committedAway,
+  endsOf,
   groupsShown,
   hasTabs,
   narrowedOf,
@@ -135,13 +136,15 @@ test.each<[Selected | undefined, unknown]>([
   expect(narrowedOf(shown)).toStrictEqual(narrowed);
 });
 
-test("a commit is selected in Commits where neither the changes of the worktree nor all of a group of commits are", () => {
+test("a commit or a range of them is selected in Commits where neither the changes of the worktree nor all of a group of commits are", () => {
   const commit = { group: "commits", hash: "h1" } as const;
+  const range = { group: "commits", anchor: "h1", reached: "h3" } as const;
 
-  expect(commitSelected(commit)).toBe(commit);
+  expect(commitsSelected(commit)).toBe(commit);
+  expect(commitsSelected(range)).toBe(range);
   expect(
     (["uncommitted", "sinceReview", "commits", "newOnBase", undefined] as const).map(
-      commitSelected,
+      commitsSelected,
     ),
   ).toStrictEqual([undefined, undefined, undefined, undefined, undefined]);
 });
@@ -153,6 +156,14 @@ test.each([
   ["the comparison can't be read", undefined, false],
 ])("the sidebar has its tabs where %s: %s", (_, comparison, tabbed) => {
   expect(hasTabs(comparison)).toBe(tabbed);
+});
+
+test("a range of commits selected goes from the commit it was selected from to the one it reaches, and a commit from itself to itself", () => {
+  expect(endsOf({ group: "commits", anchor: "h1", reached: "h3" })).toStrictEqual({
+    anchor: "h1",
+    reached: "h3",
+  });
+  expect(endsOf({ group: "commits", hash: "h1" })).toStrictEqual({ anchor: "h1", reached: "h1" });
 });
 
 // The uncommitted changes, some or none.
@@ -293,6 +304,12 @@ const someSelected: fc.Arbitrary<Selected> = fc.oneof(
   fc.record(
     { group: commitGroup, hash: fc.constantFrom("a1b2c3d", "e4f5a6b", "commits") },
     { noNullPrototype: true },
+  ),
+  fc.constantFrom<Selected>(
+    { group: "commits", anchor: "a1b2c3d", reached: "e4f5a6b" },
+    { group: "commits", anchor: "e4f5a6b", reached: "a1b2c3d" },
+    { group: "commits", anchor: "a1b2c3d", reached: "commits" },
+    { group: "newOnBase", anchor: "a1b2c3d", reached: "e4f5a6b" },
   ),
 );
 

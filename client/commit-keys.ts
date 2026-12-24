@@ -1,7 +1,7 @@
 import { isGroupOpen } from "./groups";
 import type { CommitGroup } from "./groups";
 import type { CommandIn } from "./keymap";
-import { commitSelected, sameSelected } from "./selecting";
+import { sameSelected } from "./selecting";
 import { moving } from "./sidebar-keys";
 import type { Sidebar } from "./sidebar-keys";
 import { commitOfStop, rowSelects } from "./sidebar-stops";
@@ -23,13 +23,6 @@ export function headingSelects(group: CommitGroup): Selected {
 // Whether a group of commits' heading is what's selected.
 export function headingSelected(group: CommitGroup, selected: Selected | undefined): boolean {
   return headingSelects(group) === selected;
-}
-
-// The hash of the commit selected in the group, if one is.
-export function selectedIn(selected: Selected | undefined, group: CommitGroup): string | undefined {
-  const commit = commitSelected(selected);
-
-  return commit?.group === group ? commit.hash : undefined;
 }
 
 // → in the uncommitted changes' row: selects them, if they aren't, and moves focus into the view of

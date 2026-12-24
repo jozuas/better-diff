@@ -2,14 +2,7 @@ import * as fc from "fast-check";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { commitOf, comparedCommit, comparisonOf } from "../test/compared";
-import {
-  commitSections,
-  listedSection,
-  morePages,
-  pageQueries,
-  listsOnTo,
-  readTogether,
-} from "./commit-lists";
+import { commitSections, morePages, pageQueries, listsOnTo, readTogether } from "./commit-lists";
 import type { CommitSection, PagesAsked, ReadCommits } from "./commit-lists";
 
 afterEach(() => {
@@ -311,10 +304,12 @@ test("a group's pages read together have every commit of each, in turn", () => {
 });
 
 test.each([
-  ["it lists the commit selected", ["a", "b"], true, "b", false],
-  ["it doesn't list the commit selected, and has more", ["a", "b"], true, "c", true],
-  ["it has no more, though it doesn't list the commit selected", ["a", "b"], false, "c", false],
-  ["no commit is selected in it, though it has more", ["a", "b"], true, undefined, false],
+  ["it lists the commit selected", ["a", "b"], true, ["b", "b"], false],
+  ["it doesn't list the commit selected, and has more", ["a", "b"], true, ["c", "c"], true],
+  ["it lists both ends of the range selected", ["a", "b"], true, ["b", "a"], false],
+  ["it lists only the newer end of the range selected", ["a", "b"], true, ["b", "c"], true],
+  ["it has no more, though it doesn't list the commit selected", ["a", "b"], false, ["c"], false],
+  ["no commit is selected in it, though it has more", ["a", "b"], true, [], false],
 ])("a group is asked for more of its commits where %s: %s", (_, hashes, more, selected, asked) => {
   const listed = { commits: hashes.map((hash) => commitOf({ hash })), more, readAt: 0 };
 
@@ -322,36 +317,5 @@ test.each([
 });
 
 test("a group isn't asked for more of its commits while they're read", () => {
-  expect(listsOnTo(undefined, "c")).toBe(false);
-});
-
-const read = { commits: [commitOf()], more: true, readAt: 1234 };
-
-function noMore(): void {
-  // Lists no more.
-}
-
-const changed = new Map([[commitOf().hash, 3]]);
-
-test("a group shows the commits read of it, with how many files they change, and what lists more", () => {
-  expect(listedSection(recent, { ...read }, changed, ["newOnBase"], noMore)).toStrictEqual({
-    ...read,
-    section: recent,
-    changed,
-    onMore: noMore,
-  });
-});
-
-test.each([
-  ["while it's collapsed", { ...read }, ["modified", "commits"]],
-  ["until its commits are read", undefined, []],
-])("a group shows no commits %s", (_, commitsRead, collapsed) => {
-  expect(listedSection(recent, commitsRead, changed, collapsed, noMore)).toStrictEqual({
-    commits: [],
-    more: false,
-    readAt: 0,
-    section: recent,
-    changed,
-    onMore: noMore,
-  });
+  expect(listsOnTo(undefined, ["c"])).toBe(false);
 });

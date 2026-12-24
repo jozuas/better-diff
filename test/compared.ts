@@ -1,6 +1,6 @@
 import { commitsReadOf, comparedOf } from "../client/compared-model";
 import type { Compared as ComparedRead, Read, Reads } from "../client/compared-model";
-import type { Comparison, SelectedCommit } from "../client/comparison";
+import type { Comparison, SelectedCommit, SelectedRange } from "../client/comparison";
 import type { Uncommitted } from "../client/selecting";
 import type { Selected } from "../client/tab-state";
 import type { Branch, Compared, CommittedFile, ListedCommit } from "../shared/comparison";
@@ -68,6 +68,9 @@ export function commitOf(given: Partial<ListedCommit> = {}): ListedCommit {
     subject: "Fix the login",
     author: "Ada",
     authored: 1_700_000_000,
+    follows: [],
+    outside: 0,
+    outsideBefore: 0,
     unpushed: false,
     ...given,
   };
@@ -82,6 +85,21 @@ export function selectedCommit(given: Partial<SelectedCommit> = {}): SelectedCom
     committed: 1_700_000_000,
     parent: "9f8e7d6c5b4a",
     parents: ["9f8e7d6"],
+    ...given,
+  };
+}
+
+// A range of three commits, as read once it's selected, but for what's given.
+export function selectedRange(given: Partial<SelectedRange> = {}): SelectedRange {
+  return {
+    older: { hash: "1111aaaa2222", short: "1111aaa" },
+    newer: { hash: "3333cccc4444", short: "3333ccc" },
+    parent: { hash: "0000ffff0000", short: "0000fff" },
+    commits: [
+      { hash: "3333cccc4444", short: "3333ccc", subject: "Third" },
+      { hash: "2222bbbb3333", short: "2222bbb", subject: "Second" },
+      { hash: "1111aaaa2222", short: "1111aaa", subject: "First" },
+    ],
     ...given,
   };
 }

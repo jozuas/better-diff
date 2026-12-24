@@ -7,6 +7,7 @@ import {
   feature,
   mergeBase,
   selectedCommit,
+  selectedRange,
 } from "../test/compared";
 import { betweenRead, committedOf, viewShows } from "./committed-files";
 import type { Narrowing } from "./committed-files";
@@ -17,6 +18,13 @@ const commit = selectedCommit({ hash: "a1b2c3d4e5f6", short: "a1b2c3d", parent: 
 const all: Narrowing = { kind: "all" };
 const newOnBase: Narrowing = { kind: "newOnBase" };
 const inCommit: Narrowing = { kind: "commit", group: "commits", commit };
+const commits = selectedRange();
+
+const inRange: Narrowing = {
+  kind: "range",
+  selected: { group: "commits", anchor: commits.newer.hash, reached: commits.older.hash },
+  commits,
+};
 
 const since = {
   reviewed: { tree: "7777aaaa", sent: 1_700_000_000_000 },
@@ -32,6 +40,7 @@ test.each([
   ["COMMITTED FILES", all],
   ["FILES NEW ON BASE", newOnBase],
   ["FILES IN a1b2c3d", inCommit],
+  ["FILES IN 3 COMMITS", inRange],
   ["SINCE LAST REVIEW", sinceReview],
 ])("the committed files are called %s", (title, narrowing) => {
   expect(committedOf(comparisonOf(), narrowing, [])).toHaveProperty("title", title);
@@ -45,6 +54,11 @@ test.each([
     "the commit selected in what's new on the base",
     { kind: "commit", group: "newOnBase", commit },
     { group: "newOnBase", hash: commit.hash },
+  ],
+  [
+    "the range of commits selected",
+    inRange,
+    { group: "commits", anchor: commits.newer.hash, reached: commits.older.hash },
   ],
   ["the changes since the last review", sinceReview, "sinceReview"],
 ] as const)("the committed files are the files of %s", (_, narrowing, selected) => {
@@ -79,6 +93,7 @@ test.each([
   ["No common history", newOnBase, { mergeBase: null }],
   ["No changes", inCommit, noBase],
   ["No changes", inCommit, { mergeBase: null }],
+  ["No changes", inRange, noBase],
   ["No changes since the last review", sinceReview, noBase],
   ["No changes since the last review", sinceReview, {}],
 ])("the committed files' view says %j while it lists none of %j", (empty, narrowing, given) => {
@@ -115,6 +130,18 @@ test.each([
     { kind: "commit", group: "newOnBase", commit: selectedCommit({ hash: "0123", parent: null }) },
     {},
     { from: null, to: "0123" },
+  ],
+  [
+    "from the first parent of a range's oldest commit to its newest",
+    inRange,
+    noBase,
+    { from: "0000ffff0000", to: "3333cccc4444" },
+  ],
+  [
+    "from no commit to the newest of a range whose oldest has no parent",
+    { ...inRange, commits: selectedRange({ parent: null }) },
+    {},
+    { from: null, to: "3333cccc4444" },
   ],
   [
     "from the worktree as it was reviewed, or as its files were marked since, to the worktree as it is",
@@ -163,11 +190,23 @@ test("the committed files are those listed, with the commit selected, if one is"
     markedVersion: undefined,
     files,
     commit,
+    commits: undefined,
     reviewed: undefined,
     selected: { group: "commits", hash: "a1b2c3d4e5f6" },
   });
   expect(committedOf(comparisonOf(), all, files)).toMatchObject({ files, commit: undefined });
   expect(committedOf(comparisonOf(), newOnBase, files).commit).toBeUndefined();
+});
+
+test("the committed files are those listed, with the commits of the range selected, if one is", () => {
+  const files = [committedFile("a")];
+
+  expect(committedOf(comparisonOf(), inRange, files)).toMatchObject({
+    files,
+    commit: undefined,
+    commits,
+  });
+  expect(committedOf(comparisonOf(), inCommit, files).commits).toBeUndefined();
 });
 
 test("the files changed since the last review are those listed, with the worktree reviewed", () => {
@@ -188,6 +227,12 @@ const atHead: Narrowing = {
   commit: selectedCommit({ hash: head, short: "aaaa111", parent: "9f8e7d6c5b4a" }),
 };
 
+// A range of the branch's commits to the one HEAD is at.
+const toHead: Narrowing = {
+  ...inRange,
+  commits: selectedRange({ newer: { hash: head, short: "aaaa111" } }),
+};
+
 test.each([
   ["the worktree, whose lines can be commented on", comparisonOf(), true],
   ["another branch, which takes no comments", comparisonOf({ head: feature }), false],
@@ -197,19 +242,23 @@ test.each([
     false,
   ],
 ])(
-  "the diffs of all the head's commits, and of one of them selected, HEAD at it or a later one, are read with how the review numbers their lines only while the head is the worktree: %s",
+  "the diffs of all the head's commits, and of one of them selected, or a range of them, HEAD at it or its newest or a later one, are read with how the review numbers their lines only while the head is the worktree: %s",
   (_, comparison, commentable) => {
     expect(
-      [all, atHead, inCommit].map(
+      [all, atHead, inCommit, toHead, inRange].map(
         (narrowing) => committedOf(comparison, narrowing, []).commentable,
       ),
-    ).toStrictEqual([commentable, commentable, commentable]);
+    ).toStrictEqual(Array.from({ length: 5 }, () => commentable));
   },
 );
 
 test.each([
   ["what's new on the base", newOnBase],
   ["a commit new on the base", { kind: "commit", group: "newOnBase", commit } as const],
+  [
+    "the newest of a range of commits new on the base",
+    { ...inRange, selected: { ...inRange.selected, group: "newOnBase" } } as const,
+  ],
   ["the worktree, since the last review", sinceReview],
 ])(
   "the committed files' diffs that go to %s aren't read with how the review numbers their lines",
@@ -223,6 +272,7 @@ test.each([
   ["as the worktree has them, of what changed since the last review", "worktree", sinceReview, {}],
   ["nowhere, of a commit", undefined, inCommit, {}],
   ["nowhere, of the commit HEAD is at", undefined, atHead, {}],
+  ["nowhere, of a range of commits to the one HEAD is at", undefined, toHead, {}],
   ["nowhere, of what's new on the base", undefined, newOnBase, {}],
   ["nowhere, of another branch", undefined, all, { head: feature }],
   ["nowhere, of a commit picked as the head", undefined, all, { head: comparedCommit(head) }],

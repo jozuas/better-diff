@@ -5,14 +5,15 @@ import { useContext, useLayoutEffect, useRef } from "react";
 import { View } from "react-native";
 
 import type { Controls } from "./actions";
-import { headingSelected, headingSelects, selectedIn } from "./commit-keys";
+import { headingSelected, headingSelects } from "./commit-keys";
 import { lastBefore } from "./commit-lists";
 import type { ListedSection } from "./commit-lists";
+import { selectedRows } from "./commit-range";
 import { ChangesRow, CommitRow, MoreRow } from "./commit-rows";
-import type { OnCommitKey } from "./commit-rows";
+import type { OnCommitKey, OnCommitPress } from "./commit-rows";
 import { useCommitStyles } from "./commit-styles";
 import { KeyboardFocusContext } from "./focus";
-import type { CommitGroup, SectionName } from "./groups";
+import type { SectionName } from "./groups";
 import { restingView } from "./keyboard";
 import { sinceReviewText, uncommittedText } from "./selecting";
 import { GroupHeading } from "./sidebar-rows";
@@ -25,9 +26,8 @@ interface CommitSectionProps extends ListedSection {
   // Whether its heading is what's selected, so Files lists all its commits' files.
   open: boolean;
   onOpen: () => void;
-  // The hash of the commit selected in it, if one is.
-  selected: string | undefined;
-  onSelect: (group: CommitGroup, hash: string) => void;
+  // The hashes of the commits selected in it, if any are.
+  selected: ReadonlySet<string>;
   expanded: boolean;
   onToggle: () => void;
   stops: CommitStops;
@@ -49,7 +49,6 @@ function CommitSection({
   open,
   onOpen,
   selected,
-  onSelect,
   expanded,
   onToggle,
   stops,
@@ -100,9 +99,9 @@ function CommitSection({
             commit={commit}
             files={changed.get(commit.hash)}
             pushedTo={section.pushed?.name}
-            selected={selected === commit.hash}
+            selected={selected.has(commit.hash)}
             now={readAt}
-            onSelect={onSelect}
+            onSelect={stops.onCommitPress}
             onCommitKey={stops.onCommitKey}
             styles={styles}
             commitStyles={commitStyles}
@@ -131,6 +130,7 @@ function CommitSection({
 // What the commits' groups' headings and rows hear things with.
 export interface CommitStops extends Pick<StopHandlers, "onHeadingKey" | "onHold"> {
   onCommitKey: OnCommitKey;
+  onCommitPress: OnCommitPress;
 }
 
 interface CommitSectionsProps {
@@ -153,7 +153,8 @@ interface CommitSectionsProps {
 // What Commits lists, with all the room under the bar, which scrolls on its own: the row of the
 // uncommitted changes, while the head is the worktree, and under it, that of the changes since the
 // last review, once there's been one, and the groups of commits. Each row selects its changes, a
-// group's heading all its commits, and a commit's row the commit, and Files lists what's selected.
+// group's heading all its commits, and a commit's row the commit, or with Shift, the commits from the
+// one selected to it, and Files lists what's selected.
 export function CommitSections({
   uncommitted,
   sinceReview,
@@ -211,10 +212,7 @@ export function CommitSections({
           onOpen={() => {
             onSelect(headingSelects(listed.section.group));
           }}
-          selected={selectedIn(selected, listed.section.group)}
-          onSelect={(group, hash) => {
-            onSelect({ group, hash });
-          }}
+          selected={selectedRows(selected, listed)}
           expanded={!collapsed.includes(listed.section.group)}
           onToggle={() => {
             onToggle(listed.section.group);

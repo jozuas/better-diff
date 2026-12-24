@@ -1,5 +1,5 @@
 import { agoOf } from "./commit-lists";
-import type { SelectedCommit } from "./comparison";
+import type { SelectedCommit, SelectedRange } from "./comparison";
 import { agoLabel } from "./feedback";
 
 // How the bar of a commit dates it: its day and its time to the minute, in the user's locale, as
@@ -74,6 +74,44 @@ export function factsOf(
     ...(committed === written ? [] : [{ label: "Committed", value: committed }]),
     ...parentsOf(commit.parents),
   ];
+}
+
+// What the bar of a range of commits says it is: how many commits, from the oldest end to the
+// newest.
+export function rangeTitle({ older, newer, commits }: SelectedRange): string {
+  return `${commits.length} commits, ${older.short} to ${newer.short}`;
+}
+
+// How many of a range's commits its bar names at most.
+const mostNamed = 10;
+
+// The commits of a range that its bar names, and what it says of how many others there are, where
+// there are others.
+interface CommitsNamed {
+  named: SelectedRange["commits"];
+  others: string | undefined;
+}
+
+// The commits of a range that its bar names, the newest first, as many as it names at most.
+export function commitsNamed({ commits }: Pick<SelectedRange, "commits">): CommitsNamed {
+  const others = commits.length - mostNamed;
+
+  return {
+    named: commits.slice(0, mostNamed),
+    others: others > 0 ? `and ${others} more` : undefined,
+  };
+}
+
+// What the bar of a range says its diffs go from: its oldest end's first parent, or nothing, where
+// that's a root commit.
+export function againstOf({ older, parent }: Pick<SelectedRange, "older" | "parent">): Fact {
+  return {
+    label: "Against",
+    value:
+      parent === null
+        ? `Nothing, as ${older.short} is a root commit`
+        : `${parent.short}, just before ${older.short}`,
+  };
 }
 
 // What the bar over the changes since the last review says: when the review was sent, in

@@ -15,6 +15,7 @@ import { StyleSheet, View } from "react-native";
 import type { Controls } from "./actions";
 import { commitKey } from "./commit-keys";
 import type { ListedSection } from "./commit-lists";
+import { rangeTo } from "./commit-range";
 import { CommitSections } from "./commit-section";
 import type { CommitStops } from "./commit-section";
 import type { CopyItem } from "./copy";
@@ -94,7 +95,7 @@ interface FileListProps {
 }
 
 type ListState = SidebarList &
-  Pick<FileListProps, "collapsed"> & {
+  Pick<FileListProps, "collapsed" | "sections"> & {
     onMenu: (file: OpenFile, point: Point) => void;
   };
 
@@ -133,6 +134,12 @@ function useStopHandlers(
         headingKey(command, heading, { list: latest.current, focus, controls, repeat }),
       onCommitKey: (command, row, repeat) =>
         commitKey(command, row, { list: latest.current, focus, controls, repeat }),
+      onCommitPress: (group, hash, shift) => {
+        const { selected, onSelect, sections } = latest.current;
+        const commit = { group, hash };
+
+        onSelect?.(shift ? rangeTo(selected, commit, sections) : commit);
+      },
       onMenu: (file, point) => {
         latest.current.onMenu(file, point);
       },
@@ -195,7 +202,8 @@ function usePassingSelected(
 // or the file the selection reaches. A file's row opens its file, or if shift-clicked selects the
 // files from the open one to it, and opens its menu when right-clicked. Commits has the bar that
 // names what's compared, the uncommitted changes' row, that of the changes since the last review,
-// and the groups of commits, and what's selected there is what Files lists. Keys move focus through
+// and the groups of commits, and what's selected there is what Files lists: a commit's row pressed
+// selects the commit, or if shift-clicked the commits from the one selected to it. Keys move focus through
 // the headings and rows of the tab that shows, opening each file they reach, or selecting the
 // uncommitted changes or the commit of each row, or while one is held down, what they stop at, once
 // it's let go, and from a row into its diff. Shift+↑/↓ selects one more file or one fewer, and
@@ -248,6 +256,7 @@ export function FileList({
     onPassSelected: selectPasses.pass,
     onReviewed: toggle,
     collapsed,
+    sections,
     stops: useMemo(
       () =>
         showsCommits

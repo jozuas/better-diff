@@ -2,7 +2,7 @@ import { headOf } from "./comparison";
 import type { Comparison } from "./comparison";
 import { worktreeGroups } from "./groups";
 import type { Changes, GroupName, WorktreeGroup } from "./groups";
-import type { Narrowed, Selected, SelectedIn, SidebarTab } from "./tab-state";
+import type { Narrowed, RangeIn, Selected, SelectedIn, SidebarTab } from "./tab-state";
 
 // What each of the sidebar's tabs is called.
 export const tabNames: Record<SidebarTab, string> = { files: "Files", commits: "Commits" };
@@ -86,8 +86,8 @@ export function narrowedOf(selected: Selected | undefined): Narrowed | undefined
   return selected === "uncommitted" || selected === "commits" ? undefined : selected;
 }
 
-// The commit selected in Commits, if one is.
-export function commitSelected(selected: Selected | undefined): SelectedIn | undefined {
+// The commit or the range of commits selected in Commits, if one is.
+export function commitsSelected(selected: Selected | undefined): SelectedIn | RangeIn | undefined {
   return selected === "uncommitted" ||
     selected === "sinceReview" ||
     selected === "commits" ||
@@ -96,15 +96,31 @@ export function commitSelected(selected: Selected | undefined): SelectedIn | und
     : selected;
 }
 
-// Whether what's selected in Commits, if anything, is the other: the same commit, by its group and
-// its hash, or else the same of the rest.
-export function sameSelected(selected: Selected | undefined, other: Selected): boolean {
-  const commit = commitSelected(selected);
-  const otherCommit = commitSelected(other);
+// The commits that what's selected goes from and to, by their hashes: of a commit, itself.
+export function endsOf(selected: SelectedIn | RangeIn): Pick<RangeIn, "anchor" | "reached"> {
+  return "hash" in selected
+    ? { anchor: selected.hash, reached: selected.hash }
+    : { anchor: selected.anchor, reached: selected.reached };
+}
 
-  return commit === undefined || otherCommit === undefined
-    ? selected === other
-    : commit.group === otherCommit.group && commit.hash === otherCommit.hash;
+// Whether what's selected in Commits, if anything, is the other: the same commit or range, by its
+// group and its ends, or else the same of the rest.
+export function sameSelected(selected: Selected | undefined, other: Selected): boolean {
+  const commits = commitsSelected(selected);
+  const otherCommits = commitsSelected(other);
+
+  if (commits === undefined || otherCommits === undefined) {
+    return selected === other;
+  }
+
+  const ends = endsOf(commits);
+  const otherEnds = endsOf(otherCommits);
+
+  return (
+    commits.group === otherCommits.group &&
+    ends.anchor === otherEnds.anchor &&
+    ends.reached === otherEnds.reached
+  );
 }
 
 // Whether the sidebar has its tabs: while the comparison is read, and its head has a commit, and so

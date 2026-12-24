@@ -6,6 +6,7 @@ import { StyleSheet, Text } from "react-native";
 
 import type { Controls } from "./actions";
 import { CommitBar, RangeBar, SinceReviewBar } from "./commit-bar";
+import { CommitsBar } from "./commits-bar";
 import { aboveFile, committedView, diffedFrom, fileViewKey, viewShows } from "./committed-files";
 import type { Above, Committed } from "./committed-files";
 import { DiffQueries } from "./diff-queries";
@@ -85,7 +86,7 @@ interface AboveProps {
   theme: PluginTheme;
 }
 
-// Which changes the files are the files of, while no commit is selected: those since a review, or
+// Which changes the files are the files of, while no commits are selected: those since a review, or
 // those of commits, while there are some.
 function AboveChanges({ above: { reviewed, range }, theme }: Omit<AboveProps, "queries">) {
   if (reviewed !== undefined) {
@@ -95,11 +96,22 @@ function AboveChanges({ above: { reviewed, range }, theme }: Omit<AboveProps, "q
   return range === undefined ? null : <RangeBar range={range} theme={theme} />;
 }
 
-// Above the committed files' diffs: the bar of the commit selected, if one is, or of the review they
-// changed since, or else what says which commits they're the files of, while there are some.
+// The bar of the range of commits selected, if one is, or else what says which changes the files are
+// the files of.
+function AboveSeveral({ above, queries, theme }: AboveProps): ReactElement {
+  return above.commits === undefined ? (
+    <AboveChanges above={above} theme={theme} />
+  ) : (
+    <CommitsBar commits={above.commits} countsQuery={queries.countsQuery} theme={theme} />
+  );
+}
+
+// Above the committed files' diffs: the bar of the commit selected, or of the range of them, if
+// either is, or of the review they changed since, or else what says which commits they're the files
+// of, while there are some.
 function AboveDiffs({ above, queries, theme }: AboveProps): ReactElement {
   return above.commit === undefined ? (
-    <AboveChanges above={above} theme={theme} />
+    <AboveSeveral above={above} queries={queries} theme={theme} />
   ) : (
     <CommitBar commit={above.commit} countsQuery={queries.countsQuery} theme={theme} />
   );

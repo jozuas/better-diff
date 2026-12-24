@@ -16,6 +16,7 @@ import { useCommands } from "./keyboard";
 import type { CommandIn } from "./keymap";
 import { lookOf } from "./reveal";
 import { Unpushed } from "./row-marks";
+import { withShift } from "./shift";
 import { moreCommits } from "./sidebar-stops";
 import type { ChangesStop } from "./sidebar-stops";
 import type { SidebarStyles } from "./sidebar-styles";
@@ -28,6 +29,9 @@ export type OnCommitKey = (
   row: CommitKeys,
   repeat: boolean,
 ) => boolean;
+
+// What hears a commit's row pressed, with Shift or without.
+export type OnCommitPress = (group: CommitGroup, hash: string, shift: boolean) => void;
 
 // Whether focus is in a row, and what hears it come and go.
 function useRowFocus() {
@@ -64,11 +68,11 @@ interface CommitRowProps {
   files: number | undefined;
   // The name of the remote branch the head is pushed to, if there's one.
   pushedTo: string | undefined;
-  // Whether it's what's selected in Commits.
+  // Whether it's what's selected in Commits, or one of the commits that are.
   selected: boolean;
   // When the rows were rendered, in milliseconds since 1970.
   now: number;
-  onSelect: (group: CommitGroup, hash: string) => void;
+  onSelect: OnCommitPress;
   onCommitKey: OnCommitKey;
   styles: SidebarStyles;
   commitStyles: CommitStyles;
@@ -78,9 +82,9 @@ interface CommitRowProps {
 // changes at the line's end, where that's more than one, after a mark where the remote branch the
 // head is pushed to hasn't it, and under it, smaller, dimmed and in italics, its author's name, with
 // when it was written at the line's end, so the subject has the row's width, as narrow as the
-// sidebar starts. Pressed, it selects the commit, so Files lists its files. With focus in it, keys
-// move focus on through Commits, → moves it into the commit's files' diffs, and Escape selects
-// COMMITS's heading.
+// sidebar starts. Pressed, it selects the commit, so Files lists its files, or with Shift, the
+// commits from the one selected to it. With focus in it, keys move focus on through Commits, → moves
+// it into the commit's files' diffs, and Escape selects COMMITS's heading.
 function RowOfCommit({
   group,
   commit,
@@ -124,8 +128,8 @@ function RowOfCommit({
         accessibilityLabel={commitLabel(commit)}
         accessibilityState={{ selected }}
         style={[styles.row, commitStyles.commit, styles[look]]}
-        onPress={() => {
-          onSelect(group, commit.hash);
+        onPress={(event) => {
+          onSelect(group, commit.hash, withShift(event));
         }}
         {...handlers}
       >

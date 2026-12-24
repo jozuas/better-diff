@@ -2,15 +2,16 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
-import { useContext, useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Text, View } from "react-native";
 
+import { useBarStyles } from "./commit-bar-styles";
+import type { BarStyles } from "./commit-bar-styles";
 import { dateStyle, factsOf, sinceReviewLabel, titled } from "./commit-details";
+import type { Between } from "./committed-files";
 import type { SelectedCommit } from "./comparison";
 import { totalsOf } from "./counts";
 import type { DiffQueriesOf } from "./diff-queries";
-import { monospace } from "./diff-styles";
-import { FontSizesContext } from "./fonts";
 import { IconButton } from "./icon-button";
 import { notice } from "./notice";
 
@@ -39,71 +40,16 @@ function useMinutes(): number {
   return now;
 }
 
-function useStyles(theme: PluginTheme) {
-  const fonts = useContext(FontSizesContext);
-
-  return useMemo(() => {
-    // The height of a fact's row, which the copy button's overhangs, rather than making its row
-    // taller than the others.
-    const factLine = Math.round(1.5 * fonts.small);
-
-    return StyleSheet.create({
-      bar: {
-        gap: 8,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        backgroundColor: theme.colors.surface1,
-        borderBottomWidth: 1,
-        borderBottomColor: theme.colors.border,
-      },
-      message: {
-        fontFamily: monospace,
-        fontSize: fonts.code,
-        lineHeight: fonts.codeLine,
-        color: theme.colors.foreground,
-      },
-      range: { fontSize: fonts.text, color: theme.colors.foreground },
-      subject: { fontWeight: "600" },
-      trailers: { color: theme.colors.foregroundMuted },
-      facts: { gap: 4 },
-      fact: { flexDirection: "row", alignItems: "center", gap: 8 },
-      // As wide as the longest label, Committed, at any size.
-      label: {
-        width: 6 * fonts.small,
-        fontSize: fonts.small,
-        lineHeight: factLine,
-        color: theme.colors.foregroundMuted,
-      },
-      value: {
-        flexShrink: 1,
-        fontSize: fonts.small,
-        lineHeight: factLine,
-        color: theme.colors.foreground,
-      },
-      copy: { marginVertical: (factLine - fonts.button) / 2 },
-      copied: {
-        fontSize: fonts.small,
-        lineHeight: factLine,
-        color: theme.colors.foregroundMuted,
-      },
-      lines: { fontWeight: "600" },
-      added: { color: theme.colors.statusSuccess },
-      removed: { color: theme.colors.statusDanger },
-    });
-  }, [theme, fonts]);
-}
-
-type Styles = ReturnType<typeof useStyles>;
-
 interface TotalsProps {
-  commit: SelectedCommit;
+  between: Between;
   countsQuery: DiffQueriesOf["countsQuery"];
-  styles: Styles;
+  styles: BarStyles;
 }
 
-// How many files the commit changes, and lines it adds and removes, once they're counted.
-function Totals({ commit, countsQuery, styles }: TotalsProps): ReactElement | null {
-  const counts = useQuery(countsQuery(commit));
+// How many files the diff between the commits changes, and lines it adds and removes, once they're
+// counted.
+export function Totals({ between, countsQuery, styles }: TotalsProps): ReactElement | null {
+  const counts = useQuery(countsQuery(between));
 
   if (counts.data === undefined) {
     return null;
@@ -127,7 +73,7 @@ function Totals({ commit, countsQuery, styles }: TotalsProps): ReactElement | nu
 
 interface CopyHashProps {
   hash: string;
-  styles: Styles;
+  styles: BarStyles;
   theme: PluginTheme;
 }
 
@@ -177,12 +123,13 @@ function CopyHash({ hash, styles, theme }: CopyHashProps): ReactElement {
 
 interface FactProps {
   label: string;
-  styles: Styles;
+  styles: BarStyles;
   children: ReactNode;
 }
 
-// A row of the facts under the commit's message: the label, and what it says, after it.
-function Fact({ label, styles, children }: FactProps): ReactElement {
+// A row of the facts under a commit's message, or a range's commits: the label, and what it says,
+// after it.
+export function Fact({ label, styles, children }: FactProps): ReactElement {
   return (
     <View role="group" accessibilityLabel={label} style={styles.fact}>
       <Text style={styles.label}>{label}</Text>
@@ -202,7 +149,7 @@ interface CommitBarProps {
 // committed where that reads differently, a merge commit's parents, how much it changes, and its
 // hash.
 export function CommitBar({ commit, countsQuery, theme }: CommitBarProps): ReactElement {
-  const styles = useStyles(theme);
+  const styles = useBarStyles(theme);
   const now = useMinutes();
   const { subject, rest } = titled(commit);
 
@@ -224,7 +171,11 @@ export function CommitBar({ commit, countsQuery, theme }: CommitBarProps): React
           </Fact>
         ))}
         <Fact label="Changed" styles={styles}>
-          <Totals commit={commit} countsQuery={countsQuery} styles={styles} />
+          <Totals
+            between={{ from: commit.parent, to: commit.hash }}
+            countsQuery={countsQuery}
+            styles={styles}
+          />
         </Fact>
         <Fact label="Hash" styles={styles}>
           <CopyHash hash={commit.hash} styles={styles} theme={theme} />
@@ -246,7 +197,7 @@ interface RangeBarProps {
 // in a bar as a commit's is, so the head's changes and what's new on the base aren't taken for
 // each other.
 export function RangeBar({ range, label = "Commits shown", theme }: RangeBarProps): ReactElement {
-  const styles = useStyles(theme);
+  const styles = useBarStyles(theme);
 
   return (
     <View role="group" accessibilityLabel={label} style={styles.bar}>

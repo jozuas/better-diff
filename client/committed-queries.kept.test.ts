@@ -2,7 +2,6 @@ import { QueryObserver } from "@tanstack/react-query";
 import { expect, test, vi } from "vitest";
 
 import { committedOver, queryClient, reading } from "../test/committed-reads";
-import { selectedCommit } from "../test/compared";
 import { committedQueries } from "./committed-queries";
 
 const where = { directory: "/repository", hideWhitespace: true };
@@ -51,7 +50,7 @@ function keptFor(queries: ReturnType<typeof committedQueries>) {
   return [
     queries.committedQuery("new", false, false).gcTime,
     queries.committedGroupQuery([renamed]).gcTime,
-    queries.countsQuery(selectedCommit()).gcTime,
+    queries.countsQuery({ from: "9f8e", to: "a1b2" }).gcTime,
   ];
 }
 

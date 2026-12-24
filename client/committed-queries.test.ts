@@ -2,7 +2,6 @@ import { keepPreviousData, QueryObserver } from "@tanstack/react-query";
 import { expect, test, vi } from "vitest";
 
 import { committedOver, diffAt, queryClient, reading } from "../test/committed-reads";
-import { selectedCommit } from "../test/compared";
 import { committedQueries } from "./committed-queries";
 import { refreshOf } from "./refresh";
 
@@ -299,7 +298,7 @@ test.each([true, false])(
 
 test("a commit's counts are read from its first parent to it, of the directory's commits, once", async () => {
   const { client, asked, queries } = queriesOf(false);
-  const query = queries.countsQuery(selectedCommit({ parent: "9f8e", hash: "a1b2" }));
+  const query = queries.countsQuery({ from: "9f8e", to: "a1b2" });
 
   expect(query.queryKey).toStrictEqual([
     "commits",

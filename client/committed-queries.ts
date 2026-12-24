@@ -11,8 +11,7 @@ import type {
 } from "../shared/comparison";
 import type { Where } from "./apply";
 import { betweenKey, committedInput } from "./committed-files";
-import type { Committed } from "./committed-files";
-import type { SelectedCommit } from "./comparison";
+import type { Between, Committed } from "./committed-files";
 import { numberedDiff, numberedDiffs } from "./numbered";
 import type { Numbered } from "./numbered";
 import { commitsOf, numberedOf } from "./refresh";
@@ -25,7 +24,8 @@ type Counts = RpcOutput<typeof committedCountsRpc>;
 
 type DiffKey = (string | boolean)[];
 
-// The query of a file's diff, of the diffs of several files, and of a commit's counts.
+// The query of a file's diff, of the diffs of several files, and of the counts of a commit's or a
+// range's changes.
 type DiffQuery = UseQueryOptions<Diff, Error, Diff, DiffKey>;
 
 type GroupQuery = UseQueryOptions<Diffs, Error, Diffs, (string | boolean)[]>;
@@ -44,9 +44,9 @@ export interface CommittedReads {
 
 // The queries of what's committed.
 interface CommittedQueries {
-  // The query of how many files the commit changes, from its first parent, and lines it adds and
-  // removes.
-  countsQuery: (commit: SelectedCommit) => CountsQuery;
+  // The query of how many files differ between the commits, as a commit and its first parent, and
+  // how many lines were added and removed.
+  countsQuery: (between: Between) => CountsQuery;
   // The query of the diff of the committed file at the path, collapsed or not, and with every line
   // of the file or not.
   committedQuery: (path: string, expand: boolean, entire: boolean) => DiffQuery;
@@ -72,13 +72,13 @@ function lastShown(key: DiffKey, entire: boolean) {
     entire && JSON.stringify(last?.queryKey.slice(0, -1)) !== alike ? undefined : previous;
 }
 
-// The queries of a commit's counts, of a committed file's diff, and of the diffs of several, between
-// the commits the committed files' diffs go between. Each is of the directory's commits, read again
-// only once those may have changed, and never for having been read long ago, as a diff between two
-// commits stays the same while they do. While the diffs can be commented on, each is read with how
-// the review numbers its lines, which changes with the worktree's changes: read again with those,
-// and with the commits, it reads the numbering again, and the diff only once the commits may have
-// changed, so that what an agent saves doesn't have what's committed read again.
+// The queries of the counts of what commits change, of a committed file's diff, and of the diffs of
+// several, between the commits the committed files' diffs go between. Each is of the directory's
+// commits, read again only once those may have changed, and never for having been read long ago, as a
+// diff between two commits stays the same while they do. While the diffs can be commented on, each is
+// read with how the review numbers its lines, which changes with the worktree's changes: read again
+// with those, and with the commits, it reads the numbering again, and the diff only once the commits
+// may have changed, so that what an agent saves doesn't have what's committed read again.
 export function committedQueries(
   { directory, hideWhitespace }: Where,
   committed: Committed | undefined,
@@ -150,11 +150,11 @@ export function committedQueries(
   }
 
   return {
-    countsQuery: ({ parent, hash }) =>
+    countsQuery: ({ from, to }) =>
       queryOptions({
-        queryKey: [...commitsOf(directory), "committed counts", parent, hash],
+        queryKey: [...commitsOf(directory), "committed counts", from, to],
         queryFn: async () => {
-          const counts = await read.counts({ directory, from: parent, to: hash });
+          const counts = await read.counts({ directory, from, to });
 
           return counts;
         },

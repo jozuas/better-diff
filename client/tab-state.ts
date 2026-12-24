@@ -29,9 +29,15 @@ const selectedIn = z.object({ group: commitGroup, hash: z.string() });
 
 export type SelectedIn = z.infer<typeof selectedIn>;
 
-// What narrows the committed files: a commit selected, all that's new on the base, or what's
-// changed since the last review, committed or not.
-const narrowed = z.union([selectedIn, z.literal("newOnBase"), z.literal("sinceReview")]);
+// A range of commits selected in a commits' group, by the hash of the commit it was selected from,
+// and that of the one it reaches, either of which may be the newer.
+const rangeIn = z.object({ group: commitGroup, anchor: z.string(), reached: z.string() });
+
+export type RangeIn = z.infer<typeof rangeIn>;
+
+// What narrows the committed files: a commit selected, or a range of them, all that's new on the
+// base, or what's changed since the last review, committed or not.
+const narrowed = z.union([selectedIn, rangeIn, z.literal("newOnBase"), z.literal("sinceReview")]);
 
 export type Narrowed = z.infer<typeof narrowed>;
 

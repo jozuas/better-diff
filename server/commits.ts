@@ -9,6 +9,7 @@ import type {
   resolveRpc,
 } from "../shared/comparison";
 import { git } from "./git";
+import { outsideOf } from "./outside";
 import { recordsOf } from "./records";
 
 // What `git log` prints of each commit: its hash, in full and abbreviated, its parents', in full and
@@ -54,6 +55,8 @@ const logged = z
     ]) => {
       // Without the newlines it ends with.
       const message = body.trimEnd();
+      // git separates them with spaces.
+      const follows = parents === "" ? [] : parents.split(" ");
 
       return {
         hash,
@@ -64,8 +67,8 @@ const logged = z
         committed,
         message,
         trailers: trailersAtEnd(message, trailers),
-        // The first of its parents, which git separates with spaces, or none.
-        parent: parents === "" ? null : parents.slice(0, hash.length),
+        follows,
+        parent: follows[0] ?? null,
         parents: shortParents === "" ? [] : shortParents.split(" "),
       };
     },
@@ -74,8 +77,8 @@ const logged = z
 type Logged = z.infer<typeof logged>;
 
 // The commits `git log` lists of the revisions, the newest first, as many as the limit at most,
-// after as many of the newest as it's to leave out.
-async function logOf(
+// after as many of the newest as it's to leave out, or all of them where the limit is -1.
+export async function logOf(
   directory: string,
   revisions: readonly string[],
   limit: number,
@@ -126,16 +129,22 @@ export async function listCommits({
 }: RpcInput<typeof commitsRpc>): Promise<RpcOutput<typeof commitsRpc>> {
   const revisions = revisionsOf(to, not);
 
-  const [commits, unpushed] = await Promise.all([
+  const [commits, outside, unpushed] = await Promise.all([
     // One more than it lists says whether there are more.
     logOf(directory, revisions, limit + 1, skip),
+    outsideOf(directory, to, not),
     unpushedOf(directory, revisions, pushed),
   ]);
 
   return {
-    commits: commits
-      .slice(0, limit)
-      .map((commit) => Object.assign(listed(commit), { unpushed: unpushed.has(commit.hash) })),
+    commits: commits.slice(0, limit).map((commit) =>
+      Object.assign(listed(commit), {
+        follows: commit.follows,
+        outside: outside(commit.hash),
+        outsideBefore: outside(commit.parent),
+        unpushed: unpushed.has(commit.hash),
+      }),
+    ),
     more: commits.length > limit,
   };
 }
@@ -223,7 +232,7 @@ export async function mergeBaseOf(
 }
 
 // Whether the other has the commit in its history.
-async function reaches(directory: string, other: string, commit: string): Promise<boolean> {
+export async function reaches(directory: string, other: string, commit: string): Promise<boolean> {
   const common = await mergeBaseOf(directory, other, commit);
 
   return common === commit;
@@ -248,7 +257,7 @@ export async function hashOf(directory: string, text: string): Promise<string | 
 
 // The commit with the hash, which the repository has. git prints the NUL that ends it after its
 // fields.
-async function commitAt(directory: string, hash: string): Promise<Logged> {
+export async function commitAt(directory: string, hash: string): Promise<Logged> {
   const output = await git(directory, "log", [`--format=${format}`, "--max-count=1", hash]);
 
   return logged.parse(output.toString().split("\0").slice(0, -1));

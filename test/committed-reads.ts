@@ -39,6 +39,7 @@ export function committedOver(
     markedVersion: undefined,
     files,
     commit: undefined,
+    commits: undefined,
     reviewed: undefined,
     selected: "commits",
   };

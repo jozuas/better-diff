@@ -1,15 +1,12 @@
 import { listedAt, mostCommittedFiles } from "../shared/comparison";
 import type { CommittedFile } from "../shared/comparison";
 import type { ReviewedWorktree } from "../shared/review";
-import { commitSections } from "./commit-lists";
-import type { CommitRange } from "./commit-lists";
 import { headOf } from "./comparison";
-import type { Comparison, SelectedCommit } from "./comparison";
+import type { Comparison, SelectedCommit, SelectedRange } from "./comparison";
 import { groups, underFilter } from "./groups";
 import type { CommitGroup, GroupName, OpenFile } from "./groups";
 import { commitsOf } from "./refresh";
-import { commitSelected } from "./selecting";
-import type { Narrowed, Selected } from "./tab-state";
+import type { RangeIn, Selected } from "./tab-state";
 
 // The changes since the last review, as they're read: of the worktree it was sent of, from its tree,
 // but with each file marked as reviewed since as it was marked, to the tree of the worktree as it is
@@ -21,40 +18,26 @@ export interface SinceReview {
 }
 
 // What narrows the committed files, once what's selected is read: nothing, all that's new on the
-// base, the commit, which its group still lists, or what's changed since the last review, whether
-// or not it's committed.
+// base, the commit or the range of commits, which its group still lists, or what's changed since
+// the last review, whether or not it's committed.
 export type Narrowing =
-  | { kind: "all"; commit?: undefined; reviewed?: undefined }
-  | { kind: "newOnBase"; commit?: undefined; reviewed?: undefined }
-  | { kind: "commit"; group: CommitGroup; commit: SelectedCommit; reviewed?: undefined }
-  | ({ kind: "sinceReview"; commit?: undefined } & SinceReview);
-
-// What the tab keeps selected, as read: the commit, null where none is, or its group no longer
-// lists it, as once it's amended or rebased, and the changes since the last review, null where
-// there's no worktree reviewed to read them from. Each is unknown until it's read.
-export interface SelectedRead {
-  commit: SelectedCommit | null | undefined;
-  since: SinceReview | null | undefined;
-}
-
-// What narrows the committed files, from what the tab keeps selected of the commits, and the commit
-// as read: nothing once the commit's group no longer lists it.
-function narrowingOf(
-  narrowed: Exclude<Narrowed, "sinceReview"> | undefined,
-  selected: SelectedCommit | null,
-): Narrowing {
-  if (narrowed === undefined) {
-    return { kind: "all" };
-  }
-
-  if (narrowed === "newOnBase") {
-    return { kind: "newOnBase" };
-  }
-
-  return selected === null
-    ? { kind: "all" }
-    : { kind: "commit", group: narrowed.group, commit: selected };
-}
+  | { kind: "all"; commit?: undefined; commits?: undefined; reviewed?: undefined }
+  | { kind: "newOnBase"; commit?: undefined; commits?: undefined; reviewed?: undefined }
+  | {
+      kind: "commit";
+      group: CommitGroup;
+      commit: SelectedCommit;
+      commits?: undefined;
+      reviewed?: undefined;
+    }
+  | {
+      kind: "range";
+      selected: RangeIn;
+      commits: SelectedRange;
+      commit?: undefined;
+      reviewed?: undefined;
+    }
+  | ({ kind: "sinceReview"; commit?: undefined; commits?: undefined } & SinceReview);
 
 // The commits a committed diff goes between, or the trees of the worktree as it was reviewed, and as
 // it is now: from none, every file the other has is new.
@@ -70,13 +53,24 @@ export function betweenReviews(since: SinceReview | null | undefined): Between |
   return since ? { from: since.from, to: since.now } : undefined;
 }
 
+// What the diffs of a range of commits go between: from its older end's first parent, or from none
+// where it's a root commit, to its newer end.
+export function rangeBetween({ parent, newer }: SelectedRange): Between {
+  return { from: parent?.hash ?? null, to: newer.hash };
+}
+
 // What the committed files' diffs go between, as narrowed: a commit's, from its first parent to it,
-// those since the last review, from the worktree as it was then to what it is now, and else from
-// where the comparison starts, to the head, or to the base for what's new on it. None where the
-// comparison starts nowhere, as without a base or common history.
+// a range's, from its older end's first parent to its newer end, those since the last review, from
+// the worktree as it was then to what it is now, and else from where the comparison starts, to the
+// head, or to the base for what's new on it. None where the comparison starts nowhere, as without a
+// base or common history.
 function betweenOf(comparison: Comparison, narrowing: Narrowing): Between | undefined {
   if (narrowing.kind === "commit") {
     return { from: narrowing.commit.parent, to: narrowing.commit.hash };
+  }
+
+  if (narrowing.kind === "range") {
+    return rangeBetween(narrowing.commits);
   }
 
   if (narrowing.kind === "sinceReview") {
@@ -129,6 +123,10 @@ function committedTitle(narrowing: Narrowing): string {
     return `FILES IN ${narrowing.commit.short}`;
   }
 
+  if (narrowing.kind === "range") {
+    return `FILES IN ${narrowing.commits.commits.length} COMMITS`;
+  }
+
   if (narrowing.kind === "sinceReview") {
     return "SINCE LAST REVIEW";
   }
@@ -140,7 +138,7 @@ function committedTitle(narrowing: Narrowing): string {
 function emptyCommitted(comparison: Comparison, narrowing: Narrowing): string {
   const { base, mergeBase, ahead, behind } = comparison;
 
-  if (narrowing.kind === "commit") {
+  if (narrowing.kind === "commit" || narrowing.kind === "range") {
     return "No changes";
   }
 
@@ -168,8 +166,8 @@ function commitsText(count: number): string {
   return count === 1 ? "1 commit" : `${count} commits`;
 }
 
-// What the committed files' view says above them of the commits they're the files of, while neither a
-// commit nor the changes since the last review are selected, whose bars say it: the head's since it
+// What the committed files' view says above them of the commits they're the files of, while neither
+// commits nor the changes since the last review are selected, whose bars say it: the head's since it
 // left the base, or what's new on the base since, by the names of the two and how many commits they
 // are, so that neither view is taken for the other. Nothing where there are none, which the view
 // says in their place.
@@ -177,8 +175,7 @@ function rangeOf(comparison: Comparison, narrowing: Narrowing): string | undefin
   const { base, mergeBase, ahead, behind } = comparison;
 
   if (
-    narrowing.kind === "commit" ||
-    narrowing.kind === "sinceReview" ||
+    (narrowing.kind !== "all" && narrowing.kind !== "newOnBase") ||
     base === null ||
     mergeBase === null
   ) {
@@ -198,9 +195,9 @@ function rangeOf(comparison: Comparison, narrowing: Narrowing): string | undefin
 
 // Which of the versions of a file that can be marked as reviewed the committed files' diffs go to,
 // as narrowed: the commit HEAD is at's, of all the head's commits while the head is the worktree,
-// and the worktree's, of the changes since the last review. None of a commit selected, which only a
-// newer one changes, of what's new on the base, or of another head, which aren't the workspace's to
-// review file by file.
+// and the worktree's, of the changes since the last review. None of commits selected, whose files
+// newer ones may have changed since, of what's new on the base, or of another head, which aren't the
+// workspace's to review file by file.
 function markedVersionOf(
   narrowing: Narrowing,
   commentable: boolean,
@@ -217,8 +214,8 @@ export interface Committed {
   title: string;
   // What their view says while there are none.
   empty: string;
-  // What their view says above them of the commits they're the files of, while no commit is
-  // selected and there are some.
+  // What their view says above them of the commits they're the files of, while none is selected and
+  // there are some.
   range: string | undefined;
   // What their diffs go between, if anything.
   between: Between | undefined;
@@ -236,12 +233,14 @@ export interface Committed {
   files: readonly CommittedFile[];
   // The commit selected, if one is, whose bar shows above its files.
   commit: SelectedCommit | undefined;
+  // The range of commits selected, if one is, whose bar shows above its files.
+  commits: SelectedRange | undefined;
   // The worktree reviewed, while they're the files changed since, committed or not, whose bar shows
   // above them, and whose diffs go to the worktree as it is now, so that its lines can be commented
   // on.
   reviewed: ReviewedWorktree | undefined;
-  // What's selected in Commits that they're the files of: a commit, all that's new on the base, what
-  // changed since the last review, or all the head's commits.
+  // What's selected in Commits that they're the files of: a commit, a range of them, all that's new
+  // on the base, what changed since the last review, or all the head's commits.
   selected: Selected;
 }
 
@@ -251,12 +250,19 @@ function commitView(hash: string): string {
 }
 
 // What a view of the committed files shows, as narrowed: the commit selected, by its hash, or the
-// changes since the last review, by the worktree reviewed, which stays as the worktree changes, or
-// else all the head's commits or all that's new on the base, of the base and the head as picked, by
-// their names, which stay as they are while the branches they name move.
+// range of commits, by its ends', or the changes since the last review, by the worktree reviewed,
+// which stays as the worktree changes, or else all the head's commits or all that's new on the base,
+// of the base and the head as picked, by their names, which stay as they are while the branches they
+// name move.
 function viewOf({ picked }: Comparison, narrowing: Narrowing): string {
   if (narrowing.kind === "commit") {
     return commitView(narrowing.commit.hash);
+  }
+
+  if (narrowing.kind === "range") {
+    const { older, newer } = narrowing.commits;
+
+    return JSON.stringify([narrowing.kind, older.hash, newer.hash]);
   }
 
   return JSON.stringify([
@@ -271,12 +277,20 @@ function selectionOf(narrowing: Narrowing): Selected {
     return { group: narrowing.group, hash: narrowing.commit.hash };
   }
 
+  if (narrowing.kind === "range") {
+    return narrowing.selected;
+  }
+
   return narrowing.kind === "all" ? "commits" : narrowing.kind;
 }
 
 // Whether the committed files' diffs, as narrowed, go to one of the head's commits: all of its own,
-// or one of them selected.
+// or one of them selected, or a range of them.
 function goesToHeads(narrowing: Narrowing): boolean {
+  if (narrowing.kind === "range") {
+    return narrowing.selected.group === "commits";
+  }
+
   return narrowing.kind === "commit" ? narrowing.group === "commits" : narrowing.kind === "all";
 }
 
@@ -298,6 +312,7 @@ export function committedOf(
     markedVersion: markedVersionOf(narrowing, commentable),
     files,
     commit: narrowing.commit,
+    commits: narrowing.commits,
     reviewed: narrowing.reviewed,
     selected: selectionOf(narrowing),
   };
@@ -345,40 +360,17 @@ export function leftOutText(left: number): string {
     : `${left} more files: open them from the file list`;
 }
 
-// What reading the commit the tab keeps selected takes: its hash, and the commits its group lists.
-// None while no commit is selected, the comparison isn't read, or its group lists none.
-export function selectedRead(
-  comparison: Comparison | undefined,
-  narrowed: Narrowed | undefined,
-): (CommitRange & { hash: string }) | undefined {
-  const commit = commitSelected(narrowed);
+// What a view of committed files has above them: the bar of the commit selected, or of the range of
+// them, if either is, or of the worktree reviewed that they changed since, or else what says which
+// commits they're the files of, while there are some.
+export type Above = Pick<Committed, "commit" | "commits" | "reviewed" | "range">;
 
-  if (comparison === undefined || commit === undefined) {
-    return undefined;
-  }
-
-  const range = commitSections(comparison).find(({ group }) => group === commit.group)?.range;
-
-  return range === undefined ? undefined : { hash: commit.hash, ...range };
-}
-
-// Whether the tab keeps something selected that's gone, as read: a commit its group no longer lists,
-// or the changes since the last review, with no worktree reviewed to read them from.
-export function selectionGone(
-  { commit, since }: SelectedRead,
-  narrowed: Narrowed | undefined,
-): boolean {
-  return narrowed === "sinceReview"
-    ? since === null
-    : commit === null && commitSelected(narrowed) !== undefined;
-}
-
-// What a view of committed files has above them: the bar of the commit selected, if one is, or of
-// the worktree reviewed that they changed since, or else what says which commits they're the files
-// of, while there are some.
-export type Above = Pick<Committed, "commit" | "reviewed" | "range">;
-
-const nothingAbove: Above = { commit: undefined, reviewed: undefined, range: undefined };
+const nothingAbove: Above = {
+  commit: undefined,
+  commits: undefined,
+  reviewed: undefined,
+  range: undefined,
+};
 
 // What a file's bar has above it, opened on its own: for a committed file, what the view of the
 // committed files it's one of has, and else nothing.
@@ -401,19 +393,6 @@ export function betweenRead(
   return comparison === undefined || narrowing === undefined
     ? undefined
     : betweenOf(comparison, narrowing);
-}
-
-// What narrows the committed files, once what the tab keeps selected is read, unknown until then:
-// nothing where it's gone, as selectionGone has it.
-export function narrowingRead(
-  narrowed: Narrowed | undefined,
-  { commit, since }: SelectedRead,
-): Narrowing | undefined {
-  if (narrowed !== "sinceReview") {
-    return commit === undefined ? undefined : narrowingOf(narrowed, commit);
-  }
-
-  return since === null ? { kind: "all" } : since && { kind: "sinceReview", ...since };
 }
 
 // What the committed files' diffs go from, if anything: a commit, or the tree of the worktree as it

@@ -1,5 +1,6 @@
 import { fileGroups, reachedFile } from "./groups";
 import type { CommitGroup, Open, OpenFile, SectionName, SidebarGroup } from "./groups";
+import { endsOf } from "./selecting";
 import type { Selected, SelectedIn } from "./tab-state";
 
 // What a stop in the sidebar is in: a section, or one of the rows at the top of Commits, of the
@@ -158,7 +159,8 @@ export function rowSelects(stop: SidebarStop): RowSelected | undefined {
     : commitOfStop(stop);
 }
 
-// The stop of what's selected in Commits: its row, or for all of a group of commits, its heading.
+// The stop of what's selected in Commits: its row, the row a range of commits reaches, or for all of
+// a group of commits, its heading.
 export function selectedStop(selected: Selected): SidebarStop {
   if (selected === "uncommitted") {
     return uncommittedRow;
@@ -170,7 +172,7 @@ export function selectedStop(selected: Selected): SidebarStop {
 
   return selected === "commits" || selected === "newOnBase"
     ? { group: selected }
-    : { group: selected.group, path: selected.hash };
+    : { group: selected.group, path: endsOf(selected).reached };
 }
 
 // The first file the sidebar lists, if any.

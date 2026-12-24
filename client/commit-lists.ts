@@ -281,16 +281,17 @@ export function readTogether(
       };
 }
 
-// Whether the group is to list more of its commits, to list the commit selected in it, by its
-// hash, where its group lists it, as read: while what it lists, as read, hasn't it, though it has
-// more, as once commits land on top of it.
-export function listsOnTo(read: ReadCommits | undefined, selected: string | undefined): boolean {
-  return (
-    read !== undefined &&
-    read.more &&
-    selected !== undefined &&
-    !read.commits.some(({ hash }) => hash === selected)
-  );
+// Whether the group is to list more of its commits, to list the commits given, by their hashes, as
+// the one selected in it, or both ends of the range that is, which it lists as read: while what it
+// lists, as read, hasn't one of them, though it has more, as once commits land on top of them.
+export function listsOnTo(read: ReadCommits | undefined, selected: readonly string[]): boolean {
+  if (read === undefined) {
+    return false;
+  }
+
+  const listed = new Set(read.commits.map(({ hash }) => hash));
+
+  return read.more && selected.some((commit) => !listed.has(commit));
 }
 
 // The commit focus moves to once a group lists more of its commits, where the row that asks for

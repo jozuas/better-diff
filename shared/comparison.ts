@@ -100,6 +100,23 @@ const commit = z.object({
 
 export type Commit = z.infer<typeof commit>;
 
+// A commit as a group lists it, with whether the remote branch hasn't it that commits.list is given,
+// and what tells which of the others a range of commits can be selected from it to: one of the two
+// has to have the other in its history, and as much as the other's first parent of what the group
+// leaves out, so that the range's diff has no changes but its commits'.
+const listedCommit = commit.extend({
+  // Its parents' hashes, the first first.
+  follows: z.array(hash),
+  // How much of what the group leaves out it has in its history, as a number that's the same for two
+  // commits, one of which has the other in its history, only where they have the same of it.
+  outside: z.int().nonnegative(),
+  // How much of it its first parent has: none for a commit without one.
+  outsideBefore: z.int().nonnegative(),
+  unpushed: z.boolean(),
+});
+
+export type ListedCommit = z.infer<typeof listedCommit>;
+
 // The commits a group lists: those the one has that the other hasn't, as `git log other..one` lists
 // them, or all the one has, without another.
 const range = { to: hash, not: hash.nullable() };
@@ -113,11 +130,6 @@ const page = z.object({
   limit: z.int().positive(),
   skip: z.int().nonnegative().optional(),
 });
-
-// A commit, as a group lists it: whether the remote branch hasn't it that commits.list is given.
-const listedCommit = commit.extend({ unpushed: z.boolean() });
-
-export type ListedCommit = z.infer<typeof listedCommit>;
 
 export const commitsRpc = defineRpc({
   name: "commits.list",
@@ -158,6 +170,31 @@ export const commitRpc = defineRpc({
         parent: hash.nullable(),
         // All of its parents, as git abbreviates them, the first first.
         parents: z.array(z.string()),
+      })
+      .nullable(),
+  }),
+});
+
+const namedCommit = commit.pick({ hash: true, short: true });
+
+export const rangeRpc = defineRpc({
+  name: "commits.range",
+  // The two ends of a range of commits, whichever way round, and the commits their group lists.
+  input: z.object({ directory: z.string(), ends: z.tuple([hash, hash]), ...range }),
+  output: z.object({
+    // None where neither end has the other in its history, where the group doesn't list both, or
+    // where its diff would have the changes of a commit the group doesn't list, as across a merge of
+    // the base.
+    range: z
+      .object({
+        // The end that the other has in its history, and the other.
+        older: namedCommit,
+        newer: namedCommit,
+        // The older end's first parent, which the range's files' diffs go from: none for a commit
+        // without one, from which every file is new.
+        parent: namedCommit.nullable(),
+        // Its commits, the newest first: every one whose changes its files' diffs have.
+        commits: z.array(namedCommit.extend({ subject: z.string() })),
       })
       .nullable(),
   }),

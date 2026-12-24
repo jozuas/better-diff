@@ -7,13 +7,12 @@ import type { ReactElement } from "react";
 import { useEffect, useMemo, useState } from "react";
 
 import type { changesRpc } from "../shared/changes";
-import { commitRpc, committedFilesRpc, comparisonRpc } from "../shared/comparison";
-import { betweenRead, committedFilesQuery, selectedRead, selectionGone } from "./committed-files";
-import type { SelectedRead } from "./committed-files";
+import { commitRpc, committedFilesRpc, comparisonRpc, rangeRpc } from "../shared/comparison";
+import { betweenRead, committedFilesQuery } from "./committed-files";
 import { commitsReadOf, comparedOf, narrowingReadOf } from "./compared-model";
 import type { CommitsRead, Compared, Read } from "./compared-model";
 import { comparisonQuery, forgotten } from "./comparison";
-import type { Comparison, GivenBases, Picked, SelectedCommit } from "./comparison";
+import type { Comparison, GivenBases, Picked } from "./comparison";
 import { toggled } from "./groups";
 import type { Changes, Hidden, Open } from "./groups";
 import { selecting, selectionNow, showing } from "./kept-selection";
@@ -21,7 +20,8 @@ import type { Selection, SelectionNow } from "./kept-selection";
 import { listedAnew, openNow } from "./opened";
 import type { ListedOf, Showing } from "./opened";
 import type { Picking } from "./picker";
-import { commitsOf } from "./refresh";
+import { selectedQuery, selectionGone } from "./selected-read";
+import type { SelectedCommits, SelectedRead } from "./selected-read";
 import { narrowedOf } from "./selecting";
 import type { Seen } from "./selecting";
 import type { SidebarState } from "./sidebar";
@@ -48,40 +48,23 @@ function useRead<Data>({ isPending, data, error }: UseQueryResult<Data>): Read<D
   return useMemo(() => ({ isPending, data, error }), [isPending, data, error]);
 }
 
-// The commit the tab keeps selected, as read once the comparison is: null where none is, or a read
-// found its group no longer lists it. A read that fails after one that didn't leaves it as it was,
-// as the commit may be there still.
+// The commit or the range of commits the tab keeps selected, as read once the comparison is. A read
+// that fails after one that didn't leaves it as it was, as the commits may be there still.
 function useSelected(
   directory: string,
   comparison: Comparison | undefined,
   narrowed: Narrowed | undefined,
-): Read<SelectedCommit | null> {
-  const readCommit = useRpc(commitRpc);
-  const input = selectedRead(comparison, narrowed);
+): Read<SelectedCommits> {
+  const read = { commit: useRpc(commitRpc), range: useRpc(rangeRpc) };
 
-  const query = useQuery({
-    queryKey: [...commitsOf(directory), "commit", JSON.stringify(input)],
-    queryFn: async () => {
-      if (input === undefined) {
-        return null;
-      }
-
-      const { commit } = await readCommit({ directory, ...input });
-
-      return commit;
-    },
-    enabled: comparison !== undefined,
-    staleTime: Infinity,
-  });
-
-  return useRead(query);
+  return useRead(useQuery(selectedQuery(directory, comparison, narrowed, read)));
 }
 
 // Tells the tab to forget a base or a head the repository no longer has, once the comparison is
 // read of it, and what's selected that's gone, as selectionGone has it.
 function useForgetting(
   comparison: Comparison | undefined,
-  { commit, since }: SelectedRead,
+  { commits, since }: SelectedRead,
   comparing: Comparing,
 ): void {
   const latest = useLatest(comparing);
@@ -95,10 +78,10 @@ function useForgetting(
   }, [latest, comparison]);
 
   useEffect(() => {
-    if (selectionGone({ commit, since }, narrowedOf(latest.current.selected))) {
+    if (selectionGone({ commits, since }, narrowedOf(latest.current.selected))) {
       latest.current.onGone();
     }
-  }, [latest, commit, since]);
+  }, [latest, commits, since]);
 }
 
 // The last of what was read, while more is being read.
@@ -167,7 +150,7 @@ function useCompared(
     [changes, commits, sinceReviewCount],
   );
 
-  useForgetting(comparison.data, { commit: selected.data, since: since.data }, comparing);
+  useForgetting(comparison.data, { commits: selected.data, since: since.data }, comparing);
 
   return [compared, commits, comparison];
 }

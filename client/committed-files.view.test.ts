@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import type { Pickable } from "../shared/comparison";
-import { comparisonOf, fixLogin, mergeBase, selectedCommit } from "../test/compared";
+import { comparisonOf, fixLogin, mergeBase, selectedCommit, selectedRange } from "../test/compared";
 import { filePath } from "../test/file-names";
 import {
   aboveFile,
@@ -23,8 +23,24 @@ const trees = { from: "1111eeee", now: "8888bbbb" };
 
 const ofAll = committedOf(comparisonOf(), { kind: "all" }, []);
 
+// What narrows the committed files to the range of commits between the two, selected from its older
+// end, or from its newer.
+function rangeOf(older: string, newer: string, fromOlder = true): Narrowing {
+  const [anchor, reached] = fromOlder ? [older, newer] : [newer, older];
+
+  return {
+    kind: "range",
+    selected: { group: "commits", anchor, reached },
+    commits: selectedRange({
+      older: { hash: older, short: older },
+      newer: { hash: newer, short: newer },
+    }),
+  };
+}
+
 test.each([
   ["the commit selected", inCommit],
+  ["the range of commits selected", committedOf(comparisonOf(), rangeOf("aaaa", "bbbb"), [])],
   ["what says which commits it's a file of, with none selected", ofAll],
   [
     "the review it changed since",
@@ -41,6 +57,7 @@ test.each([
 ] as const)("%s has nothing of the committed files above it", (_, group, committed) => {
   expect(aboveFile(group, committed)).toStrictEqual({
     commit: undefined,
+    commits: undefined,
     reviewed: undefined,
     range: undefined,
   });
@@ -106,6 +123,13 @@ const viewed = fc.record({
       commit: selectedCommit({ hash }),
     })),
     fc
+      .tuple(
+        fc.constantFrom("aaaa1111", "bbbb2222"),
+        fc.constantFrom("cccc1111", "dddd2222"),
+        fc.boolean(),
+      )
+      .map(([older, newer, fromOlder]) => rangeOf(older, newer, fromOlder)),
+    fc
       .record({
         tree: fc.constantFrom("7777aaaa", "9999cccc"),
         sent: fc.constantFrom(1_700_000_000_000, 1_700_000_000_001),
@@ -135,28 +159,30 @@ function committedViewed({ narrowing, picked, head, mergeBase: from }: Viewed) {
   return committedOf(comparisonOf({ worktree, picked, mergeBase: from }), narrowing, []);
 }
 
-// Whether the two are narrowed to the same: the same commit, the changes since the same review, or
-// both to neither, and to what's new on the base or not.
+// Whether the two are narrowed to the same: the same commit, the range between the same two, the
+// changes since the same review, or both to neither, and to what's new on the base or not.
 function sameNarrowed(one: Narrowing, other: Narrowing): boolean {
   return (
     one.kind === other.kind &&
     one.commit?.hash === other.commit?.hash &&
+    one.commits?.older.hash === other.commits?.older.hash &&
+    one.commits?.newer.hash === other.commits?.newer.hash &&
     one.reviewed?.tree === other.reviewed?.tree &&
     one.reviewed?.sent === other.reviewed?.sent
   );
 }
 
-// Whether the two show the same: what they're narrowed to, and but for a commit or the changes since
-// a review, of the same base and head picked.
+// Whether the two show the same: what they're narrowed to, and but for a commit, a range of them or
+// the changes since a review, of the same base and head picked.
 function sameView(one: Viewed, other: Viewed): boolean {
   return (
     sameNarrowed(one.narrowing, other.narrowing) &&
-    (["commit", "sinceReview"].includes(one.narrowing.kind) ||
+    (["commit", "range", "sinceReview"].includes(one.narrowing.kind) ||
       JSON.stringify(one.picked) === JSON.stringify(other.picked))
   );
 }
 
-test("a view of a committed file is told apart by the commit selected, the review it changed since, or else by what it's narrowed to, of the base and the head picked, and is the same as the commits they're at and the worktree move", () => {
+test("a view of a committed file is told apart by the commit or the range of commits selected, the review it changed since, or else by what it's narrowed to, of the base and the head picked, and is the same as the commits they're at and the worktree move", () => {
   fc.assert(
     fc.property(filePath, viewed, viewed, (path, one, other) => {
       const key = fileViewKey({ group: "committed", path }, committedViewed(one));

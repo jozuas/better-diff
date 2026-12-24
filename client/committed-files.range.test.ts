@@ -1,13 +1,19 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { comparisonOf, feature, selectedCommit } from "../test/compared";
+import { comparisonOf, feature, selectedCommit, selectedRange } from "../test/compared";
 import { committedOf } from "./committed-files";
 import type { Narrowing } from "./committed-files";
 
 const all: Narrowing = { kind: "all" };
 const newOnBase: Narrowing = { kind: "newOnBase" };
 const inCommit: Narrowing = { kind: "commit", group: "commits", commit: selectedCommit() };
+
+const inRange: Narrowing = {
+  kind: "range",
+  selected: { group: "commits", anchor: "3333cccc4444", reached: "1111aaaa2222" },
+  commits: selectedRange(),
+};
 
 const sinceReview: Narrowing = {
   kind: "sinceReview",
@@ -32,6 +38,7 @@ test.each([
 
 test.each([
   ["a commit is selected, whose bar says it", inCommit, {}],
+  ["a range of commits is selected, whose bar says it", inRange, {}],
   ["what changed since the last review is, whose bar says it", sinceReview, {}],
   ["the head has no commits the base hasn't", all, { ahead: 0 }],
   ["the base has no commits the head hasn't", newOnBase, { behind: 0 }],

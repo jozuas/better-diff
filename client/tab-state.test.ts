@@ -135,6 +135,18 @@ test.each<[string, object]>([
   ["a group of commits open", { open: { group: "newOnBase" } }],
   ["a commit selected in a group of files", { selected: { group: "committed", hash: "a1b2c3d" } }],
   ["a commit selected without its hash", { selected: { group: "commits" } }],
+  [
+    "a range of commits selected in a group of files",
+    { selected: { group: "committed", anchor: "a1b2c3d", reached: "e4f5a6b" } },
+  ],
+  [
+    "a range of commits selected without the commit it reaches",
+    { selected: { group: "commits", anchor: "a1b2c3d" } },
+  ],
+  [
+    "a range of commits selected without the commit it was selected from",
+    { selected: { group: "commits", reached: "a1b2c3d" } },
+  ],
   ["a group of files selected in Commits", { selected: "staged" }],
   ["a base that isn't a name", { base: 1 }],
   ["a head that isn't a name", { head: 1 }],

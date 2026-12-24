@@ -128,9 +128,10 @@ test("the rows of the uncommitted changes and of the changes since the last revi
   );
 });
 
-test("what's selected in Commits has its stop: a commit's row, or a group of commits' heading", () => {
+test("what's selected in Commits has its stop: a commit's row, the row a range of commits reaches, or a group of commits' heading", () => {
   fc.assert(
-    fc.property(commitGroup, commitHash, (group, hash) => {
+    fc.property(commitGroup, commitHash, commitHash, (group, hash, anchor) => {
+      expect(selectedStop({ group, anchor, reached: hash })).toStrictEqual({ group, path: hash });
       expect(selectedStop({ group, hash })).toStrictEqual({ group, path: hash });
       expect(rowSelects(selectedStop({ group, hash }))).toStrictEqual({ group, hash });
       expect(selectedStop("commits")).toStrictEqual({ group: "commits" });

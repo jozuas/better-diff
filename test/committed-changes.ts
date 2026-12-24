@@ -44,11 +44,15 @@ export const hiddenSections: fc.Arbitrary<Hidden> = fc
 export const commitHash = fc.stringMatching(/^[0-9a-f]{7,40}$/u);
 
 // Anything that can be selected in Commits: the uncommitted changes, the changes since the
-// last review, all the head's commits, all that's new on the base, or a commit selected in a group
-// of commits.
+// last review, all the head's commits, all that's new on the base, or a commit or a range of them
+// selected in a group of commits.
 export const selectable: fc.Arbitrary<Selected> = fc.oneof(
   fc.constantFrom<Selected>("uncommitted", "sinceReview", "commits", "newOnBase"),
   fc.record({ group: commitGroup, hash: commitHash }, { noNullPrototype: true }),
+  fc.record(
+    { group: commitGroup, anchor: commitHash, reached: commitHash },
+    { noNullPrototype: true },
+  ),
 );
 
 // Anything that can be open: a group of files, a file of one, or two or more files selected in

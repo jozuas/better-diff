@@ -1,6 +1,6 @@
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
-import type { Compared, commitRpc, comparisonRpc } from "../shared/comparison";
+import type { Compared, commitRpc, comparisonRpc, rangeRpc } from "../shared/comparison";
 import type { Bases } from "../shared/kept-base";
 import type { PullRequest } from "../shared/pull-request";
 import type { CompareTargets } from "./panel-keys";
@@ -10,6 +10,9 @@ export type Comparison = RpcOutput<typeof comparisonRpc>;
 
 // A commit selected in a commits' group, as read with its message and its first parent.
 export type SelectedCommit = NonNullable<RpcOutput<typeof commitRpc>["commit"]>;
+
+// A range of commits selected in one, as read with its commits, and its older end's first parent.
+export type SelectedRange = NonNullable<RpcOutput<typeof rangeRpc>["range"]>;
 
 // The head compared: the one picked, or else the worktree's HEAD.
 export function headOf({ head, worktree }: Comparison): Compared {

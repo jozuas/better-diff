@@ -4,6 +4,7 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { basesKept } from "./server/bases";
 import { readBranch } from "./server/branch-review";
 import { listChanges } from "./server/changes";
+import { readRange } from "./server/commit-ranges";
 import {
   countChanged,
   listCommits,
@@ -47,6 +48,7 @@ import {
   comparisonRpc,
   distanceRpc,
   fetchedRpc,
+  rangeRpc,
   resolveRpc,
 } from "./shared/comparison";
 import { contentsRpc } from "./shared/contents";
@@ -96,6 +98,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(commitsRpc, listCommits);
   server.handle(changedRpc, countChanged);
   server.handle(commitRpc, readCommit);
+  server.handle(rangeRpc, readRange);
   server.handle(committedFilesRpc, listCommittedFiles);
   server.handle(committedCountsRpc, countCommitted);
   server.handle(committedDiffRpc, readCommittedDiff);
