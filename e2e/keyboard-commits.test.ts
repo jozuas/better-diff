@@ -10,6 +10,7 @@ import {
   hint,
   picker,
   pickerField,
+  pickerRow,
   shortOf,
   showTab,
   sidebarTab,
@@ -94,6 +95,7 @@ test("B and H open the pickers from anywhere in the panel but a text field, show
   expect(opened.y).toBeGreaterThanOrEqual(bar.y + bar.height);
   expect(opened.x).toBe(bar.x);
 
+  await expect(pickerRow(page, "base", "main")).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
 
