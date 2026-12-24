@@ -2,6 +2,7 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import type { Query, QueryClient, UseQueryOptions } from "@tanstack/react-query";
 
+import { listedAt } from "../shared/comparison";
 import type {
   CommittedFile,
   committedCountsRpc,
@@ -12,8 +13,8 @@ import type {
 import type { Where } from "./apply";
 import { betweenKey, committedInput } from "./committed-files";
 import type { Between, Committed } from "./committed-files";
-import { numberedDiff, numberedDiffs } from "./numbered";
-import type { Numbered } from "./numbered";
+import { numberedDiff, numberedDiffs, numberedSince, numberedVersion } from "./numbered";
+import type { Numbered, NumberedVersion } from "./numbered";
 import { commitsOf, numberedOf } from "./refresh";
 
 type Diff = RpcOutput<typeof committedDiffRpc>;
@@ -78,33 +79,45 @@ function lastShown(key: DiffKey, entire: boolean) {
 // diff between two commits stays the same while they do. While the diffs can be commented on, each is
 // read with how the review numbers its lines, which changes with the worktree's changes: read again
 // with those, and with the commits, it reads the numbering again, and the diff only once the commits
-// may have changed, so that what an agent saves doesn't have what's committed read again.
+// may have changed, so that what an agent saves doesn't have what's committed read again. Those of the
+// changes since the last review are read with it too, in the merge base as well, the commit `base`, if
+// the branch has one.
 export function committedQueries(
   { directory, hideWhitespace }: Where,
   committed: Committed | undefined,
   client: QueryClient,
   read: CommittedReads,
+  base?: string,
 ): CommittedQueries {
   const between = betweenKey(committed);
   const kept = committed?.reviewed === undefined ? {} : { gcTime: sinceReviewKept };
-  // The commit the diffs go to, while their lines can be commented on, if they go between any.
-  const numberedTo = committed?.commentable === true ? committed.between?.to : undefined;
+  const version = numberedVersion(committed, base);
+  // What the diffs go between, and the merge base their lines are numbered in too, if one is.
+  const numberedBetween = `${between}${version?.asked.base ?? ""}`;
 
   // What comes after what starts the key of the query of a committed file's diff.
-  function diffKey(path: string, expand: boolean, entire: boolean): DiffKey {
-    return ["committed diff", path, expand, entire, hideWhitespace, between];
+  function diffKey(path: string, expand: boolean, entire: boolean, of: string): DiffKey {
+    return ["committed diff", path, expand, entire, hideWhitespace, of];
   }
 
-  // How the review numbers the lines of the commit that the diffs of the files at the paths go to.
-  async function numberingOf(to: string, paths: readonly string[]): Promise<Numbered> {
-    const { numbered } = await read.numbering({ directory, to, paths, hideWhitespace });
+  // How the review numbers the lines of the files' diffs, by those of the version.
+  async function numberingOf(
+    { asked, older }: NumberedVersion,
+    files: readonly CommittedFile[],
+  ): Promise<Numbered> {
+    const { numbered } = await read.numbering({
+      directory,
+      ...asked,
+      paths: files.map(({ path, renamedFrom }) => (older ? (renamedFrom ?? path) : path)),
+      hideWhitespace,
+    });
 
-    return numbered;
+    return older ? numberedSince(files, numbered) : numbered;
   }
 
   function asCommitted(path: string, expand: boolean, entire: boolean) {
     return queryOptions({
-      queryKey: [...commitsOf(directory), ...diffKey(path, expand, entire)],
+      queryKey: [...commitsOf(directory), ...diffKey(path, expand, entire, between)],
       queryFn: async () => {
         const input = committedInput(committed, path);
 
@@ -163,29 +176,35 @@ export function committedQueries(
     committedQuery: (path, expand, entire) => {
       const diff = asCommitted(path, expand, entire);
 
-      if (numberedTo === undefined) {
+      if (version === undefined) {
         return queryOptions({ ...diff, placeholderData: lastShown(diff.queryKey, entire) });
       }
 
-      const queryKey = [...numberedOf(directory), ...diffKey(path, expand, entire)];
+      const files = [listedAt(version.files, path)];
+
+      const queryKey = [
+        ...numberedOf(directory),
+        ...diffKey(path, expand, entire, numberedBetween),
+      ];
 
       return queryOptions({
         queryKey,
         queryFn: async () => {
           const [unnumbered, numbered] = await Promise.all([
             client.fetchQuery(diff),
-            numberingOf(numberedTo, [path]),
+            numberingOf(version, files),
           ]);
 
           return numberedDiff(unnumbered, path, numbered);
         },
+        ...kept,
         placeholderData: lastShown(queryKey, entire),
       });
     },
     committedGroupQuery: (files) => {
       const diffs = allAsCommitted(files);
 
-      if (numberedTo === undefined) {
+      if (version === undefined) {
         return queryOptions({ ...diffs, placeholderData: keepPreviousData });
       }
 
@@ -193,21 +212,19 @@ export function committedQueries(
         queryKey: [
           ...numberedOf(directory),
           "committed diffs",
-          between,
+          numberedBetween,
           hideWhitespace,
           ...files.map(({ path }) => path),
         ],
         queryFn: async () => {
           const [unnumbered, numbered] = await Promise.all([
             client.fetchQuery(diffs),
-            numberingOf(
-              numberedTo,
-              files.map(({ path }) => path),
-            ),
+            numberingOf(version, files),
           ]);
 
           return numberedDiffs(unnumbered, numbered);
         },
+        ...kept,
         placeholderData: keepPreviousData,
       });
     },

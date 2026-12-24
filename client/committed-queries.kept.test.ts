@@ -54,16 +54,33 @@ function keptFor(queries: ReturnType<typeof committedQueries>) {
   ];
 }
 
-test("the diffs since the last review go soon after nothing shows them, as each change of the worktree has them read anew, and others stay as long as the app has reads stay", () => {
-  const committed = committedOver(between, false, [renamed]);
-  const reviewed = { tree: "aaaa", sent: 1_700_000_000_000 };
-  const { queries } = queriesOf(committed);
+// The committed files changed since a review, whose diffs go from the worktree reviewed.
+const reviewed = { tree: "aaaa", sent: 1_700_000_000_000 };
+const sinceReview = { ...committedOver(between, false, [renamed]), reviewed };
 
-  expect(keptFor(queriesOf({ ...committed, reviewed }).queries)).toStrictEqual([
-    30_000,
-    30_000,
-    undefined,
+test("the diffs since the last review are read with how the review numbers the lines of the worktree reviewed, at the paths its files had, in HEAD, and in the merge base, once that's known, as which they're read anew", async () => {
+  const client = queryClient();
+  const { read, asked } = reading();
+  const without = committedQueries(where, sinceReview, client, read);
+  const queries = committedQueries(where, sinceReview, client, read, "cccc");
+  const numberedAs = { directory: "/repository", to: "aaaa", paths: ["old"], hideWhitespace: true };
+
+  await client.fetchQuery(without.committedQuery("new", false, false));
+  await client.fetchQuery(queries.committedQuery("new", false, false));
+  await client.fetchQuery(queries.committedGroupQuery([renamed]));
+
+  expect(asked.numbering).toStrictEqual([
+    numberedAs,
+    { ...numberedAs, base: "cccc" },
+    { ...numberedAs, base: "cccc" },
   ]);
+  expect(asked.diff).toHaveLength(1);
+});
+
+test("the diffs since the last review go soon after nothing shows them, as each change of the worktree has them read anew, and others stay as long as the app has reads stay", () => {
+  const { queries } = queriesOf(committedOver(between, false, [renamed]));
+
+  expect(keptFor(queriesOf(sinceReview).queries)).toStrictEqual([30_000, 30_000, undefined]);
   expect(keptFor(queries)).toStrictEqual([undefined, undefined, undefined]);
   expect(queries.committedQuery("new", false, false)).not.toHaveProperty("gcTime");
   expect(queries.committedGroupQuery([renamed])).not.toHaveProperty("gcTime");

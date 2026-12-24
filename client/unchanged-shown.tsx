@@ -11,7 +11,7 @@ import { uncommittedSide } from "./groups";
 import type { OpenFile } from "./groups";
 import { aboveHunks, belowHunks, unchangedLines } from "./lines";
 import type { Above, Below, Unchanged } from "./lines";
-import { reviewedFile, commentableDiff } from "./numbering";
+import { commentableDiff, numberedWith, reviewedFile } from "./numbering";
 import type { CommentableDiff } from "./numbering";
 import { covers, widened, windowAround } from "./rendering";
 import type { LineWindow } from "./rendering";
@@ -241,9 +241,6 @@ function useUnchangedShown(
   };
 }
 
-// What a diff is read with where the review doesn't number its lines.
-const notNumbered: Partial<NonNullable<Diff["review"]>> = {};
-
 // The file the diff's lines are commented on as, of the file a group lists, while they can be
 // commented on, as commentableDiff has it: an uncommitted diff's, one's since the last review, and a
 // committed one's that was read with how the review numbers its lines, with the merge base of the
@@ -255,15 +252,15 @@ function useCommented({ group, path }: OpenFile, { review }: Diff): CommentableD
   const sinceReview = useContext(SinceReviewContext) !== undefined;
   const from = useContext(DiffedFromContext);
   const side = uncommittedSide(group);
-  const { path: numberedAt, headPath } = review ?? notNumbered;
+  const { path: numberedAt, headPath, toBase } = numberedWith(review);
 
   return useMemo(() => {
     const read = numberedAt === undefined ? undefined : { path: numberedAt, headPath };
 
     return commented
-      ? commentableDiff(path, { side, review: read, sinceReview, from, base })
+      ? commentableDiff(path, { side, review: read, sinceReview, from, toBase, base })
       : undefined;
-  }, [commented, base, sinceReview, from, side, path, numberedAt, headPath]);
+  }, [commented, base, sinceReview, from, toBase, side, path, numberedAt, headPath]);
 }
 
 interface UnchangedLinesShownProps {

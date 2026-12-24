@@ -3,7 +3,7 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { keepPreviousData, queryOptions, useQueryClient } from "@tanstack/react-query";
 import type { UseQueryOptions } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 
 import {
   committedCountsRpc,
@@ -18,6 +18,7 @@ import type { Between, Committed } from "./committed-files";
 import { committedQueries } from "./committed-queries";
 import { uncommittedSide } from "./groups";
 import type { OpenFile, WorktreeGroup } from "./groups";
+import { ReviewContext } from "./review-context";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -49,7 +50,8 @@ export interface DiffQueriesOf {
   countsQuery: (between: Between) => CountsQuery;
 }
 
-// The queries of what's committed, as committedQueries has them, read from the plugin's server.
+// The queries of what's committed, as committedQueries has them, read from the plugin's server, with
+// the merge base of the branch the review is of, whose lines can be commented on.
 function useCommittedQueries(where: Where, committed?: Committed) {
   const client = useQueryClient();
   const diff = useRpc(committedDiffRpc);
@@ -57,16 +59,18 @@ function useCommittedQueries(where: Where, committed?: Committed) {
   const counts = useRpc(committedCountsRpc);
   const numbering = useRpc(committedNumberingRpc);
   const { directory, hideWhitespace } = where;
+  const base = useContext(ReviewContext)?.base?.commit;
 
   return useMemo(
     () =>
-      committedQueries({ directory, hideWhitespace }, committed, client, {
-        diff,
-        diffs,
-        counts,
-        numbering,
-      }),
-    [directory, hideWhitespace, committed, client, diff, diffs, counts, numbering],
+      committedQueries(
+        { directory, hideWhitespace },
+        committed,
+        client,
+        { diff, diffs, counts, numbering },
+        base,
+      ),
+    [directory, hideWhitespace, committed, client, diff, diffs, counts, numbering, base],
   );
 }
 

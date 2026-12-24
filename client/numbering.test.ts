@@ -7,7 +7,6 @@ import { asNumbered, committedEarlier, partlyStaged } from "../test/comments";
 import { filePath } from "../test/file-names";
 import { hunkLines } from "../test/hunk-lines";
 import { mergeBase } from "../test/merge-base";
-import { targetOf } from "./comments";
 import type { NumberedLine } from "./lines";
 import {
   commentableDiff,
@@ -312,48 +311,5 @@ test("the older lines of a committed diff that goes from the merge base are numb
 test("a committed diff read without how the review numbers its lines has none that can be commented on", () => {
   expect(
     commentableDiff("a.txt", { side: undefined, review: undefined, sinceReview: false }),
-  ).toBeUndefined();
-});
-
-test("a diff since the last review has its lines commented on as those of the worktree's file, at its path, without reading how the review numbers them", () => {
-  const commentable = commentableDiff("a.txt", {
-    side: undefined,
-    review: undefined,
-    sinceReview: true,
-  });
-
-  expect(commentable).toStrictEqual({ diff: "sinceReview", path: "a.txt" });
-  expect(reviewedFile({ diff: "sinceReview", path: "a.txt" }, {})?.path).toBe("a.txt");
-});
-
-test("a line of a diff since the last review is numbered in the worktree as the diff numbers it, and in HEAD by no number, as it isn't known there", () => {
-  const numbering = numberingOf({ diff: "sinceReview", path: "a.txt" }, {});
-
-  fc.assert(
-    fc.property(hunkLines, (lines) => {
-      expect(lines.map((line) => numbered(line, "worktree", numbering))).toStrictEqual(
-        lines.map((line) => numberIn(line, "new")),
-      );
-      expect(lines.filter((line) => numbered(line, "head", numbering) !== undefined)).toStrictEqual(
-        [],
-      );
-    }),
-  );
-});
-
-test("a line of a diff since the last review is commented on in the worktree, where it has it, on the new side and not on the old", () => {
-  const since = {
-    path: "a.txt",
-    numbering: numberingOf({ diff: "sinceReview", path: "a.txt" }, {}),
-  };
-
-  const line: NumberedLine = { ...oneLine("added"), kind: "context", oldNumber: 3, newNumber: 5 };
-  const inWorktreeNow = { path: "a.txt", side: "new", line: 5 };
-
-  expect(targetOf(since, line)).toStrictEqual(inWorktreeNow);
-  expect(targetOf(since, line, { column: "new" })).toStrictEqual(inWorktreeNow);
-  expect(targetOf(since, line, { column: "old" })).toBeUndefined();
-  expect(
-    targetOf(since, { ...oneLine("removed"), oldNumber: 3, newNumber: undefined }),
   ).toBeUndefined();
 });

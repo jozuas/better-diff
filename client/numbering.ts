@@ -76,9 +76,6 @@ interface Renumbering {
   base?: MergeBase;
 }
 
-// The kinds of diff read with how the review numbers their lines.
-type ReviewedDiff = Exclude<CommentableDiff["diff"], "sinceReview">;
-
 // How the review numbers a diff's lines, in each of its versions, with the merge base of a diff that
 // has its lines, as few do.
 export interface Numbering extends Record<UncommittedVersion, Renumbering> {
@@ -102,8 +99,9 @@ interface ReadFrom {
 // diff goes from HEAD to the index, which the unstaged diff numbers in the worktree; an unstaged
 // one from the index, which the staged diff numbers in HEAD, to the worktree; and a committed one
 // to a commit, which the diff from that numbers in HEAD, and the staged diff and then the unstaged
-// one in the worktree, and shows none of either in its old column.
-const readFrom: Record<ReviewedDiff, Record<UncommittedVersion, ReadFrom>> = {
+// one in the worktree, and shows none of either in its old column. One since the last review goes
+// from the worktree as it was then, which the diff from that numbers in HEAD, to the worktree.
+const readFrom: Record<CommentableDiff["diff"], Record<UncommittedVersion, ReadFrom>> = {
   staged: {
     head: { column: "old", moves: [] },
     worktree: { column: "new", moves: [["unstaged", forward]] },
@@ -122,6 +120,10 @@ const readFrom: Record<ReviewedDiff, Record<UncommittedVersion, ReadFrom>> = {
         ["unstaged", forward],
       ],
     },
+  },
+  sinceReview: {
+    head: { column: "old", moves: [["toHead", forward]] },
+    worktree: { column: "new", moves: [] },
   },
 };
 
@@ -171,7 +173,7 @@ function renumbering(
 
 // How the review numbers the lines of the file's diff, by what it was read with, in each of its
 // versions.
-function numberingIn(diff: ReviewedDiff, read: Review): Numbering {
+function numberingIn(diff: CommentableDiff["diff"], read: Review): Numbering {
   const review = { toHead: [], ...read };
 
   return {
@@ -216,49 +218,68 @@ export function keptIn(
   return base === undefined ? kept : { ...kept, base };
 }
 
+// What a diff was read with, where it was, that tells how its lines can be commented on: the path the
+// uncommitted changes have its file at, the one HEAD has it at, where they rename it, and the merge
+// base its older lines are numbered in, by its commit, where they are.
+interface NumberedWith {
+  path: string | undefined;
+  headPath: string | undefined;
+  toBase: string | undefined;
+}
+
+export function numberedWith(review?: Review): NumberedWith {
+  return { path: review?.path, headPath: review?.headPath, toBase: review?.toBase?.commit };
+}
+
 // What tells how a diff's lines can be commented on: the side an uncommitted diff is of, none for a
 // committed one, where it was read with how the review numbers its lines, the path the uncommitted
 // changes have its file at, and the one HEAD has it at, where they rename it, whether it's of the
-// changes since the last review, the commit a committed one goes from, if any, and the merge base of
-// the branch the review is of, if it has one.
+// changes since the last review, the commit a committed one goes from, if any, or the one whose lines
+// one since the last review was read with the numbers of its older lines in, and the merge base of the
+// branch the review is of, if it has one.
 interface Shown {
   side: CommentedFile["diff"] | undefined;
   review: Pick<Review, "path" | "headPath"> | undefined;
   sinceReview: boolean;
   from?: string | null | undefined;
+  toBase?: string | undefined;
   base?: MergeBase | undefined;
 }
 
 // The file a diff's lines are commented on as, of the file a group lists at the path: an
 // uncommitted diff's, at that path, as is one's since the last review, and a committed one's, where
 // it was read with how the review numbers its lines, at the path the uncommitted changes have the
-// file at, with the merge base, where it goes from that, but where they rename the file, as the
-// branch then changes none at that path that a comment on a line of it could be sent of. Undefined
-// for a committed diff read without how its lines are numbered, whose lines can't be commented on.
+// file at. With the merge base, where a committed one goes from that, or one since the last review
+// was read with the numbers of its older lines there, but where the uncommitted changes rename the
+// file, as the branch then changes none at that path that a comment on a line of it could be sent of.
+// Undefined for a committed diff read without how its lines are numbered, whose lines can't be
+// commented on.
 export function commentableDiff(
   path: string,
-  { side, review, sinceReview, from, base }: Shown,
+  { side, review, sinceReview, from, toBase, base }: Shown,
 ): CommentableDiff | undefined {
   if (side !== undefined) {
     return { diff: side, path };
   }
 
-  if (sinceReview) {
-    return { diff: "sinceReview", path };
-  }
-
   if (review === undefined) {
-    return undefined;
+    return sinceReview ? { diff: "sinceReview", path } : undefined;
   }
 
-  return base === undefined || base.commit !== from || review.headPath !== undefined
-    ? { diff: "committed", path: review.path }
-    : { diff: "committed", path: review.path, base };
+  const on: CommentableDiff = sinceReview
+    ? { diff: "sinceReview", path }
+    : { diff: "committed", path: review.path };
+
+  return base === undefined ||
+    base.commit !== (sinceReview ? toBase : from) ||
+    review.headPath !== undefined
+    ? on
+    : { ...on, base };
 }
 
-// How the review numbers the lines of a diff since the last review: those of the worktree, which it
-// goes to, as the diff does, and none in HEAD, as the lines HEAD has aren't known, since it's read
-// without the file's other diffs.
+// How the review numbers the lines of a diff since the last review read without how it does: those of
+// the worktree, which it goes to, as the diff does, and none in HEAD, as the lines HEAD has aren't
+// known.
 const sinceReviewNumbering: Numbering = {
   // Stryker disable next-line StringLiteral: no line is numbered in HEAD, whichever column has it.
   head: { column: "new", number: (): undefined => {} },
@@ -266,19 +287,17 @@ const sinceReviewNumbering: Numbering = {
 };
 
 // The file of the diff, with how the review numbers the diff's lines, by what it was read with, if
-// it was, as a diff since the last review needn't be, and those of its old column in the merge base,
-// where it goes from that.
+// it was, as a diff since the last review needn't be, and those of its old column in the merge base:
+// as they are, where it goes from that, or else by the diff from the version it goes from to that.
 export function reviewedFile(
   { diff, path, base }: CommentableDiff,
   { review }: Pick<Diff, "review">,
 ): NumberedFile | undefined {
-  if (diff === "sinceReview") {
-    return { path, numbering: sinceReviewNumbering };
+  if (review === undefined) {
+    return diff === "sinceReview" ? { path, numbering: sinceReviewNumbering } : undefined;
   }
 
-  if (review === undefined) {
-    return undefined;
-  }
+  const toBase = review.toBase?.lines ?? [];
 
   const numbering = numberingIn(diff, review);
 
@@ -288,7 +307,7 @@ export function reviewedFile(
         path,
         numbering: {
           ...numbering,
-          mergeBase: { column: "old", number: (number) => number, base },
+          mergeBase: { column: "old", number: (number) => forward(toBase, number), base },
         },
       };
 }

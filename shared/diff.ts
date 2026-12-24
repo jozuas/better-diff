@@ -49,11 +49,14 @@ export type LineMap = z.infer<typeof lineMap>;
 // unstaged one numbers none, and numbers a line of one of a diff's versions in another only by the
 // diffs between them. Of a committed diff, which can go to an earlier version than HEAD's, with how
 // the file's diff from that to HEAD's numbers lines too, where that changes it, and the path HEAD has
-// it at, where the uncommitted changes rename it from there.
+// it at, where the uncommitted changes rename it from there. And of a diff from the worktree as it
+// was reviewed, how the file's diffs from that number them: to HEAD's, and to the version it has at
+// the commit the branch left its base at, where that has it.
 export const numbering = z.object({
   path: z.string(),
   headPath: z.string().optional(),
   toHead: lineMap.optional(),
+  toBase: z.object({ commit: z.string(), lines: lineMap }).optional(),
   staged: lineMap.optional(),
   unstaged: lineMap.optional(),
 });

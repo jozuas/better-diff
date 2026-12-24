@@ -62,7 +62,7 @@ test("the changes since the last review are those to the worktree reviewed, what
   ]);
 });
 
-test("while the changes since the last review are selected, no line only the worktree reviewed has takes a comment, inline or side by side, Commits has its dot, and a file marked as reviewed by mistake shows what it did once it's unmarked", async ({
+test("while the changes since the last review are selected, no line that only the worktree reviewed had takes a comment, inline or side by side, Commits has its dot, and a file marked as reviewed by mistake shows what it did once it's unmarked", async ({
   agents,
   app,
   page,
@@ -79,7 +79,7 @@ test("while the changes since the last review are selected, no line only the wor
 
   await expect(button(page, addComment)).toBeVisible();
 
-  await line(page, "alpha").hover();
+  await line(page, "CHARLIE").hover();
 
   await expect(button(page, addComment)).toHaveCount(0);
 
@@ -107,7 +107,7 @@ test("while the changes since the last review are selected, no line only the wor
 
   await expect(line(page, "BRAVO")).toHaveCount(2);
 
-  await line(page, "BRAVO").first().hover();
+  await line(page, "CHARLIE").hover();
 
   await expect(button(page, addComment)).toHaveCount(0);
 
