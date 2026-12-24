@@ -6,7 +6,7 @@ import { rangeLabel } from "./comments";
 import type { CommentTarget, NumberedFile, ReviewComment } from "./comments";
 import { numberLines, unchangedLines } from "./lines";
 import type { NumberedLine } from "./lines";
-import { numbered, versionOn } from "./numbering";
+import { numbered, versionOf } from "./numbering";
 import type { Numbering, Version } from "./numbering";
 
 type Diff = RpcOutput<typeof diffRpc>;
@@ -118,7 +118,7 @@ export interface Located {
 
 // Whether the line of the file's diff is the one a comment is kept on, as the review numbers it.
 function isLine(file: NumberedFile, line: NumberedLine, on: LineOnSide): boolean {
-  return numbered(line, versionOn(on.side), file.numbering) === on.line;
+  return numbered(line, versionOf(on), file.numbering) === on.line;
 }
 
 // The index among the section's lines of the first of the comment's lines, of a comment on several,

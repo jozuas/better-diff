@@ -8,7 +8,7 @@ import { targetOf } from "./comments";
 import type { CommentTarget, NumberedFile } from "./comments";
 import { numberLines } from "./lines";
 import type { NumberedLine } from "./lines";
-import { numbered as reviewNumber, reviewedFile, versionOn } from "./numbering";
+import { numbered as reviewNumber, reviewedFile, versionOf } from "./numbering";
 import type { Numbering } from "./numbering";
 import type { LineRange } from "./selection";
 import type { Side } from "./side-by-side";
@@ -40,7 +40,7 @@ function selectionModel(
 
   for (const line of selected) {
     const begin =
-      targetOf(numbered, line, { column: side, versions: [versionOn(end.side)] }) ??
+      targetOf(numbered, line, { column: side, versions: [versionOf(end)] }) ??
       targetOf(numbered, line, { column: side });
 
     if (begin !== undefined) {
@@ -84,7 +84,7 @@ function anchorTexts(
     on.map(({ anchor }) => anchor?.text),
     on.map(
       ({ side, line }) =>
-        lines.find((each) => reviewNumber(each, versionOn(side), numbering) === line)?.text,
+        lines.find((each) => reviewNumber(each, versionOf({ side }), numbering) === line)?.text,
     ),
   ];
 }

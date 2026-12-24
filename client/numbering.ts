@@ -2,7 +2,7 @@ import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { LineMap, diffRpc } from "../shared/diff";
 import { backward, forward } from "../shared/versions";
-import type { NumberedFile } from "./comments";
+import type { CommentTarget, NumberedFile } from "./comments";
 import type { NumberedLine } from "./lines";
 import type { Side } from "./side-by-side";
 
@@ -40,9 +40,17 @@ export function sideOf(version: Version): Side {
   return sides[version];
 }
 
-// The version a comment kept on the side is on a line of.
-export function versionOn(side: Side): Version {
+// A line a comment's on, as it's kept: by its side, which tells its version, and its number there.
+type LineKept = Pick<CommentTarget, "side" | "line">;
+
+// The version the line a comment's kept on is in.
+export function versionOf({ side }: Pick<LineKept, "side">): Version {
   return versions[side];
+}
+
+// Whether the two are the same line of a file, of the same version.
+export function isSameLine(one: LineKept, other: LineKept): boolean {
+  return versionOf(one) === versionOf(other) && one.line === other.line;
 }
 
 // Tells a file's diff apart from others.

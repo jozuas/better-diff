@@ -4,7 +4,7 @@ import { bodyOf } from "../shared/review";
 import type { CommentTarget, ReviewChange, ReviewComment } from "../shared/review";
 import type { Keys } from "./keymap";
 import type { NumberedLine } from "./lines";
-import { numbered, sideOf } from "./numbering";
+import { isSameLine, numbered, sideOf, versionOf } from "./numbering";
 import type { Numbering, Version } from "./numbering";
 import type { Side } from "./side-by-side";
 
@@ -70,11 +70,11 @@ export function targetOf(
 // What a comment on the lines from the first of the targets to the last is on: the last, from the
 // first, or only the last where they're the same line.
 export function rangeOf(first: CommentTarget, last: CommentTarget): CommentTarget {
-  const { side, line, anchor } = first;
-
-  if (side === last.side && line === last.line) {
+  if (isSameLine(first, last)) {
     return last;
   }
+
+  const { side, line, anchor } = first;
 
   return { ...last, start: anchor === undefined ? { side, line } : { side, line, anchor } };
 }
@@ -101,9 +101,9 @@ export function rangeLabel(target: CommentTarget): string | undefined {
   return numbers === undefined ? undefined : `Lines ${numbers}`;
 }
 
-// Tells the comments on a line apart from those on others.
-function targetKey({ path, side, line }: CommentTarget): string {
-  return JSON.stringify([path, side, line]);
+// Tells the comments on a line of a version apart from those on others.
+function targetKey(target: CommentTarget): string {
+  return JSON.stringify([target.path, versionOf(target), target.line]);
 }
 
 // The comments by the key of the line each is on, in the order they were made.

@@ -3,7 +3,7 @@ import { rangeOf, shownOn, targetOf, threadAt } from "./comments";
 import type { CommentTarget, NumberedFile, Thread } from "./comments";
 import type { Cursor } from "./line-cursor";
 import type { IndexedLine, NumberedLine } from "./lines";
-import { versionOn } from "./numbering";
+import { isSameLine, versionOf } from "./numbering";
 import type { CommentableDiff, Version } from "./numbering";
 import type { FileComments } from "./placing";
 import type { LineAt, PointedLine, PointerHandlers } from "./pointed";
@@ -80,9 +80,10 @@ function linesOf(
   { start }: Pick<CommentTarget, "start">,
   { index, side }: LineAt,
 ): Cursor {
-  const first = lines.findIndex((line) =>
-    shownOn(file, line, side).some((on) => on.side === start?.side && on.line === start.line),
-  );
+  const first =
+    start === undefined
+      ? -1
+      : lines.findIndex((line) => shownOn(file, line, side).some((on) => isSameLine(on, start)));
 
   return { anchor: first === -1 ? index : first, head: index, side };
 }
@@ -144,7 +145,7 @@ function anchoredOn(
 
 // What a comment started on a hunk's lines other than with the button over one is on, of the hunk's
 // lines of the file's diff: with some of them selected, those from the first that can be commented
-// on to the last, on the last one's side where the first has it, as an unchanged line does inline,
+// on to the last, in the last one's version where it has the first, as an unchanged line is inline,
 // and with none selected, the line the pointer is over, if any, each with what tells it apart from
 // the others of its version. Undefined if that's none that can be commented on, or the lines can't
 // be, as until it's known how the review numbers them.
@@ -171,7 +172,7 @@ export function startedOn(
 
     const [first = last] = shown.flatMap(
       (each) =>
-        anchoredOn(file, lines, each, selected.side, versionOn(last.side)) ??
+        anchoredOn(file, lines, each, selected.side, versionOf(last)) ??
         anchoredOn(file, lines, each, selected.side) ??
         [],
     );

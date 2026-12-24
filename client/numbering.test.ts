@@ -15,7 +15,7 @@ import {
   numbered,
   reviewedFile,
   sideOf,
-  versionOn,
+  versionOf,
 } from "./numbering";
 import type { CommentableDiff, CommentedFile, Numbering } from "./numbering";
 
@@ -45,7 +45,10 @@ const uncommittedColumns = [
 
 test("a comment on a line of HEAD is kept on the old side, and one on a line of the worktree on the new one", () => {
   expect([sideOf("head"), sideOf("worktree")]).toStrictEqual(["old", "new"]);
-  expect([versionOn("old"), versionOn("new")]).toStrictEqual(["head", "worktree"]);
+  expect([versionOf({ side: "old" }), versionOf({ side: "new" })]).toStrictEqual([
+    "head",
+    "worktree",
+  ]);
 });
 
 test("a file whose diffs change nothing of each other's versions has its lines numbered as its diffs number them", () => {

@@ -9,7 +9,7 @@ import { reviewOf, reviewedDiffs } from "./attachment";
 import { targetOf } from "./comments";
 import type { CommentTarget } from "./comments";
 import type { NumberedLine } from "./lines";
-import { versionOn } from "./numbering";
+import { versionOf } from "./numbering";
 import { shows } from "./side-by-side";
 import type { Side } from "./side-by-side";
 
@@ -158,7 +158,7 @@ function hasLine(numbered: readonly NumberedLine[][], target: CommentTarget): bo
   return numbered.some((lines) =>
     lines.some(
       (line) =>
-        targetOf(numberedFile(target.path), line, { versions: [versionOn(target.side)] })?.line ===
+        targetOf(numberedFile(target.path), line, { versions: [versionOf(target)] })?.line ===
         target.line,
     ),
   );

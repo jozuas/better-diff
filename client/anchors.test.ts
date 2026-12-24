@@ -9,7 +9,7 @@ import { anchored, versionsOf } from "./anchors";
 import type { Anchor } from "./comments";
 import { numberLines } from "./lines";
 import type { IndexedLine, NumberedLine } from "./lines";
-import { numbered, versionOn } from "./numbering";
+import { numbered, versionOf } from "./numbering";
 import type { Numbering } from "./numbering";
 import type { Side } from "./side-by-side";
 
@@ -44,7 +44,7 @@ function anchorModel(
 ): Anchor {
   const texts = new Map(
     lines.flatMap((line): [number, string][] => {
-      const each = numbered(line, versionOn(side), numbering);
+      const each = numbered(line, versionOf({ side }), numbering);
 
       return each === undefined ? [] : [[each, line.text]];
     }),
@@ -72,7 +72,7 @@ function startedAndModelled(
   picked: number,
 ): [unknown, unknown] {
   const on = lines.flatMap((line, index) => {
-    const number = numbered(line, versionOn(side), numbering);
+    const number = numbered(line, versionOf({ side }), numbering);
 
     return number === undefined ? [] : [{ index, line, number }];
   });

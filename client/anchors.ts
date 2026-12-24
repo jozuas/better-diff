@@ -4,7 +4,7 @@ import type { diffRpc } from "../shared/diff";
 import type { Anchor, CommentTarget } from "./comments";
 import { everyLine } from "./lines";
 import type { IndexedLine, NumberedLine } from "./lines";
-import { numbered, numberIn, versionOn } from "./numbering";
+import { numbered, numberIn, versionOf } from "./numbering";
 import type { Numbering, Version } from "./numbering";
 import type { Side } from "./side-by-side";
 
@@ -23,16 +23,17 @@ const around = 3;
 
 // The texts of the lines next to the line at the index among the lines, in the order they're in,
 // before it or after it as `step` goes: those the review numbers one after another from its number
-// in the version on its side, `around` at most, up to one that isn't among them. A line the review
-// doesn't number there, as one of the other side's version, which inline lines have among them, or
-// one only the index has, is passed over.
+// in its version, `around` at most, up to one that isn't among them. A line the review doesn't
+// number there, as one of another version, which inline lines have among them, or one only the index
+// has, is passed over.
 function nextTo(
   lines: readonly NumberedLine[],
   index: number,
   step: -1 | 1,
-  { side, line: from }: LineOnSide,
+  on: LineOnSide,
   numbering: Numbering,
 ): string[] {
+  const version = versionOf(on);
   const found: string[] = [];
 
   for (let at = index + step; found.length < around; at += step) {
@@ -42,10 +43,10 @@ function nextTo(
       break;
     }
 
-    const number = numbered(line, versionOn(side), numbering);
+    const number = numbered(line, version, numbering);
 
     if (number !== undefined) {
-      if (number !== from + step * (found.length + 1)) {
+      if (number !== on.line + step * (found.length + 1)) {
         break;
       }
 
@@ -200,7 +201,7 @@ function placedLine(anchor: Anchor, number: number, lines: readonly string[]): n
 // none, as one kept from before comments had them, its own. None where the review has no lines of
 // the version, as of a binary file.
 function placedOn(on: LineOnSide, versions: Versions): number | undefined {
-  const lines = versions[versionOn(on.side)];
+  const lines = versions[versionOf(on)];
 
   if (lines === undefined) {
     return undefined;
@@ -214,7 +215,8 @@ function placedOn(on: LineOnSide, versions: Versions): number | undefined {
 // different versions come in no order.
 function inOrder(start: LineOnSide, target: LineOnSide, first: number, last: number): boolean {
   return (
-    start.side !== target.side || Math.sign(first - last) === Math.sign(start.line - target.line)
+    versionOf(start) !== versionOf(target) ||
+    Math.sign(first - last) === Math.sign(start.line - target.line)
   );
 }
 
