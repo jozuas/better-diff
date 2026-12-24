@@ -8,6 +8,7 @@ import { nestRepository, submodule } from "../test/submodules";
 import { expect, test } from "./fixtures";
 import { fileBar, status } from "./keyboard";
 import { button, group, openFile, row } from "./panel";
+import { reviewedBox, reviewedCheck } from "./reviewed";
 
 // Adds the submodule `sub`, with the file `s`, from a repository in the git directory, where git
 // status never looks, commits it, and returns its directory.
@@ -229,4 +230,33 @@ test('a repository inside the worktree that isn\'t a submodule is listed in UNTR
   await expect(group(page, "STAGED FILES (1)")).toHaveText([".gitignore"]);
   expect(readFileSync(join(repository, ".gitignore"), "utf8")).toBe("/vendor/\n");
   expect(status(repository)).toBe("A  .gitignore\n");
+});
+
+test("a submodule whose own files alone changed, and a repository within the worktree, have no checkbox that marks them as reviewed, and a submodule at another commit has", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const sub = addSubmodule(repository);
+
+  writeFile(sub, "s", "t\n");
+  nestRepository(repository, "nested");
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "sub");
+
+  await expect(page.getByText("Submodule's files changed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Reviewed", exact: true })).toHaveCount(0);
+
+  await openFile(page, "UNTRACKED FILES (1)", "nested/");
+
+  await expect(fileBar(page, "UNTRACKED nested/")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Reviewed", exact: true })).toHaveCount(0);
+
+  commitAll(sub);
+  await openFile(page, "MODIFIED FILES (1)", "sub");
+  await reviewedBox(page, "MODIFIED sub").click();
+
+  await expect(reviewedCheck(page, "MODIFIED FILES (1)", "sub")).toBeVisible();
+  expect(status(repository)).toBe(" M sub\n?? nested/\n");
 });

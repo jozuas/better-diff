@@ -93,7 +93,7 @@ function markerOf(marked: MarkedFiles, given: Partial<Marker> = {}): Recorded {
       repositories: undefined,
       committed: undefined,
       hideWhitespace: true,
-      shownDiff: ({ group, path }) => ({ version: `${group} ${path}` }),
+      shownDiff: ({ group, path }) => ({ kind: "text", version: `${group} ${path}` }),
       marking: markingFiles(),
       mark: async (input) => {
         done.push(input);
@@ -169,7 +169,7 @@ test.each([
 });
 
 test("a file whose diff isn't shown is marked as it is", () => {
-  const shown = new Map([["b", { version: "2" }]]);
+  const shown = new Map([["b", { kind: "text" as const, version: "2" }]]);
   const { marker, done } = markerOf(unmarked, { shownDiff: ({ path }) => shown.get(path) });
 
   void pressReviewed("staged", ["a", "b"], marker);
@@ -207,7 +207,12 @@ test("submodules whose files alone changed, and repositories in the worktree, ar
   };
 
   const committed = { between: { from: null, to: "8888bbbb" } };
-  const { marker, done } = markerOf(unmarked, { repositories, committed });
+
+  const { marker, done } = markerOf(unmarked, {
+    repositories,
+    committed,
+    shownDiff: vi.fn<Marker["shownDiff"]>(),
+  });
 
   void pressReviewed("modified", ["a", "b"], marker);
   void pressReviewed("untracked", ["c"], marker);
@@ -216,9 +221,34 @@ test("submodules whose files alone changed, and repositories in the worktree, ar
 
   expect(done).toMatchObject([
     { files: [{ path: "b" }] },
-    { files: [{ path: "a", version: "staged a" }] },
-    { files: [{ path: "a", version: "committed a" }] },
+    { files: [{ path: "a" }] },
+    { files: [{ path: "a" }] },
   ]);
+});
+
+test("a submodule can be marked as its diff shows it, however it was as the files were listed", () => {
+  const repositories: Marker["repositories"] = {
+    modified: [
+      ["a", "submodule files"],
+      ["b", "submodule"],
+    ],
+    untracked: [],
+    staged: [],
+  };
+
+  const kinds = new Map([
+    ["a", { kind: "submodule" as const, version: "2" }],
+    ["b", { kind: "submodule files" as const, version: "2" }],
+  ]);
+
+  const { marker, done } = markerOf(unmarked, {
+    repositories,
+    shownDiff: ({ path }) => kinds.get(path),
+  });
+
+  void pressReviewed("modified", ["a", "b"], marker);
+
+  expect(done).toMatchObject([{ files: [{ path: "a", version: "2" }] }]);
 });
 
 test("pressing Reviewed does nothing to files that can't be marked, or that no diff shows", () => {

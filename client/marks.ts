@@ -218,7 +218,7 @@ export interface Marker {
   committed: Pick<Committed, "between"> | undefined;
   hideWhitespace: boolean;
   // The diff shown of the file, if one is.
-  shownDiff: (file: OpenFile) => { version: string } | undefined;
+  shownDiff: (file: OpenFile) => { kind: Kind; version: string } | undefined;
   marking: Marking;
   // Marks the files as their diffs show them.
   mark: (input: Pick<MarkInput, "to" | "files">) => Promise<RpcOutput<typeof markRpc>>;
@@ -267,17 +267,23 @@ async function mark(
 }
 
 // Marks the files at the paths in the group, of those that can be, as reviewed, or if they all are,
-// unmarks them.
+// unmarks them. Whether one can be is as its diff shows it, if it does, as its checkbox has it, which
+// may have been read since the files were listed, as once a submodule whose files changed is at
+// another commit.
 export async function pressReviewed(
   group: GroupName,
   paths: readonly string[],
   marker: Marker,
 ): Promise<void> {
-  const { marked, repositories, committed, hideWhitespace, marking, onChange } = marker;
+  const { marked, repositories, committed, hideWhitespace, shownDiff, marking, onChange } = marker;
   const kinds = new Map(repositories?.[group]);
 
   const reviewed = new Map(
-    paths.map((path) => [path, isMarked(marked, { group, path }, kinds.get(path))]),
+    paths.map((path) => {
+      const file = { group, path };
+
+      return [path, isMarked(marked, file, shownDiff(file)?.kind ?? kinds.get(path))];
+    }),
   );
 
   const already = paths.filter((path) => reviewed.get(path) === true);
