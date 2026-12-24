@@ -90,9 +90,10 @@ test("each section has a title, and each line says what its keys do", () => {
   expect(texts().filter((text) => text.trim() === "")).toStrictEqual([]);
 });
 
-test("the sections of keys that stage and discard parts of files say what they do in STAGED", () => {
+test("the sections of keys that stage and discard parts of files say what they do in STAGED, and that of review comments, the keys that write one", () => {
   expect(infos()).toStrictEqual([
     expect.stringContaining("STAGED"),
     expect.stringContaining("STAGED"),
+    expect.stringContaining("Enter saves it"),
   ]);
 });

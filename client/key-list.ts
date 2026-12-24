@@ -17,6 +17,10 @@ interface KeySection {
 // What the keys that stage and discard do in STAGED.
 const unstaging = "In STAGED, the keys that stage or discard unstage instead";
 
+// The keys that write a comment, or the review's message, which are Paseo's message box's.
+const writing =
+  "In a comment being written, Enter saves it, Shift+Enter starts a new line, and Escape cancels it. In the review's message, Enter does what Send feedback does";
+
 // The panel's keys, by where focus is, as Better Diff's page in Paseo's settings lists them.
 export const keyList: readonly KeySection[] = [
   {
@@ -52,7 +56,11 @@ export const keyList: readonly KeySection[] = [
         commands: ["open"],
         does: "Move to the open file, or to what's selected in Commits while it shows, or while the sidebar is hidden, into the diff, with focus on nothing else in the panel",
       },
-      { place: "question", commands: ["cancel"], does: "Take back the question a discard asks" },
+      {
+        place: "question",
+        commands: ["cancel"],
+        does: "Take back the question a button asks before it discards or deletes",
+      },
     ],
   },
   {
@@ -215,6 +223,7 @@ export const keyList: readonly KeySection[] = [
   },
   {
     title: "Keys for review comments",
+    info: writing,
     lines: reviewKeyLines,
   },
   {
