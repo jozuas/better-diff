@@ -4,7 +4,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
 import { watchDirectories } from "./directories";
 import { Ignored } from "./ignored";
-import { headRefOf, isIn, repositoryOf } from "./repository";
+import { branchesIn, isAtOrIn, isIn, paseoWorktreeFile, repositoryOf } from "./repository";
 import type { Repository } from "./repository";
 import { watchDirectory } from "./watcher";
 import type { WatchPath } from "./watcher";
@@ -18,10 +18,6 @@ function watchPath(path: string, recursive: boolean, changed: Parameters<WatchPa
 // The platforms on which Node watches a directory and everything in it through one handle the
 // system gives it.
 const treesWatched = new Set<NodeJS.Platform>(["darwin", "win32"]);
-
-function isAtOrIn(path: string, directory: string): boolean {
-  return path === directory || isIn(path, directory);
-}
 
 // The worktree a record of the git directory names, by the path of its `.git` file, which can be
 // relative to the record, and ends in a newline that leaving out the file's name leaves out too.
@@ -69,16 +65,16 @@ function readsInGitDirectory(names: readonly string[]): boolean {
   );
 }
 
-// Whether git status reads what's at the path, as far as the version goes. In the worktree,
-// anything but what's deeper than a name in another of the repository's worktrees, which git status
-// takes for a repository of its own, and what git status doesn't read in a git directory there,
-// such as a submodule's. In the worktree's git directories, which can hold the worktree, as a bare
-// repository's do, the worktree's own index, HEAD and config, the ref HEAD names, the reftables,
-// the packed refs, the config, the excludes, and what git status reads in the submodules' git
-// directories. Not the objects and logs git writes, the cookies its file system monitor writes as
-// git status reads, the other worktrees' indexes, branches and configs, which change whenever git
-// runs in them, or the refs a fetch brings. A directory itself, which a platform that doesn't say
-// what changed in it names, is read.
+// Whether git status or a comparison reads what's at the path, as far as the versions go. In the
+// worktree, anything but what's deeper than a name in another of the repository's worktrees, which
+// git status takes for a repository of its own, and what git status doesn't read in a git directory
+// there, such as a submodule's. In the worktree's git directories, which can hold the worktree, as a
+// bare repository's do, the worktree's own index, HEAD and config, the base Paseo keeps for it, the
+// branches, the remotes' too, the reftables, the packed refs, the config, the excludes, and what git
+// status reads in the submodules' git directories. Not the objects, logs and tags git writes, the
+// lock it holds on a ref while it writes it, the cookies its file system monitor writes as git
+// status reads, or the other worktrees' indexes and configs, which change whenever git runs in them.
+// A directory itself, which a platform that doesn't say what changed in it names, is read.
 function readerOf(repository: Repository): (path: string) => boolean {
   const { top, git: gitDirectory, common } = repository;
 
@@ -86,6 +82,7 @@ function readerOf(repository: Repository): (path: string) => boolean {
     join(gitDirectory, "index"),
     join(gitDirectory, "HEAD"),
     join(gitDirectory, "config.worktree"),
+    join(gitDirectory, paseoWorktreeFile),
     join(common, "packed-refs"),
     join(common, "config"),
     join(common, "info", "exclude"),
@@ -93,7 +90,7 @@ function readerOf(repository: Repository): (path: string) => boolean {
 
   const reftables = [join(gitDirectory, "reftable"), join(common, "reftable")];
   const modules = join(common, "modules");
-  const refs = join(common, "refs");
+  const branches = branchesIn(repository);
   const records = join(common, "worktrees");
   let worktrees = worktreesIn(repository);
 
@@ -134,9 +131,8 @@ function readerOf(repository: Repository): (path: string) => boolean {
       files.has(path) ||
       reftables.some((reftable) => isAtOrIn(path, reftable)) ||
       (isIn(path, modules) && readsInGitDirectory(relative(modules, path).split(sep))) ||
-      // HEAD names a ref in the refs, so it's read only as one of them changes, and not as git
-      // writes an object.
-      (isIn(path, refs) && path === headRefOf(repository))
+      // No ref's name ends as its lock's does.
+      (branches.some((directory) => isAtOrIn(path, directory)) && !path.endsWith(".lock"))
     );
   };
 }
@@ -172,9 +168,9 @@ function watchTrees(
 }
 
 // Calls `changed` with the path of each file that changes in the directory's repository, or in its
-// git directories, where git status reads it, unless it's a file in the worktree git ignores, until
-// the function it gives is called, and `failed` where it can't watch them, or once it no longer
-// can.
+// git directories, where git status or a comparison reads it, unless it's a file in the worktree git
+// ignores, until the function it gives is called, and `failed` where it can't watch them, or once it
+// no longer can.
 export async function watchRepository(
   directory: string,
   platform: NodeJS.Platform,
@@ -196,24 +192,19 @@ export async function watchRepository(
 
   // What git ignores changes with the index, the excludes and the configs, in the git directories,
   // and with the .gitignore files. git ignores no directory that holds a file in the index, such as
-  // one the watch on Linux tells of as it starts to watch it. Where HEAD can't be read, it can't
-  // tell whether git status reads a ref.
+  // one the watch on Linux tells of as it starts to watch it.
   function told(path: string): void {
-    try {
-      if (!reads(path)) {
-        return;
-      }
+    if (!reads(path)) {
+      return;
+    }
 
-      const names = relative(top, path).split(sep);
+    const names = relative(top, path).split(sep);
 
-      if (!isIn(path, top) || names.includes(".git") || names.at(-1) === ".gitignore") {
-        ignored.forget();
-        changed(path);
-      } else {
-        ignored.heard(path);
-      }
-    } catch {
-      failed();
+    if (!isIn(path, top) || names.includes(".git") || names.at(-1) === ".gitignore") {
+      ignored.forget();
+      changed(path);
+    } else {
+      ignored.heard(path);
     }
   }
 

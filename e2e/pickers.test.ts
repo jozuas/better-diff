@@ -344,7 +344,6 @@ test("swapped, the head is the default base, whichever it is then, and swapped b
   await expect(comparisonBar(page, "fix-login...origin/main")).toBeVisible();
 
   keepPaseoBase(repository, "refs/remotes/origin/develop");
-  await app.focus();
 
   await expect(comparisonBar(page, "fix-login...origin/develop")).toBeVisible();
 
@@ -353,7 +352,6 @@ test("swapped, the head is the default base, whichever it is then, and swapped b
   await expect(comparisonBar(page, "origin/develop...fix-login")).toBeVisible();
 
   keepPaseoBase(repository, "refs/remotes/origin/main");
-  await app.focus();
 
   await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
 });
@@ -373,7 +371,6 @@ test("a base the repository no longer has is forgotten: the base is then the def
   await expect(comparisonBar(page, "feature...fix-login")).toBeVisible();
 
   runGit(repository, ["branch", "--quiet", "--delete", "--force", "feature"]);
-  await app.focus();
 
   await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
 });

@@ -1,4 +1,3 @@
-import { utimesSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 
@@ -95,7 +94,7 @@ test("tells a subscriber the version now", async () => {
   });
 });
 
-test("tells a subscriber the commits' version now, and again once it alone changes, as with a branch fetched, which a check finds", async () => {
+test("tells a subscriber the commits' version now, and again once it alone changes, as with a branch fetched", async () => {
   await inRepository(async (repository) => {
     const made = commit(repository, "First");
     const subscription = watching(repository);
@@ -106,8 +105,6 @@ test("tells a subscriber the commits' version now, and again once it alone chang
 
     await setTimeout(500);
     runGit(repository, ["update-ref", "refs/remotes/origin/fetched", made]);
-    // Nothing tells of a remote branch's change, so a change to the index has it checked.
-    utimesSync(join(repository, ".git", "index"), new Date(), new Date());
 
     await expect(toldOf(subscription, 2)).resolves.toStrictEqual([version, version]);
 

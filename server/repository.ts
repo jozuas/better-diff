@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 
 import { git } from "./git";
@@ -81,16 +80,18 @@ export function isIn(path: string, directory: string): boolean {
   return path.length > start.length && path.startsWith(start);
 }
 
-// The path of the ref HEAD names, as the branch checked out, unless HEAD names a commit, as it does
-// when detached. Throws where HEAD can't be read.
-export function headRefOf({ git: gitDirectory, common }: Repository): string | undefined {
-  const head = readFileSync(join(gitDirectory, "HEAD")).toString();
-
-  // Stryker disable next-line StringLiteral: every HEAD starts with nothing, and the path of a commit's name is no ref's.
-  return head.startsWith("ref: ")
-    ? join(common, ...head.slice("ref: ".length).trimEnd().split("/"))
-    : undefined;
+// Whether the path is the directory, or in it.
+export function isAtOrIn(path: string, directory: string): boolean {
+  return path === directory || isIn(path, directory);
 }
+
+// The directories that hold the refs of the repository's branches, its own and its remotes'.
+export function branchesIn({ common }: Repository): string[] {
+  return ["heads", "remotes"].map((branches) => join(common, "refs", branches));
+}
+
+// The file Paseo keeps a worktree it made in, with its base, in the worktree's git directory.
+export const paseoWorktreeFile = "paseo/worktree.json";
 
 // The tree a diff goes from where it goes from no commit, the empty one, which every file the other
 // has is new to, by its hash in the repository's hash algorithm, which git is asked for once.

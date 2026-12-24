@@ -11,6 +11,7 @@ import {
   comparisonBar,
   emptyCommits,
   gitLines,
+  keepPaseoBase,
   pickerRow,
   shortOf,
   showTab,
@@ -172,7 +173,7 @@ test("a selected commit that can't be read at all, as once Paseo reloads while i
   await expect(group(page, `FILES IN ${short} (1)`)).toHaveText(["a.txt"]);
 });
 
-test("a base that something else moves, as a fetch does, shows as it is once Paseo's window regains focus", async ({
+test("the commits' groups follow a base that something else moves, as a fetch does, within a second or so", async ({
   app,
   page,
   repository,
@@ -187,9 +188,32 @@ test("a base that something else moves, as a fetch does, shows as it is once Pas
   await expect(headingOf(page, "NEW ON BASE")).toHaveCount(0);
 
   commitOnto(repository, "refs/remotes/origin/main", "origin/main", "Fetched");
-  await app.focus();
 
   await expect(heading(page, "NEW ON BASE (1)")).toBeVisible();
+  expect(gitLines(repository, ["rev-list", "HEAD..origin/main"])).toHaveLength(1);
+});
+
+test("the default base follows the one Paseo keeps for the worktree within a second or so, as once another is picked in Paseo", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitFile(repository, "a.txt", "changed a\n");
+  commitOnto(repository, "refs/remotes/origin/develop", "origin/main", "Develop work");
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+
+  await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
+
+  keepPaseoBase(repository, "refs/remotes/origin/develop");
+
+  await expect(comparisonBar(page, "origin/develop...fix-login")).toBeVisible();
+
+  keepPaseoBase(repository, "refs/remotes/origin/main");
+
+  await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
 });
 
 test("once Paseo reloads, a tab compares the base and the head it picked, and shows the commit it had selected", async ({

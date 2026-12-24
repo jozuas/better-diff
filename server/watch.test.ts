@@ -1,4 +1,4 @@
-import { realpathSync, rmSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { setImmediate, setTimeout } from "node:timers/promises";
 
@@ -40,14 +40,21 @@ test("tells of a change to a linked worktree's index, which isn't in the worktre
 
 // git status writes a cookie each time it asks git's file system monitor what changed, which would
 // have each check call for another, and git status in a submodule does in its git directory. git
-// writes objects and logs, and a linked worktree's index and branch, whenever it runs there, and a
-// fetch writes the remotes' branches. Paths are from the repository's directory.
+// writes objects and logs, and a linked worktree's index, whenever it runs there. A comparison reads
+// every branch, which another worktree or a fetch can move. Paths are from the repository's
+// directory.
 test.each([
   ["the index", "", ".git/index", true],
   ["HEAD", "", ".git/HEAD", true],
   ["the branch HEAD names", "", ".git/refs/heads/main", true],
-  ["another branch", "", ".git/refs/heads/a", false],
-  ["a remote's branch", "", ".git/refs/remotes/origin/a", false],
+  ["another branch", "", ".git/refs/heads/a", true],
+  ["a branch in a directory", "", ".git/refs/heads/a/b", true],
+  ["a remote's branch", "", ".git/refs/remotes/origin/a", true],
+  ["the lock git holds on a branch as it writes it", "", ".git/refs/heads/a.lock", false],
+  ["a tag", "", ".git/refs/tags/a", false],
+  ["the stash", "", ".git/refs/stash", false],
+  ["the base Paseo keeps", "", ".git/paseo/worktree.json", true],
+  ["another file Paseo keeps", "", ".git/paseo/other.json", false],
   ["the packed refs", "", ".git/packed-refs", true],
   ["a reftable", "", ".git/reftable/tables.list", true],
   ["the config", "", ".git/config", true],
@@ -93,11 +100,13 @@ test.each([
   ["its own reftable", "linked", ".git/worktrees/linked/reftable/tables.list", true],
   ["its own config", "linked", ".git/worktrees/linked/config.worktree", true],
   ["the branch its HEAD names", "linked", ".git/refs/heads/linked", true],
-  ["the main worktree's branch", "linked", ".git/refs/heads/main", false],
+  ["the base Paseo keeps for it", "linked", ".git/worktrees/linked/paseo/worktree.json", true],
+  ["the main worktree's branch", "linked", ".git/refs/heads/main", true],
+  ["the base Paseo keeps for the main worktree", "linked", ".git/paseo/worktree.json", false],
   ["the main worktree's index", "linked", ".git/index", false],
   ["the main worktree's HEAD", "linked", ".git/HEAD", false],
 ])(
-  "tells of a change to %s, from the worktree %j, only where git status reads it",
+  "tells of a change to %s, from the worktree %j, only where git status or a comparison reads it",
   async (_, worktree, path, told) => {
     await inRepository(async (repository) => {
       runGit(repository, ["symbolic-ref", "HEAD", "refs/heads/main"]);
@@ -290,29 +299,6 @@ test("says it fails where it can't watch a git directory, as one it can't read",
     await setImmediate();
 
     expect(started.open()).toStrictEqual([]);
-  });
-});
-
-// It reads HEAD to see whether git status reads a ref that changes, and only then: not as git writes
-// ORIG_HEAD, or an object. macOS can tell of what changed just before it watched, as the refs did
-// as the repository was made, so HEAD goes once it has told of a change after.
-test("says it fails where it can't read HEAD, as once it's gone, once a ref changes", async () => {
-  await inRepository(async (repository) => {
-    const { paths, failed, stop } = await watching(repository, "darwin");
-
-    await toldOf(paths, repository, "before");
-    rmSync(join(repository, ".git", "HEAD"));
-    writeFile(repository, join(".git", "ORIG_HEAD"), "a\n");
-    await toldOf(paths, repository, "ready");
-
-    expect(failed()).toBe(0);
-
-    await vi.waitFor(() => {
-      writeFile(repository, join(".git", "refs", "heads", "a"), "a\n");
-
-      expect(failed()).toBeGreaterThan(0);
-    });
-    stop();
   });
 });
 

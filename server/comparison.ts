@@ -9,7 +9,7 @@ import { distanceBetween, hashOf, mergeBaseOf, namedCommit } from "./commits";
 import { git } from "./git";
 import { nameOf, namesAmong, refsAt, refsOf, tipsOf, worktreeOf } from "./refs";
 import type { Ref, Tip } from "./refs";
-import { gitPathOf } from "./repository";
+import { gitPathOf, paseoWorktreeFile } from "./repository";
 import { detached } from "./status-fields";
 import { versionOf } from "./version";
 
@@ -36,7 +36,7 @@ const paseoWorktree = z.object({
 // the local branch of that name, as Paseo takes it.
 async function paseoBaseOf(directory: string): Promise<string | undefined> {
   try {
-    const kept = await readFile(await gitPathOf(directory, "paseo/worktree.json"));
+    const kept = await readFile(await gitPathOf(directory, paseoWorktreeFile));
     const { baseRef, baseRefName } = paseoWorktree.parse(JSON.parse(kept.toString()));
 
     return baseRef ?? baseRefName;

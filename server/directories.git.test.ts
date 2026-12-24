@@ -1,11 +1,19 @@
-import { realpathSync, renameSync } from "node:fs";
-import type { FSWatcher } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, readdirSync, realpathSync, renameSync } from "node:fs";
 import { join, sep } from "node:path";
 import { setImmediate } from "node:timers/promises";
 
+import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
 
-import { commitAll, inDirectory, inRepository, runGit, writeFile } from "../test/repository";
+import {
+  commitAll,
+  inDirectory,
+  inRepository,
+  runGit,
+  timeout,
+  writeFile,
+} from "../test/repository";
 import { refusing, toldOf, watchers, watching } from "../test/watching";
 
 test("tells of a change to the excludes, though their directory appeared once it watched, and watches a directory they no longer ignore", async () => {
@@ -52,75 +60,252 @@ test("keeps watching where HEAD names a commit, as once detached", async () => {
 
 // macOS can leave a change untold as it starts or stops watching a directory, so each step waits
 // until the watch tells of a file it writes.
-test("watches the directories on the way to the branch HEAD names, anew where one went and came back, and no longer once HEAD names another", async () => {
+test("watches each directory of branches, whichever HEAD names, anew where one went and came back", async () => {
   await inRepository(async (repository) => {
     runGit(repository, ["symbolic-ref", "HEAD", "refs/heads/main"]);
     writeFile(repository, "a", "a\n");
     commitAll(repository);
+    runGit(repository, ["update-ref", "refs/remotes/origin/b/c", "HEAD"]);
 
-    const branches = join(realpathSync(repository), ".git", "refs", "heads");
-    const a = join(branches, "a");
+    const refs = join(realpathSync(repository), ".git", "refs");
+    const a = join(refs, "heads", "a");
     const started = watchers();
     const { paths, stop } = await watching(repository, "linux", started.watchPath);
 
-    // Runs git, and waits until the watch is told of the file after the one with `openAt(a)` saying it's done.
-    async function step(
-      args: readonly string[],
-      done: (open: FSWatcher[]) => void,
-      name: string,
-    ): Promise<void> {
-      runGit(repository, args);
-      await vi.waitFor(
-        () => {
-          done(started.openAt(a));
-        },
-        { timeout: 4000 },
-      );
-      await toldOf(paths, repository, name);
-    }
+    expect(started.openAt(join(refs, "remotes", "origin", "b"))).toHaveLength(1);
 
     await toldOf(paths, repository, "ready");
-    await step(
-      ["switch", "--quiet", "--create", "a/b"],
-      (open) => {
-        expect(open).toHaveLength(1);
-      },
-      "switched",
-    );
+    runGit(repository, ["branch", "a/b"]);
+    await vi.waitFor(() => {
+      expect(started.openAt(a)).toHaveLength(1);
+    });
 
     const [before] = started.openAt(a);
 
     // It deletes `refs/heads/a`, which holds no loose ref then.
     runGit(repository, ["pack-refs", "--all"]);
     await toldOf(paths, repository, "packed");
-    await step(
-      ["commit", "--quiet", "--allow-empty", "--message", "Empty"],
-      (open) => {
-        expect(open).toHaveLength(1);
-        expect(open).not.toContain(before);
-      },
-      "committed",
-    );
-    await step(
-      ["switch", "--quiet", "main"],
-      (open) => {
-        expect(open).toStrictEqual([]);
-      },
-      "back",
-    );
-    await step(
-      ["switch", "--quiet", "a/b"],
-      (open) => {
-        expect(open).toHaveLength(1);
-      },
-      "again",
-    );
+    await vi.waitFor(() => {
+      expect(started.openAt(a)).toStrictEqual([]);
+    });
+    runGit(repository, ["branch", "a/c"]);
+    await vi.waitFor(() => {
+      expect(started.openAt(a)).toHaveLength(1);
+    });
+
+    expect(started.openAt(a)).not.toContain(before);
+
     stop();
     await setImmediate();
 
-    expect(started.openAt(branches)).toStrictEqual([]);
+    expect(started.open()).toStrictEqual([]);
   });
 });
+
+// The first fetch makes every directory of the remote's branches, some before the watch of the one
+// each is in has started.
+test("tells of a branch a fetch brings, in directories that appeared as it did, and as the next one moves it", async () => {
+  await inDirectory(async (directory) => {
+    const remote = join(directory, "remote");
+    const repository = join(directory, "repository");
+
+    runGit(directory, ["init", "--quiet", "--initial-branch=main", remote]);
+    runGit(remote, ["commit", "--quiet", "--allow-empty", "--message", "First"]);
+    runGit(remote, ["branch", "a/b/c"]);
+    runGit(directory, ["init", "--quiet", repository]);
+    runGit(repository, ["remote", "add", "origin", remote]);
+
+    const remotes = join(realpathSync(repository), ".git", "refs", "remotes");
+    const { paths, failed, stop } = await watching(repository, "linux");
+
+    await toldOf(paths, repository, "ready");
+    runGit(repository, ["fetch", "--quiet"]);
+    await toldOf(paths, repository, "fetched");
+
+    expect(paths.some((path) => path.startsWith(remotes))).toBe(true);
+
+    paths.splice(0);
+    runGit(remote, ["switch", "--quiet", "a/b/c"]);
+    runGit(remote, ["commit", "--quiet", "--allow-empty", "--message", "Second"]);
+    runGit(repository, ["fetch", "--quiet"]);
+    await vi.waitFor(() => {
+      expect(paths).toContain(join(remotes, "origin", "a", "b", "c"));
+    });
+    stop();
+
+    expect(failed()).toBe(0);
+  });
+});
+
+test("tells of the branches once the directory they're in is replaced", async () => {
+  await inRepository(async (repository) => {
+    await inDirectory(async (outside) => {
+      writeFile(repository, "a", "a\n");
+      commitAll(repository);
+      runGit(repository, ["update-ref", "refs/remotes/origin/a", "HEAD"]);
+
+      const refs = join(realpathSync(repository), ".git", "refs");
+      const { paths, failed, stop } = await watching(repository, "linux");
+
+      await toldOf(paths, repository, "ready");
+
+      expect(paths).not.toContain(join(refs, "heads"));
+
+      renameSync(refs, join(outside, "refs"));
+      renameSync(join(outside, "refs"), refs);
+      await toldOf(paths, repository, "replaced");
+      stop();
+
+      expect(paths).toContain(join(refs, "heads"));
+      expect(paths).toContain(join(refs, "remotes"));
+      expect(failed()).toBe(0);
+    });
+  });
+});
+
+test("tells of the base Paseo keeps, though its directory appeared once it watched, and of no file elsewhere", async () => {
+  await inRepository(async (repository) => {
+    const git = join(realpathSync(repository), ".git");
+    const kept = join(git, "paseo", "worktree.json");
+    const { paths, stop } = await watching(repository, "linux");
+
+    await toldOf(paths, repository, "ready");
+    writeFile(repository, join(".git", "paseo", "worktree.json"), "{}");
+    await vi.waitFor(() => {
+      expect(paths).toContain(kept);
+    });
+    stop();
+
+    expect(paths).not.toContain(join(git, "info", "exclude"));
+  });
+});
+
+const branch = fc
+  .tuple(
+    fc.constantFrom("heads", "remotes/origin"),
+    fc.array(fc.constantFrom("a", "b"), { minLength: 1, maxLength: 3 }),
+  )
+  .map(([kind, names]) => `refs/${kind}/${names.join("/")}`);
+
+// A branch made or moved, one deleted, or all packed, which deletes their files and the directories
+// that held them.
+const branchChange = fc.oneof(
+  { weight: 4, arbitrary: fc.record({ moves: branch }) },
+  { weight: 2, arbitrary: fc.record({ deletes: branch }) },
+  { weight: 1, arbitrary: fc.constant("pack" as const) },
+);
+
+type BranchChange = typeof branchChange extends fc.Arbitrary<infer Change> ? Change : never;
+
+function branchesOf(repository: string): string {
+  return runGit(repository, ["for-each-ref", "refs/heads", "refs/remotes"]);
+}
+
+function argumentsOf(repository: string, change: BranchChange): string[] {
+  if (change === "pack") {
+    return ["pack-refs", "--all"];
+  }
+
+  if ("deletes" in change) {
+    return ["update-ref", "-d", change.deletes];
+  }
+
+  // A commit no branch had.
+  const made = runGit(repository, ["commit-tree", "HEAD^{tree}", "-m", randomUUID()]);
+
+  return ["update-ref", change.moves, made.trim()];
+}
+
+// Has git change the branches so where it can: a branch can't be where a directory of others is.
+function changeBranches(repository: string, change: BranchChange): void {
+  const args = argumentsOf(repository, change);
+
+  try {
+    runGit(repository, args);
+  } catch {
+    // The branches are as they were.
+  }
+}
+
+// Makes the changes, one after another, and says which of those that changed the branches the watch
+// told nothing of. The system tells of changes in the order they were made, so it has told of each
+// once it tells of a file written after.
+async function untoldOf(
+  paths: string[],
+  repository: string,
+  [change, ...later]: readonly BranchChange[],
+): Promise<BranchChange[]> {
+  if (change === undefined) {
+    return [];
+  }
+
+  const before = branchesOf(repository);
+
+  paths.splice(0);
+  changeBranches(repository, change);
+
+  const changed = branchesOf(repository) !== before;
+
+  await toldOf(paths, repository, `then-${later.length}`);
+
+  const told = paths.some((path) => path.includes(`${sep}.git${sep}`));
+
+  return [...(changed && !told ? [change] : []), ...(await untoldOf(paths, repository, later))];
+}
+
+// The directories in the repository's git directory that hold what git status or a comparison reads,
+// each once, as they are now.
+function readFrom(repository: string): string[] {
+  const git = join(realpathSync(repository), ".git");
+  const branches = [join(git, "refs", "heads"), join(git, "refs", "remotes")];
+
+  const deeper = branches.flatMap((directory) =>
+    existsSync(directory)
+      ? readdirSync(directory, { recursive: true, withFileTypes: true })
+          .filter((entry) => entry.isDirectory())
+          .map(({ parentPath, name }) => join(parentPath, name))
+      : [],
+  );
+
+  return [git, join(git, "info"), join(git, "refs"), ...branches, ...deeper]
+    .filter((directory) => existsSync(directory))
+    .toSorted();
+}
+
+test(
+  "tells of something whenever a branch changes, wherever its file is then, and watches the directories that hold the branches then, each once, and no file",
+  async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(branchChange, { minLength: 1, maxLength: 8 }), async (changes) => {
+        await inRepository(async (repository) => {
+          runGit(repository, ["symbolic-ref", "HEAD", "refs/heads/main"]);
+          runGit(repository, ["commit", "--quiet", "--allow-empty", "--message", "Empty"]);
+
+          const started = watchers();
+          const { paths, failed, stop } = await watching(repository, "linux", started.watchPath);
+          const git = join(realpathSync(repository), ".git");
+
+          await toldOf(paths, repository, "ready");
+
+          await expect(untoldOf(paths, repository, changes)).resolves.toStrictEqual([]);
+
+          expect(
+            started
+              .open()
+              .filter((path) => path.startsWith(git))
+              .toSorted(),
+          ).toStrictEqual(readFrom(repository));
+
+          stop();
+
+          expect(failed()).toBe(0);
+        });
+      }),
+      { numRuns: 15 },
+    );
+  },
+  timeout,
+);
 
 test("watches the git directories without what's in them, and each once", async () => {
   await inRepository(async (repository) => {

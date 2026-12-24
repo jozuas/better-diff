@@ -246,22 +246,18 @@ test("without either, the default base is origin/main, then origin/master, then 
   await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
 
   runGit(repository, ["update-ref", "-d", "refs/remotes/origin/main"]);
-  await app.focus();
 
   await expect(comparisonBar(page, "origin/master...fix-login")).toBeVisible();
 
   runGit(repository, ["update-ref", "-d", "refs/remotes/origin/master"]);
-  await app.focus();
 
   await expect(comparisonBar(page, "main...fix-login")).toBeVisible();
 
   runGit(repository, ["branch", "--quiet", "-D", "main"]);
-  await app.focus();
 
   await expect(comparisonBar(page, "master...fix-login")).toBeVisible();
 
   runGit(repository, ["branch", "--quiet", "-D", "master"]);
-  await app.focus();
 
   await expect(comparisonBar(page, "No base...fix-login")).toBeVisible();
 });
@@ -285,7 +281,6 @@ test("the default base is never the branch checked out: the main checkout, on ma
   await expect(comparisonBar(page, "origin/main...main")).toBeVisible();
 
   runGit(repository, ["update-ref", "-d", "refs/remotes/origin/main"]);
-  await app.focus();
 
   await expect(comparisonBar(page, "master...main")).toBeVisible();
 });
