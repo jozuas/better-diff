@@ -2,6 +2,7 @@ import type { KeyboardFocus } from "./focus";
 import type { Open } from "./groups";
 import type { CommandIn } from "./keymap";
 import type { Picking } from "./picker";
+import type { ReviewTargets } from "./review-keys";
 import { openStop } from "./sidebar-stops";
 import type { SidebarTab } from "./tab-state";
 
@@ -36,6 +37,7 @@ interface PanelTargets {
   find: FindTargets;
   compare: CompareTargets;
   sidebar: SidebarTargets;
+  review: ReviewTargets;
 }
 
 // Moves to the next match, or the one before, while the find bar is open, and says whether it did.
@@ -81,7 +83,7 @@ function picking(picked: Picking) {
 // Files and moves focus to the filter, F and C show Files and Commits, with focus in what's open or
 // selected there, S hides the sidebar or shows it again, ⌘F opens the find bar, ⌘G and ⇧⌘G move
 // from match to match while it's open, B and H open the base's picker and the head's, showing
-// Commits, which has the bar they open under, and R swaps the two.
+// Commits, which has the bar they open under, R swaps the two, and A opens the review.
 const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boolean> = {
   filter: ({ focus, sidebar }) => {
     sidebar.show("files");
@@ -106,6 +108,7 @@ const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boole
   base: picking("base"),
   head: picking("head"),
   swap: ({ compare }) => compare.swap(),
+  review: ({ review }) => review.open(),
 };
 
 // Does what the command does with focus anywhere in the panel, and says whether it did something.

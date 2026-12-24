@@ -7,6 +7,7 @@ import { textButtonLook } from "./actions";
 import type { TextLook } from "./actions";
 import { FontSizesContext } from "./fonts";
 import { Hoverable, TintLayer } from "./hoverable";
+import { ShortcutTip } from "./shortcut-tip";
 
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
@@ -36,6 +37,7 @@ function useStyles(theme: PluginTheme) {
         armed: { backgroundColor: theme.colors.statusDanger },
         disabled: { opacity: 0.5 },
         text: { fontSize: fonts.small },
+        tip: { top: "auto", bottom: "100%", marginTop: 0, marginBottom: 4 },
       }),
       labels,
     };
@@ -52,6 +54,9 @@ interface TextButtonProps {
   confirms?: boolean;
   disabled: boolean;
   buttonRef?: Ref<View> | undefined;
+  // How its key is written, if it has one, which shows above it once the pointer rests on it, as
+  // the panel ends under it.
+  shortcut?: string | undefined;
   theme: PluginTheme;
 }
 
@@ -65,6 +70,7 @@ export function TextButton({
   confirms = false,
   disabled,
   buttonRef,
+  shortcut,
   theme,
 }: TextButtonProps): ReactElement {
   const styles = useStyles(theme);
@@ -84,17 +90,25 @@ export function TextButton({
         const color = styles.labels[shown];
 
         return (
-          <View style={[styles.box, styles[shown]]}>
-            <TintLayer
-              color={color}
-              hovered={hovered}
-              pressed={pressed}
-              filled={look === "plain"}
+          <>
+            <View style={[styles.box, styles[shown]]}>
+              <TintLayer
+                color={color}
+                hovered={hovered}
+                pressed={pressed}
+                filled={look === "plain"}
+              />
+              <Text selectable={false} style={[styles.text, { color }]}>
+                {label}
+              </Text>
+            </View>
+            <ShortcutTip
+              shortcut={shortcut}
+              resting={hovered && !pressed}
+              style={styles.tip}
+              theme={theme}
             />
-            <Text selectable={false} style={[styles.text, { color }]}>
-              {label}
-            </Text>
-          </View>
+          </>
         );
       }}
     </Hoverable>

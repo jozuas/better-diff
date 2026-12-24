@@ -1,26 +1,48 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { useContext, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import type { SentReview } from "./comments";
 import { barShows, reviewLabel, writtenNowhereSaid } from "./feedback";
+import { useFocusReturn } from "./focus-return";
 import { FontSizesContext } from "./fonts";
+import { chordOf } from "./keymap";
 import type { Rect } from "./menu";
 import { oneAtATime } from "./one-at-a-time";
 import type { WrittenNowhere } from "./placing";
+import type { ReviewKeys } from "./review-keys";
 import { ReviewPanel } from "./review-panel";
 import type { ReviewPanelProps } from "./review-panel";
+import { shortcutText } from "./shortcuts";
 import { TextButton } from "./text-button";
+import { onMac } from "./web";
 
 type PanelProps = Omit<ReviewPanelProps, "anchor" | "onClose">;
 
-// The button that opens the review, which says how many comments are pending, and the review, above
-// it, until it's closed.
-function ReviewButton(props: PanelProps): ReactElement {
+type ButtonProps = PanelProps & {
+  // What keys anywhere in the panel open the review with, and the panel's ID.
+  keys: ReviewKeys;
+  panel: string;
+};
+
+// The button that opens the review, as its key does, which says how many comments are pending, and
+// the review, above it, until it's closed. Focus then goes back where it was, but once the review
+// shows a comment in its diff.
+function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
   const { comments, theme } = props;
   const button = useRef<View>(null);
   const [anchor, setAnchor] = useState<Rect>();
+  const { keep, leave } = useFocusReturn(anchor !== undefined, panel);
+
+  const open = useCallback(() => {
+    keep();
+    button.current?.measureInWindow((x, y, width, height) => {
+      setAnchor({ x, y, width, height });
+    });
+  }, [keep, setAnchor]);
+
+  useLayoutEffect(() => keys.addOpener(open), [keys, open]);
 
   return (
     <>
@@ -30,11 +52,8 @@ function ReviewButton(props: PanelProps): ReactElement {
         accessibilityLabel={reviewLabel(comments.length)}
         look="primary"
         disabled={false}
-        onPress={() => {
-          button.current?.measureInWindow((x, y, width, height) => {
-            setAnchor({ x, y, width, height });
-          });
-        }}
+        onPress={open}
+        shortcut={shortcutText(chordOf("panel", "review", onMac()), onMac())}
         theme={theme}
       />
       {anchor === undefined ? null : (
@@ -44,13 +63,17 @@ function ReviewButton(props: PanelProps): ReactElement {
             setAnchor(undefined);
           }}
           {...props}
+          onShow={(comment, file) => {
+            leave();
+            props.onShow(comment, file);
+          }}
         />
       )}
     </>
   );
 }
 
-type BarProps = Omit<PanelProps, "sending" | "onSending"> & {
+type BarProps = Omit<ButtonProps, "sending" | "onSending"> & {
   // The review last sent, while it can be restored, and what restores it.
   restorable: SentReview | undefined;
   onRestore: () => void;

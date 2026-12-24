@@ -44,6 +44,7 @@ import { askWith } from "./questions";
 import { readAt, refreshOf } from "./refresh";
 import { requests } from "./requests";
 import { ReviewProvider } from "./review";
+import { reviewKeys } from "./review-keys";
 import { pendingCounts } from "./review-list";
 import { ReviewedFiles } from "./reviewed-files";
 import type { MarkedRead } from "./reviewed-query";
@@ -197,6 +198,7 @@ export function ChangesView({
   const [panelWidth, setPanelWidth] = useState(Number.POSITIVE_INFINITY);
   const shownDiffs = useMemo(() => new Map<string, Diff>(), []);
   const focus = useMemo(() => keyboardFocus(), []);
+  const reviewing = useMemo(() => reviewKeys(), []);
   const where = { directory, hideWhitespace };
 
   const { filter, collapsed } = sidebar;
@@ -249,6 +251,7 @@ export function ChangesView({
       hidden: sidebar.sidebarHidden,
       onHidden: sidebar.onSidebarHidden,
     }),
+    reviewing,
   );
   useFocusFallback(id, focus, controls);
   useFocusOnOpen(requests, { workspace, panel: id }, focus, listing !== undefined);
@@ -295,7 +298,12 @@ export function ChangesView({
             shownDiffs={shownDiffs}
             refresh={refreshNow}
           >
-            <WithKeyStrip panel={id} sidebarHidden={sidebar.sidebarHidden} theme={theme}>
+            <WithKeyStrip
+              panel={id}
+              sidebarHidden={sidebar.sidebarHidden}
+              pending={review.comments.length > 0}
+              theme={theme}
+            >
               <Sidebar
                 {...sidebar}
                 directory={directory}
@@ -316,6 +324,8 @@ export function ChangesView({
                   listed={opens}
                   onOpen={sidebar.onShowFile}
                   questions={controls}
+                  keys={reviewing}
+                  panel={id}
                   hideWhitespace={hideWhitespace}
                   theme={theme}
                 >

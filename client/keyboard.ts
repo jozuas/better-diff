@@ -13,6 +13,7 @@ import type { Point } from "./menu";
 import { openCommand, panelCommand } from "./panel-keys";
 import type { CompareTargets, FindTargets, SidebarTargets } from "./panel-keys";
 import { markedHunk, pressedBar } from "./reveal";
+import type { ReviewTargets } from "./review-keys";
 import { selectedNow } from "./text-selection";
 import { keepsFocus, onMac, useLatest } from "./web";
 
@@ -200,9 +201,10 @@ export function useKeyUp(id: string, listener: (event: PageKeyboardEvent) => voi
 export const restingView = { tabIndex: -1, dataSet: restMark } as const;
 
 // Keys anywhere in the panel with the id: `/` moves focus to the filter, F and C show the sidebar's
-// tabs, B and H open the pickers of what's compared, R swaps the two, and Escape takes back the
-// question an armed button asks, before anything else in the panel hears it. With focus nowhere in
-// it that keys act on, the arrows move focus to what's open in the sidebar's tab that shows.
+// tabs, B and H open the pickers of what's compared, R swaps the two, A opens the review, and Escape
+// takes back the question an armed button asks, before anything else in the panel hears it. With
+// focus nowhere in it that keys act on, the arrows move focus to what's open in the sidebar's tab
+// that shows.
 // Pressing the pointer in the panel, or focus moving on, as into a picker's field or out of the
 // panel, gives up moving focus to what keys opened once it shows.
 export function usePanelKeys(
@@ -212,8 +214,11 @@ export function usePanelKeys(
   find: FindTargets,
   compare: CompareTargets,
   sidebar: SidebarTargets,
+  review: ReviewTargets,
 ): void {
-  useCommands(id, "panel", (command) => panelCommand(command, { focus, find, compare, sidebar }));
+  useCommands(id, "panel", (command) =>
+    panelCommand(command, { focus, find, compare, sidebar, review }),
+  );
   useCommands(id, "question", () => controls.cancel(), true);
   useKeys(
     id,

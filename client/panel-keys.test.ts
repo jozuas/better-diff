@@ -7,8 +7,9 @@ import type { Picking } from "./picker";
 import type { SidebarTab } from "./tab-state";
 
 // What a command anywhere in the panel did, with the find bar open or closed, something to compare
-// or nothing, and the sidebar with tabs or without: each thing it asked for, in order.
-function targets(open: boolean, comparable = true, tabbed = true) {
+// or nothing, the sidebar with tabs or without, and comments pending or none: each thing it asked
+// for, in order.
+function targets(open: boolean, comparable = true, tabbed = true, pending = true) {
   const done: string[] = [];
 
   const find: FindTargets = {
@@ -50,6 +51,13 @@ function targets(open: boolean, comparable = true, tabbed = true) {
           done.push("swap");
 
           return comparable;
+        },
+      },
+      review: {
+        open: () => {
+          done.push("open the review");
+
+          return pending;
         },
       },
     },
@@ -202,3 +210,12 @@ test("the keys B, H and R do nothing while there's nothing to compare, nor show 
   ]).toStrictEqual([false, false, false]);
   expect(done).toStrictEqual(["pick base", "pick head", "swap"]);
 });
+
+test.each([true, false])(
+  "the key A anywhere in the panel opens the review, and with no comment pending does nothing, and the page hears it (pending: %s)",
+  (pending) => {
+    const { done, targets: panel } = targets(false, true, true, pending);
+
+    expect([panelCommand("review", panel), done]).toStrictEqual([pending, ["open the review"]]);
+  },
+);

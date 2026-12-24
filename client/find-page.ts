@@ -8,6 +8,7 @@ import { collapsedFile, findableLines, leftOutFiles, revealDistance, sectionsOf 
 import type { LinePage } from "./find";
 import { FindContext, findStore } from "./find-store";
 import type { Find } from "./find-store";
+import { focusReturner } from "./focus-return";
 import type { Unchanged } from "./lines";
 import type { FindTargets } from "./panel-keys";
 import { fileId, unfocusedId } from "./selection";
@@ -17,7 +18,6 @@ type Hunks = RpcOutput<typeof diffRpc>["hunks"];
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 interface PageElement {
-  readonly isConnected: boolean;
   scrollTop: number;
   readonly clientHeight: number;
   getBoundingClientRect: () => { readonly top: number; readonly height: number };
@@ -26,11 +26,7 @@ interface PageElement {
   select?: () => void;
 }
 
-declare const document: {
-  querySelector: (selectors: string) => PageElement | null;
-  readonly body: PageElement;
-  readonly activeElement: PageElement | null;
-};
+declare const document: { querySelector: (selectors: string) => PageElement | null };
 
 declare const CSS: { escape: (identifier: string) => string };
 
@@ -96,21 +92,6 @@ export function focusAndSelect(id: string): void {
 
   input?.focus();
   input?.select?.();
-}
-
-// The element with focus, which the returned function moves focus back to, while it's still on the
-// page, or else to the element with the id `fallback`.
-function focusReturner(fallback: string): () => void {
-  const focused = Platform.OS === "web" ? document.activeElement : null;
-
-  return () => {
-    const back =
-      focused !== null && focused !== document.body && focused.isConnected
-        ? focused
-        : elementOf(fallback);
-
-    back?.focus();
-  };
 }
 
 // What the find bar finds in of the lines a diff shows, and shows them with.

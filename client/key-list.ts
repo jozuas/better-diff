@@ -214,7 +214,14 @@ export const keyList: readonly KeySection[] = [
   },
   {
     title: "Keys for review comments",
-    lines: [{ place: "lines", commands: ["comment"], does: "Comment on the selected lines" }],
+    lines: [
+      { place: "lines", commands: ["comment"], does: "Comment on the selected lines" },
+      {
+        place: "panel",
+        commands: ["review"],
+        does: "Open the review, from anywhere in the panel, while comments are pending",
+      },
+    ],
   },
   {
     title: "Keys in a row of Commits",

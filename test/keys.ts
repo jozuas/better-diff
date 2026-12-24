@@ -79,6 +79,7 @@ export const keys: [Place, Chord, Command][] = [
   ["panel", { key: "b" }, "base"],
   ["panel", { key: "h" }, "head"],
   ["panel", { key: "r" }, "swap"],
+  ["panel", { key: "a" }, "review"],
   ["commit", down, "down"],
   ["commit", up, "up"],
   ["commit", { ...down, alt: true }, "groupDown"],

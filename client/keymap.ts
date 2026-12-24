@@ -120,6 +120,7 @@ const bindings = [
   { place: "panel", command: "base", chords: [{ key: "b" }] },
   { place: "panel", command: "head", chords: [{ key: "h" }] },
   { place: "panel", command: "swap", chords: [{ key: "r" }] },
+  { place: "panel", command: "review", chords: [{ key: "a" }] },
   { place: "commit", command: "down", chords: [down] },
   { place: "commit", command: "up", chords: [up] },
   { place: "commit", command: "groupDown", chords: [altDown] },

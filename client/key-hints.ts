@@ -15,6 +15,8 @@ import type { SidebarTab } from "./tab-state";
 export interface Hint {
   keys: string;
   does: string;
+  // Whether they only do it while comments are pending.
+  pending?: true;
 }
 
 type Actions = readonly Pick<Action, "operation" | "label">[];
@@ -60,10 +62,21 @@ function acting(
     );
 }
 
-// The keys that work anywhere in the panel: those that filter and find, those that show the
-// sidebar's tabs, and hide the sidebar, and then those that pick what's compared.
+// The keys that act on the review from anywhere in the panel, while comments are pending.
+function pendingHints(mac: boolean): Hint[] {
+  return keyed("panel", ["review"], "Review", mac).map(({ keys, does }) => ({
+    keys,
+    does,
+    pending: true,
+  }));
+}
+
+// The keys that work anywhere in the panel: while comments are pending, those that act on the
+// review, those that filter and find, those that show the sidebar's tabs, and hide the sidebar, and
+// then those that pick what's compared.
 function anywhere(mac: boolean): Hint[] {
   return [
+    ...pendingHints(mac),
     ...keyed("panel", ["filter"], "Filter", mac),
     ...keyed("panel", ["find"], "Find", mac),
     ...keyed("panel", ["files"], "Files", mac),
@@ -283,6 +296,11 @@ export interface KeyHints {
   state: () => readonly Hint[];
   // Calls the listener each time the hints change, until the returned function is called.
   subscribe: (listener: () => void) => () => void;
+}
+
+// The hints that hold as comments are pending or not.
+export function hintsWhile(pending: boolean, hints: readonly Hint[]): readonly Hint[] {
+  return pending ? hints : hints.filter((hint) => hint.pending !== true);
 }
 
 const none: readonly Hint[] = [];

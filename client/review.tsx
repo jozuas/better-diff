@@ -26,6 +26,7 @@ import type { Questions } from "./questions";
 import { ReviewBar } from "./review-bar";
 import { ReviewContext } from "./review-context";
 import type { Review, Revealing } from "./review-context";
+import type { ReviewKeys } from "./review-keys";
 import { openFileOf } from "./review-list";
 import { useLatest } from "./web";
 
@@ -106,6 +107,9 @@ interface ReviewProviderProps {
   onOpen: (file: OpenFile) => void;
   // What asks before a comment's deleted, or the review discarded, as before the panel's actions.
   questions: Questions;
+  // What keys anywhere in the panel open the review with, and the panel's ID.
+  keys: ReviewKeys;
+  panel: string;
   // Whether diffs are read with whitespace changes hidden.
   hideWhitespace: boolean;
   theme: PluginTheme;
