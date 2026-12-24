@@ -153,9 +153,9 @@ export function ReviewProvider({
       commentedOn: (path) => paths.includes(path),
       editing,
       revealing,
-      onStart: (target) => {
+      onStart: (target, keyed = false) => {
         written.current = "";
-        setEditing({ target, id: undefined, where: "line" });
+        setEditing({ target, id: undefined, where: "line", keyed });
         setRestorable(undefined);
       },
       onEdit: (comment, where) => {

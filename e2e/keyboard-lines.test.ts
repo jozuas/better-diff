@@ -2,7 +2,14 @@ import type { Page } from "@playwright/test";
 
 import { commitAll, worktreeFile, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
-import { changeTwoHunks, changeTwoTallHunks, fileBar, hunkBar, staged } from "./keyboard";
+import {
+  changeTwoHunks,
+  changeTwoTallHunks,
+  fileBar,
+  hunkBar,
+  selectionOf,
+  staged,
+} from "./keyboard";
 import { button, line, openFile, selectLines } from "./panel";
 
 // Commits `a.txt` as lines 1 to 5, then replaces its third line with two others.
@@ -10,16 +17,6 @@ function replaceThird(repository: string): void {
   writeFile(repository, "a.txt", "1\n2\n3\n4\n5\n");
   commitAll(repository);
   writeFile(repository, "a.txt", "1\n2\nx\ny\n4\n5\n");
-}
-
-// Reads the text the page's selection has, each time it's called, each line of it trimmed, as the
-// lines it selects say.
-function selectionOf(page: Page): () => Promise<string[]> {
-  return async () =>
-    String(await page.evaluate("String(getSelection())"))
-      .split("\n")
-      .map((part) => part.trim())
-      .filter((part) => part !== "");
 }
 
 // Presses the key the number of times, one after another.

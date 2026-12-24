@@ -288,6 +288,7 @@ function HunksShown({
         version={shownDiff.version}
         fileVersion={diff.version}
         file={file}
+        commented={commented}
         fileIndex={fileIndex}
         view={view}
         selection={selected}

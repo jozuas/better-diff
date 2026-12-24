@@ -157,6 +157,7 @@ function lineKeys(
     onMore: record("more"),
     onMoreFile: record("moreFile"),
     onReviewed: record("reviewed"),
+    onComment: record("comment"),
   };
 }
 
@@ -179,6 +180,7 @@ test.each<[CommandIn<"lines">, Cursor, string[]]>([
   ["more", at(1), ["more"]],
   ["moreFile", at(1), ["moreFile"]],
   ["reviewed", at(1), ["reviewed"]],
+  ["comment", at(1), ["comment"]],
   ["stage", at(1), ["press 1:hunk 1:stage"]],
   ["discard", at(1), ["press 1:hunk 1:discard"]],
   ["stageFile", at(1), ["press 1:file:stage"]],
@@ -219,6 +221,7 @@ test("with lines selected, Enter presses a button with focus inside the bar rath
         "more",
         "moreFile",
         "reviewed",
+        "comment",
         "discard",
         "stageFile",
         "discardFile",

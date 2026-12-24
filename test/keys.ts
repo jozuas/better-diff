@@ -62,6 +62,7 @@ export const keys: [Place, Chord, Command][] = [
   ["lines", { ...backspace, shift: true }, "discardFile"],
   ["lines", escape, "leave"],
   ["lines", { key: "v" }, "reviewed"],
+  ["lines", { key: "m" }, "comment"],
   ["lines", { key: "e" }, "more"],
   ["lines", { key: "e", shift: true }, "moreFile"],
   ["menu", down, "down"],

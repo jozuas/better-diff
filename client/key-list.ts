@@ -213,6 +213,10 @@ export const keyList: readonly KeySection[] = [
     ],
   },
   {
+    title: "Keys for review comments",
+    lines: [{ place: "lines", commands: ["comment"], does: "Comment on the selected lines" }],
+  },
+  {
     title: "Keys in a row of Commits",
     lines: [
       {

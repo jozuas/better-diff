@@ -62,16 +62,29 @@ function usePassOn(
 // How unchanged lines outside the hunks are commented on: the lines, with which of them the pointer
 // is over, and what a comment started from their menu is on, if it can be on any: the line
 // right-clicked, if it's one of them. Undefined while they can't be commented on, as until it's
-// known how the review numbers them.
+// known how the review numbers them. Keys select no line outside the hunks, so focus goes back from
+// a comment on one to the bar of the hunk at the index.
 function useUnchangedCommenting(
   file: NumberedFile | undefined,
   lines: readonly NumberedLine[],
+  requests: BarRequests,
+  hunk: number,
 ): [Commenting | undefined, (clicked: boolean) => CommentTarget | undefined] {
   const pointed = useMemo(() => pointedLine(), []);
 
   const commenting = useMemo(
-    () => (file === undefined ? undefined : { file, lines, pointed }),
-    [file, lines, pointed],
+    () =>
+      file === undefined
+        ? undefined
+        : {
+            file,
+            lines,
+            pointed,
+            onEnter: () => {
+              requests.enter(hunk);
+            },
+          },
+    [file, lines, pointed, requests, hunk],
   );
 
   return [
@@ -116,7 +129,7 @@ export function LinesBefore({
   theme,
 }: LinesBeforeProps): ReactElement {
   const passOn = usePassOn(view, fileIndex, requests);
-  const [commenting, commentOn] = useUnchangedCommenting(file, lines);
+  const [commenting, commentOn] = useUnchangedCommenting(file, lines, requests, 0);
 
   return (
     <LinesArea
@@ -219,7 +232,12 @@ export function HunkArea({
     [requests, index, container],
   );
 
-  const [commentingAfter, commentAfter] = useUnchangedCommenting(file, after);
+  const onCommentKey = useCallback(
+    (start: () => void) => requests.onComment(index, start),
+    [requests, index],
+  );
+
+  const [commentingAfter, commentAfter] = useUnchangedCommenting(file, after, requests, index);
 
   function commentOnHunk(clicked: boolean): CommentTarget | undefined {
     return startedOn(
@@ -240,6 +258,7 @@ export function HunkArea({
       commentOn={commentOn}
       lines={lines}
       onRequest={onRequest}
+      onCommentKey={onCommentKey}
       passOn={passOn}
       ceiling={ceiling}
       controls={controls}
@@ -256,6 +275,7 @@ export function HunkArea({
         selection={selection}
         pointed={pointed}
         pointedOver={pointedOver}
+        requests={requests}
         focus={focus}
         theme={theme}
       />

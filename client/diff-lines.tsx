@@ -5,6 +5,7 @@ import type { StyleProp, ViewStyle } from "react-native";
 import { View } from "react-native";
 
 import type { diffRpc } from "../shared/diff";
+import type { BarRequests } from "./bar-requests";
 import type { TextRange } from "./changed-text";
 import { pairingOf } from "./changed-words";
 import type { Commenting } from "./commenting";
@@ -16,6 +17,7 @@ import type { FoundLines, FoundRange } from "./find";
 import { FindContext } from "./find-store";
 import { Block } from "./line-block";
 import type { ChangedText, FoundText, IdOf, Selected } from "./line-block";
+import type { Cursor } from "./line-cursor";
 import { numberLines } from "./lines";
 import type { NumberedLine } from "./lines";
 import type { PointedHunk, PointedLine } from "./pointed";
@@ -119,6 +121,8 @@ interface HunkLinesProps {
   // Which of the diff's hunks the pointer is over, and which of the hunk's lines.
   pointed: PointedHunk;
   pointedOver: PointedLine;
+  // What asks for focus back in the lines a comment's on.
+  requests: Pick<BarRequests, "enter">;
   // Undefined for an inline view.
   focus: Focus | undefined;
   // The diff's.
@@ -134,6 +138,7 @@ function LinesOfHunk({
   selection,
   pointed,
   pointedOver,
+  requests,
   focus,
   theme,
 }: HunkLinesProps): ReactElement {
@@ -143,8 +148,18 @@ function LinesOfHunk({
   const found = useFoundLines(container, hunkSection(index));
 
   const commenting = useMemo(
-    () => (file === undefined ? undefined : { file, lines, pointed: pointedOver }),
-    [file, lines, pointedOver],
+    () =>
+      file === undefined
+        ? undefined
+        : {
+            file,
+            lines,
+            pointed: pointedOver,
+            onEnter: (entered: Cursor) => {
+              requests.enter(index, entered);
+            },
+          },
+    [file, lines, pointedOver, requests, index],
   );
 
   return (

@@ -1,10 +1,18 @@
 import type { Locator, Page } from "@playwright/test";
 import { z } from "zod";
 
-import { commitAll, runGit, writeFile } from "../test/repository";
+import { runGit } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { box, button, line, openFile, selectLines } from "./panel";
-import { changeA, editor, expectBetween, openReview, pending, sendTo } from "./review";
+import {
+  changeA,
+  changeOnlyInIndex,
+  editor,
+  expectBetween,
+  openReview,
+  pending,
+  sendTo,
+} from "./review";
 
 function selectionBar(page: Page): Locator {
   return page.getByRole("toolbar", { name: "Selection", exact: true });
@@ -24,16 +32,6 @@ async function commentFromMenu(page: Page, text: string): Promise<void> {
 async function save(page: Page, body: string): Promise<void> {
   await editor(page).fill(body);
   await button(page, "Save review comment").click();
-}
-
-// Commits `a.txt`, stages a change to its second line, and changes that line again in the worktree,
-// so that the staged diff adds a line only the index has.
-function changeOnlyInIndex(repository: string): void {
-  writeFile(repository, "a.txt", "one\ntwo\nthree\n");
-  commitAll(repository);
-  writeFile(repository, "a.txt", "one\nTWO\nthree\n");
-  runGit(repository, ["add", "a.txt"]);
-  writeFile(repository, "a.txt", "one\nTwo\nthree\n");
 }
 
 test("letting go of a selection of a diff's lines shows a bar just above where it was let go, whose Comment starts a comment on the selected lines, under the last, and clears the selection", async ({

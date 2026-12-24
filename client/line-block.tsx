@@ -7,7 +7,6 @@ import type { TextRange } from "./changed-text";
 import { CommentThread } from "./comment-thread";
 import { commentedBy, commentsOn, pointedIn, subscribeToPointed } from "./commenting";
 import type { Commented, Commenting, LineComments } from "./commenting";
-import type { Thread } from "./comments";
 import { DiffLine } from "./diff-line";
 import type { Styles } from "./diff-styles";
 import type { FoundRange } from "./find";
@@ -104,15 +103,15 @@ function Half({
 
 // Each side's comments under a row, under its side.
 interface ThreadsRowProps {
-  threads: Record<Side, Thread | undefined>;
+  comments: Record<Side, LineComments>;
   theme: PluginTheme;
   styles: Styles;
 }
 
-function ThreadsRow({ threads, theme, styles }: ThreadsRowProps): ReactElement | null {
+function ThreadsRow({ comments, theme, styles }: ThreadsRowProps): ReactElement | null {
   const fonts = useContext(FontSizesContext);
 
-  if (threads.old === undefined && threads.new === undefined) {
+  if (comments.old.thread === undefined && comments.new.thread === undefined) {
     return null;
   }
 
@@ -120,7 +119,12 @@ function ThreadsRow({ threads, theme, styles }: ThreadsRowProps): ReactElement |
     <View style={styles.line}>
       {sides.map((side) => (
         <View key={side} style={[styles.half, styles[side]]}>
-          <CommentThread thread={threads[side]} indent={fonts.number + textPadding} theme={theme} />
+          <CommentThread
+            thread={comments[side].thread}
+            onLines={comments[side].onLines}
+            indent={fonts.number + textPadding}
+            theme={theme}
+          />
         </View>
       ))}
     </View>
@@ -163,7 +167,7 @@ function InlineRows({
   return lines.slice(start, end).flatMap((line, at) => {
     const index = start + at;
     const key = lineKey(line);
-    const { pointer, onComment, thread } = commentsOn(commented, { index, line });
+    const { pointer, onComment, thread, onLines } = commentsOn(commented, { index, line });
 
     return [
       <DiffLine
@@ -182,6 +186,7 @@ function InlineRows({
       <CommentThread
         key={`${key} comments`}
         thread={thread}
+        onLines={onLines}
         indent={2 * fonts.number + textPadding}
         theme={theme}
       />,
@@ -216,8 +221,6 @@ function SideBySideRows({
       new: commentsOn(commented, row.new, "new"),
     };
 
-    const threads = { old: comments.old.thread, new: comments.new.thread };
-
     return [
       <View key={key} style={styles.line}>
         {sides.map((side) => (
@@ -236,7 +239,7 @@ function SideBySideRows({
           />
         ))}
       </View>,
-      <ThreadsRow key={`${key} comments`} threads={threads} theme={theme} styles={styles} />,
+      <ThreadsRow key={`${key} comments`} comments={comments} theme={theme} styles={styles} />,
     ];
   });
 }

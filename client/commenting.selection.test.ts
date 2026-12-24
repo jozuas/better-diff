@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { numberedFile } from "../test/comments";
-import { hunkLines } from "../test/hunk-lines";
+import { leavingOut, selectedLines } from "../test/selected-lines";
 import { startedOn } from "./commenting";
 import { targetOf } from "./comments";
 import type { CommentTarget, NumberedFile } from "./comments";
@@ -19,42 +19,6 @@ const sides = fc.constantFrom<Side | undefined>(undefined, "old", "new");
 
 // The line the pointer is over: any of a few, on any side, or none.
 const pointedAt = fc.option(fc.record({ index: fc.nat(4), side: sides }), { nil: undefined });
-
-// How the review numbers lines, but for those of the numbers in each version, which it hasn't, as a
-// line only the index has, or one the worktree removes: of an uncommitted diff, whose old column
-// has HEAD's lines and new column the worktree's, or of a committed one, whose new column has both.
-const leavingOut = fc
-  .record({
-    head: fc.uniqueArray(fc.nat(20)),
-    worktree: fc.uniqueArray(fc.nat(20)),
-    headIn: fc.constantFrom<Side>("old", "new"),
-  })
-  .map((missing): Numbering => ({
-    head: {
-      column: missing.headIn,
-      number: (number) => (missing.head.includes(number) ? undefined : number),
-    },
-    worktree: {
-      column: "new",
-      number: (number) => (missing.worktree.includes(number) ? undefined : number),
-    },
-  }));
-
-// Lines selected of a hunk's lines, inline or on either side, from a first to a last, of those it
-// has.
-function rangeIn(lines: readonly NumberedLine[]): fc.Arbitrary<LineRange> {
-  const index = fc.nat(Math.max(0, lines.length - 1));
-
-  return fc.tuple(index, index).chain(([one, other]) => {
-    const range = { file: 0, hunk: 0, first: Math.min(one, other), last: Math.max(one, other) };
-
-    return fc.constantFrom<LineRange>(range, { ...range, side: "old" }, { ...range, side: "new" });
-  });
-}
-
-const selectedLines = hunkLines.chain((lines) =>
-  fc.record({ lines: fc.constant(lines), range: rangeIn(lines) }),
-);
 
 // What a comment started on the selected lines is on, as a simpler model has it: the last of them
 // that can be commented on, from the first, on the last one's side where it has that one.

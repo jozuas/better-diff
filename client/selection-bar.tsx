@@ -12,11 +12,12 @@ import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
 import { IconButton } from "./icon-button";
 import { useKeptSelection } from "./keyboard";
+import { chordOf } from "./keymap";
 import { barPosition } from "./menu";
 import type { LetGo, Size } from "./menu";
 import { withActions } from "./menu-items";
 import { NameTip } from "./shortcut-tip";
-import { buttonShortcut, nameTip } from "./shortcuts";
+import { buttonShortcut, nameTip, shortcutText } from "./shortcuts";
 import type { Bar } from "./shortcuts";
 import { onMac } from "./web";
 
@@ -154,12 +155,12 @@ interface CommentProps {
   theme: PluginTheme;
 }
 
-// Comment, where the selection can be commented on.
+// Comment, where the selection can be commented on, which its key does too.
 function Comment({ onComment, theme }: CommentProps): ReactElement | null {
   return onComment === undefined ? null : (
     <IconButton
       label="Comment"
-      name="Comment"
+      name={nameTip("Comment", shortcutText(chordOf("lines", "comment", onMac()), onMac()))}
       icon="MessageCircle"
       onPress={onComment}
       theme={theme}

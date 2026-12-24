@@ -106,10 +106,16 @@ interface PartKeys extends MarkKeys {
 
 type PartBarKeys = PartKeys & BarKeys;
 
-// What a hunk's keys act on: whether lines in it are selected, and whether they show side by side.
-interface HunkKeys extends BarKeys, MarkKeys {
-  selected: boolean;
+// What a hunk's selected lines' keys act on: whether they show side by side, and whether a comment
+// can be on any of them.
+interface LineKeys {
   sideBySide: boolean;
+  commentable: boolean;
+}
+
+// What a hunk's keys act on: whether lines in it are selected, and those.
+interface HunkKeys extends BarKeys, MarkKeys, LineKeys {
+  selected: boolean;
 }
 
 // The key that marks the file as reviewed, in the place, while it can be.
@@ -201,12 +207,12 @@ export const hintsIn = {
   // A hunk's bar, or its selected lines while it has any, by its file's group.
   hunk: (
     group: GroupName,
-    { selected, sideBySide, list, markable }: HunkKeys,
+    { selected, list, markable, ...lines }: HunkKeys,
     mac: boolean,
   ): Hint[] =>
     selected
       ? hintsIn.lines(
-          { part: lineActions[group], file: fileActions[group], sideBySide, markable },
+          { part: lineActions[group], file: fileActions[group], markable, ...lines },
           mac,
         )
       : hintsIn.hunkBar(
@@ -222,12 +228,13 @@ export const hintsIn = {
     ...keyed("bar", ["moreFile"], "Entire file", mac),
     ...fromBar(list, mac),
   ],
-  // A hunk's selected lines, side by side or inline.
+  // A hunk's selected lines, side by side or inline, which a comment can be on or not.
   lines: (
-    { part, file, sideBySide, markable }: PartKeys & { sideBySide: boolean },
+    { part, file, sideBySide, markable, commentable }: PartKeys & LineKeys,
     mac: boolean,
   ): Hint[] => [
     ...acting("lines", "part", part, mac),
+    ...(commentable ? keyed("lines", ["comment"], "Comment", mac) : []),
     ...keyed("lines", ["extendDown", "extendUp"], "Select", mac),
     ...keyed("lines", ["down", "up"], "Move", mac),
     ...(sideBySide ? keyed("lines", ["left", "right"], "Side", mac) : []),

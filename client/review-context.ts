@@ -21,7 +21,8 @@ export interface Review {
   commentedOn: (path: string) => boolean;
   editing: Editing | undefined;
   revealing: Revealing | undefined;
-  onStart: (target: CommentTarget) => void;
+  // With its key, focus goes back to the lines once the comment's saved or left.
+  onStart: (target: CommentTarget, keyed?: boolean) => void;
   onEdit: (comment: ReviewComment, where: Editing["where"]) => void;
   written: () => string;
   onWrite: (text: string) => void;

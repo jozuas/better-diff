@@ -44,6 +44,7 @@ const shiftBackspace = { ...backspace, shift: true } as const;
 const more = { key: "e" } as const;
 const moreFile = { ...more, shift: true } as const;
 const reviewed = { key: "v" } as const;
+const comment = { key: "m" } as const;
 const find = { key: "f", primary: true } as const;
 const findNext = { key: "g", primary: true, mac: true } as const;
 const findPrevious = { ...findNext, shift: true } as const;
@@ -103,6 +104,7 @@ const bindings = [
   { place: "lines", command: "stageFile", chords: [shiftEnter] },
   { place: "lines", command: "discardFile", chords: [shiftBackspace] },
   { place: "lines", command: "reviewed", chords: [reviewed] },
+  { place: "lines", command: "comment", chords: [comment] },
   { place: "lines", command: "leave", chords: [escape] },
   { place: "lines", command: "more", chords: [more] },
   { place: "lines", command: "moreFile", chords: [moreFile] },
@@ -161,6 +163,7 @@ const once: ReadonlySet<Command | undefined> = new Set<Command | undefined>([
   "stageFile",
   "discardFile",
   "reviewed",
+  "comment",
   "menu",
   "more",
   "moreFile",

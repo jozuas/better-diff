@@ -29,6 +29,9 @@ const anywhere = [
 const list = "files";
 const markable = true;
 
+// The lines selected show side by side, and can be commented on.
+const lineKeys = { sideBySide: true, commentable: true };
+
 // The keys that move focus from a bar.
 const fromBar = ["↓ ↑: Move", "Alt+↓ Alt+↑: File", "←: File list", ...anywhere];
 
@@ -139,7 +142,7 @@ test("a mode change's bar has its actions' keys, and its file's with Shift, name
 
 test("a hunk's bar has its actions' keys, its file's with Shift, and those that select its lines and show more of the file", () => {
   expect(
-    said(hintsIn.hunk("modified", { selected: false, sideBySide: true, list, markable }, false)),
+    said(hintsIn.hunk("modified", { ...lineKeys, selected: false, list, markable }, false)),
   ).toStrictEqual([
     "Enter: Stage Hunk",
     "Backspace: Discard Hunk",
@@ -153,14 +156,14 @@ test("a hunk's bar has its actions' keys, its file's with Shift, and those that 
   ]);
 });
 
-test("a hunk's selected lines have their actions' keys, those that move and widen the selection, and ← and → only side by side", () => {
-  const inline = said(
-    hintsIn.hunk("untracked", { selected: true, sideBySide: false, list, markable }, false),
-  );
+test("a hunk's selected lines have their actions' keys, M only where a comment can be on them, those that move and widen the selection, and ← and → only side by side", () => {
+  const shown = { selected: true, commentable: true, list, markable } as const;
+  const inline = said(hintsIn.hunk("untracked", { ...shown, sideBySide: false }, false));
 
   expect(inline).toStrictEqual([
     "Enter: Stage Lines",
     "Backspace: Discard Lines",
+    "M: Comment",
     "Shift+↓ Shift+↑: Select",
     "↓ ↑: Move",
     "Esc: Hunk",
@@ -171,9 +174,14 @@ test("a hunk's selected lines have their actions' keys, those that move and wide
     "Shift+E: Entire file",
     ...anywhere,
   ]);
+  expect(said(hintsIn.hunk("untracked", { ...shown, sideBySide: true }, false))).toStrictEqual([
+    ...inline.slice(0, 5),
+    "← →: Side",
+    ...inline.slice(5),
+  ]);
   expect(
-    said(hintsIn.hunk("untracked", { selected: true, sideBySide: true, list, markable }, false)),
-  ).toStrictEqual([...inline.slice(0, 4), "← →: Side", ...inline.slice(4)]);
+    said(hintsIn.hunk("untracked", { ...shown, sideBySide: false, commentable: false }, false)),
+  ).toStrictEqual(inline.filter((hint) => hint !== "M: Comment"));
 });
 
 test("no place in a file that can't be marked as reviewed has the key that marks it", () => {
@@ -185,7 +193,7 @@ test("no place in a file that can't be marked as reviewed has the key that marks
     hintsIn.fileBar({ part: undefined, more: undefined, list, ...none }, false),
     hintsIn.modeBar({ ...acted, list, ...none }, false),
     hintsIn.hunkBar({ ...acted, list, ...none }, false),
-    hintsIn.lines({ ...acted, sideBySide: false, ...none }, false),
+    hintsIn.lines({ ...acted, ...lineKeys, ...none }, false),
   ]) {
     expect(said(hints)).not.toContain("V: Reviewed");
   }
@@ -195,17 +203,18 @@ test("a hunk's hints are its bar's, or its selected lines', of its file's group'
   fc.assert(
     fc.property(
       group,
-      fc.record({ sideBySide: fc.boolean(), markable: fc.boolean() }),
+      fc.record({ sideBySide: fc.boolean(), commentable: fc.boolean() }),
+      fc.record({ markable: fc.boolean() }),
       fc.boolean(),
-      (name, { sideBySide, ...file }, mac) => {
+      (name, lines, file, mac) => {
         const acted = { part: hunkActions[name], file: fileActions[name], ...file };
-        const shown = { sideBySide, ...file };
+        const shown = { ...lines, ...file };
 
         expect(hintsIn.hunk(name, { selected: false, list, ...shown }, mac)).toStrictEqual(
           hintsIn.hunkBar({ ...acted, list }, mac),
         );
         expect(hintsIn.hunk(name, { selected: true, list, ...shown }, mac)).toStrictEqual(
-          hintsIn.lines({ ...acted, part: lineActions[name], sideBySide }, mac),
+          hintsIn.lines({ ...acted, ...lines, part: lineActions[name] }, mac),
         );
       },
     ),
@@ -261,7 +270,7 @@ test("the keys that move focus to the sidebar name what its tab that shows lists
     hintsIn.fileBar({ part: undefined, more: undefined, ...commits }, false),
     hintsIn.modeBar({ ...acted, ...commits }, false),
     hintsIn.hunkBar({ ...acted, ...commits }, false),
-    hintsIn.hunk("committed", { selected: false, sideBySide: false, ...commits }, false),
+    hintsIn.hunk("committed", { ...lineKeys, selected: false, ...commits }, false),
   ]) {
     expect(said(hints)).toContain("←: Commit list");
     expect(said(hints)).not.toContain("←: File list");
@@ -279,8 +288,8 @@ function everyHint(name: GroupName, mac: boolean): Hint[] {
     ...hintsIn.filterInput(true, mac),
     ...hintsIn.fileBar({ part: fileActions[name], more: "Show diff", list, markable }, mac),
     ...hintsIn.modeBar({ ...acted, part: modeActions[name], list }, mac),
-    ...hintsIn.hunk(name, { selected: false, sideBySide: true, list, markable }, mac),
-    ...hintsIn.hunk(name, { selected: true, sideBySide: true, list, markable }, mac),
+    ...hintsIn.hunk(name, { ...lineKeys, selected: false, list, markable }, mac),
+    ...hintsIn.hunk(name, { ...lineKeys, selected: true, list, markable }, mac),
     ...hintsIn.findBar(mac),
     ...hintsIn.picker({ branch: "refs/heads/fix-login", base: null }, mac),
     ...hintsIn.nowhere({ list, hidden: false }, mac),

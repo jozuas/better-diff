@@ -133,6 +133,8 @@ interface LinesAreaProps extends Pick<ViewProps, "dataSet"> {
   // Subscribes to requests to show the bar over their selected lines, from a point, centred on it
   // or starting at it. Undefined for lines outside the hunks, which none asks.
   onRequest?: ((show: (point: Point, centred: boolean) => void) => () => void) | undefined;
+  // Subscribes to requests to start a comment on their selected lines, as their key does.
+  onCommentKey?: ((start: () => void) => () => void) | undefined;
   // Shows the bar over a selection the pointer let go of in them, in the hunk whose lines it has, if
   // that's another's, and says whether it did.
   passOn: (point: Point) => boolean;
@@ -150,13 +152,14 @@ interface LinesAreaProps extends Pick<ViewProps, "dataSet"> {
 // view's layer for it, or over the hunk whose lines it selected, if that's another's, and the
 // keyboard selecting their lines shows it above the line the selection reaches. It goes once the
 // selection changes, but as the keyboard moves it, which moves the bar along, once the pointer's
-// pressed in them again, or once Comment is pressed. Starting a comment from either clears the
-// selection.
+// pressed in them again, or once Comment is pressed. Starting a comment from either, or with its
+// key, clears the selection.
 export function LinesArea({
   open,
   commentOn,
   lines,
   onRequest,
+  onCommentKey,
   passOn,
   ceiling,
   controls,
@@ -229,16 +232,29 @@ export function LinesArea({
     }
   });
 
-  // What starts a comment on the target, if there is one, in a view that reviews.
-  function starter(target: CommentTarget | undefined): (() => void) | undefined {
+  // What starts a comment on the target, if there is one, in a view that reviews, with its key or
+  // not.
+  function starter(target: CommentTarget | undefined, keyed: boolean): (() => void) | undefined {
     return review === undefined || target === undefined
       ? undefined
       : () => {
           setShown(undefined);
           clearSelection();
-          review.onStart(target);
+          review.onStart(target, keyed);
         };
   }
+
+  const startKeyed = useLatest(() => {
+    starter(commentOn(false), true)?.();
+  });
+
+  useEffect(
+    () =>
+      onCommentKey?.(() => {
+        startKeyed.current();
+      }),
+    [onCommentKey, startKeyed],
+  );
 
   // Each time they render, the bar shows as they render it, until it doesn't.
   useLayoutEffect(() => {
@@ -249,7 +265,7 @@ export function LinesArea({
     host.layer.show(shown.ticket, {
       at: shown,
       lines,
-      onComment: starter(shown.target),
+      onComment: starter(shown.target, false),
       onCopy: () => {
         copy.mutate(shown.mark.text);
       },
@@ -268,7 +284,7 @@ export function LinesArea({
         open={open}
         opened={opened}
         lines={lines}
-        onComment={starter(opened?.target)}
+        onComment={starter(opened?.target, false)}
         onCopy={copy.mutate}
         onClose={() => {
           setOpened(undefined);

@@ -1,25 +1,18 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
-import type { ReactElement, RefObject } from "react";
-import {
-  memo,
-  useContext,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-} from "react";
-import { StyleSheet, View } from "react-native";
+import type { ReactElement } from "react";
+import { memo, useContext, useId, useMemo, useSyncExternalStore } from "react";
+import { StyleSheet } from "react-native";
 
 import type { diffRpc } from "../shared/diff";
 import { ActionButtons } from "./action-buttons";
 import type { Controls } from "./actions";
 import { barCommand, fileBarActions, hunkBarOf, lineBarOf, lineCommand } from "./bar-commands";
-import type { BarRequests } from "./bar-requests";
+import type { NumberedFile } from "./comments";
 import { KeyboardFocusContext } from "./focus";
 import type { HunkEnd } from "./focus";
-import type { OpenFile } from "./groups";
 import { HunkBarContent } from "./hunk-buttons";
+import { HunkFocus } from "./hunk-focus";
+import type { FocusedHunk } from "./hunk-focus";
 import { handled, heard } from "./key-events";
 import { HunkHints } from "./key-strip";
 import { useBarFocus, useKeys } from "./keyboard";
@@ -36,9 +29,7 @@ import type { LineRange } from "./selection";
 import { whileShown } from "./shown";
 import type { Focus } from "./side-by-side";
 import { clearSelection, nearestLevel, selectedNow, selectLines } from "./text-selection";
-import { afterRender, onMac, useInsetFocusRing, useLatest, useStuckAt } from "./web";
-
-type Hunk = RpcOutput<typeof diffRpc>["hunks"][number];
+import { afterRender, onMac, useInsetFocusRing, useStuckAt } from "./web";
 
 function useStyles(theme: PluginTheme) {
   return useMemo(
@@ -60,23 +51,20 @@ function useStyles(theme: PluginTheme) {
   );
 }
 
-interface HunkBarProps {
-  hunk: Hunk;
-  index: number;
+interface HunkBarProps extends FocusedHunk {
+  hunk: RpcOutput<typeof diffRpc>["hunks"][number];
+  // The view's id.
+  view: string;
   version: string;
   // The version of the file's diff its file's bar shows, which the file's actions act on.
   fileVersion: string;
-  file: OpenFile;
-  // Its file's index in the view, and the view's id.
-  fileIndex: number;
-  view: string;
+  // Its file, with how the review numbers its lines, or undefined while they can't be commented on.
+  commented: NumberedFile | undefined;
   selection: LineRange | undefined;
   // Which side has focus, side by side.
   sides: Focus | undefined;
   // Which of the diff's hunks the pointer is over.
   pointed: PointedHunk;
-  // What asks the hunk's lines to show the bar over them, as once the keyboard selects them.
-  requests: BarRequests;
   controls: Controls;
   // Whether the view shows the entire file, rather than only its hunks.
   entire: boolean;
@@ -97,48 +85,16 @@ interface HunkBarProps {
   onHeight: (height: number) => void;
   // Called with the hunk's index just before an action on the hunk runs.
   onRun: (hunk: number) => void;
+  // Scrolls the view to show the line with the id.
+  onReveal: (line: string) => void;
   // Called with its file's index just before one of the bar's shortcuts runs an action on the file.
   onFileRun: ((fileIndex: number) => void) | undefined;
   // Marks its file as reviewed, or unmarks it, while it can be marked.
   onReviewed: (() => void) | undefined;
-  // Called with the hunk's index to scroll the view to show the hunk from its start.
-  onShow: (hunk: number) => void;
-  // Scrolls the view to show the line with the id.
-  onReveal: (line: string) => void;
   // How far below the top of the view the bar stays while the hunk's lines scroll under it, while
   // they scroll with the view's other diffs, whose view keeps only the files' bars at its top.
   stuckBelow: number | undefined;
   theme: PluginTheme;
-}
-
-// Lets the panel's keyboard focus move to the bar, show its hunk with `onShow`, and select its
-// lines with `enter`.
-function useHunkFocus(
-  { file, fileIndex, index, onShow }: Pick<HunkBarProps, "file" | "fileIndex" | "index" | "onShow">,
-  bar: RefObject<View | null>,
-  enter: (end: HunkEnd) => void,
-): void {
-  const focus = useContext(KeyboardFocusContext);
-  const latest = useLatest(enter);
-  const { group, path } = file;
-
-  useLayoutEffect(
-    () =>
-      focus.addStop({
-        file: { group, path },
-        at: [fileIndex, index],
-        focus: () => {
-          bar.current?.focus();
-        },
-        show: () => {
-          onShow(index);
-        },
-        enter: (end) => {
-          latest.current(end);
-        },
-      }),
-    [focus, group, path, fileIndex, index, bar, onShow, latest],
-  );
 }
 
 // Selects the hunk's lines from the keyboard: on their side, which then has focus, side by side,
@@ -199,7 +155,8 @@ function useLineSelection({
 // here press too. Keys move focus to the bar itself, and in it move focus on through the view's
 // bars, or back to its file's row, run the hunk's actions or its file's, mark its file as reviewed,
 // show or hide the unchanged lines above the hunk, or the entire file, and select its lines and
-// move the selection on, while the actions they run act on the lines. Once an action on the hunk or
+// move the selection on, while the actions they run act on the lines, or start a comment on them.
+// Once an action on the hunk or
 // its lines runs with focus in it, focus moves on with the view, and once one on its file does, to
 // the first hunk of the file that takes the file's place.
 function BarOfHunk(props: HunkBarProps): ReactElement {
@@ -213,6 +170,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
     view,
     selection,
     pointed,
+    requests,
     controls,
     entire,
     unchanged,
@@ -224,6 +182,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
     onRun,
     onFileRun,
     onReviewed,
+    onShow,
     stuckBelow,
     theme,
   } = props;
@@ -238,13 +197,11 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
 
   const revealed = hunkRevealed(index, pointedAt, focused, selection?.hunk);
   const id = useId();
-  const bar = useRef<View>(null);
   const focus = useContext(KeyboardFocusContext);
   const lines = useLineSelection(props);
 
   useStuckAt(id, stuckBelow);
   useInsetFocusRing(id);
-  useHunkFocus(props, bar, lines.enter);
 
   // Called just before an action on the hunk or its lines runs.
   function holdFocus(): void {
@@ -323,6 +280,9 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
           onMore: toggleUnchanged,
           onMoreFile: toggleEntire,
           onReviewed,
+          onComment: () => {
+            requests.comment(index);
+          },
         },
         controls,
       ),
@@ -330,12 +290,14 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
   });
 
   return (
-    <View
-      ref={bar}
+    <HunkFocus
       nativeID={id}
-      tabIndex={-1}
-      role="group"
-      accessibilityLabel={`Hunk ${index + 1} of ${file.path}`}
+      index={index}
+      file={file}
+      fileIndex={fileIndex}
+      requests={requests}
+      onShow={onShow}
+      lines={lines}
       style={styles.bar}
       onLayout={
         index === 0
@@ -368,7 +330,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
           theme={theme}
         />
       </HunkBarContent>
-    </View>
+    </HunkFocus>
   );
 }
 

@@ -71,3 +71,23 @@ export function heading(page: Page, name: string): Locator {
 export function headingOf(page: Page, title: string): Locator {
   return page.getByRole("button", { name: new RegExp(`^${title} \\(`, "u") });
 }
+
+// Reads the text the page's selection has, each time it's called, each line of it trimmed, as the
+// lines it selects say.
+export function selectionOf(page: Page): () => Promise<string[]> {
+  return async () =>
+    String(await page.evaluate("String(getSelection())"))
+      .split("\n")
+      .map((part) => part.trim())
+      .filter((part) => part !== "");
+}
+
+// The strip along the bottom of the panel, of the keys that work where focus is.
+export function strip(page: Page): Locator {
+  return page.getByRole("note", { name: "Keys", exact: true });
+}
+
+// A hint in the strip, by its keys, as a Mac writes them or as other computers do, and what they do.
+export function hint(page: Page, keys: string, does: string): Locator {
+  return strip(page).getByText(new RegExp(`^(?:${keys}) ${does}$`, "u"));
+}

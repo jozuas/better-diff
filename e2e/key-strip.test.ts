@@ -1,17 +1,6 @@
-import type { Locator, Page } from "@playwright/test";
-
 import { expect, test } from "./fixtures";
-import { changeTwoHunks, heading, hunkBar } from "./keyboard";
+import { changeTwoHunks, heading, hint, hunkBar, strip } from "./keyboard";
 import { box, button, line, openFile } from "./panel";
-
-function strip(page: Page): Locator {
-  return page.getByRole("note", { name: "Keys", exact: true });
-}
-
-// A hint in the strip, by its keys, as a Mac writes them or as other computers do, and what they do.
-function hint(page: Page, keys: string, does: string): Locator {
-  return strip(page).getByText(new RegExp(`^(?:${keys}) ${does}$`, "u"));
-}
 
 test("a strip along the bottom of the panel shows the keys that work where focus is, and what each does there, the keys of its actions first", async ({
   app,

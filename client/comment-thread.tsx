@@ -86,6 +86,8 @@ interface CommentEditorProps {
   review: Review;
   // The lines the comment written is on now, where it's written.
   target: CommentTarget;
+  // Called once it's saved or left.
+  onLeave?: (() => void) | undefined;
   theme: PluginTheme;
 }
 
@@ -93,12 +95,27 @@ interface CommentEditorProps {
 // saves it, unless it's only whitespace, and Cancel, or Escape, as in Paseo's own diff, leaves it. It starts
 // with what's written of the comment, which is what the comment edited says, or nothing for a new
 // one, until something else is written.
-export function CommentEditor({ review, target, theme }: CommentEditorProps): ReactElement {
+export function CommentEditor({
+  review,
+  target,
+  onLeave,
+  theme,
+}: CommentEditorProps): ReactElement {
   const styles = useStyles(theme);
   const [text, setText] = useState(review.written);
   const [focused, setFocused] = useState(false);
   const id = useId();
   const saveable = bodyOf(text) !== undefined;
+
+  function save(): void {
+    review.onSave(text);
+    onLeave?.();
+  }
+
+  function cancel(): void {
+    review.onCancel();
+    onLeave?.();
+  }
 
   useKeys(id, (event) => {
     if (editorKey(event) !== "save") {
@@ -106,7 +123,7 @@ export function CommentEditor({ review, target, theme }: CommentEditorProps): Re
     }
 
     if (saveable) {
-      review.onSave(text);
+      save();
     }
 
     return true;
@@ -117,7 +134,7 @@ export function CommentEditor({ review, target, theme }: CommentEditorProps): Re
     if (editorKeyUp(event) === "cancel") {
       event.preventDefault();
       event.stopPropagation();
-      review.onCancel();
+      cancel();
     }
   });
 
@@ -147,7 +164,7 @@ export function CommentEditor({ review, target, theme }: CommentEditorProps): Re
         <TextButton
           label="Cancel"
           accessibilityLabel="Cancel review comment"
-          onPress={review.onCancel}
+          onPress={cancel}
           look="plain"
           disabled={false}
           theme={theme}
@@ -157,9 +174,7 @@ export function CommentEditor({ review, target, theme }: CommentEditorProps): Re
           accessibilityLabel="Save review comment"
           look="primary"
           disabled={!saveable}
-          onPress={() => {
-            review.onSave(text);
-          }}
+          onPress={save}
           theme={theme}
         />
       </View>
@@ -237,20 +252,33 @@ function ThreadComment({ comment, editing, ...shown }: ThreadCommentProps): Reac
   );
 }
 
-interface NewCommentProps extends Omit<CommentEditorProps, "target"> {
+interface NewCommentProps extends Omit<CommentEditorProps, "target" | "onLeave"> {
   editing: Editing | undefined;
+  // Moves focus back to the lines the comment's on.
+  onLines: ((comment: CommentTarget) => void) | undefined;
 }
 
-// Where a new comment is written on the line, while one is.
-function NewComment({ editing, ...shown }: NewCommentProps): ReactElement | null {
+// Where a new comment is written on the line, while one is. Focus goes back to its lines from one
+// their key started.
+function NewComment({ editing, onLines, ...shown }: NewCommentProps): ReactElement | null {
   return editing === undefined || editing.id !== undefined ? null : (
-    <CommentEditor target={editing.target} {...shown} />
+    <CommentEditor
+      target={editing.target}
+      onLeave={() => {
+        if (editing.keyed === true) {
+          onLines?.(editing.target);
+        }
+      }}
+      {...shown}
+    />
   );
 }
 
 interface CommentThreadProps {
   // Undefined under a line that has none.
   thread: Thread | undefined;
+  // Moves focus back to the lines a comment's on.
+  onLines: ((comment: CommentTarget) => void) | undefined;
   // How far from the left of the line its text starts.
   indent: number;
   theme: PluginTheme;
@@ -263,7 +291,7 @@ interface ShownThreadProps extends CommentThreadProps {
 
 // The comments, and a new one being written. Pressing the pointer in them, or a right click, is
 // theirs, rather than the lines'.
-function ShownThread({ thread, review, indent, theme }: ShownThreadProps): ReactElement {
+function ShownThread({ thread, onLines, review, indent, theme }: ShownThreadProps): ReactElement {
   const styles = useStyles(theme);
   const id = useId();
   const shown = { review, styles, theme };
@@ -275,7 +303,7 @@ function ShownThread({ thread, review, indent, theme }: ShownThreadProps): React
       {thread.comments.map((comment) => (
         <ThreadComment key={comment.id} comment={comment} editing={thread.editing} {...shown} />
       ))}
-      <NewComment editing={thread.editing} review={review} theme={theme} />
+      <NewComment editing={thread.editing} onLines={onLines} review={review} theme={theme} />
     </View>
   );
 }

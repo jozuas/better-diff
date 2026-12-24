@@ -3,6 +3,8 @@ import type { ReactElement, ReactNode } from "react";
 import { useContext, useEffect, useId, useMemo, useRef, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { startedOn } from "./commenting";
+import type { NumberedFile } from "./comments";
 import { FontSizesContext } from "./fonts";
 import type { OpenFile } from "./groups";
 import { atRest } from "./key-events";
@@ -15,6 +17,7 @@ import {
 } from "./key-hints";
 import type { Hint, KeyHints } from "./key-hints";
 import { useListener } from "./keyboard";
+import { numberLines } from "./lines";
 import type { LineRange } from "./selection";
 import type { Focus } from "./side-by-side";
 import type { SidebarTab } from "./tab-state";
@@ -61,6 +64,10 @@ interface HunkHintsProps {
   sides: Focus | undefined;
   // What marks its file as reviewed, while it can be marked.
   onReviewed: (() => void) | undefined;
+  // The hunk, and its file, with how the review numbers its lines, or undefined while they can't be
+  // commented on.
+  hunk: Parameters<typeof numberLines>[0];
+  commented: NumberedFile | undefined;
 }
 
 // A hunk's bar's hints, or its selected lines' while it has any.
@@ -71,6 +78,8 @@ export function HunkHints({
   selection,
   sides,
   onReviewed,
+  hunk,
+  commented,
 }: HunkHintsProps): ReactElement {
   const list = useContext(ListShownContext);
 
@@ -83,6 +92,7 @@ export function HunkHints({
           {
             selected: selection?.hunk === index,
             sideBySide: sides !== undefined,
+            commentable: startedOn(commented, numberLines(hunk), selection) !== undefined,
             list,
             markable: onReviewed !== undefined,
           },

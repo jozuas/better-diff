@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { commitAll, writeFile } from "../test/repository";
+import { commitAll, runGit, writeFile } from "../test/repository";
 import { expect } from "./fixtures";
 import { box, button, line } from "./panel";
 
@@ -16,6 +16,16 @@ export function changeAAndB(repository: string): void {
   writeFile(repository, "b.txt", "one\n");
   changeA(repository);
   writeFile(repository, "b.txt", "one\nTWO\n");
+}
+
+// Commits `a.txt`, stages a change to its second line, and changes that line again in the worktree,
+// so that the staged diff adds a line only the index has.
+export function changeOnlyInIndex(repository: string): void {
+  writeFile(repository, "a.txt", "one\ntwo\nthree\n");
+  commitAll(repository);
+  writeFile(repository, "a.txt", "one\nTWO\nthree\n");
+  runGit(repository, ["add", "a.txt"]);
+  writeFile(repository, "a.txt", "one\nTwo\nthree\n");
 }
 
 export function editor(scope: Page | Locator): Locator {

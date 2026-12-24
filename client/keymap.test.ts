@@ -275,6 +275,7 @@ test.each<Command>([
   "stageFile",
   "discardFile",
   "reviewed",
+  "comment",
   "menu",
   "more",
   "moreFile",

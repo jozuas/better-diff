@@ -235,6 +235,8 @@ export interface LineKeys {
   onMoreFile: () => void;
   // Marks the file as reviewed, or unmarks it, while it can be marked.
   onReviewed: (() => void) | undefined;
+  // Starts a comment on the lines, where one can be on them.
+  onComment: () => void;
 }
 
 // What keys in a hunk's selected lines act with.
@@ -329,6 +331,11 @@ const lineCommands: Record<CommandIn<"lines">, (lines: LineContext) => boolean> 
 
     return keys.onReviewed !== undefined;
   },
+  comment: ({ keys }) => {
+    keys.onComment();
+
+    return true;
+  },
   stage: runningOnLines("stage"),
   discard: runningOnLines("discard"),
   stageFile: runningOnLines("stageFile"),
@@ -337,7 +344,8 @@ const lineCommands: Record<CommandIn<"lines">, (lines: LineContext) => boolean> 
 
 // Does what the command does with focus in a hunk's bar while lines in it are selected, and says
 // whether it did anything: moves the selection on, or extends it, crosses sides, clears it, shows
-// more of the file, marks it as reviewed, or runs the actions on the lines or on their file.
+// more of the file, marks it as reviewed, comments on the lines, or runs the actions on them or on
+// their file.
 export function lineCommand(
   command: CommandIn<"lines">,
   own: boolean,

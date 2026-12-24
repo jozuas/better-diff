@@ -1,0 +1,109 @@
+import * as fc from "fast-check";
+import { expect, test, vi } from "vitest";
+
+import { idleReview } from "../test/commenting";
+import { numberedFile } from "../test/comments";
+import { leavingOut, selectedLines } from "../test/selected-lines";
+import { commentedBy, commentsOn, startedOn } from "./commenting";
+import type { Commenting } from "./commenting";
+import { shownOn } from "./comments";
+import type { CommentTarget, NumberedFile } from "./comments";
+import { rangeOf } from "./line-cursor";
+import type { Cursor } from "./line-cursor";
+import type { IndexedLine, NumberedLine } from "./lines";
+import { pointedLine } from "./pointed";
+import type { Review } from "./review-context";
+import type { Side } from "./side-by-side";
+
+const review: Review = {
+  ...idleReview(),
+  commentsIn: () => ({ threads: new Map(), editing: undefined }),
+  commentedOn: () => false,
+  editing: undefined,
+  revealing: undefined,
+};
+
+// The line the comment shows under, in the column, or inline.
+function shownUnder(
+  numbered: NumberedFile,
+  lines: readonly NumberedLine[],
+  { side, line }: CommentTarget,
+  column: Side | undefined,
+): IndexedLine | undefined {
+  return lines
+    .map((each, index) => ({ index, line: each }))
+    .find((each) =>
+      shownOn(numbered, each.line, column).some((on) => on.side === side && on.line === line),
+    );
+}
+
+// The lines focus goes back to from the comment, shown under the line, in the column, or inline.
+function enteredFrom(
+  numbered: NumberedFile,
+  lines: readonly NumberedLine[],
+  comment: CommentTarget,
+  column?: Side,
+): Cursor[] {
+  const onEnter = vi.fn<Commenting["onEnter"]>();
+
+  const commented = commentedBy(
+    review,
+    { file: numbered, lines, pointed: pointedLine(), onEnter },
+    { index: 0, side: column },
+  );
+
+  commentsOn(commented, shownUnder(numbered, lines, comment, column), column).onLines?.(comment);
+
+  return onEnter.mock.calls.flat();
+}
+
+test("focus goes back from a comment to the lines it's on, which start the same comment again, none outside those it was started on", () => {
+  fc.assert(
+    fc.property(selectedLines, leavingOut, ({ lines, range }, numbering) => {
+      const numbered: NumberedFile = { path: "a.txt", numbering };
+      const started = startedOn(numbered, lines, range);
+
+      fc.pre(started !== undefined);
+
+      const back = enteredFrom(numbered, lines, started, range.side);
+      const again = back.map((cursor) => rangeOf(cursor, range.file, range.hunk));
+
+      expect(again.map((entered) => startedOn(numbered, lines, entered))).toStrictEqual([started]);
+
+      for (const { first, last } of again) {
+        expect(first).toBeGreaterThanOrEqual(range.first);
+        expect(last).toBeLessThanOrEqual(range.last);
+      }
+
+      expect(back.map(({ head }) => head)).toStrictEqual([
+        shownUnder(numbered, lines, started, range.side)?.index,
+      ]);
+    }),
+  );
+});
+
+const text = { newline: true, runs: [] };
+
+// A removed line and the added one after it, as a changed line is.
+const changed: NumberedLine[] = [
+  { ...text, kind: "removed", text: "one", oldNumber: 1, newNumber: undefined },
+  { ...text, kind: "added", text: "ONE", oldNumber: undefined, newNumber: 1 },
+];
+
+test("focus goes back from a comment from a removed line to an added one to both inline, and side by side, to the one on the side it shows on", () => {
+  const file = numberedFile("a.txt");
+
+  const onBoth: CommentTarget = {
+    path: "a.txt",
+    side: "new",
+    line: 1,
+    start: { side: "old", line: 1 },
+  };
+
+  expect(enteredFrom(file, changed, onBoth)).toStrictEqual([
+    { anchor: 0, head: 1, side: undefined },
+  ]);
+  expect(enteredFrom(file, changed, onBoth, "new")).toStrictEqual([
+    { anchor: 1, head: 1, side: "new" },
+  ]);
+});

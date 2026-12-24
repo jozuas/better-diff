@@ -35,7 +35,7 @@ function reviewOf(comments: readonly ReviewComment[], editing?: Editing): Review
 }
 
 function commentingOf(lines: readonly NumberedLine[] = []): Commenting {
-  return { file, lines, pointed: pointedLine() };
+  return { file, lines, pointed: pointedLine(), onEnter: vi.fn<Commenting["onEnter"]>() };
 }
 
 test("lines are commented on only where they can be, in a view that reviews", () => {
@@ -49,6 +49,7 @@ test("lines are commented on only where they can be, in a view that reviews", ()
     shown: review.commentsIn(file.path),
     pointer: commenting.pointed.pointer,
     pointed,
+    onEnter: commenting.onEnter,
     review,
   });
   expect(commentedBy(undefined, commenting, pointed)).toBeUndefined();
@@ -108,6 +109,7 @@ test("a line shown can be commented on: it hears the pointer, starts a comment w
         shown: review.commentsIn(file.path),
         pointer: commenting.pointed.pointer,
         pointed,
+        onEnter: commenting.onEnter,
         review,
       };
 
@@ -137,6 +139,7 @@ test("the button over a line starts a comment on it, with what tells it apart fr
       shown: review.commentsIn(file.path),
       pointer: commenting.pointed.pointer,
       pointed: { index: 1, side: "old" },
+      onEnter: commenting.onEnter,
       review,
     },
     { index: 1, line: three },
@@ -177,10 +180,16 @@ test("lines that can't be commented on, or aren't there, have nothing to comment
     shown: review.commentsIn(file.path),
     pointer: commenting.pointed.pointer,
     pointed: undefined,
+    onEnter: commenting.onEnter,
     review,
   };
 
-  const nothing = { pointer: undefined, onComment: undefined, thread: undefined };
+  const nothing = {
+    pointer: undefined,
+    onComment: undefined,
+    thread: undefined,
+    onLines: undefined,
+  };
 
   expect(commentsOn(undefined, { index: 0, line })).toStrictEqual(nothing);
   expect(commentsOn(commented, undefined, "new")).toStrictEqual(nothing);

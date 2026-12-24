@@ -1,6 +1,7 @@
 import { anchored } from "./anchors";
 import { rangeOf, shownOn, targetOf, threadAt } from "./comments";
 import type { CommentTarget, NumberedFile, Thread } from "./comments";
+import type { Cursor } from "./line-cursor";
 import type { IndexedLine, NumberedLine } from "./lines";
 import { versionOn } from "./numbering";
 import type { CommentableDiff, Version } from "./numbering";
@@ -11,21 +12,25 @@ import type { LineRange } from "./selection";
 import type { Row, Side } from "./side-by-side";
 
 // How lines can be commented on, as a hunk's can: the file whose diff they're in, with how the
-// review numbers its lines, the lines, and which of them the pointer is over.
+// review numbers its lines, the lines, which of them the pointer is over, and what moves focus from
+// a comment back to the lines it's on.
 export interface Commenting {
   file: NumberedFile;
   lines: readonly NumberedLine[];
   pointed: PointedLine;
+  onEnter: (lines: Cursor) => void;
 }
 
 // What some of those lines are commented on with: the file, the lines, what shows under them, what
-// hears the pointer come over a line, the line it's over, if it's one of them, and the view's review.
+// hears the pointer come over a line, the line it's over, if it's one of them, what moves focus back
+// to those a comment's on, and the view's review.
 export interface Commented {
   file: NumberedFile;
   lines: readonly NumberedLine[];
   shown: FileComments;
   pointer: (line: LineAt) => PointerHandlers;
   pointed: LineAt | undefined;
+  onEnter: (lines: Cursor) => void;
   review: Review;
 }
 
@@ -44,19 +49,43 @@ export function commentedBy(
         shown: review.commentsIn(commenting.file.path),
         pointer: commenting.pointed.pointer,
         pointed,
+        onEnter: commenting.onEnter,
         review,
       };
 }
 
 // What a line is commented on with, where it can be: what hears the pointer, what starts a comment
-// on it while the pointer is over it, and what shows under it, if anything does.
+// on it while the pointer is over it, what shows under it, if anything does, and what moves focus
+// from a comment under it back to the lines the comment's on.
 export interface LineComments {
   pointer: PointerHandlers | undefined;
   onComment: (() => void) | undefined;
   thread: Thread | undefined;
+  onLines: ((comment: CommentTarget) => void) | undefined;
 }
 
-const uncommented: LineComments = { pointer: undefined, onComment: undefined, thread: undefined };
+const uncommented: LineComments = {
+  pointer: undefined,
+  onComment: undefined,
+  thread: undefined,
+  onLines: undefined,
+};
+
+// The lines of the file's diff that a comment is on, where it shows under the one shown at its
+// index, on the side, or inline: from its first, or where that isn't one of those lines, as side by
+// side one on the other side isn't, only the one it shows under.
+function linesOf(
+  file: NumberedFile,
+  lines: readonly NumberedLine[],
+  { start }: Pick<CommentTarget, "start">,
+  { index, side }: LineAt,
+): Cursor {
+  const first = lines.findIndex((line) =>
+    shownOn(file, line, side).some((on) => on.side === start?.side && on.line === start.line),
+  );
+
+  return { anchor: first === -1 ? index : first, head: index, side };
+}
 
 // The line's, as shown at its index on the side, or inline, if there's one there, and it can be
 // commented on there. A comment's started on it with what tells it apart from the others of its
@@ -87,6 +116,11 @@ export function commentsOn(
           }
         : undefined,
     thread: threadAt(comments.threads, comments.editing, shownOn(commented.file, shown.line, side)),
+    onLines: (comment) => {
+      commented.onEnter(
+        linesOf(commented.file, commented.lines, comment, { index: shown.index, side }),
+      );
+    },
   };
 }
 
