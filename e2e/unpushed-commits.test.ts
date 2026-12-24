@@ -28,13 +28,20 @@ function unpushedSubjects(repository: string): string[] {
   return gitLines(repository, ["log", "--format=%s", "origin/fix-login..HEAD"]);
 }
 
+// Starts the repository as branchOff does, with an `origin` that has `main` too, as Paseo fetches from
+// it, which deletes `origin/main` where it hasn't.
+function branchOffPushed(repository: string): void {
+  addOrigin(repository);
+  branchOff(repository);
+  runGit(repository, ["push", "--quiet", "origin", "main"]);
+}
+
 test("a commit in COMMITS that the branch's remote branch hasn't has an arrow at the end of its subject's line, before how many files it changes, that names that branch, once the branch has been pushed, and until the commit is, within a second or so", async ({
   app,
   page,
   repository,
 }) => {
-  addOrigin(repository);
-  branchOff(repository);
+  branchOffPushed(repository);
   commitFile(repository, "a.txt", "changed a\n");
 
   await app.openPanel();
@@ -75,12 +82,11 @@ test("a commit in RECENT COMMITS is marked as one in COMMITS is, and those of a 
   page,
   repository,
 }) => {
-  addOrigin(repository);
-  branchOff(repository);
+  branchOffPushed(repository);
   commitFile(repository, "a.txt", "changed a\n");
   runGit(repository, ["push", "--quiet", "--set-upstream", "origin", "fix-login"]);
   commitFile(repository, "b.txt", "b\n");
-  runGit(repository, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+  runGit(repository, ["push", "--quiet", "origin", "HEAD:main"]);
 
   await app.openPanel();
   await showTab(page, "Commits");
@@ -90,6 +96,7 @@ test("a commit in RECENT COMMITS is marked as one in COMMITS is, and those of a 
   expect(unpushedSubjects(repository)).toStrictEqual(["Change b.txt"]);
 
   commitOnBase(repository, "fix-login");
+  runGit(repository, ["push", "--quiet", "--force", "origin", "main"]);
   await button(page, "NEW ON BASE").click();
 
   await expect(group(page, "NEW ON BASE (1)")).toBeVisible();
