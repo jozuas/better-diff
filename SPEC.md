@@ -350,6 +350,12 @@ The diff always shows what's selected in Commits, or a file of it, however it ca
 
 Where HEAD has no commits the base hasn't, as in the main checkout with nothing unpushed, or there's no base, COMMITS is "RECENT COMMITS" instead, as Magit's status shows recent commits where nothing is unmerged: HEAD's newest 10, and then "Show more commits". So what's landed on `main` lately is a glance away there.
 
+A commit in either that the branch's remote branch hasn't has a dimmed ↑ at the end of its subject's line, before the badge, named "Unpushed to origin/fix-login", as Magit's status has them under "Unpushed to": what a push is still to publish, and a pull request doesn't show yet.
+
+- The remote branch is where `git push` pushes the branch, as `@{push}` names it. Where git finds no `@{push}`, it's the branch's upstream, where that's on the remote the branch is pushed to: Paseo has a fork's pull request pushed as `HEAD:refs/heads/fix-login`, and git finds no `@{push}` by a refspec that names `HEAD`. An upstream found so that's one of those the default base can be is what the branch came off, which git has it track, and not where it's pushed.
+- Nothing is marked before the branch is first pushed, nor where its remote branch is the base, whose commits COMMITS leaves out already, nor in NEW ON BASE, nor while HEAD is detached. Nor is anything where git says neither, as of a branch pushed without `-u`, which then tracks nothing, or one that tracks a branch of another remote than it's pushed to. A local branch picked as the head (see Step 3) is marked by its own remote branch, and a remote branch or a commit isn't.
+- The remote branch is as it was last fetched or pushed, and the marks follow it within a second or so, as once an agent pushes.
+
 COMMITTED FILES is a group as the others are: its heading opens all its files' diffs in one view, a file's row opens the file's, the filter filters it, and Shift-clicking selects files in it. Its rows and its heading have no actions (see Committed diffs). The filter is in Files, and filters only files: Commits lists all its commits.
 
 Until step 2, a commit's row is only read: pressing it does nothing, and it takes no focus. The commits' group's heading shows all the branch's committed files in one view, as COMMITTED FILES's does, and as it does from step 2 with no commit selected.
@@ -478,7 +484,7 @@ Each of these was left out of version 2 to keep it small, with what it would tak
 - Tags listed in the pickers, as branches are, and each remote's branches under a heading of its own, as Magit's list of refs has them.
 - Copy file contents for a committed file, as its commit has it, and more than 100 committed files in one view.
 - In a picker's row, the Paseo workspace of the branch's worktree: its name, whether it has uncommitted changes, its pull request's number, and a button that opens it. Paseo has the pull request and the uncommitted changes only once it has read the worktree's git state, and the pull request only while it's signed in to GitHub, so most rows would have neither until their workspaces have been shown.
-- How long ago a remote was last fetched, by the `FETCH_HEAD` each worktree has, and a mark on the commits the branch's remote branch hasn't, as Magit's "Unpushed to".
+- How long ago a remote was last fetched, by the `FETCH_HEAD` each worktree has.
 - A committed file's attributes as its commit has them, with git 2.41's `--attr-source`, rather than as the worktree does.
 - The uncommitted changes of a branch another worktree has checked out, which the branch itself doesn't have.
 - The branch's diff with the uncommitted changes in it, from the merge base to the worktree, in one view, as the review attachment's `all` mode has it.

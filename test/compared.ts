@@ -3,7 +3,7 @@ import type { Compared as ComparedRead, Read, Reads } from "../client/compared-m
 import type { Comparison, SelectedCommit } from "../client/comparison";
 import type { Uncommitted } from "../client/selecting";
 import type { Selected } from "../client/tab-state";
-import type { Branch, Commit, Compared, CommittedFile } from "../shared/comparison";
+import type { Branch, Compared, CommittedFile, ListedCommit } from "../shared/comparison";
 
 // The branch the worktree has checked out, and the commit it's at.
 export const fixLogin: Compared = {
@@ -16,6 +16,13 @@ export const originMain: Compared = {
   name: "origin/main",
   ref: "refs/remotes/origin/main",
   commit: "bbbb2222",
+};
+
+// Where fix-login is pushed.
+export const originFixLogin: Compared = {
+  name: "origin/fix-login",
+  ref: "refs/remotes/origin/fix-login",
+  commit: "eeee5555",
 };
 
 // Another branch, which a tab can pick as its head.
@@ -44,6 +51,7 @@ export function comparisonOf(given: Partial<Comparison> = {}): Comparison {
     defaultBase: originMain,
     defaultFrom: "remote",
     pullRequest: null,
+    pushed: null,
     mergeBase,
     ahead: 2,
     behind: 1,
@@ -53,13 +61,14 @@ export function comparisonOf(given: Partial<Comparison> = {}): Comparison {
 }
 
 // A commit, as a row lists it, but for what's given.
-export function commitOf(given: Partial<Commit> = {}): Commit {
+export function commitOf(given: Partial<ListedCommit> = {}): ListedCommit {
   return {
     hash: "a1b2c3d4e5f6",
     short: "a1b2c3d",
     subject: "Fix the login",
     author: "Ada",
     authored: 1_700_000_000,
+    unpushed: false,
     ...given,
   };
 }

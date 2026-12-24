@@ -101,17 +101,43 @@ function revisionsOf(to: string, not: string | null): string[] {
   return not === null ? [to] : [to, `^${not}`];
 }
 
+// The hashes of the revisions' commits the remote branch at the commit hasn't, if there's one.
+async function unpushedOf(
+  directory: string,
+  revisions: readonly string[],
+  pushed: string | null,
+): Promise<ReadonlySet<string>> {
+  if (pushed === null) {
+    return new Set();
+  }
+
+  const output = await git(directory, "rev-list", [...revisions, `^${pushed}`]);
+
+  return new Set(output.toString().split("\n"));
+}
+
 export async function listCommits({
   directory,
   to,
   not,
+  pushed,
   limit,
   skip = 0,
 }: RpcInput<typeof commitsRpc>): Promise<RpcOutput<typeof commitsRpc>> {
-  // One more than it lists says whether there are more.
-  const commits = await logOf(directory, revisionsOf(to, not), limit + 1, skip);
+  const revisions = revisionsOf(to, not);
 
-  return { commits: commits.slice(0, limit).map(listed), more: commits.length > limit };
+  const [commits, unpushed] = await Promise.all([
+    // One more than it lists says whether there are more.
+    logOf(directory, revisions, limit + 1, skip),
+    unpushedOf(directory, revisions, pushed),
+  ]);
+
+  return {
+    commits: commits
+      .slice(0, limit)
+      .map((commit) => Object.assign(listed(commit), { unpushed: unpushed.has(commit.hash) })),
+    more: commits.length > limit,
+  };
 }
 
 // Each of the commits of the page, by its hash, with its first parent, as `git diff-tree --stdin`

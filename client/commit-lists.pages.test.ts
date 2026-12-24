@@ -22,6 +22,7 @@ const recent: CommitSection = {
   title: "RECENT COMMITS",
   heading: "RECENT COMMITS",
   range: { to: "aaaa1111", not: null },
+  pushed: null,
   first: 10,
   empty: false,
 };
@@ -144,6 +145,7 @@ const newOnBase: CommitSection = {
   title: "NEW ON BASE",
   heading: "NEW ON BASE (3)",
   range: { to: "bbbb2222", not: "aaaa1111" },
+  pushed: null,
   first: 100,
   empty: false,
 };
@@ -158,6 +160,7 @@ test("each page a group lists its commits by is a query of its own, of the direc
       "/repository",
       "commits",
       "newOnBase",
+      null,
       '{"to":"bbbb2222","not":"aaaa1111"}',
       0,
       100,
@@ -167,6 +170,7 @@ test("each page a group lists its commits by is a query of its own, of the direc
       "/repository",
       "commits",
       "newOnBase",
+      null,
       '{"to":"bbbb2222","not":"aaaa1111"}',
       100,
       100,
@@ -190,7 +194,7 @@ test("a page of a group's commits is read from the directory's repository, of th
     readAt: 5000,
   });
   expect(asked).toStrictEqual([
-    { directory: "/repository", to: "aaaa1111", not: null, skip: 10, limit: 100 },
+    { directory: "/repository", to: "aaaa1111", not: null, pushed: null, skip: 10, limit: 100 },
   ]);
 });
 

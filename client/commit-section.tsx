@@ -99,6 +99,7 @@ function CommitSection({
             group={section.group}
             commit={commit}
             files={changed.get(commit.hash)}
+            pushedTo={section.pushed?.name}
             selected={selected === commit.hash}
             now={readAt}
             onSelect={onSelect}

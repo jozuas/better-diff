@@ -6,8 +6,10 @@ import { branchAt, commit, hashOf, signedCommit } from "../test/commits";
 import { inRepository, runGit, timeout, writeFile } from "../test/repository";
 import { listCommits, mergeBaseOf, readDistance, resolveCommit } from "./commits";
 
-async function list(input: Parameters<typeof listCommits>[0]): ReturnType<typeof listCommits> {
-  const listed = await listCommits(commitsRpc.input.parse(input));
+async function list(
+  input: Omit<Parameters<typeof listCommits>[0], "pushed">,
+): ReturnType<typeof listCommits> {
+  const listed = await listCommits(commitsRpc.input.parse({ ...input, pushed: null }));
 
   return commitsRpc.output.parse(listed);
 }
@@ -108,6 +110,7 @@ test("lists each commit with its subject, author, short hash and when it was wri
           subject: "A subject",
           author: "Proper Name",
           authored: 1_600_000_000,
+          unpushed: false,
         },
       ],
       more: false,

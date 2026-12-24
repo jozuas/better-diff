@@ -16,6 +16,7 @@ const recent: CommitSection = {
   title: "RECENT COMMITS",
   heading: "RECENT COMMITS",
   range: { to: "aaaa1111", not: null },
+  pushed: null,
   first: 10,
   empty: false,
 };
@@ -26,6 +27,7 @@ const newOnBase: CommitSection = {
   title: "NEW ON BASE",
   heading: "NEW ON BASE (3)",
   range: { to: "bbbb2222", not: "aaaa1111" },
+  pushed: null,
   first: 100,
   empty: false,
 };

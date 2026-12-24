@@ -21,8 +21,10 @@ async function changed(input: Parameters<typeof countChanged>[0]): ReturnType<ty
   return changedRpc.output.parse(counted);
 }
 
-async function list(input: Parameters<typeof listCommits>[0]): ReturnType<typeof listCommits> {
-  const listed = await listCommits(commitsRpc.input.parse(input));
+async function list(
+  input: Omit<Parameters<typeof listCommits>[0], "pushed">,
+): ReturnType<typeof listCommits> {
+  const listed = await listCommits(commitsRpc.input.parse({ ...input, pushed: null }));
 
   return commitsRpc.output.parse(listed);
 }

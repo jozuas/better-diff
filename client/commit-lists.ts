@@ -1,4 +1,4 @@
-import type { Commit } from "../shared/comparison";
+import type { Commit, ListedCommit } from "../shared/comparison";
 import { headOf } from "./comparison";
 import type { Comparison } from "./comparison";
 import { agoLabel } from "./feedback";
@@ -22,6 +22,9 @@ export interface CommitSection {
   heading: string;
   // None without a base to have commits.
   range: CommitRange | undefined;
+  // The remote branch the head is pushed to, if there's one, as the comparison has it, whose
+  // missing commits its rows mark: none of the base's.
+  pushed: Comparison["pushed"];
   // How many commits it lists until it's asked for more.
   first: number;
   // Whether it has no commits to list.
@@ -42,7 +45,7 @@ function sectionKey(group: CommitGroup, { picked }: Comparison): string {
 // The sidebar's groups of commits, while the head has a commit: those it has that the base hasn't,
 // or where it has none, or there's no base, its newest, and those the base has that it hasn't.
 export function commitSections(comparison: Comparison): CommitSection[] {
-  const { base, ahead, behind } = comparison;
+  const { base, ahead, behind, pushed } = comparison;
   const { commit: head } = headOf(comparison);
   const baseCommit = base?.commit ?? null;
 
@@ -58,6 +61,7 @@ export function commitSections(comparison: Comparison): CommitSection[] {
           title: "RECENT COMMITS",
           heading: "RECENT COMMITS",
           range: { to: head, not: null },
+          pushed,
           first: recentCommits,
           empty: false,
         }
@@ -67,6 +71,7 @@ export function commitSections(comparison: Comparison): CommitSection[] {
           title: "COMMITS",
           heading: `COMMITS (${ahead})`,
           range: { to: head, not: baseCommit },
+          pushed,
           first: commitsListed,
           empty: false,
         };
@@ -79,6 +84,7 @@ export function commitSections(comparison: Comparison): CommitSection[] {
       title: "NEW ON BASE",
       heading: `NEW ON BASE (${behind})`,
       range: baseCommit === null ? undefined : { to: baseCommit, not: head },
+      pushed: null,
       first: commitsListed,
       empty: behind === 0,
     },
@@ -132,7 +138,7 @@ export function morePages(section: CommitSection, asked?: PagesAsked): PagesAske
 // What a group's commits are read as: those listed, whether it has more, and when they were read,
 // in milliseconds since 1970.
 export interface ReadCommits {
-  commits: readonly Commit[];
+  commits: readonly ListedCommit[];
   more: boolean;
   readAt: number;
 }
@@ -142,12 +148,12 @@ const noCommits = { commits: [], more: false };
 
 // What lists a page of a range's commits in the directory's repository, as commits.list does.
 type ListCommits = (
-  input: CommitRange & Page & { directory: string },
-) => Promise<{ commits: readonly Commit[]; more: boolean }>;
+  input: CommitRange & Page & { directory: string; pushed: string | null },
+) => Promise<{ commits: readonly ListedCommit[]; more: boolean }>;
 
 // A query of a page of a group's commits.
 interface PageQuery {
-  queryKey: (string | number | undefined)[];
+  queryKey: (string | number | null | undefined)[];
   queryFn: () => Promise<ReadCommits>;
   enabled: boolean;
   staleTime: number;
@@ -169,18 +175,21 @@ export function pageQueries(
   }
 
   const { group, range } = section;
+  const pushed = section.pushed?.commit ?? null;
 
   return pagesOf(section, asked).map((page) => ({
     queryKey: [
       ...commitsOf(directory),
       "commits",
       group,
+      pushed,
       JSON.stringify(range),
       page.skip,
       page.limit,
     ],
     queryFn: async () => {
-      const listed = range === undefined ? noCommits : await list({ directory, ...range, ...page });
+      const listed =
+        range === undefined ? noCommits : await list({ directory, ...range, ...page, pushed });
 
       return { commits: listed.commits, more: listed.more, readAt: Date.now() };
     },

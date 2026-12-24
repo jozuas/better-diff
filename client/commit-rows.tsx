@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { memo, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
-import type { Commit } from "../shared/comparison";
+import type { ListedCommit } from "../shared/comparison";
 import { rowDates, writtenOn } from "./commit-dates";
 import type { CommitKeys } from "./commit-keys";
 import { commitLabel } from "./commit-lists";
@@ -15,6 +15,7 @@ import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import type { CommandIn } from "./keymap";
 import { lookOf } from "./reveal";
+import { Unpushed } from "./row-marks";
 import { moreCommits } from "./sidebar-stops";
 import type { ChangesStop } from "./sidebar-stops";
 import type { SidebarStyles } from "./sidebar-styles";
@@ -58,9 +59,11 @@ const dates = rowDates();
 
 interface CommitRowProps {
   group: CommitGroup;
-  commit: Commit;
+  commit: ListedCommit;
   // How many files it changes, once that's counted.
   files: number | undefined;
+  // The name of the remote branch the head is pushed to, if there's one.
+  pushedTo: string | undefined;
   // Whether it's what's selected in Commits.
   selected: boolean;
   // When the rows were rendered, in milliseconds since 1970.
@@ -72,15 +75,17 @@ interface CommitRowProps {
 }
 
 // A commit's row, as Sublime Merge's list of commits has one: its subject, with how many files it
-// changes at the line's end, where that's more than one, and under it, smaller, dimmed and in
-// italics, its author's name, with when it was written at the line's end, so the subject has the
-// row's width, as narrow as the sidebar starts. Pressed, it selects the commit, so Files lists its files. With
-// focus in it, keys move focus on through Commits, → moves it into the commit's files' diffs, and
-// Escape selects COMMITS's heading.
+// changes at the line's end, where that's more than one, after a mark where the remote branch the
+// head is pushed to hasn't it, and under it, smaller, dimmed and in italics, its author's name, with
+// when it was written at the line's end, so the subject has the row's width, as narrow as the
+// sidebar starts. Pressed, it selects the commit, so Files lists its files. With focus in it, keys
+// move focus on through Commits, → moves it into the commit's files' diffs, and Escape selects
+// COMMITS's heading.
 function RowOfCommit({
   group,
   commit,
   files,
+  pushedTo,
   selected,
   now,
   onSelect,
@@ -131,6 +136,7 @@ function RowOfCommit({
           >
             {commit.subject}
           </Text>
+          <Unpushed unpushed={commit.unpushed} to={pushedTo} style={commitStyles.detail} />
           {badge === undefined ? null : (
             <Text style={[commitStyles.badge, selected && commitStyles.raisedBadge]}>{badge}</Text>
           )}

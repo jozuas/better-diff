@@ -69,6 +69,10 @@ export const comparisonRpc = defineRpc({
     defaultFrom: z.enum(["kept", "pullRequest", "paseo", "remote", "usual"]).nullable(),
     // The number of the pull request of the branch checked out, if it has one.
     pullRequest: z.int().positive().nullable(),
+    // The remote branch the head is pushed to, where it's a branch: the one `@{push}` names, or
+    // where git finds none, its upstream, where that's on the remote it's pushed to and isn't one
+    // of those the default base can be. None before it's first pushed, or where that's the base.
+    pushed: compared.nullable(),
     // Where the comparison starts from, as `git diff base...head` does: none without a base, while
     // the head has no commit, or where the two have no common history.
     mergeBase: hash.nullable(),
@@ -110,11 +114,17 @@ const page = z.object({
   skip: z.int().nonnegative().optional(),
 });
 
+// A commit, as a group lists it: whether the remote branch hasn't it that commits.list is given.
+const listedCommit = commit.extend({ unpushed: z.boolean() });
+
+export type ListedCommit = z.infer<typeof listedCommit>;
+
 export const commitsRpc = defineRpc({
   name: "commits.list",
-  input: page,
+  // With the commit at the remote branch the head is pushed to, where there's one.
+  input: page.extend({ pushed: hash.nullable() }),
   output: z.object({
-    commits: z.array(commit),
+    commits: z.array(listedCommit),
     // Whether the range has more after those listed.
     more: z.boolean(),
   }),

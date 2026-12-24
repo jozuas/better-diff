@@ -2,6 +2,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
 import { Text, View } from "react-native";
+import type { TextStyle } from "react-native";
 
 import { pendingLabel } from "./review-list";
 import type { SidebarStyles as Styles } from "./sidebar-styles";
@@ -38,6 +39,22 @@ export function ReviewedCheck({
     <View accessibilityRole="image" accessibilityLabel="Reviewed" style={styles.pending}>
       <Icon name="Check" size={styles.pendingIcon} color={theme.colors.statusSuccess} />
     </View>
+  ) : null;
+}
+
+interface UnpushedProps {
+  unpushed: boolean;
+  // The name of the remote branch the head is pushed to, if there's one.
+  to: string | undefined;
+  style: TextStyle;
+}
+
+// An arrow on the row of a commit the remote branch hasn't.
+export function Unpushed({ unpushed, to, style }: UnpushedProps): ReactElement | null {
+  return unpushed && to !== undefined ? (
+    <Text role="img" accessibilityLabel={`Unpushed to ${to}`} style={style}>
+      ↑
+    </Text>
   ) : null;
 }
 

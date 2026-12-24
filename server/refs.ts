@@ -13,22 +13,48 @@ export interface Tip {
   names: string;
   // The path of the worktree that has it checked out, or empty.
   worktree: string;
+  // The branch `git push` pushes it to, as `@{push}` names it, by its full name, whether or not the
+  // repository has it, as before the first push. Empty where git finds none.
+  push: string;
+  // Its upstream, by its full name, where that's on the remote `git push` pushes it to. Empty where
+  // it has none.
+  tracked: string | undefined;
   // The hash it names, whether or not the repository has the commit.
   commit: string;
 }
 
 // What `git for-each-ref` prints of each branch, each after a NUL, so that the newline it ends each
 // branch with ends the last, a hash, which has none of its own.
-const tipFields = ["refname", "symref", "worktreepath", "objectname"] as const;
+const tipFields = [
+  "refname",
+  "symref",
+  "worktreepath",
+  "push",
+  "push:remotename",
+  "upstream",
+  "upstream:remotename",
+  "objectname",
+] as const;
 
 const tipFormat = tipFields.map((field) => `%00%(${field})`).join("");
 
 const printedTip = z
-  .tuple([z.string(), z.string(), z.string(), z.string()])
-  .transform(([ref, names, worktree, commit]) => ({
+  .tuple([
+    z.string(),
+    z.string(),
+    z.string(),
+    z.string(),
+    z.string(),
+    z.string(),
+    z.string(),
+    z.string(),
+  ])
+  .transform(([ref, names, worktree, push, pushRemote, upstream, upstreamRemote, commit]) => ({
     ref,
     names,
     worktree,
+    push,
+    tracked: upstreamRemote === pushRemote ? upstream : undefined,
     commit: commit.trimEnd(),
   }));
 
@@ -79,7 +105,7 @@ async function lastOf(directory: string, hashes: readonly string[]): Promise<Map
 }
 
 // A branch, with what its last commit says of it.
-export interface Ref extends Omit<Tip, "commit"> {
+export interface Ref extends Pick<Tip, "ref" | "names" | "worktree"> {
   // The commit it's at, or none where the repository hasn't the commit it names.
   commit: string | null;
   // Its last commit's subject, and when it was committed: nothing, and never, without a commit.
@@ -148,4 +174,20 @@ export function namesAmong(refs: readonly Pick<Tip, "ref">[]): (ref: string) => 
 // The name of the directory of the worktree that has the branch checked out, if one has.
 export function worktreeOf({ worktree }: Pick<Tip, "worktree">): string | null {
   return worktree === "" ? null : basename(worktree);
+}
+
+// The remote branch the branch is pushed to, if the repository can have one, by its full name: its
+// `@{push}`, or where git finds none, its upstream, where that's on the remote it's pushed to, as
+// of the branch Paseo checks out for a fork's pull request, which it has pushed as `HEAD`, a name
+// git finds no `@{push}` by. Not an upstream that's one of the bases, which the branch came off, as
+// git has it track the remote branch it's made from.
+export function pushedTo(
+  tips: readonly Tip[],
+  branch: string | null,
+  bases: readonly (string | undefined)[],
+): string | undefined {
+  const tip = tips.find(({ ref }) => ref === branch);
+  const target = tip?.push === "" && !bases.includes(tip.tracked) ? tip.tracked : tip?.push;
+
+  return target?.startsWith("refs/remotes/") === true ? target : undefined;
 }

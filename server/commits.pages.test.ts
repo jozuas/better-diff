@@ -6,8 +6,10 @@ import { commit, hashOf } from "../test/commits";
 import { inRepository, runGit, timeout } from "../test/repository";
 import { listCommits } from "./commits";
 
-async function list(input: Parameters<typeof listCommits>[0]): ReturnType<typeof listCommits> {
-  const listed = await listCommits(commitsRpc.input.parse(input));
+async function list(
+  input: Omit<Parameters<typeof listCommits>[0], "pushed">,
+): ReturnType<typeof listCommits> {
+  const listed = await listCommits(commitsRpc.input.parse({ ...input, pushed: null }));
 
   return commitsRpc.output.parse(listed);
 }
