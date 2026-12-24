@@ -6,6 +6,7 @@ import {
   commitRow,
   commitTwice,
   comparisonBar,
+  pickerRow,
   pressOn,
   showTab,
 } from "./commits";
@@ -170,6 +171,12 @@ test("a removed line of a comparison with a base picked for the tab has no comme
   await expect(button(page, addComment)).toHaveCount(0);
 
   await pressOn(page, "next", "next", "Shift+Enter");
+  // The tab can compare with the default base before it for a moment, until it hears it's kept.
+  await button(page, "Base: next").click();
+
+  await expect(pickerRow(page, "base", "Default: next")).toContainText("Kept for fix-login");
+
+  await page.keyboard.press("Escape");
   await comment(page, "delta", body);
   await expectBetween(page, body, "delta", "DELTA");
 

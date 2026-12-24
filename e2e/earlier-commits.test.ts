@@ -33,6 +33,8 @@ test("a line of a selected commit that HEAD still has is commented on as HEAD's,
   await showTab(page, "Commits");
   await commitRow(page, "COMMITS (3)", "Shout bravo").click();
 
+  // The branch's diff, which has its line, stays shown until the commit's is read.
+  await expect(line(page, "BRAVO!")).toHaveCount(0);
   await expect(line(page, "bravo")).toBeVisible();
   await expectUnder(page, "Keep this", "charlie");
   await expect(pending(page, "Why louder?")).toHaveCount(0);
