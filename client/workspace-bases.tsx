@@ -1,21 +1,22 @@
 import { useRpc, useWorkspace } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { basesIn, keepBaseRpc, sameBases } from "../shared/kept-base";
-import type { Bases } from "../shared/kept-base";
-import type { Picked } from "./comparison";
+import { pullRequestRpc } from "../shared/pull-request";
+import type { GivenBases, Picked } from "./comparison";
 import { afterKept } from "./picker";
 import type { KeptBase } from "./picker";
+import { pullRequestAsked, pullRequestQuery } from "./pull-request";
 
 // Changes what a tab picked, from what it has picked then.
 type ChangePicked = (change: (picked: Picked) => Picked) => void;
 
-// The bases the workspace keeps, by the branches they're kept for, and what has it keep another or
-// forget one, and once it has, the tab pick what it does then, or says why it couldn't.
+// What the default base of the workspace is worked out by, and what has the workspace keep another
+// base or forget one, and once it has, the tab pick what it does then, or says why it couldn't.
 export interface BasesState {
-  kept: Bases;
+  given: GivenBases;
   onKeep: (kept: KeptBase, onPicked: ChangePicked) => void;
 }
 
@@ -29,11 +30,14 @@ interface WorkspaceBasesProps {
 
 // The bases kept on the workspace, as the plugin's server keeps them, so that they're the bases in
 // its other tabs too, and on the host's other clients, as Paseo tells each of them of the
-// workspace's metadata.
+// workspace's metadata, and the workspace's pull request, as Paseo reads it.
 export function WorkspaceBases({ workspace, directory, children }: WorkspaceBasesProps): ReactNode {
   const toast = useToast();
   const keepBase = useRpc(keepBaseRpc);
-  const kept = useWorkspace(workspace, (each) => basesIn(each.metadata), sameBases) ?? {};
+  const readPullRequest = useRpc(pullRequestRpc);
+  const bases = useWorkspace(workspace, (each) => basesIn(each.metadata), sameBases) ?? {};
+  const branch = useWorkspace(workspace, (each) => each.branch) ?? null;
+  const pullRequest = useQuery(pullRequestQuery(workspace, branch, readPullRequest));
 
   const keep = useMutation({
     mutationFn: async (given: { base: KeptBase; onPicked: ChangePicked }) => {
@@ -50,7 +54,7 @@ export function WorkspaceBases({ workspace, directory, children }: WorkspaceBase
   return (
     <>
       {children({
-        kept,
+        given: { bases, pullRequest: pullRequestAsked(pullRequest) },
         onKeep: (base, onPicked) => {
           keep.mutate({ base, onPicked });
         },

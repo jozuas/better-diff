@@ -5,7 +5,8 @@ import type { Locator, Page } from "@playwright/test";
 
 import { branchAt, commit, remoteBranch, startOn } from "../test/commits";
 import { runGit, worktreeFile, writeFile } from "../test/repository";
-import { group } from "./panel";
+import { expect } from "./fixtures";
+import { button, group } from "./panel";
 
 // What git prints, a line each.
 export function gitLines(repository: string, args: readonly string[]): string[] {
@@ -222,4 +223,19 @@ export function hint(page: Page, keys: string, does: string): Locator {
 // A row of the picker of the base or the head, by what it's called.
 export function pickerRow(page: Page, picking: keyof typeof pickers, name: string): Locator {
   return picker(page, picking).getByRole("button", { name, exact: true });
+}
+
+// Opens the base's picker from its name in the bar, types the branch's name, which moves to the
+// first row that has it, and presses the keys that close the picker.
+export async function pressOn(
+  page: Page,
+  base: string,
+  branch: string,
+  keys: string,
+): Promise<void> {
+  await button(page, `Base: ${base}`).click();
+  await pickerField(page, "base").fill(branch);
+  await expect(pickerRow(page, "base", branch)).toBeVisible();
+  await page.keyboard.press(keys);
+  await expect(picker(page, "base")).toHaveCount(0);
 }

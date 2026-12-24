@@ -5,6 +5,13 @@ import { comparisonOf } from "../test/compared";
 import { comparisonQuery } from "./comparison";
 import type { Comparison } from "./comparison";
 
+const pullRequest = {
+  number: 12,
+  branch: "a",
+  base: "main",
+  repository: "ada/app",
+};
+
 const pick = fc.constantFrom("default", "worktree", "refs/heads/a", "1234abcd");
 
 const asked = fc.record(
@@ -16,11 +23,12 @@ const asked = fc.record(
       fc.constantFrom("refs/heads/a", "refs/remotes/origin/a"),
       { noNullPrototype: true },
     ),
+    pullRequest: fc.constantFrom(null, pullRequest, { ...pullRequest, base: "next" }),
   },
   { noNullPrototype: true },
 );
 
-test("a comparison is read of the directory's worktree, with what's picked and the bases kept", async () => {
+test("a comparison is read of the directory's worktree, with what's picked, the bases kept and the pull request", async () => {
   await fc.assert(
     fc.asyncProperty(asked, async (picked) => {
       const comparison = comparisonOf();
@@ -45,8 +53,8 @@ async function read(): Promise<Comparison> {
   return comparisonOf();
 }
 
-test("the query of a comparison is of its directory's commits, and another for another directory, what's picked or the bases kept", () => {
-  const picked = { base: "default", head: "worktree", bases: {} };
+test("the query of a comparison is of its directory's commits, and another for another directory, what's picked, the bases kept or the pull request", () => {
+  const picked = { base: "default", head: "worktree", bases: {}, pullRequest: null };
 
   expect(comparisonQuery("/repository", picked, read).queryKey.slice(0, 3)).toStrictEqual([
     "commits",
@@ -65,4 +73,12 @@ test("the query of a comparison is of its directory's commits, and another for a
       expect(JSON.stringify(key) === JSON.stringify(otherKey)).toBe(same);
     }),
   );
+});
+
+test("a comparison is read only once the pull request has been asked for, whether or not there is one", () => {
+  const picked = { base: "default", head: "worktree", bases: {} };
+
+  expect(comparisonQuery("/", { ...picked, pullRequest: undefined }, read).enabled).toBe(false);
+  expect(comparisonQuery("/", { ...picked, pullRequest: null }, read).enabled).toBe(true);
+  expect(comparisonQuery("/", { ...picked, pullRequest }, read).enabled).toBe(true);
 });

@@ -24,6 +24,7 @@ import { applyGroup, readGroup } from "./server/groups";
 import { syntaxColors } from "./server/highlight";
 import { ignore, readExcludesFile, readPatterns } from "./server/ignore";
 import { markFiles, readReviewed } from "./server/marks";
+import { readPullRequest } from "./server/pull-requests";
 import { reviewsKept } from "./server/reviews";
 import { keepWorktree } from "./server/snapshots";
 import { unsubscribeAll } from "./server/subscribers";
@@ -55,6 +56,7 @@ import {
 } from "./shared/diff";
 import { excludesFileRpc, ignoreRpc, patternsRpc } from "./shared/ignore";
 import { keepBaseRpc } from "./shared/kept-base";
+import { pullRequestRpc } from "./shared/pull-request";
 import { reviewChangeRpc } from "./shared/review";
 import { viewSettings } from "./shared/settings";
 import { keepWorktreeRpc, markRpc, reviewedRpc } from "./shared/snapshots";
@@ -82,6 +84,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(syntaxColorsRpc, syntaxColors);
   server.handle(comparisonRpc, readComparison);
   server.handle(keepBaseRpc, bases.keep);
+  server.handle(pullRequestRpc, readPullRequest);
   server.handle(branchesRpc, listBranches);
   server.handle(distanceRpc, readDistance);
   server.handle(resolveRpc, resolveCommit);

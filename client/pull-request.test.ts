@@ -1,0 +1,79 @@
+import type { RpcOutput } from "@getpaseo/plugin";
+import * as fc from "fast-check";
+import { expect, test } from "vitest";
+
+import type { pullRequestRpc } from "../shared/pull-request";
+import { pullRequestAsked, pullRequestQuery } from "./pull-request";
+
+type Read = RpcOutput<typeof pullRequestRpc>;
+
+const pullRequest = { number: 12, branch: "fix-login", base: "next", repository: "ada/app" };
+const found: Read = { read: true, pullRequest };
+const none: Read = { read: true, pullRequest: null };
+const unread: Read = { read: false, pullRequest: null };
+
+async function read(): Promise<Read> {
+  await Promise.resolve();
+
+  return found;
+}
+
+test("the pull request is read of the workspace", async () => {
+  const inputs: unknown[] = [];
+
+  const query = pullRequestQuery("w", "fix-login", async (input) => {
+    inputs.push(input);
+    await Promise.resolve();
+
+    return found;
+  });
+
+  await expect(query.queryFn()).resolves.toBe(found);
+  expect(inputs).toStrictEqual([{ workspace: "w" }]);
+});
+
+test("the pull request is read anew of another workspace, and once another branch is checked out, or none", () => {
+  const of = fc.record({
+    workspace: fc.constantFrom("one", "other"),
+    branch: fc.constantFrom("one", "other", null),
+  });
+
+  fc.assert(
+    fc.property(of, of, (one, other) => {
+      const same = JSON.stringify(one) === JSON.stringify(other);
+      const key = pullRequestQuery(one.workspace, one.branch, read).queryKey;
+      const otherKey = pullRequestQuery(other.workspace, other.branch, read).queryKey;
+
+      expect(JSON.stringify(key) === JSON.stringify(otherKey)).toBe(same);
+    }),
+  );
+
+  expect(pullRequestQuery("w", null, read).queryKey[0]).toBe("pull request");
+});
+
+test("the pull request is asked for again each second until Paseo has read the worktree, and then, or after a read that failed, every ten", () => {
+  const { refetchInterval, retry } = pullRequestQuery("w", "fix-login", read);
+
+  expect([unread, found, none].map((data) => refetchInterval({ state: { data } }))).toStrictEqual([
+    1000, 10_000, 10_000,
+  ]);
+  expect(refetchInterval({ state: { data: undefined } })).toBe(10_000);
+  expect(retry).toBe(false);
+});
+
+test("while it's read of another branch, the pull request is the last one's", () => {
+  const { placeholderData } = pullRequestQuery("w", "fix-login", read);
+
+  expect(placeholderData(found)).toBe(found);
+});
+
+test.each([
+  ["that's read", { data: found, error: null }, pullRequest],
+  ["there's none of", { data: none, error: null }, null],
+  ["Paseo hasn't read yet", { data: unread, error: null }, null],
+  ["that hasn't been asked for", { data: undefined, error: null }, undefined],
+  ["that can't be read", { data: undefined, error: new Error("Gone.") }, null],
+  ["whose last read failed", { data: found, error: new Error("Gone.") }, pullRequest],
+])("a pull request %s", (_, query, asked) => {
+  expect(pullRequestAsked(query)).toStrictEqual(asked);
+});

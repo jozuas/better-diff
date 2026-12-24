@@ -13,7 +13,7 @@ import type { SelectedRead } from "./committed-files";
 import { commitsReadOf, comparedOf, narrowingReadOf } from "./compared-model";
 import type { CommitsRead, Compared, Read } from "./compared-model";
 import { comparisonQuery, forgotten } from "./comparison";
-import type { Comparison, Picked, SelectedCommit } from "./comparison";
+import type { Comparison, GivenBases, Picked, SelectedCommit } from "./comparison";
 import { toggled } from "./groups";
 import type { Changes, Hidden, Open } from "./groups";
 import { selecting, selectionNow, showing } from "./kept-selection";
@@ -34,9 +34,9 @@ import type { BasesState } from "./workspace-bases";
 
 type Listed = RpcOutput<typeof changesRpc>;
 
-// What a tab compares, as it keeps it, by the bases its workspace keeps, with what hears it change.
-interface Comparing extends Picked {
-  bases: BasesState["kept"];
+// What a tab compares, as it keeps it, by what its workspace's default base is worked out by, with
+// what hears it change.
+interface Comparing extends Picked, GivenBases {
   selected: Selected | undefined;
   onPicked: (picked: Picked) => void;
   // Selects COMMITS's heading in place of what's gone, as a commit its group no longer lists is.
@@ -263,7 +263,7 @@ function useKeptState(
 
   const [compared, commits, comparison] = useCompared(directory, changes, sinceReview, {
     ...picked,
-    bases: bases.kept,
+    ...bases.given,
     selected: keptSelection,
     onPicked: setPicked,
     onGone: () => {
@@ -364,7 +364,7 @@ interface KeptPanelProps {
   changes: Listed | undefined;
   // The changes since the last review, as read.
   sinceReview: SinceReviewState;
-  // The bases the workspace keeps.
+  // What the workspace's default base is worked out by.
   bases: BasesState;
   children: (kept: KeptPanelState) => ReactElement;
 }

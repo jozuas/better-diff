@@ -2,6 +2,7 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
 import type { Compared, commitRpc, comparisonRpc } from "../shared/comparison";
 import type { Bases } from "../shared/kept-base";
+import type { PullRequest } from "../shared/pull-request";
 import type { CompareTargets } from "./panel-keys";
 import { commitsOf } from "./refresh";
 
@@ -25,22 +26,39 @@ type ReadComparison = (input: RpcInput<typeof comparisonRpc>) => Promise<Compari
 interface ComparisonQuery {
   queryKey: string[];
   queryFn: () => Promise<Comparison>;
+  enabled: boolean;
 }
 
-// The query of the comparison of what a tab picked, with the bases its workspace keeps: another once
-// either is, and of the directory's commits, as every query that's read again as those change is.
+// What the default base is worked out by: the bases the workspace keeps, and its pull request, if it
+// has one, or undefined until it's been asked for.
+export interface GivenBases {
+  bases: Bases;
+  pullRequest: PullRequest | null | undefined;
+}
+
+// The query of the comparison of what a tab picked, by what the default base is worked out by:
+// another once either is, and of the directory's commits, as every query that's read again as those
+// change is. It waits until the pull request has been asked for, so that it isn't read of another
+// base first.
 export function comparisonQuery(
   directory: string,
-  { base, head, bases }: Picked & { bases: Bases },
+  { base, head, bases, pullRequest: asked }: Picked & GivenBases,
   read: ReadComparison,
 ): ComparisonQuery {
+  const pullRequest = asked ?? null;
+
   return {
-    queryKey: [...commitsOf(directory), "comparison", base, head, JSON.stringify(bases)],
+    queryKey: [
+      ...commitsOf(directory),
+      "comparison",
+      JSON.stringify([base, head, bases, pullRequest]),
+    ],
     queryFn: async () => {
-      const comparison = await read({ directory, base, head, bases });
+      const comparison = await read({ directory, base, head, bases, pullRequest });
 
       return comparison;
     },
+    enabled: asked !== undefined,
   };
 }
 

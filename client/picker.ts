@@ -192,6 +192,7 @@ interface Read {
 // Where the default base comes from, but for one of the usual names, which says so itself.
 const sources = new Map<Comparison["defaultFrom"], (comparison: Comparison) => string>([
   ["kept", ({ worktree }) => `Kept for ${worktree.name}`],
+  ["pullRequest", ({ pullRequest }) => `Base of pull request #${pullRequest}`],
   ["paseo", () => "Paseo's base for the worktree"],
   ["remote", () => "The default branch of origin"],
 ]);

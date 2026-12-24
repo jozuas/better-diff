@@ -9,7 +9,7 @@ import {
   hint,
   keepPaseoBase,
   picker,
-  pickerField,
+  pressOn,
   pickerRow,
   showTab,
 } from "./commits";
@@ -29,16 +29,6 @@ function withBranches(repository: string): void {
 
 function pin(page: Page, name: string) {
   return pickerRow(page, "base", name).getByRole("img", { name: "Kept for the branch" });
-}
-
-// Opens the base's picker from its name in the bar, types the branch's name, which moves to the
-// first row that has it, and presses the keys that close the picker.
-async function pressOn(page: Page, base: string, branch: string, keys: string): Promise<void> {
-  await button(page, `Base: ${base}`).click();
-  await pickerField(page, "base").fill(branch);
-  await expect(pickerRow(page, "base", branch)).toBeVisible();
-  await page.keyboard.press(keys);
-  await expect(picker(page, "base")).toHaveCount(0);
 }
 
 test("Shift+Enter in the base's picker keeps the branch as the base for the branch checked out, in every tab and client, but one that picked its own, once Paseo reloads too, and in no git config, until a press with Shift on it again forgets it", async ({

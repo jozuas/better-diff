@@ -7,6 +7,7 @@ import { compared } from "../shared/comparison";
 import type { Compared, Pickable, branchesRpc, comparisonRpc } from "../shared/comparison";
 import { distanceBetween, hashOf, mergeBaseOf, namedCommit } from "./commits";
 import { git } from "./git";
+import { pullRequestBases } from "./pull-requests";
 import { nameOf, namesAmong, refsAt, refsOf, tipsOf, worktreeOf } from "./refs";
 import type { Ref, Tip } from "./refs";
 import { gitPathOf, paseoWorktreeFile } from "./repository";
@@ -124,7 +125,7 @@ async function pickedOf(
 }
 
 // The branches the default base is the first of that the repository has, after the one kept for the
-// branch checked out, the one Paseo keeps and the one the remote's HEAD names.
+// branch checked out, its pull request's, the one Paseo keeps and the one the remote's HEAD names.
 const usualBases = [
   "refs/remotes/origin/main",
   "refs/remotes/origin/master",
@@ -134,19 +135,21 @@ const usualBases = [
 
 type DefaultFrom = NonNullable<RpcOutput<typeof comparisonRpc>["defaultFrom"]>;
 
-// What's kept of which base is the default one: by the workspace, for the branch checked out, and
-// by Paseo, for the worktree.
-interface KeptBases {
+// What says which base is the default one: the one the workspace keeps for the branch checked out,
+// those that can be the base of the branch's pull request, the likeliest first, and the one Paseo
+// keeps for the worktree.
+interface GivenBases {
   kept: string | undefined;
+  pullRequest: readonly string[];
   paseo: string | undefined;
 }
 
 // The default base, and which it is: the first of those the repository has, with the commit it
-// names, other than the branch checked out, of the one kept for that branch, the one Paseo keeps for
-// the worktree, the remote's default branch, and the usual ones.
+// names, other than the branch checked out, of the one kept for that branch, its pull request's, the
+// one Paseo keeps for the worktree, the remote's default branch, and the usual ones.
 function defaultBaseOf(
   branches: Branches,
-  { kept, paseo }: KeptBases,
+  { kept, pullRequest, paseo }: GivenBases,
   checkedOutRef: string | null,
 ): { base: Compared; from: DefaultFrom } | undefined {
   const { refs } = branches;
@@ -154,6 +157,7 @@ function defaultBaseOf(
 
   const candidates: [DefaultFrom, string | undefined][] = [
     ["kept", kept],
+    ...pullRequest.map((ref): [DefaultFrom, string] => ["pullRequest", ref]),
     ["paseo", paseo],
     ["remote", remoteHead?.names],
     ...usualBases.map((ref): [DefaultFrom, string] => ["usual", ref]),
@@ -223,6 +227,7 @@ export function commitsVersion(
 export async function readComparison({
   directory,
   bases,
+  pullRequest,
   base: pickedBase,
   head: pickedHead,
 }: RpcInput<typeof comparisonRpc>): Promise<RpcOutput<typeof comparisonRpc>> {
@@ -235,7 +240,20 @@ export async function readComparison({
   const refs = await refsAt(directory, sources.tips);
   const branches = { refs, name: namesAmong(refs) };
 
-  const byDefault = defaultBaseOf(branches, { kept, paseo: sources.paseoBase }, worktree.ref);
+  // Paseo can have read it before another branch was checked out.
+  const ofBranch = worktree.ref === `refs/heads/${pullRequest?.branch}` ? pullRequest : null;
+
+  const byDefault = defaultBaseOf(
+    branches,
+    {
+      kept,
+      // Stryker disable next-line ArrayDeclaration: no branch has the name that's there instead.
+      pullRequest: ofBranch === null ? [] : await pullRequestBases(directory, ofBranch),
+      paseo: sources.paseoBase,
+    },
+    worktree.ref,
+  );
+
   const defaultBase = byDefault?.base;
   const usual = { worktree, defaultBase };
 
@@ -261,6 +279,7 @@ export async function readComparison({
     },
     defaultBase: defaultBase ?? null,
     defaultFrom: byDefault?.from ?? null,
+    pullRequest: ofBranch?.number ?? null,
     ...(await between(directory, comparedWith?.commit ?? null, (otherHead ?? worktree).commit)),
     version: commitsVersion(
       {

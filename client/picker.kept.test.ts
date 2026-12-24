@@ -42,11 +42,12 @@ function keptBy(comparison: Comparison, picking: Picking = "base"): [string, str
 
 test.each([
   ["kept", "Kept for fix-login"],
+  ["pullRequest", "Base of pull request #12"],
   ["paseo", "Paseo's base for the worktree"],
   ["remote", "The default branch of origin"],
   ["usual", ""],
 ] as const)("the default base's row says where it comes from, from %j: %j", (defaultFrom, says) => {
-  const [first] = rowsOf(comparisonOf({ defaultFrom }));
+  const [first] = rowsOf(comparisonOf({ defaultFrom, pullRequest: 12 }));
 
   expect(first).toHaveProperty("label", "Default: origin/main");
   expect(first).toHaveProperty("detail", says);

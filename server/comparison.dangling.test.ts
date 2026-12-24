@@ -79,6 +79,7 @@ test("compares as without it a branch that names a commit the repository hasn't:
       picked: { base: "default", head: "worktree" },
       defaultBase: master,
       defaultFrom: "usual",
+      pullRequest: null,
       mergeBase: work,
       ahead: 0,
       behind: 0,

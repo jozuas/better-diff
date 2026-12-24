@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { diff, hideWhitespace, numbering } from "./diff";
 import { bases } from "./kept-base";
+import { pullRequest } from "./pull-request";
 
 // A commit's name, in full, which names nothing else to git, as an option would.
 export const hash = z.string().regex(/^[0-9a-f]+$/u);
@@ -38,9 +39,13 @@ export type Compared = z.infer<typeof compared>;
 
 export const comparisonRpc = defineRpc({
   name: "comparison.read",
-  // What the tab picked of each, and the bases its workspace keeps, by the branches they're kept
-  // for.
-  input: picked.extend({ directory: z.string(), bases }),
+  // What the tab picked of each, the bases its workspace keeps, by the branches they're kept for,
+  // and its pull request, if Paseo has read one.
+  input: picked.extend({
+    directory: z.string(),
+    bases,
+    pullRequest: pullRequest.nullable(),
+  }),
   output: z.object({
     // The worktree's HEAD: the branch checked out, or the commit it's detached at.
     worktree: compared,
@@ -56,11 +61,14 @@ export const comparisonRpc = defineRpc({
     // commit, and but for the branch checked out as the head, which is the worktree.
     picked,
     // The default base: the first of those the repository has, other than the branch checked
-    // out, of the one the workspace keeps for that branch, the one Paseo keeps for the worktree, the
-    // remote's default branch, and `origin/main`, `origin/master`, `main` and `master`.
+    // out, of the one the workspace keeps for that branch, the base of that branch's pull request,
+    // the one Paseo keeps for the worktree, the remote's default branch, and `origin/main`,
+    // `origin/master`, `main` and `master`.
     defaultBase: compared.nullable(),
     // Which of those it is, the last four of them all as `usual`: none without a default base.
-    defaultFrom: z.enum(["kept", "paseo", "remote", "usual"]).nullable(),
+    defaultFrom: z.enum(["kept", "pullRequest", "paseo", "remote", "usual"]).nullable(),
+    // The number of the pull request of the branch checked out, if it has one.
+    pullRequest: z.int().positive().nullable(),
     // Where the comparison starts from, as `git diff base...head` does: none without a base, while
     // the head has no commit, or where the two have no common history.
     mergeBase: hash.nullable(),
