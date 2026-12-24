@@ -20,6 +20,7 @@ import {
 import { listBranches, readComparison } from "./server/comparison";
 import { readContents } from "./server/contents";
 import { applyFile, applyLines, applyMode, readDiff } from "./server/diff";
+import { readFetched } from "./server/fetched";
 import { applyGroup, readGroup } from "./server/groups";
 import { syntaxColors } from "./server/highlight";
 import { ignore, readExcludesFile, readPatterns } from "./server/ignore";
@@ -43,6 +44,7 @@ import {
   committedNumberingRpc,
   comparisonRpc,
   distanceRpc,
+  fetchedRpc,
   resolveRpc,
 } from "./shared/comparison";
 import { contentsRpc } from "./shared/contents";
@@ -87,6 +89,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(pullRequestRpc, readPullRequest);
   server.handle(branchesRpc, listBranches);
   server.handle(distanceRpc, readDistance);
+  server.handle(fetchedRpc, readFetched);
   server.handle(resolveRpc, resolveCommit);
   server.handle(commitsRpc, listCommits);
   server.handle(changedRpc, countChanged);

@@ -1,7 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
 import { useContext, useEffect, useMemo, useState } from "react";
-import type { StyleProp, ViewStyle } from "react-native";
+import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 import { StyleSheet, Text, View } from "react-native";
 
 import { FontSizesContext } from "./fonts";
@@ -31,6 +31,9 @@ function useStyles(theme: PluginTheme) {
         },
         // Larger than the button's label, as a key's symbol is hard to read small.
         text: { fontSize: fonts.text, color: theme.colors.foreground },
+        // Over as many lines as it takes to be no wider than what it's under.
+        whole: { maxWidth: "100%" },
+        detail: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
         // Above the button, centred on it, however wide the name.
         above: {
           position: "absolute",
@@ -103,6 +106,50 @@ export function ShortcutTip({
       <Text selectable={false} numberOfLines={1} style={styles.text}>
         {shortcut}
       </Text>
+    </View>
+  ) : null;
+}
+
+interface DetailProps {
+  detail: string | undefined;
+  style: TextStyle;
+}
+
+// What a tip says under what it says first, if anything.
+function Detail({ detail, style }: DetailProps): ReactElement | null {
+  return detail === undefined ? null : (
+    <Text selectable={false} style={style}>
+      {detail}
+    </Text>
+  );
+}
+
+interface WholeTipProps extends Omit<ShortcutTipProps, "shortcut"> {
+  // What the button says, whole, with its shortcut.
+  text: string;
+  detail: string | undefined;
+}
+
+// The whole of what a button cuts short, with its shortcut, and on a line after that, dimmed, what
+// else there is to say of it. It shows once the pointer rests on the button, under what positions
+// the tip, and no wider than that: what the button is in, where the button's own position is static.
+// The pointer passes through it to what's under it.
+export function WholeTip({
+  text,
+  detail,
+  resting,
+  style,
+  theme,
+}: WholeTipProps): ReactElement | null {
+  const styles = useStyles(theme);
+  const shown = useAfterDelay(resting);
+
+  return shown ? (
+    <View role="tooltip" pointerEvents="none" style={[styles.tip, styles.whole, style]}>
+      <Text selectable={false} style={styles.text}>
+        {text}
+      </Text>
+      <Detail detail={detail} style={styles.detail} />
     </View>
   ) : null;
 }

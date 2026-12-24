@@ -2,12 +2,14 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement, RefObject } from "react";
 import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import type { ViewStyle } from "react-native";
 
 import { BranchPicker } from "./branch-picker";
 import type { BarShown } from "./compared-model";
 import { barNames, swapped } from "./comparison";
 import type { Comparison, Picked } from "./comparison";
 import { useStartEllipsis } from "./ellipsis";
+import { FetchedTip } from "./fetched-tip";
 import { FontSizesContext } from "./fonts";
 import { Hoverable, TintLayer } from "./hoverable";
 import { IconButton } from "./icon-button";
@@ -17,7 +19,7 @@ import { compareKeyText, pickedWith, pickerLabels } from "./picker";
 import type { KeptBase, Picking } from "./picker";
 import { Popup } from "./popup";
 import { Failed } from "./queried";
-import { NameTip, ShortcutTip } from "./shortcut-tip";
+import { nameTip } from "./shortcuts";
 import { onMac, pointUnder } from "./web";
 
 function useStyles(theme: PluginTheme) {
@@ -27,8 +29,10 @@ function useStyles(theme: PluginTheme) {
     () =>
       StyleSheet.create({
         // As tall as the tabs' bar over it, with a line under it, as that has, which parts it from
-        // what's listed under it. The names' text starts where the rows' does.
+        // what's listed under it, over which its names' tips show. The names' text starts where the
+        // rows' does.
         band: {
+          zIndex: 1,
           paddingHorizontal: 10,
           paddingVertical: 6,
           borderBottomWidth: 1,
@@ -36,8 +40,18 @@ function useStyles(theme: PluginTheme) {
         },
         bar: { gap: 2 },
         names: { flexDirection: "row", alignItems: "center", gap: 4 },
-        // Half the bar's room, and what the other leaves of its half.
-        name: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, borderRadius: 6 },
+        // Half the bar's room, and what the other leaves of its half. The bar positions its tip,
+        // rather than the name, so that the tip can be as wide as the bar.
+        name: {
+          position: "static",
+          flexGrow: 1,
+          flexShrink: 1,
+          flexBasis: 0,
+          minWidth: 0,
+          borderRadius: 6,
+        },
+        // From the bar's left edge, where the base is, rather than from its right.
+        baseTip: { left: 0, right: "auto" },
         face: {
           minHeight: fonts.button,
           justifyContent: "center",
@@ -60,6 +74,11 @@ interface NameProps {
   // Which of the two it names, as "Base".
   label: string;
   name: string;
+  directory: string;
+  // The base, for its name, whose tip says when it was last fetched.
+  fetched: Comparison["base"];
+  // Where its tip shows from, where that's elsewhere than the bar's right edge.
+  tipStyle?: ViewStyle;
   // How the key that opens its picker is written.
   shortcut: string | undefined;
   onPress: () => void;
@@ -68,13 +87,16 @@ interface NameProps {
 }
 
 // One of the two names, which opens its picker. One too long for its room is cut short at its
-// start, as it's their ends that tell branches apart, and shows whole once the pointer rests on it.
-// With focus on it, as once its picker closes, the arrows move focus to what's open, as they do
-// with focus nowhere keys act on.
+// start, as it's their ends that tell branches apart, and shows whole once the pointer rests on it,
+// the base's with when it was last fetched. With focus on it, as once its picker closes, the arrows
+// move focus to what's open, as they do with focus nowhere keys act on.
 function Name({
   buttonRef,
   label,
   name,
+  directory,
+  fetched,
+  tipStyle,
   shortcut,
   onPress,
   styles,
@@ -96,15 +118,23 @@ function Name({
       onPress={onPress}
     >
       {({ hovered, pressed }) => (
-        <View style={styles.face}>
-          <TintLayer color={theme.colors.foreground} hovered={hovered} pressed={pressed} filled />
-          <Text nativeID={text} selectable={false} numberOfLines={1} style={styles.text}>
-            {/* Read left to right, though it's cut short at its start. */}
-            {`‎${name}`}
-          </Text>
-          <NameTip name={name} resting={hovered && !pressed} theme={theme} />
-          <ShortcutTip shortcut={shortcut} resting={hovered && !pressed} theme={theme} />
-        </View>
+        <>
+          <View style={styles.face}>
+            <TintLayer color={theme.colors.foreground} hovered={hovered} pressed={pressed} filled />
+            <Text nativeID={text} selectable={false} numberOfLines={1} style={styles.text}>
+              {/* Read left to right, though it's cut short at its start. */}
+              {`‎${name}`}
+            </Text>
+          </View>
+          <FetchedTip
+            directory={directory}
+            text={nameTip(name, shortcut)}
+            base={fetched}
+            resting={hovered && !pressed}
+            style={tipStyle}
+            theme={theme}
+          />
+        </>
       )}
     </Hoverable>
   );
@@ -234,7 +264,7 @@ interface TwoNamesProps extends PickingProps {
 // opens one while Files shows.
 function TwoNames({ base, head, unrelated, styles, ...picking }: TwoNamesProps): ReactElement {
   const id = useId();
-  const { comparison, onPicking, onPick, theme } = picking;
+  const { directory, comparison, onPicking, onPick, theme } = picking;
   const baseRef = useRef<View>(null);
   const headRef = useRef<View>(null);
   const [onPage, setOnPage] = useState(false);
@@ -257,6 +287,9 @@ function TwoNames({ base, head, unrelated, styles, ...picking }: TwoNamesProps):
             buttonRef={baseRef}
             label="Base"
             name={base}
+            directory={directory}
+            fetched={comparison.base}
+            tipStyle={styles.baseTip}
             shortcut={compareKeyText("base", onMac())}
             onPress={() => {
               onPicking("base");
@@ -269,6 +302,8 @@ function TwoNames({ base, head, unrelated, styles, ...picking }: TwoNamesProps):
             buttonRef={headRef}
             label="Head"
             name={head}
+            directory={directory}
+            fetched={null}
             shortcut={compareKeyText("head", onMac())}
             onPress={() => {
               onPicking("head");

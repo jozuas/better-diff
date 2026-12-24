@@ -51,6 +51,7 @@ const commandOptions = {
   "diff-tree": ["-r", "-z", "--find-renames"],
   "rev-list": [],
   "merge-base": [],
+  remote: [],
   // Stryker disable next-line ArrayDeclaration: what follows its options are patterns, any of which a ref matches, so one more matches no fewer.
   "for-each-ref": [],
   "symbolic-ref": [],

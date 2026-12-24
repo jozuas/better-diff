@@ -283,6 +283,18 @@ export const distanceRpc = defineRpc({
   output: z.object({ ahead: z.int().nonnegative(), behind: z.int().nonnegative() }),
 });
 
+export const fetchedRpc = defineRpc({
+  name: "branches.fetched",
+  // A remote branch, by its full name.
+  input: z.object({ directory: z.string(), ref: z.string() }),
+  output: z.object({
+    // The branch's remote, by its name, and the last time it's known the branch was fetched from it,
+    // in seconds since 1970, which it can have been since: none where nothing says it ever was, nor
+    // of a branch of no remote.
+    fetched: z.object({ remote: z.string(), at: z.int() }).nullable(),
+  }),
+});
+
 export const resolveRpc = defineRpc({
   name: "commits.resolve",
   // What's typed in a picker, which can name a commit, as a hash, a tag or `HEAD~3` does.

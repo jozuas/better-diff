@@ -285,7 +285,7 @@ test("the default base is never the branch checked out: the main checkout, on ma
   await expect(comparisonBar(page, "master...main")).toBeVisible();
 });
 
-test("a name too long for its half of the bar is cut short at its start, and shows whole once the pointer rests on it", async ({
+test("a name too long for its half of the bar is cut short at its start, and shows whole under the bar, no wider than it, once the pointer rests on it, with the key that opens its picker", async ({
   app,
   page,
   repository,
@@ -309,5 +309,14 @@ test("a name too long for its half of the bar is cut short at its start, and sho
 
   await head.hover();
 
-  await expect(page.getByRole("tooltip").filter({ hasText: long })).toBeVisible();
+  const tip = page.getByRole("tooltip");
+
+  await expect(tip).toHaveText(`${long} H`);
+  // None of it cut off by what it's in.
+  await expect(tip).toBeInViewport({ ratio: 1 });
+
+  const whole = await box(tip);
+
+  expect(whole.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(whole.width).toBeLessThanOrEqual(bar.width);
 });

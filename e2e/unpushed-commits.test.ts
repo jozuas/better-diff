@@ -5,6 +5,7 @@ import type { Locator, Page } from "@playwright/test";
 import { commit, startOn } from "../test/commits";
 import { runGit, writeFile } from "../test/repository";
 import {
+  addOrigin,
   branchOff,
   commitFile,
   commitOnBase,
@@ -16,14 +17,6 @@ import {
 } from "./commits";
 import { expect, test } from "./fixtures";
 import { box, button, group } from "./panel";
-
-// Has the repository's `origin` be an empty one on disk, which it can push to.
-function addOrigin(repository: string): void {
-  const remote = join(repository, ".git", "origin.git");
-
-  runGit(repository, ["init", "--quiet", "--bare", remote]);
-  runGit(repository, ["remote", "add", "origin", remote]);
-}
 
 // The marks of the commits unpushed to the remote branch in the page or a part of it.
 function unpushed(within: Page | Locator, to = "origin/fix-login"): Locator {

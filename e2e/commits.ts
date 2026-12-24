@@ -47,6 +47,17 @@ export function branchOff(repository: string): void {
   branchAt(repository, "fix-login");
 }
 
+// Has the repository's `origin` be an empty one on disk, which it can push to and fetch from. Gives
+// its path.
+export function addOrigin(repository: string): string {
+  const remote = join(repository, ".git", "origin.git");
+
+  runGit(repository, ["init", "--quiet", "--bare", remote]);
+  runGit(repository, ["remote", "add", "origin", remote]);
+
+  return remote;
+}
+
 // Starts `fix-login` from a `main` with `a.txt` as four lines, and commits two changes to it there:
 // one that changes its third line, and one that adds a line at its end.
 export function commitTwice(repository: string): void {
