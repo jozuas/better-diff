@@ -38,17 +38,20 @@ export async function startComment(page: Page, text: string): Promise<void> {
   await button(page, "Add review comment").click();
 }
 
-export async function comment(page: Page, text: string, body: string): Promise<void> {
-  await startComment(page, text);
-  await editor(page).fill(body);
-  await button(page, "Save review comment").click();
-}
-
 // The pending comment that says the body, under its line or in the review.
 export function pending(scope: Page | Locator, body: string): Locator {
   return scope
     .getByRole("group", { name: "Pending review comment", exact: true })
     .filter({ hasText: body });
+}
+
+// Comments on the line, and waits for the comment to show, which is shorter than where it's written,
+// so the lines under it move up.
+export async function comment(page: Page, text: string, body: string): Promise<void> {
+  await startComment(page, text);
+  await editor(page).fill(body);
+  await button(page, "Save review comment").click();
+  await expect(pending(page, body).first()).toBeVisible();
 }
 
 // The pending comment's button that deletes it, which asks for confirmation.
