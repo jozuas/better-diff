@@ -4,7 +4,14 @@ import { expect, test } from "vitest";
 import type { Pickable } from "../shared/comparison";
 import { comparisonOf, fixLogin, mergeBase, selectedCommit } from "../test/compared";
 import { filePath } from "../test/file-names";
-import { betweenKey, aboveFile, committedInput, committedOf, fileViewKey } from "./committed-files";
+import {
+  aboveFile,
+  betweenKey,
+  committedInput,
+  committedOf,
+  diffedFrom,
+  fileViewKey,
+} from "./committed-files";
 import type { Between, Narrowing } from "./committed-files";
 import { fileGroups } from "./groups";
 import type { OpenFile } from "./groups";
@@ -235,6 +242,12 @@ test("a committed file no longer listed is read as one neither renamed nor a sub
       });
     }),
   );
+});
+
+test("the commit the committed files' diffs go from is the one they're read from, none where they go from none, or between nothing", () => {
+  expect(diffedFrom(committedBetween({ from: "aaaa", to: "bbbb" }))).toBe("aaaa");
+  expect(diffedFrom(committedBetween({ from: null, to: "bbbb" }))).toBeNull();
+  expect([committedBetween(), undefined].map(diffedFrom)).toStrictEqual([undefined, undefined]);
 });
 
 test("no committed file's diff is read while the diffs go between nothing", () => {

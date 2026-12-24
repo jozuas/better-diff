@@ -3,6 +3,7 @@ import { runGit, writeFile } from "../test/repository";
 import {
   branchOff,
   commitFile,
+  commitRow,
   commitTwice,
   comparisonBar,
   pickerRow,
@@ -28,7 +29,7 @@ import {
 // The button that starts a comment on the line the pointer is over.
 const addComment = "Add review comment";
 
-test("an added or unchanged line of the branch's committed diff is commented on as a line of HEAD, from its button, and a removed one has none", async ({
+test("an added or unchanged line of the branch's committed diff is commented on as a line of HEAD, from its button", async ({
   app,
   page,
   repository,
@@ -45,10 +46,6 @@ test("an added or unchanged line of the branch's committed diff is commented on 
   await expectBetween(page, "Why uppercase?", "BRAVO", "charlie");
   await expectBetween(page, "Keep this", "alpha", "bravo");
   await expect(button(page, "Review (2)")).toBeVisible();
-
-  await line(page, "bravo").hover();
-
-  await expect(button(page, addComment)).toHaveCount(0);
   expect(status(repository)).toBe("");
 });
 
@@ -184,7 +181,7 @@ test("a run of unchanged lines with a line commented on shows in each diff that 
   ).toHaveCount(0);
 });
 
-test("the bar over lines selected in a committed diff of HEAD's, and the lines' menu, have Comment before Copy, which starts a comment on the lines, from the first that can be commented on", async ({
+test("the bar over lines selected in a committed diff of HEAD's, and the lines' menu, have Comment before Copy, which starts a comment on the lines, from the first, a removed one, to the last", async ({
   app,
   page,
   repository,
@@ -204,19 +201,12 @@ test("the bar over lines selected in a committed diff of HEAD's, and the lines' 
   await editor(page).fill("Why both?");
   await editor(page).press("Enter");
 
-  await expect(pending(page, "Why both?")).toContainText("Lines 3–4");
+  await expect(pending(page, "Why both?")).toContainText("Lines −3 to +4");
 
   await line(page, "alpha").click({ button: "right" });
 
   await expect(page.getByRole("menu", { name: "a.txt" }).getByRole("menuitem")).toHaveText([
     "Comment",
-    "Copy",
-  ]);
-
-  await page.keyboard.press("Escape");
-  await line(page, "bravo").click({ button: "right" });
-
-  await expect(page.getByRole("menu", { name: "a.txt" }).getByRole("menuitem")).toHaveText([
     "Copy",
   ]);
 });
@@ -291,7 +281,7 @@ test.describe("side by side", () => {
   // Wide enough for the shared daemon's Auto style to show diffs side by side.
   test.use({ viewport: { width: 2048, height: 720 } });
 
-  test("a line of HEAD's in a committed diff is commented on on the diff's newer side, under that side, and not on its older side", async ({
+  test("a line of HEAD's in a committed diff is commented on on the diff's newer side, under that side, and not on the older side of a diff that goes from a commit after where the branch left its base", async ({
     agents,
     app,
     page,
@@ -301,7 +291,10 @@ test.describe("side by side", () => {
 
     await app.openPanel();
 
-    await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
+    await showTab(page, "Commits");
+    await commitRow(page, "COMMITS (2)", "Add delta").click();
+
+    await expect(line(page, "bravo")).toHaveCount(0);
 
     await line(page, "alpha").first().hover();
 

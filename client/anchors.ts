@@ -1,19 +1,21 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { diffRpc } from "../shared/diff";
-import type { Anchor, CommentTarget } from "./comments";
+import type { Anchor, CommentTarget, MergeBase } from "./comments";
 import { everyLine } from "./lines";
 import type { IndexedLine, NumberedLine } from "./lines";
 import { numbered, numberIn, versionOf } from "./numbering";
-import type { Numbering, Version } from "./numbering";
+import type { Numbering } from "./numbering";
 import type { Side } from "./side-by-side";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
-// A line of a version, as the review numbers it, on the side a comment on it is kept on.
+// A line of a version, as the review numbers it, on the side a comment on it is kept on, and for one
+// of a merge base, with which that is.
 interface LineOnSide {
   side: Side;
   line: number;
+  base?: MergeBase;
   anchor?: Anchor;
 }
 
@@ -76,10 +78,25 @@ export function anchored<On extends LineOnSide>(
   };
 }
 
-// The lines of the versions the review numbers lines in, by their numbers there, as comments are
-// placed on them, without whitespace, as Hide whitespace has a line whose only change is to
-// whitespace unchanged, or undefined for a version the review has no lines of, as a binary file.
-export type Versions = Record<Version, readonly string[] | undefined>;
+// The lines of a version the review numbers lines in, by their numbers there, as comments are placed
+// on them, without whitespace, as Hide whitespace has a line whose only change is to whitespace
+// unchanged, null for a version the review has no lines of, as a binary file, and undefined while
+// they aren't read.
+type VersionLines = readonly string[] | null | undefined;
+
+// The lines of a file where the branch left its base, and which merge base that is.
+interface MergeBaseLines {
+  base: MergeBase;
+  lines: readonly string[];
+}
+
+// The lines of each of the versions of a file: of HEAD and the worktree, and of the merge base, null
+// where the branch has none, and undefined while it isn't read.
+export interface Versions {
+  head: VersionLines;
+  worktree: VersionLines;
+  mergeBase?: MergeBaseLines | null | undefined;
+}
 
 // The text without the whitespace git's --ignore-all-space ignores, which Hide whitespace diffs with:
 // spaces, tabs, and `\r` and `\n`, but not other spaces, as a non-breaking one, whose change it shows.
@@ -92,7 +109,7 @@ type Read = Pick<Diff, "hunks" | "review"> & Partial<Pick<Diff, "contents">>;
 
 // The lines of the versions the diff goes from, in its old column, and to, in its new one, as
 // `Versions` has a version's.
-function linesOf(read: Read): Record<Side, string[]> {
+export function linesOf(read: Omit<Read, "review">): Record<Side, string[]> {
   const lines: Record<Side, string[]> = { old: [], new: [] };
 
   for (const line of everyLine(read)) {
@@ -120,19 +137,18 @@ function headLines(unstaged: Read, staged: Read): string[] {
 // The versions of a file the review numbers lines in, as its staged diff and its unstaged one have
 // them, read with every line of their versions: HEAD, which the staged diff goes from, and the
 // worktree, which the unstaged diff goes to, each where that diff numbers lines, and else none of its
-// lines, as of a binary file. Undefined until both are read with how the review numbers their
-// lines.
+// lines, as of a binary file. Neither's until both are read with how the review numbers their lines.
 export function versionsOf(
   unstaged: Read | undefined,
   staged: Read | undefined,
-): Versions | undefined {
+): Omit<Versions, "mergeBase"> {
   if (unstaged?.review === undefined || staged?.review === undefined) {
-    return undefined;
+    return { head: undefined, worktree: undefined };
   }
 
   return {
-    head: staged.review.staged === undefined ? undefined : headLines(unstaged, staged),
-    worktree: unstaged.review.unstaged === undefined ? undefined : linesOf(unstaged).new,
+    head: staged.review.staged === undefined ? null : headLines(unstaged, staged),
+    worktree: unstaged.review.unstaged === undefined ? null : linesOf(unstaged).new,
   };
 }
 
@@ -197,17 +213,42 @@ function placedLine(anchor: Anchor, number: number, lines: readonly string[]): n
     : undefined;
 }
 
+// The lines of the version the line is in. One of a merge base is in the one the branch has now, as
+// where it's rebased, or merges its base, while its base is the same one, or while it leaves another
+// base at the same commit, and else in none.
+function linesIn({ side, base }: LineOnSide, { mergeBase, ...versions }: Versions): VersionLines {
+  if (base === undefined) {
+    return versions[side === "old" ? "head" : "worktree"];
+  }
+
+  if (!mergeBase) {
+    return mergeBase;
+  }
+
+  return mergeBase.base.ref === base.ref || mergeBase.base.commit === base.commit
+    ? mergeBase.lines
+    : null;
+}
+
 // The number of the line in its version, as the review has it now: by its anchor, or where it has
 // none, as one kept from before comments had them, its own. None where the review has no lines of
-// the version, as of a binary file.
+// the version, as of a binary file, or they aren't read.
 function placedOn(on: LineOnSide, versions: Versions): number | undefined {
-  const lines = versions[versionOf(on)];
+  const lines = linesIn(on, versions);
 
-  if (lines === undefined) {
+  if (!lines) {
     return undefined;
   }
 
   return on.anchor === undefined ? on.line : placedLine(on.anchor, on.line, lines);
+}
+
+// Whether the versions the target's lines are in are read, which tells where they are now.
+export function isRead(target: CommentTarget, versions: Versions | undefined): boolean {
+  return (
+    versions !== undefined &&
+    [target, target.start ?? target].every((on) => linesIn(on, versions) !== undefined)
+  );
 }
 
 // Whether the first of a comment's lines, on the line `first` now, comes before its last, on the
@@ -221,10 +262,10 @@ function inOrder(start: LineOnSide, target: LineOnSide, first: number, last: num
 }
 
 // The target on the lines its lines are in the versions of its file, the same target where they're
-// where they were, or undefined where the versions aren't known, or one of its lines isn't in them,
-// the last, or the first of several, as once it's changed or removed, or the first of several is no
-// longer before its last, as once the last is removed, and the one line with its text is before the
-// first.
+// where they were, or undefined where the versions they're in aren't read, or one of its lines isn't
+// in them, the last, or the first of several, as once it's changed or removed, or the first of
+// several is no longer before its last, as once the last is removed, and the one line with its text
+// is before the first.
 export function placedIn<Target extends CommentTarget>(
   target: Target,
   versions: Versions | undefined,

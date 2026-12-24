@@ -5,7 +5,7 @@ import { numberedFile } from "../test/comments";
 import { leavingOut, selectedLines } from "../test/selected-lines";
 import { startedOn } from "./commenting";
 import { targetOf } from "./comments";
-import type { CommentTarget, NumberedFile } from "./comments";
+import type { CommentTarget, MergeBase, NumberedFile } from "./comments";
 import { numberLines } from "./lines";
 import type { NumberedLine } from "./lines";
 import { numbered as reviewNumber, reviewedFile, versionOf } from "./numbering";
@@ -44,18 +44,21 @@ function selectionModel(
       targetOf(numbered, line, { column: side });
 
     if (begin !== undefined) {
-      return begin.side === end.side && begin.line === end.line
+      const { path: _, ...start } = begin;
+
+      return versionOf(begin) === versionOf(end) && begin.line === end.line
         ? end
-        : { ...end, start: { side: begin.side, line: begin.line } };
+        : { ...end, start };
     }
   }
 
   return end;
 }
 
-// A line on its side, without what tells it apart from the others of its version.
-function lineOnly({ side, line }: { side: Side; line: number }) {
-  return { side, line };
+// A line on its side, and in the merge base it's in, without what tells it apart from the others of
+// its version.
+function lineOnly({ side, line, base }: { side: Side; line: number; base?: MergeBase }) {
+  return base === undefined ? { side, line } : { side, line, base };
 }
 
 // The target, without what tells its lines apart from the others of their versions.
@@ -83,8 +86,8 @@ function anchorTexts(
   return [
     on.map(({ anchor }) => anchor?.text),
     on.map(
-      ({ side, line }) =>
-        lines.find((each) => reviewNumber(each, versionOf({ side }), numbering) === line)?.text,
+      (kept) =>
+        lines.find((each) => reviewNumber(each, versionOf(kept), numbering) === kept.line)?.text,
     ),
   ];
 }

@@ -12,9 +12,10 @@ import type { Review } from "./review-context";
 
 const file = numberedFile("a.txt");
 
-// Whether a line of the hunks is the target's line, on the target's side.
-function isOn(line: NumberedLine, { side, line: number }: CommentTarget): boolean {
-  return (side === "old" ? line.oldNumber : line.newNumber) === number;
+// Whether a line of the hunks is the target's line, on the target's side, as none is one of a merge
+// base's, since the diff is of uncommitted changes.
+function isOn(line: NumberedLine, { side, line: number, base }: CommentTarget): boolean {
+  return base === undefined && (side === "old" ? line.oldNumber : line.newNumber) === number;
 }
 
 // What's commented on under lines of the file: the comments' lines, and the comment's being written

@@ -2,7 +2,7 @@ import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { LineMap, diffRpc } from "../shared/diff";
 import { backward, forward } from "../shared/versions";
-import type { CommentTarget, NumberedFile } from "./comments";
+import type { CommentTarget, MergeBase, NumberedFile } from "./comments";
 import type { NumberedLine } from "./lines";
 import type { Side } from "./side-by-side";
 
@@ -19,33 +19,36 @@ export interface CommentedFile {
 
 // A file's diff whose lines can be commented on: an uncommitted one, a committed one that goes to one
 // of HEAD's commits, of the file the uncommitted changes have at the path, or one of the changes
-// since the last review, which goes to the worktree.
+// since the last review, which goes to the worktree. With the merge base a committed diff goes from,
+// where it's the one of the branch the review is of.
 export interface CommentableDiff {
   diff: CommentedFile["diff"] | "committed" | "sinceReview";
   path: string;
+  base?: MergeBase;
 }
 
-// A version of a file the review numbers lines in, which a comment's line is in: HEAD's, or the
-// worktree's. Not a column of a diff, old or new, which shows one only in an uncommitted diff.
-export type Version = "head" | "worktree";
+// A version of a file that its uncommitted changes go from, or to.
+export type UncommittedVersion = "head" | "worktree";
 
-// The side a comment is kept on for a line of each version, as the review the agent reads, of the
-// worktree's uncommitted changes, has them: HEAD on its old side, and the worktree on its new one.
-const sides = { head: "old", worktree: "new" } as const;
+// A version of a file the review numbers lines in, which a comment's line is in: HEAD's, the
+// worktree's, or the one where the branch left its base. Not a column of a diff, old or new, which
+// shows HEAD and the worktree only in an uncommitted diff.
+export type Version = UncommittedVersion | "mergeBase";
+
+// The side a comment is kept on for a line of each version, as the review the agent reads has them:
+// of the worktree's uncommitted changes, HEAD on its old side, and the worktree on its new one, and
+// of the branch, the merge base on its old side.
+const sides = { head: "old", worktree: "new", mergeBase: "old" } as const;
 
 const versions = { old: "head", new: "worktree" } as const;
 
-// The side a comment on a line of the version is kept on.
-export function sideOf(version: Version): Side {
-  return sides[version];
-}
-
-// A line a comment's on, as it's kept: by its side, which tells its version, and its number there.
-type LineKept = Pick<CommentTarget, "side" | "line">;
+// A line a comment's on, as it's kept: by its side, and its merge base, for a line of that, which
+// tell its version, and its number there.
+type LineKept = Pick<CommentTarget, "side" | "line" | "base">;
 
 // The version the line a comment's kept on is in.
-export function versionOf({ side }: Pick<LineKept, "side">): Version {
-  return versions[side];
+export function versionOf({ side, base }: Omit<LineKept, "line">): Version {
+  return base === undefined ? versions[side] : "mergeBase";
 }
 
 // Whether the two are the same line of a file, of the same version.
@@ -65,17 +68,22 @@ export function numberIn(line: NumberedLine, column: Side): number | undefined {
 
 // How the review numbers a diff's lines in one of its versions: the column of the diff, old or new,
 // whose lines it numbers there, and what a line's number in that column is in the version, or
-// undefined where the version doesn't have the line.
+// undefined where the version doesn't have the line, and which merge base the version is, if it's
+// one.
 interface Renumbering {
   column: Side;
   number: (number: number) => number | undefined;
+  base?: MergeBase;
 }
 
 // The kinds of diff read with how the review numbers their lines.
 type ReviewedDiff = Exclude<CommentableDiff["diff"], "sinceReview">;
 
-// How the review numbers a diff's lines, in each of its versions.
-export type Numbering = Record<Version, Renumbering>;
+// How the review numbers a diff's lines, in each of its versions, with the merge base of a diff that
+// has its lines, as few do.
+export interface Numbering extends Record<UncommittedVersion, Renumbering> {
+  mergeBase?: Renumbering & { base: MergeBase };
+}
 
 // A diff the review numbers lines by, between HEAD and the index, or the index and the worktree, or
 // from the version a committed diff goes to to HEAD, and which way: forward from the version it goes
@@ -95,7 +103,7 @@ interface ReadFrom {
 // one from the index, which the staged diff numbers in HEAD, to the worktree; and a committed one
 // to a commit, which the diff from that numbers in HEAD, and the staged diff and then the unstaged
 // one in the worktree, and shows none of either in its old column.
-const readFrom: Record<ReviewedDiff, Record<Version, ReadFrom>> = {
+const readFrom: Record<ReviewedDiff, Record<UncommittedVersion, ReadFrom>> = {
   staged: {
     head: { column: "old", moves: [] },
     worktree: { column: "new", moves: [["unstaged", forward]] },
@@ -145,7 +153,11 @@ function through(
 // How the review numbers the lines of the column readFrom has of a diff in the version: by the
 // diffs readFrom has, in turn, and none where one of them numbers none, or the diff that has the
 // version's lines does, as the review then has none of them.
-function renumbering({ column, moves }: ReadFrom, review: Review, version: Version): Renumbering {
+function renumbering(
+  { column, moves }: ReadFrom,
+  review: Review,
+  version: UncommittedVersion,
+): Renumbering {
   const maps = moves.flatMap(([diff, step]) => {
     const map = review[diff];
 
@@ -168,34 +180,64 @@ function numberingIn(diff: ReviewedDiff, read: Review): Numbering {
   };
 }
 
-// The line's number in the version, as the review numbers it, if the version has it.
+// The line's number in the version, as the review numbers it, if the version has it, and the diff the
+// version's lines.
 export function numbered(
   line: NumberedLine,
   version: Version,
   numbering: Numbering,
 ): number | undefined {
-  const { column, number: renumber } = numbering[version];
-  const number = numberIn(line, column);
+  const read = numbering[version];
 
-  return number === undefined ? undefined : renumber(number);
+  if (read === undefined) {
+    return undefined;
+  }
+
+  const number = numberIn(line, read.column);
+
+  return number === undefined ? undefined : read.number(number);
+}
+
+// The line in the version, if the version has it, as a comment on it is kept.
+export function keptIn(
+  line: NumberedLine,
+  version: Version,
+  numbering: Numbering,
+): LineKept | undefined {
+  const number = numbered(line, version, numbering);
+  const base = numbering[version]?.base;
+
+  if (number === undefined) {
+    return undefined;
+  }
+
+  const kept = { side: sides[version], line: number };
+
+  return base === undefined ? kept : { ...kept, base };
 }
 
 // What tells how a diff's lines can be commented on: the side an uncommitted diff is of, none for a
 // committed one, where it was read with how the review numbers its lines, the path the uncommitted
-// changes have its file at, and whether it's of the changes since the last review.
+// changes have its file at, and the one HEAD has it at, where they rename it, whether it's of the
+// changes since the last review, the commit a committed one goes from, if any, and the merge base of
+// the branch the review is of, if it has one.
 interface Shown {
   side: CommentedFile["diff"] | undefined;
-  review: Pick<Review, "path"> | undefined;
+  review: Pick<Review, "path" | "headPath"> | undefined;
   sinceReview: boolean;
+  from?: string | null | undefined;
+  base?: MergeBase | undefined;
 }
 
 // The file a diff's lines are commented on as, of the file a group lists at the path: an
 // uncommitted diff's, at that path, as is one's since the last review, and a committed one's, where
 // it was read with how the review numbers its lines, at the path the uncommitted changes have the
-// file at. Undefined for a committed diff read without it, whose lines can't be commented on.
+// file at, with the merge base, where it goes from that, but where they rename the file, as the
+// branch then changes none at that path that a comment on a line of it could be sent of. Undefined
+// for a committed diff read without how its lines are numbered, whose lines can't be commented on.
 export function commentableDiff(
   path: string,
-  { side, review, sinceReview }: Shown,
+  { side, review, sinceReview, from, base }: Shown,
 ): CommentableDiff | undefined {
   if (side !== undefined) {
     return { diff: side, path };
@@ -205,7 +247,13 @@ export function commentableDiff(
     return { diff: "sinceReview", path };
   }
 
-  return review === undefined ? undefined : { diff: "committed", path: review.path };
+  if (review === undefined) {
+    return undefined;
+  }
+
+  return base === undefined || base.commit !== from || review.headPath !== undefined
+    ? { diff: "committed", path: review.path }
+    : { diff: "committed", path: review.path, base };
 }
 
 // How the review numbers the lines of a diff since the last review: those of the worktree, which it
@@ -218,14 +266,29 @@ const sinceReviewNumbering: Numbering = {
 };
 
 // The file of the diff, with how the review numbers the diff's lines, by what it was read with, if
-// it was, as a diff since the last review needn't be.
+// it was, as a diff since the last review needn't be, and those of its old column in the merge base,
+// where it goes from that.
 export function reviewedFile(
-  { diff, path }: CommentableDiff,
+  { diff, path, base }: CommentableDiff,
   { review }: Pick<Diff, "review">,
 ): NumberedFile | undefined {
   if (diff === "sinceReview") {
     return { path, numbering: sinceReviewNumbering };
   }
 
-  return review === undefined ? undefined : { path, numbering: numberingIn(diff, review) };
+  if (review === undefined) {
+    return undefined;
+  }
+
+  const numbering = numberingIn(diff, review);
+
+  return base === undefined
+    ? { path, numbering }
+    : {
+        path,
+        numbering: {
+          ...numbering,
+          mergeBase: { column: "old", number: (number) => number, base },
+        },
+      };
 }

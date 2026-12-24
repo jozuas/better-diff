@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
 import { groupName } from "../test/changes";
-import { diffHunks, reviewComments } from "../test/comments";
+import { diffHunks, needsBranch, reviewComments } from "../test/comments";
 import { readWith, unchanged } from "../test/review";
 import type { CommentTarget, ReviewComment } from "./comments";
 import type { NumberedLine } from "./lines";
@@ -70,9 +70,10 @@ function placeIn(
 }
 
 // Where the comment's line is, as the diff of its file that changes it, if it can be read, has it:
-// the line and the diff, or that it's gone, or unread.
+// the line and the diff, or that it's gone, or unread, as one of a merge base is, since the branch
+// isn't.
 function expectedPlace(diffs: Diffs, comment: ReviewComment): Placed {
-  const numbered = numberedIn(diffs, comment.path);
+  const numbered = needsBranch(comment) ? undefined : numberedIn(diffs, comment.path);
   const place = numbered === undefined ? undefined : placeIn(numbered, comment);
   const line = place === undefined ? undefined : numbered?.[place[0]]?.[place[1]];
 
@@ -91,7 +92,8 @@ function inOrder(
   { comments: listed }: ListedFile,
 ): boolean {
   const orders = listed.map(({ comment }) => {
-    const place = placeIn(numberedIn(diffs, comment.path) ?? [], comment) ?? [Infinity, 0];
+    const numbered = needsBranch(comment) ? [] : (numberedIn(diffs, comment.path) ?? []);
+    const place = placeIn(numbered, comment) ?? [Infinity, 0];
 
     return [...place, comments.indexOf(comment)];
   });
@@ -283,7 +285,7 @@ const made = { path: "a.txt", side: "new", line: 1, id: 1, body: "" } as const;
 
 // A comment listed on the target's lines, as its file's diffs place it, where its line is.
 function listedOn(target: CommentTarget, placed: Placed): ListedComment {
-  return { comment: made, target, placed, committed: false };
+  return { comment: made, target, placed, base: null };
 }
 
 // The comment is on line 7 of HEAD, and the line is numbered 2 in the old version of the diff that

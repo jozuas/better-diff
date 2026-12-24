@@ -16,14 +16,23 @@ const anchor = z.object({
 
 export type Anchor = z.infer<typeof anchor>;
 
-// A line of a file's uncommitted changes, by its number in the version it's in, as the review the
-// agent reads numbers it: HEAD, on the old side, or the worktree, on the new one, and what tells it
-// apart there. A line both have is in each. Neither stages nor unstages, so the line stays the same
-// as the file's hunks are staged and unstaged, and shows in whichever of the file's diffs has it. A
-// line kept from before comments had anchors stays at its number.
+// The version of a file where a branch left its base, their merge base: by the base's full name, as
+// `refs/remotes/origin/main`, which a comment on one of its lines follows, as the branch leaves the
+// base elsewhere, as by a rebase, and by its commit as the comment was started.
+export const mergeBase = z.object({ ref: z.string(), commit: hash });
+
+export type MergeBase = z.infer<typeof mergeBase>;
+
+// A line of a file, by its number in the version it's in, as the review the agent reads numbers it:
+// of the file's uncommitted changes, HEAD, on the old side, or the worktree, on the new one, and
+// with a merge base, that, on the old side of the branch's changes. And what tells it apart there. A
+// line several have is in each. None of them stages nor unstages, so the line stays the same as the
+// file's hunks are staged and unstaged, and shows in whichever of the file's diffs has it. A line
+// kept from before comments had anchors stays at its number.
 const lineOnSide = {
   side,
   line: z.int().positive(),
+  base: mergeBase.exactOptional(),
   anchor: anchor.exactOptional(),
 };
 

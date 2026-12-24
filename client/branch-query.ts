@@ -35,9 +35,10 @@ export function branchInput(
 }
 
 // The query of how the branch checked out in the directory changes the files at the paths, which
-// comments are on, if any are, read again once its commits or its base may have changed, and once
-// the pull request has been asked for, as a comparison is. While it's read of other paths, as once
-// a file's first comment is made, or against another base, it's as last read.
+// comments are on, if any are, and of where it left its base, whose lines can be commented on, read
+// again once its commits or its base may have changed, and once the pull request has been asked for,
+// as a comparison is. While it's read of other paths, as once a file's first comment is made, or
+// against another base, it's as last read.
 export function branchQuery(
   given: BranchRead,
   paths: readonly string[],
@@ -58,7 +59,7 @@ export function branchQuery(
 
       return branch;
     },
-    enabled: paths.length > 0 && given.pullRequest !== undefined,
+    enabled: given.pullRequest !== undefined,
     staleTime: Infinity,
     placeholderData: keepPreviousData,
   };

@@ -4,11 +4,11 @@ import { bodyOf } from "../shared/review";
 import type { CommentTarget, ReviewChange, ReviewComment } from "../shared/review";
 import type { Keys } from "./keymap";
 import type { NumberedLine } from "./lines";
-import { isSameLine, numbered, sideOf, versionOf } from "./numbering";
+import { isSameLine, keptIn, versionOf } from "./numbering";
 import type { Numbering, Version } from "./numbering";
 import type { Side } from "./side-by-side";
 
-export type { Anchor, CommentTarget, ReviewComment } from "../shared/review";
+export type { Anchor, CommentTarget, MergeBase, ReviewComment } from "../shared/review";
 
 type Paseo = PluginCommandCapabilities["paseo"];
 
@@ -28,15 +28,16 @@ function inVersions(
   versions: readonly Version[],
 ): CommentTarget[] {
   return versions.flatMap((version) => {
-    const number = numbered(line, version, numbering);
+    const kept = keptIn(line, version, numbering);
 
-    return number === undefined ? [] : [{ path, side: sideOf(version), line: number }];
+    return kept === undefined ? [] : [{ path, ...kept }];
   });
 }
 
 // The review's versions, of those given, whose lines the column of the file's diff shows, side by
 // side, or all of them, inline. An uncommitted diff shows HEAD's lines in its old column and the
-// worktree's in its new one, and a committed one both in its new column, and neither in its old.
+// worktree's in its new one, and a committed one both in its new column, and in its old, the merge
+// base's, where it goes from that.
 function versionsShown(
   { numbering }: NumberedFile,
   versions: readonly Version[],
@@ -44,7 +45,7 @@ function versionsShown(
 ): readonly Version[] {
   return column === undefined
     ? versions
-    : versions.filter((version) => numbering[version].column === column);
+    : versions.filter((version) => numbering[version]?.column === column);
 }
 
 // Which of a line's targets a comment can be on: those of the column of the diff the line shows in,
@@ -55,14 +56,14 @@ interface TargetOn {
 }
 
 // What a comment on the line of the file's diff is on: the line in the worktree, or else in HEAD,
-// as a removed line is, or an unchanged one staged and then removed, or in the versions asked for,
-// of those the column it shows in has, side by side. Undefined where those versions haven't the
-// line, as the review hasn't one only the index has, staged and then changed, which the agent
-// couldn't find.
+// as a removed line is, or an unchanged one staged and then removed, or else in the merge base, as
+// one the branch removed is, or in the versions asked for, of those the column it shows in has, side
+// by side. Undefined where those versions haven't the line, as the review hasn't one only the index
+// has, staged and then changed, which the agent couldn't find.
 export function targetOf(
   file: NumberedFile,
   line: NumberedLine,
-  { column, versions = ["worktree", "head"] }: TargetOn = {},
+  { column, versions = ["worktree", "head", "mergeBase"] }: TargetOn = {},
 ): CommentTarget | undefined {
   return inVersions(file, line, versionsShown(file, versions, column))[0];
 }
@@ -74,24 +75,26 @@ export function rangeOf(first: CommentTarget, last: CommentTarget): CommentTarge
     return last;
   }
 
-  const { side, line, anchor } = first;
+  const { path: _path, start: _start, ...start } = first;
 
-  return { ...last, start: anchor === undefined ? { side, line } : { side, line, anchor } };
+  return { ...last, start };
 }
 
 const signs: Record<Side, string> = { old: "\u2212", new: "+" };
 
 // The numbers of a comment's lines, as the review numbers them, for a comment on several: from the
-// first to the last, and with each one's side where they're on different sides, as GitHub writes
+// first to the last, and with each one's side where they're of different versions, as GitHub writes
 // them. Undefined for a comment on one line.
-export function rangeNumbers({ side: last, line, start }: CommentTarget): string | undefined {
+export function rangeNumbers(target: CommentTarget): string | undefined {
+  const { side, line, start } = target;
+
   if (start === undefined) {
     return undefined;
   }
 
-  return start.side === last
+  return versionOf(start) === versionOf(target)
     ? `${String(start.line)}\u2013${String(line)}`
-    : `${signs[start.side]}${String(start.line)} to ${signs[last]}${String(line)}`;
+    : `${signs[start.side]}${String(start.line)} to ${signs[side]}${String(line)}`;
 }
 
 // What a comment on several lines says they are, as Linear says it, or nothing for one on one line.
@@ -182,10 +185,10 @@ export function saved(
 }
 
 // What the comments shown under the line, of the file's diff, are on, as the review numbers it: in
-// either of the review's versions, as an unchanged line is in both, and a comment made on its old
+// any of the review's versions, as an unchanged line is in several, and a comment made on its old
 // side side by side shows under it inline too, of those the column it shows in has, side by side.
 export function shownOn(file: NumberedFile, line: NumberedLine, column?: Side): CommentTarget[] {
-  return inVersions(file, line, versionsShown(file, ["head", "worktree"], column));
+  return inVersions(file, line, versionsShown(file, ["head", "worktree", "mergeBase"], column));
 }
 
 // What shows under a line commented on: the comments on it, in the order they were made, and the

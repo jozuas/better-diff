@@ -5,26 +5,54 @@ import type { Numbering } from "../client/numbering";
 import type { LineRange } from "../client/selection";
 import type { Side } from "../client/side-by-side";
 import { hunkLines } from "./hunk-lines";
+import { mergeBase } from "./merge-base";
+
+// The lines the review hasn't of each version, by their numbers, and the columns of a diff that have
+// HEAD's lines, and the merge base's, if any has.
+interface LeftOut {
+  head: readonly number[];
+  worktree: readonly number[];
+  columns: { head: Side; mergeBase?: Side };
+}
+
+function numberingWithout({ head, worktree, columns }: LeftOut): Numbering {
+  const numbering: Numbering = {
+    head: {
+      column: columns.head,
+      number: (number) => (head.includes(number) ? undefined : number),
+    },
+    worktree: {
+      column: "new",
+      number: (number) => (worktree.includes(number) ? undefined : number),
+    },
+  };
+
+  if (columns.mergeBase !== undefined) {
+    numbering.mergeBase = {
+      column: columns.mergeBase,
+      number: (number) => number,
+      base: mergeBase,
+    };
+  }
+
+  return numbering;
+}
 
 // How the review numbers lines, but for those of the numbers in each version, which it hasn't, as a
 // line only the index has, or one the worktree removes: of an uncommitted diff, whose old column
-// has HEAD's lines and new column the worktree's, or of a committed one, whose new column has both.
+// has HEAD's lines and new column the worktree's, or of a committed one, whose new column has both,
+// and whose old one can have the merge base's.
 export const leavingOut = fc
   .record({
     head: fc.uniqueArray(fc.nat(20)),
     worktree: fc.uniqueArray(fc.nat(20)),
-    headIn: fc.constantFrom<Side>("old", "new"),
+    columns: fc.constantFrom<LeftOut["columns"]>(
+      { head: "old" },
+      { head: "new" },
+      { head: "new", mergeBase: "old" },
+    ),
   })
-  .map((missing): Numbering => ({
-    head: {
-      column: missing.headIn,
-      number: (number) => (missing.head.includes(number) ? undefined : number),
-    },
-    worktree: {
-      column: "new",
-      number: (number) => (missing.worktree.includes(number) ? undefined : number),
-    },
-  }));
+  .map(numberingWithout);
 
 // Lines selected of a hunk's lines, inline or on either side, from a first to a last, of those it
 // has.

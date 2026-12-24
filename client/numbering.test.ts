@@ -6,6 +6,7 @@ import type { diffRpc } from "../shared/diff";
 import { asNumbered, committedEarlier, partlyStaged } from "../test/comments";
 import { filePath } from "../test/file-names";
 import { hunkLines } from "../test/hunk-lines";
+import { mergeBase } from "../test/merge-base";
 import { targetOf } from "./comments";
 import type { NumberedLine } from "./lines";
 import {
@@ -14,7 +15,7 @@ import {
   numberIn,
   numbered,
   reviewedFile,
-  sideOf,
+  keptIn,
   versionOf,
 } from "./numbering";
 import type { CommentableDiff, CommentedFile, Numbering } from "./numbering";
@@ -37,18 +38,31 @@ test("two diffs have the same key only if they're the same diff of the same file
   );
 });
 
+// A line of a committed diff, with the number in the version the diff goes to, and another in the
+// one it goes from.
+function committedLine(number?: number): NumberedLine {
+  return { kind: "context", text: "", newline: true, runs: [], oldNumber: 99, newNumber: number };
+}
+
 // The column of an uncommitted diff that shows each of the review's versions.
 const uncommittedColumns = [
   ["head", "old"],
   ["worktree", "new"],
 ] as const;
 
-test("a comment on a line of HEAD is kept on the old side, and one on a line of the worktree on the new one", () => {
-  expect([sideOf("head"), sideOf("worktree")]).toStrictEqual(["old", "new"]);
-  expect([versionOf({ side: "old" }), versionOf({ side: "new" })]).toStrictEqual([
-    "head",
-    "worktree",
-  ]);
+test("a comment on a line of HEAD is kept on the old side, one on a line of the worktree on the new one, and one on a line of the merge base on the old one, with which merge base that is", () => {
+  const numbering = { ...asNumbered, mergeBase: { ...asNumbered.head, base: mergeBase } };
+
+  const lines = [
+    ["head", { side: "old", line: 99 }],
+    ["worktree", { side: "new", line: 2 }],
+    ["mergeBase", { side: "old", line: 99, base: mergeBase }],
+  ] as const;
+
+  for (const [version, line] of lines) {
+    expect(keptIn(committedLine(2), version, numbering)).toStrictEqual(line);
+    expect(versionOf(line)).toBe(version);
+  }
 });
 
 test("a file whose diffs change nothing of each other's versions has its lines numbered as its diffs number them", () => {
@@ -131,12 +145,6 @@ test.each(["unstaged", "staged"] as const)(
     );
   },
 );
-
-// A line of a committed diff, with the number in the version the diff goes to, and another in the
-// one it goes from.
-function committedLine(number?: number): NumberedLine {
-  return { kind: "context", text: "", newline: true, runs: [], oldNumber: 99, newNumber: number };
-}
 
 // The number in the last of a file's versions of the line with the text, which no other has, where
 // each of them has it, as a line of an earlier commit that every version since has is still there.
@@ -251,6 +259,54 @@ test("a committed diff's lines are commented on as those of the file the uncommi
     diff: "committed",
     path: "b.txt",
   });
+});
+
+const committed = { side: undefined, sinceReview: false, from: mergeBase.commit, base: mergeBase };
+
+test("a committed diff that goes from the merge base of the branch the review is of has that's lines commented on too, and one that goes from elsewhere hasn't", () => {
+  const review = { path: "a.txt", staged: [], unstaged: [] };
+  const inHead = { diff: "committed", path: "a.txt" };
+
+  expect(commentableDiff("a.txt", { ...committed, review })).toStrictEqual({
+    ...inHead,
+    base: mergeBase,
+  });
+
+  for (const elsewhere of [{ from: "bbbb2222" }, { from: null }, { base: undefined }]) {
+    expect(commentableDiff("a.txt", { ...committed, review, ...elsewhere })).toStrictEqual(inHead);
+  }
+});
+
+test("a committed diff of a file the uncommitted changes rename has none of the merge base's lines commented on, as the branch has no diff of it at the path they give it", () => {
+  const review = { ...renamed, headPath: "a.txt" };
+
+  expect(commentableDiff("a.txt", { ...committed, review })).toStrictEqual({
+    diff: "committed",
+    path: "b.txt",
+  });
+});
+
+test("the older lines of a committed diff that goes from the merge base are numbered in that as the diff numbers them, and those of others in no merge base", () => {
+  const review = { path: "a.txt", staged: [], unstaged: [] };
+  const from = numberingOf({ diff: "committed", path: "a.txt", base: mergeBase }, { review });
+  const elsewhere = numberingOf({ diff: "committed", path: "a.txt" }, { review });
+
+  fc.assert(
+    fc.property(hunkLines, (lines) => {
+      expect(lines.map((line) => numbered(line, "mergeBase", from))).toStrictEqual(
+        lines.map(({ oldNumber }) => oldNumber),
+      );
+      expect(
+        lines.filter((line) => numbered(line, "mergeBase", elsewhere) !== undefined),
+      ).toStrictEqual([]);
+
+      for (const version of ["head", "worktree"] as const) {
+        expect(lines.map((line) => numbered(line, version, from))).toStrictEqual(
+          lines.map((line) => numbered(line, version, elsewhere)),
+        );
+      }
+    }),
+  );
 });
 
 test("a committed diff read without how the review numbers its lines has none that can be commented on", () => {

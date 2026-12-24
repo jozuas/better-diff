@@ -9,6 +9,7 @@ export function idleReview(): Omit<Review, "commentsIn" | "commentedOn" | "editi
   const { state, subscribe } = controlsStore();
 
   return {
+    base: undefined,
     onStart: vi.fn<Review["onStart"]>(),
     onEdit: vi.fn<Review["onEdit"]>(),
     written: vi.fn<Review["written"]>(),

@@ -176,6 +176,12 @@ const committedFile = z.object({
 
 export type CommittedFile = z.infer<typeof committedFile>;
 
+// The file at the path, as the committed files list it, or else as one that's neither renamed nor
+// a submodule.
+export function listedAt(files: readonly CommittedFile[], path: string): CommittedFile {
+  return files.find((file) => file.path === path) ?? { path, renamedFrom: null, submodule: false };
+}
+
 export const committedFilesRpc = defineRpc({
   name: "commits.files",
   input: z.object({ directory: z.string(), ...between }),

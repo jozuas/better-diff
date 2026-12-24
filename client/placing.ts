@@ -1,8 +1,10 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { diffRpc } from "../shared/diff";
-import { placedIn, versionsOf } from "./anchors";
+import { isRead, placedIn, versionsOf } from "./anchors";
 import type { Versions } from "./anchors";
+import { mergeBaseLines } from "./branch-review";
+import type { Branch } from "./branch-review";
 import { threadsOf } from "./comments";
 import type { Editing, ReviewComment } from "./comments";
 import type { CommentedFile } from "./numbering";
@@ -25,25 +27,31 @@ export function keptPaths(kept: readonly string[], now: readonly string[]): read
 
 // A file's diff, as read with every line of its version, and how the review numbers its lines, if
 // it is.
-type DiffOf = (file: CommentedFile) => Pick<Diff, "hunks" | "contents" | "review"> | undefined;
+type DiffOf = (
+  file: CommentedFile,
+) => (Pick<Diff, "hunks" | "review"> & Partial<Pick<Diff, "contents">>) | undefined;
 
-// The versions of each of the files at the paths that the review numbers lines in, as both its
-// diffs, read with every line of their versions, have them, by path, of those whose diffs are both
-// read.
+// The versions of the file at the path that the review numbers lines in, as both its uncommitted
+// diffs, read with every line of their versions, have them, and how the branch changes it, as far as
+// each is read.
+export function fileVersions(
+  diffOf: DiffOf,
+  branch: Branch | null | undefined,
+  path: string,
+): Versions {
+  return {
+    ...versionsOf(diffOf({ diff: "unstaged", path }), diffOf({ diff: "staged", path })),
+    mergeBase: mergeBaseLines(branch, path),
+  };
+}
+
+// The versions of each of the files at the paths, as fileVersions has them, by path.
 export function versionsByPath(
   paths: readonly string[],
   diffOf: DiffOf,
+  branch?: Branch | null,
 ): ReadonlyMap<string, Versions> {
-  return new Map(
-    paths.flatMap((path): [string, Versions][] => {
-      const versions = versionsOf(
-        diffOf({ diff: "unstaged", path }),
-        diffOf({ diff: "staged", path }),
-      );
-
-      return versions === undefined ? [] : [[path, versions]];
-    }),
-  );
+  return new Map(paths.map((path) => [path, fileVersions(diffOf, branch, path)]));
 }
 
 // The comments pending on a file on the lines theirs are in its versions, by the key of the line each
@@ -52,7 +60,7 @@ type Threads = ReadonlyMap<string, readonly ReviewComment[]>;
 
 // What shows under the lines of a file's diffs: the comments pending on the file, as Threads has
 // them, and the comment being written on it, if any, on the line its line is, or while the versions
-// aren't known, as on the line it was started on.
+// its lines are in aren't read, as on the line it was started on.
 export interface FileComments {
   threads: Threads;
   editing: Editing | undefined;
@@ -81,7 +89,9 @@ function editingOn(
     return undefined;
   }
 
-  const target = versions === undefined ? editing.target : placedIn(editing.target, versions);
+  const target = isRead(editing.target, versions)
+    ? placedIn(editing.target, versions)
+    : editing.target;
 
   if (target === undefined) {
     return undefined;

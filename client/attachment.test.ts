@@ -3,7 +3,13 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
-import { asNumbered, commentTarget, diffHunks, reviewComments } from "../test/comments";
+import {
+  asNumbered,
+  commentTarget,
+  diffHunks,
+  needsBranch,
+  reviewComments,
+} from "../test/comments";
 import { contextOf, onlyIn, unchanged } from "../test/review";
 import { reviewOf, reviewedDiffs } from "./attachment";
 import { targetOf } from "./comments";
@@ -153,14 +159,18 @@ test("a line is sent with its numbers in each version it's in, and whether it's 
   });
 });
 
-// Whether some line of the hunks is on the target's side, at its number.
+// Whether some line of the hunks is on the target's side, at its number, and none of the target's is
+// one of a merge base's, which the diff of uncommitted changes has none of.
 function hasLine(numbered: readonly NumberedLine[][], target: CommentTarget): boolean {
-  return numbered.some((lines) =>
-    lines.some(
-      (line) =>
-        targetOf(numberedFile(target.path), line, { versions: [versionOf(target)] })?.line ===
-        target.line,
-    ),
+  return (
+    !needsBranch(target) &&
+    numbered.some((lines) =>
+      lines.some(
+        (line) =>
+          targetOf(numberedFile(target.path), line, { versions: [versionOf(target)] })?.line ===
+          target.line,
+      ),
+    )
   );
 }
 

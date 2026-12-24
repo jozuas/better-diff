@@ -1,0 +1,113 @@
+import * as fc from "fast-check";
+import { expect, test } from "vitest";
+
+import {
+  commentBody,
+  mark,
+  needsBranch,
+  reviewChange,
+  reviewComments,
+  reviewedWorktree,
+} from "../test/comments";
+import { review as earlierSchema } from "../test/review-schema-75321cb";
+import { changedBy, review as reviewSchema } from "./review";
+import type { Review, ReviewChange, ReviewComment } from "./review";
+
+// A review a workspace keeps, with comments on lines of the merge base among its comments.
+const review = fc.record(
+  {
+    comments: reviewComments,
+    message: commentBody,
+    reviewed: reviewedWorktree,
+    marks: fc.array(mark, { maxLength: 3 }),
+  },
+  { requiredKeys: ["comments", "message", "marks"], noNullPrototype: true },
+);
+
+// The comment without which merge base its lines are of.
+function withoutBase({ base: _base, start, ...comment }: ReviewComment): ReviewComment {
+  if (start === undefined) {
+    return comment;
+  }
+
+  const { base: _startBase, ...first } = start;
+
+  return { ...comment, start: first };
+}
+
+test("an app from before comments could be on lines of the merge base reads a review with some, each as one on the older side", () => {
+  fc.assert(
+    fc.property(review, (kept) => {
+      expect(earlierSchema.parse(kept)).toStrictEqual({
+        ...kept,
+        comments: kept.comments.map(withoutBase),
+      });
+    }),
+  );
+});
+
+test("a review kept before comments could be on lines of the merge base is read as it was", () => {
+  fc.assert(
+    fc.property(review, (kept) => {
+      const earlier = earlierSchema.parse(kept);
+
+      expect(reviewSchema.parse(earlier)).toStrictEqual(earlier);
+      expect(reviewSchema.parse(kept)).toStrictEqual(kept);
+    }),
+  );
+});
+
+// The change as an app from before comments could be on lines of the merge base makes it, of
+// comments it has without which merge base their lines are of.
+function asEarlier(change: ReviewChange): ReviewChange {
+  if (change.kind === "add") {
+    return { ...change, comment: withoutBase(change.comment) };
+  }
+
+  return change.kind === "sent" || change.kind === "restore"
+    ? { ...change, comments: change.comments.map(withoutBase) }
+    : change;
+}
+
+// Changes such an app makes of the review as it reads it: any, and often that it has sent all the
+// comments it reads, or restored them.
+function earlierChanges(kept: Review): fc.Arbitrary<ReviewChange[]> {
+  const { comments } = earlierSchema.parse(kept);
+
+  return fc.array(
+    fc.oneof(
+      { weight: 3, arbitrary: reviewChange.map(asEarlier) },
+      { weight: 1, arbitrary: fc.constant<ReviewChange>({ kind: "sent", comments }) },
+      {
+        weight: 1,
+        arbitrary: fc.constant<ReviewChange>({ kind: "restore", comments, message: "" }),
+      },
+    ),
+    { maxLength: 6 },
+  );
+}
+
+// The lines of the comments on lines of the merge base, by the comments' ids.
+function onMergeBase({ comments }: Review): Map<number, Omit<ReviewComment, "id" | "body">> {
+  return new Map(
+    comments.filter(needsBranch).map(({ id, body: _body, ...target }) => [id, target]),
+  );
+}
+
+function deletedBy(changes: readonly ReviewChange[]): Set<number> {
+  return new Set(changes.flatMap((change) => (change.kind === "delete" ? [change.id] : [])));
+}
+
+test("what an app from before comments could be on lines of the merge base changes leaves each on its line, unless it deletes it", () => {
+  fc.assert(
+    fc.property(
+      review.chain((kept) => fc.tuple(fc.constant(kept), earlierChanges(kept))),
+      ([kept, changes]) => {
+        const deleted = deletedBy(changes);
+        const left = [...onMergeBase(kept)].filter(([id]) => !deleted.has(id));
+
+        expect(onMergeBase(changedBy(kept, changes))).toStrictEqual(new Map(left));
+      },
+    ),
+  );
+});

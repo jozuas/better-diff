@@ -1,7 +1,7 @@
-import type { GroupName, OpenFile } from "./groups";
+import type { OpenFile } from "./groups";
 import type { CommandIn } from "./keymap";
 import { fileShowing } from "./review-list";
-import type { ListedComment } from "./review-list";
+import type { ListedComment, Opens } from "./review-list";
 
 // The review of the comments pending, as keys anywhere in the panel act on it. Each says whether it
 // did anything, as while no comment is pending it can't.
@@ -67,11 +67,9 @@ export interface Visit extends Visited {
   file: OpenFile;
 }
 
-type Files = Readonly<Record<GroupName, readonly string[]>>;
-
 // The comments the review lists that a diff shows of the files the groups list, if they're listed
 // yet, in its order.
-function visits(listed: readonly ListedComment[], files: Files | undefined): Visit[] {
+function visits(listed: readonly ListedComment[], files: Opens | undefined): Visit[] {
   return listed.flatMap((each, index) => {
     const file = files === undefined ? undefined : fileShowing(each, files);
 
@@ -90,7 +88,7 @@ export function visitOf(listed: readonly ListedComment[], id: number): Visited {
 // the one before that.
 export function commentAfter(
   listed: readonly ListedComment[],
-  files: Files | undefined,
+  files: Opens | undefined,
   visited: Visited | undefined,
   by: 1 | -1,
 ): Visit | undefined {

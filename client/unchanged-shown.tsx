@@ -15,7 +15,7 @@ import { reviewedFile, commentableDiff } from "./numbering";
 import type { CommentableDiff } from "./numbering";
 import { covers, widened, windowAround } from "./rendering";
 import type { LineWindow } from "./rendering";
-import { ReviewContext } from "./review-context";
+import { DiffedFromContext, ReviewContext } from "./review-context";
 import {
   carriedOver,
   carriedTo,
@@ -241,20 +241,29 @@ function useUnchangedShown(
   };
 }
 
+// What a diff is read with where the review doesn't number its lines.
+const notNumbered: Partial<NonNullable<Diff["review"]>> = {};
+
 // The file the diff's lines are commented on as, of the file a group lists, while they can be
 // commented on, as commentableDiff has it: an uncommitted diff's, one's since the last review, and a
-// committed one's that was read with how the review numbers its lines.
+// committed one's that was read with how the review numbers its lines, with the merge base of the
+// branch the review is of.
 function useCommented({ group, path }: OpenFile, { review }: Diff): CommentableDiff | undefined {
-  const commented = useContext(ReviewContext) !== undefined;
+  const reviewing = useContext(ReviewContext);
+  const commented = reviewing !== undefined;
+  const base = reviewing?.base;
   const sinceReview = useContext(SinceReviewContext) !== undefined;
+  const from = useContext(DiffedFromContext);
   const side = uncommittedSide(group);
-  const numberedAt = review?.path;
+  const { path: numberedAt, headPath } = review ?? notNumbered;
 
   return useMemo(() => {
-    const read = numberedAt === undefined ? undefined : { path: numberedAt };
+    const read = numberedAt === undefined ? undefined : { path: numberedAt, headPath };
 
-    return commented ? commentableDiff(path, { side, review: read, sinceReview }) : undefined;
-  }, [commented, sinceReview, side, path, numberedAt]);
+    return commented
+      ? commentableDiff(path, { side, review: read, sinceReview, from, base })
+      : undefined;
+  }, [commented, base, sinceReview, from, side, path, numberedAt, headPath]);
 }
 
 interface UnchangedLinesShownProps {

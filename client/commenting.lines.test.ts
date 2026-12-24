@@ -11,6 +11,7 @@ import type { CommentTarget, NumberedFile } from "./comments";
 import { rangeOf } from "./line-cursor";
 import type { Cursor } from "./line-cursor";
 import type { IndexedLine, NumberedLine } from "./lines";
+import { isSameLine } from "./numbering";
 import { pointedLine } from "./pointed";
 import type { Review } from "./review-context";
 import type { Side } from "./side-by-side";
@@ -27,14 +28,12 @@ const review: Review = {
 function shownUnder(
   numbered: NumberedFile,
   lines: readonly NumberedLine[],
-  { side, line }: CommentTarget,
+  comment: CommentTarget,
   column: Side | undefined,
 ): IndexedLine | undefined {
   return lines
     .map((each, index) => ({ index, line: each }))
-    .find((each) =>
-      shownOn(numbered, each.line, column).some((on) => on.side === side && on.line === line),
-    );
+    .find((each) => shownOn(numbered, each.line, column).some((on) => isSameLine(on, comment)));
 }
 
 // The lines focus goes back to from the comment, shown under the line, in the column, or inline.

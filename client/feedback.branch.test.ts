@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import { feedbackServer } from "../test/feedback-server";
 import { hunkOf } from "../test/hunk-lines";
+import { branchOf } from "../test/merge-base";
 import type { Branch } from "./branch-review";
 import type { NewAgent, Recipient, ReviewComment } from "./comments";
 import { feedbackTo } from "./feedback";
@@ -19,10 +20,7 @@ const comments: ReviewComment[] = [
 ];
 
 // The branch having added the second line of a.txt.
-const branch: Branch = {
-  base: "origin/main",
-  files: [{ path: "a.txt", hunks: [hunkOf(1, 1, [" one", "+two"])] }],
-};
+const branch = branchOf({ path: "a.txt", hunks: [hunkOf(1, 1, [" one", "+two"])] });
 
 interface Asked {
   paths: (readonly string[])[];

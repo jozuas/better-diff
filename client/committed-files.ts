@@ -1,4 +1,4 @@
-import { mostCommittedFiles } from "../shared/comparison";
+import { listedAt, mostCommittedFiles } from "../shared/comparison";
 import type { CommittedFile } from "../shared/comparison";
 import type { ReviewedWorktree } from "../shared/review";
 import { commitSections } from "./commit-lists";
@@ -338,12 +338,6 @@ export function committedView(
   return viewed(listed, mostCommittedFiles);
 }
 
-// The file at the path, as the committed files list it, or else as one that's neither renamed nor
-// a submodule.
-function committedFile(files: readonly CommittedFile[], path: string): CommittedFile {
-  return files.find((file) => file.path === path) ?? { path, renamedFrom: null, submodule: false };
-}
-
 // What a view says of the files it leaves out, and where they are.
 export function leftOutText(left: number): string {
   return left === 1
@@ -422,6 +416,12 @@ export function narrowingRead(
   return since === null ? { kind: "all" } : since && { kind: "sinceReview", ...since };
 }
 
+// What the committed files' diffs go from, if anything: a commit, or the tree of the worktree as it
+// was reviewed.
+export function diffedFrom(committed: Committed | undefined): string | null | undefined {
+  return committed?.between?.from;
+}
+
 // What tells the queries of the committed files' diffs apart: the commits the diffs go between.
 export function betweenKey(committed: Committed | undefined): string {
   return JSON.stringify(committed?.between ?? null);
@@ -435,5 +435,5 @@ export function committedInput(
 ): (Between & { file: CommittedFile }) | undefined {
   return committed?.between === undefined
     ? undefined
-    : { ...committed.between, file: committedFile(committed.files, path) };
+    : { ...committed.between, file: listedAt(committed.files, path) };
 }

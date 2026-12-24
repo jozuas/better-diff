@@ -1,13 +1,13 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { branchReviewRpc } from "../shared/branch-review";
-import { squeezed } from "./anchors";
+import { linesOf, squeezed } from "./anchors";
 import type { Versions } from "./anchors";
-import type { ReviewComment } from "./comments";
+import type { CommentTarget, ReviewComment } from "./comments";
 import { numberLines } from "./lines";
 import type { NumberedLine } from "./lines";
 import { locate } from "./located";
-import type { Hunk, Located } from "./located";
+import type { Located } from "./located";
 import { numbered } from "./numbering";
 import type { Numbering } from "./numbering";
 import type { Side } from "./side-by-side";
@@ -15,25 +15,51 @@ import type { Side } from "./side-by-side";
 // How the branch checked out changes the files comments are on, since it left its base.
 export type Branch = NonNullable<RpcOutput<typeof branchReviewRpc>["branch"]>;
 
-// The hunks of the branch's diff of the file at the path, if it goes to the version of the file in
-// HEAD that the file's uncommitted diffs go from, and else none: it doesn't where HEAD has moved
-// between the two being read, or the uncommitted changes have another of HEAD's files at the path.
-export function branchHunks(
+// The lines of the file at the path where the branch left its base, null where it has no base, and
+// undefined while that's not read, or can't be.
+export function mergeBaseLines(
   branch: Branch | null | undefined,
   path: string,
-  versions: Versions | undefined,
-): Hunk[] {
-  const files = branch?.files.filter((file) => file.path === path) ?? [];
-  const hunks = files.flatMap((file) => file.hunks);
+): Versions["mergeBase"] {
+  if (!branch) {
+    return branch;
+  }
+
+  const file = branch.files.find((each) => each.path === path);
+
+  return file === undefined ? undefined : { base: branch.mergeBase, lines: linesOf(file).old };
+}
+
+// The branch's diff of a file, with every line of the version in HEAD, and what it's of the branch
+// against: the base, by its name, and the commit the branch left it at.
+export interface BranchDiff extends Pick<Branch["files"][number], "hunks" | "contents"> {
+  base: string;
+  from: string;
+}
+
+// The branch's diff of the file at the path, if it goes to the version of the file in HEAD that the
+// file's uncommitted diffs go from: it doesn't where HEAD has moved between the two being read, or
+// the uncommitted changes have another of HEAD's files at the path.
+export function branchDiff(
+  branch: Branch | null | undefined,
+  path: string,
+  { head }: Versions,
+): BranchDiff | undefined {
+  const file = branch?.files.find((each) => each.path === path);
+
+  if (!branch || file === undefined) {
+    return undefined;
+  }
+
+  const { hunks, contents } = file;
 
   const goes = hunks
     .flatMap(numberLines)
     .every(
-      ({ newNumber, text }) =>
-        newNumber === undefined || squeezed(text) === versions?.head?.[newNumber - 1],
+      ({ newNumber, text }) => newNumber === undefined || squeezed(text) === head?.[newNumber - 1],
     );
 
-  return goes ? hunks : [];
+  return goes ? { base: branch.base, from: branch.mergeBase.commit, hunks, contents } : undefined;
 }
 
 // How a review of the branch against its base numbers the lines of the branch's diff: as it does. It
@@ -98,20 +124,73 @@ function inHead(
   return undefined;
 }
 
-// Where the comment's line is in the branch's diff of its file, by its hunks, if the branch added the
-// line, and the uncommitted changes leave the comment's lines as it did, by where the line is in one
-// of their diffs, and where that has the worktree have HEAD's lines.
+// Where the comment's line is in the branch's diff of its file, of a comment on lines as that numbers
+// them.
+function locatedIn(diff: BranchDiff, comment: ReviewComment): Located | undefined {
+  return locate(diff, { path: comment.path, numbering: asDiffed }, comment);
+}
+
+// Where the comment's line is in the branch's diff of its file, if the branch added the line, and the
+// uncommitted changes leave the comment's lines as it did, by where the line is in one of their
+// diffs, and where that has the worktree have HEAD's lines.
 export function locatedInBranch(
-  hunks: readonly Hunk[],
+  diff: BranchDiff,
   located: Located,
   inWorktree: InWorktree,
 ): Located | undefined {
   const comment = inHead(located, inWorktree);
-
-  const committed =
-    comment === undefined
-      ? undefined
-      : locate({ hunks: [...hunks] }, { path: comment.path, numbering: asDiffed }, comment);
+  const committed = comment === undefined ? undefined : locatedIn(diff, comment);
 
   return committed?.line.kind === "added" ? committed : undefined;
+}
+
+// Whether a line of the comment's, its last, or the first of several, is one of the merge base's.
+export function isOnMergeBase({ base, start }: CommentTarget): boolean {
+  return base !== undefined || start?.base !== undefined;
+}
+
+// Lines of HEAD's and of the worktree's, by their numbers in both, or in the one that has them.
+type Kept = readonly (readonly [head: number | undefined, worktree: number | undefined])[];
+
+type LineOn = Pick<CommentTarget, "side" | "line" | "base">;
+
+// The line a comment's on as the branch's diff numbers it: the merge base's on its old side, and
+// HEAD's, or the worktree's that HEAD has, on its new one. Undefined for one HEAD doesn't have.
+function asInBranch(
+  { side, line, base }: LineOn,
+  kept: Kept,
+): Pick<LineOn, "side" | "line"> | undefined {
+  if (base !== undefined) {
+    return { side: "old", line };
+  }
+
+  const number = side === "old" ? line : kept.find(([, worktree]) => worktree === line)?.[0];
+
+  return number === undefined ? undefined : { side: "new", line: number };
+}
+
+// Where the comment, on the lines its lines are in its file's versions now, one of them the merge
+// base's, is in the branch's diff of its file, whatever that does to its line, by where the
+// worktree has HEAD's lines, if HEAD has those of its lines that are the worktree's.
+export function onMergeBase(
+  diff: BranchDiff,
+  comment: ReviewComment,
+  kept: Kept,
+): Located | undefined {
+  const { path, start, id, body } = comment;
+  const last = asInBranch(comment, kept);
+
+  if (last === undefined) {
+    return undefined;
+  }
+
+  if (start === undefined) {
+    return locatedIn(diff, { path, ...last, id, body });
+  }
+
+  const first = asInBranch(start, kept);
+
+  return first === undefined
+    ? undefined
+    : locatedIn(diff, { path, ...last, start: first, id, body });
 }

@@ -52,8 +52,9 @@ async function filesInHead(
 
 // How the review numbers the lines of the committed diffs of the files at the paths, which go to the
 // commit, by path: those HEAD still has by the diff from the commit to HEAD, and then as
-// uncommittedOf has it, by the file's uncommitted changes as uncommittedSince reads them. Of none
-// while HEAD has no commit, or where it moves as they're read.
+// uncommittedOf has it, by the file's uncommitted changes as uncommittedSince reads them, with the
+// path HEAD has it at where they rename it. Of none while HEAD has no commit, or where it moves as
+// they're read.
 export async function readNumbering(
   input: Input,
 ): Promise<RpcOutput<typeof committedNumberingRpc>> {
@@ -76,7 +77,13 @@ export async function readNumbering(
     numbered: files.flatMap(({ path, headPath, since }) => {
       const review = uncommittedOf(read, headPath);
 
-      return review === undefined ? [] : [[path, { ...review, ...since }]];
+      if (review === undefined) {
+        return [];
+      }
+
+      const numbered = { ...review, ...since };
+
+      return [[path, review.path === headPath ? numbered : { ...numbered, headPath }]];
     }),
   };
 }

@@ -7,13 +7,13 @@ import type { CommentTarget, NumberedFile, ReviewComment } from "./comments";
 import { numberLines, unchangedLines } from "./lines";
 import type { NumberedLine } from "./lines";
 import { numbered, versionOf } from "./numbering";
-import type { Numbering, Version } from "./numbering";
+import type { Numbering, UncommittedVersion } from "./numbering";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
-export type Hunk = Diff["hunks"][number];
+type Hunk = Diff["hunks"][number];
 
-type LineOnSide = Pick<CommentTarget, "side" | "line">;
+type LineOnSide = Pick<CommentTarget, "side" | "line" | "base">;
 
 type SendOptions = NonNullable<
   Parameters<ReturnType<PluginCommandCapabilities["paseo"]["agents"]["ref"]>["send"]>[1]
@@ -63,7 +63,12 @@ const signs = { head: "-", worktree: "+" } as const;
 // numbers them: from the first of them that the version has, and how many it has, or, where it has
 // none, after the last line before them that it has. A hunk without lines of the version starts
 // after the line before it, and one with lines that the version hasn't starts with one of them.
-function rangeOf(version: Version, hunk: Hunk, lines: readonly NumberedLine[], review: Numbering) {
+function rangeOf(
+  version: UncommittedVersion,
+  hunk: Hunk,
+  lines: readonly NumberedLine[],
+  review: Numbering,
+) {
   const kept = lines.flatMap((line) => {
     const number = numbered(line, version, review);
 

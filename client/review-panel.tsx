@@ -28,6 +28,7 @@ import { DiscardReview, MessageBox, SendFeedback } from "./review-controls";
 import type { AgentChoice, AgentsShown } from "./review-controls";
 import { ReviewFiles } from "./review-files";
 import { reviewList } from "./review-list";
+import type { ShownFile } from "./review-list";
 import { useReviewStyles } from "./review-styles";
 import { useLatest } from "./web";
 
@@ -143,8 +144,8 @@ export interface ReviewPanelProps {
   // How the branch changes them, as read now, if it is.
   branch: Branch | null | undefined;
   // Opens the file's diff, and shows the comment in it, and whether it can open it.
-  onShow: (comment: ReviewComment, file: CommentedFile) => void;
-  canShow: (file: CommentedFile) => boolean;
+  onShow: (comment: ReviewComment, file: ShownFile) => void;
+  canShow: (file: ShownFile) => boolean;
   // What asks before a comment's deleted, or the review discarded.
   questions: Questions;
   theme: PluginTheme;

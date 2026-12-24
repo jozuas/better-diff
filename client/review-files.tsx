@@ -17,12 +17,11 @@ import { useBarFocus, useCommands } from "./keyboard";
 import { chordOf } from "./keymap";
 import { afterDeleted, itemCommand } from "./list-focus";
 import type { ListFocus } from "./list-focus";
-import type { CommentedFile } from "./numbering";
 import { deleteButton } from "./questions";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
 import { fileOf, lineLabel, lineNote, linkLabel } from "./review-list";
-import type { ListedComment, ListedFile } from "./review-list";
+import type { ListedComment, ListedFile, ShownFile } from "./review-list";
 import { shortcutText } from "./shortcuts";
 import { onMac, useInsetFocusRing } from "./web";
 
@@ -74,8 +73,8 @@ type Styles = ReturnType<typeof useStyles>;
 
 interface Showing {
   // Opens the file's diff, and shows the comment in it, and whether it can open it.
-  onShow: (comment: ReviewComment, file: CommentedFile) => void;
-  canShow: (file: CommentedFile) => boolean;
+  onShow: (comment: ReviewComment, file: ShownFile) => void;
+  canShow: (file: ShownFile) => boolean;
 }
 
 interface CommentLinkProps extends Showing {

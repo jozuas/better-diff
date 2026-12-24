@@ -1,16 +1,23 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { diffRpc } from "../shared/diff";
-import { placedIn, versionsOf } from "./anchors";
+import { isRead, placedIn } from "./anchors";
 import type { Versions } from "./anchors";
-import { branchHunks, locatedInBranch, inWorktreeBy } from "./branch-review";
-import type { Branch, InWorktree } from "./branch-review";
+import {
+  branchDiff,
+  inWorktreeBy,
+  isOnMergeBase,
+  locatedInBranch,
+  onMergeBase,
+} from "./branch-review";
+import type { Branch, BranchDiff, InWorktree } from "./branch-review";
 import type { NumberedFile, ReviewComment } from "./comments";
 import { everyLine } from "./lines";
 import { locate, sentOf } from "./located";
-import type { Hunk, Located, ReviewAttachment, SentComment } from "./located";
+import type { Located, ReviewAttachment, SentComment } from "./located";
 import { reviewedFile } from "./numbering";
 import type { CommentedFile } from "./numbering";
+import { fileVersions } from "./placing";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -23,8 +30,8 @@ interface ReviewedDiff {
   inWorktree: InWorktree;
 }
 
-// Why a comment pending isn't sent: its line is in neither of its file's diffs, as they are now, or
-// one of them can't be read, or was read of other lines of the index than the other each time.
+// Why a comment pending isn't sent: its line is in none of its file's diffs, as they are now, or one
+// of them can't be read, or was read of other lines of the index than the other each time.
 export type Unsent = "gone" | "unread";
 
 // A diff of a file comments are on, as read now: its hunks, what the review numbers their lines by,
@@ -35,12 +42,16 @@ type ReadDiff = Pick<Diff, "hunks" | "review" | "kind"> & Partial<Pick<Diff, "co
 // The diff of a file comments are on, as read now, or undefined where it can't be read.
 type DiffOf = (file: CommentedFile) => ReadDiff | undefined;
 
-// Where a pending comment's line is, which of its file's uncommitted diffs has it, and what the
-// review sends of it, and of what: of the uncommitted changes, where that diff has the line, or of
-// the branch against the base, by its name, where the branch's has it.
+// Which diff has a pending comment's line: one of its file's uncommitted ones, or a committed one,
+// for a line of the merge base, which it goes from, at the commit.
+export type ShownIn = { diff: CommentedFile["diff"] } | { diff: "committed"; from: string };
+
+// Where a pending comment's line is, which diff has it, and what the review sends of it, and of what:
+// of the uncommitted changes, where one of their diffs has the line, or of the branch against the
+// base, by its name, where the branch's has it.
 interface Sent {
   located: Located;
-  diff: CommentedFile["diff"];
+  shownIn: ShownIn;
   base: string | null;
   sent: SentComment;
 }
@@ -70,51 +81,74 @@ function reviewedIn(
 }
 
 // A file's diffs as read now: the unstaged one and the staged one, and how the review numbers their
-// lines, unless either can't be read, or was read without what numbers them, and the file's versions,
-// as they have them, and the hunks of the branch's diff of it, if it goes to the HEAD they go from.
+// lines, but for one that can't be read, or was read without what numbers them, and the file's
+// versions, as they and the branch have them, and the branch's diff of it, if it goes to the HEAD
+// they go from.
 interface FileRead {
-  unstaged: ReviewedDiff | undefined;
-  staged: ReviewedDiff | undefined;
-  versions: Versions | undefined;
-  committed: readonly Hunk[];
+  uncommitted: ReviewedDiff[];
+  versions: Versions;
+  committed: BranchDiff | undefined;
 }
 
 function fileRead(diffOf: DiffOf, branch: Branch | null | undefined, path: string): FileRead {
-  const versions = versionsOf(diffOf({ diff: "unstaged", path }), diffOf({ diff: "staged", path }));
+  const versions = fileVersions(diffOf, branch, path);
 
   return {
-    unstaged: reviewedIn(diffOf, "unstaged", path),
-    staged: reviewedIn(diffOf, "staged", path),
+    uncommitted: (["unstaged", "staged"] as const).flatMap(
+      (diff) => reviewedIn(diffOf, diff, path) ?? [],
+    ),
     versions,
-    committed: branchHunks(branch, path, versions),
+    committed: branchDiff(branch, path, versions),
   };
 }
 
-// Where the comment's line is in the diffs of its file, the unstaged one's or else the staged one's,
-// but one that changes the line before one that has it unchanged, and one that changes the file, as
-// git status lists it on its side, before one without changes, which has the line only for the
-// review to read, its lines placed on those their lines are in its file's versions now, and what the
-// review sends of it: as a line the branch added, where it did, and those diffs leave the comment's
-// lines as HEAD has them.
-function placementOf(
-  comment: ReviewComment,
-  { unstaged, staged, versions, committed }: FileRead,
-  base: string | null,
+// What's said of a comment that isn't sent.
+function unsentFor(unsent: Unsent): Placement {
+  return { located: undefined, base: null, unsent };
+}
+
+// What's said of a comment sent of the branch against the base, by its name, where the branch's diff
+// has its line, and none where that doesn't.
+function sentOfBranch(
+  located: Located | undefined,
+  shownIn: ShownIn,
+  base: string,
+): Placement | undefined {
+  return located && { located, shownIn, base, sent: sentOf(located) };
+}
+
+// Where the comment, on the lines its lines are in its file's versions now, one of them the merge
+// base's, is in the branch's diff of the file, which the review sends it of.
+function committedPlacement(
+  target: ReviewComment,
+  { uncommitted, committed }: FileRead,
 ): Placement {
-  if (unstaged === undefined || staged === undefined) {
-    return { located: undefined, base: null, unsent: "unread" };
+  if (committed === undefined) {
+    return unsentFor("gone");
   }
 
-  const target = placedIn(comment, versions);
+  const { from, base } = committed;
+  const inWorktree = uncommitted.flatMap((diff) => [...diff.inWorktree]);
+  const located = onMergeBase(committed, target, inWorktree);
 
-  const found =
-    target === undefined
-      ? []
-      : [unstaged, staged].flatMap(({ diff, read, file, inWorktree }) => {
-          const located = locate(read, file, target);
+  return sentOfBranch(located, { diff: "committed", from }, base) ?? unsentFor("gone");
+}
 
-          return located === undefined ? [] : [{ diff, read, located, inWorktree }];
-        });
+// Where the comment, on the lines its lines are in its file's versions now, is in the file's
+// uncommitted diffs, the unstaged one or else the staged one, but one that changes the line before
+// one that has it unchanged, and one that changes the file, as git status lists it on its side,
+// before one without changes, which has the line only for the review to read, and what the review
+// sends of it: as a line the branch added, where it did, and those diffs leave the comment's lines as
+// HEAD has them.
+function uncommittedPlacement(
+  target: ReviewComment,
+  { uncommitted, committed }: FileRead,
+): Placement {
+  const found = uncommitted.flatMap(({ diff, read, file, inWorktree }) => {
+    const located = locate(read, file, target);
+
+    return located === undefined ? [] : [{ diff, read, located, inWorktree }];
+  });
 
   const placed =
     found.find(({ located }) => located.line.kind !== "context") ??
@@ -122,15 +156,36 @@ function placementOf(
     found[0];
 
   if (placed === undefined) {
-    return { located: undefined, base: null, unsent: "gone" };
+    return unsentFor("gone");
   }
 
   const { diff, located, inWorktree } = placed;
-  const inBranch = locatedInBranch(committed, located, inWorktree);
+  const shownIn = { diff };
 
-  return inBranch === undefined
-    ? { located, diff, base: null, sent: sentOf(located) }
-    : { located: inBranch, diff, base, sent: sentOf(inBranch) };
+  const ofBranch =
+    committed === undefined
+      ? undefined
+      : sentOfBranch(locatedInBranch(committed, located, inWorktree), shownIn, committed.base);
+
+  return ofBranch ?? { located, shownIn, base: null, sent: sentOf(located) };
+}
+
+// Where the comment's line is in the diffs of its file, its lines placed on those their lines are in
+// the file's versions now, and what the review sends of it.
+function placementOf(comment: ReviewComment, file: FileRead): Placement {
+  if (!isRead(comment, file.versions)) {
+    return unsentFor("unread");
+  }
+
+  const target = placedIn(comment, file.versions);
+
+  if (target === undefined) {
+    return unsentFor("gone");
+  }
+
+  return isOnMergeBase(target)
+    ? committedPlacement(target, file)
+    : uncommittedPlacement(target, file);
 }
 
 // A comment pending, and where its line is in its file's diffs.
@@ -147,17 +202,21 @@ export interface PlacedFile {
   comments: PlacedComment[];
 }
 
-// Where a comment comes among those on its file, by where its line is: by the diff that has it, the
+// Where a comment comes among those on its file, by where its line is: by the diff it's sent of, the
 // unstaged one before the staged one, its hunk there, or the run of unchanged lines, and its place
-// in that, or after all of those where neither diff has it, or they can't be read.
+// in that, or after all of those where no diff has it, or they can't be read.
 type Order = readonly [number, number, number];
 
-const diffOrder = { unstaged: 0, staged: 1 };
+const diffOrder = { unstaged: 0, staged: 1, committed: 0 };
 
 function orderOf(placement: Placement): Order {
-  return placement.located === undefined
-    ? [2, 0, 0]
-    : [diffOrder[placement.diff], placement.located.section, placement.located.at];
+  if (placement.located === undefined) {
+    return [2, 0, 0];
+  }
+
+  const { located, shownIn, base } = placement;
+
+  return [base === null ? diffOrder[shownIn.diff] : 0, located.section, located.at];
 }
 
 function byOrder([diff, hunk, at]: Order, [otherDiff, otherHunk, otherAt]: Order): number {
@@ -178,9 +237,10 @@ function byPath(path: string, other: string): number {
 // as read now, its lines placed on those their lines are in its file's versions now: each file by
 // path, and each file's comments in the order of their lines in its unstaged diff and then its staged
 // one, comments on one line in the order they were made, and after them those on lines neither diff
-// has, or whose diffs can't be read, in the order they were made. And after all of those, in the
-// same order, the comments on lines the branch added, as it's read now, if it is, that the
-// uncommitted changes leave as they are.
+// has, or whose diffs can't be read, in the order they were made. And after all of those, each
+// file's in the order of their lines in the branch's diff of it, as it's read now, if it is, the
+// comments on lines the branch added that the uncommitted changes leave as they are, and on lines of
+// the merge base.
 export function placedByFile(
   comments: readonly ReviewComment[],
   diffOf: DiffOf,
@@ -193,7 +253,7 @@ export function placedByFile(
     const read = fileRead(diffOf, branch, path);
 
     const placed = comments.flatMap((comment) =>
-      comment.path === path ? [{ comment, placement: placementOf(comment, read, base) }] : [],
+      comment.path === path ? [{ comment, placement: placementOf(comment, read) }] : [],
     );
 
     return {

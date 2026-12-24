@@ -29,6 +29,7 @@ test("a committed file the index renames is numbered at the path it has there, b
     expect(staged.renamedFrom).toBe("a.txt");
     expect(review).toStrictEqual({
       path: "b.txt",
+      headPath: "a.txt",
       staged: kindsOf(staged.hunks),
       unstaged: kindsOf(unstaged.hunks),
     });
@@ -45,7 +46,12 @@ test("a committed file the index only renames, with nothing else uncommitted, is
 
     const { review } = await readA(repository);
 
-    expect(review).toStrictEqual({ path: "b.txt", staged: [], unstaged: [] });
+    expect(review).toStrictEqual({
+      path: "b.txt",
+      headPath: "a.txt",
+      staged: [],
+      unstaged: [],
+    });
   });
 });
 
@@ -67,6 +73,7 @@ test("a committed file moved in the worktree is numbered at the path it has ther
     expect(unstaged.renamedFrom).toBe("a.txt");
     expect(review).toStrictEqual({
       path: "b.txt",
+      headPath: "a.txt",
       staged: [],
       unstaged: kindsOf(unstaged.hunks),
     });
@@ -90,6 +97,7 @@ test("a committed file staged and then moved in the worktree is numbered at the 
     expect(unstaged.renamedFrom).toBe("a.txt");
     expect(review).toStrictEqual({
       path: "b.txt",
+      headPath: "a.txt",
       staged: kindsOf(staged.hunks),
       unstaged: kindsOf(unstaged.hunks),
     });
@@ -122,6 +130,7 @@ test("a committed file the index renames, and that's moved again in the worktree
     expect(unstaged.renamedFrom).toBe("b.txt");
     expect(review).toStrictEqual({
       path: "c.txt",
+      headPath: "a.txt",
       staged: kindsOf(staged.hunks),
       unstaged: kindsOf(unstaged.hunks),
     });
@@ -176,6 +185,7 @@ test("a committed file moved in the worktree is numbered at the path it has ther
     expect(unstaged.renamedFrom).toBe("a.txt");
     expect(review).toStrictEqual({
       path: "c.txt",
+      headPath: "a.txt",
       staged: kindsOf(staged.hunks),
       unstaged: kindsOf(unstaged.hunks),
     });

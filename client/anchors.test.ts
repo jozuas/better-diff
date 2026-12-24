@@ -271,10 +271,10 @@ test("a version of a file has none of its lines known where the diff that has th
 
   expect(versionsOf(without(unstaged, "unstaged"), staged)).toStrictEqual({
     head: [],
-    worktree: undefined,
+    worktree: null,
   });
   expect(versionsOf(unstaged, without(staged, "staged"))).toStrictEqual({
-    head: undefined,
+    head: null,
     worktree: ["a"],
   });
 });
@@ -288,8 +288,10 @@ test("a file's versions aren't known until both its diffs are read with how the 
   const read = unchanged([]);
   const { review: _, ...withoutReview } = read;
 
-  expect(versionsOf(notRead(), read)).toBeUndefined();
-  expect(versionsOf(read, notRead())).toBeUndefined();
-  expect(versionsOf(withoutReview, read)).toBeUndefined();
-  expect(versionsOf(read, withoutReview)).toBeUndefined();
+  const unknown = { head: undefined, worktree: undefined };
+
+  expect(versionsOf(notRead(), read)).toStrictEqual(unknown);
+  expect(versionsOf(read, notRead())).toStrictEqual(unknown);
+  expect(versionsOf(withoutReview, read)).toStrictEqual(unknown);
+  expect(versionsOf(read, withoutReview)).toStrictEqual(unknown);
 });

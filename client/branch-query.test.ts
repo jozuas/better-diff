@@ -5,14 +5,15 @@ import { expect, test, vi } from "vitest";
 
 import type { branchReviewRpc } from "../shared/branch-review";
 import { filePath } from "../test/file-names";
+import { branchOf } from "../test/merge-base";
 import { branchInput, branchQuery } from "./branch-query";
 
 type Input = RpcInput<typeof branchReviewRpc>;
 
 type Given = Parameters<typeof branchQuery>[0];
 
-// Reads the branch, as one that changes no files.
-const branch = { base: "origin/main", files: [] };
+// The branch, as read of no files.
+const branch = branchOf();
 
 function reading() {
   return vi
@@ -46,7 +47,7 @@ test("how the branch changes the files comments are on is read in the directory,
   expect(branchInput({ ...given, pullRequest: undefined }, []).pullRequest).toBeNull();
 });
 
-test("it's read again only once the directory's commits or branches may have changed, stays as last read while it's read of other files, and isn't read while no comments are pending, nor before the pull request has been asked for", () => {
+test("it's read again only once the directory's commits or branches may have changed, stays as last read while it's read of other files, and is read while no comments are pending, for where the branch left its base, but not before the pull request has been asked for", () => {
   const query = branchQuery(given, ["a.txt"], reading());
 
   expect(query.queryKey.slice(0, 2)).toStrictEqual(["commits", "/repository"]);
@@ -59,7 +60,7 @@ test("it's read again only once the directory's commits or branches may have cha
   expect(branchQuery({ ...given, pullRequest: undefined }, ["a.txt"], reading()).enabled).toBe(
     false,
   );
-  expect(branchQuery(given, [], reading()).enabled).toBe(false);
+  expect(branchQuery(given, [], reading()).enabled).toBe(true);
 });
 
 const asked = fc.record({

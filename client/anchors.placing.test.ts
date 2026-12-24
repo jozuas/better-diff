@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { squeezed } from "../test/comments";
 import { lineText, uniqueLines } from "../test/line-texts";
-import { placedIn } from "./anchors";
+import { isRead, placedIn } from "./anchors";
 import type { Versions } from "./anchors";
 import type { Anchor, CommentTarget } from "./comments";
 import type { Side } from "./side-by-side";
@@ -29,8 +29,8 @@ function commentOn(lines: readonly string[], index: number, side: Side = "new"):
 // worktree for the new side and HEAD for the old one, and none known of the other.
 function versionsWith(lines: readonly string[], side: Side = "new"): Versions {
   return side === "new"
-    ? { head: undefined, worktree: lines.map(squeezed) }
-    : { head: lines.map(squeezed), worktree: undefined };
+    ? { head: null, worktree: lines.map(squeezed) }
+    : { head: lines.map(squeezed), worktree: null };
 }
 
 // A version's lines, each with text no other has, one of them commented on, and the lines added
@@ -324,4 +324,5 @@ function notKnown(): Versions | undefined {
 test("no comment is known to be on any line until its file's versions are", () => {
   expect(placedIn(plain, notKnown())).toBeUndefined();
   expect(placedIn(commentOn(["a", "b"], 1), notKnown())).toBeUndefined();
+  expect(isRead(plain, notKnown())).toBe(false);
 });

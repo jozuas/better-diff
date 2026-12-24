@@ -3,7 +3,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
-import { diffHunks, reviewComments } from "../test/comments";
+import { diffHunks, needsBranch, reviewComments } from "../test/comments";
 import { contextOf, unchanged } from "../test/review";
 import { reviewOf } from "./attachment";
 import type { Unsent } from "./attachment";
@@ -26,7 +26,8 @@ type Diffs = (path: string) => { diff: Diff; numbered: NumberedLine[][] } | unde
 
 // What the review does with each comment, by the diffs on the side, and whether each file's other
 // diff, which changes nothing, can be read: sends those on lines their diffs have, with the lines
-// around them, and says why it doesn't send the others.
+// around them, and says why it doesn't send the others, as those on lines of a merge base, since the
+// branch isn't read.
 function reviewed(
   comments: readonly ReviewComment[],
   side: CommentedFile["diff"],
@@ -39,7 +40,7 @@ function reviewed(
   return comments.map((comment) => {
     const diff = diffs(comment.path)?.diff;
 
-    if (diff === undefined || !read(comment.path)) {
+    if (diff === undefined || !read(comment.path) || needsBranch(comment)) {
       return { comment, unsent: "unread" };
     }
 

@@ -48,9 +48,11 @@ export type LineMap = z.infer<typeof lineMap>;
 // review has no lines of HEAD where the staged diff numbers none, nor of the worktree where the
 // unstaged one numbers none, and numbers a line of one of a diff's versions in another only by the
 // diffs between them. Of a committed diff, which can go to an earlier version than HEAD's, with how
-// the file's diff from that to HEAD's numbers lines too, where that changes it.
+// the file's diff from that to HEAD's numbers lines too, where that changes it, and the path HEAD has
+// it at, where the uncommitted changes rename it from there.
 export const numbering = z.object({
   path: z.string(),
+  headPath: z.string().optional(),
   toHead: lineMap.optional(),
   staged: lineMap.optional(),
   unstaged: lineMap.optional(),

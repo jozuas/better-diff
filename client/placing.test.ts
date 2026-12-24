@@ -3,6 +3,8 @@ import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
 import { reviewed } from "../test/comments";
+import { hunkOf } from "../test/hunk-lines";
+import { branchOf, mergeBase } from "../test/merge-base";
 import type { Versions } from "./anchors";
 import { threadsOf } from "./comments";
 import type { Editing, ReviewComment } from "./comments";
@@ -104,8 +106,32 @@ function diffOf(file: CommentedFile): Read | undefined {
   return read.get(fileKey(file));
 }
 
-test("a file's versions are known once both its diffs are read", () => {
-  expect(versionsByPath(["a.txt", "b.txt"], diffOf)).toStrictEqual(new Map([["a.txt", added]]));
+test("a file's versions in HEAD and the worktree are known once both its diffs are read, and the merge base's once the branch is read of it, without whitespace, none where the branch has no base", () => {
+  const branch = branchOf({ path: "b.txt", hunks: [hunkOf(1, 1, [" a", "-old b", "+b"])] });
+  const unread = { head: undefined, worktree: undefined };
+  const paths = ["a.txt", "b.txt"];
+
+  expect(versionsByPath(paths, diffOf, branch)).toStrictEqual(
+    new Map<string, Versions>([
+      ["a.txt", { ...added, mergeBase: undefined }],
+      ["b.txt", { ...unread, mergeBase: { base: mergeBase, lines: ["a", "oldb"] } }],
+    ]),
+  );
+  expect(versionsByPath(paths, diffOf, null)).toStrictEqual(
+    new Map<string, Versions>([
+      ["a.txt", { ...added, mergeBase: null }],
+      ["b.txt", { ...unread, mergeBase: null }],
+    ]),
+  );
+});
+
+test("the merge base's lines are those of a file the branch leaves as it was, read with every line", () => {
+  const branch = branchOf({ path: "a.txt", hunks: [], head: ["a", "b c"] });
+
+  expect(versionsByPath(["a.txt"], diffOf, branch).get("a.txt")?.mergeBase).toStrictEqual({
+    base: mergeBase,
+    lines: ["a", "bc"],
+  });
 });
 
 // What shows under the lines of each file's diffs, of the comments pending and the one being
@@ -158,6 +184,22 @@ test("the comment being written shows under the line it was started on while its
 
   expect(unknown("a.txt")).toStrictEqual({ threads: new Map(), editing });
   expect(unknown("a.txt").editing).toBe(editing);
+});
+
+test("a comment being written on a line of the merge base shows under it until the branch is read, and then while that still has it", () => {
+  const onBase = { ...target, side: "old", base: mergeBase } as const;
+  const written = { ...editing, target: onBase };
+
+  expect(writtenIn(added, written)("a.txt").editing).toBe(written);
+  expect(
+    writtenIn(
+      { ...added, mergeBase: { base: mergeBase, lines: ["z", ...lines] } },
+      written,
+    )("a.txt").editing,
+  ).toStrictEqual({ ...written, target: { ...onBase, line: 3 } });
+  expect(
+    writtenIn({ ...added, mergeBase: { base: mergeBase, lines: ["a"] } }, written)("a.txt").editing,
+  ).toBeUndefined();
 });
 
 const removed: Versions = { ...added, worktree: ["a"] };

@@ -11,6 +11,7 @@ import { changedBy, noReview, review } from "../shared/review";
 import type { Mark, ReviewChange, ReviewedWorktree } from "../shared/review";
 import { filePath } from "./file-names";
 import { hunkLines } from "./hunk-lines";
+import { mergeBase } from "./merge-base";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -50,27 +51,42 @@ const lineOnSide = {
   side: fc.constantFrom("old", "new"),
   // Few lines, so that comments are often on the same line.
   line: fc.integer({ min: 1, max: 4 }),
+  base: fc.constant(mergeBase),
 } as const;
 
-// A comment's lines: one, or several, from a first on either side.
+// Whether a line can be as generated: a merge base's lines are kept on the old side only.
+function canBe({ side, base }: Pick<CommentTarget, "side" | "base">): boolean {
+  return base === undefined || side === "old";
+}
+
+// A comment's lines: one, or several, from a first of any version.
 const targetParts = {
   path,
   ...lineOnSide,
-  start: fc.record(lineOnSide, { noNullPrototype: true }),
+  start: fc
+    .record(lineOnSide, { requiredKeys: ["side", "line"], noNullPrototype: true })
+    .filter(canBe),
 } as const;
 
-export const commentTarget: fc.Arbitrary<CommentTarget> = fc.record(targetParts, {
-  requiredKeys: ["path", "side", "line"],
-  noNullPrototype: true,
-});
+export const commentTarget: fc.Arbitrary<CommentTarget> = fc
+  .record(targetParts, { requiredKeys: ["path", "side", "line"], noNullPrototype: true })
+  .filter(canBe);
+
+// Whether one of the comment's lines is of a merge base, which nothing's known of while the branch
+// isn't read.
+export function needsBranch({ base, start }: CommentTarget): boolean {
+  return base !== undefined || start?.base !== undefined;
+}
 
 // What a comment says: anything, newlines, `\r`, tabs and non-ASCII among it.
 export const commentBody = fc.string({ unit: "binary", maxLength: 10 });
 
-const reviewComment: fc.Arbitrary<ReviewComment> = fc.record(
-  { ...targetParts, id: fc.integer({ min: 1, max: 20 }), body: commentBody },
-  { requiredKeys: ["path", "side", "line", "id", "body"], noNullPrototype: true },
-);
+const reviewComment: fc.Arbitrary<ReviewComment> = fc
+  .record(
+    { ...targetParts, id: fc.integer({ min: 1, max: 20 }), body: commentBody },
+    { requiredKeys: ["path", "side", "line", "id", "body"], noNullPrototype: true },
+  )
+  .filter(canBe);
 
 // What reads a comment as a review keeps it.
 export const keptComment = review.shape.comments.element;

@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { reviewOf, reviewedDiffs } from "../client/attachment";
 import type { Reviewed } from "../client/attachment";
-import type { ReviewComment } from "../client/comments";
+import type { CommentTarget, ReviewComment } from "../client/comments";
 import type { ReviewAttachment, SentComment } from "../client/located";
 import { fileKey } from "../client/numbering";
 import type { Side } from "../client/side-by-side";
@@ -102,31 +102,53 @@ function onBranch(repository: string, { path, versions }: File, hideWhitespace: 
   };
 }
 
-// A comment on each line of the versions the files have in HEAD and in the worktree, on its own, and
-// from the line before it, and from the one three before it, where there is one.
-function commentsOn(files: readonly File[]): ReviewComment[] {
+// Lines of a version of a file, on the side comments on them are kept on, and with the merge base
+// they're of, if they are.
+interface VersionLines extends Pick<CommentTarget, "path" | "side" | "base"> {
+  lines: readonly string[];
+}
+
+// A comment on each line of the versions, on its own, and from the line before it, and from the one
+// three before it, where there is one.
+function commentsOn(versions: readonly VersionLines[]): ReviewComment[] {
   const comments: ReviewComment[] = [];
 
-  for (const { path, versions } of files) {
-    for (const [side, version] of [
-      ["old", versions.index],
-      ["new", versions.worktree],
-    ] as const) {
-      for (const at of linesOf(version).keys()) {
-        const line = at + 1;
-        const alone = { path, side, line, body: "Why?" };
+  for (const { path, lines, ...version } of versions) {
+    for (const at of lines.keys()) {
+      const line = at + 1;
+      const alone = { path, ...version, line, body: "Why?" };
 
-        for (const before of [0, 1, 3].filter((each) => each <= at)) {
-          const start = { side, line: line - before };
-          const id = comments.length + 1;
+      for (const before of [0, 1, 3].filter((each) => each <= at)) {
+        const start = { ...version, line: line - before };
+        const id = comments.length + 1;
 
-          comments.push(before === 0 ? { ...alone, id } : { ...alone, id, start });
-        }
+        comments.push(before === 0 ? { ...alone, id } : { ...alone, id, start });
       }
     }
   }
 
   return comments;
+}
+
+// The versions the files have in HEAD and in the worktree.
+function uncommittedVersions(files: readonly File[]): VersionLines[] {
+  return files.flatMap(({ path, versions }) => [
+    { path, side: "old", lines: linesOf(versions.index) },
+    { path, side: "new", lines: linesOf(versions.worktree) },
+  ]);
+}
+
+// The versions the files have where the branch left its base, each at the path the branch has it at.
+function mergeBaseVersions(repository: string, files: readonly File[]): VersionLines[] {
+  const commit = runGit(repository, ["merge-base", "origin/main", "HEAD"]).trim();
+  const base = { ref: "refs/remotes/origin/main", commit };
+  const left = new Map(files.map(({ path, versions }) => [path, linesOf(versions.head)]));
+
+  return files.map(({ path }) => {
+    const [from = path] = pathsOnBranch(repository, path);
+
+    return { path, side: "old", base, lines: left.get(from) ?? [] };
+  });
 }
 
 // What a comment on the lines from the first to the last is sent saying.
@@ -227,7 +249,7 @@ test(
 
             const { review, without } = await reviewed(
               repository,
-              commentsOn(files),
+              commentsOn(uncommittedVersions(files)),
               hideWhitespace,
             );
 
@@ -250,6 +272,43 @@ test(
             ).toStrictEqual([]);
             expect(idsOf(review)).toStrictEqual(idsOf(without));
             expect(review.unsent).toStrictEqual(without.unsent);
+          });
+        },
+      ),
+      { numRuns: 40 },
+    );
+  },
+  timeout,
+);
+
+test(
+  "a comment on a line of the merge base is sent as of the branch against its base, on the line git has it on there, whatever the branch, and what's uncommitted, do to it",
+  async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        branchFiles,
+        diffAlgorithm,
+        fc.boolean(),
+        async (files, algorithm, hideWhitespace) => {
+          await inRepository(async (repository) => {
+            commitOnBranch(repository, files, algorithm);
+
+            const comments = commentsOn(mergeBaseVersions(repository, files));
+            const { review, without } = await reviewed(repository, comments, hideWhitespace);
+
+            expect(review.unsent).toStrictEqual([]);
+            expect(idsOf(review)).toStrictEqual(comments.map(({ id }) => id));
+            expect(review.attachments.flatMap(sentOn)).toStrictEqual(
+              review.sent.map(({ path, line, start = { line } }) => [
+                "base",
+                "origin/main",
+                path,
+                "old",
+                line,
+                said(start.line, line),
+              ]),
+            );
+            expect(without.sent).toStrictEqual([]);
           });
         },
       ),

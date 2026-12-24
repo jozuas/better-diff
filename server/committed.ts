@@ -224,7 +224,7 @@ export async function readOfEach<Read>(
   between: Between,
   files: readonly CommittedFile[],
   hideWhitespace: boolean | undefined,
-  of: (changes: Changes) => Read,
+  of: (changes: Changes, file: CommittedFile) => Read | Promise<Read>,
 ): Promise<ReadFile<Read>[]> {
   const batched = await batchedFiles(
     directory,
@@ -240,7 +240,7 @@ export async function readOfEach<Read>(
       const changes =
         batched.get(path) ?? (await committedChanges(directory, between, file, hideWhitespace));
 
-      return { path, read: of(changes) };
+      return { path, read: await of(changes, file) };
     } catch (error) {
       return { path, error: String(error) };
     }

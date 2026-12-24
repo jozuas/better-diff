@@ -8,10 +8,10 @@ import { emptyTree } from "./repository";
 
 // The version of a file a diff goes to: the index's or the worktree's, as an uncommitted diff on
 // the side goes to, the worktree's where the file's untracked there, or a commit's or a tree's, with
-// the object directories that have what the repository hasn't of it.
+// the object directories that have what the repository hasn't of it, if any.
 type DiffedTo =
   | { side: Side; untracked: boolean }
-  | { commit: string; alternates: readonly string[] };
+  | { commit: string; alternates?: readonly string[] | undefined };
 
 // The diff of the file at the path from no file at all to the version, which adds its every line: a
 // commit's or a tree's as `git diff` reads it from the empty tree, and the index's or the

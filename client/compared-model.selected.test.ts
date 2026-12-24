@@ -177,19 +177,24 @@ const listedWithMore = { ...listed, repositories: listed };
 
 // What takes comments, and what takes none.
 const commented = [
-  ["while the head is the worktree", readCompared()],
-  ["where the comparison can't be read, as Files then lists the uncommitted changes", failed],
-  ["until what's compared is read", undefined],
+  ["while the head is the worktree", readCompared(), mergeBase],
+  [
+    "where the comparison can't be read, as Files then lists the uncommitted changes",
+    failed,
+    undefined,
+  ],
+  ["until what's compared is read", undefined, undefined],
 ] as const;
 
 const uncommented = [["with another head, as Files doesn't list them", otherHead]] as const;
 
 test.each(commented)(
-  "a comment pressed in the review opens a file of the uncommitted changes, or else of the branch's committed ones, %s",
-  (_, compared) => {
+  "a comment pressed in the review opens a file of the uncommitted changes, or else of the branch's committed ones, from where the comparison starts, %s",
+  (_, compared, from) => {
     expect(reviewOpens(compared, listedWithMore, ["c"])).toStrictEqual({
       ...listed,
       committed: ["c"],
+      from,
     });
   },
 );

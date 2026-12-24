@@ -2,7 +2,7 @@ import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { diffRpc } from "../shared/diff";
 import { placedByFile } from "./attachment";
-import type { PlacedComment, Unsent } from "./attachment";
+import type { PlacedComment, ShownIn, Unsent } from "./attachment";
 import type { Branch } from "./branch-review";
 import { rangeNumbers } from "./comments";
 import type { CommentTarget, ReviewComment } from "./comments";
@@ -14,13 +14,10 @@ import type { CommentedFile } from "./numbering";
 type Diff = RpcOutput<typeof diffRpc>;
 
 // A pending comment's line, as one of its file's diffs has it: the line, and the diff.
-interface PlacedLine {
-  line: NumberedLine;
-  diff: CommentedFile["diff"];
-}
+type PlacedLine = ShownIn & { line: NumberedLine };
 
-// Where a pending comment's line is in its file's diffs as read now: as one has it, or that neither
-// has it, or that they aren't read yet, or can't be.
+// Where a pending comment's line is in its file's diffs as read now: as one has it, or that none has
+// it, or that they aren't read yet, or can't be.
 export type Placed = PlacedLine | Unsent;
 
 // The comment's line as one of its file's diffs has it, if one does.
@@ -29,13 +26,13 @@ function placedLine(placed: Placed): PlacedLine | undefined {
 }
 
 // A comment the review lists, the lines it's on now, as its file's diffs place it, or where they
-// don't, as it was made, where its line is in them, and whether it's sent as of the branch, by its
-// lines in HEAD.
+// don't, as it was made, where its line is in them, and for one sent as of the branch, by its lines
+// where that left its base, or in HEAD, the base, by its name, and else null.
 export interface ListedComment {
   comment: ReviewComment;
   target: CommentTarget;
   placed: Placed;
-  committed: boolean;
+  base: string | null;
 }
 
 // A file the review lists comments under: those sent as of the branch, or the others.
@@ -48,15 +45,15 @@ export interface ListedFile {
 // What the review lists of a comment: where its line is in the diff that has it, or why it isn't
 // sent.
 function listedOf({ comment, placement }: PlacedComment): ListedComment {
-  const committed = placement.base !== null;
+  const { base } = placement;
 
   if (placement.located === undefined) {
-    return { comment, target: comment, placed: placement.unsent, committed };
+    return { comment, target: comment, placed: placement.unsent, base };
   }
 
   const { target, line } = placement.located;
 
-  return { comment, target, placed: { line, diff: placement.diff }, committed };
+  return { comment, target, placed: { line, ...placement.shownIn }, base };
 }
 
 // The diff of a file, as read now, if it is, with what the review numbers its lines by, unless it was
@@ -84,34 +81,54 @@ export function reviewList(
   }));
 }
 
+// The files a comment pressed in the review opens one of, as each group lists them, and where the
+// committed ones' diffs go from, if anywhere.
+export interface Opens extends Readonly<Record<GroupName, readonly string[]>> {
+  from?: string | null | undefined;
+}
+
+// A file, by its path, and which of its diffs has a comment's line.
+export type ShownFile = ShownIn & { path: string };
+
+const groupsOf: Record<ShownIn["diff"], readonly GroupName[]> = {
+  staged: ["staged", "committed"],
+  unstaged: ["modified", "untracked", "committed"],
+  committed: ["committed"],
+};
+
 // The file a comment's on, as a group lists it: the staged diff's in STAGED, and the unstaged
 // diff's in MODIFIED, or else UNTRACKED, and where none of the worktree's groups lists it, as a file
-// without uncommitted changes, in COMMITTED FILES, which `listed` has as the branch's. Undefined if
-// none lists it.
-export function openFileOf(
-  { diff, path }: CommentedFile,
-  listed: Readonly<Record<GroupName, readonly string[]>>,
-): OpenFile | undefined {
-  const names: GroupName[] =
-    diff === "staged" ? ["staged", "committed"] : ["modified", "untracked", "committed"];
+// without uncommitted changes, in COMMITTED FILES, which `listed` has as the branch's, and that alone
+// for a line of the merge base, where its diffs go from that. Undefined if none lists it.
+export function openFileOf(file: ShownFile, listed: Opens): OpenFile | undefined {
+  const { diff, path } = file;
 
-  const group = names.find((name) => listed[name].includes(path));
+  if (file.diff === "committed" && file.from !== listed.from) {
+    return undefined;
+  }
+
+  const group = groupsOf[diff].find((name) => listed[name].includes(path));
 
   return group === undefined ? undefined : { group, path };
 }
 
-// The file whose diff has the comment's line, if one does.
-export function fileOf({ comment, placed }: ListedComment): CommentedFile | undefined {
+// The file whose diff has the comment's line, if one does, and which diff that is.
+export function fileOf({ comment, placed }: ListedComment): ShownFile | undefined {
   const line = placedLine(placed);
 
-  return line === undefined ? undefined : { diff: line.diff, path: comment.path };
+  if (line === undefined) {
+    return undefined;
+  }
+
+  const { path } = comment;
+
+  return line.diff === "committed"
+    ? { diff: line.diff, from: line.from, path }
+    : { diff: line.diff, path };
 }
 
 // The same, as a group lists it, if one does.
-export function fileShowing(
-  comment: ListedComment,
-  listed: Readonly<Record<GroupName, readonly string[]>>,
-): OpenFile | undefined {
+export function fileShowing(comment: ListedComment, listed: Opens): OpenFile | undefined {
   const file = fileOf(comment);
 
   return file === undefined ? undefined : openFileOf(file, listed);
@@ -144,10 +161,11 @@ export function pendingOn(counts: ReadonlyMap<string, number>, { path }: OpenFil
 const marks = { context: "", removed: "\u2212", added: "+" };
 
 // What says, after a comment's lines in the review, what has them, where it's not the unstaged diff:
-// the branch, for one sent as of it, or else the staged diff.
-function markOf(committed: boolean, diff: CommentedFile["diff"]): string {
-  if (committed) {
-    return " committed";
+// for one sent as of the branch, the base, by its name, where the last of them is one the branch left
+// it with, or else the branch, and for another, the staged diff.
+function markOf({ target, base }: ListedComment, { diff }: PlacedLine): string {
+  if (base !== null) {
+    return target.side === "old" ? ` on ${base}` : " committed";
   }
 
   return diff === "staged" ? " staged" : "";
@@ -155,7 +173,8 @@ function markOf(committed: boolean, diff: CommentedFile["diff"]): string {
 
 // What a comment's line is labelled with in the review: its number in the diff that has it, marked
 // as removed or added there, or else the number the review has it at, or for a comment on several
-// lines, their numbers as the review has them, and whether the branch has them, or the staged diff.
+// lines, their numbers as the review has them, and whether the branch has them, or its base, or the
+// staged diff.
 export function lineLabel(listed: ListedComment): string {
   const placed = placedLine(listed.placed);
   const range = rangeNumbers(listed.target);
@@ -165,7 +184,7 @@ export function lineLabel(listed: ListedComment): string {
     return range ?? number;
   }
 
-  return `${range ?? marks[placed.line.kind] + number}${markOf(listed.committed, placed.diff)}`;
+  return `${range ?? marks[placed.line.kind] + number}${markOf(listed, placed)}`;
 }
 
 // What the button that shows a comment in its diff is called: by its line, or its lines.

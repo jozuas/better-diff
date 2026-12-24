@@ -94,8 +94,15 @@ test.each([undefined, "old", "new"] as const)(
   },
 );
 
+// Whether the two are on the same line of the same version of the same file, the merge base's lines
+// being apart from HEAD's.
 function sameTarget(target: CommentTarget, other: CommentTarget): boolean {
-  return target.path === other.path && target.side === other.side && target.line === other.line;
+  return (
+    target.path === other.path &&
+    target.side === other.side &&
+    target.line === other.line &&
+    target.base?.commit === other.base?.commit
+  );
 }
 
 test("two comments are in one thread only if they're on the same line of the same file", () => {
@@ -202,7 +209,7 @@ function partsOf(thread: ReturnType<typeof threadAt>): Parts {
 const targets = fc.uniqueArray(commentTarget, {
   minLength: 1,
   maxLength: 2,
-  selector: ({ path: on, side, line }) => JSON.stringify([on, side, line]),
+  selector: ({ path: on, side, line, base }) => JSON.stringify([on, side, line, base]),
 });
 
 test("under a line shows the comments on it, in the order they were made, and the comment being written under it, if any", () => {

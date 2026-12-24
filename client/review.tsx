@@ -15,7 +15,7 @@ import { restored, saved } from "./comments";
 import type { Editing, ReviewComment, SentReview } from "./comments";
 import type { GivenBases } from "./comparison";
 import { KeyboardFocusContext } from "./focus";
-import type { GroupName, OpenFile } from "./groups";
+import type { OpenFile } from "./groups";
 import { fileKey } from "./numbering";
 import type { CommentedFile } from "./numbering";
 import {
@@ -33,12 +33,10 @@ import type { Review, Revealing } from "./review-context";
 import { commentAfter, visitOf } from "./review-keys";
 import type { ReviewKeys, Visited } from "./review-keys";
 import { openFileOf, reviewList } from "./review-list";
-import type { ListedComment } from "./review-list";
+import type { ListedComment, Opens, ShownFile } from "./review-list";
 import { useLatest } from "./web";
 
 type Diff = RpcOutput<typeof diffRpc>;
-
-type Listed = Readonly<Record<GroupName, readonly string[]>>;
 
 // Both diffs of each of the files at the paths, which comments are on, or being written on, with
 // every line of the file, as the unchanged lines around the hunks can be commented on, and the
@@ -101,7 +99,7 @@ function useCommentedPaths(
 // it moves on, and what moves focus to the comment as the review shows it in the file, just opened.
 function useCommentSteps(
   listed: readonly ListedComment[],
-  files: Listed | undefined,
+  files: Opens | undefined,
   onOpen: (file: OpenFile) => void,
 ): Pick<Review, "onStep" | "onVisit"> & { onShown: (id: number, file: OpenFile) => void } {
   const focus = useContext(KeyboardFocusContext);
@@ -152,7 +150,7 @@ interface ReviewProviderProps {
   onChange: (...changes: ReviewChange[]) => void;
   // The files each group lists, as a comment pressed opens one, once they're listed: the worktree's
   // groups', and as COMMITTED FILES, the branch's, and what opens a file of either.
-  listed: Listed | undefined;
+  listed: Opens | undefined;
   onOpen: (file: OpenFile) => void;
   // What asks before a comment's deleted, or the review discarded, as before the panel's actions.
   questions: Questions;
@@ -202,7 +200,8 @@ export function ReviewProvider({
     branchQuery({ directory, hideWhitespace, ...given }, paths, readBranch),
   );
 
-  const versions = useMemo(() => versionsByPath(paths, diffOf), [paths, diffOf]);
+  const versions = useMemo(() => versionsByPath(paths, diffOf, branch), [paths, diffOf, branch]);
+
   const threadsIn = useMemo(() => threadsByPath(comments, versions), [comments, versions]);
 
   const commentsIn = useMemo(
@@ -219,8 +218,11 @@ export function ReviewProvider({
 
   useLayoutEffect(() => keys.addSteps(onStep), [keys, onStep]);
 
+  const base = branch?.mergeBase;
+
   const review = useMemo<Review>(
     () => ({
+      base,
       commentsIn,
       commentedOn: (path) => paths.includes(path),
       editing,
@@ -258,11 +260,11 @@ export function ReviewProvider({
       onVisit,
       questions,
     }),
-    [commentsIn, paths, editing, revealing, comments, onChange, onStep, onVisit, questions],
+    [base, commentsIn, paths, editing, revealing, comments, onChange, onStep, onVisit, questions],
   );
 
   // The file the comment's line is in, as a group lists it, if one does.
-  function listedFile(shown: CommentedFile): OpenFile | undefined {
+  function listedFile(shown: ShownFile): OpenFile | undefined {
     const now = latest.current;
 
     return now.listed === undefined ? undefined : openFileOf(shown, now.listed);
@@ -270,7 +272,7 @@ export function ReviewProvider({
 
   // Opens the file's diff that has the comment's line, if a group lists it, and has it show the
   // comment.
-  function onShow(comment: ReviewComment, shown: CommentedFile): void {
+  function onShow(comment: ReviewComment, shown: ShownFile): void {
     const file = listedFile(shown);
 
     if (file !== undefined) {

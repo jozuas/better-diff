@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
 import { hunkOf } from "../test/hunk-lines";
+import { branchOf } from "../test/merge-base";
 import { placedByFile, reviewOf } from "./attachment";
 import type { Branch } from "./branch-review";
 import type { ReviewComment } from "./comments";
@@ -42,7 +43,7 @@ function withoutHead(file: CommentedFile): Read {
 function added(...paths: string[]): Branch {
   const hunks = [hunkOf(1, 1, [" one", " two", "+three", "+four", "+five", " six"])];
 
-  return { base: "origin/main", files: paths.map((path) => ({ path, hunks })) };
+  return branchOf(...paths.map((path) => ({ path, hunks })));
 }
 
 let ids = 0;

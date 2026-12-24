@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import { hunkOf } from "../test/hunk-lines";
+import { branchOf, mergeBase } from "../test/merge-base";
 import { reviewOf } from "./attachment";
 import type { ReviewComment } from "./comments";
 import type { CommentedFile } from "./numbering";
@@ -23,10 +24,7 @@ function diffOf({ diff, path }: CommentedFile) {
 // The branch having added the lines from the third to the fifth to each of the files.
 const hunks = [hunkOf(1, 1, [" one", " two", "+three", "+four", "+five", " six"])];
 
-const branch = {
-  base: "origin/main",
-  files: ["a.txt", "b.txt"].map((path) => ({ path, hunks })),
-};
+const branch = branchOf({ path: "a.txt", hunks }, { path: "b.txt", hunks });
 
 // A comment on the line of the worktree, or the lines up to it.
 function commentOn(path: string, id: number, line: number, start?: number): ReviewComment {
@@ -83,4 +81,37 @@ test("without the branch, as while it isn't read, or without a base, comments on
     ["b.txt", false],
   ]);
   expect(reviewList(comments, diffOf, null)).toStrictEqual(files);
+});
+
+test("a comment whose line is one of the merge base is marked as on the base, by its name, and one from there to a line the branch has as committed", () => {
+  const inBase = { side: "old", base: mergeBase } as const;
+  const onBase = { path: "a.txt", ...inBase, body: "Why?" };
+
+  const changing = branchOf({
+    path: "a.txt",
+    hunks: [hunkOf(1, 1, [" one", "-TWO", "+two", " three"])],
+    head: lines,
+  });
+
+  const files = reviewList(
+    [
+      { ...onBase, line: 2, id: 1 },
+      { ...onBase, line: 3, id: 2 },
+      { ...onBase, line: 3, start: { ...inBase, line: 2 }, id: 3 },
+      { ...commentOn("a.txt", 4, 3), start: { ...inBase, line: 2 } },
+    ],
+    diffOf,
+    changing,
+  );
+
+  expect(
+    files.flatMap(({ comments: listed }) =>
+      listed.map((each) => [lineLabel(each), linkLabel(each)]),
+    ),
+  ).toStrictEqual([
+    ["\u22122 on origin/main", "Show line 2 of a.txt"],
+    ["\u22122 to +2 committed", "Show lines \u22122 to +2 of a.txt"],
+    ["3 on origin/main", "Show line 3 of a.txt"],
+    ["2\u20133 on origin/main", "Show lines 2\u20133 of a.txt"],
+  ]);
 });

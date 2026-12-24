@@ -26,7 +26,7 @@ const line: NumberedLine = {
 function on([path, id, placed]: readonly [string, number, Placed]): ListedComment {
   const target = { path, side: "new" as const, line: 1 };
 
-  return { comment: { ...target, id, body: "" }, target, placed, committed: false };
+  return { comment: { ...target, id, body: "" }, target, placed, base: null };
 }
 
 const id = fc.integer({ min: 1, max: 40 });

@@ -6,7 +6,7 @@ import { StyleSheet, Text } from "react-native";
 
 import type { Controls } from "./actions";
 import { CommitBar, RangeBar, SinceReviewBar } from "./commit-bar";
-import { aboveFile, committedView, fileViewKey, viewShows } from "./committed-files";
+import { aboveFile, committedView, diffedFrom, fileViewKey, viewShows } from "./committed-files";
 import type { Above, Committed } from "./committed-files";
 import { DiffQueries } from "./diff-queries";
 import type { DiffQueriesOf } from "./diff-queries";
@@ -17,6 +17,7 @@ import { GroupDiff } from "./group-diff";
 import type { Open, OpenFile } from "./groups";
 import { openInView } from "./opened";
 import type { CommittedShown } from "./opened";
+import { DiffedFromContext } from "./review-context";
 import { SinceReviewContext } from "./since-review";
 import type { Selected } from "./tab-state";
 import { viewOf } from "./views";
@@ -276,20 +277,22 @@ function ViewOfDiff({
     <Hint text={placeholder} theme={shown.theme} />
   ) : (
     <SinceReviewContext value={shown.committed?.reviewed}>
-      <DiffQueries
-        directory={directory}
-        hideWhitespace={hideWhitespace}
-        committed={shown.committed}
-      >
-        {(queries) => (
-          <ShownDiff
-            queries={queries}
-            {...shown}
-            open={now}
-            next={now === open ? next : undefined}
-          />
-        )}
-      </DiffQueries>
+      <DiffedFromContext value={diffedFrom(shown.committed)}>
+        <DiffQueries
+          directory={directory}
+          hideWhitespace={hideWhitespace}
+          committed={shown.committed}
+        >
+          {(queries) => (
+            <ShownDiff
+              queries={queries}
+              {...shown}
+              open={now}
+              next={now === open ? next : undefined}
+            />
+          )}
+        </DiffQueries>
+      </DiffedFromContext>
     </SinceReviewContext>
   );
 }
