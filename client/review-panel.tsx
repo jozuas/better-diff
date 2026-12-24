@@ -17,7 +17,7 @@ import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "r
 
 import { diffRpc } from "../shared/diff";
 import type { ReviewChange } from "../shared/review";
-import { keepWorktreeRpc } from "../shared/snapshots";
+import { keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
 import { discarded, editorKeyUp } from "./comments";
 import type { ReviewComment, SentReview } from "./comments";
 import { agentsIn, agentsPage, canSendTo, changesAfter, configOf, feedbackTo } from "./feedback";
@@ -40,9 +40,9 @@ type Diff = RpcOutput<typeof diffRpc>;
 // What feedback reaches the daemon with: the host's agents, those active most recently first, what
 // an agent's doing, as the daemon has it now, the diffs of the worktree in the directory, with
 // every line of their files, as the unchanged lines around the hunks can be commented on, as shown
-// with whitespace changes hidden or not, what keeps the worktree as it is, an agent sent a review,
-// once the turn it's taking ends or in it, as the delivery says, and a new agent in the workspace,
-// which starts with it.
+// with whitespace changes hidden or not, what keeps the worktree as it is, and then as the one
+// reviewed, an agent sent a review, once the turn it's taking ends or in it, as the delivery says,
+// and a new agent in the workspace, which starts with it.
 function useFeedbackServer(
   directory: string,
   workspace: string,
@@ -51,6 +51,7 @@ function useFeedbackServer(
   const paseo = usePaseo();
   const readDiff = useRpc(diffRpc);
   const keepWorktree = useRpc(keepWorktreeRpc);
+  const keepReviewed = useRpc(keepReviewedRpc);
 
   return useMemo(
     () => ({
@@ -84,6 +85,11 @@ function useFeedbackServer(
 
         return kept;
       },
+      keepReviewed: async (tree) => {
+        const reviewed = await keepReviewed({ directory, tree });
+
+        return reviewed;
+      },
       send: async (agent, prompt, review, delivery) => {
         await paseo.agents
           .ref(agent)
@@ -95,7 +101,7 @@ function useFeedbackServer(
           .agents.create({ config: configOf(template), prompt, attachments: [review] });
       },
     }),
-    [paseo, readDiff, keepWorktree, directory, workspace, hideWhitespace],
+    [paseo, readDiff, keepWorktree, keepReviewed, directory, workspace, hideWhitespace],
   );
 }
 

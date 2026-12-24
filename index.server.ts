@@ -27,7 +27,7 @@ import { ignore, readExcludesFile, readPatterns } from "./server/ignore";
 import { markFiles, readReviewed } from "./server/marks";
 import { readPullRequest } from "./server/pull-requests";
 import { reviewsKept } from "./server/reviews";
-import { keepWorktree } from "./server/snapshots";
+import { keepReviewed, keepWorktree } from "./server/snapshots";
 import { unsubscribeAll } from "./server/subscribers";
 import { turns } from "./server/turns";
 import { readVersion, watchChanges } from "./server/versions";
@@ -61,7 +61,7 @@ import { keepBaseRpc } from "./shared/kept-base";
 import { pullRequestRpc } from "./shared/pull-request";
 import { reviewChangeRpc } from "./shared/review";
 import { viewSettings } from "./shared/settings";
-import { keepWorktreeRpc, markRpc, reviewedRpc } from "./shared/snapshots";
+import { keepReviewedRpc, keepWorktreeRpc, markRpc, reviewedRpc } from "./shared/snapshots";
 import { syntaxColorsRpc } from "./shared/syntax";
 
 export default function contribute(server: PluginServerContext): PluginCleanup {
@@ -101,6 +101,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(committedNumberingRpc, readNumbering);
   server.handle(reviewChangeRpc, reviews.change);
   server.handle(keepWorktreeRpc, keepWorktree);
+  server.handle(keepReviewedRpc, keepReviewed);
   server.handle(reviewedRpc, readReviewed);
   server.handle(markRpc, first(markFiles));
 

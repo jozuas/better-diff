@@ -4,7 +4,8 @@ import { expect, test, vi } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
 import { changedBy, noReview } from "../shared/review";
-import { diffHunks, reviewComments, reviewed } from "../test/comments";
+import { diffHunks, reviewComments } from "../test/comments";
+import { everyDiff, feedbackServer } from "../test/feedback-server";
 import { reviewOf } from "./attachment";
 import type { ReviewAttachment } from "./attachment";
 import type { ListedAgent, NewAgent, Recipient, ReviewComment } from "./comments";
@@ -59,7 +60,7 @@ interface Daemon {
 
 // A daemon that answers as the daemon says, of agents doing nothing, and notes what it's asked.
 function server({ pages, last, diffs, send }: Daemon, asked: Asked): FeedbackServer {
-  return {
+  return feedbackServer({
     listAgents: async (cursor) => {
       asked.pages.push(cursor);
       await Promise.resolve();
@@ -89,11 +90,6 @@ function server({ pages, last, diffs, send }: Daemon, asked: Asked): FeedbackSer
 
       return diff;
     },
-    keepWorktree: async () => {
-      await Promise.resolve();
-
-      return { tree: "7777aaaa" };
-    },
     send: async (agent, prompt, review, delivery) => {
       asked.sends.push([agent, prompt, review, delivery]);
       await send?.(agent, prompt, review, delivery);
@@ -102,7 +98,7 @@ function server({ pages, last, diffs, send }: Daemon, asked: Asked): FeedbackSer
       asked.starts.push([template, prompt, review]);
       await Promise.resolve();
     },
-  };
+  });
 }
 
 function asking(): Asked {
@@ -142,25 +138,9 @@ const agentPages = fc
     (pages) => new Set(pages.flat().map(({ agent }) => agent.id)).size === pages.flat().length,
   );
 
-const diff: Diff = {
-  version: "version",
-  kind: "text",
-  added: 1,
-  removed: 0,
-  hunks: [
-    { oldStart: 0, newStart: 1, lines: [{ kind: "added", text: "", newline: true, runs: [] }] },
-  ],
-  contents: [],
-  newLines: 0,
-  review: reviewed,
-};
-
-const unchanged: Diff = { ...diff, kind: "unchanged", added: 0, hunks: [] };
-
-// The diffs of every file: an unstaged one, which adds one line, and a staged one, which changes
-// nothing.
-function everyDiff(side: CommentedFile["diff"]) {
-  return { diff: side === "unstaged" ? diff : unchanged };
+// The diffs of every file, as the daemon has them.
+function ofEvery(side: CommentedFile["diff"]) {
+  return { diff: everyDiff(side) };
 }
 
 function lastPageOf(): LastPage {
@@ -198,7 +178,7 @@ test("the workspace's agents are listed a page at a time, in order, until a page
   await fc.assert(
     fc.asyncProperty(agentPages, lastPage, async (pages, last) => {
       const asked = asking();
-      const agents = await agentsIn(server({ pages, last, diffs: everyDiff }, asked), "w");
+      const agents = await agentsIn(server({ pages, last, diffs: ofEvery }, asked), "w");
       const inWorkspace = inW(pages);
 
       expect(agents).toStrictEqual({
@@ -279,11 +259,11 @@ test("comments are sent with the message, or what Paseo's own diff asks, on the 
 });
 
 // What sending the comments to the reviewer says, by the diffs of their files, where they're not
-// everyDiff's, with what sends it, if not one that does nothing.
+// ofEvery's, with what sends it, if not one that does nothing.
 async function told(
   comments: readonly ReviewComment[],
   send?: FeedbackServer["send"],
-  diffs: Diffs = everyDiff,
+  diffs: Diffs = ofEvery,
 ): Promise<Told> {
   const daemon = server({ pages: [], last: lastPageOf(), diffs, send }, asking());
   const sent = await feedbackTo(daemon, "/repository", comments, { agent: reviewer }, "");
@@ -313,9 +293,9 @@ test("once comments are sent, the panel says who to, and how many weren't, as th
   });
 });
 
-// everyDiff's diffs, but none of b.txt, which can't be read.
+// ofEvery's diffs, but none of b.txt, which can't be read.
 function unreadableB(side: CommentedFile["diff"], path: string): { diff: Diff } | undefined {
-  return path === "b.txt" ? undefined : everyDiff(side);
+  return path === "b.txt" ? undefined : ofEvery(side);
 }
 
 test("the panel says how many comments weren't sent as their diffs couldn't be read", async () => {

@@ -4,15 +4,33 @@ import { join } from "node:path";
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
 import { markFiles, readReviewed } from "../server/marks";
-import { keepWorktree } from "../server/snapshots";
-import { keepWorktreeRpc, markRpc, reviewedRpc } from "../shared/snapshots";
+import { keepReviewed, keepWorktree } from "../server/snapshots";
+import { keepReviewedRpc, keepWorktreeRpc, markRpc, reviewedRpc } from "../shared/snapshots";
 import { listFiles } from "./committed";
 
-// Keeps the worktree as the RPC's schemas take and give it, and gives the tree it's kept as.
-export async function keep(directory: string): Promise<string> {
+// Keeps the worktree for a review about to be sent of it, as the RPC's schemas take and give it, and
+// gives the tree it's kept as.
+export async function keepToSend(directory: string): Promise<string> {
   const kept = await keepWorktree(keepWorktreeRpc.input.parse({ directory }));
 
   return keepWorktreeRpc.output.parse(kept).tree;
+}
+
+// Has the worktree kept as the tree be the one reviewed, once its review's sent, as the RPC's
+// schemas take and give it, and gives whether it's kept.
+export async function reviewSent(directory: string, tree: string): Promise<boolean> {
+  const reviewed = await keepReviewed(keepReviewedRpc.input.parse({ directory, tree }));
+
+  return keepReviewedRpc.output.parse(reviewed).kept;
+}
+
+// Keeps the worktree as a review sent of it does, and gives the tree it's kept as.
+export async function keep(directory: string): Promise<string> {
+  const tree = await keepToSend(directory);
+
+  await reviewSent(directory, tree);
+
+  return tree;
 }
 
 // Reads what of the worktree has been reviewed as the RPC's schemas take and give it.

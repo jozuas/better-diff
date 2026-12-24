@@ -1,24 +1,10 @@
-import type { RpcOutput } from "@getpaseo/plugin";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import type { diffRpc } from "../shared/diff";
 import { changedBy, noReview } from "../shared/review";
+import { feedbackServer, keptTree } from "../test/feedback-server";
 import type { ReviewComment } from "./comments";
 import { changesAfter, feedbackTo } from "./feedback";
 import type { FeedbackServer, Told } from "./feedback";
-
-const added: RpcOutput<typeof diffRpc> = {
-  version: "",
-  kind: "text",
-  added: 1,
-  removed: 0,
-  hunks: [
-    { oldStart: 1, newStart: 1, lines: [{ kind: "added", text: "a", newline: true, runs: [] }] },
-  ],
-  contents: [],
-  newLines: 1,
-  review: { path: "a.txt", staged: [], unstaged: [] },
-};
 
 const comment: ReviewComment = { path: "a.txt", side: "new", line: 1, id: 1, body: "Why?" };
 const sentAt = 1_700_000_000_000;
@@ -31,44 +17,50 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// A daemon that keeps the worktree as `keepWorktree` does, once a minute has passed, and what it
-// was asked to do with the worktree and the review, in turn.
-function server(keepWorktree: FeedbackServer["keepWorktree"]) {
+const tree = { tree: keptTree };
+
+// A daemon that answers as given, and keeps the worktree once a minute has passed, and what it was
+// asked to do with the worktree and the review, in turn.
+function server(answers: Partial<FeedbackServer> = {}) {
   const done: string[] = [];
+  const daemon = feedbackServer(answers);
 
-  const daemon: FeedbackServer = {
-    listAgents: async () => {
-      await Promise.resolve();
-
-      return { entries: [], pageInfo: { hasMore: false, nextCursor: null } };
-    },
-    readAgent: async () => {
-      await Promise.resolve();
-
-      return null;
-    },
-    readDiff: async () => {
-      await Promise.resolve();
-
-      return added;
-    },
+  const noted: FeedbackServer = {
+    ...daemon,
     keepWorktree: async () => {
       await vi.advanceTimersByTimeAsync(60_000);
       done.push("kept");
 
-      return keepWorktree();
+      const kept = await daemon.keepWorktree();
+
+      return kept;
     },
-    send: async () => {
+    keepReviewed: async (kept) => {
+      done.push(`reviewed ${kept}`);
+
+      const reviewed = await daemon.keepReviewed(kept);
+
+      return reviewed;
+    },
+    send: async (...sent) => {
       done.push("sent");
-      await Promise.resolve();
-    },
-    start: async () => {
-      done.push("started");
-      await Promise.resolve();
+      await daemon.send(...sent);
     },
   };
 
-  return { done, daemon };
+  return { done, daemon: noted };
+}
+
+async function gone(): Promise<{ kept: boolean }> {
+  await Promise.resolve();
+
+  return { kept: false };
+}
+
+async function failing(): Promise<never> {
+  await Promise.resolve();
+
+  throw new Error("The disk is full.");
 }
 
 const reviewer = { id: "a", label: "Reviewer", state: "idle", active: 0 } as const;
@@ -79,33 +71,56 @@ async function told(daemon: FeedbackServer, comments: readonly ReviewComment[]):
   return said;
 }
 
-test("the worktree is kept before the review is sent, as it was when it was asked for, so that what the agent then changes is among the changes since", async () => {
-  const { done, daemon } = server(async () => {
-    await Promise.resolve();
-
-    return { tree: "7777aaaa" };
-  });
-
+test("the worktree is kept before the review is sent, as it was when it was asked for, so that what the agent then changes is among the changes since, and is the one reviewed once it's been sent", async () => {
+  const { done, daemon } = server();
   const said = await told(daemon, [comment]);
 
-  expect(said.reviewed).toStrictEqual({ tree: "7777aaaa", sent: sentAt });
+  expect(said.reviewed).toStrictEqual({ ...tree, sent: sentAt });
+  expect(done).toStrictEqual(["kept", "sent", `reviewed ${keptTree}`]);
+});
+
+const sentAlone: Told = {
+  message: "Feedback sent to Reviewer.",
+  variant: "success",
+  sent: [comment],
+  reviewed: undefined,
+};
+
+test("a worktree that can't be kept keeps no review from being sent, and leaves none to tell the changes since by", async () => {
+  const { done, daemon } = server({ keepWorktree: failing });
+
+  await expect(told(daemon, [comment])).resolves.toStrictEqual(sentAlone);
   expect(done).toStrictEqual(["kept", "sent"]);
 });
 
-test("a worktree that can't be kept keeps no review from being sent, and leaves none to tell the changes since by", async () => {
-  const { done, daemon } = server(async () => {
-    await Promise.resolve();
+test.each<[string, FeedbackServer["keepReviewed"]]>([
+  ["is no longer kept", gone],
+  ["can't be said to be the one reviewed", failing],
+])(
+  "a worktree that %s once its review's been sent leaves none to tell the changes since by, though the review's sent",
+  async (_, keepReviewed) => {
+    const { daemon } = server({ keepReviewed });
 
-    throw new Error("The disk is full.");
-  });
+    await expect(told(daemon, [comment])).resolves.toStrictEqual(sentAlone);
+  },
+);
 
-  await expect(told(daemon, [comment])).resolves.toStrictEqual({
-    message: "Feedback sent to Reviewer.",
-    variant: "success",
-    sent: [comment],
+test("the worktree isn't one reviewed where nothing was sent, or it couldn't be", async () => {
+  const nothing = server();
+  const refused = server({ send: failing });
+
+  await expect(told(nothing.daemon, [{ ...comment, line: 7 }])).resolves.toMatchObject({
+    variant: "warning",
+    sent: [],
     reviewed: undefined,
   });
-  expect(done).toStrictEqual(["kept", "sent"]);
+  await expect(told(refused.daemon, [comment])).resolves.toMatchObject({
+    variant: "error",
+    sent: [],
+    reviewed: undefined,
+  });
+  expect(nothing.done).toStrictEqual(["kept"]);
+  expect(refused.done).toStrictEqual(["kept", "sent"]);
 });
 
 const before = { tree: "6666ffff", sent: sentAt - 60_000 };

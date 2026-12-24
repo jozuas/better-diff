@@ -56,15 +56,17 @@ type SendOptions = NonNullable<Parameters<ReturnType<Paseo["agents"]["ref"]>["se
 type Delivery = Extract<NonNullable<SendOptions["activeTurnBehavior"]>, "queue" | "steer">;
 
 // What sending feedback reaches the daemon with: a page of the host's agents, what an agent's doing
-// now, unless the host no longer has it, a file's diff, what keeps the worktree as it is, and gives
-// the tree it's kept as, an agent the review is sent to when the
-// delivery says, which interrupts nothing it's doing, and a new agent in the workspace started as
-// the template says, which is sent it first.
+// now, unless the host no longer has it, a file's diff, what keeps the worktree as it is, for a review
+// that's about to be sent, and gives the tree it's kept as, what has that be the worktree reviewed
+// once the review's been sent, and says whether it's still kept, an agent the review is sent to when
+// the delivery says, which interrupts nothing it's doing, and a new agent in the workspace started
+// as the template says, which is sent it first.
 export interface FeedbackServer {
   listAgents: (cursor: string | undefined) => Promise<Page<ListedAgent>>;
   readAgent: (agent: string) => Promise<Doing | null>;
   readDiff: (file: CommentedFile) => Promise<Diff>;
   keepWorktree: () => Promise<{ tree: string }>;
+  keepReviewed: (tree: string) => Promise<{ kept: boolean }>;
   send: (
     agent: string,
     prompt: string,
@@ -291,10 +293,30 @@ async function worktreeKept(server: FeedbackServer): Promise<ReviewedWorktree | 
   return kept === null ? undefined : { tree: kept.tree, sent };
 }
 
+// The worktree the review that's been sent is of, once it's kept as the one reviewed, or undefined
+// where it wasn't kept, or no longer is.
+async function reviewedOf(
+  server: FeedbackServer,
+  worktree: ReviewedWorktree | undefined,
+): Promise<ReviewedWorktree | undefined> {
+  if (worktree === undefined) {
+    return undefined;
+  }
+
+  const reviewed = await server.keepReviewed(worktree.tree).catch(() => null);
+
+  if (reviewed === null) {
+    return undefined;
+  }
+
+  return reviewed.kept ? worktree : undefined;
+}
+
 // Sends the comments to the agent, or a new one, asking it what the message says, or what Paseo's own
 // diff asks where it says nothing, and says what came of it: who they were sent or queued for, or
 // that nothing was, and how many weren't, and why. The worktree's kept before they're sent, so that
-// what the agent then changes is among the changes since.
+// what the agent then changes is among the changes since, and is the one reviewed only once they
+// have been.
 export async function feedbackTo(
   server: FeedbackServer,
   directory: string,
@@ -305,7 +327,7 @@ export async function feedbackTo(
   const prompt = bodyOf(message) ?? reviewPrompt;
 
   try {
-    const [{ attachment, sent, unsent }, reviewed] = await Promise.all([
+    const [{ attachment, sent, unsent }, worktree] = await Promise.all([
       reviewNow(directory, comments, server.readDiff),
       worktreeKept(server),
     ]);
@@ -317,7 +339,7 @@ export async function feedbackTo(
       message: [saidOf(to, went), ...unsentSaid(unsent)].join(" "),
       variant: went === undefined ? "warning" : "success",
       sent,
-      reviewed,
+      reviewed: went === undefined ? undefined : await reviewedOf(server, worktree),
     };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);

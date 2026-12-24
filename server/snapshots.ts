@@ -1,26 +1,28 @@
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
-import type { keepWorktreeRpc } from "../shared/snapshots";
+import type { keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
 import { indexOf, withIndexCopy } from "./changes";
 import { git } from "./git";
 import { gitPathOf } from "./repository";
 
-// The worktree as a review was sent of it, and as it is now, are kept as trees, in object
-// directories of Better Diff's own in the worktree's git directory: not among the repository's
-// objects, where `git gc` prunes a tree no ref names, nor under a ref, which `git log --all` shows.
-// Each has every object its tree takes that the repository hasn't, so any other can go without it.
-type Kind = "reviewed" | "now";
+// The worktree as a review was sent of it, as one that's yet to be sent is of it, and as it is now,
+// are kept as trees, in object directories of Better Diff's own in the worktree's git directory: not
+// among the repository's objects, where `git gc` prunes a tree no ref names, nor under a ref, which
+// `git log --all` shows. Each has every object its tree takes that the repository hasn't, so any
+// other can go without it.
+type Kind = "reviewed" | "sending" | "now";
 
 // How many object directories of each kind are kept, the latest: enough of the reviewed worktrees
-// for one whose review then couldn't be sent not to be the end of the one before, or a review of
-// the worktree sent from another workspace. The worktree as it is now takes one for each hour it's
+// for a review of the worktree sent from another workspace not to be the end of the one before, and
+// of those whose reviews are yet to be sent for as many clients to send theirs at once. One whose
+// review then isn't sent goes as others are. The worktree as it is now takes one for each hour it's
 // read in, so that what's no longer in it goes, and the last hour's is still there for a view that
 // has yet to hear of a change.
-const kept: Record<Kind, number> = { reviewed: 16, now: 2 };
+const kept: Record<Kind, number> = { reviewed: 16, sending: 4, now: 2 };
 
 const anHour = 3_600_000;
 
@@ -72,11 +74,12 @@ async function writeOwnTree(directory: string, index: string, store: string): Pr
   }
 }
 
+// Keeps the worktree as it is, for the review that's about to be sent of it.
 export async function keepWorktree({
   directory,
 }: RpcInput<typeof keepWorktreeRpc>): Promise<RpcOutput<typeof keepWorktreeRpc>> {
   const tree = await withIndexCopy(directory, async (index) => {
-    const stores = await directoryOf(directory, "reviewed");
+    const stores = await directoryOf(directory, "sending");
 
     await mkdir(stores, { recursive: true });
 
@@ -85,7 +88,7 @@ export async function keepWorktree({
     const written = await writeOwnTree(directory, index, store);
 
     await rename(store, `${store}-${written}`);
-    await removeOld(stores, "reviewed");
+    await removeOld(stores, "sending");
 
     return written;
   });
@@ -106,6 +109,17 @@ function treeOf(store: string): string {
   return store.slice(store.lastIndexOf("-") + 1);
 }
 
+// The object directories of the kind made for the tree, the latest last.
+async function storesHaving(
+  directory: string,
+  kind: Kind,
+  tree: string | undefined,
+): Promise<string[]> {
+  const stores = await storesOf(directory, kind);
+
+  return stores.filter((store) => treeOf(store) === tree).toSorted();
+}
+
 // A worktree kept as a tree, as a review was sent of it, and the object directories that have it,
 // the latest last: several, where it was the same as each of several reviews was sent of it.
 export interface Kept {
@@ -119,11 +133,34 @@ export async function keptAs(
   directory: string,
   tree: string | undefined,
 ): Promise<Kept | undefined> {
-  const stores = await storesOf(directory, "reviewed");
-  const having = stores.filter((store) => treeOf(store) === tree).toSorted();
-  const store = having.at(-1);
+  const stores = await storesHaving(directory, "reviewed", tree);
+  const store = stores.at(-1);
 
-  return store === undefined ? undefined : { kept: treeOf(store), store, stores: having };
+  return store === undefined ? undefined : { kept: treeOf(store), store, stores };
+}
+
+// Has the worktree kept as the tree be one reviewed, now that its review's been sent, and says
+// whether it is, as it isn't where it's no longer kept. The latest kept as the tree is, as any other
+// may be of a review that wasn't sent. Another review sent at once of the same worktree may have
+// moved it first, and then it's one reviewed too.
+export async function keepReviewed({
+  directory,
+  tree,
+}: RpcInput<typeof keepReviewedRpc>): Promise<RpcOutput<typeof keepReviewedRpc>> {
+  const sending = await storesHaving(directory, "sending", tree);
+  const stores = await directoryOf(directory, "reviewed");
+
+  await mkdir(stores, { recursive: true });
+  await Promise.allSettled(
+    sending.slice(-1).map(async (store) => {
+      await rename(store, join(stores, basename(store)));
+    }),
+  );
+  await removeOld(stores, "reviewed");
+
+  const reviewed = await keptAs(directory, tree);
+
+  return { kept: reviewed !== undefined };
 }
 
 // What says, in the object directory of a worktree reviewed, that the tree is that worktree's but

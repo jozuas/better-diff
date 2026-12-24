@@ -14,6 +14,15 @@ export const keepWorktreeRpc = defineRpc({
   output: z.object({ tree: hash }),
 });
 
+// Has the worktree kept as the tree be the one the changes since go from, once the review it was
+// kept for has been sent: one that isn't sent takes the place of none reviewed before it.
+export const keepReviewedRpc = defineRpc({
+  name: "worktree.keep-reviewed",
+  input: z.object({ directory: z.string(), tree: hash }),
+  // Whether it's kept.
+  output: z.object({ kept: z.boolean() }),
+});
+
 const paths = z.array(z.string());
 
 export const reviewedRpc = defineRpc({

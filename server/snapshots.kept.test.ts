@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { listFiles } from "../test/committed";
 import { commitAll, deleteFile, inRepository, runGit, writeFile } from "../test/repository";
-import { changedSince, keep, treeNow } from "../test/snapshots";
+import { changedSince, keep, keepToSend, reviewSent, treeNow } from "../test/snapshots";
 import { storesFrom } from "./snapshots";
 
 beforeEach(() => {
@@ -22,14 +22,19 @@ function later(minutes: number): void {
   vi.advanceTimersByTime(minutes * aMinute);
 }
 
-// The names of the object directories kept of the worktrees reviewed, or of the worktree since.
-function stores(repository: string, kind: "reviewed" | "now"): string[] {
+// The names of the object directories kept of the worktrees reviewed, of those whose reviews are yet
+// to be sent, or of the worktree since.
+function stores(repository: string, kind: "reviewed" | "sending" | "now"): string[] {
   return readdirSync(join(repository, ".git", "better-diff", kind)).toSorted();
 }
 
-// Keeps the worktree with each of the contents of a file in turn, a minute apart, and gives the
-// trees it's kept as.
-async function keepEach(repository: string, contents: readonly string[]): Promise<string[]> {
+// Keeps the worktree with each of the contents of a file in turn, a minute apart, as reviews sent of
+// it do, or as `keeps` does, and gives the trees it's kept as.
+async function keepEach(
+  repository: string,
+  contents: readonly string[],
+  keeps = keep,
+): Promise<string[]> {
   const [content, ...others] = contents;
 
   if (content === undefined) {
@@ -38,11 +43,11 @@ async function keepEach(repository: string, contents: readonly string[]): Promis
 
   writeFile(repository, "a", content);
 
-  const tree = await keep(repository);
+  const tree = await keeps(repository);
 
   later(1);
 
-  return [tree, ...(await keepEach(repository, others))];
+  return [tree, ...(await keepEach(repository, others, keeps))];
 }
 
 // Which of the trees the worktree is still kept as.
@@ -93,13 +98,85 @@ test("keeps the worktree reviewed again as if anew, though it's as it was review
   });
 });
 
+// As many of whether it is, as there are of the others.
+function each(others: readonly unknown[], is: boolean): boolean[] {
+  return others.map(() => is);
+}
+
+test("a worktree kept for a review that then isn't sent isn't one reviewed, and takes the place of none that is, however many there are, and few of them stay", async () => {
+  await inRepository(async (repository) => {
+    writeFile(repository, "a", "a\n");
+    commitAll(repository);
+
+    const reviewed = await keepEach(repository, eighteen.slice(0, 16));
+
+    const unsent = await keepEach(
+      repository,
+      eighteen.map((content) => `not sent ${content}`),
+      keepToSend,
+    );
+
+    await expect(stillKept(repository, reviewed)).resolves.toStrictEqual(each(reviewed, true));
+    await expect(stillKept(repository, unsent)).resolves.toStrictEqual(each(unsent, false));
+    expect(stores(repository, "sending")).toHaveLength(4);
+  });
+});
+
+test("a review sent at last of a worktree kept for others that weren't takes the place of one reviewed, not of one for each", async () => {
+  await inRepository(async (repository) => {
+    writeFile(repository, "a", "a\n");
+    commitAll(repository);
+
+    const reviewed = await keepEach(repository, eighteen.slice(0, 16));
+    const [tree = ""] = await keepEach(repository, ["b\n", "b\n", "b\n"], keepToSend);
+
+    await expect(reviewSent(repository, tree)).resolves.toBe(true);
+    await expect(stillKept(repository, [tree, ...reviewed])).resolves.toStrictEqual([
+      true,
+      ...reviewed.map((_, index) => index > 0),
+    ]);
+  });
+});
+
+test("the worktrees of as many as four reviews sent at once are each one reviewed, the same one too", async () => {
+  await inRepository(async (repository) => {
+    writeFile(repository, "a", "a\n");
+    commitAll(repository);
+
+    const trees = await keepEach(repository, ["1\n", "2\n", "2\n", "3\n"], keepToSend);
+
+    const sent = await Promise.all(
+      [...trees, ...trees].map(async (tree) => {
+        const kept = await reviewSent(repository, tree);
+
+        return kept;
+      }),
+    );
+
+    expect(sent).toStrictEqual(each(sent, true));
+    await expect(stillKept(repository, trees)).resolves.toStrictEqual(each(trees, true));
+  });
+});
+
+test("a worktree that's no longer kept once its review's been sent isn't one reviewed", async () => {
+  await inRepository(async (repository) => {
+    writeFile(repository, "a", "a\n");
+    commitAll(repository);
+
+    const [first = ""] = await keepEach(repository, eighteen.slice(0, 5), keepToSend);
+
+    await expect(reviewSent(repository, first)).resolves.toBe(false);
+    await expect(stillKept(repository, [first])).resolves.toStrictEqual([false]);
+  });
+});
+
 test("keeps the last review's worktree though later ones can't be kept, and nothing of those", async () => {
   await inRepository(async (repository) => {
     writeFile(repository, "a", "a\n");
     commitAll(repository);
 
     const kept = await keep(repository);
-    const before = stores(repository, "reviewed");
+    const before = [stores(repository, "reviewed"), stores(repository, "sending")];
 
     runGit(repository, ["config", "filter.refuses.clean", "false"]);
     runGit(repository, ["config", "filter.refuses.required", "true"]);
@@ -107,7 +184,7 @@ test("keeps the last review's worktree though later ones can't be kept, and noth
     writeFile(repository, "b", "b\n");
 
     await expect(keep(repository)).rejects.toThrow("git add failed");
-    expect(stores(repository, "reviewed")).toStrictEqual(before);
+    expect([stores(repository, "reviewed"), stores(repository, "sending")]).toStrictEqual(before);
 
     deleteFile(repository, "b");
 

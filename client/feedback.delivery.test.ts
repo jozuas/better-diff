@@ -1,29 +1,12 @@
-import type { RpcOutput } from "@getpaseo/plugin";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import type { diffRpc } from "../shared/diff";
-import { reviewed } from "../test/comments";
+import { feedbackServer } from "../test/feedback-server";
 import type { AgentState, Doing, Recipient, ReviewComment } from "./comments";
 import { feedbackTo } from "./feedback";
 import type { FeedbackServer } from "./feedback";
 
-type Diff = RpcOutput<typeof diffRpc>;
-
 type Delivery = Parameters<FeedbackServer["send"]>[3];
-
-const added: Diff = {
-  version: "version",
-  kind: "text",
-  added: 1,
-  removed: 0,
-  hunks: [
-    { oldStart: 0, newStart: 1, lines: [{ kind: "added", text: "", newline: true, runs: [] }] },
-  ],
-  contents: [],
-  newLines: 0,
-  review: reviewed,
-};
 
 const comment: ReviewComment = { path: "a.txt", side: "new", line: 1, id: 1, body: "Why?" };
 
@@ -33,39 +16,20 @@ interface Asked {
   sends: Delivery[];
 }
 
-// A daemon whose every file's diff adds a line, unstaged, and whose every agent is doing that, or
-// that it no longer has, where it's null.
+// A daemon whose every agent is doing that, or that it no longer has, where it's null.
 function server(doing: Doing | null, asked: Asked): FeedbackServer {
-  return {
-    listAgents: async () => {
-      await Promise.resolve();
-
-      return { entries: [], pageInfo: { hasMore: false, nextCursor: null } };
-    },
+  return feedbackServer({
     readAgent: async (agent) => {
       asked.doing.push(agent);
       await Promise.resolve();
 
       return doing;
     },
-    readDiff: async ({ diff }) => {
-      await Promise.resolve();
-
-      return diff === "unstaged" ? added : { ...added, kind: "unchanged", added: 0, hunks: [] };
-    },
-    keepWorktree: async () => {
-      await Promise.resolve();
-
-      return { tree: "7777aaaa" };
-    },
     send: async (_agent, _prompt, _review, delivery) => {
       asked.sends.push(delivery);
       await Promise.resolve();
     },
-    start: async () => {
-      await Promise.resolve();
-    },
-  };
+  });
 }
 
 const permission: Doing["pendingPermissions"][number] = {
