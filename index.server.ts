@@ -2,6 +2,7 @@ import type { PluginCleanup } from "@getpaseo/plugin";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 
 import { basesKept } from "./server/bases";
+import { readBranch } from "./server/branch-review";
 import { listChanges } from "./server/changes";
 import {
   countChanged,
@@ -31,6 +32,7 @@ import { keepReviewed, keepWorktree } from "./server/snapshots";
 import { unsubscribeAll } from "./server/subscribers";
 import { turns } from "./server/turns";
 import { readVersion, watchChanges } from "./server/versions";
+import { branchReviewRpc } from "./shared/branch-review";
 import { changesRpc, versionRpc, watchRpc } from "./shared/changes";
 import {
   branchesRpc,
@@ -99,6 +101,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(committedDiffRpc, readCommittedDiff);
   server.handle(committedDiffsRpc, readCommittedDiffs);
   server.handle(committedNumberingRpc, readNumbering);
+  server.handle(branchReviewRpc, readBranch);
   server.handle(reviewChangeRpc, reviews.change);
   server.handle(keepWorktreeRpc, keepWorktree);
   server.handle(keepReviewedRpc, keepReviewed);

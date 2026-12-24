@@ -242,7 +242,7 @@ export async function readCommittedDiff({
 type ReadFile = { path: string; diff: UnhighlightedDiff } | { path: string; error: string };
 
 // The diff of each of the files between the two, as listed, or why it can't be read.
-async function committedDiffsOf(
+export async function committedDiffsOf(
   directory: string,
   between: Between,
   files: readonly CommittedFile[],
