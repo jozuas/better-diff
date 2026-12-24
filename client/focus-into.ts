@@ -18,9 +18,11 @@ export interface Into {
 // A file the keys opened, and which of its bars focus moves to once it shows: past the bars of the
 // view they were pressed in, its own or its last, and from the sidebar, its first hunk's, or its own
 // if it has none. Or what they move focus into the view of, whose first file's first hunk focus
-// moves to once it shows.
+// moves to once it shows. Or the comment they move focus to once a diff shows it, by its ID, with the
+// file they opened to show it, until its diff shows.
 export type Pending =
   | { file: OpenFile; bar: "file" | "last" | "entry" }
+  | { bar: "comment"; id: number; file: OpenFile | undefined }
   | ({ bar: "first" } & Into);
 
 export function sameFile(file: OpenFile, other: Pick<Open, "group" | "path">): boolean {
@@ -43,9 +45,13 @@ export function isInto({ group, shows }: Into, showing: Showing): boolean {
   );
 }
 
-// Whether keys pressed in the view opened the file focus is to move to, past its bars, which go as
-// it opens, leaving focus nowhere until it shows. From the sidebar, focus stays where it was
-// meanwhile.
+// Whether keys pressed in the view opened the file focus is to move to, past its bars, or to show a
+// comment, which go as it opens, leaving focus nowhere until it shows. From the sidebar, focus stays
+// where it was meanwhile.
 export function crossing(pending: Pending | undefined): boolean {
-  return pending?.bar === "file" || pending?.bar === "last";
+  return (
+    pending?.bar === "file" ||
+    pending?.bar === "last" ||
+    (pending?.bar === "comment" && pending.file !== undefined)
+  );
 }

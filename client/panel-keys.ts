@@ -109,6 +109,8 @@ const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boole
   head: picking("head"),
   swap: ({ compare }) => compare.swap(),
   review: ({ review }) => review.open(),
+  nextComment: ({ review }) => review.step(1),
+  previousComment: ({ review }) => review.step(-1),
 };
 
 // Does what the command does with focus anywhere in the panel, and says whether it did something.

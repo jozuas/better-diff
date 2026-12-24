@@ -111,7 +111,7 @@ function Keys({ theme }: KeysProps): ReactElement {
         <SettingsSection key={title} title={title} info={info}>
           <SettingsCard>
             {lines.map((line) => (
-              <SettingsRow key={line.commands.join(" ")} label={line.does}>
+              <SettingsRow key={[line.place, ...line.commands].join(" ")} label={line.does}>
                 <Text style={styles.keys}>{keysText(line, mac)}</Text>
               </SettingsRow>
             ))}

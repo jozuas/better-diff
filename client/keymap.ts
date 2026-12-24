@@ -45,6 +45,7 @@ const more = { key: "e" } as const;
 const moreFile = { ...more, shift: true } as const;
 const reviewed = { key: "v" } as const;
 const comment = { key: "m" } as const;
+const next = { key: "n" } as const;
 const find = { key: "f", primary: true } as const;
 const findNext = { key: "g", primary: true, mac: true } as const;
 const findPrevious = { ...findNext, shift: true } as const;
@@ -108,6 +109,11 @@ const bindings = [
   { place: "lines", command: "leave", chords: [escape] },
   { place: "lines", command: "more", chords: [more] },
   { place: "lines", command: "moreFile", chords: [moreFile] },
+  { place: "comment", command: "nextComment", chords: [down] },
+  { place: "comment", command: "previousComment", chords: [up] },
+  { place: "comment", command: "toLines", chords: [left, escape] },
+  { place: "comment", command: "edit", chords: [enter] },
+  { place: "comment", command: "delete", chords: [backspace] },
   { place: "menu", command: "down", chords: [down] },
   { place: "menu", command: "up", chords: [up] },
   { place: "panel", command: "filter", chords: [{ key: "/" }] },
@@ -121,6 +127,8 @@ const bindings = [
   { place: "panel", command: "head", chords: [{ key: "h" }] },
   { place: "panel", command: "swap", chords: [{ key: "r" }] },
   { place: "panel", command: "review", chords: [{ key: "a" }] },
+  { place: "panel", command: "nextComment", chords: [next] },
+  { place: "panel", command: "previousComment", chords: [{ ...next, shift: true }] },
   { place: "commit", command: "down", chords: [down] },
   { place: "commit", command: "up", chords: [up] },
   { place: "commit", command: "groupDown", chords: [altDown] },
@@ -141,7 +149,7 @@ const bindings = [
 type Binding = (typeof bindings)[number];
 
 // Where focus is: a file's row, a commit's or a group's heading in the sidebar, the filter, a bar in
-// the diff, or a hunk's selected lines, a file's menu, a picker of the base or the head, the find
+// the diff, or a hunk's selected lines, a comment pending on some of them, a file's menu, a picker of the base or the head, the find
 // bar, or anywhere in the panel, nowhere in it that keys act on, as on the panel itself after a
 // click on empty space in it, and anywhere in it while a button asks its question, before anything
 // in it hears the key.
@@ -157,7 +165,8 @@ export type CommandIn<In extends Place> = Binding extends infer Each
   : never;
 
 // The commands that run once however long their key is held down, as an action does, while a move
-// runs again and again: holding Backspace would confirm a discard.
+// runs again and again, but for one to another comment, which may open a file's diff: holding
+// Backspace would confirm a discard.
 const once: ReadonlySet<Command | undefined> = new Set<Command | undefined>([
   "stage",
   "discard",
@@ -165,6 +174,10 @@ const once: ReadonlySet<Command | undefined> = new Set<Command | undefined>([
   "discardFile",
   "reviewed",
   "comment",
+  "nextComment",
+  "previousComment",
+  "edit",
+  "delete",
   "menu",
   "more",
   "moreFile",

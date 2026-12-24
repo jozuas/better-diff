@@ -3,8 +3,8 @@ import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 
 import type { Controls } from "./actions";
-import { fallsBack } from "./focus";
 import type { KeyboardFocus } from "./focus";
+import { fallsBack } from "./focus-held";
 import { useListener } from "./keyboard";
 import type { PageTarget } from "./keyboard";
 import { nothingFocused, useLatest } from "./web";

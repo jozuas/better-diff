@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { keys } from "../test/keys";
 import { fileActions, groupActions, hunkActions, lineActions, modeActions } from "./actions";
 import type { GroupName } from "./groups";
-import { hintsIn, hintsWhile } from "./key-hints";
+import { hintsIn } from "./key-hints";
 import type { Hint } from "./key-hints";
 import { chordText } from "./keymap";
 
@@ -15,6 +15,7 @@ function said(hints: readonly Hint[]): string[] {
 
 // What every place but the filter and the find bar ends its hints with.
 const anywhere = [
+  "N: Comments",
   "A: Review",
   "/: Filter",
   "Ctrl+F: Find",
@@ -90,6 +91,7 @@ test("a group's heading has Enter, which opens it, its actions' keys with Shift 
     "→: Expand",
     "↓ ↑: Move",
     "⌥↓ ⌥↑: Group",
+    "N: Comments",
     "A: Review",
     "/: Filter",
     "⌘F: Find",
@@ -319,14 +321,4 @@ test("every key a hint shows is one of the keymap's, as it's written on the comp
       }
     }),
   );
-});
-
-test("the review's key is hinted only while comments are pending, and the others whether or not any is", () => {
-  const nowhere = hintsIn.nowhere({ list, hidden: false }, false);
-
-  expect(said(hintsWhile(true, nowhere))).toStrictEqual(["↓: File list", ...anywhere]);
-  expect(said(hintsWhile(false, nowhere))).toStrictEqual([
-    "↓: File list",
-    ...anywhere.filter((written) => written !== "A: Review"),
-  ]);
 });

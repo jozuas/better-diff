@@ -85,6 +85,18 @@ export function openFileOf(
   return group === undefined ? undefined : { group, path };
 }
 
+// The file whose diff has the comment's line, as a group lists it, if one does.
+export function fileShowing(
+  { comment, placed }: ListedComment,
+  listed: Readonly<Record<GroupName, readonly string[]>>,
+): OpenFile | undefined {
+  const line = placedLine(placed);
+
+  return line === undefined
+    ? undefined
+    : openFileOf({ diff: line.diff, path: comment.path }, listed);
+}
+
 // The number a comment's line is labelled with: its number in the diff that has it, on the comment's
 // side, or else the number the review has it at.
 function lineNumberOf({ target, placed }: ListedComment): number {

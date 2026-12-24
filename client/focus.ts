@@ -1,18 +1,16 @@
 import { createContext } from "react";
 
+import { settled } from "./focus-held";
 import { crossing, isInto, sameFile } from "./focus-into";
 import type { Pending, Showing } from "./focus-into";
+import { compared, indexIn, inOrder, isHunk, landings, moveTo } from "./focus-stops";
+import type { Focusable, Stop } from "./focus-stops";
 import type { GroupName, Open, OpenFile } from "./groups";
 import { shownFileKey } from "./shown-diffs";
 import type { SidebarStop, StopGroup } from "./sidebar-stops";
 import { tabFocus } from "./tab-focus";
 import type { TabFocus } from "./tab-focus";
 import type { Selected } from "./tab-state";
-
-// What keys move focus to.
-interface Focusable {
-  focus: () => void;
-}
 
 // Where a bar is in the view's order: its file's index in the view, and then its own in the file's
 // diff, the file's bar first, then its mode change's, and then each hunk's by the hunk's index.
@@ -24,19 +22,6 @@ export const modeBar = -1;
 
 // Which line of a hunk a selection starts at once keys move it into the hunk.
 export type HunkEnd = "first" | "last";
-
-// A bar of a diff the view shows, by its element that has focus.
-interface Stop extends Focusable {
-  file: OpenFile;
-  at: BarAt;
-  // Scrolls the view to show the bar's hunk, or file, from its start.
-  show: () => void;
-  // A hunk's bar's: selects the hunk's first line, or its last, and shows it.
-  enter?: (end: HunkEnd) => void;
-  // A file's bar's, once its diff shows without hunks, as a binary file's does: focus moves on to it
-  // once an action is done, as it does to a hunk's bar.
-  bare?: boolean;
-}
 
 // A row of the sidebar: a file's, in its group, or in a group of commits, a commit's, by its hash,
 // or the one that lists more, or the uncommitted changes'.
@@ -80,6 +65,15 @@ export interface KeyboardFocus extends TabFocus {
   // of the commit selected are read. Without a group, into a view of any group, or file, that shows
   // that.
   toGroup: (group: GroupName | undefined, shows?: Selected) => void;
+  // Adds the comment with the ID, as a diff shows it.
+  addComment: (id: number, comment: Focusable) => () => void;
+  // Moves focus to the comment with the ID, at once while a diff shows it, or else once one does,
+  // after opening its file's diff with `open`, unless that's what shows. Where the diff shows without
+  // it, as a collapsed one does, focus moves to its first hunk, or its file's bar if it has none, until
+  // the diff shows it.
+  toComment: (id: number, file: OpenFile, open: () => void) => void;
+  // Moves focus to the comment with the ID once a diff shows it again, as once an edit of it ends.
+  backToComment: (id: number) => void;
   // Moves focus to the bar after the one at the place, 1, or before it, -1, and shows it. Past the
   // view's last bar, or before its first, while it crosses files, opens the next file, with focus
   // on its bar, or the one before, with focus on its last bar once it shows.
@@ -113,64 +107,6 @@ export interface KeyboardFocus extends TabFocus {
   waiting: () => boolean;
 }
 
-// What's held of where focus was as an action runs, as the action settles: once no action is
-// `busy`, and `find` finds what to move focus to from what's held, moves focus there with `land` if
-// nothing has focus, as once what the action ran from is gone, and lets go of it, leaving
-// undefined. Held until then.
-export function settled<Held, Found>(
-  held: Held | undefined,
-  { busy, unfocused }: { busy: boolean; unfocused: boolean },
-  { find, land }: { find: (held: Held) => Found | undefined; land: (found: Found) => void },
-): Held | undefined {
-  const found = held === undefined || busy ? undefined : find(held);
-
-  if (found === undefined) {
-    return held;
-  }
-
-  if (unfocused) {
-    land(found);
-  }
-
-  return undefined;
-}
-
-// Whether focus, left nowhere as what it was on in the panel is `gone` from the page, falls back
-// to what's open in the sidebar's tab that shows, as an arrow pressed where keys act on nothing
-// moves it: while it's still nowhere, no action is `busy`, and it isn't `waiting` to move on, as
-// the action, or the file keys in the view opened, moves it on itself.
-export function fallsBack({
-  gone,
-  unfocused,
-  busy,
-  waiting,
-}: Record<"gone" | "unfocused" | "busy" | "waiting", boolean>): boolean {
-  return gone && unfocused && !busy && !waiting;
-}
-
-// How the place compares with the other in the view's order: below 0 before it, above 0 after it.
-function compared([file, bar]: BarAt, [otherFile, otherBar]: BarAt): number {
-  return file - otherFile || bar - otherBar;
-}
-
-function inOrder(stops: Iterable<Stop>): Stop[] {
-  return [...stops].toSorted((stop, other) => compared(stop.at, other.at));
-}
-
-function indexIn(stops: readonly Stop[], at: BarAt): number {
-  return stops.findIndex((stop) => compared(stop.at, at) === 0);
-}
-
-function isHunk({ at: [, bar] }: Stop): boolean {
-  return bar >= 0;
-}
-
-// The bars, in order, that focus moves on to once an action is done: the hunks', and those of files
-// shown without hunks.
-function landings(stops: readonly Stop[]): Stop[] {
-  return stops.filter((stop) => isHunk(stop) || stop.bare === true);
-}
-
 // Adds the item to the items, until the returned function is called.
 function added<Item>(items: Set<Item>, item: Item): () => void {
   items.add(item);
@@ -180,11 +116,6 @@ function added<Item>(items: Set<Item>, item: Item): () => void {
   };
 }
 
-function moveTo(stop: Stop | undefined): void {
-  stop?.focus();
-  stop?.show();
-}
-
 export function keyboardFocus(): KeyboardFocus {
   const rows = new Map<string, Focusable>();
   const headings = new Map<StopGroup, Focusable>();
@@ -192,6 +123,7 @@ export function keyboardFocus(): KeyboardFocus {
   const listings = new Set<ListedFiles>();
   const stops = new Set<Stop>();
   const crossings = new Set<object>();
+  const comments = new Map<number, Focusable>();
   // The index of the place held among the landings, while one is.
   let held: number | undefined;
   let pending: Pending | undefined;
@@ -213,6 +145,13 @@ export function keyboardFocus(): KeyboardFocus {
     const [shown] = inOrder(stops);
 
     return shown === undefined ? undefined : entry(shown.file);
+  }
+
+  // Moves focus to the first hunk of the file, whose diff shows, or its bar if it has none, until the
+  // diff shows the comment.
+  function untilComment(id: number, file: OpenFile): void {
+    moveTo(entry(file));
+    pending = { bar: "comment", id, file: undefined };
   }
 
   // Opens the file listed after the file, or before it, with focus on the bar once it shows, while
@@ -338,6 +277,37 @@ export function keyboardFocus(): KeyboardFocus {
       pending = shown ? undefined : { bar: "first", ...into };
       moveTo(shown ? first() : undefined);
     },
+    addComment: (id, comment) => {
+      comments.set(id, comment);
+
+      if (pending?.bar === "comment" && pending.id === id) {
+        pending = undefined;
+        comment.focus();
+      }
+
+      return () => {
+        if (comments.get(id) === comment) {
+          comments.delete(id);
+        }
+      };
+    },
+    toComment: (id, file, open) => {
+      const comment = comments.get(id);
+
+      pending = undefined;
+
+      if (comment !== undefined) {
+        comment.focus();
+      } else if (showing !== undefined && sameFile(file, showing.view)) {
+        untilComment(id, file);
+      } else {
+        pending = { bar: "comment", id, file };
+        open();
+      }
+    },
+    backToComment: (id) => {
+      pending = { bar: "comment", id, file: undefined };
+    },
     toBarBy: (at, step) => {
       const shown = inOrder(stops);
       const index = indexIn(shown, at);
@@ -408,6 +378,14 @@ export function keyboardFocus(): KeyboardFocus {
           pending = undefined;
           moveTo(bar === "last" ? ofFile(file).at(-1) : entry(file));
         }
+      }
+
+      if (
+        pending?.bar === "comment" &&
+        pending.file !== undefined &&
+        sameFile(pending.file, view)
+      ) {
+        untilComment(pending.id, pending.file);
       }
 
       if (pending?.bar === "first" && isInto(pending, now)) {

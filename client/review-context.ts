@@ -12,10 +12,10 @@ export interface Revealing {
 // What a diff's lines are commented on with: what shows under the lines of the diffs of the file at
 // the path, of the comments pending and the one being written, on the lines theirs are now, the same
 // each time for the same file, whether any comment is on the file, or being written on it, the
-// comment being written, if any, the comment to show, if any, and what starts, edits, saves, cancels
-// and deletes them, and asks before it deletes one. What's written of the comment being written is kept apart from where it's
-// written, which goes while its line is changed or removed, as when an agent changes the file, and
-// comes back with what's written.
+// comment being written, if any, the comment to show, if any, what starts, edits, saves, cancels
+// and deletes them, and asks before it deletes one, and what moves focus from one to the next. What's
+// written of the comment being written is kept apart from where it's written, which goes while its
+// line is changed or removed, as when an agent changes the file, and comes back with what's written.
 export interface Review {
   commentsIn: (path: string) => FileComments;
   commentedOn: (path: string) => boolean;
@@ -23,12 +23,17 @@ export interface Review {
   revealing: Revealing | undefined;
   // With its key, focus goes back to the lines once the comment's saved or left.
   onStart: (target: CommentTarget, keyed?: boolean) => void;
-  onEdit: (comment: ReviewComment, where: Editing["where"]) => void;
+  // With its key, focus goes back to the comment.
+  onEdit: (comment: ReviewComment, where: Editing["where"], keyed?: boolean) => void;
   written: () => string;
   onWrite: (text: string) => void;
   onCancel: () => void;
   onSave: (text: string) => void;
   onDelete: (id: number) => void;
+  // Moves focus to the comment after the one last visited, 1, or before it, -1.
+  onStep: (by: 1 | -1) => boolean;
+  // Has the comment with the ID be the one last visited.
+  onVisit: (id: number) => void;
   questions: Questions;
 }
 

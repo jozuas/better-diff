@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { openFileOf } from "./review-list";
+import type { NumberedLine } from "./lines";
+import { fileShowing, openFileOf } from "./review-list";
 
 const partly = {
   modified: ["m.txt"],
@@ -30,4 +31,33 @@ test("a comment's file opens from the worktree's group that lists it rather than
     group: "staged",
     path: "s.txt",
   });
+});
+
+test("the file that shows a comment is the one whose diff has its line, as a group lists it, and none where neither diff has it, or no group lists it", () => {
+  const line: NumberedLine = {
+    kind: "added",
+    text: "",
+    newline: true,
+    runs: [],
+    oldNumber: undefined,
+    newNumber: 1,
+  };
+
+  const target = { path: "s.txt", side: "new", line: 1 } as const;
+  const comment = { ...target, id: 1, body: "" };
+
+  expect(fileShowing({ comment, target, placed: { line, diff: "staged" } }, partly)).toStrictEqual({
+    group: "staged",
+    path: "s.txt",
+  });
+  expect(
+    fileShowing({ comment, target, placed: { line, diff: "unstaged" } }, partly),
+  ).toStrictEqual({ group: "committed", path: "s.txt" });
+  expect(fileShowing({ comment, target, placed: "gone" }, partly)).toBeUndefined();
+  expect(
+    fileShowing(
+      { comment: { ...comment, path: "x.txt" }, target, placed: { line, diff: "staged" } },
+      partly,
+    ),
+  ).toBeUndefined();
 });

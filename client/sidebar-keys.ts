@@ -1,7 +1,7 @@
 import { groupActions } from "./actions";
 import type { Controls, IconAction, RowActions } from "./actions";
-import { settled } from "./focus";
 import type { KeyboardFocus } from "./focus";
+import { settled } from "./focus-held";
 import { actedOn, isGroupOpen, isOpen, reachedFile, selectedBy } from "./groups";
 import type { GroupName, Open, OpenFile, OpenFiles, SectionName, SidebarGroup } from "./groups";
 import type { CommandIn } from "./keymap";

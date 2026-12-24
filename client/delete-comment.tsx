@@ -9,6 +9,7 @@ import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
 import { deleteButton } from "./questions";
 import type { Review } from "./review-context";
+import { ShortcutTip } from "./shortcut-tip";
 
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
@@ -46,6 +47,8 @@ interface DeleteCommentProps {
   comment: number;
   // Where the comment it's on shows.
   where: Parameters<typeof deleteButton>[0];
+  // How its key is written, which shows under it once the pointer rests on it.
+  shortcut?: string | undefined;
   review: Pick<Review, "onDelete" | "questions">;
   theme: PluginTheme;
 }
@@ -54,6 +57,7 @@ interface DeleteCommentProps {
 export function DeleteComment({
   comment,
   where,
+  shortcut,
   review: { onDelete, questions },
   theme,
 }: DeleteCommentProps): ReactElement {
@@ -77,16 +81,19 @@ export function DeleteComment({
       }}
     >
       {({ hovered, pressed }) => (
-        <View style={armed ? styles.armed : styles.icon}>
-          <ActionFace
-            action={deleteComment}
-            look={buttonLook(deleteComment, armed, hovered)}
-            hovered={hovered}
-            pressed={pressed}
-            size={styles.iconSize}
-            theme={theme}
-          />
-        </View>
+        <>
+          <View style={armed ? styles.armed : styles.icon}>
+            <ActionFace
+              action={deleteComment}
+              look={buttonLook(deleteComment, armed, hovered)}
+              hovered={hovered}
+              pressed={pressed}
+              size={styles.iconSize}
+              theme={theme}
+            />
+          </View>
+          <ShortcutTip shortcut={shortcut} resting={hovered && !pressed} theme={theme} />
+        </>
       )}
     </Hoverable>
   );

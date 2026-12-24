@@ -1,86 +1,20 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { TextInput } from "@getpaseo/plugin/client/ui";
-import type { ReactElement } from "react";
-import { useContext, useId, useLayoutEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import type { ReactElement, Ref } from "react";
+import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import { View } from "react-native";
+import type { TextInput as NativeTextInput } from "react-native";
 
 import { bodyOf } from "../shared/review";
-import { editorKey, editorKeyUp, rangeLabel } from "./comments";
+import { useCommentStyles } from "./comment-styles";
+import { editorKey, editorKeyUp } from "./comments";
 import type { CommentTarget, Editing, ReviewComment, Thread } from "./comments";
-import { DeleteComment } from "./delete-comment";
-import { FontSizesContext } from "./fonts";
-import { IconButton } from "./icon-button";
+import { KeyboardFocusContext } from "./focus";
 import { commentsMark, useKeyUp, useKeys, usePageMenu } from "./keyboard";
+import { PendingComment, RangeLabel } from "./pending-comment";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
 import { TextButton } from "./text-button";
-import { scrollIntoView } from "./web";
-
-function useStyles(theme: PluginTheme) {
-  const fonts = useContext(FontSizesContext);
-
-  return useMemo(
-    () =>
-      StyleSheet.create({
-        // Under the line, from where its text starts.
-        thread: { gap: 6, maxWidth: 760, paddingTop: 4, paddingBottom: 8, paddingRight: 12 },
-        box: {
-          gap: 6,
-          paddingHorizontal: 10,
-          paddingVertical: 8,
-          borderWidth: 1,
-          borderRadius: 6,
-          borderColor: theme.colors.border,
-          backgroundColor: theme.colors.surface1,
-        },
-        // The box, rather than the input in it, shows it has focus.
-        focused: { borderColor: theme.colors.accent },
-        header: { flexDirection: "row", alignItems: "center", gap: 4 },
-        // As GitHub marks a comment of a review not yet submitted, in a pill as large to its text.
-        pending: {
-          marginRight: "auto",
-          paddingHorizontal: 8,
-          paddingVertical: 2,
-          borderWidth: 1,
-          borderRadius: fonts.button,
-          borderColor: theme.colors.statusWarning,
-          fontSize: fonts.small,
-          fontWeight: "600",
-          color: theme.colors.statusWarning,
-        },
-        // Which lines a comment on several is on.
-        range: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
-        body: { fontSize: fonts.commentText, color: theme.colors.foreground },
-        input: {
-          minHeight: Math.round(3.5 * fonts.commentText),
-          padding: 0,
-          fontSize: fonts.commentText,
-          color: theme.colors.foreground,
-          outlineWidth: 0,
-        },
-        buttons: { flexDirection: "row", justifyContent: "flex-end", gap: 6 },
-      }),
-    [theme, fonts],
-  );
-}
-
-type Styles = ReturnType<typeof useStyles>;
-
-interface RangeLabelProps {
-  target: CommentTarget;
-  styles: Styles;
-}
-
-// Which lines a comment on several is on, as Linear says it, and nothing for one on one line.
-function RangeLabel({ target, styles }: RangeLabelProps): ReactElement | null {
-  const label = rangeLabel(target);
-
-  return label === undefined ? null : (
-    <Text selectable={false} style={styles.range}>
-      {label}
-    </Text>
-  );
-}
 
 interface CommentEditorProps {
   review: Review;
@@ -88,6 +22,7 @@ interface CommentEditorProps {
   target: CommentTarget;
   // Called once it's saved or left.
   onLeave?: (() => void) | undefined;
+  inputRef?: Ref<NativeTextInput> | undefined;
   theme: PluginTheme;
 }
 
@@ -99,9 +34,10 @@ export function CommentEditor({
   review,
   target,
   onLeave,
+  inputRef,
   theme,
 }: CommentEditorProps): ReactElement {
-  const styles = useStyles(theme);
+  const styles = useCommentStyles(theme);
   const [text, setText] = useState(review.written);
   const [focused, setFocused] = useState(false);
   const id = useId();
@@ -140,8 +76,9 @@ export function CommentEditor({
 
   return (
     <View nativeID={id} style={[styles.box, focused && styles.focused]}>
-      <RangeLabel target={target} styles={styles} />
+      <RangeLabel target={target} theme={theme} />
       <TextInput
+        ref={inputRef}
         accessibilityLabel="Review comment"
         placeholder="Leave a comment"
         placeholderTextColor={theme.colors.foregroundMuted}
@@ -182,73 +119,65 @@ export function CommentEditor({
   );
 }
 
-interface PendingCommentProps {
-  comment: ReviewComment;
+interface EditedCommentProps {
+  comment: number;
+  editing: Editing;
   review: Review;
-  styles: Styles;
   theme: PluginTheme;
 }
 
-// Whether the comment, in the element with the id, is one the view's been asked to show, which it
-// stands out as: once it's asked, the views it's in scroll to show it.
-function useRevealed(element: string, comment: number, review: Review): boolean {
-  const asked = review.revealing?.id === comment;
+// Where the comment with the ID is edited, under its line, which keys that move focus to it move
+// focus into. Focus goes back to the comment from an edit its key started.
+function EditedComment({ comment, editing, review, theme }: EditedCommentProps): ReactElement {
+  const input = useRef<NativeTextInput>(null);
+  const focus = useContext(KeyboardFocusContext);
 
-  useLayoutEffect(() => {
-    if (asked) {
-      scrollIntoView(element);
-    }
-  }, [asked, element]);
-
-  return asked;
-}
-
-// A comment not yet sent, marked as pending, with buttons that edit it, and delete it once
-// confirmed.
-function PendingComment({ comment, review, styles, theme }: PendingCommentProps): ReactElement {
-  const id = useId();
-  const revealed = useRevealed(id, comment.id, review);
+  useLayoutEffect(
+    () =>
+      focus.addComment(comment, {
+        focus: () => {
+          input.current?.focus();
+        },
+      }),
+    [focus, comment],
+  );
 
   return (
-    <View
-      nativeID={id}
-      role="group"
-      accessibilityLabel="Pending review comment"
-      style={[styles.box, revealed && styles.focused]}
-    >
-      <View style={styles.header}>
-        <RangeLabel target={comment} styles={styles} />
-        <Text selectable={false} style={styles.pending}>
-          Pending
-        </Text>
-        <IconButton
-          label="Edit review comment"
-          icon="Pencil"
-          onPress={() => {
-            review.onEdit(comment, "line");
-          }}
-          theme={theme}
-        />
-        <DeleteComment comment={comment.id} where="line" review={review} theme={theme} />
-      </View>
-      <Text selectable style={styles.body}>
-        {comment.body}
-      </Text>
-    </View>
+    <CommentEditor
+      review={review}
+      target={editing.target}
+      onLeave={() => {
+        if (editing.keyed === true) {
+          focus.backToComment(comment);
+        }
+      }}
+      inputRef={input}
+      theme={theme}
+    />
   );
 }
 
-interface ThreadCommentProps extends PendingCommentProps {
+interface ThreadCommentProps {
+  comment: ReviewComment;
   // The comment being written on its line, if any, which may be an edit of it.
   editing: Editing | undefined;
+  review: Review;
+  // Moves focus back to the lines the comment's on.
+  onLines: ((comment: CommentTarget) => void) | undefined;
+  theme: PluginTheme;
 }
 
 // The comment, or where it's edited, while it is.
-function ThreadComment({ comment, editing, ...shown }: ThreadCommentProps): ReactElement {
+function ThreadComment({ comment, editing, onLines, ...shown }: ThreadCommentProps): ReactElement {
   return editing?.id === comment.id ? (
-    <CommentEditor review={shown.review} target={editing.target} theme={shown.theme} />
+    <EditedComment
+      comment={comment.id}
+      editing={editing}
+      review={shown.review}
+      theme={shown.theme}
+    />
   ) : (
-    <PendingComment comment={comment} {...shown} />
+    <PendingComment comment={comment} onLines={onLines} {...shown} />
   );
 }
 
@@ -292,9 +221,9 @@ interface ShownThreadProps extends CommentThreadProps {
 // The comments, and a new one being written. Pressing the pointer in them, or a right click, is
 // theirs, rather than the lines'.
 function ShownThread({ thread, onLines, review, indent, theme }: ShownThreadProps): ReactElement {
-  const styles = useStyles(theme);
+  const styles = useCommentStyles(theme);
   const id = useId();
-  const shown = { review, styles, theme };
+  const shown = { review, onLines, theme };
 
   usePageMenu(id);
 

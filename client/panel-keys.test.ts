@@ -59,6 +59,11 @@ function targets(open: boolean, comparable = true, tabbed = true, pending = true
 
           return pending;
         },
+        step: (by: 1 | -1) => {
+          done.push(`comment ${String(by)}`);
+
+          return pending;
+        },
       },
     },
   };
@@ -217,5 +222,18 @@ test.each([true, false])(
     const { done, targets: panel } = targets(false, true, true, pending);
 
     expect([panelCommand("review", panel), done]).toStrictEqual([pending, ["open the review"]]);
+  },
+);
+
+test.each([true, false])(
+  "the keys N and Shift+N anywhere in the panel move to the next comment pending and the one before, and with none to move to do nothing, and the page hears them (one to move to: %s)",
+  (pending) => {
+    const { done, targets: panel } = targets(false, true, true, pending);
+
+    expect([
+      panelCommand("nextComment", panel),
+      panelCommand("previousComment", panel),
+    ]).toStrictEqual([pending, pending]);
+    expect(done).toStrictEqual(["comment 1", "comment -1"]);
   },
 );

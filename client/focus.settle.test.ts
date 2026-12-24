@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 
 import { crossing, recorded } from "../test/keyboard-focus";
-import { fallsBack, fileBar, modeBar } from "./focus";
+import { fileBar, modeBar } from "./focus";
 import type { BarAt, KeyboardFocus } from "./focus";
+import { fallsBack } from "./focus-held";
 
 // Holds the place of the bar at the place among those at the places, as an action on it runs, then
 // takes it out of the view, as the action does, unless `stays`.

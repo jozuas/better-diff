@@ -1,0 +1,143 @@
+import { expect, test } from "vitest";
+
+import { recorded, shown } from "../test/keyboard-focus";
+import { fileBar } from "./focus";
+import type { OpenFile } from "./groups";
+
+const file: OpenFile = { group: "modified", path: "a" };
+
+// A panel's keyboard focus, with what opens the comment's file recorded with what's done.
+function commented() {
+  const { done, focus, stop, named } = recorded();
+
+  return {
+    done,
+    focus,
+    stop,
+    named,
+    open: () => {
+      done.push("open");
+    },
+  };
+}
+
+test("keys move focus to a comment a diff shows at once, opening nothing", () => {
+  const { done, focus, named, open } = commented();
+
+  focus.addComment(1, named("first"));
+  focus.addComment(2, named("second"));
+  focus.toComment(2, file, open);
+
+  expect(done).toStrictEqual(["second"]);
+  expect(focus.waiting()).toBe(false);
+});
+
+test("keys open the file of a comment no diff shows, and move focus to the comment once its diff shows it, and only then, waiting until it does", () => {
+  const { done, focus, stop, named, open } = commented();
+
+  focus.shown({ group: "modified", path: "b" }, "uncommitted");
+  focus.toComment(2, file, open);
+
+  expect(focus.waiting()).toBe(true);
+
+  focus.addStop(stop([0, fileBar], "a"));
+  focus.addStop(stop([0, 0], "a"));
+  focus.addComment(1, named("first"));
+
+  expect(done).toStrictEqual(["open"]);
+
+  focus.addComment(2, named("second"));
+
+  expect(focus.waiting()).toBe(false);
+
+  focus.shown(file, "uncommitted");
+  focus.addComment(2, named("second"));
+
+  expect(done).toStrictEqual(["open", "second"]);
+});
+
+test("where the diff keys open shows without the comment, focus moves to its first hunk, and to the comment once the diff shows it", () => {
+  const { done, focus, stop, named, open } = commented();
+
+  focus.toComment(1, file, open);
+  focus.shown({ group: "staged", path: "a" }, "uncommitted");
+
+  expect(done).toStrictEqual(["open"]);
+
+  focus.addStop(stop([0, fileBar], "a"));
+  focus.addStop(stop([0, 0], "a"));
+  focus.shown(file, "uncommitted");
+
+  expect(done).toStrictEqual(["open", ...shown([0, 0])]);
+  expect(focus.waiting()).toBe(false);
+
+  focus.shown(file, "uncommitted");
+  focus.addComment(1, named("comment"));
+
+  expect(done).toStrictEqual(["open", ...shown([0, 0]), "comment"]);
+});
+
+test("in the diff of a comment's file that shows without it, as a collapsed one does, keys move focus to its bar until it shows the comment, opening nothing", () => {
+  const { done, focus, stop, named, open } = commented();
+
+  focus.addStop(stop([0, fileBar], "a"));
+  focus.shown(file, "uncommitted");
+  focus.toComment(1, file, open);
+
+  expect(done).toStrictEqual(shown([0, fileBar]));
+
+  focus.addComment(1, named("comment"));
+
+  expect(done).toStrictEqual([...shown([0, fileBar]), "comment"]);
+});
+
+test("a comment focus is to move to no longer takes it once keys or the pointer move it elsewhere", () => {
+  const { done, focus, named, open } = commented();
+
+  focus.addRow(file, named("row"));
+  focus.toComment(1, file, open);
+  focus.toRow(file);
+  focus.addComment(1, named("comment"));
+  focus.toComment(2, file, open);
+  focus.abandon();
+  focus.addComment(2, named("second"));
+
+  expect(done).toStrictEqual(["open", "row", "open"]);
+});
+
+test("keys that move focus to a comment give up moving it to one they opened the diff of before", () => {
+  const { done, focus, named, open } = commented();
+
+  focus.addComment(1, named("first"));
+  focus.toComment(2, file, open);
+  focus.toComment(1, file, open);
+  focus.addComment(2, named("second"));
+
+  expect(done).toStrictEqual(["open", "first"]);
+});
+
+test("once an edit of a comment ends, focus moves back to the comment, in place of where it's edited, once it shows again", () => {
+  const { done, focus, named, open } = commented();
+  const removeEditor = focus.addComment(1, named("editor"));
+
+  focus.toComment(1, file, open);
+  focus.backToComment(1);
+
+  expect(done).toStrictEqual(["editor"]);
+  expect(focus.waiting()).toBe(false);
+
+  focus.addComment(1, named("comment"));
+  removeEditor();
+  focus.toComment(1, file, open);
+
+  expect(done).toStrictEqual(["editor", "comment", "comment"]);
+});
+
+test("a comment no longer shown takes focus no more, and its file is opened to show it", () => {
+  const { done, focus, named, open } = commented();
+
+  focus.addComment(1, named("comment"))();
+  focus.toComment(1, file, open);
+
+  expect(done).toStrictEqual(["open"]);
+});

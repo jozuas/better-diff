@@ -3,7 +3,7 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { useQueries } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 
 import { diffRpc } from "../shared/diff";
@@ -11,6 +11,7 @@ import type { ReviewChange } from "../shared/review";
 import { bothDiffs } from "./attachment";
 import { restored, saved } from "./comments";
 import type { Editing, ReviewComment, SentReview } from "./comments";
+import { KeyboardFocusContext } from "./focus";
 import type { GroupName, OpenFile } from "./groups";
 import { fileKey } from "./numbering";
 import type { CommentedFile } from "./numbering";
@@ -26,8 +27,10 @@ import type { Questions } from "./questions";
 import { ReviewBar } from "./review-bar";
 import { ReviewContext } from "./review-context";
 import type { Review, Revealing } from "./review-context";
-import type { ReviewKeys } from "./review-keys";
-import { openFileOf } from "./review-list";
+import { commentAfter, visitOf } from "./review-keys";
+import type { ReviewKeys, Visited } from "./review-keys";
+import { openFileOf, reviewList } from "./review-list";
+import type { ListedComment } from "./review-list";
 import { useLatest } from "./web";
 
 type Diff = RpcOutput<typeof diffRpc>;
@@ -90,6 +93,43 @@ function useCommentedPaths(
   return kept;
 }
 
+// What moves focus through the comments the review lists, each in its file's diff, which `onOpen`
+// opens while it doesn't show, and what has the comment with the ID be the one last visited, from
+// which it moves on.
+function useCommentSteps(
+  listed: readonly ListedComment[],
+  files: Listed | undefined,
+  onOpen: (file: OpenFile) => void,
+): { step: (by: 1 | -1) => boolean; visit: (id: number) => void } {
+  const focus = useContext(KeyboardFocusContext);
+  const latest = useLatest({ listed, files, onOpen });
+  const visited = useRef<Visited>(undefined);
+
+  return useMemo(
+    () => ({
+      step: (by) => {
+        const now = latest.current;
+        const next = commentAfter(now.listed, now.files, visited.current, by);
+
+        if (next === undefined) {
+          return false;
+        }
+
+        visited.current = next;
+        focus.toComment(next.id, next.file, () => {
+          now.onOpen(next.file);
+        });
+
+        return true;
+      },
+      visit: (id) => {
+        visited.current = visitOf(latest.current.listed, id);
+      },
+    }),
+    [focus, latest],
+  );
+}
+
 // How many milliseconds a comment shown stands out for.
 const revealedFor = 3000;
 
@@ -133,6 +173,7 @@ export function ReviewProvider({
   listed,
   onOpen,
   questions,
+  keys,
   children,
   ...bar
 }: ReviewProviderProps): ReactElement {
@@ -151,6 +192,15 @@ export function ReviewProvider({
     [threadsIn, editing, versions],
   );
 
+  const inOrder = useMemo(
+    () => reviewList(comments, diffOf).flatMap((file) => file.comments),
+    [comments, diffOf],
+  );
+
+  const { step, visit } = useCommentSteps(inOrder, listed, onOpen);
+
+  useLayoutEffect(() => keys.addSteps(step), [keys, step]);
+
   const review = useMemo<Review>(
     () => ({
       commentsIn,
@@ -162,9 +212,9 @@ export function ReviewProvider({
         setEditing({ target, id: undefined, where: "line", keyed });
         setRestorable(undefined);
       },
-      onEdit: (comment, where) => {
+      onEdit: (comment, where, keyed = false) => {
         written.current = comment.body;
-        setEditing({ target: comment, id: comment.id, said: comment.body, where });
+        setEditing({ target: comment, id: comment.id, said: comment.body, where, keyed });
       },
       written: () => written.current,
       onWrite: (text) => {
@@ -183,11 +233,14 @@ export function ReviewProvider({
         }
       },
       onDelete: (id) => {
+        visit(id);
         onChange({ kind: "delete", id });
       },
+      onStep: step,
+      onVisit: visit,
       questions,
     }),
-    [commentsIn, paths, editing, revealing, comments, onChange, questions],
+    [commentsIn, paths, editing, revealing, comments, onChange, step, visit, questions],
   );
 
   // The file the comment's line is in, as a group lists it, if one does.
@@ -235,6 +288,7 @@ export function ReviewProvider({
         onShow={onShow}
         canShow={(file) => listed !== undefined && openFileOf(file, listed) !== undefined}
         questions={questions}
+        keys={keys}
         {...bar}
       />
     </ReviewContext>

@@ -62,17 +62,17 @@ function acting(
     );
 }
 
-// The keys that act on the review from anywhere in the panel, while comments are pending.
+// The keys that move through the comments pending, and open the review of them, from anywhere in the
+// panel, while any is.
 function pendingHints(mac: boolean): Hint[] {
-  return keyed("panel", ["review"], "Review", mac).map(({ keys, does }) => ({
-    keys,
-    does,
-    pending: true,
-  }));
+  return [
+    ...keyed("panel", ["nextComment"], "Comments", mac),
+    ...keyed("panel", ["review"], "Review", mac),
+  ].map(({ keys, does }) => ({ keys, does, pending: true }));
 }
 
-// The keys that work anywhere in the panel: while comments are pending, those that act on the
-// review, those that filter and find, those that show the sidebar's tabs, and hide the sidebar, and
+// The keys that work anywhere in the panel: while comments are pending, those that act on
+// them, those that filter and find, those that show the sidebar's tabs, and hide the sidebar, and
 // then those that pick what's compared.
 function anywhere(mac: boolean): Hint[] {
   return [
@@ -256,6 +256,14 @@ export const hintsIn = {
     ...marking("lines", { markable }, mac),
     ...keyed("lines", ["more"], "Lines above", mac),
     ...keyed("lines", ["moreFile"], "Entire file", mac),
+    ...anywhere(mac),
+  ],
+  // A comment pending under its line.
+  comment: (mac: boolean): Hint[] => [
+    ...keyed("comment", ["edit"], "Edit", mac),
+    ...keyed("comment", ["delete"], "Delete", mac),
+    ...keyed("comment", ["nextComment", "previousComment"], "Move", mac),
+    ...keyed("comment", ["toLines"], "Lines", mac),
     ...anywhere(mac),
   ],
   findBar: (mac: boolean): Hint[] => [
