@@ -30,6 +30,17 @@ export const diffReadRequest = z.object({
   }),
 });
 
+// A request the page invokes the plugin's method with.
+export function requestOf(method: string): z.ZodType {
+  return z.object({
+    message: z.object({
+      type: z.literal("plugin.rpc.invoke.request"),
+      pluginId: z.literal(pluginId),
+      method: z.literal(method),
+    }),
+  });
+}
+
 export const listRequest = z.object({
   message: z.object({
     type: z.literal("plugin.rpc.invoke.request"),
@@ -63,6 +74,22 @@ export function read<Message>(
   } catch {
     return undefined;
   }
+}
+
+// Counts the messages the page sends the daemon from now on that the schema reads, and gives how many
+// there have been. Before the page connects.
+export function countSent(page: Page, schema: z.ZodType): () => number {
+  let count = 0;
+
+  page.on("websocket", (socket) => {
+    socket.on("framesent", ({ payload }) => {
+      if (read(schema, payload) !== undefined) {
+        count += 1;
+      }
+    });
+  });
+
+  return () => count;
 }
 
 // What lets messages held back reach the daemon, and how many were.

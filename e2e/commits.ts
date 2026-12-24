@@ -166,6 +166,34 @@ export function commitRow(page: Page, heading: string, subject: string): Locator
   return group(page, heading).getByRole("button", { name: new RegExp(` ${subject}$`, "u") });
 }
 
+// An element on the page, which the tests typecheck without the DOM library to describe.
+interface Styled {
+  getAttribute: (name: string) => string | null;
+  ownerDocument: {
+    defaultView: { getComputedStyle: (element: Styled) => { backgroundColor: string } };
+  };
+}
+
+// The subjects of the commits whose rows in the group with the heading are highlighted, as what's
+// selected is, in the order they're listed, while neither the pointer nor focus is on another row.
+export function highlightedIn(page: Page, heading: string): () => Promise<string[]> {
+  return async () => {
+    const labels = await group(page, heading)
+      .getByRole("button")
+      .evaluateAll((rows: Styled[]) =>
+        rows.flatMap((row) => {
+          const { backgroundColor } = row.ownerDocument.defaultView.getComputedStyle(row);
+
+          return backgroundColor === "rgba(0, 0, 0, 0)"
+            ? []
+            : [row.getAttribute("aria-label") ?? ""];
+        }),
+      );
+
+    return labels.map((label) => label.slice(label.indexOf(" ") + 1));
+  };
+}
+
 // The bar of the commit selected, above its files' diffs.
 export function commitBar(page: Page, short: string): Locator {
   return page.getByRole("group", { name: `Commit ${short}`, exact: true });

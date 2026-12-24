@@ -1,5 +1,6 @@
 import { openAfter } from "./groups";
 import type { Changes, Hidden, Open } from "./groups";
+import { sameSelected } from "./selecting";
 import type { Selected } from "./tab-state";
 
 // The changes as listed, of what a tab compared: its base and its head, as it keeps them.
@@ -76,4 +77,26 @@ export function openNow(
   const moved = next === undefined ? open : openedAfter(open, listed, next, hidden);
 
   return openWithin(opens === undefined ? moved : opens.open, selected);
+}
+
+// The committed files as last read, by what's selected in Commits that they're the files of, if any
+// are, and what's selected there now, which they're the files of only once it's read.
+export interface CommittedShown {
+  committed: { selected: Selected } | undefined;
+  selected: Selected | undefined;
+}
+
+// What the view shows of what's open, given what it showed before: what's open, but for committed
+// files, what it showed before until those read are the ones of what's selected in Commits, so that
+// it neither reads nor shows what's open among the files of what was selected before.
+export function openInView(
+  open: Open | undefined,
+  { committed, selected }: CommittedShown,
+  before: Open | undefined,
+): Open | undefined {
+  return open?.group === "committed" &&
+    committed !== undefined &&
+    !sameSelected(selected, committed.selected)
+    ? before
+    : open;
 }

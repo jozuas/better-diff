@@ -1,7 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { memo, useContext, useEffect, useMemo } from "react";
+import { memo, useContext, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text } from "react-native";
 
 import type { Controls } from "./actions";
@@ -15,7 +15,10 @@ import { FileDiff } from "./file-diff";
 import { FontSizesContext } from "./fonts";
 import { GroupDiff } from "./group-diff";
 import type { Open, OpenFile } from "./groups";
+import { openInView } from "./opened";
+import type { CommittedShown } from "./opened";
 import { SinceReviewContext } from "./since-review";
+import type { Selected } from "./tab-state";
 import { viewOf } from "./views";
 import type { View } from "./views";
 
@@ -230,10 +233,25 @@ function ShownDiff({ open, next, filter, ...shown }: ShownDiffProps): ReactEleme
   );
 }
 
+// What the view shows of what's open, as openInView has it: what it showed before, until the
+// committed files read are those of what's selected in Commits.
+function useOpenInView(open: Open | undefined, shown: CommittedShown): Open | undefined {
+  const [before, setBefore] = useState(open);
+  const now = openInView(open, shown, before);
+
+  if (now !== before) {
+    setBefore(now);
+  }
+
+  return now;
+}
+
 interface DiffViewProps extends Omit<ShownDiffProps, "open" | "queries"> {
   // The worktree's.
   directory: string;
   open: Open | undefined;
+  // What's selected in Commits, once the tab has started with something.
+  selected: Selected | undefined;
   // What shows while nothing is open.
   placeholder: string;
   // Whether diffs are read with whitespace changes hidden.
@@ -241,15 +259,20 @@ interface DiffViewProps extends Omit<ShownDiffProps, "open" | "queries"> {
 }
 
 // The open file's diff, or the diffs of the files the open group lists or of the files selected,
-// shown as the host's settings say, with whitespace changes hidden or not.
+// shown as the host's settings say, with whitespace changes hidden or not. Once something else is
+// selected in Commits, what it showed stays until what's selected is read.
 function ViewOfDiff({
   directory,
   open,
+  selected,
+  next,
   placeholder,
   hideWhitespace,
   ...shown
 }: DiffViewProps): ReactElement {
-  return open === undefined ? (
+  const now = useOpenInView(open, { committed: shown.committed, selected });
+
+  return now === undefined ? (
     <Hint text={placeholder} theme={shown.theme} />
   ) : (
     <SinceReviewContext value={shown.committed?.reviewed}>
@@ -258,7 +281,14 @@ function ViewOfDiff({
         hideWhitespace={hideWhitespace}
         committed={shown.committed}
       >
-        {(queries) => <ShownDiff open={open} queries={queries} {...shown} />}
+        {(queries) => (
+          <ShownDiff
+            queries={queries}
+            {...shown}
+            open={now}
+            next={now === open ? next : undefined}
+          />
+        )}
       </DiffQueries>
     </SinceReviewContext>
   );

@@ -2,9 +2,15 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { nothingHidden } from "../test/changes";
-import { comparedChanges, fileGroup, hiddenSections, opened } from "../test/committed-changes";
+import {
+  comparedChanges,
+  fileGroup,
+  hiddenSections,
+  opened,
+  selectable,
+} from "../test/committed-changes";
 import type { Changes, Hidden, Open, OpenFile } from "./groups";
-import { listedAnew, openNow } from "./opened";
+import { listedAnew, openInView, openNow } from "./opened";
 import type { ListedOf } from "./opened";
 
 // The changes of a clean worktree whose branch's commits change the files at the paths.
@@ -137,4 +143,50 @@ test("an open group stays open as the changes of the same base and head are list
       },
     ),
   );
+});
+
+const all: Open = { group: "committed" };
+
+// What a view that has shown nothing yet showed.
+const [unopened]: Open[] = [];
+
+const atCommit = { group: "commits", hash: "a1b2c3d" } as const;
+
+test("once a commit is selected, the view shows the file it showed until the commit's files are read, rather than all of those of what was selected before, and then all the commit's", () => {
+  const reading = { committed: { selected: "commits" }, selected: atCommit } as const;
+  const read = { committed: { selected: { ...atCommit } }, selected: atCommit };
+
+  expect(openInView(all, reading, b)).toBe(b);
+  expect(openInView(all, reading, unopened)).toBeUndefined();
+  expect(openInView(all, read, b)).toBe(all);
+});
+
+test("the view shows what's open once the committed files read are those of what's selected, whatever it showed before", () => {
+  fc.assert(
+    fc.property(
+      opened,
+      fc.option(opened, { nil: undefined }),
+      selectable,
+      (open, was, selected) => {
+        expect(openInView(open, { committed: { selected }, selected }, was)).toBe(open);
+      },
+    ),
+  );
+});
+
+test("the view shows a file or group of the uncommitted changes that opens at once, and nothing once nothing's open, whatever committed files are read", () => {
+  const uncommitted = opened.filter(({ group }) => group !== "committed");
+
+  fc.assert(
+    fc.property(uncommitted, opened, selectable, (open, was, selected) => {
+      const shown = { committed: { selected }, selected: "uncommitted" } as const;
+
+      expect(openInView(open, shown, was)).toBe(open);
+      expect(openInView(undefined, shown, was)).toBeUndefined();
+    }),
+  );
+});
+
+test("the view shows what's open where no committed files are read, as before the comparison is", () => {
+  expect(openInView(all, { committed: undefined, selected: atCommit }, b)).toBe(all);
 });

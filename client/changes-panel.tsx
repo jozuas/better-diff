@@ -334,6 +334,7 @@ export function ChangesView({
                     <ShownDiffsContext value={shownDiffs}>
                       <DiffView
                         open={sidebar.open}
+                        selected={sidebar.selected}
                         placeholder={placeholderOf(compared)}
                         committed={committedIn(compared)}
                         layout={layout}
