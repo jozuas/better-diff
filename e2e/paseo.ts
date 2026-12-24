@@ -174,6 +174,23 @@ async function archiveWorkspace(daemon: Daemon, workspace: string): Promise<void
   await paseoUi(daemon, ["paseo", "workspace", "archive", workspace]);
 }
 
+const projects = z.array(z.object({ projectId: z.string(), path: z.string() }));
+
+// Deletes the project the daemon has of the repository, if it has one still, which archives its
+// workspaces, and leaves the repository as it is. Without a workspace, one stays, and every page
+// lists it and reads its settings, so each test would be slower than the last.
+async function deleteProject(daemon: Daemon, repository: string): Promise<void> {
+  const listed = projects.parse(
+    JSON.parse(await paseoUi(daemon, ["paseo", "project", "ls", "--json"])),
+  );
+
+  const project = listed.find(({ path }) => path === repository);
+
+  if (project !== undefined) {
+    await paseoUi(daemon, ["paseo", "project", "delete", project.projectId]);
+  }
+}
+
 // The base a worktree Paseo makes branches off, and the new branch it's on.
 export interface PaseoWorktree {
   base: string;
@@ -181,7 +198,8 @@ export interface PaseoWorktree {
 }
 
 // Runs the test with what has Paseo make worktrees of the repository as workspaces on the daemon,
-// as in createPaseoWorktree, and archives them after, which removes the worktrees.
+// as in createPaseoWorktree, and archives them after, which removes the worktrees, and then deletes
+// the repository's project.
 export async function inPaseoWorktrees(
   daemon: Daemon,
   repository: string,
@@ -203,11 +221,12 @@ export async function inPaseoWorktrees(
         await archiveWorkspace(daemon, workspace);
       }),
     );
+    await deleteProject(daemon, repository);
   }
 }
 
-// Runs the test with the repository open as a workspace on the daemon, and archives it after, so
-// the daemon isn't left watching a directory that's gone once the repository is removed.
+// Runs the test with the repository open as a workspace on the daemon, and deletes its project after,
+// so the daemon isn't left watching a directory that's gone once the repository is removed.
 export async function inWorkspace(
   daemon: Daemon,
   repository: string,
@@ -218,6 +237,6 @@ export async function inWorkspace(
   try {
     await test(workspace);
   } finally {
-    await archiveWorkspace(daemon, workspace);
+    await deleteProject(daemon, repository);
   }
 }
