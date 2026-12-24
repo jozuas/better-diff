@@ -7,6 +7,9 @@ interface KeyTarget {
   readonly tagName?: string;
   readonly isContentEditable?: boolean;
   readonly dataset?: Readonly<Record<string, string | undefined>>;
+  // A text field's: what's typed in it, and where in it the caret is, or what's selected starts.
+  readonly value?: string;
+  readonly selectionStart?: number | null;
 }
 
 // A key's event, as the element it's pressed in hears it.
@@ -31,11 +34,19 @@ export function atRest(target: KeyTarget | null, own: boolean): boolean {
 const textFields = new Set<string | undefined>(["INPUT", "TEXTAREA", "SELECT"]);
 
 // The places that are text fields, whose keys give commands though they're typed into one.
-const typedIn: ReadonlySet<Place> = new Set<Place>(["filter", "find", "picker"]);
+const typedIn: ReadonlySet<Place> = new Set<Place>(["filter", "find", "picker", "message"]);
 
 // Whether the element takes text typed in it, as a text field does.
 export function takesText(element: KeyTarget | null): boolean {
   return element?.isContentEditable === true || textFields.has(element?.tagName);
+}
+
+// Whether the caret is at the end of what's typed in the text field, where ↓ moves it no further,
+// rather than before it, or before what's selected.
+export function caretAtEnd(element: KeyTarget | null): boolean {
+  const { value, selectionStart } = element ?? {};
+
+  return value !== undefined && selectionStart === value.length;
 }
 
 // Whether the key, pressed with Cmd or Ctrl, types nothing in a text field.
@@ -45,8 +56,8 @@ function typesNothing({ ctrlKey, metaKey }: KeyEvent): boolean {
 
 // What the key pressed gives in the place, on a Mac or another computer: its command there, or
 // "held" for a key held down whose command runs only once, which runs nothing more. Keys typed into
-// a text field give commands only in the filter and the find bar, but for those with Cmd or Ctrl,
-// which type nothing, and one something inside the element handled gives none.
+// a text field give commands only in the places that are text fields, but for those with Cmd or
+// Ctrl, which type nothing, and one something inside the element handled gives none.
 export function heard<In extends Place>(
   place: In,
   event: KeyEvent,

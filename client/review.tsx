@@ -94,20 +94,20 @@ function useCommentedPaths(
 }
 
 // What moves focus through the comments the review lists, each in its file's diff, which `onOpen`
-// opens while it doesn't show, and what has the comment with the ID be the one last visited, from
-// which it moves on.
+// opens while it doesn't show, what has the comment with the ID be the one last visited, from which
+// it moves on, and what moves focus to the comment as the review shows it in the file, just opened.
 function useCommentSteps(
   listed: readonly ListedComment[],
   files: Listed | undefined,
   onOpen: (file: OpenFile) => void,
-): { step: (by: 1 | -1) => boolean; visit: (id: number) => void } {
+): Pick<Review, "onStep" | "onVisit"> & { onShown: (id: number, file: OpenFile) => void } {
   const focus = useContext(KeyboardFocusContext);
   const latest = useLatest({ listed, files, onOpen });
   const visited = useRef<Visited>(undefined);
 
   return useMemo(
     () => ({
-      step: (by) => {
+      onStep: (by) => {
         const now = latest.current;
         const next = commentAfter(now.listed, now.files, visited.current, by);
 
@@ -122,8 +122,14 @@ function useCommentSteps(
 
         return true;
       },
-      visit: (id) => {
+      onVisit: (id) => {
         visited.current = visitOf(latest.current.listed, id);
+      },
+      // Once the review closes, which has focus until then.
+      onShown: (id, file) => {
+        setTimeout(() => {
+          focus.toComment(id, file, () => {}, true);
+        }, 0);
       },
     }),
     [focus, latest],
@@ -197,9 +203,9 @@ export function ReviewProvider({
     [comments, diffOf],
   );
 
-  const { step, visit } = useCommentSteps(inOrder, listed, onOpen);
+  const { onStep, onVisit, onShown } = useCommentSteps(inOrder, listed, onOpen);
 
-  useLayoutEffect(() => keys.addSteps(step), [keys, step]);
+  useLayoutEffect(() => keys.addSteps(onStep), [keys, onStep]);
 
   const review = useMemo<Review>(
     () => ({
@@ -233,14 +239,14 @@ export function ReviewProvider({
         }
       },
       onDelete: (id) => {
-        visit(id);
+        onVisit(id);
         onChange({ kind: "delete", id });
       },
-      onStep: step,
-      onVisit: visit,
+      onStep,
+      onVisit,
       questions,
     }),
-    [commentsIn, paths, editing, revealing, comments, onChange, step, visit, questions],
+    [commentsIn, paths, editing, revealing, comments, onChange, onStep, onVisit, questions],
   );
 
   // The file the comment's line is in, as a group lists it, if one does.
@@ -259,6 +265,7 @@ export function ReviewProvider({
       const asked = { id: comment.id };
 
       latest.current.onOpen(file);
+      onShown(comment.id, file);
       setRevealing(asked);
       setTimeout(() => {
         setRevealing((current) => (current === asked ? undefined : current));

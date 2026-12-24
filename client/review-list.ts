@@ -23,7 +23,7 @@ interface PlacedLine {
 export type Placed = PlacedLine | Unsent;
 
 // The comment's line as one of its file's diffs has it, if one does.
-export function placedLine(placed: Placed): PlacedLine | undefined {
+function placedLine(placed: Placed): PlacedLine | undefined {
   return placed === "gone" || placed === "unread" ? undefined : placed;
 }
 
@@ -85,16 +85,21 @@ export function openFileOf(
   return group === undefined ? undefined : { group, path };
 }
 
-// The file whose diff has the comment's line, as a group lists it, if one does.
-export function fileShowing(
-  { comment, placed }: ListedComment,
-  listed: Readonly<Record<GroupName, readonly string[]>>,
-): OpenFile | undefined {
+// The file whose diff has the comment's line, if one does.
+export function fileOf({ comment, placed }: ListedComment): CommentedFile | undefined {
   const line = placedLine(placed);
 
-  return line === undefined
-    ? undefined
-    : openFileOf({ diff: line.diff, path: comment.path }, listed);
+  return line === undefined ? undefined : { diff: line.diff, path: comment.path };
+}
+
+// The same, as a group lists it, if one does.
+export function fileShowing(
+  comment: ListedComment,
+  listed: Readonly<Record<GroupName, readonly string[]>>,
+): OpenFile | undefined {
+  const file = fileOf(comment);
+
+  return file === undefined ? undefined : openFileOf(file, listed);
 }
 
 // The number a comment's line is labelled with: its number in the diff that has it, on the comment's

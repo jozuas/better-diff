@@ -141,3 +141,27 @@ test("a comment no longer shown takes focus no more, and its file is opened to s
 
   expect(done).toStrictEqual(["open"]);
 });
+
+test("the review shows a comment in the view of its file alone, opening it though another view shows the comment, and moves focus to it once that does", () => {
+  const { done, focus, named, open } = commented();
+
+  focus.shown({ group: "modified" }, "uncommitted");
+  focus.addComment(1, named("in the group"));
+  focus.toComment(1, file, open, true);
+
+  expect(done).toStrictEqual(["open"]);
+
+  focus.addComment(1, named("alone"));
+
+  expect(done).toStrictEqual(["open", "alone"]);
+});
+
+test("the review shows a comment at once where the view of its file alone already does", () => {
+  const { done, focus, named, open } = commented();
+
+  focus.shown(file, "uncommitted");
+  focus.addComment(1, named("comment"));
+  focus.toComment(1, file, open, true);
+
+  expect(done).toStrictEqual(["comment"]);
+});

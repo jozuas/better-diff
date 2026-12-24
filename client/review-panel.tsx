@@ -4,7 +4,15 @@ import { ScrollView, useToast } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import { diffRpc } from "../shared/diff";
@@ -16,6 +24,7 @@ import { agentsIn, agentsPage, canSendTo, changesAfter, configOf, feedbackTo } f
 import type { Agents, Destination, FeedbackServer } from "./feedback";
 import { FontSizesContext } from "./fonts";
 import { useContextMenu, useKeyUp } from "./keyboard";
+import { listFocus } from "./list-focus";
 import { panelPosition } from "./menu";
 import type { Rect } from "./menu";
 import type { CommentedFile } from "./numbering";
@@ -221,6 +230,14 @@ function useAgentChoice(agents: UseQueryResult<Agents>, sending: boolean): Agent
   };
 }
 
+// What tells Discard review apart from the panel's other buttons.
+const discardButton = "review:discard";
+
+// Whether Discard review asks for confirmation now.
+function useDiscardArmed({ subscribe, state }: Questions): boolean {
+  return useSyncExternalStore(subscribe, () => state().armed === discardButton);
+}
+
 // Has Escape in the review with the id take back the question one of its buttons asks, if one does,
 // rather than close the review, as the panel's does, and closing the review take it back.
 function useReviewQuestions(id: string, { cancel }: Questions): void {
@@ -260,11 +277,23 @@ export function ReviewPanel(props: ReviewPanelProps): ReactElement {
   });
 
   const send = useSend(props, server);
-  const { sending } = props;
+  const { sending, questions } = props;
+  const focus = useMemo(() => listFocus(), []);
+  const armed = useDiscardArmed(questions);
+  const files = reviewList(comments, props.diffOf);
+  const order = files.flatMap((file) => file.comments.map(({ comment }) => comment.id));
   const choice = useAgentChoice(agents, sending);
 
   useContextMenu(backdrop, onClose);
-  useReviewQuestions(dialog, props.questions);
+  useReviewQuestions(dialog, questions);
+
+  function discard(): void {
+    if (!sending) {
+      questions.ask(discardButton, () => {
+        onChange(...discarded(comments));
+      });
+    }
+  }
 
   return (
     <Modal transparent visible onRequestClose={onClose}>
@@ -283,11 +312,18 @@ export function ReviewPanel(props: ReviewPanelProps): ReactElement {
           onSend={() => {
             void choice.choose();
           }}
+          onList={() => {
+            focus.to(order[0] ?? "message");
+          }}
+          focus={focus}
           theme={theme}
         />
         <ScrollView style={styles.list}>
           <ReviewFiles
-            files={reviewList(comments, props.diffOf)}
+            files={files}
+            order={order}
+            focus={focus}
+            onDiscard={discard}
             onShow={(comment, file) => {
               onClose();
               props.onShow(comment, file);
@@ -297,14 +333,7 @@ export function ReviewPanel(props: ReviewPanelProps): ReactElement {
           />
         </ScrollView>
         <View style={styles.footer}>
-          <DiscardReview
-            onDiscard={() => {
-              onChange(...discarded(comments));
-            }}
-            questions={props.questions}
-            disabled={sending}
-            theme={theme}
-          />
+          <DiscardReview armed={armed} onDiscard={discard} disabled={sending} theme={theme} />
           <View style={styles.spacer} />
           <SendFeedback
             agents={agents}

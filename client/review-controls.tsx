@@ -2,8 +2,9 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { TextInput } from "@getpaseo/plugin/client/ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement, RefObject } from "react";
-import { useContext, useId, useMemo, useState, useSyncExternalStore } from "react";
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import type { TextInput as NativeTextInput } from "react-native";
 
 import { editorKey, reviewPrompt } from "./comments";
 import {
@@ -17,12 +18,16 @@ import {
 } from "./feedback";
 import type { Agents, Destination } from "./feedback";
 import { FontSizesContext } from "./fonts";
+import { caretAtEnd, handled, heard } from "./key-events";
 import { useKeys } from "./keyboard";
+import { chordOf } from "./keymap";
+import type { ListFocus } from "./list-focus";
 import { menuEndingAt } from "./menu";
 import type { Point } from "./menu";
 import { Menu } from "./popup";
-import type { Questions } from "./questions";
+import { shortcutText } from "./shortcuts";
 import { TextButton } from "./text-button";
+import { onMac } from "./web";
 
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
@@ -58,16 +63,37 @@ interface MessageBoxProps {
   message: string;
   onMessage: (text: string) => void;
   onSend: () => void;
+  // Moves focus into the comments the review lists.
+  onList: () => void;
+  focus: Pick<ListFocus, "add">;
   theme: PluginTheme;
 }
 
 // What the agent's asked with the review, which Paseo's own diff asks where it's left empty, with
 // focus once the review opens. Enter does what Send feedback does, as Paseo's message box sends a
-// message.
-export function MessageBox({ message, onMessage, onSend, theme }: MessageBoxProps): ReactElement {
+// message, and ↓ with the caret at its end moves focus on into the review's list.
+export function MessageBox({
+  message,
+  onMessage,
+  onSend,
+  onList,
+  focus,
+  theme,
+}: MessageBoxProps): ReactElement {
   const styles = useStyles(theme);
   const id = useId();
+  const input = useRef<NativeTextInput>(null);
   const [focused, setFocused] = useState(false);
+
+  useLayoutEffect(
+    () =>
+      focus.add("message", {
+        focus: () => {
+          input.current?.focus();
+        },
+      }),
+    [focus],
+  );
 
   useKeys(id, (event) => {
     if (editorKey(event) !== "save") {
@@ -78,10 +104,22 @@ export function MessageBox({ message, onMessage, onSend, theme }: MessageBoxProp
 
     return true;
   });
+  useKeys(
+    id,
+    (event) =>
+      caretAtEnd(event.target) &&
+      !event.isComposing &&
+      handled(heard("message", event, onMac()), () => {
+        onList();
+
+        return true;
+      }),
+  );
 
   return (
     <View nativeID={id} style={[styles.message, focused && styles.focused]}>
       <TextInput
+        ref={input}
         accessibilityLabel="Message for the agent"
         placeholder={reviewPrompt}
         placeholderTextColor={theme.colors.foregroundMuted}
@@ -101,28 +139,22 @@ export function MessageBox({ message, onMessage, onSend, theme }: MessageBoxProp
   );
 }
 
-// What tells Discard review apart from the panel's other buttons.
-const discardButton = "review:discard";
-
 interface DiscardReviewProps {
+  // Whether it asks for confirmation now.
+  armed: boolean;
+  // Asks for it, or once it's confirmed, discards the review.
   onDiscard: () => void;
-  questions: Questions;
   disabled: boolean;
   theme: PluginTheme;
 }
 
 // Discards the comments pending, and the message, on a second press, as discarding changes does.
 export function DiscardReview({
+  armed,
   onDiscard,
-  questions,
   disabled,
   theme,
 }: DiscardReviewProps): ReactElement {
-  const armed = useSyncExternalStore(
-    questions.subscribe,
-    () => questions.state().armed === discardButton,
-  );
-
   return (
     <TextButton
       label={discardLabel(armed)}
@@ -130,9 +162,8 @@ export function DiscardReview({
       look={armed ? "armed" : "plain"}
       confirms
       disabled={disabled}
-      onPress={() => {
-        questions.ask(discardButton, onDiscard);
-      }}
+      onPress={onDiscard}
+      shortcut={shortcutText(chordOf("reviewItem", "discardReview", onMac()), onMac())}
       theme={theme}
     />
   );

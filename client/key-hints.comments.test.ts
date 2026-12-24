@@ -32,6 +32,16 @@ test("a comment has the keys that edit it and delete it, and then those that mov
   ]);
 });
 
+test("a comment the review lists has the keys that edit it, delete it and discard the review, and then those that move focus on from it", () => {
+  expect(said(hintsIn.reviewItem(false))).toStrictEqual([
+    "Enter: Edit",
+    "Backspace: Delete",
+    "Shift+Backspace: Discard review",
+    "↓ ↑: Move",
+    "→: Diff",
+  ]);
+});
+
 test("the keys of the comments and the review are hinted only while comments are pending, and the others whether or not any is", () => {
   const nowhere = hintsIn.nowhere({ list: "files", hidden: false }, false);
 

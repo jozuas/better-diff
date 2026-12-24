@@ -1,5 +1,6 @@
 import { chordsOf, chordText } from "./keymap";
 import type { CommandIn, Place } from "./keymap";
+import { reviewKeyLines } from "./review-key-list";
 
 // What keys in a place do: the commands they give there, and what those do.
 export type KeyLine = {
@@ -214,27 +215,7 @@ export const keyList: readonly KeySection[] = [
   },
   {
     title: "Keys for review comments",
-    lines: [
-      { place: "lines", commands: ["comment"], does: "Comment on the selected lines" },
-      {
-        place: "panel",
-        commands: ["review"],
-        does: "Open the review, from anywhere in the panel, while comments are pending",
-      },
-      {
-        place: "panel",
-        commands: ["nextComment", "previousComment"],
-        does: "Move to the next pending comment, or the one before, from anywhere in the panel",
-      },
-      {
-        place: "comment",
-        commands: ["nextComment", "previousComment"],
-        does: "Move from a comment to the next, or the one before",
-      },
-      { place: "comment", commands: ["toLines"], does: "Move back to a comment's lines" },
-      { place: "comment", commands: ["edit"], does: "Edit the comment" },
-      { place: "comment", commands: ["delete"], does: "Delete the comment" },
-    ],
+    lines: reviewKeyLines,
   },
   {
     title: "Keys in a row of Commits",

@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
 import type { NumberedLine } from "./lines";
-import { fileShowing, openFileOf } from "./review-list";
+import { fileOf, fileShowing, openFileOf } from "./review-list";
+import type { ListedComment, Placed } from "./review-list";
 
 const partly = {
   modified: ["m.txt"],
@@ -33,31 +34,36 @@ test("a comment's file opens from the worktree's group that lists it rather than
   });
 });
 
+const line: NumberedLine = {
+  kind: "added",
+  text: "",
+  newline: true,
+  runs: [],
+  oldNumber: undefined,
+  newNumber: 1,
+};
+
+// A comment on the file at the path, with where its line is in the file's diffs.
+function on(path: string, placed: Placed): ListedComment {
+  const target = { path, side: "new", line: 1 } as const;
+
+  return { comment: { ...target, id: 1, body: "" }, target, placed };
+}
+
 test("the file that shows a comment is the one whose diff has its line, as a group lists it, and none where neither diff has it, or no group lists it", () => {
-  const line: NumberedLine = {
-    kind: "added",
-    text: "",
-    newline: true,
-    runs: [],
-    oldNumber: undefined,
-    newNumber: 1,
-  };
+  const staged = on("s.txt", { line, diff: "staged" });
 
-  const target = { path: "s.txt", side: "new", line: 1 } as const;
-  const comment = { ...target, id: 1, body: "" };
-
-  expect(fileShowing({ comment, target, placed: { line, diff: "staged" } }, partly)).toStrictEqual({
-    group: "staged",
-    path: "s.txt",
-  });
-  expect(
-    fileShowing({ comment, target, placed: { line, diff: "unstaged" } }, partly),
-  ).toStrictEqual({ group: "committed", path: "s.txt" });
-  expect(fileShowing({ comment, target, placed: "gone" }, partly)).toBeUndefined();
-  expect(
-    fileShowing(
-      { comment: { ...comment, path: "x.txt" }, target, placed: { line, diff: "staged" } },
-      partly,
-    ),
-  ).toBeUndefined();
+  expect(fileOf(staged)).toStrictEqual({ diff: "staged", path: "s.txt" });
+  expect(fileOf(on("s.txt", "unread"))).toBeUndefined();
+  expect([
+    fileShowing(staged, partly),
+    fileShowing(on("s.txt", { line, diff: "unstaged" }), partly),
+    fileShowing(on("s.txt", "gone"), partly),
+    fileShowing(on("x.txt", { line, diff: "staged" }), partly),
+  ]).toStrictEqual([
+    { group: "staged", path: "s.txt" },
+    { group: "committed", path: "s.txt" },
+    undefined,
+    undefined,
+  ]);
 });

@@ -114,6 +114,13 @@ const bindings = [
   { place: "comment", command: "toLines", chords: [left, escape] },
   { place: "comment", command: "edit", chords: [enter] },
   { place: "comment", command: "delete", chords: [backspace] },
+  { place: "message", command: "intoList", chords: [down] },
+  { place: "reviewItem", command: "down", chords: [down] },
+  { place: "reviewItem", command: "up", chords: [up] },
+  { place: "reviewItem", command: "show", chords: [right] },
+  { place: "reviewItem", command: "edit", chords: [enter] },
+  { place: "reviewItem", command: "delete", chords: [backspace] },
+  { place: "reviewItem", command: "discardReview", chords: [shiftBackspace] },
   { place: "menu", command: "down", chords: [down] },
   { place: "menu", command: "up", chords: [up] },
   { place: "panel", command: "filter", chords: [{ key: "/" }] },
@@ -149,7 +156,8 @@ const bindings = [
 type Binding = (typeof bindings)[number];
 
 // Where focus is: a file's row, a commit's or a group's heading in the sidebar, the filter, a bar in
-// the diff, or a hunk's selected lines, a comment pending on some of them, a file's menu, a picker of the base or the head, the find
+// the diff, or a hunk's selected lines, a comment pending on some of them, the review's
+// message, a comment it lists, a file's menu, a picker of the base or the head, the find
 // bar, or anywhere in the panel, nowhere in it that keys act on, as on the panel itself after a
 // click on empty space in it, and anywhere in it while a button asks its question, before anything
 // in it hears the key.
@@ -178,6 +186,8 @@ const once: ReadonlySet<Command | undefined> = new Set<Command | undefined>([
   "previousComment",
   "edit",
   "delete",
+  "show",
+  "discardReview",
   "menu",
   "more",
   "moreFile",

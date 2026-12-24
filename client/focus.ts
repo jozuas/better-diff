@@ -68,10 +68,10 @@ export interface KeyboardFocus extends TabFocus {
   // Adds the comment with the ID, as a diff shows it.
   addComment: (id: number, comment: Focusable) => () => void;
   // Moves focus to the comment with the ID, at once while a diff shows it, or else once one does,
-  // after opening its file's diff with `open`, unless that's what shows. Where the diff shows without
-  // it, as a collapsed one does, focus moves to its first hunk, or its file's bar if it has none, until
-  // the diff shows it.
-  toComment: (id: number, file: OpenFile, open: () => void) => void;
+  // after opening its file's diff with `open`, unless that's what shows, or with `alone`, only once
+  // the view of just that file does. Where the diff shows without it, as a collapsed one does, focus
+  // moves to its first hunk, or its file's bar if it has none, until the diff shows it.
+  toComment: (id: number, file: OpenFile, open: () => void, alone?: boolean) => void;
   // Moves focus to the comment with the ID once a diff shows it again, as once an edit of it ends.
   backToComment: (id: number) => void;
   // Moves focus to the bar after the one at the place, 1, or before it, -1, and shows it. Past the
@@ -291,14 +291,15 @@ export function keyboardFocus(): KeyboardFocus {
         }
       };
     },
-    toComment: (id, file, open) => {
-      const comment = comments.get(id);
+    toComment: (id, file, open, alone = false) => {
+      const inFile = showing !== undefined && sameFile(file, showing.view);
+      const comment = alone && !inFile ? undefined : comments.get(id);
 
       pending = undefined;
 
       if (comment !== undefined) {
         comment.focus();
-      } else if (showing !== undefined && sameFile(file, showing.view)) {
+      } else if (inFile) {
         untilComment(id, file);
       } else {
         pending = { bar: "comment", id, file };

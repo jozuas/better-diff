@@ -1,7 +1,8 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { useContext, useMemo } from "react";
+import { useContext, useId, useLayoutEffect, useMemo, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import type { TextInput as NativeTextInput } from "react-native";
 
 import { CommentEditor } from "./comment-thread";
 import { editedIn } from "./comments";
@@ -10,11 +11,20 @@ import { DeleteComment } from "./delete-comment";
 import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
 import { IconButton } from "./icon-button";
+import { hintsIn } from "./key-hints";
+import { Hinted } from "./key-strip";
+import { useBarFocus, useCommands } from "./keyboard";
+import { chordOf } from "./keymap";
+import { afterDeleted, itemCommand } from "./list-focus";
+import type { ListFocus } from "./list-focus";
 import type { CommentedFile } from "./numbering";
+import { deleteButton } from "./questions";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
-import { lineLabel, lineNote, linkLabel, placedLine } from "./review-list";
+import { fileOf, lineLabel, lineNote, linkLabel } from "./review-list";
 import type { ListedComment, ListedFile } from "./review-list";
+import { shortcutText } from "./shortcuts";
+import { onMac, useInsetFocusRing } from "./web";
 
 // Paseo sets its UI font on everything in the app but what's marked data-pmono.
 const paseoMonospace = { pmono: "" };
@@ -78,8 +88,7 @@ interface CommentLinkProps extends Showing {
 // line where it can.
 function CommentLink({ listed, onShow, canShow, styles }: CommentLinkProps): ReactElement {
   const { comment } = listed;
-  const placed = placedLine(listed.placed);
-  const file = placed === undefined ? undefined : { diff: placed.diff, path: comment.path };
+  const file = fileOf(listed);
 
   return (
     <Hoverable
@@ -110,45 +119,156 @@ function CommentLink({ listed, onShow, canShow, styles }: CommentLinkProps): Rea
   );
 }
 
-interface ReviewedCommentProps extends Showing {
+interface Listing {
+  // The IDs of the comments listed, in their order, and what moves focus among them.
+  order: readonly number[];
+  focus: ListFocus;
+  // Discards the review, once confirmed.
+  onDiscard: () => void;
+}
+
+interface ReviewedCommentProps extends Showing, Listing {
   listed: ListedComment;
   review: Review;
   styles: Styles;
   theme: PluginTheme;
 }
 
-// A comment pending, with buttons that edit it, there in the list, and delete it once confirmed, or
-// where it's edited, while it is.
-function ReviewedComment({
+// Where a comment is edited, there in the list. Focus goes back to it from an edit its key started.
+function ListedEditor({
+  listed: { comment, target },
+  review,
+  focus,
+  styles,
+  theme,
+}: ReviewedCommentProps): ReactElement {
+  const input = useRef<NativeTextInput>(null);
+
+  useLayoutEffect(
+    () =>
+      focus.add(comment.id, {
+        focus: () => {
+          input.current?.focus();
+        },
+      }),
+    [focus, comment.id],
+  );
+
+  return (
+    <View style={styles.editor}>
+      <CommentEditor
+        review={review}
+        target={target}
+        onLeave={() => {
+          if (review.editing?.keyed === true) {
+            focus.backTo(comment.id);
+          }
+        }}
+        inputRef={input}
+        theme={theme}
+      />
+    </View>
+  );
+}
+
+// A comment pending, with buttons that edit it, there in the list, and delete it once confirmed. With
+// focus on it, keys do as they do, show it in its diff, discard the review, and move focus to the
+// comments after it and before it, and as they delete it, on to the one that takes its place.
+function ListedRow({
   listed,
   review,
+  order,
+  focus,
+  onDiscard,
   styles,
   theme,
   ...showing
 }: ReviewedCommentProps): ReactElement {
   const { comment } = listed;
+  const id = useId();
+  const element = useRef<View>(null);
+  const { focused, handlers } = useBarFocus();
+  const file = fileOf(listed);
 
-  return editedIn(review.editing, comment.id, "list") ? (
-    <View style={styles.editor}>
-      <CommentEditor review={review} target={listed.target} theme={theme} />
-    </View>
-  ) : (
-    <View role="group" accessibilityLabel="Pending review comment" style={styles.row}>
+  useLayoutEffect(
+    () =>
+      focus.add(comment.id, {
+        focus: () => {
+          element.current?.focus();
+        },
+      }),
+    [focus, comment.id],
+  );
+
+  useInsetFocusRing(id);
+  useCommands(id, "reviewItem", (command, own) =>
+    itemCommand(command, own, {
+      comment: comment.id,
+      order,
+      focus,
+      onShow:
+        file !== undefined && showing.canShow(file)
+          ? () => {
+              showing.onShow(comment, file);
+            }
+          : undefined,
+      onEdit: () => {
+        review.onEdit(comment, "list", true);
+      },
+      onDelete: () => {
+        review.questions.ask(deleteButton("list", comment.id), () => {
+          focus.to(afterDeleted(order, comment.id));
+          review.onDelete(comment.id);
+        });
+      },
+      onDiscard,
+    }),
+  );
+
+  return (
+    <View
+      ref={element}
+      nativeID={id}
+      tabIndex={-1}
+      role="group"
+      accessibilityLabel="Pending review comment"
+      style={styles.row}
+      {...handlers}
+    >
+      <Hinted focused={focused} hints={() => hintsIn.reviewItem(onMac())} />
       <CommentLink listed={listed} styles={styles} {...showing} />
       <IconButton
         label="Edit review comment"
         icon="Pencil"
+        shortcut={shortcutText(chordOf("reviewItem", "edit", onMac()), onMac())}
         onPress={() => {
           review.onEdit(comment, "list");
         }}
         theme={theme}
       />
-      <DeleteComment comment={comment.id} where="list" review={review} theme={theme} />
+      <DeleteComment
+        comment={comment.id}
+        where="list"
+        shortcut={shortcutText(chordOf("reviewItem", "delete", onMac()), onMac())}
+        review={review}
+        theme={theme}
+      />
     </View>
   );
 }
 
-interface ReviewFilesProps extends Showing {
+// A comment pending, or where it's edited, while it is.
+function ReviewedComment(props: ReviewedCommentProps): ReactElement {
+  const { listed, review } = props;
+
+  return editedIn(review.editing, listed.comment.id, "list") ? (
+    <ListedEditor {...props} />
+  ) : (
+    <ListedRow {...props} />
+  );
+}
+
+interface ReviewFilesProps extends Showing, Listing {
   files: readonly ListedFile[];
   theme: PluginTheme;
 }

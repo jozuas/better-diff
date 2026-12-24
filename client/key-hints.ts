@@ -266,6 +266,14 @@ export const hintsIn = {
     ...keyed("comment", ["toLines"], "Lines", mac),
     ...anywhere(mac),
   ],
+  // A comment the review lists.
+  reviewItem: (mac: boolean): Hint[] => [
+    ...keyed("reviewItem", ["edit"], "Edit", mac),
+    ...keyed("reviewItem", ["delete"], "Delete", mac),
+    ...keyed("reviewItem", ["discardReview"], "Discard review", mac),
+    ...keyed("reviewItem", ["down", "up"], "Move", mac),
+    ...keyed("reviewItem", ["show"], "Diff", mac),
+  ],
   findBar: (mac: boolean): Hint[] => [
     ...keyed("find", ["next"], "Next", mac),
     ...keyed("find", ["previous"], "Previous", mac),

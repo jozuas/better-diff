@@ -280,6 +280,8 @@ test.each<Command>([
   "previousComment",
   "edit",
   "delete",
+  "show",
+  "discardReview",
   "menu",
   "more",
   "moreFile",

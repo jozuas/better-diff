@@ -235,9 +235,9 @@ export function editorKey({ key, shiftKey, isComposing, keyCode }: TypedKey): "s
 }
 
 // What the key released while a comment is written does, or while a button in the review asks for
-// confirmation: Escape cancels it, or takes the question back, as in Paseo's own diff. Once it's released, rather than pressed, as the review a comment can be edited in closes
-// once Escape is released, and the comment, which is gone once it's cancelled, keeps the review
-// from hearing it.
+// confirmation: Escape cancels it, or takes the question back, as in Paseo's own diff. Once it's
+// released, rather than pressed, as the review a comment can be edited in closes once Escape is
+// released, and the comment, which is gone once it's cancelled, keeps the review from hearing it.
 export function editorKeyUp({ key }: Pick<Keys, "key">): "cancel" | undefined {
   return key === "Escape" ? "cancel" : undefined;
 }

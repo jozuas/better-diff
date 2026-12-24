@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { atRest, handled, heard, restMark, takesText } from "./key-events";
+import { atRest, caretAtEnd, handled, heard, restMark, takesText } from "./key-events";
 import type { KeyEvent } from "./key-events";
 import type { Place } from "./keymap";
 
@@ -57,7 +57,7 @@ test("a key held down whose command runs once is held, and one whose command run
   expect(heard("bar", keyed("ArrowDown", { repeat: true }), false)).toBe("down");
 });
 
-test("keys typed into a text field give no command, but in the filter, the find bar and a picker of the base or the head", () => {
+test("keys typed into a text field give no command, but in the filter, the find bar, a picker of the base or the head, and the review's message", () => {
   fc.assert(
     fc.property(
       fc.constantFrom(...places),
@@ -76,7 +76,8 @@ test("keys typed into a text field give no command, but in the filter, the find 
     heard("find", keyed("Enter", input), false),
     heard("picker", keyed("ArrowDown", input), false),
     heard("picker", keyed("ArrowUp", input), false),
-  ]).toStrictEqual(["first", "next", "down", "up"]);
+    heard("message", keyed("ArrowDown", input), false),
+  ]).toStrictEqual(["first", "next", "down", "up", "intoList"]);
 });
 
 test("a key with Cmd or Ctrl, which types nothing, gives its command in a text field too", () => {
@@ -165,4 +166,20 @@ test("focus is nowhere keys act on while it's on the panel itself, or on a view 
     atRest({ tagName: "BUTTON" }, false),
     atRest(null, false),
   ]).toStrictEqual([false, false, false]);
+});
+
+test("the caret is at the end of what's typed in a text field only with nothing after it, selected or not", () => {
+  fc.assert(
+    fc.property(fc.string({ unit: "grapheme" }), fc.nat(5), (value, after) => {
+      const selectionStart = Math.max(0, value.length - after);
+
+      expect(caretAtEnd({ value, selectionStart })).toBe(value.slice(selectionStart) === "");
+    }),
+  );
+});
+
+test("nothing that isn't a text field has a caret", () => {
+  expect(caretAtEnd(null)).toBe(false);
+  expect(caretAtEnd({ tagName: "DIV" })).toBe(false);
+  expect(caretAtEnd({ value: "", selectionStart: null })).toBe(false);
 });
