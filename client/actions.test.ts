@@ -252,15 +252,11 @@ test("offers discarding and staging a modified file's mode change, and unstaging
 });
 
 test("an armed button asks for confirmation, and otherwise says what it does", () => {
-  const discard = {
-    operation: "discard",
-    label: "Discard",
-    confirmation: "Confirm discard?",
-  } as const;
+  const discard = { label: "Discard", confirmation: "Confirm discard?" };
 
   expect(buttonText(discard, false)).toBe("Discard");
   expect(buttonText(discard, true)).toBe("Confirm discard?");
-  expect(buttonText({ operation: "stage", label: "Stage" }, true)).toBe("Stage");
+  expect(buttonText({ label: "Stage" }, true)).toBe("Stage");
 });
 
 test.each<[Action, boolean, boolean, ButtonLook]>([

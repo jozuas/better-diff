@@ -2,9 +2,9 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
 import type { applyFileRpc, applyLinesRpc, diffRpc } from "../shared/diff";
 import type { Target } from "./apply";
-import type { ControlsStore } from "./controls";
 import { isOpen, isShown } from "./groups";
 import type { GroupName, Open, OpenFile } from "./groups";
+import type { Questions } from "./questions";
 
 type Operation = RpcInput<typeof applyFileRpc>["operation"];
 
@@ -29,6 +29,9 @@ export interface IconAction extends Action {
   icon: string;
 }
 
+// What a button that shows an icon until it's armed shows, and asks.
+export type IconFace = Omit<IconAction, "operation">;
+
 const discardFile: IconAction = {
   operation: "discard",
   label: "Discard",
@@ -41,6 +44,13 @@ const deleteFile: IconAction = {
   label: "Delete",
   confirmation: "Confirm delete?",
   icon: "Trash2",
+};
+
+// On a pending comment, under its line and in the review.
+export const deleteComment: IconFace = {
+  label: "Delete review comment",
+  confirmation: "Confirm delete?",
+  icon: deleteFile.icon,
 };
 
 const stageFile: IconAction = { operation: "stage", label: "Stage", icon: "Plus" };
@@ -176,10 +186,8 @@ export function buttonOf(bar: string, { operation }: Pick<Action, "operation">):
 // What the panel's buttons share, the one armed and whether an action is running, and pressing one,
 // which calls `onRun` just before the action runs, if it does. A press while one is running does
 // nothing: the buttons are disabled then, but shortcuts still press them.
-export interface Controls extends Pick<ControlsStore, "state" | "subscribe"> {
+export interface Controls extends Questions {
   press: (button: string, action: Action, target: Target, onRun?: () => void) => void;
-  // Takes back the question an armed button asks, if one does, and says whether one did.
-  cancel: () => boolean;
 }
 
 const stageLines: IconAction = { ...stageFile, label: "Stage Lines" };
@@ -192,7 +200,10 @@ export const lineActions: Record<GroupName, IconAction[]> = {
   committed: [],
 };
 
-export function buttonText({ label, confirmation }: Action, armed: boolean): string {
+export function buttonText(
+  { label, confirmation }: Omit<Action, "operation">,
+  armed: boolean,
+): string {
   return (armed ? confirmation : undefined) ?? label;
 }
 
@@ -200,7 +211,11 @@ export function buttonText({ label, confirmation }: Action, armed: boolean): str
 // the pointer is over one that loses work; hovered, while it's over another; or plain.
 export type ButtonLook = "armed" | "warning" | "hovered" | "plain";
 
-export function buttonLook(action: Action, armed: boolean, hovered: boolean): ButtonLook {
+export function buttonLook(
+  action: Pick<Action, "confirmation">,
+  armed: boolean,
+  hovered: boolean,
+): ButtonLook {
   if (armed) {
     return "armed";
   }

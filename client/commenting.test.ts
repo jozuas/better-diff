@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
 
+import { idleReview } from "../test/commenting";
 import { numberedFile, reviewComments } from "../test/comments";
 import { hunkLines } from "../test/hunk-lines";
 import { commentedBy, commentsOn, pointedIn, subscribeToPointed } from "./commenting";
@@ -29,13 +30,7 @@ function reviewOf(comments: readonly ReviewComment[], editing?: Editing): Review
     commentedOn: (path) => comments.some((comment) => comment.path === path),
     editing,
     revealing: undefined,
-    onStart: vi.fn<Review["onStart"]>(),
-    onEdit: vi.fn<Review["onEdit"]>(),
-    written: vi.fn<Review["written"]>(),
-    onWrite: vi.fn<Review["onWrite"]>(),
-    onCancel: vi.fn<Review["onCancel"]>(),
-    onSave: vi.fn<Review["onSave"]>(),
-    onDelete: vi.fn<Review["onDelete"]>(),
+    ...idleReview(),
   };
 }
 

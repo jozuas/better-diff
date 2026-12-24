@@ -7,6 +7,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { bodyOf } from "../shared/review";
 import { editorKey, editorKeyUp, rangeLabel } from "./comments";
 import type { CommentTarget, Editing, ReviewComment, Thread } from "./comments";
+import { DeleteComment } from "./delete-comment";
 import { FontSizesContext } from "./fonts";
 import { IconButton } from "./icon-button";
 import { commentsMark, useKeyUp, useKeys, usePageMenu } from "./keyboard";
@@ -187,7 +188,8 @@ function useRevealed(element: string, comment: number, review: Review): boolean 
   return asked;
 }
 
-// A comment not yet sent, marked as pending, with buttons that edit it and delete it.
+// A comment not yet sent, marked as pending, with buttons that edit it, and delete it once
+// confirmed.
 function PendingComment({ comment, review, styles, theme }: PendingCommentProps): ReactElement {
   const id = useId();
   const revealed = useRevealed(id, comment.id, review);
@@ -212,14 +214,7 @@ function PendingComment({ comment, review, styles, theme }: PendingCommentProps)
           }}
           theme={theme}
         />
-        <IconButton
-          label="Delete review comment"
-          icon="Trash2"
-          onPress={() => {
-            review.onDelete(comment.id);
-          }}
-          theme={theme}
-        />
+        <DeleteComment comment={comment.id} where="line" review={review} theme={theme} />
       </View>
       <Text selectable style={styles.body}>
         {comment.body}

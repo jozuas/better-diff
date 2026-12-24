@@ -2,11 +2,10 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { TextInput } from "@getpaseo/plugin/client/ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement, RefObject } from "react";
-import { useContext, useEffect, useId, useMemo, useState } from "react";
+import { useContext, useId, useMemo, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { editorKey, reviewPrompt } from "./comments";
-import { confirmation } from "./confirmation";
 import {
   agentSections,
   agentState,
@@ -22,6 +21,7 @@ import { useKeys } from "./keyboard";
 import { menuEndingAt } from "./menu";
 import type { Point } from "./menu";
 import { Menu } from "./popup";
+import type { Questions } from "./questions";
 import { TextButton } from "./text-button";
 
 function useStyles(theme: PluginTheme) {
@@ -101,25 +101,27 @@ export function MessageBox({ message, onMessage, onSend, theme }: MessageBoxProp
   );
 }
 
+// What tells Discard review apart from the panel's other buttons.
+const discardButton = "review:discard";
+
 interface DiscardReviewProps {
   onDiscard: () => void;
+  questions: Questions;
   disabled: boolean;
   theme: PluginTheme;
 }
 
 // Discards the comments pending, and the message, on a second press, as discarding changes does.
-export function DiscardReview({ onDiscard, disabled, theme }: DiscardReviewProps): ReactElement {
-  const [armed, setArmed] = useState(false);
-
-  const confirm = useMemo(
-    () =>
-      confirmation((button) => {
-        setArmed(button !== undefined);
-      }),
-    [],
+export function DiscardReview({
+  onDiscard,
+  questions,
+  disabled,
+  theme,
+}: DiscardReviewProps): ReactElement {
+  const armed = useSyncExternalStore(
+    questions.subscribe,
+    () => questions.state().armed === discardButton,
   );
-
-  useEffect(() => confirm.dispose, [confirm]);
 
   return (
     <TextButton
@@ -129,10 +131,7 @@ export function DiscardReview({ onDiscard, disabled, theme }: DiscardReviewProps
       confirms
       disabled={disabled}
       onPress={() => {
-        confirm.press("discard", true, async () => {
-          onDiscard();
-          await Promise.resolve();
-        });
+        questions.ask(discardButton, onDiscard);
       }}
       theme={theme}
     />

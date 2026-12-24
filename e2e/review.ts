@@ -41,6 +41,21 @@ export function pending(scope: Page | Locator, body: string): Locator {
     .filter({ hasText: body });
 }
 
+// The pending comment's button that deletes it, which asks for confirmation.
+export function deleteButton(shown: Locator): Locator {
+  return shown.getByRole("button", { name: "Delete review comment", exact: true });
+}
+
+export function confirmDelete(shown: Locator): Locator {
+  return shown.getByRole("button", { name: "Confirm delete?", exact: true });
+}
+
+// Deletes the pending comment with its button, pressed again to confirm it.
+export async function deleteComment(shown: Locator): Promise<void> {
+  await deleteButton(shown).click();
+  await confirmDelete(shown).click();
+}
+
 // What Paseo's own diff sends an agent with a review.
 export const prompt = { type: "text", text: "Please address this code review." };
 

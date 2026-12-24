@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 
+import { idleReview } from "../test/commenting";
 import { numberedFile, commentTarget, diffHunks, reviewComments } from "../test/comments";
 import { hasComments, linesCommented } from "./commenting";
 import { threadsOf } from "./comments";
@@ -42,13 +43,7 @@ function reviewShowing(
     commentedOn: (path) => paths.includes(path),
     editing: undefined,
     revealing: undefined,
-    onStart: vi.fn<Review["onStart"]>(),
-    onEdit: vi.fn<Review["onEdit"]>(),
-    written: vi.fn<Review["written"]>(),
-    onWrite: vi.fn<Review["onWrite"]>(),
-    onCancel: vi.fn<Review["onCancel"]>(),
-    onSave: vi.fn<Review["onSave"]>(),
-    onDelete: vi.fn<Review["onDelete"]>(),
+    ...idleReview(),
   };
 }
 

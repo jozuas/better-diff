@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { CommentEditor } from "./comment-thread";
 import { editedIn } from "./comments";
 import type { ReviewComment } from "./comments";
+import { DeleteComment } from "./delete-comment";
 import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
 import { IconButton } from "./icon-button";
@@ -116,8 +117,8 @@ interface ReviewedCommentProps extends Showing {
   theme: PluginTheme;
 }
 
-// A comment pending, with buttons that edit it, there in the list, and delete it, or where it's
-// edited, while it is.
+// A comment pending, with buttons that edit it, there in the list, and delete it once confirmed, or
+// where it's edited, while it is.
 function ReviewedComment({
   listed,
   review,
@@ -142,14 +143,7 @@ function ReviewedComment({
         }}
         theme={theme}
       />
-      <IconButton
-        label="Delete review comment"
-        icon="Trash2"
-        onPress={() => {
-          review.onDelete(comment.id);
-        }}
-        theme={theme}
-      />
+      <DeleteComment comment={comment.id} where="list" review={review} theme={theme} />
     </View>
   );
 }

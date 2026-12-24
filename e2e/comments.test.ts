@@ -5,6 +5,7 @@ import {
   changeA,
   changeAAndB,
   comment,
+  deleteComment,
   editor,
   openReview,
   pending,
@@ -46,9 +47,7 @@ test("a line's comment is written under it, and is pending, edited and deleted u
   await expect(pending(page, "Keep it lowercase.")).toBeVisible();
   await expect(pending(page, "Why uppercase?")).toBeHidden();
 
-  await pending(page, "Keep it lowercase.")
-    .getByRole("button", { name: "Delete review comment" })
-    .click();
+  await deleteComment(pending(page, "Keep it lowercase."));
 
   await expect(pending(page, "Keep it lowercase.")).toBeHidden();
   await expect(button(page, "Review (1)")).toBeHidden();

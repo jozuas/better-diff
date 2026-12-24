@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { button, openFile } from "./panel";
 import { refuseChanges } from "./refusing";
-import { changeA, comment, editor, messageBox, openReview, pending } from "./review";
+import { changeA, comment, deleteComment, editor, messageBox, openReview, pending } from "./review";
 
 const notSaved = "The review isn't saved on the workspace yet. Better Diff will keep trying.";
 
@@ -82,9 +82,7 @@ test("a comment kept late, as one made while the host couldn't be reached, neith
 
   await expect(page.getByText(notSaved, { exact: true })).toBeVisible();
 
-  await pending(other, "Why uppercase?")
-    .getByRole("button", { name: "Delete review comment", exact: true })
-    .click();
+  await deleteComment(pending(other, "Why uppercase?"));
   await comment(other, "charlie", "Mine.");
   await allow();
 

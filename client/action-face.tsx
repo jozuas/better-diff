@@ -5,7 +5,7 @@ import { useContext, useMemo } from "react";
 import { StyleSheet, Text } from "react-native";
 
 import { buttonText } from "./actions";
-import type { ButtonLook, IconAction } from "./actions";
+import type { ButtonLook, IconFace } from "./actions";
 import { FontSizesContext } from "./fonts";
 import { TintLayer } from "./hoverable";
 
@@ -30,7 +30,7 @@ function useStyles(theme: PluginTheme) {
 }
 
 interface ActionFaceProps {
-  action: IconAction;
+  action: IconFace;
   look: ButtonLook;
   // Whether the pointer is over the button, and whether it's pressed.
   hovered: boolean;

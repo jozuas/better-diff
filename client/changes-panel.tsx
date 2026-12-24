@@ -40,6 +40,7 @@ import type { KeptPanelState } from "./kept-panel";
 import { ListShownContext } from "./key-hints";
 import { WithKeyStrip } from "./key-strip";
 import { useFocusOnOpen, usePanelKeys } from "./keyboard";
+import { askWith } from "./questions";
 import { readAt, refreshOf } from "./refresh";
 import { requests } from "./requests";
 import { ReviewProvider } from "./review";
@@ -142,6 +143,7 @@ function useControls(
           );
         });
       },
+      ask: askWith(confirm),
       cancel: confirm.cancel,
     }),
     [store, confirm, latest],
@@ -313,6 +315,7 @@ export function ChangesView({
                   {...review}
                   listed={opens}
                   onOpen={sidebar.onShowFile}
+                  questions={controls}
                   hideWhitespace={hideWhitespace}
                   theme={theme}
                 >

@@ -22,6 +22,7 @@ import {
   versionsByPath,
   writtenNowhere,
 } from "./placing";
+import type { Questions } from "./questions";
 import { ReviewBar } from "./review-bar";
 import { ReviewContext } from "./review-context";
 import type { Review, Revealing } from "./review-context";
@@ -103,6 +104,8 @@ interface ReviewProviderProps {
   // groups', and as COMMITTED FILES, the branch's, and what opens a file of either.
   listed: Listed | undefined;
   onOpen: (file: OpenFile) => void;
+  // What asks before a comment's deleted, or the review discarded, as before the panel's actions.
+  questions: Questions;
   // Whether diffs are read with whitespace changes hidden.
   hideWhitespace: boolean;
   theme: PluginTheme;
@@ -125,6 +128,7 @@ export function ReviewProvider({
   onChange,
   listed,
   onOpen,
+  questions,
   children,
   ...bar
 }: ReviewProviderProps): ReactElement {
@@ -177,8 +181,9 @@ export function ReviewProvider({
       onDelete: (id) => {
         onChange({ kind: "delete", id });
       },
+      questions,
     }),
-    [commentsIn, paths, editing, revealing, comments, onChange],
+    [commentsIn, paths, editing, revealing, comments, onChange, questions],
   );
 
   // The file the comment's line is in, as a group lists it, if one does.
@@ -225,6 +230,7 @@ export function ReviewProvider({
         diffOf={diffOf}
         onShow={onShow}
         canShow={(file) => listed !== undefined && openFileOf(file, listed) !== undefined}
+        questions={questions}
         {...bar}
       />
     </ReviewContext>

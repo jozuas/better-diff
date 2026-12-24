@@ -5,7 +5,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { button, openFile } from "./panel";
 import { refuseChanges } from "./refusing";
-import { changeA, comment, messageBox, openReview, pending } from "./review";
+import { changeA, comment, deleteComment, messageBox, openReview, pending } from "./review";
 
 // What the row of the repository's workspace in Paseo's sidebar says of its comments pending, if
 // anything, among those of its project, which is named after the repository's directory.
@@ -94,9 +94,7 @@ test("pending comments and the review's message show on the host's other clients
   await expect(messageBox(await openReview(other, 2))).toHaveValue("Fix these.");
 
   await other.keyboard.press("Escape");
-  await pending(other, "Why uppercase?")
-    .getByRole("button", { name: "Delete review comment", exact: true })
-    .click();
+  await deleteComment(pending(other, "Why uppercase?"));
 
   await expect(pending(page, "Why uppercase?")).toBeHidden();
   await expect(button(page, "Review (1)")).toBeVisible();

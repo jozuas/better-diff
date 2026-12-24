@@ -4,21 +4,22 @@ import { ScrollView, useToast } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { useContext, useId, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import { diffRpc } from "../shared/diff";
 import type { ReviewChange } from "../shared/review";
 import { keepWorktreeRpc } from "../shared/snapshots";
-import { discarded } from "./comments";
+import { discarded, editorKeyUp } from "./comments";
 import type { ReviewComment, SentReview } from "./comments";
 import { agentsIn, agentsPage, canSendTo, changesAfter, configOf, feedbackTo } from "./feedback";
 import type { Agents, Destination, FeedbackServer } from "./feedback";
 import { FontSizesContext } from "./fonts";
-import { useContextMenu } from "./keyboard";
+import { useContextMenu, useKeyUp } from "./keyboard";
 import { panelPosition } from "./menu";
 import type { Rect } from "./menu";
 import type { CommentedFile } from "./numbering";
+import type { Questions } from "./questions";
 import { DiscardReview, MessageBox, SendFeedback } from "./review-controls";
 import type { AgentChoice, AgentsShown } from "./review-controls";
 import { ReviewFiles } from "./review-files";
@@ -151,6 +152,8 @@ export interface ReviewPanelProps {
   // Opens the file's diff, and shows the comment in it, and whether it can open it.
   onShow: (comment: ReviewComment, file: CommentedFile) => void;
   canShow: (file: CommentedFile) => boolean;
+  // What asks before a comment's deleted, or the review discarded.
+  questions: Questions;
   theme: PluginTheme;
 }
 
@@ -218,6 +221,23 @@ function useAgentChoice(agents: UseQueryResult<Agents>, sending: boolean): Agent
   };
 }
 
+// Has Escape in the review with the id take back the question one of its buttons asks, if one does,
+// rather than close the review, as the panel's does, and closing the review take it back.
+function useReviewQuestions(id: string, { cancel }: Questions): void {
+  useKeyUp(id, (event) => {
+    if (editorKeyUp(event) === "cancel" && cancel()) {
+      event.stopPropagation();
+    }
+  });
+
+  useEffect(
+    () => () => {
+      cancel();
+    },
+    [cancel],
+  );
+}
+
 // The review of the comments pending, over the page above the button it's opened from, until it's
 // closed, with Escape or a click outside it: what the agent's asked, the comments under their files,
 // each of which shows it in its file's diff, and what sends it, to an agent chosen from those in the
@@ -226,6 +246,7 @@ export function ReviewPanel(props: ReviewPanelProps): ReactElement {
   const { anchor, onClose, comments, onChange, theme } = props;
   const styles = useStyles(theme);
   const window = useWindowDimensions();
+  const dialog = useId();
   const backdrop = useId();
   const server = useFeedbackServer(props.directory, props.workspace, props.hideWhitespace);
 
@@ -243,10 +264,12 @@ export function ReviewPanel(props: ReviewPanelProps): ReactElement {
   const choice = useAgentChoice(agents, sending);
 
   useContextMenu(backdrop, onClose);
+  useReviewQuestions(dialog, props.questions);
 
   return (
     <Modal transparent visible onRequestClose={onClose}>
       <View
+        nativeID={dialog}
         role="dialog"
         accessibilityLabel="Review"
         style={[styles.panel, panelPosition(anchor, window, 560)]}
@@ -278,6 +301,7 @@ export function ReviewPanel(props: ReviewPanelProps): ReactElement {
             onDiscard={() => {
               onChange(...discarded(comments));
             }}
+            questions={props.questions}
             disabled={sending}
             theme={theme}
           />
