@@ -6,10 +6,11 @@ import type { diffRpc } from "../shared/diff";
 import { diffHunks, reviewComments } from "../test/comments";
 import { contextOf, unchanged } from "../test/review";
 import { reviewOf } from "./attachment";
-import type { ReviewAttachment, Unsent } from "./attachment";
+import type { Unsent } from "./attachment";
 import { rangeLabel } from "./comments";
 import type { ReviewComment } from "./comments";
 import type { NumberedLine } from "./lines";
+import type { ReviewAttachment } from "./located";
 import type { CommentedFile } from "./numbering";
 
 type Diff = RpcOutput<typeof diffRpc>;
@@ -112,9 +113,9 @@ function inListedOrder<Each extends { comment: ReviewComment }>(
   });
 }
 
-// The comments an attachment has, or none without one.
-function attachedOf({ attachment }: ReturnType<typeof reviewOf>): ReviewAttachment["comments"] {
-  return attachment?.comments ?? [];
+// The comments the review's attachments have.
+function attachedOf({ attachments }: ReturnType<typeof reviewOf>): ReviewAttachment["comments"] {
+  return attachments.flatMap((attachment) => attachment.comments);
 }
 
 function unsentOf(expected: ReturnType<typeof reviewed>): Unsent[] {

@@ -43,11 +43,13 @@ export interface ListedFile {
 // What the review lists of a comment: where its line is in the diff that has it, or why it isn't
 // sent.
 function listedOf({ comment, placement }: PlacedComment): ListedComment {
-  const { located } = placement;
+  if (placement.located === undefined) {
+    return { comment, target: comment, placed: placement.unsent };
+  }
 
-  return located === undefined
-    ? { comment, target: comment, placed: placement.unsent }
-    : { comment, target: located.target, placed: { line: located.line, diff: located.diff } };
+  const { target, line } = placement.located;
+
+  return { comment, target, placed: { line, diff: placement.diff } };
 }
 
 // The diff of a file, as read now, if it is, with what the review numbers its lines by, unless it was
@@ -63,9 +65,9 @@ type DiffOf = (
 // line in the order they were made, and after them those on lines neither diff has, or whose diffs
 // aren't read, in the order they were made.
 export function reviewList(comments: readonly ReviewComment[], diffOf: DiffOf): ListedFile[] {
-  return placedByFile(comments, diffOf).map(([path, placed]) => ({
-    path,
-    comments: placed.map(listedOf),
+  return placedByFile(comments, diffOf).map((file) => ({
+    path: file.path,
+    comments: file.comments.map(listedOf),
   }));
 }
 

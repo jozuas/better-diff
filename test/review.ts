@@ -1,8 +1,8 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 
 import { reviewOf } from "../client/attachment";
-import type { ReviewAttachment } from "../client/attachment";
 import type { CommentTarget } from "../client/comments";
+import type { ReviewAttachment } from "../client/located";
 import type { CommentedFile } from "../client/numbering";
 import type { diffRpc } from "../shared/diff";
 import { diffKind, reviewed } from "./comments";
@@ -67,6 +67,6 @@ export function contextOf(
   target: CommentTarget,
   side: CommentedFile["diff"] = "unstaged",
 ): Context | undefined {
-  return reviewOf("/repository", [{ ...target, id: 1, body: "" }], onlyIn(diff, side)).attachment
-    ?.comments[0]?.context;
+  return reviewOf("/repository", [{ ...target, id: 1, body: "" }], onlyIn(diff, side))
+    .attachments[0]?.comments[0]?.context;
 }

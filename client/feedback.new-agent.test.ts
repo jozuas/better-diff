@@ -2,10 +2,10 @@ import { expect, test } from "vitest";
 
 import { everyDiff, feedbackServer, keptTree } from "../test/feedback-server";
 import { reviewOf } from "./attachment";
-import type { ReviewAttachment } from "./attachment";
 import type { NewAgent, ReviewComment } from "./comments";
 import { canSendTo, configOf, feedbackTo, newAgentLabel } from "./feedback";
 import type { FeedbackServer } from "./feedback";
+import type { ReviewAttachment } from "./located";
 
 const comment: ReviewComment = { path: "a.txt", side: "new", line: 1, id: 1, body: "Why?" };
 
@@ -15,7 +15,7 @@ const template: NewAgent = { provider: "claude", model: "opus", mode: "plan", th
 interface Asked {
   doing: string[];
   sends: unknown[];
-  starts: [NewAgent, string, ReviewAttachment][];
+  starts: [NewAgent, string, ReviewAttachment[]][];
 }
 
 function server(asked: Asked): FeedbackServer {
@@ -40,7 +40,7 @@ function server(asked: Asked): FeedbackServer {
 test("feedback sent to a new agent starts one in the workspace as the template says, with the message and the review, and says so", async () => {
   const asked: Asked = { doing: [], sends: [], starts: [] };
   const told = await feedbackTo(server(asked), "/repository", [comment], { template }, "Fix it.");
-  const { attachment } = reviewOf("/repository", [comment], ({ diff }) => everyDiff(diff));
+  const { attachments } = reviewOf("/repository", [comment], ({ diff }) => everyDiff(diff));
 
   expect(told).toMatchObject({
     message: "Feedback sent to a new agent.",
@@ -48,7 +48,7 @@ test("feedback sent to a new agent starts one in the workspace as the template s
     sent: [comment],
     reviewed: { tree: keptTree },
   });
-  expect(asked.starts).toStrictEqual([[template, "Fix it.", attachment]]);
+  expect(asked.starts).toStrictEqual([[template, "Fix it.", attachments]]);
   expect(asked.doing).toStrictEqual([]);
   expect(asked.sends).toStrictEqual([]);
 });

@@ -59,7 +59,7 @@ test("a comment on several lines is sent saying which they are, before what it s
     "/repository",
     [{ ...file, side: "new", line: 8, start: { side: "new", line: 5 }, id: 1, body: "Why?\nAnd?" }],
     onlyIn({ hunks: [unchangedHunk] }, "unstaged"),
-  ).attachment?.comments[0];
+  ).attachments[0]?.comments[0];
 
   expect(sent).toMatchObject({ side: "new", lineNumber: 8, body: "Lines 5\u20138: Why?\nAnd?" });
 });

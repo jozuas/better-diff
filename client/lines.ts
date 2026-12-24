@@ -143,6 +143,17 @@ export function unchangedLines({ hunks, contents }: Pick<Diff, "hunks" | "conten
   };
 }
 
+// Every line of the file's that a diff has, read with every line of the version it goes to: its
+// hunks' and the unchanged ones around them.
+export function everyLine({
+  hunks,
+  contents = [],
+}: Pick<Diff, "hunks"> & Partial<Pick<Diff, "contents">>): NumberedLine[] {
+  const { before, after } = unchangedLines({ hunks, contents });
+
+  return [before, ...after, ...hunks.map(numberLines)].flat();
+}
+
 // How a run of unchanged lines above a hunk, or after the last, shows: kept shown by a comment on
 // one of its lines, whatever's asked, open, as while the entire file shows, or hidden.
 export type RunShown = "kept" | "open" | "hidden";

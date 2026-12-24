@@ -61,7 +61,7 @@ function sentAndExpected({ before, after }: Rewritten, picked: number) {
 
   return {
     sent: {
-      on: review.attachment?.comments.map(({ side, lineNumber, context }) => [
+      on: review.attachments[0]?.comments.map(({ side, lineNumber, context }) => [
         side,
         lineNumber,
         context.targetLine.content,

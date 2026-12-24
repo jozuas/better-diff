@@ -5,8 +5,8 @@ import { expect, test } from "vitest";
 import type { diffRpc } from "../shared/diff";
 import { partlyStaged } from "../test/comments";
 import { reviewOf } from "./attachment";
-import type { ReviewAttachment } from "./attachment";
 import type { CommentTarget } from "./comments";
+import type { SentComment } from "./located";
 import type { CommentedFile } from "./numbering";
 import type { Side } from "./side-by-side";
 
@@ -15,8 +15,6 @@ type Diff = RpcOutput<typeof diffRpc>;
 type Read = Pick<Diff, "hunks" | "contents" | "review" | "kind">;
 
 type Line = Diff["hunks"][number]["lines"][number];
-
-type Sent = ReviewAttachment["comments"][number];
 
 type PartlyStaged = typeof partlyStaged extends fc.Arbitrary<infer File> ? File : never;
 
@@ -41,14 +39,14 @@ function targetsOn(side: Side, lines: readonly string[]): CommentTarget[] {
 }
 
 // What each comment sent is on, and what its line says.
-function sentOn({ side, lineNumber, context }: Sent): [Side, number, string] {
+function sentOn({ side, lineNumber, context }: SentComment): [Side, number, string] {
   return [side, lineNumber, context.targetLine.content];
 }
 
 // The lines sent with a comment whose numbers aren't those of the lines of HEAD and the worktree
 // that say what they say.
 function misnumbered(
-  { context }: Sent,
+  { context }: SentComment,
   head: readonly string[],
   worktree: readonly string[],
 ): unknown[] {
@@ -82,16 +80,16 @@ function expectedOn(
 
 // Whether a comment's sent on an unchanged line only one of HEAD and the worktree has, which the
 // file's other diff changes, and so would send it from its hunk.
-function inOneVersion({ context: { targetLine } }: Sent): boolean {
+function inOneVersion({ context: { targetLine } }: SentComment): boolean {
   return (
     targetLine.type === "context" &&
     (targetLine.oldLineNumber === null || targetLine.newLineNumber === null)
   );
 }
 
-// The comments an attachment has, or none without one.
-function attachedOf({ attachment }: ReturnType<typeof reviewOf>): Sent[] {
-  return attachment?.comments ?? [];
+// The comments the review's attachments have.
+function attachedOf({ attachments }: ReturnType<typeof reviewOf>): SentComment[] {
+  return attachments.flatMap((attachment) => attachment.comments);
 }
 
 test("once its file's diffs are read with every line, a comment on any line of HEAD or the worktree, changed or not, is sent with it and the lines around it, numbered as HEAD and the worktree number them, and on an unchanged line, from a diff that has it in both", () => {

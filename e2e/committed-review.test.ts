@@ -6,6 +6,7 @@ import { fileBar, heading, status } from "./keyboard";
 import { button, group, line, openFile, row } from "./panel";
 import {
   comment,
+  committedLines,
   expectBetween,
   expectUnder,
   openReview,
@@ -15,7 +16,7 @@ import {
   sendTo,
 } from "./review";
 
-test("a comment made on a committed line is the line's, whichever diff it's made in: it shows under it in the uncommitted diff too, is counted once, on each of the file's rows, and is sent on the worktree's line", async ({
+test("a comment made on a committed line is the line's, whichever diff it's made in: it shows under it in the uncommitted diff too, is counted once, on each of the file's rows, and is sent on HEAD's line, as of the branch against its base, where the branch added it, and else on the worktree's", async ({
   agents,
   app,
   page,
@@ -67,15 +68,12 @@ test("a comment made on a committed line is the line's, whichever diff it's made
 
   await sendTo(page, opened, "Reviewer");
 
-  const context = {
-    hunkHeader: "@@ -1,3 +1,4 @@",
-    lines: [
-      { oldLineNumber: null, newLineNumber: 1, type: "add", content: "first" },
-      { oldLineNumber: 1, newLineNumber: 2, type: "context", content: "kept" },
-      { oldLineNumber: 2, newLineNumber: 3, type: "context", content: "alpha" },
-      { oldLineNumber: 3, newLineNumber: 4, type: "context", content: "BRAVO" },
-    ],
-  };
+  const lines = [
+    { oldLineNumber: null, newLineNumber: 1, type: "add", content: "first" },
+    { oldLineNumber: 1, newLineNumber: 2, type: "context", content: "kept" },
+    { oldLineNumber: 2, newLineNumber: 3, type: "context", content: "alpha" },
+    { oldLineNumber: 3, newLineNumber: 4, type: "context", content: "BRAVO" },
+  ];
 
   await expect.poll(reviewer.sent).toMatchObject([
     [
@@ -88,14 +86,24 @@ test("a comment made on a committed line is the line's, whichever diff it's made
             side: "new",
             lineNumber: 3,
             body: "Keep this",
-            context: { ...context, targetLine: context.lines[2] },
+            context: { hunkHeader: "@@ -1,3 +1,4 @@", targetLine: lines[2], lines },
           },
+        ],
+      },
+      {
+        mode: "base",
+        baseRef: "origin/main",
+        comments: [
           {
             filePath: "a.txt",
             side: "new",
-            lineNumber: 4,
+            lineNumber: 3,
             body: "Why uppercase?",
-            context: { ...context, targetLine: context.lines[3] },
+            context: {
+              hunkHeader: "@@ -1,4 +1,5 @@",
+              targetLine: committedLines[3],
+              lines: committedLines,
+            },
           },
         ],
       },
@@ -128,7 +136,7 @@ test("a committed line the uncommitted changes remove is commented on in HEAD, a
   await expect(pending(opened, "Why uppercase?")).toContainText(/−3\s*BRAVO/u);
 });
 
-test("a comment on a line committed in a worktree that's clean since is listed as an unchanged line is, under its file, and sent as one, under a header of the lines sent with it", async ({
+test("a comment on a line committed in a worktree that's clean since is listed as an unchanged line is, under its file, and sent as of the branch against its base, by its name, with the lines around it in the branch's diff, under its hunk's header", async ({
   agents,
   app,
   page,
@@ -150,13 +158,6 @@ test("a comment on a line committed in a worktree that's clean since is listed a
   await expect(page.getByText("Feedback sent to Reviewer.", { exact: true })).toBeVisible();
   await expect(pending(page, "Why uppercase?")).toHaveCount(0);
 
-  const lines = ["kept", "alpha", "BRAVO", "charlie", "delta"].map((content, index) => ({
-    oldLineNumber: index + 1,
-    newLineNumber: index + 1,
-    type: "context",
-    content,
-  }));
-
   await expect.poll(reviewer.sent).toStrictEqual([
     [
       prompt,
@@ -164,15 +165,19 @@ test("a comment on a line committed in a worktree that's clean since is listed a
         type: "review",
         mimeType: "application/paseo-review",
         cwd: expect.stringContaining("better-diff-"),
-        mode: "uncommitted",
-        baseRef: null,
+        mode: "base",
+        baseRef: "origin/main",
         comments: [
           {
             filePath: "a.txt",
             side: "new",
             lineNumber: 3,
             body: "Why uppercase?",
-            context: { hunkHeader: "@@ -1,5 +1,5 @@", targetLine: lines[2], lines },
+            context: {
+              hunkHeader: "@@ -1,4 +1,5 @@",
+              targetLine: committedLines[3],
+              lines: committedLines,
+            },
           },
         ],
       },
@@ -208,7 +213,9 @@ test("a comment on uncommitted work stays in the review once the work's committe
 
   await expect
     .poll(reviewer.sent)
-    .toMatchObject([[prompt, { comments: [{ filePath: "a.txt", side: "new", lineNumber: 3 }] }]]);
+    .toMatchObject([
+      [prompt, { mode: "base", comments: [{ filePath: "a.txt", side: "new", lineNumber: 3 }] }],
+    ]);
 });
 
 test("a comment follows its committed line as HEAD moves, as by another commit that adds lines above it", async ({

@@ -2,7 +2,7 @@ import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { diffRpc } from "../shared/diff";
 import type { Anchor, CommentTarget } from "./comments";
-import { numberLines, unchangedLines } from "./lines";
+import { everyLine } from "./lines";
 import type { IndexedLine, NumberedLine } from "./lines";
 import { numbered, numberIn, versionOn } from "./numbering";
 import type { Numbering, Version } from "./numbering";
@@ -82,7 +82,7 @@ export type Versions = Record<Version, readonly string[] | undefined>;
 
 // The text without the whitespace git's --ignore-all-space ignores, which Hide whitespace diffs with:
 // spaces, tabs, and `\r` and `\n`, but not other spaces, as a non-breaking one, whose change it shows.
-function squeezed(text: string): string {
+export function squeezed(text: string): string {
   return text.replaceAll(/[\t\n\r ]/gu, "");
 }
 
@@ -91,11 +91,10 @@ type Read = Pick<Diff, "hunks" | "review"> & Partial<Pick<Diff, "contents">>;
 
 // The lines of the versions the diff goes from, in its old column, and to, in its new one, as
 // `Versions` has a version's.
-function linesOf({ hunks, contents = [] }: Read): Record<Side, string[]> {
-  const { before, after } = unchangedLines({ hunks, contents });
+function linesOf(read: Read): Record<Side, string[]> {
   const lines: Record<Side, string[]> = { old: [], new: [] };
 
-  for (const line of [before, ...after, ...hunks.map(numberLines)].flat()) {
+  for (const line of everyLine(read)) {
     for (const column of ["old", "new"] as const) {
       const number = numberIn(line, column);
 

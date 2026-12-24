@@ -5,6 +5,7 @@ import { fileBar, heading, modeBar, status } from "./keyboard";
 import { box, button, line } from "./panel";
 import {
   comment,
+  committedLines,
   expectBetween,
   isBetween,
   openReview,
@@ -14,8 +15,9 @@ import {
   sendTo,
 } from "./review";
 
-// The lines of `a.txt` as commitTwice commits it, each unchanged, as a review sends them around one.
-const committedLines = ["kept", "alpha", "BRAVO", "charlie", "delta"].map((content, index) => ({
+// The lines of `a.txt` as commitTwice commits it, each unchanged, as a review of the uncommitted
+// changes sends them around one.
+const unchangedLines = ["kept", "alpha", "BRAVO", "charlie", "delta"].map((content, index) => ({
   oldLineNumber: index + 1,
   newLineNumber: index + 1,
   type: "context",
@@ -69,8 +71,8 @@ test("a comment on a committed line of a file whose uncommitted changes show non
             body: "Why uppercase?",
             context: {
               hunkHeader: "@@ -1,5 +1,5 @@",
-              targetLine: committedLines[2],
-              lines: committedLines,
+              targetLine: unchangedLines[2],
+              lines: unchangedLines,
             },
           },
         ],
@@ -80,7 +82,7 @@ test("a comment on a committed line of a file whose uncommitted changes show non
   expect(status(repository)).toBe(" D a.txt\n?? b.txt\n");
 });
 
-test("a comment on a committed line of a file whose uncommitted changes only change its mode shows under it in their diff, under the mode change's bar, and is listed and sent as one on an unchanged line", async ({
+test("a comment on a committed line of a file whose uncommitted changes only change its mode shows under it in their diff, under the mode change's bar, and is listed as one on an unchanged line, and sent as of the branch", async ({
   agents,
   app,
   page,
@@ -122,6 +124,7 @@ test("a comment on a committed line of a file whose uncommitted changes only cha
     [
       prompt,
       {
+        mode: "base",
         comments: [
           {
             filePath: "a.txt",
@@ -129,8 +132,8 @@ test("a comment on a committed line of a file whose uncommitted changes only cha
             lineNumber: 3,
             body: "Why uppercase?",
             context: {
-              hunkHeader: "@@ -1,5 +1,5 @@",
-              targetLine: committedLines[2],
+              hunkHeader: "@@ -1,4 +1,5 @@",
+              targetLine: committedLines[3],
               lines: committedLines,
             },
           },
@@ -178,17 +181,15 @@ test("a comment shows under its committed line as the uncommitted changes change
 
   await sendTo(page, await openReview(page, 2), "Reviewer");
 
-  await expect.poll(reviewer.sent).toMatchObject([
-    [
-      prompt,
-      {
-        comments: [
-          { filePath: "a.txt", side: "new", lineNumber: 4, body: "Why uppercase?" },
-          { filePath: "a.txt", side: "new", lineNumber: 5, body: "Why charlie?" },
-        ],
-      },
-    ],
-  ]);
+  await expect
+    .poll(reviewer.sent)
+    .toMatchObject([
+      [
+        prompt,
+        { mode: "uncommitted", comments: [{ lineNumber: 5, body: "Why charlie?" }] },
+        { mode: "base", comments: [{ lineNumber: 3, body: "Why uppercase?" }] },
+      ],
+    ]);
 });
 
 test("a comment on an unchanged line of a file whose uncommitted changes are discarded stays in the review, shows under its committed line, and is still sent, while one on a line they added is no longer in its diffs", async ({
@@ -246,8 +247,8 @@ test("a comment on an unchanged line of a file whose uncommitted changes are dis
             body: "Keep charlie",
             context: {
               hunkHeader: "@@ -1,5 +1,5 @@",
-              targetLine: committedLines[3],
-              lines: committedLines,
+              targetLine: unchangedLines[3],
+              lines: unchangedLines,
             },
           },
         ],

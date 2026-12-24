@@ -2,8 +2,7 @@ import type { RpcOutput } from "@getpaseo/plugin";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { numberLines, unchangedLines } from "../client/lines";
-import type { NumberedLine } from "../client/lines";
+import { everyLine } from "../client/lines";
 import { numberIn, numbered, reviewedFile } from "../client/numbering";
 import type { CommentableDiff, Version } from "../client/numbering";
 import { readDiff } from "../server/diff";
@@ -18,14 +17,6 @@ import { keep, treeNow } from "./snapshots";
 import { diffAlgorithm } from "./staging";
 
 type Diff = RpcOutput<typeof diffRpc>;
-
-// Each line the diff shows, read with every line of its version: its hunks' and the unchanged ones
-// around them.
-function shownLines(diff: Pick<Diff, "hunks" | "contents">): NumberedLine[] {
-  const { before, after } = unchangedLines(diff);
-
-  return [before, ...after, ...diff.hunks.map(numberLines)].flat();
-}
 
 // The file's diff since a review sent of the worktree while it had the file as the index has it.
 async function diffSinceReview(
@@ -118,7 +109,7 @@ function wrongIn(
 ): Wrong[] {
   const numbering = reviewedFile(file, diff)?.numbering;
 
-  return shownLines(diff).flatMap(({ text, ...line }) =>
+  return everyLine(diff).flatMap(({ text, ...line }) =>
     (["head", "worktree"] as const).flatMap((version) => {
       const number =
         numbering === undefined ? undefined : numbered({ text, ...line }, version, numbering);
@@ -181,7 +172,7 @@ interface OwnNumbers {
 function ownNumbers([file, diff]: [CommentableDiff, Diff]): OwnNumbers {
   const { version, column } = ownVersions[file.diff];
   const numbering = reviewedFile(file, diff)?.numbering;
-  const lines = shownLines(diff).filter((line) => numberIn(line, column) !== undefined);
+  const lines = everyLine(diff).filter((line) => numberIn(line, column) !== undefined);
 
   return {
     shown: lines.map((line) => numberIn(line, column)),

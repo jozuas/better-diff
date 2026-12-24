@@ -7,10 +7,10 @@ import { changedBy, noReview } from "../shared/review";
 import { diffHunks, reviewComments } from "../test/comments";
 import { everyDiff, feedbackServer } from "../test/feedback-server";
 import { reviewOf } from "./attachment";
-import type { ReviewAttachment } from "./attachment";
 import type { ListedAgent, NewAgent, Recipient, ReviewComment } from "./comments";
 import { agentsIn, changesAfter, feedbackTo } from "./feedback";
 import type { FeedbackServer, Told } from "./feedback";
+import type { ReviewAttachment } from "./located";
 import type { CommentedFile } from "./numbering";
 
 type Diff = RpcOutput<typeof diffRpc>;
@@ -36,7 +36,7 @@ interface Asked {
   pages: (string | undefined)[];
   reads: string[];
   sends: Parameters<FeedbackServer["send"]>[];
-  starts: [NewAgent, string, ReviewAttachment][];
+  starts: [NewAgent, string, ReviewAttachment[]][];
 }
 
 function keyOf({ diff, path }: CommentedFile): string {
@@ -199,14 +199,17 @@ test("the workspace's agents are listed a page at a time, in order, until a page
 });
 
 // What sending the review says, but how: the comments sent, if any, which no longer pend.
-function toldOf({ attachment, sent }: ReturnType<typeof reviewOf>): Pick<Told, "variant" | "sent"> {
-  return attachment === undefined ? { variant: "warning", sent: [] } : { variant: "success", sent };
+function toldOf({
+  attachments,
+  sent,
+}: ReturnType<typeof reviewOf>): Pick<Told, "variant" | "sent"> {
+  return attachments.length === 0 ? { variant: "warning", sent: [] } : { variant: "success", sent };
 }
 
 // What sending the review sends the reviewer, which isn't at work: what it's asked, and the review,
 // if there is one, at once.
-function sendsOf({ attachment }: ReturnType<typeof reviewOf>, prompt: string): Asked["sends"] {
-  return attachment === undefined ? [] : [["a", prompt, attachment, "steer"]];
+function sendsOf({ attachments }: ReturnType<typeof reviewOf>, prompt: string): Asked["sends"] {
+  return attachments.length === 0 ? [] : [["a", prompt, attachments, "steer"]];
 }
 
 // Each diff of each file the comments are on, by its key, both its unstaged and staged ones.

@@ -30,7 +30,8 @@ export function everyDiff(side: CommentedFile["diff"]): Diff {
 export const keptTree = "7777aaaa";
 
 // A daemon that feedback's sent through, which answers as given, and else has no agents, every
-// file's diffs as everyDiff has them, and the worktree kept, and sends anything it's asked to.
+// file's diffs as everyDiff has them, a branch without a base, and the worktree kept, and sends
+// anything it's asked to.
 export function feedbackServer(answers: Partial<FeedbackServer> = {}): FeedbackServer {
   return {
     listAgents: async () => {
@@ -47,6 +48,11 @@ export function feedbackServer(answers: Partial<FeedbackServer> = {}): FeedbackS
       await Promise.resolve();
 
       return everyDiff(diff);
+    },
+    readBranch: async () => {
+      await Promise.resolve();
+
+      return null;
     },
     keepWorktree: async () => {
       await Promise.resolve();

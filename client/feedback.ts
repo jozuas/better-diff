@@ -5,7 +5,8 @@ import type { diffRpc } from "../shared/diff";
 import { bodyOf } from "../shared/review";
 import type { ReviewChange, ReviewedWorktree } from "../shared/review";
 import { reviewOf, reviewedDiffs } from "./attachment";
-import type { ReviewAttachment, Reviewed, Unsent } from "./attachment";
+import type { Reviewed, Unsent } from "./attachment";
+import type { Branch } from "./branch-review";
 import { recipientsOf, reviewPrompt, stateOf, templateOf } from "./comments";
 import type {
   AgentState,
@@ -16,6 +17,7 @@ import type {
   ReviewComment,
   SentReview,
 } from "./comments";
+import type { ReviewAttachment } from "./located";
 import { fileKey } from "./numbering";
 import type { CommentedFile } from "./numbering";
 import type { WrittenNowhere } from "./placing";
@@ -56,24 +58,26 @@ type SendOptions = NonNullable<Parameters<ReturnType<Paseo["agents"]["ref"]>["se
 type Delivery = Extract<NonNullable<SendOptions["activeTurnBehavior"]>, "queue" | "steer">;
 
 // What sending feedback reaches the daemon with: a page of the host's agents, what an agent's doing
-// now, unless the host no longer has it, a file's diff, what keeps the worktree as it is, for a review
-// that's about to be sent, and gives the tree it's kept as, what has that be the worktree reviewed
-// once the review's been sent, and says whether it's still kept, an agent the review is sent to when
-// the delivery says, which interrupts nothing it's doing, and a new agent in the workspace started
-// as the template says, which is sent it first.
+// now, unless the host no longer has it, a file's diff, how the branch changes the files at the paths,
+// unless it has no base, what keeps the worktree as it is, for a review that's about to be sent, and
+// gives the tree it's kept as, what has that be the worktree reviewed once the review's been sent,
+// and says whether it's still kept, an agent the review is sent to when the delivery says, which
+// interrupts nothing it's doing, and a new agent in the workspace started as the template says, which
+// is sent it first.
 export interface FeedbackServer {
   listAgents: (cursor: string | undefined) => Promise<Page<ListedAgent>>;
   readAgent: (agent: string) => Promise<Doing | null>;
   readDiff: (file: CommentedFile) => Promise<Diff>;
+  readBranch: (paths: readonly string[]) => Promise<Branch | null>;
   keepWorktree: () => Promise<{ tree: string }>;
   keepReviewed: (tree: string) => Promise<{ kept: boolean }>;
   send: (
     agent: string,
     prompt: string,
-    attachment: ReviewAttachment,
+    attachments: ReviewAttachment[],
     delivery: Delivery,
   ) => Promise<void>;
-  start: (template: NewAgent, prompt: string, attachment: ReviewAttachment) => Promise<void>;
+  start: (template: NewAgent, prompt: string, attachments: ReviewAttachment[]) => Promise<void>;
 }
 
 // The agents in the workspace that feedback can be sent to, and what a new agent it's sent to starts
@@ -194,23 +198,27 @@ export function agentState({ state, active }: Recipient, now: number): string {
 
 // The review of the comments, by the diffs of their files as read now, with the lines around them,
 // each comment's lines placed on those their lines are in its file's versions as those diffs have
-// them. A diff that can't be read has none of them.
+// them. A diff that can't be read has none of them, and where the branch can't be, no line is one it
+// added.
 async function reviewNow(
+  { readDiff, readBranch }: FeedbackServer,
   directory: string,
   comments: readonly ReviewComment[],
-  readDiff: (file: CommentedFile) => Promise<Diff>,
 ): Promise<Reviewed> {
-  const read = await Promise.allSettled(
-    reviewedDiffs(comments).map(async (file) => {
-      const diff = await readDiff(file);
+  const [branch, read] = await Promise.all([
+    readBranch([...new Set(comments.map(({ path }) => path))]).catch((): undefined => {}),
+    Promise.allSettled(
+      reviewedDiffs(comments).map(async (file) => {
+        const diff = await readDiff(file);
 
-      return [fileKey(file), diff] as const;
-    }),
-  );
+        return [fileKey(file), diff] as const;
+      }),
+    ),
+  ]);
 
   const diffs = new Map(read.flatMap((each) => (each.status === "fulfilled" ? [each.value] : [])));
 
-  return reviewOf(directory, comments, (file) => diffs.get(fileKey(file)));
+  return reviewOf(directory, comments, (file) => diffs.get(fileKey(file)), branch);
 }
 
 // How a review went to an agent: sent, or queued until the turn it's taking ends.
@@ -221,7 +229,7 @@ async function sentTo(
   server: FeedbackServer,
   to: Destination,
   prompt: string,
-  review: ReviewAttachment,
+  review: ReviewAttachment[],
 ): Promise<Went> {
   if ("template" in to) {
     await server.start(to.template, prompt, review);
@@ -327,13 +335,13 @@ export async function feedbackTo(
   const prompt = bodyOf(message) ?? reviewPrompt;
 
   try {
-    const [{ attachment, sent, unsent }, worktree] = await Promise.all([
-      reviewNow(directory, comments, server.readDiff),
+    const [{ attachments, sent, unsent }, worktree] = await Promise.all([
+      reviewNow(server, directory, comments),
       worktreeKept(server),
     ]);
 
     const went =
-      attachment === undefined ? undefined : await sentTo(server, to, prompt, attachment);
+      attachments.length === 0 ? undefined : await sentTo(server, to, prompt, attachments);
 
     return {
       message: [saidOf(to, went), ...unsentSaid(unsent)].join(" "),

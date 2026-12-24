@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
 import { diffKind, partlyStaged, restaged } from "../test/comments";
+import { hunkOf } from "../test/hunk-lines";
 import { placedByFile, reviewOf } from "./attachment";
 import type { PlacedComment } from "./attachment";
 import { shownOn, targetOf } from "./comments";
@@ -17,34 +18,6 @@ import type { Side } from "./side-by-side";
 type Diff = RpcOutput<typeof diffRpc>;
 
 const path = "a.txt";
-
-const kinds = { " ": "context", "-": "removed", "+": "added" } as const;
-
-function isSign(sign: string): sign is keyof typeof kinds {
-  return Object.hasOwn(kinds, sign);
-}
-
-// The kind of line the line written is: " " starts an unchanged line, "-" a removed one and "+" an
-// added one.
-function kindOf(written: string): Diff["hunks"][number]["lines"][number]["kind"] {
-  const sign = written.slice(0, 1);
-
-  return isSign(sign) ? kinds[sign] : "context";
-}
-
-// A hunk of the lines, each of the kind and with the text it's written with.
-function hunk(oldStart: number, newStart: number, written: readonly string[]) {
-  return {
-    oldStart,
-    newStart,
-    lines: written.map((line) => ({
-      kind: kindOf(line),
-      text: line.slice(1),
-      newline: true,
-      runs: [],
-    })),
-  };
-}
 
 type Diffs = Record<CommentedFile["diff"], Pick<Diff, "hunks"> & Partial<Pick<Diff, "review">>>;
 
@@ -94,7 +67,7 @@ function sentWithin(diffs: Diffs, target: CommentTarget | undefined) {
   const comments = target === undefined ? [] : [{ ...target, id: 1, body: "" }];
   const review = reviewOf("/repository", comments, ({ diff }) => readOf(diffs, diff));
 
-  const sent = review.attachment?.comments[0];
+  const sent = review.attachments[0]?.comments[0];
 
   return sent === undefined
     ? review.unsent
@@ -105,11 +78,11 @@ test("a comment on a partly staged file is on its line as HEAD and the worktree 
   // HEAD has one to ten, the index zero before them, and the worktree minus before that, and nine
   // as NINE.
   const diffs = {
-    staged: { hunks: [hunk(1, 1, ["+zero", " one", " two", " three"])] },
+    staged: { hunks: [hunkOf(1, 1, ["+zero", " one", " two", " three"])] },
     unstaged: {
       hunks: [
-        hunk(1, 1, ["+minus", " zero", " one", " two"]),
-        hunk(7, 8, [" six", " seven", " eight", "-nine", "+NINE", " ten"]),
+        hunkOf(1, 1, ["+minus", " zero", " one", " two"]),
+        hunkOf(7, 8, [" six", " seven", " eight", "-nine", "+NINE", " ten"]),
       ],
     },
   };
@@ -156,8 +129,8 @@ test("a comment on a partly staged file is on its line as HEAD and the worktree 
 test("a line only the index has, staged and then changed in the worktree, can't be commented on, and its other versions can", () => {
   // HEAD has two, the index TWO, and the worktree Two.
   const diffs = {
-    staged: { hunks: [hunk(1, 1, [" one", "-two", "+TWO", " three"])] },
-    unstaged: { hunks: [hunk(1, 1, [" one", "-TWO", "+Two", " three"])] },
+    staged: { hunks: [hunkOf(1, 1, [" one", "-two", "+TWO", " three"])] },
+    unstaged: { hunks: [hunkOf(1, 1, [" one", "-TWO", "+Two", " three"])] },
   };
 
   expect([
@@ -176,8 +149,8 @@ test("a line only the index has, staged and then changed in the worktree, can't 
 test("inline, a comment on an unchanged line the worktree hasn't is on its line in HEAD, and side by side, a side whose version the review hasn't can't be commented on", () => {
   // HEAD has a, b and c, the index a, b and C, and the worktree a and C.
   const removed = {
-    staged: { hunks: [hunk(1, 1, [" a", " b", "-c", "+C"])] },
-    unstaged: { hunks: [hunk(1, 1, [" a", "-b", " C"])] },
+    staged: { hunks: [hunkOf(1, 1, [" a", " b", "-c", "+C"])] },
+    unstaged: { hunks: [hunkOf(1, 1, [" a", "-b", " C"])] },
   };
 
   expect(madeOn(removed, "staged", ["new", 2])).toStrictEqual({
@@ -189,8 +162,8 @@ test("inline, a comment on an unchanged line the worktree hasn't is on its line 
 
   // HEAD has a and b, the index X between them, and the worktree Y after b.
   const added = {
-    staged: { hunks: [hunk(1, 1, [" a", "+X", " b"])] },
-    unstaged: { hunks: [hunk(1, 1, [" a", " X", " b", "+Y"])] },
+    staged: { hunks: [hunkOf(1, 1, [" a", "+X", " b"])] },
+    unstaged: { hunks: [hunkOf(1, 1, [" a", " X", " b", "+Y"])] },
   };
 
   expect(madeOn(added, "unstaged", ["old", 2], "old")).toBeUndefined();
@@ -209,8 +182,8 @@ test("inline, a comment on an unchanged line the worktree hasn't is on its line 
 test("a comment is sent with its line where its file's diffs change it, rather than where one has it unchanged", () => {
   // HEAD has a and b, the index X between them, and the worktree X and then Y.
   const diffs = {
-    staged: { hunks: [hunk(1, 1, [" a", "+X", " b"])] },
-    unstaged: { hunks: [hunk(1, 1, [" a", " X", " b", "+Y"])] },
+    staged: { hunks: [hunkOf(1, 1, [" a", "+X", " b"])] },
+    unstaged: { hunks: [hunkOf(1, 1, [" a", " X", " b", "+Y"])] },
   };
 
   expect(sentWithin(diffs, { path, side: "new", line: 2 })).toMatchObject({
@@ -224,8 +197,8 @@ test("a comment is sent with its line where its file's diffs change it, rather t
 test("a hunk with lines only on one side starts after the line before it, as the review numbers that line", () => {
   // HEAD has a, b and c, the index X before them, and the worktree Y after them.
   const diffs = {
-    staged: { hunks: [hunk(0, 1, ["+X"])] },
-    unstaged: { hunks: [hunk(4, 5, ["+Y"])] },
+    staged: { hunks: [hunkOf(0, 1, ["+X"])] },
+    unstaged: { hunks: [hunkOf(4, 5, ["+Y"])] },
   };
 
   expect(sentWithin(diffs, { path, side: "new", line: 5 })).toMatchObject({
@@ -238,8 +211,8 @@ test("a hunk with lines only on one side starts after the line before it, as the
 test("a hunk without a line HEAD has is said to be after the last line before it that HEAD has", () => {
   // HEAD has a, the index P, Q, R, S, X and Z after it, and the worktree Y after X.
   const diffs = {
-    staged: { hunks: [hunk(1, 1, [" a", "+P", "+Q", "+R", "+S", "+X", "+Z"])] },
-    unstaged: { hunks: [hunk(4, 4, [" R", " S", " X", "+Y", " Z"])] },
+    staged: { hunks: [hunkOf(1, 1, [" a", "+P", "+Q", "+R", "+S", "+X", "+Z"])] },
+    unstaged: { hunks: [hunkOf(4, 4, [" R", " S", " X", "+Y", " Z"])] },
   };
 
   expect(sentWithin(diffs, { path, side: "new", line: 7 })).toMatchObject({
@@ -248,8 +221,8 @@ test("a hunk without a line HEAD has is said to be after the last line before it
 
   // HEAD hasn't the file, the index has X and Z, and the worktree Y between them.
   const added = {
-    staged: { hunks: [hunk(0, 1, ["+X", "+Z"])] },
-    unstaged: { hunks: [hunk(1, 1, [" X", "+Y", " Z"])] },
+    staged: { hunks: [hunkOf(0, 1, ["+X", "+Z"])] },
+    unstaged: { hunks: [hunkOf(1, 1, [" X", "+Y", " Z"])] },
   };
 
   expect(sentWithin(added, { path, side: "new", line: 2 })).toMatchObject({
@@ -322,7 +295,8 @@ function comment(target: CommentTarget): ReviewComment {
 
 // Where the review places a comment on the target among the diffs.
 function placementIn(target: CommentTarget, diffs: Diffs): PlacedComment["placement"] | undefined {
-  return placedByFile([comment(target)], ({ diff }) => readOf(diffs, diff))[0]?.[1][0]?.placement;
+  return placedByFile([comment(target)], ({ diff }) => readOf(diffs, diff))[0]?.comments[0]
+    ?.placement;
 }
 
 test("a comment on a partly staged file is on the line of HEAD or the worktree that its line is, unless neither has it, and is sent there, with the lines around it numbered so", () => {

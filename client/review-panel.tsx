@@ -4,17 +4,10 @@ import { ScrollView, useToast } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import {
-  useContext,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
+import { branchReviewRpc } from "../shared/branch-review";
 import { diffRpc } from "../shared/diff";
 import type { ReviewChange } from "../shared/review";
 import { keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
@@ -22,7 +15,6 @@ import { discarded, editorKeyUp } from "./comments";
 import type { ReviewComment, SentReview } from "./comments";
 import { agentsIn, agentsPage, canSendTo, changesAfter, configOf, feedbackTo } from "./feedback";
 import type { Agents, Destination, FeedbackServer } from "./feedback";
-import { FontSizesContext } from "./fonts";
 import { useContextMenu, useKeyUp } from "./keyboard";
 import { listFocus } from "./list-focus";
 import { panelPosition } from "./menu";
@@ -33,6 +25,7 @@ import { DiscardReview, MessageBox, SendFeedback } from "./review-controls";
 import type { AgentChoice, AgentsShown } from "./review-controls";
 import { ReviewFiles } from "./review-files";
 import { reviewList } from "./review-list";
+import { useReviewStyles } from "./review-styles";
 import { useLatest } from "./web";
 
 type Diff = RpcOutput<typeof diffRpc>;
@@ -40,9 +33,9 @@ type Diff = RpcOutput<typeof diffRpc>;
 // What feedback reaches the daemon with: the host's agents, those active most recently first, what
 // an agent's doing, as the daemon has it now, the diffs of the worktree in the directory, with
 // every line of their files, as the unchanged lines around the hunks can be commented on, as shown
-// with whitespace changes hidden or not, what keeps the worktree as it is, and then as the one
-// reviewed, an agent sent a review, once the turn it's taking ends or in it, as the delivery says,
-// and a new agent in the workspace, which starts with it.
+// with whitespace changes hidden or not, how the branch changes files, read the same way, what keeps
+// the worktree as it is, and then as the one reviewed, an agent sent a review, once the turn it's
+// taking ends or in it, as the delivery says, and a new agent in the workspace, which starts with it.
 function useFeedbackServer(
   directory: string,
   workspace: string,
@@ -50,6 +43,7 @@ function useFeedbackServer(
 ): FeedbackServer {
   const paseo = usePaseo();
   const readDiff = useRpc(diffRpc);
+  const readBranch = useRpc(branchReviewRpc);
   const keepWorktree = useRpc(keepWorktreeRpc);
   const keepReviewed = useRpc(keepReviewedRpc);
 
@@ -80,6 +74,11 @@ function useFeedbackServer(
 
         return read;
       },
+      readBranch: async (paths) => {
+        const { branch } = await readBranch({ directory, paths, hideWhitespace });
+
+        return branch;
+      },
       keepWorktree: async () => {
         const kept = await keepWorktree({ directory });
 
@@ -90,57 +89,16 @@ function useFeedbackServer(
 
         return reviewed;
       },
-      send: async (agent, prompt, review, delivery) => {
-        await paseo.agents
-          .ref(agent)
-          .send(prompt, { activeTurnBehavior: delivery, attachments: [review] });
+      send: async (agent, prompt, attachments, delivery) => {
+        await paseo.agents.ref(agent).send(prompt, { activeTurnBehavior: delivery, attachments });
       },
-      start: async (template, prompt, review) => {
+      start: async (template, prompt, attachments) => {
         await paseo.workspaces
           .ref(workspace)
-          .agents.create({ config: configOf(template), prompt, attachments: [review] });
+          .agents.create({ config: configOf(template), prompt, attachments });
       },
     }),
-    [paseo, readDiff, keepWorktree, keepReviewed, directory, workspace, hideWhitespace],
-  );
-}
-
-function useStyles(theme: PluginTheme) {
-  const fonts = useContext(FontSizesContext);
-
-  return useMemo(
-    () =>
-      StyleSheet.create({
-        // Over the backdrop, which comes after it so that the modal's focus goes into it.
-        panel: {
-          position: "absolute",
-          zIndex: 1,
-          borderWidth: 1,
-          borderRadius: 8,
-          borderColor: theme.colors.border,
-          backgroundColor: theme.colors.surface1,
-          boxShadow: "0 8px 24px rgba(0, 0, 0, 0.3)",
-        },
-        title: {
-          paddingHorizontal: 12,
-          paddingTop: 10,
-          fontSize: fonts.label,
-          fontWeight: "700",
-          color: theme.colors.foregroundMuted,
-        },
-        list: { flexShrink: 1 },
-        footer: {
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 6,
-          padding: 8,
-          paddingLeft: 12,
-          borderTopWidth: 1,
-          borderColor: theme.colors.border,
-        },
-        spacer: { flex: 1 },
-      }),
-    [theme, fonts],
+    [paseo, readDiff, readBranch, keepWorktree, keepReviewed, directory, workspace, hideWhitespace],
   );
 }
 
@@ -267,7 +225,7 @@ function useReviewQuestions(id: string, { cancel }: Questions): void {
 // workspace as they are then, or discards it.
 export function ReviewPanel(props: ReviewPanelProps): ReactElement {
   const { anchor, onClose, comments, onChange, theme } = props;
-  const styles = useStyles(theme);
+  const styles = useReviewStyles(theme);
   const window = useWindowDimensions();
   const dialog = useId();
   const backdrop = useId();

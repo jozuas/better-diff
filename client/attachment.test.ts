@@ -188,32 +188,34 @@ test("a review is of the worktree's uncommitted changes, as Paseo's own diff sen
       "/repository",
       [{ ...file, side: "new", line: 1, id: 1, body: "Why?" }],
       onlyIn(diff, "unstaged"),
-    ).attachment,
-  ).toStrictEqual({
-    type: "review",
-    mimeType: "application/paseo-review",
-    cwd: "/repository",
-    mode: "uncommitted",
-    baseRef: null,
-    comments: [
-      {
-        filePath: "a.txt",
-        side: "new",
-        lineNumber: 1,
-        body: "Why?",
-        context: {
-          hunkHeader: "@@ -0,0 +1 @@",
-          targetLine: { oldLineNumber: null, newLineNumber: 1, type: "add", content: "" },
-          lines: [{ oldLineNumber: null, newLineNumber: 1, type: "add", content: "" }],
+    ).attachments,
+  ).toStrictEqual([
+    {
+      type: "review",
+      mimeType: "application/paseo-review",
+      cwd: "/repository",
+      mode: "uncommitted",
+      baseRef: null,
+      comments: [
+        {
+          filePath: "a.txt",
+          side: "new",
+          lineNumber: 1,
+          body: "Why?",
+          context: {
+            hunkHeader: "@@ -0,0 +1 @@",
+            targetLine: { oldLineNumber: null, newLineNumber: 1, type: "add", content: "" },
+            lines: [{ oldLineNumber: null, newLineNumber: 1, type: "add", content: "" }],
+          },
         },
-      },
-    ],
-  });
+      ],
+    },
+  ]);
 });
 
 test("a review without a comment to send has no attachment", () => {
   expect(reviewOf("/repository", [], () => unchanged)).toStrictEqual({
-    attachment: undefined,
+    attachments: [],
     sent: [],
     unsent: [],
   });

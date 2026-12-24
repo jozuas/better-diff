@@ -38,6 +38,17 @@ export async function startComment(page: Page, text: string): Promise<void> {
   await button(page, "Add review comment").click();
 }
 
+// The lines of the branch's diff of `a.txt` as commitTwice commits it, as a review of the branch sends
+// them around one.
+export const committedLines = [
+  { oldLineNumber: 1, newLineNumber: 1, type: "context", content: "kept" },
+  { oldLineNumber: 2, newLineNumber: 2, type: "context", content: "alpha" },
+  { oldLineNumber: 3, newLineNumber: null, type: "remove", content: "bravo" },
+  { oldLineNumber: null, newLineNumber: 3, type: "add", content: "BRAVO" },
+  { oldLineNumber: 4, newLineNumber: 4, type: "context", content: "charlie" },
+  { oldLineNumber: null, newLineNumber: 5, type: "add", content: "delta" },
+];
+
 // The pending comment that says the body, under its line or in the review.
 export function pending(scope: Page | Locator, body: string): Locator {
   return scope
