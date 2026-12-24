@@ -1,11 +1,7 @@
 import { numberedDiff, numberedDiffs } from "../client/numbered";
 import type { Numbered } from "../client/numbered";
-import {
-  listCommittedFiles,
-  readCommittedDiff,
-  readCommittedDiffs,
-  readNumbering,
-} from "../server/committed";
+import { listCommittedFiles, readCommittedDiff, readCommittedDiffs } from "../server/committed";
+import { readNumbering } from "../server/numbering";
 import {
   committedDiffRpc,
   committedDiffsRpc,
@@ -38,7 +34,7 @@ interface Commentable {
 
 // How the review numbers the lines of the committed diffs of the files at the paths, as the RPC's
 // schemas take and give it, where it's asked for.
-async function numberingOf({
+export async function numberingOf({
   commentable,
   ...input
 }: Parameters<typeof readNumbering>[0] & Commentable): Promise<Numbered> {

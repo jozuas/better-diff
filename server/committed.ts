@@ -7,7 +7,6 @@ import type {
   committedDiffRpc,
   committedDiffsRpc,
   committedFilesRpc,
-  committedNumberingRpc,
 } from "../shared/comparison";
 import { batchedFiles, readEach } from "./batches";
 import { collapsed, generatedPaths } from "./collapse";
@@ -17,15 +16,13 @@ import { changesFrom, hiding } from "./file-changes";
 import type { Between, Changes, Listing } from "./file-changes";
 import { git } from "./git";
 import { highlighted, highlightedTogether } from "./highlight";
-import type { UnhighlightedDiff } from "./highlight";
 import { isRename } from "./patch";
 import { emptyTree } from "./repository";
 import { storesFrom } from "./snapshots";
-import { uncommittedOf, uncommittedSince } from "./uncommitted";
 
 // What a committed diff goes between: two commits, or the trees of the worktree as it was reviewed
 // and as it is since.
-async function betweenOf(
+export async function betweenOf(
   directory: string,
   from: string | null,
   to: string,
@@ -183,30 +180,6 @@ async function committedChanges(
   return shown;
 }
 
-// How the review numbers the lines of the committed diffs of the files at the paths, which go to the
-// commit, by path, as uncommittedOf has it, by their uncommitted changes as uncommittedSince reads
-// them. Of none unless the commit is the one HEAD is at.
-export async function readNumbering({
-  directory,
-  to,
-  paths,
-  hideWhitespace,
-}: RpcInput<typeof committedNumberingRpc>): Promise<RpcOutput<typeof committedNumberingRpc>> {
-  const read = await uncommittedSince(directory, to, paths, hideWhitespace);
-
-  if (read === undefined) {
-    return { numbered: [] };
-  }
-
-  return {
-    numbered: paths.flatMap((path) => {
-      const review = uncommittedOf(read, path);
-
-      return review === undefined ? [] : [[path, review]];
-    }),
-  };
-}
-
 export async function readCommittedDiff({
   directory,
   from,
@@ -238,16 +211,21 @@ export async function readCommittedDiff({
   return read;
 }
 
-// A file with its diff, or why it can't be read, which leaves the others to be read.
-type ReadFile = { path: string; diff: UnhighlightedDiff } | { path: string; error: string };
+// A file with what's read of its changes, or why they can't be read, which leaves the others to be
+// read.
+type ReadFile<Read> =
+  | { path: string; read: Read }
+  | { path: string; error: string; read?: undefined };
 
-// The diff of each of the files between the two, as listed, or why it can't be read.
-export async function committedDiffsOf(
+// What `of` reads of the changes of each of the files between the two, as listed, or why they can't
+// be read.
+export async function readOfEach<Read>(
   directory: string,
   between: Between,
   files: readonly CommittedFile[],
   hideWhitespace: boolean | undefined,
-): Promise<ReadFile[]> {
+  of: (changes: Changes) => Read,
+): Promise<ReadFile<Read>[]> {
   const batched = await batchedFiles(
     directory,
     files.map((file) => ({ path: file.path, listing: listingOf(file) })),
@@ -255,14 +233,14 @@ export async function committedDiffsOf(
     hideWhitespace,
   );
 
-  const read = await readEach(files, async (file): Promise<ReadFile> => {
+  const read = await readEach(files, async (file): Promise<ReadFile<Read>> => {
     const { path } = file;
 
     try {
       const changes =
         batched.get(path) ?? (await committedChanges(directory, between, file, hideWhitespace));
 
-      return { path, diff: diffOf(changes) };
+      return { path, read: of(changes) };
     } catch (error) {
       return { path, error: String(error) };
     }
@@ -282,7 +260,7 @@ export async function readCommittedDiffs({
   const paths = files.map(({ path }) => path);
 
   const [read, generated] = await Promise.all([
-    committedDiffsOf(directory, between, files, hideWhitespace),
+    readOfEach(directory, between, files, hideWhitespace, diffOf),
     generatedPaths(directory, paths),
   ]);
 
@@ -292,7 +270,7 @@ export async function readCommittedDiffs({
         return file;
       }
 
-      const { path, diff } = file;
+      const { path, read: diff } = file;
 
       const highlit = await highlight(
         collapsed({ ...diff, path }, generated.has(path)),

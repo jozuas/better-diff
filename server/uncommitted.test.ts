@@ -140,19 +140,6 @@ test("a committed diff is numbered only where that's asked for", async () => {
   });
 });
 
-test("a committed diff that goes to another commit than the one HEAD is at isn't numbered, as its lines aren't HEAD's", async () => {
-  await inRepository(async (repository) => {
-    const { before } = partlyStaged(repository);
-    const asked = { directory: repository, from: null, to: before, file: plainFile("a.txt") };
-    const read = await readFileDiff({ ...asked, commentable: true });
-    const together = await readFileDiffs({ ...asked, files: [asked.file], commentable: true });
-
-    expect(read).toMatchObject({ kind: "text", added: 2 });
-    expect(read).not.toHaveProperty("review");
-    expect(together.files[0]).not.toHaveProperty("review");
-  });
-});
-
 test("a committed file without uncommitted changes is numbered as it is, though other files have some", async () => {
   await inRepository(async (repository) => {
     writeFile(repository, "a.txt", "one\n");

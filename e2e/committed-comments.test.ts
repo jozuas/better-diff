@@ -3,8 +3,6 @@ import { runGit, writeFile } from "../test/repository";
 import {
   branchOff,
   commitFile,
-  commitOnBase,
-  commitRow,
   commitTwice,
   comparisonBar,
   pickerRow,
@@ -52,45 +50,6 @@ test("an added or unchanged line of the branch's committed diff is commented on 
 
   await expect(button(page, addComment)).toHaveCount(0);
   expect(status(repository)).toBe("");
-});
-
-test("a line of a selected commit that HEAD is at is commented on, and shows the comments on it, and no line of a commit HEAD isn't at does, nor of what's new on the base", async ({
-  app,
-  page,
-  repository,
-}) => {
-  commitTwice(repository);
-  commitOnBase(repository, "fix-login", "base.txt", "landed\n");
-
-  await app.openPanel();
-  await comment(page, "BRAVO", "Why uppercase?");
-  await showTab(page, "Commits");
-  await commitRow(page, "COMMITS (2)", "Add delta").click();
-
-  await expect(line(page, "bravo")).toHaveCount(0);
-  await expect(pending(page, "Why uppercase?")).toBeVisible();
-
-  await comment(page, "delta", "Not needed");
-
-  await expectUnder(page, "Not needed", "delta");
-  await expect(button(page, "Review (2)")).toBeVisible();
-
-  await commitRow(page, "COMMITS (2)", "Shout bravo").click();
-
-  await expect(line(page, "bravo")).toBeVisible();
-  await expect(pending(page, "Why uppercase?")).toHaveCount(0);
-
-  await line(page, "BRAVO").hover();
-
-  await expect(button(page, addComment)).toHaveCount(0);
-
-  await heading(page, "NEW ON BASE (1)").click();
-
-  await expect(fileBar(page, "COMMITTED base.txt")).toBeVisible();
-
-  await line(page, "landed").hover();
-
-  await expect(button(page, addComment)).toHaveCount(0);
 });
 
 test("no line of a comparison whose head isn't the worktree has a comment button, though the head is at HEAD's commit, nor shows the comments pending, which its files' rows don't count", async ({

@@ -3,8 +3,9 @@ import { z } from "zod";
 
 import type { branchReviewRpc } from "../shared/branch-review";
 import { compared, hash } from "../shared/comparison";
-import { committedDiffsOf, listCommittedFiles } from "./committed";
+import { listCommittedFiles, readOfEach } from "./committed";
 import { readComparison } from "./comparison";
+import { diffOf } from "./diff";
 
 // A comparison of the branch checked out with a base it left: the two have a commit in common.
 const leftBase = z.object({
@@ -48,11 +49,12 @@ export async function readBranch({
   const to = worktree.commit;
   const { files } = await listCommittedFiles({ directory, from, to });
 
-  const read = await committedDiffsOf(
+  const read = await readOfEach(
     directory,
     { options: [from, to] },
     files.filter(({ path }) => paths.includes(path)),
     hideWhitespace,
+    diffOf,
   );
 
   return {
@@ -64,7 +66,7 @@ export async function readBranch({
           : [
               {
                 path: file.path,
-                hunks: file.diff.hunks.map((hunk) => ({
+                hunks: file.read.hunks.map((hunk) => ({
                   ...hunk,
                   lines: hunk.lines.map((line) => ({ ...line, runs: [] })),
                 })),

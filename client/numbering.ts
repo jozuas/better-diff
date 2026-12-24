@@ -17,8 +17,8 @@ export interface CommentedFile {
   path: string;
 }
 
-// A file's diff whose lines can be commented on: an uncommitted one, a committed one that goes to the
-// commit HEAD is at, of the file the uncommitted changes have at the path, or one of the changes
+// A file's diff whose lines can be commented on: an uncommitted one, a committed one that goes to one
+// of HEAD's commits, of the file the uncommitted changes have at the path, or one of the changes
 // since the last review, which goes to the worktree.
 export interface CommentableDiff {
   diff: CommentedFile["diff"] | "committed" | "sinceReview";
@@ -77,9 +77,10 @@ type ReviewedDiff = Exclude<CommentableDiff["diff"], "sinceReview">;
 // How the review numbers a diff's lines, in each of its versions.
 export type Numbering = Record<Version, Renumbering>;
 
-// A diff the review numbers lines by, between HEAD and the index, or the index and the worktree,
-// and which way: forward from the version it goes from to the one it goes to, or backward.
-type Move = readonly [diff: "staged" | "unstaged", step: typeof forward];
+// A diff the review numbers lines by, between HEAD and the index, or the index and the worktree, or
+// from the version a committed diff goes to to HEAD, and which way: forward from the version it goes
+// from to the one it goes to, or backward.
+type Move = readonly [diff: "toHead" | "staged" | "unstaged", step: typeof forward];
 
 // Where a diff has the lines the review numbers in one of its versions: the column that shows that
 // version, or the one nearest it, and the diffs, in turn, that number a line of that column's
@@ -92,8 +93,8 @@ interface ReadFrom {
 // Where each kind of diff has the lines the review numbers in HEAD, and in the worktree. A staged
 // diff goes from HEAD to the index, which the unstaged diff numbers in the worktree; an unstaged
 // one from the index, which the staged diff numbers in HEAD, to the worktree; and a committed one
-// to HEAD, which the staged diff and then the unstaged one number in the worktree, and shows none
-// of either in its old column.
+// to a commit, which the diff from that numbers in HEAD, and the staged diff and then the unstaged
+// one in the worktree, and shows none of either in its old column.
 const readFrom: Record<ReviewedDiff, Record<Version, ReadFrom>> = {
   staged: {
     head: { column: "old", moves: [] },
@@ -104,10 +105,11 @@ const readFrom: Record<ReviewedDiff, Record<Version, ReadFrom>> = {
     worktree: { column: "new", moves: [] },
   },
   committed: {
-    head: { column: "new", moves: [] },
+    head: { column: "new", moves: [["toHead", forward]] },
     worktree: {
       column: "new",
       moves: [
+        ["toHead", forward],
         ["staged", forward],
         ["unstaged", forward],
       ],
@@ -157,7 +159,9 @@ function renumbering({ column, moves }: ReadFrom, review: Review, version: Versi
 
 // How the review numbers the lines of the file's diff, by what it was read with, in each of its
 // versions.
-function numberingIn(diff: ReviewedDiff, review: Review): Numbering {
+function numberingIn(diff: ReviewedDiff, read: Review): Numbering {
+  const review = { toHead: [], ...read };
+
   return {
     head: renumbering(readFrom[diff].head, review, "head"),
     worktree: renumbering(readFrom[diff].worktree, review, "worktree"),

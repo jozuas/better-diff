@@ -92,20 +92,19 @@ test("a committed hunk's bar still shows and hides the unchanged lines before it
   await expect(line(page, "a 100 changed")).toBeVisible();
 });
 
-test("the bar over lines selected in a committed diff whose lines can't be commented on, as a commit's that HEAD isn't at, and the lines' menu, have only Copy", async ({
+test("the bar over lines selected in a committed diff whose lines can't be commented on, as a commit's that a later one has rewritten, and the lines' menu, have only Copy", async ({
   app,
   page,
   repository,
 }) => {
   branchOff(repository);
   commitFile(repository, "a.txt", "kept\nalpha\nbravo\n", "Add two");
-  commitFile(repository, "b.txt", "b\n", "Add b");
+  commitFile(repository, "a.txt", "rewritten\n", "Rewrite a");
 
   await app.openPanel();
   await showTab(page, "Commits");
   await commitRow(page, "COMMITS (2)", "Add two").click();
-  await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
-  await expect(fileBar(page, "COMMITTED b.txt")).toHaveCount(0);
+  await expect(line(page, "rewritten")).toHaveCount(0);
   await selectLines(page, "alpha", "bravo");
 
   const bar = page.getByRole("toolbar", { name: "Selection", exact: true });

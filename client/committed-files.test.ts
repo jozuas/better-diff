@@ -159,7 +159,7 @@ test("the committed files are those listed, with the commit selected, if one is"
     range: undefined,
     between: { from: "9f8e7d6c5b4a", to: "a1b2c3d4e5f6" },
     view: '["commit","a1b2c3d4e5f6"]',
-    commentable: false,
+    commentable: true,
     markedVersion: undefined,
     files,
     commit,
@@ -197,15 +197,17 @@ test.each([
     false,
   ],
 ])(
-  "the committed files' diffs that go to the commit HEAD is at are read with how the review numbers their lines only while the head is the worktree: %s",
+  "the diffs of all the head's commits, and of one of them selected, HEAD at it or a later one, are read with how the review numbers their lines only while the head is the worktree: %s",
   (_, comparison, commentable) => {
-    expect(committedOf(comparison, all, []).commentable).toBe(commentable);
-    expect(committedOf(comparison, atHead, []).commentable).toBe(commentable);
+    expect(
+      [all, atHead, inCommit].map(
+        (narrowing) => committedOf(comparison, narrowing, []).commentable,
+      ),
+    ).toStrictEqual([commentable, commentable, commentable]);
   },
 );
 
 test.each([
-  ["a commit HEAD isn't at", inCommit],
   ["what's new on the base", newOnBase],
   ["a commit new on the base", { kind: "commit", group: "newOnBase", commit } as const],
   ["the worktree, since the last review", sinceReview],
@@ -226,8 +228,4 @@ test.each([
   ["nowhere, of a commit picked as the head", undefined, all, { head: comparedCommit(head) }],
 ])("the committed files can be marked as reviewed %s", (_, version, narrowing, given) => {
   expect(committedOf(comparisonOf(given), narrowing, []).markedVersion).toBe(version);
-});
-
-test("the committed files' diffs go to nothing HEAD is at where they go between nothing, and aren't read with how the review numbers their lines", () => {
-  expect(committedOf(comparisonOf(noBase), all, []).commentable).toBe(false);
 });

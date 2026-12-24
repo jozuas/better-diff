@@ -16,7 +16,6 @@ import {
   listCommittedFiles,
   readCommittedDiff,
   readCommittedDiffs,
-  readNumbering,
 } from "./server/committed";
 import { listBranches, readComparison } from "./server/comparison";
 import { readContents } from "./server/contents";
@@ -26,6 +25,7 @@ import { applyGroup, readGroup } from "./server/groups";
 import { syntaxColors } from "./server/highlight";
 import { ignore, readExcludesFile, readPatterns } from "./server/ignore";
 import { markFiles, readReviewed } from "./server/marks";
+import { readNumbering } from "./server/numbering";
 import { readPullRequest } from "./server/pull-requests";
 import { reviewsKept } from "./server/reviews";
 import { keepReviewed, keepWorktree } from "./server/snapshots";

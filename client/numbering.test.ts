@@ -3,7 +3,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
-import { asNumbered, partlyStaged } from "../test/comments";
+import { asNumbered, committedEarlier, partlyStaged } from "../test/comments";
 import { filePath } from "../test/file-names";
 import { hunkLines } from "../test/hunk-lines";
 import { targetOf } from "./comments";
@@ -138,31 +138,58 @@ function committedLine(number?: number): NumberedLine {
   return { kind: "context", text: "", newline: true, runs: [], oldNumber: 99, newNumber: number };
 }
 
-// The number in the worktree of the line with the text, which no other has, where the index and
-// the worktree both have it, as a line HEAD has is still the worktree's.
-function inWorktree(
-  { index, worktree }: { index: readonly string[]; worktree: readonly string[] },
-  text: string,
-): number | undefined {
-  return index.includes(text) && worktree.includes(text) ? worktree.indexOf(text) + 1 : undefined;
+// The number in the last of a file's versions of the line with the text, which no other has, where
+// each of them has it, as a line of an earlier commit that every version since has is still there.
+function kept(versions: readonly (readonly string[])[], text: string): number | undefined {
+  return versions.every((version) => version.includes(text))
+    ? (versions.at(-1) ?? []).indexOf(text) + 1
+    : undefined;
 }
 
-test("a line of the version a committed diff goes to is numbered in HEAD as the diff numbers it, and in the worktree where the index and the worktree still have it, as it's numbered there", () => {
+// The numbers in HEAD and in the worktree of as many lines of the version a committed diff goes to,
+// from its first.
+function numbersOf(count: number, numbering: Numbering) {
+  const lines = Array.from({ length: count }, (_, at) => committedLine(at + 1));
+
+  return {
+    head: lines.map((line) => numbered(line, "head", numbering)),
+    worktree: lines.map((line) => numbered(line, "worktree", numbering)),
+  };
+}
+
+test("a line of HEAD's version, which a committed diff goes to, is numbered in HEAD as the diff numbers it, and in the worktree where the index and the worktree still have it, as it's numbered there", () => {
   fc.assert(
     fc.property(partlyStaged, filePath, ({ versions, diffs: read }, path) => {
+      const { head, index, worktree } = versions;
+
       const numbering = numberingOf(
         { diff: "committed", path },
         { review: { path, staged: read.staged.hunks, unstaged: read.unstaged.hunks } },
       );
 
-      const numbers = versions.head.map((_, at) => at + 1);
+      expect(numbersOf(head.length, numbering)).toStrictEqual({
+        head: head.map((_, at) => at + 1),
+        worktree: head.map((text) => kept([index, worktree], text)),
+      });
+    }),
+  );
+});
 
-      expect(
-        numbers.map((number) => numbered(committedLine(number), "head", numbering)),
-      ).toStrictEqual(numbers);
-      expect(
-        numbers.map((number) => numbered(committedLine(number), "worktree", numbering)),
-      ).toStrictEqual(versions.head.map((text) => inWorktree(versions, text)));
+test("a line of an earlier commit's version, which a committed diff goes to, is numbered in HEAD where HEAD still has it, and in the worktree where the index and the worktree have it too, as it's numbered there", () => {
+  fc.assert(
+    fc.property(committedEarlier, filePath, ({ commit, toHead, since }, path) => {
+      const { versions, diffs: read } = since;
+      const { head, index, worktree } = versions;
+
+      const numbering = numberingOf(
+        { diff: "committed", path },
+        { review: { path, toHead, staged: read.staged.hunks, unstaged: read.unstaged.hunks } },
+      );
+
+      expect(numbersOf(commit.length, numbering)).toStrictEqual({
+        head: commit.map((text) => kept([head], text)),
+        worktree: commit.map((text) => kept([head, index, worktree], text)),
+      });
     }),
   );
 });

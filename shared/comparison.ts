@@ -234,11 +234,12 @@ export const committedDiffsRpc = defineRpc({
 });
 
 // How the review numbers the lines of the version the committed diffs of the files at the paths go
-// to, the commit, as an uncommitted diff's `review` has it, by path, for a view to read with the
-// diffs while the head compared is the worktree, whose lines can be commented on. Of none unless
-// the commit is the one HEAD is at, nor of a file whose uncommitted changes can't be read as git
-// status listed them. It changes with the worktree's changes, so it's read apart from the diffs,
-// which don't.
+// to, the commit, HEAD's or one of those it has, as an uncommitted diff's `review` has it, by path,
+// for a view to read with the diffs while the head compared is the worktree, whose lines can be
+// commented on. Not of a file whose changes from the commit to HEAD number no lines, as one that's
+// been a binary file since, or can't be read, nor of one whose uncommitted changes can't be read as
+// git status listed them. It changes with HEAD and the worktree's changes, so it's read apart from
+// the diffs, which don't.
 export const committedNumberingRpc = defineRpc({
   name: "commits.numbering",
   input: z.object({

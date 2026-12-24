@@ -211,9 +211,10 @@ const presence = fc.oneof(
   },
 );
 
-type Version = "head" | "index" | "worktree";
+type Version = "commit" | "head" | "index" | "worktree";
 
-type Presence = Record<Version, boolean>;
+// Which of a file's versions have a line, those a test has of it.
+type Presence = Partial<Record<Version, boolean>>;
 
 type Line = Diff["hunks"][number]["lines"][number];
 
@@ -244,15 +245,17 @@ function entriesOf(
 
   return lines.flatMap((line, at): Entry[] => {
     const entry = { old, new: added };
+    const inOld = line[from] === true;
+    const inNew = line[to] === true;
 
-    old += line[from] ? 1 : 0;
-    added += line[to] ? 1 : 0;
+    old += inOld ? 1 : 0;
+    added += inNew ? 1 : 0;
 
-    return line[from] || line[to]
+    return inOld || inNew
       ? [
           {
             line: {
-              kind: kindOf(line[from], line[to]),
+              kind: kindOf(inOld, inNew),
               text: texts[at] ?? "",
               newline: true,
               runs: [],
@@ -298,22 +301,32 @@ function hunksOf(entries: readonly Entry[], context: number): Diff["hunks"] {
   });
 }
 
-// A file's versions in HEAD, the index and the worktree, by which of them have each line, each line
-// with text no other has, and its staged diff, from HEAD to the index, and its unstaged one, from the
-// index to the worktree, each change with up to `context` unchanged lines either side.
-function filesOf(lines: readonly Presence[], context: number) {
-  const texts = lines.map((_, at) => `line ${String(at)}`);
+// The text of each of a file's lines, which no other has.
+function textsOf(lines: readonly Presence[]): string[] {
+  return lines.map((_, at) => `line ${String(at)}`);
+}
 
-  function version(tree: Version): string[] {
-    return texts.filter((_, at) => lines[at]?.[tree] === true);
-  }
+// The lines of a file that the version has.
+function linesIn(version: Version, lines: readonly Presence[]): string[] {
+  return textsOf(lines).filter((_, at) => lines[at]?.[version] === true);
+}
+
+// A file's versions in HEAD, the index and the worktree, by which of them have each line, and its
+// staged diff, from HEAD to the index, and its unstaged one, from the index to the worktree, each
+// change with up to `context` unchanged lines either side.
+function filesOf(lines: readonly Presence[], context: number) {
+  const texts = textsOf(lines);
 
   const staged = hunksOf(entriesOf(texts, lines, "head", "index"), context);
   const unstaged = hunksOf(entriesOf(texts, lines, "index", "worktree"), context);
   const numbering = { path: "a.txt", staged, unstaged };
 
   return {
-    versions: { head: version("head"), index: version("index"), worktree: version("worktree") },
+    versions: {
+      head: linesIn("head", lines),
+      index: linesIn("index", lines),
+      worktree: linesIn("worktree", lines),
+    },
     diffs: {
       staged: { kind: diffKind(staged), hunks: staged, review: numbering },
       unstaged: { kind: diffKind(unstaged), hunks: unstaged, review: numbering },
@@ -327,6 +340,24 @@ const context = fc.integer({ min: 0, max: 3 });
 export const partlyStaged = fc
   .record({ lines: fc.array(presence, { maxLength: 24 }), context })
   .map(({ lines, context: around }) => filesOf(lines, around));
+
+// The same of a file an earlier commit has too, with its lines there, and the diff from that to HEAD.
+export const committedEarlier = fc
+  .record({ lines: fc.array(fc.tuple(presence, fc.boolean()), { maxLength: 24 }), context })
+  .map(({ lines: generated, context: around }) => {
+    const lines = generated.map(([{ head, index, worktree }, commit]) => ({
+      commit,
+      head,
+      index,
+      worktree,
+    }));
+
+    return {
+      since: filesOf(lines, around),
+      commit: linesIn("commit", lines),
+      toHead: hunksOf(entriesOf(textsOf(lines), lines, "commit", "head"), around),
+    };
+  });
 
 // A file's versions and diffs, and its versions and diffs once its index has changed, as staging and
 // unstaging change it, with HEAD and the worktree as they were.

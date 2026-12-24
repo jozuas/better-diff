@@ -228,7 +228,7 @@ export interface Committed {
   view: string;
   // Whether their diffs are read with how the review numbers their lines, so that those HEAD has
   // can be commented on: while the head is the worktree, which an agent in the workspace works on,
-  // and they go to the commit HEAD is at.
+  // and they go to one of HEAD's commits, rather than to one of the base's that it hasn't.
   commentable: boolean;
   // Which of the versions of a file that can be marked as reviewed their diffs go to, while they can
   // be.
@@ -274,13 +274,19 @@ function selectionOf(narrowing: Narrowing): Selected {
   return narrowing.kind === "all" ? "commits" : narrowing.kind;
 }
 
+// Whether the committed files' diffs, as narrowed, go to one of the head's commits: all of its own,
+// or one of them selected.
+function goesToHeads(narrowing: Narrowing): boolean {
+  return narrowing.kind === "commit" ? narrowing.group === "commits" : narrowing.kind === "all";
+}
+
 export function committedOf(
   comparison: Comparison,
   narrowing: Narrowing,
   files: readonly CommittedFile[],
 ): Committed {
   const between = betweenOf(comparison, narrowing);
-  const commentable = comparison.head === null && between?.to === comparison.worktree.commit;
+  const commentable = comparison.head === null && goesToHeads(narrowing);
 
   return {
     title: committedTitle(narrowing),
