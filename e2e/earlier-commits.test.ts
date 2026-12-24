@@ -1,6 +1,14 @@
 import { commit } from "../test/commits";
 import { runGit } from "../test/repository";
-import { commitFile, commitOnBase, commitRow, commitTwice, showTab } from "./commits";
+import {
+  commitBar,
+  commitFile,
+  commitOnBase,
+  commitRow,
+  commitTwice,
+  shortOf,
+  showTab,
+} from "./commits";
 import { expect, test } from "./fixtures";
 import { fileBar, heading, status } from "./keyboard";
 import { button, line } from "./panel";
@@ -85,6 +93,7 @@ test("a line of a selected commit is commented on in the file HEAD has it in, th
   await showTab(page, "Commits");
   await commitRow(page, "COMMITS (3)", "Shout bravo").click();
 
+  await expect(commitBar(page, shortOf(repository, "HEAD~2"))).toBeVisible();
   await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
 
   await comment(page, "BRAVO", "Why uppercase?");
