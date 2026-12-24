@@ -1,7 +1,9 @@
-import type { RpcOutput } from "@getpaseo/plugin";
+import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
 import type { Compared, commitRpc, comparisonRpc } from "../shared/comparison";
+import type { Bases } from "../shared/kept-base";
 import type { CompareTargets } from "./panel-keys";
+import { commitsOf } from "./refresh";
 
 export type Comparison = RpcOutput<typeof comparisonRpc>;
 
@@ -15,6 +17,32 @@ export function headOf({ head, worktree }: Comparison): Compared {
 
 // What a tab picked of the two.
 export type Picked = Comparison["picked"];
+
+// Reads a comparison, as the RPC does.
+type ReadComparison = (input: RpcInput<typeof comparisonRpc>) => Promise<Comparison>;
+
+// The query of a comparison, as TanStack Query takes it.
+interface ComparisonQuery {
+  queryKey: string[];
+  queryFn: () => Promise<Comparison>;
+}
+
+// The query of the comparison of what a tab picked, with the bases its workspace keeps: another once
+// either is, and of the directory's commits, as every query that's read again as those change is.
+export function comparisonQuery(
+  directory: string,
+  { base, head, bases }: Picked & { bases: Bases },
+  read: ReadComparison,
+): ComparisonQuery {
+  return {
+    queryKey: [...commitsOf(directory), "comparison", base, head, JSON.stringify(bases)],
+    queryFn: async () => {
+      const comparison = await read({ directory, base, head, bases });
+
+      return comparison;
+    },
+  };
+}
 
 // What's picked once the two are swapped, so the base's changes since the head left it show as the
 // comparison's own: what was picked of each, as the comparison was read of it, picked as the other,

@@ -126,6 +126,7 @@ const bindings = [
   { place: "commit", command: "none", chords: [escape] },
   { place: "picker", command: "down", chords: [down] },
   { place: "picker", command: "up", chords: [up] },
+  { place: "picker", command: "keep", chords: [shiftEnter] },
   { place: "nowhere", command: "open", chords: [down, up, left, right] },
   { place: "find", command: "next", chords: [enter, f3] },
   { place: "find", command: "previous", chords: [shiftEnter, shiftF3] },
@@ -163,6 +164,7 @@ const once: ReadonlySet<Command | undefined> = new Set<Command | undefined>([
   "menu",
   "more",
   "moreFile",
+  "keep",
 ]);
 
 // Whether the key types letters, none of them Latin, as a key of a Cyrillic keyboard does.

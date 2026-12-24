@@ -154,6 +154,7 @@ test.each([
   ["a branch's short name", "main", false],
 ])("takes %s for a base or a head picked: %j", (_, picked, taken) => {
   expect(
-    comparisonRpc.input.safeParse({ directory: "/", base: picked, head: picked }).success,
+    comparisonRpc.input.safeParse({ directory: "/", base: picked, head: picked, bases: {} })
+      .success,
   ).toBe(taken);
 });

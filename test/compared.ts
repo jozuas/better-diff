@@ -42,6 +42,7 @@ export function comparisonOf(given: Partial<Comparison> = {}): Comparison {
     base: originMain,
     picked: { base: "default", head: "worktree" },
     defaultBase: originMain,
+    defaultFrom: "remote",
     mergeBase,
     ahead: 2,
     behind: 1,

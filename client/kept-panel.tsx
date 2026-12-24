@@ -12,7 +12,7 @@ import { betweenRead, committedFilesQuery, selectedRead, selectionGone } from ".
 import type { SelectedRead } from "./committed-files";
 import { commitsReadOf, comparedOf, narrowingReadOf } from "./compared-model";
 import type { CommitsRead, Compared, Read } from "./compared-model";
-import { forgotten } from "./comparison";
+import { comparisonQuery, forgotten } from "./comparison";
 import type { Comparison, Picked, SelectedCommit } from "./comparison";
 import { toggled } from "./groups";
 import type { Changes, Hidden, Open } from "./groups";
@@ -30,15 +30,22 @@ import type { SinceReviewState } from "./since-review";
 import { keptOf, shownIn, startingTab, tabState } from "./tab-state";
 import type { Narrowed, Selected } from "./tab-state";
 import { useLatest } from "./web";
+import type { BasesState } from "./workspace-bases";
 
 type Listed = RpcOutput<typeof changesRpc>;
 
-// What a tab compares, as it keeps it, with what hears it change.
+// What a tab compares, as it keeps it, by the bases its workspace keeps, with what hears it change.
 interface Comparing extends Picked {
+  bases: BasesState["kept"];
   selected: Selected | undefined;
   onPicked: (picked: Picked) => void;
   // Selects COMMITS's heading in place of what's gone, as a commit its group no longer lists is.
   onGone: () => void;
+}
+
+// What the query has read, the same until that's something else.
+function useRead<Data>({ isPending, data, error }: UseQueryResult<Data>): Read<Data> {
+  return useMemo(() => ({ isPending, data, error }), [isPending, data, error]);
 }
 
 // The commit the tab keeps selected, as read once the comparison is: null where none is, or a read
@@ -52,7 +59,7 @@ function useSelected(
   const readCommit = useRpc(commitRpc);
   const input = selectedRead(comparison, narrowed);
 
-  const { isPending, data, error } = useQuery({
+  const query = useQuery({
     queryKey: [...commitsOf(directory), "commit", JSON.stringify(input)],
     queryFn: async () => {
       if (input === undefined) {
@@ -67,7 +74,7 @@ function useSelected(
     staleTime: Infinity,
   });
 
-  return useMemo(() => ({ isPending, data, error }), [isPending, data, error]);
+  return useRead(query);
 }
 
 // Tells the tab to forget a base or a head the repository no longer has, once the comparison is
@@ -117,19 +124,12 @@ function useCompared(
   sinceReview: SinceReviewState,
   comparing: Comparing,
 ): [Compared | undefined, CommitsRead | undefined, UseQueryResult<Comparison>] {
-  const { base, head } = comparing;
   const narrowed = narrowedOf(comparing.selected);
   const readComparison = useRpc(comparisonRpc);
   const listFiles = useRpc(committedFilesRpc);
 
-  const comparison = useQuery({
-    queryKey: [...commitsOf(directory), "comparison", base, head],
-    queryFn: async () => {
-      const read = await readComparison({ directory, base, head });
-
-      return read;
-    },
-  });
+  const comparison = useQuery(comparisonQuery(directory, comparing, readComparison));
+  const comparisonRead = useRead(comparison);
 
   const selected = useSelected(directory, comparison.data, narrowed);
   const since = sinceReviewIn(comparison.data, sinceReview.read);
@@ -146,27 +146,17 @@ function useCompared(
     enabled: narrowing.data !== undefined,
   });
 
+  const filesRead = useRead(files);
+
   const { read, otherwise } = useMemo(
     () =>
       commitsReadOf({
-        comparison: {
-          isPending: comparison.isPending,
-          data: comparison.data,
-          error: comparison.error,
-        },
+        comparison: comparisonRead,
         narrowing,
-        files: { isPending: files.isPending, data: files.data },
+        files: filesRead,
         selected: comparing.selected,
       }),
-    [
-      comparison.isPending,
-      comparison.data,
-      comparison.error,
-      narrowing,
-      files.isPending,
-      files.data,
-      comparing.selected,
-    ],
+    [comparisonRead, narrowing, filesRead, comparing.selected],
   );
 
   const commits = useLastRead(read) ?? otherwise;
@@ -254,6 +244,7 @@ function useKeptState(
   directory: string,
   changes: Listed | undefined,
   sinceReview: SinceReviewState,
+  bases: BasesState,
 ) {
   const [kept, keep] = useTabState(tab, tabState, startingTab);
   const started = shownIn(kept);
@@ -272,6 +263,7 @@ function useKeptState(
 
   const [compared, commits, comparison] = useCompared(directory, changes, sinceReview, {
     ...picked,
+    bases: bases.kept,
     selected: keptSelection,
     onPicked: setPicked,
     onGone: () => {
@@ -350,6 +342,9 @@ function useKeptState(
     onSidebarHidden: setSidebarHidden,
     picked,
     onPick: setPicked,
+    onKeep: (base) => {
+      bases.onKeep(base, setPicked);
+    },
     picking,
     onPicking: setPicking,
     pages,
@@ -369,6 +364,8 @@ interface KeptPanelProps {
   changes: Listed | undefined;
   // The changes since the last review, as read.
   sinceReview: SinceReviewState;
+  // The bases the workspace keeps.
+  bases: BasesState;
   children: (kept: KeptPanelState) => ReactElement;
 }
 
@@ -379,7 +376,8 @@ export function KeptPanel({
   directory,
   changes,
   sinceReview,
+  bases,
   children,
 }: KeptPanelProps): ReactElement {
-  return <>{children(useKeptState(tab, directory, changes, sinceReview))}</>;
+  return <>{children(useKeptState(tab, directory, changes, sinceReview, bases))}</>;
 }

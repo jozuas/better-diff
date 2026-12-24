@@ -130,6 +130,20 @@ test("the review is read from the workspace once, whatever changes need it, unti
   expect(keptReview(host)).toStrictEqual({ ...noReview, comments: [comment] });
 });
 
+test("the review is read from the workspace once, though all that needs it is a write the workspace keeps already, sent again and again", async () => {
+  const host = hostWith();
+
+  await change(reviewsKept(), host, { writer: "a", write: 1, changes: [added] });
+
+  const reviews = reviewsKept();
+
+  await change(reviews, host, { writer: "a", write: 1, changes: [added] });
+  await change(reviews, host, { writer: "a", write: 1, changes: [added] });
+
+  expect(host.reads()).toBe(2);
+  expect(host.writes()).toBe(1);
+});
+
 test("each workspace's review is its own", async () => {
   const host = hostWith();
   const reviews = reviewsKept();

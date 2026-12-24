@@ -86,6 +86,7 @@ export const keys: [Place, Chord, Command][] = [
   ["commit", escape, "none"],
   ["picker", down, "down"],
   ["picker", up, "up"],
+  ["picker", { ...enter, shift: true }, "keep"],
   ["nowhere", down, "open"],
   ["nowhere", up, "open"],
   ["nowhere", left, "open"],

@@ -6,6 +6,7 @@ import type { Action } from "./actions";
 import type { GroupName } from "./groups";
 import { chordsOf, chordText } from "./keymap";
 import type { Command, CommandIn, Place } from "./keymap";
+import type { KeptBase } from "./picker";
 import { actionCommand } from "./shortcuts";
 import type { Level } from "./shortcuts";
 import type { SidebarTab } from "./tab-state";
@@ -243,10 +244,14 @@ export const hintsIn = {
     ...keyed("find", ["matchCase"], "Match case", mac),
     ...keyed("find", ["close"], "Close", mac),
   ],
-  // A picker of the base or the head, with focus in its field.
-  picker: (mac: boolean): Hint[] => [
+  // A picker of the base or the head, with focus in its field, by what keeping the active row's
+  // branch as the base does, if it can be kept.
+  picker: (kept: KeptBase | undefined, mac: boolean): Hint[] => [
     ...keyed("picker", ["down", "up"], "Move", mac),
     { keys: chordText({ key: "Enter" }, mac), does: "Pick" },
+    ...(kept === undefined
+      ? []
+      : keyed("picker", ["keep"], kept.base === null ? "Forget" : "Keep for branch", mac)),
     { keys: chordText({ key: "Escape" }, mac), does: "Close" },
   ],
   // Nowhere in the panel that keys act on, where the arrows move focus to what the sidebar lists,

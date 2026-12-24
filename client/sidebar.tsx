@@ -14,7 +14,7 @@ import { listedBy } from "./groups";
 import type { Open, OpenFile, SectionName, SidebarGroup } from "./groups";
 import type { ListedPages } from "./listed-commits";
 import { toOpenFile } from "./panel-keys";
-import type { Picking } from "./picker";
+import type { KeptBase, Picking } from "./picker";
 import { fileListWidth, fittedWidth } from "./resize";
 import { uncommittedUnlisted } from "./selecting";
 import { Separator } from "./separator";
@@ -57,6 +57,8 @@ export interface SidebarState extends ListedPages {
   // What the tab picked of the base and the head, and what hears it pick another.
   picked: Picked;
   onPick: (picked: Picked) => void;
+  // Has the workspace keep a base for the branch checked out, or forget the one it keeps.
+  onKeep: (kept: KeptBase) => void;
   // Which of the two is being picked, if either is, and what hears a picker open or close.
   picking: Picking | undefined;
   onPicking: (picking?: Picking) => void;

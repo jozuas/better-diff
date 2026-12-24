@@ -245,6 +245,11 @@ export const keyList: readonly KeySection[] = [
         commands: ["down", "up"],
         does: "Move to the next branch, or the one before",
       },
+      {
+        place: "picker",
+        commands: ["keep"],
+        does: "Keep the base for the branch checked out, or forget the one kept",
+      },
     ],
   },
   {

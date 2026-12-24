@@ -13,9 +13,16 @@ import {
 import { inDirectory, inRepository, runGit } from "../test/repository";
 import { nameOf } from "./refs";
 
-test.each(baseCandidates.map((first, index) => [first, baseCandidates.slice(index)] as const))(
-  "takes %s for the default base, the first of them the repository has",
-  async (first, branches) => {
+// Where each of them comes from, as the comparison says it.
+const candidatesFrom = ["paseo", "remote", "usual", "usual", "usual", "usual"];
+
+test.each(
+  baseCandidates.map(
+    (first, index) => [first, candidatesFrom[index], baseCandidates.slice(index)] as const,
+  ),
+)(
+  "takes %s for the default base, the first of them the repository has, and says where it comes from: %s",
+  async (first, from, branches) => {
     await inRepository(async (repository) => {
       withCandidates(repository, branches);
 
@@ -26,6 +33,7 @@ test.each(baseCandidates.map((first, index) => [first, baseCandidates.slice(inde
         ref: first,
         commit: hashOf(repository, first),
       });
+      expect(comparison.defaultFrom).toBe(from);
       expect(comparison.base).toStrictEqual(comparison.defaultBase);
       expect(comparison.picked).toStrictEqual({ base: "default", head: "worktree" });
     });

@@ -5,16 +5,22 @@ import { readComparison } from "../server/comparison";
 import { readVersion } from "../server/versions";
 import { comparisonRpc } from "../shared/comparison";
 import type { Pickable } from "../shared/comparison";
+import type { Bases } from "../shared/kept-base";
 import { commit } from "./commits";
 import { runGit } from "./repository";
 
-// Reads the comparison of what's picked, or else of the default base and the worktree, as the RPC's
-// schemas take and give it.
+// Reads the comparison of what's picked, or else of the default base and the worktree, with the
+// bases the workspace keeps, if any, as the RPC's schemas take and give it.
 export async function compare(
   directory: string,
-  { base = "default", head = "worktree" }: { base?: Pickable; head?: Pickable } = {},
+  {
+    base = "default",
+    head = "worktree",
+    bases = {},
+  }: { base?: Pickable; head?: Pickable; bases?: Bases } = {},
 ): ReturnType<typeof readComparison> {
-  const comparison = await readComparison(comparisonRpc.input.parse({ directory, base, head }));
+  const input = comparisonRpc.input.parse({ directory, base, head, bases });
+  const comparison = await readComparison(input);
 
   return comparisonRpc.output.parse(comparison);
 }

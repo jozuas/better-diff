@@ -67,16 +67,18 @@ test("compares as without it a branch that names a commit the repository hasn't:
     danglingBranch(repository, "refs/heads/gone");
     keepPaseoBase(repository, "refs/heads/gone");
 
+    const bases = { "refs/heads/work": "refs/heads/gone" };
     const master = { name: "origin/master", ref: "refs/remotes/origin/master", commit: work };
 
     await expect(
-      compare(repository, { base: "refs/heads/gone", head: "refs/remotes/origin/main" }),
+      compare(repository, { base: "refs/heads/gone", head: "refs/remotes/origin/main", bases }),
     ).resolves.toStrictEqual({
       worktree: { name: "work", ref: "refs/heads/work", commit: work },
       head: null,
       base: master,
       picked: { base: "default", head: "worktree" },
       defaultBase: master,
+      defaultFrom: "usual",
       mergeBase: work,
       ahead: 0,
       behind: 0,

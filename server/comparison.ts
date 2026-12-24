@@ -123,8 +123,8 @@ async function pickedOf(
   return ref === undefined ? undefined : comparedRef(ref, branches);
 }
 
-// The branches the default base is the first of that the repository has, after the one Paseo keeps
-// and the one the remote's HEAD names.
+// The branches the default base is the first of that the repository has, after the one kept for the
+// branch checked out, the one Paseo keeps and the one the remote's HEAD names.
 const usualBases = [
   "refs/remotes/origin/main",
   "refs/remotes/origin/master",
@@ -132,24 +132,39 @@ const usualBases = [
   "refs/heads/master",
 ];
 
-// The default base: the first of those the repository has, with the commit it names, other than
-// the branch checked out, of the one Paseo keeps for the worktree, the remote's default branch, and
-// the usual ones.
+type DefaultFrom = NonNullable<RpcOutput<typeof comparisonRpc>["defaultFrom"]>;
+
+// What's kept of which base is the default one: by the workspace, for the branch checked out, and
+// by Paseo, for the worktree.
+interface KeptBases {
+  kept: string | undefined;
+  paseo: string | undefined;
+}
+
+// The default base, and which it is: the first of those the repository has, with the commit it
+// names, other than the branch checked out, of the one kept for that branch, the one Paseo keeps for
+// the worktree, the remote's default branch, and the usual ones.
 function defaultBaseOf(
   branches: Branches,
-  paseoBase: string | undefined,
+  { kept, paseo }: KeptBases,
   checkedOutRef: string | null,
-): Compared | undefined {
+): { base: Compared; from: DefaultFrom } | undefined {
   const { refs } = branches;
   const remoteHead = refs.find(({ ref }) => ref === "refs/remotes/origin/HEAD");
 
-  const [first] = [paseoBase, remoteHead?.names, ...usualBases].flatMap((candidate) =>
-    candidate === checkedOutRef
-      ? []
-      : refs.flatMap((branch) =>
-          branch.ref === candidate ? (comparedRef(branch, branches) ?? []) : [],
-        ),
-  );
+  const candidates: [DefaultFrom, string | undefined][] = [
+    ["kept", kept],
+    ["paseo", paseo],
+    ["remote", remoteHead?.names],
+    ...usualBases.map((ref): [DefaultFrom, string] => ["usual", ref]),
+  ];
+
+  const [first] = candidates.flatMap(([from, candidate]) => {
+    const branch = refs.find(({ ref }) => ref === candidate && ref !== checkedOutRef);
+    const base = branch === undefined ? undefined : comparedRef(branch, branches);
+
+    return base === undefined ? [] : [{ base, from }];
+  });
 
   return first;
 }
@@ -207,6 +222,7 @@ export function commitsVersion(
 
 export async function readComparison({
   directory,
+  bases,
   base: pickedBase,
   head: pickedHead,
 }: RpcInput<typeof comparisonRpc>): Promise<RpcOutput<typeof comparisonRpc>> {
@@ -215,11 +231,12 @@ export async function readComparison({
     worktreeOn(directory),
   ]);
 
-  const { paseoBase } = sources;
+  const kept = Object.entries(bases).find(([branch]) => branch === worktree.ref)?.[1];
   const refs = await refsAt(directory, sources.tips);
   const branches = { refs, name: namesAmong(refs) };
 
-  const defaultBase = defaultBaseOf(branches, paseoBase, worktree.ref);
+  const byDefault = defaultBaseOf(branches, { kept, paseo: sources.paseoBase }, worktree.ref);
+  const defaultBase = byDefault?.base;
   const usual = { worktree, defaultBase };
 
   const [head, base] = await Promise.all([
@@ -243,6 +260,7 @@ export async function readComparison({
       head: otherHead === null ? "worktree" : pickedHead,
     },
     defaultBase: defaultBase ?? null,
+    defaultFrom: byDefault?.from ?? null,
     ...(await between(directory, comparedWith?.commit ?? null, (otherHead ?? worktree).commit)),
     version: commitsVersion(
       {

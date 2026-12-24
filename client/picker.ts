@@ -9,6 +9,13 @@ import { shortcutText } from "./shortcuts";
 // Which of the two a picker picks.
 export type Picking = "base" | "head";
 
+// The branch checked out, by its full name, with the base the workspace is to keep for it, by its
+// own, or null for it to forget the one it keeps.
+export interface KeptBase {
+  branch: string;
+  base: string | null;
+}
+
 // A row of a picker: what it's called, what shows under that, dimmed, and what picking it has the
 // tab keep.
 export interface PickerRow {
@@ -25,9 +32,9 @@ interface Listed {
   branches: readonly Branch[];
   // What's typed in its field.
   typed: string;
-  // The default, by its name, and what picking it picks: the default base, in the base's picker,
-  // and the worktree, in the head's, if there is one.
-  usual: { name: string; pick: Pickable } | null;
+  // The default, by its name, what shows under that, and what picking it picks: the default base, in
+  // the base's picker, and the worktree, in the head's, if there is one.
+  usual: { name: string; detail: string; pick: Pickable } | null;
   // The branch it leaves out, by its full name, if any: in the base's picker, the head, which would
   // be compared with itself.
   without: string | null;
@@ -72,7 +79,7 @@ function pickerRows({ branches, typed, usual, without, named, now }: Listed): Pi
     rows: [
       ...defaults
         .filter(({ label }) => has(label, typed))
-        .map(({ pick, label }) => ({ pick, label, detail: "", commit: undefined })),
+        .map(({ pick, label, detail }) => ({ pick, label, detail, commit: undefined })),
       ...matching.slice(0, mostShown).map((branch) => ({
         pick: branch.ref,
         label: branch.name,
@@ -110,6 +117,36 @@ export function distanceText(
 // default is.
 export function isPicked({ pick }: PickerRow, picking: Picking, { picked }: Comparison): boolean {
   return pick === picked[picking];
+}
+
+// Whether the row is of the base the workspace keeps for the branch checked out, which the base's
+// picker marks.
+export function isKept(
+  { pick }: PickerRow,
+  picking: Picking,
+  { defaultBase, defaultFrom }: Comparison,
+): boolean {
+  const kept = defaultFrom === "kept" ? defaultBase : null;
+
+  return picking === "base" && pick === kept?.ref;
+}
+
+// What keeping the row's branch as the base has the workspace keep: the branch, for the one checked
+// out, or none, where it's the one kept already. Nothing for a row that isn't of a branch with a
+// commit, nor in the head's picker, nor while the head is another than the worktree, whose base the
+// base picked is then, or HEAD names no branch.
+export function keptWith(
+  row: PickerRow,
+  picking: Picking,
+  comparison: Comparison,
+): KeptBase | undefined {
+  const { worktree, head } = comparison;
+
+  if (picking === "head" || head !== null || worktree.ref === null || row.commit === undefined) {
+    return undefined;
+  }
+
+  return { branch: worktree.ref, base: isKept(row, picking, comparison) ? null : row.pick };
 }
 
 // The index of the row of `count` rows that ↓ (1) or ↑ (-1) moves to from the one at the index: the
@@ -152,17 +189,25 @@ interface Read {
   named: Commit | null | undefined;
 }
 
+// Where the default base comes from, but for one of the usual names, which says so itself.
+const sources = new Map<Comparison["defaultFrom"], (comparison: Comparison) => string>([
+  ["kept", ({ worktree }) => `Kept for ${worktree.name}`],
+  ["paseo", () => "Paseo's base for the worktree"],
+  ["remote", () => "The default branch of origin"],
+]);
+
 // The default of the picker of one of the two: the default base, in the base's picker, if there is
-// one, and the worktree, in the head's.
-function usualOf(
-  picking: Picking,
-  { defaultBase, worktree }: Comparison,
-): { name: string; pick: Pickable } | null {
+// one, with where it comes from, and the worktree, in the head's.
+function usualOf(picking: Picking, comparison: Comparison): Listed["usual"] {
+  const { defaultBase, defaultFrom, worktree } = comparison;
+
   if (picking === "head") {
-    return { name: worktree.name, pick: "worktree" };
+    return { name: worktree.name, detail: "", pick: "worktree" };
   }
 
-  return defaultBase === null ? null : { name: defaultBase.name, pick: "default" };
+  const detail = sources.get(defaultFrom)?.(comparison) ?? "";
+
+  return defaultBase === null ? null : { name: defaultBase.name, detail, pick: "default" };
 }
 
 // The rows of the picker of one of the two compared, from what it reads: the base's has the default
@@ -212,6 +257,12 @@ export function pickedWith(picked: Picked, picking: Picking, pick: Pickable): Pi
   return { ...picked, [picking]: pick };
 }
 
+// What the tab picks once the workspace keeps the base, or has forgotten one: the default base,
+// which the one kept is, so the tab compares with it, and what it did once one's forgotten.
+export function afterKept(picked: Picked, { base }: KeptBase): Picked {
+  return base === null ? picked : pickedWith(picked, "base", "default");
+}
+
 // How the key that opens a picker, or swaps the two, is written, on a Mac or elsewhere.
 export function compareKeyText(
   command: Extract<CommandIn<"panel">, "base" | "head" | "swap">,
@@ -221,7 +272,7 @@ export function compareKeyText(
 }
 
 // The step ↓ or ↑ moves the active row by.
-export const rowSteps: Record<CommandIn<"picker">, 1 | -1> = { down: 1, up: -1 };
+export const rowSteps: Record<Exclude<CommandIn<"picker">, "keep">, 1 | -1> = { down: 1, up: -1 };
 
 // What a picker says of the branches it has no room to show, if any.
 export function moreText(more: number): string {

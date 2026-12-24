@@ -135,3 +135,8 @@ export async function refuseResolving(page: Page): Promise<Refusing> {
 
   return reads;
 }
+
+// Has the daemon refuse to keep any base the page sends the plugin's server to keep.
+export async function refuseKeeping(page: Page): Promise<void> {
+  await refusing(page, "base.keep", "refusing");
+}

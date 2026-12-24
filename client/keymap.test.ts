@@ -278,6 +278,7 @@ test.each<Command>([
   "menu",
   "more",
   "moreFile",
+  "keep",
 ])("%s runs once however long its key is held down", (command) => {
   expect(isHeld(command, { ...plain, key: "x", code: "KeyX", repeat: true })).toBe(true);
   expect(isHeld(command, { ...plain, key: "x", code: "KeyX", repeat: false })).toBe(false);

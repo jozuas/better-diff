@@ -1,6 +1,7 @@
 import type { PluginCleanup } from "@getpaseo/plugin";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 
+import { basesKept } from "./server/bases";
 import { listChanges } from "./server/changes";
 import {
   countChanged,
@@ -53,6 +54,7 @@ import {
   groupRpc,
 } from "./shared/diff";
 import { excludesFileRpc, ignoreRpc, patternsRpc } from "./shared/ignore";
+import { keepBaseRpc } from "./shared/kept-base";
 import { reviewChangeRpc } from "./shared/review";
 import { viewSettings } from "./shared/settings";
 import { keepWorktreeRpc, markRpc, reviewedRpc } from "./shared/snapshots";
@@ -60,6 +62,7 @@ import { syntaxColorsRpc } from "./shared/syntax";
 
 export default function contribute(server: PluginServerContext): PluginCleanup {
   const reviews = reviewsKept();
+  const bases = basesKept();
   const { first, after } = turns();
 
   server.registerSettings(viewSettings);
@@ -78,6 +81,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(ignoreRpc, ignore);
   server.handle(syntaxColorsRpc, syntaxColors);
   server.handle(comparisonRpc, readComparison);
+  server.handle(keepBaseRpc, bases.keep);
   server.handle(branchesRpc, listBranches);
   server.handle(distanceRpc, readDistance);
   server.handle(resolveRpc, resolveCommit);

@@ -23,7 +23,7 @@ const listed = { branches, readAt };
 const byDefault = {
   pick: "default",
   label: "Default: origin/main",
-  detail: "",
+  detail: "The default branch of origin",
   commit: undefined,
 };
 

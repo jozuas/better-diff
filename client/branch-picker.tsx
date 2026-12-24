@@ -19,7 +19,9 @@ import { useCommands } from "./keyboard";
 import {
   activeRow,
   distanceText,
+  isKept,
   isPicked,
+  keptWith,
   moreText,
   noneText,
   otherOf,
@@ -29,8 +31,9 @@ import {
   rowSteps,
   steppedRow,
 } from "./picker";
-import type { PickerRow, Picking } from "./picker";
+import type { KeptBase, PickerRow, Picking } from "./picker";
 import { commitsOf } from "./refresh";
+import { withShift } from "./shift";
 import { onMac } from "./web";
 
 function useStyles(theme: PluginTheme) {
@@ -94,10 +97,29 @@ function Dimmed({ text, style }: DimmedProps): ReactElement | null {
   );
 }
 
+interface MarkProps {
+  icon: "Check" | "Pin";
+  // What it says of the row.
+  label: string;
+  // Whether it's true of the row.
+  shown: boolean;
+  mark: Styles["mark"];
+}
+
+// What marks a row's name, after it, while what it says is true of the row.
+function Mark({ icon, label, shown, mark }: MarkProps): ReactElement | null {
+  return shown ? (
+    <View role="img" accessibilityLabel={label}>
+      <Icon name={icon} size={mark.size} color={mark.color} />
+    </View>
+  ) : null;
+}
+
 interface RowFaceProps {
   row: PickerRow;
-  // Whether it's what's picked now.
+  // Whether it's what's picked now, and whether it's the base kept for the branch checked out.
   picked: boolean;
+  kept: boolean;
   // How far it is from the other of the two, once it's counted, as it's written.
   distance: string;
   // Whether it's the active one, or the pointer is over it.
@@ -105,9 +127,10 @@ interface RowFaceProps {
   styles: Styles;
 }
 
-// A branch's name, marked after it while it's what's picked now, with how far it is from the other
-// of the two at its end, and under it, dimmed, its last commit.
-function RowFace({ row, picked, distance, lit, styles }: RowFaceProps): ReactElement {
+// A branch's name, marked after it while it's what's picked now, or the base kept for the branch
+// checked out, with how far it is from the other of the two at its end, and under it, dimmed, its
+// last commit.
+function RowFace({ row, picked, kept, distance, lit, styles }: RowFaceProps): ReactElement {
   return (
     <View style={[styles.row, lit && styles.active]}>
       <View style={styles.line}>
@@ -115,11 +138,8 @@ function RowFace({ row, picked, distance, lit, styles }: RowFaceProps): ReactEle
           <Text selectable={false} numberOfLines={1} style={styles.label}>
             {row.label}
           </Text>
-          {picked ? (
-            <View role="img" accessibilityLabel="Picked">
-              <Icon name="Check" size={styles.mark.size} color={styles.mark.color} />
-            </View>
-          ) : null}
+          <Mark icon="Check" label="Picked" shown={picked} mark={styles.mark} />
+          <Mark icon="Pin" label="Kept for the branch" shown={kept} mark={styles.mark} />
         </View>
         <Dimmed text={distance} style={styles.distance} />
       </View>
@@ -130,27 +150,22 @@ function RowFace({ row, picked, distance, lit, styles }: RowFaceProps): ReactEle
 
 interface RowProps extends Omit<RowFaceProps, "lit"> {
   active: boolean;
-  onPress: () => void;
+  // Hears a press, with whether Shift was held for it.
+  onPress: (shift: boolean) => void;
 }
 
 // A picker's row, which picks what it names.
-function Row({ row, picked, distance, active, onPress, styles }: RowProps): ReactElement {
+function Row({ active, onPress, ...face }: RowProps): ReactElement {
   return (
     <Hoverable
       accessibilityRole="button"
-      accessibilityLabel={row.label}
+      accessibilityLabel={face.row.label}
       accessibilityState={{ selected: active }}
-      onPress={onPress}
+      onPress={(event) => {
+        onPress(withShift(event));
+      }}
     >
-      {({ hovered }) => (
-        <RowFace
-          row={row}
-          picked={picked}
-          distance={distance}
-          lit={hovered || active}
-          styles={styles}
-        />
-      )}
+      {({ hovered }) => <RowFace {...face} lit={hovered || active} />}
     </Hoverable>
   );
 }
@@ -225,20 +240,23 @@ interface BranchPickerProps {
   directory: string;
   picking: Picking;
   comparison: Comparison;
-  // Hears what's picked.
+  // Hears what's picked, and what the workspace is to keep as the base.
   onPick: (pick: Pickable) => void;
+  onKeep: (kept: KeptBase) => void;
   theme: PluginTheme;
 }
 
 // What a picker picks from: the default, the repository's branches, the most recently committed to
 // first, and the commit what's typed names, under a field that lists only those with what's typed
 // in them. ↓ and ↑ move between them, and Enter picks one, and with none to pick, leaves focus in
-// the field, for what's typed there to be changed.
+// the field, for what's typed there to be changed. Shift+Enter, or a press with Shift, has the
+// workspace keep a branch as the base, or forget it.
 export function BranchPicker({
   directory,
   picking,
   comparison,
   onPick,
+  onKeep,
   theme,
 }: BranchPickerProps): ReactElement {
   const styles = useStyles(theme);
@@ -247,16 +265,30 @@ export function BranchPicker({
   const id = useId();
   const { rows, more, none, distances } = usePickerRows(directory, picking, comparison, typed);
   const shown = activeRow(active, rows.length);
+  const activeRows = rows.slice(shown, shown + 1);
+  const [keepsActive] = activeRows.map((row) => keptWith(row, picking, comparison));
+
+  function choose(row: PickerRow, kept: KeptBase | undefined): void {
+    if (kept === undefined) {
+      onPick(row.pick);
+    } else {
+      onKeep(kept);
+    }
+  }
 
   useCommands(id, "picker", (command) => {
-    setActive(steppedRow(shown, rowSteps[command], rows.length));
+    if (command !== "keep") {
+      setActive(steppedRow(shown, rowSteps[command], rows.length));
+    } else if (keepsActive !== undefined) {
+      onKeep(keepsActive);
+    }
 
     return true;
   });
 
   return (
     <View nativeID={id} style={styles.picker}>
-      <Hinted focused hints={() => hintsIn.picker(onMac())} />
+      <Hinted focused hints={() => hintsIn.picker(keepsActive, onMac())} />
       <TextInput
         accessibilityLabel={pickerLabels[picking]}
         placeholder={pickerPlaceholders[picking]}
@@ -267,7 +299,7 @@ export function BranchPicker({
           setActive(0);
         }}
         onSubmitEditing={() => {
-          for (const row of rows.slice(shown, shown + 1)) {
+          for (const row of activeRows) {
             onPick(row.pick);
           }
         }}
@@ -288,10 +320,11 @@ export function BranchPicker({
             key={row.pick}
             row={row}
             picked={isPicked(row, picking, comparison)}
+            kept={isKept(row, picking, comparison)}
             distance={distances[index] ?? ""}
             active={index === shown}
-            onPress={() => {
-              onPick(row.pick);
+            onPress={(shift) => {
+              choose(row, shift ? keptWith(row, picking, comparison) : undefined);
             }}
             styles={styles}
           />

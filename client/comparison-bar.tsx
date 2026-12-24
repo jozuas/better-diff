@@ -14,7 +14,7 @@ import { IconButton } from "./icon-button";
 import { restMark } from "./key-events";
 import { menuPosition } from "./menu";
 import { compareKeyText, pickedWith, pickerLabels } from "./picker";
-import type { Picking } from "./picker";
+import type { KeptBase, Picking } from "./picker";
 import { Popup } from "./popup";
 import { Failed } from "./queried";
 import { NameTip, ShortcutTip } from "./shortcut-tip";
@@ -143,6 +143,8 @@ interface PickingProps {
   // What the tab picked of the two, and what hears it pick another.
   picked: Picked;
   onPick: (picked: Picked) => void;
+  // Has the workspace keep a base for the branch checked out, or forget the one it keeps.
+  onKeep: (kept: KeptBase) => void;
   // How wide the panel is, which a picker is no wider than.
   panelWidth: number;
   theme: PluginTheme;
@@ -163,6 +165,7 @@ function PickerPopup({
   onPicking,
   picked,
   onPick,
+  onKeep,
   panelWidth,
   theme,
 }: PickerPopupProps): ReactElement | null {
@@ -185,6 +188,10 @@ function PickerPopup({
         onPick={(pick) => {
           onPicking();
           onPick(pickedWith(picked, picking, pick));
+        }}
+        onKeep={(kept) => {
+          onPicking();
+          onKeep(kept);
         }}
         theme={theme}
       />

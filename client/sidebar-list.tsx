@@ -23,7 +23,7 @@ import type { Place } from "./ignore";
 import type { Ignoring } from "./ignore-prompt";
 import { ListedCommits } from "./listed-commits";
 import type { ListedPages } from "./listed-commits";
-import type { Picking } from "./picker";
+import type { KeptBase, Picking } from "./picker";
 import { Queried } from "./queried";
 import type { Selected, SidebarTab } from "./tab-state";
 
@@ -132,6 +132,8 @@ interface SidebarListProps extends ListedPages {
   // with what hears either change.
   picked: Picked;
   onPick: (picked: Picked) => void;
+  // Has the workspace keep a base for the branch checked out, or forget the one it keeps.
+  onKeep: (kept: KeptBase) => void;
   picking: Picking | undefined;
   onPicking: (picking?: Picking) => void;
   // How many review comments are pending on each file's diff, by its key.
@@ -160,6 +162,7 @@ export function SidebarList({
   onPicking,
   picked,
   onPick,
+  onKeep,
   panelWidth,
   onOpen,
   refresh,
@@ -191,6 +194,7 @@ export function SidebarList({
                     onPicking={onPicking}
                     picked={picked}
                     onPick={onPick}
+                    onKeep={onKeep}
                     panelWidth={panelWidth}
                     theme={theme}
                   />
