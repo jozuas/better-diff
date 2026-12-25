@@ -142,6 +142,7 @@ test("S hides the sidebar, or shows it again, from anywhere in the panel but a t
 
   await expect(button(page, "a.txt")).toBeVisible();
   await expect(toggle(page, false)).toBeFocused();
+  await expect(hunkBar(page, "a.txt")).toBeVisible();
 
   await button(page, "a.txt").click();
   await page.keyboard.press("ArrowRight");
