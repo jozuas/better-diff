@@ -35,6 +35,7 @@ import { filesToRender, linesShown, stillRendered } from "./rendering";
 import { ReviewedInGroup } from "./reviewed-in-group";
 import { fileId, rangeIn } from "./selection";
 import { SelectionBarLayer } from "./selection-bar";
+import { ButtonRoomContext } from "./sidebar-look";
 import type { Selected } from "./tab-state";
 import { useSelectedLines } from "./text-selection";
 import {
@@ -174,13 +175,15 @@ function GroupFiles({
   );
 
   const fonts = useContext(FontSizesContext);
+  const room = useContext(ButtonRoomContext);
 
   const styles = useMemo(
     () =>
       StyleSheet.create({
         hint: { padding: 16, fontSize: fonts.text, color: theme.colors.foregroundMuted },
+        atTop: { paddingLeft: 16 + room },
       }),
-    [theme, fonts],
+    [theme, fonts, room],
   );
 
   useEffect(() => {
@@ -240,7 +243,7 @@ function GroupFiles({
             >
               <View>{above}</View>
               {files.length === 0 ? (
-                <Text style={styles.hint}>{empty}</Text>
+                <Text style={[styles.hint, styles.atTop]}>{empty}</Text>
               ) : (
                 inGroup.flatMap(({ shown, reviewed, unfolded, folded, onDiffReviewed }, index) => [
                   <GroupFileBar
@@ -316,11 +319,12 @@ interface GroupDiffProps extends Omit<GroupFilesProps, "read" | "view" | "sideBy
 export function GroupDiff({ query, layout, theme, ...files }: GroupDiffProps): ReactElement {
   const read = useQuery(query);
   const view = useId();
+  const room = useContext(ButtonRoomContext);
 
   return (
     <DiffLayout layout={layout} view={view} theme={theme}>
       {(sideBySide) => (
-        <Queried query={read} theme={theme}>
+        <Queried query={read} room={room} theme={theme}>
           {(data) => (
             <GroupFiles read={data} view={view} sideBySide={sideBySide} theme={theme} {...files} />
           )}

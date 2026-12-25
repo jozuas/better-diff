@@ -1,8 +1,8 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement, RefObject } from "react";
-import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import { View } from "react-native";
 
 import type { changesRpc } from "../shared/changes";
 import type { Controls } from "./actions";
@@ -182,26 +182,13 @@ function useSidebarFocus({
   );
 }
 
-// The strip under the button that shows the sidebar again while it's hidden, as wide as the button,
-// down the panel's side, with a line after it, where the separator was.
-function useStyles(theme: PluginTheme) {
-  return useMemo(
-    () =>
-      StyleSheet.create({
-        rail: { flex: 1, borderRightWidth: 1, borderRightColor: theme.colors.border },
-      }),
-    [theme],
-  );
-}
-
 // The bar at the sidebar's top, with its button and its tabs, and under it, the changed files, once
-// they're listed, beside the separator that resizes their list; or while the sidebar is hidden, the
-// bar with only its button, over a strip as wide as it, and the diff has the rest of the panel.
+// they're listed, beside the separator that resizes their list; or while the sidebar is hidden, only
+// its button, over the diff's top left corner, and the diff has all of the panel.
 export function Sidebar(props: SidebarProps): ReactElement {
   const { compared, selected, sidebarTab, onSidebarTab, sidebarHidden, onSidebarHidden } = props;
   const { open, onOpen, filter, collapsed, width: kept, onWidth, panelWidth, theme } = props;
   const fileList = useId();
-  const styles = useStyles(theme);
   const shownTab = useRef<View>(null);
   const button = useRef<View>(null);
   const tab = tabShown(compared, sidebarTab);
@@ -236,6 +223,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
     <>
       <View nativeID={fileList} style={look.column}>
         <SidebarTabs
+          hidden={sidebarHidden}
           tab={look.tab}
           shownRef={shownTab}
           onTab={onSidebarTab}
@@ -256,9 +244,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
             uncommitted={uncommitted}
             sinceReview={sinceReviewListed(compared)}
           />
-        ) : (
-          <View style={styles.rail} />
-        )}
+        ) : null}
       </View>
       {look.listed ? (
         <Separator

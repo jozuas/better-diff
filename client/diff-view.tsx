@@ -19,6 +19,7 @@ import type { Open, OpenFile } from "./groups";
 import { openInView } from "./opened";
 import type { CommittedShown } from "./opened";
 import { DiffedFromContext } from "./review-context";
+import { ButtonRoomContext } from "./sidebar-look";
 import { SinceReviewContext } from "./since-review";
 import type { Selected } from "./tab-state";
 import { viewOf } from "./views";
@@ -68,13 +69,19 @@ interface HintProps {
 // What shows in place of a diff.
 function Hint({ text, theme }: HintProps): ReactElement {
   const fonts = useContext(FontSizesContext);
+  const room = useContext(ButtonRoomContext);
 
   const styles = useMemo(
     () =>
       StyleSheet.create({
-        hint: { padding: 16, fontSize: fonts.text, color: theme.colors.foregroundMuted },
+        hint: {
+          padding: 16,
+          paddingLeft: 16 + room,
+          fontSize: fonts.text,
+          color: theme.colors.foregroundMuted,
+        },
       }),
-    [theme, fonts],
+    [theme, fonts, room],
   );
 
   return <Text style={styles.hint}>{text}</Text>;

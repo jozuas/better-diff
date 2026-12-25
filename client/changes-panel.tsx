@@ -13,6 +13,7 @@ import { committedFilesRpc } from "../shared/comparison";
 import { applyFileRpc, applyGroupRpc, applyLinesRpc, applyModeRpc, diffRpc } from "../shared/diff";
 import type { Controls } from "./actions";
 import type { Server, Where } from "./apply";
+import { BesideSidebar } from "./beside-sidebar";
 import { committedFilesQuery } from "./committed-files";
 import {
   branchBetween,
@@ -262,7 +263,6 @@ export function ChangesView({
         // It has focus after a click in it where nothing else takes it, so that keys pressed then
         // reach it, and shows it no more than the page does.
         panel: { flex: 1, backgroundColor: theme.colors.surface0, outlineWidth: 0 },
-        diff: { flex: 1 },
       }),
     [theme],
   );
@@ -316,7 +316,7 @@ export function ChangesView({
                 pending={pendingShown(compared, pending)}
                 theme={theme}
               />
-              <View style={styles.diff}>
+              <BesideSidebar hidden={sidebar.sidebarHidden}>
                 <ReviewProvider
                   directory={directory}
                   workspace={workspace}
@@ -348,7 +348,7 @@ export function ChangesView({
                     </ShownDiffsContext>
                   </DiffWithFind>
                 </ReviewProvider>
-              </View>
+              </BesideSidebar>
             </WithKeyStrip>
           </ReviewedFiles>
         </ListShownContext>

@@ -1,10 +1,20 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { writeFile } from "../test/repository";
-import { branchOff, commitFile, hint, uncommittedRow } from "./commits";
+import {
+  branchOff,
+  commitBar,
+  commitFile,
+  commitRow,
+  hint,
+  saying,
+  shortOf,
+  sidebarTab,
+  uncommittedRow,
+} from "./commits";
 import { expect, test } from "./fixtures";
-import { fileBar, hunkBar, status } from "./keyboard";
-import { box, button, group } from "./panel";
+import { fileBar, heading, hunkBar, status, strip, writeLong } from "./keyboard";
+import { box, button, group, scrollToTop } from "./panel";
 
 // The button that hides the sidebar, while it shows, or shows it again, while it's hidden.
 function toggle(page: Page, hidden: boolean) {
@@ -24,6 +34,44 @@ function leftOf(locator: Locator): () => Promise<number> {
   };
 }
 
+// An element on the page, which the tests typecheck without the DOM library to describe.
+interface Texted {
+  ownerDocument: {
+    createRange: () => {
+      selectNodeContents: (element: Texted) => void;
+      getBoundingClientRect: () => { x: number };
+    };
+  };
+}
+
+// Where the element's text starts across the page, past its padding.
+async function textStart(locator: Locator): Promise<number> {
+  const start = await locator.evaluate((element: Texted) => {
+    const range = element.ownerDocument.createRange();
+
+    range.selectNodeContents(element);
+
+    return range.getBoundingClientRect().x;
+  });
+
+  return start;
+}
+
+// Whether the text is beside the button that shows the sidebar, level with it, and starts after it.
+function besideButton(page: Page, text: Locator): () => Promise<boolean> {
+  return async () => {
+    const shown = await box(toggle(page, true));
+    const beside = await box(text);
+    const start = await textStart(text);
+
+    return (
+      beside.y < shown.y + shown.height &&
+      beside.y + beside.height > shown.y &&
+      start >= shown.x + shown.width
+    );
+  };
+}
+
 // A branch with a commit of its own, and an untracked file.
 function commitOneLeaveOne(repository: string): void {
   branchOff(repository);
@@ -31,7 +79,7 @@ function commitOneLeaveOne(repository: string): void {
   writeFile(repository, "b.txt", "b\n");
 }
 
-test("a button left of the sidebar's tabs hides the sidebar, leaving the diff the panel but for the button, which stays where it was and shows it again, and the tab keeps it hidden once Paseo reloads", async ({
+test("a button left of the sidebar's tabs hides the sidebar, leaving the diff all of the panel's width, but for the button, which stays where it was, in the open file's bar, and shows it again, and the tab keeps it hidden once Paseo reloads", async ({
   app,
   page,
   repository,
@@ -59,10 +107,11 @@ test("a button left of the sidebar's tabs hides the sidebar, leaving the diff th
 
   const hidden = await box(toggle(page, true));
   const wide = await box(bar);
+  const panel = await box(strip(page));
 
   expect([hidden.x, hidden.y]).toStrictEqual([shown.x, shown.y]);
-  expect(wide.x).toBeGreaterThanOrEqual(hidden.x + hidden.width);
-  expect(wide.x).toBeLessThanOrEqual(hidden.x + hidden.width + 8);
+  expect([wide.x, wide.width]).toStrictEqual([panel.x, panel.width]);
+  expect(await besideButton(page, bar.getByText("UNTRACKED", { exact: true }))()).toBe(true);
 
   await page.reload();
 
@@ -78,6 +127,66 @@ test("a button left of the sidebar's tabs hides the sidebar, leaving the diff th
   await expect(separator).toHaveAttribute("aria-valuenow", "280");
   await expect.poll(leftOf(bar)).toBe(before.x);
   expect(status(repository)).toBe("?? b.txt\n");
+});
+
+test("while the sidebar is hidden, its button covers nothing of the bar of any file of a group, as each comes to the view's top", async ({
+  app,
+  page,
+  repository,
+}) => {
+  writeLong(repository, "a.txt", "a");
+  writeLong(repository, "b.txt", "b");
+
+  await app.openPanel();
+  await heading(page, "UNTRACKED FILES (2)").click();
+
+  const first = fileBar(page, "UNTRACKED a.txt").getByText("UNTRACKED", { exact: true });
+  const second = fileBar(page, "UNTRACKED b.txt").getByText("UNTRACKED", { exact: true });
+
+  await expect(second).toBeAttached();
+  await toggle(page, false).click();
+
+  await expect.poll(besideButton(page, first)).toBe(true);
+  expect(await besideButton(page, second)()).toBe(false);
+
+  await scrollToTop(page, "b 30");
+
+  await expect.poll(besideButton(page, second)).toBe(true);
+  expect(status(repository)).toBe("?? a.txt\n?? b.txt\n");
+});
+
+test("while the sidebar is hidden, its button covers nothing of the bar of the commit selected", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitOneLeaveOne(repository);
+
+  await app.openPanel();
+  await sidebarTab(page, "Commits").click();
+  await commitRow(page, "COMMITS (1)", "Change a.txt").click();
+
+  const subject = commitBar(page, shortOf(repository)).getByText("Change a.txt", { exact: true });
+
+  await expect(subject).toBeVisible();
+  await toggle(page, false).click();
+
+  await expect.poll(besideButton(page, subject)).toBe(true);
+  expect(status(repository)).toBe("?? b.txt\n");
+});
+
+test("while the sidebar is hidden, its button covers nothing of what the view says with no changes", async ({
+  app,
+  page,
+  repository,
+}) => {
+  await app.openPanel();
+  await expect(saying(page, "No changes")).toBeVisible();
+
+  await toggle(page, false).click();
+
+  await expect.poll(besideButton(page, saying(page, "No changes"))).toBe(true);
+  expect(status(repository)).toBe("");
 });
 
 test("while HEAD has no commit, the sidebar's button has a bar of its own, over the bar that names the branch", async ({

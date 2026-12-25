@@ -6,9 +6,10 @@ import { StyleSheet } from "react-native";
 import { monospace } from "./diff-styles";
 import { FontSizesContext } from "./fonts";
 import type { FontSizes } from "./fonts";
+import { ButtonRoomContext } from "./sidebar-look";
 
 // The styles of the bars above the committed files' diffs, which say what they're the files of.
-function stylesOf(theme: PluginTheme, fonts: FontSizes) {
+function stylesOf(theme: PluginTheme, fonts: FontSizes, room: number) {
   // The height of a fact's row, which the copy button's overhangs, rather than making its row
   // taller than the others.
   const factLine = Math.round(1.5 * fonts.small);
@@ -16,7 +17,8 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
   return StyleSheet.create({
     bar: {
       gap: 8,
-      paddingHorizontal: 12,
+      paddingLeft: 12 + room,
+      paddingRight: 12,
       paddingVertical: 8,
       backgroundColor: theme.colors.surface1,
       borderBottomWidth: 1,
@@ -70,6 +72,7 @@ export type BarStyles = ReturnType<typeof stylesOf>;
 
 export function useBarStyles(theme: PluginTheme): BarStyles {
   const fonts = useContext(FontSizesContext);
+  const room = useContext(ButtonRoomContext);
 
-  return useMemo(() => stylesOf(theme, fonts), [theme, fonts]);
+  return useMemo(() => stylesOf(theme, fonts, room), [theme, fonts, room]);
 }

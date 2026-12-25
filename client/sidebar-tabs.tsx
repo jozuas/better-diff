@@ -40,6 +40,13 @@ function useStyles(theme: PluginTheme) {
           borderRightWidth: 1,
           borderRightColor: theme.colors.border,
         },
+        // While the sidebar is hidden, the bar at the diff's top shows through its own, whose lines
+        // still take their room, so that the button stays where it was.
+        overDiff: {
+          backgroundColor: "transparent",
+          borderBottomColor: "transparent",
+          borderRightColor: "transparent",
+        },
         // Rounded as its face is, for its focus ring.
         button: { borderRadius: 6 },
         face: {
@@ -193,6 +200,8 @@ function Toggle({ button, buttonRef, onToggle, styles, theme }: ToggleProps): Re
 }
 
 interface SidebarTabsProps {
+  // Whether the sidebar is hidden, and its button over the diff.
+  hidden: boolean;
   // The one that shows, while the sidebar shows and has them, and what shows the other.
   tab: SidebarTab | undefined;
   // What moves focus to the one that shows, where keys reach the panel as they do with focus
@@ -217,8 +226,9 @@ interface SidebarTabsProps {
 // background, with no line under it, so it's open to what it lists. While Files shows and there are
 // uncommitted changes it doesn't list, Commits has a dot after its name, in the accent colour, so
 // that work an agent goes on with isn't missed while what's committed is read. While the sidebar is
-// hidden, the bar is the button alone.
+// hidden, the bar is the button alone, over the one at the diff's top, which shows through it.
 export function SidebarTabs({
+  hidden,
   tab,
   shownRef,
   onTab,
@@ -229,10 +239,11 @@ export function SidebarTabs({
   theme,
 }: SidebarTabsProps): ReactElement {
   const styles = useStyles(theme);
+  const over = hidden ? styles.overDiff : undefined;
 
   return (
-    <View style={styles.bar}>
-      <View style={styles.cell}>
+    <View style={[styles.bar, over]}>
+      <View style={[styles.cell, over]}>
         <Toggle
           button={button}
           buttonRef={buttonRef}

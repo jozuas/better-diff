@@ -21,6 +21,7 @@ import type { Bar } from "./shortcuts";
 import { ShowDiffButton } from "./show-diff-button";
 import { whileShown } from "./shown";
 import { ShownDiffsContext, shownFileKey } from "./shown-diffs";
+import { ButtonRoomContext } from "./sidebar-look";
 import { SinceReviewContext } from "./since-review";
 import { onMac, useInsetFocusRing, useLatest } from "./web";
 
@@ -46,6 +47,7 @@ function useShownDiff(file: OpenFile, diff: Diff | undefined): void {
 
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
+  const room = useContext(ButtonRoomContext);
 
   return useMemo(
     () =>
@@ -57,7 +59,8 @@ function useStyles(theme: PluginTheme) {
           flexWrap: "wrap",
           alignItems: "center",
           gap: 8,
-          paddingHorizontal: 12,
+          paddingLeft: 12 + room,
+          paddingRight: 12,
           paddingVertical: 6,
         },
         status: { fontSize: fonts.label, fontWeight: "700", color: theme.colors.foregroundMuted },
@@ -75,7 +78,7 @@ function useStyles(theme: PluginTheme) {
         added: { color: theme.colors.statusSuccess },
         removed: { color: theme.colors.statusDanger },
       }),
-    [theme, fonts],
+    [theme, fonts, room],
   );
 }
 
