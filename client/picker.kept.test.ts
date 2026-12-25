@@ -1,4 +1,3 @@
-import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import {
@@ -11,7 +10,7 @@ import {
   originMain,
 } from "../test/compared";
 import type { Comparison } from "./comparison";
-import { afterKept, isKept, keptWith, pickerList } from "./picker";
+import { isKept, keptWith, pickerList } from "./picker";
 import type { PickerRow, Picking } from "./picker";
 
 const listed = {
@@ -107,23 +106,4 @@ test.each([
   const rows = rowsOf(comparison, picking);
 
   expect(rows.filter((row) => keptWith(row, picking, comparison) !== undefined)).toStrictEqual([]);
-});
-
-test("once a base is kept, the tab compares with the default base, which it is, and once one's forgotten, with what it did, and with the same head either way", () => {
-  const picked = fc.record({
-    base: fc.constantFrom("default", "worktree", "refs/heads/feature", "1234abcd"),
-    head: fc.constantFrom("default", "worktree", "refs/heads/feature", "1234abcd"),
-  });
-
-  fc.assert(
-    fc.property(picked, (before) => {
-      const branch = "refs/heads/fix-login";
-
-      expect(afterKept(before, { branch, base: null })).toStrictEqual(before);
-      expect(afterKept(before, { branch, base: "refs/heads/main" })).toStrictEqual({
-        base: "default",
-        head: before.head,
-      });
-    }),
-  );
 });

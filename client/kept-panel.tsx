@@ -328,7 +328,7 @@ function useKeptState(
     picked,
     onPick: setPicked,
     onKeep: (base) => {
-      bases.onKeep(base, setPicked);
+      bases.onKeep({ kept: base, picked }, setPicked);
     },
     picking,
     onPicking: setPicking,

@@ -171,7 +171,7 @@ test("a removed line of a comparison with a base picked for the tab has no comme
   await expect(button(page, addComment)).toHaveCount(0);
 
   await pressOn(page, "next", "next", "Shift+Enter");
-  // The tab can compare with the default base before it for a moment, until it hears it's kept.
+  // Once the tab hears it's kept, the diff's rendered again, and a line hovered just then goes.
   await button(page, "Base: next").click();
 
   await expect(pickerRow(page, "base", "Default: next")).toContainText("Kept for fix-login");

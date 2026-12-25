@@ -57,6 +57,25 @@ export const actionRequest = z.object({
   }),
 });
 
+// A request the page has a base kept for a branch with, or with null for the base, the one kept
+// forgotten.
+export function keepRequest(
+  base: z.ZodString | z.ZodNull,
+): z.ZodType<{ message: { requestId: string } }> {
+  return z.object({
+    message: z.object({
+      type: z.literal("plugin.rpc.invoke.request"),
+      requestId: z.string(),
+      pluginId: z.literal(pluginId),
+      method: z.literal("base.keep"),
+      input: z.object({ base }),
+    }),
+  });
+}
+
+// What the daemon tells the page of a workspace once it changes, as its metadata does.
+const workspaceUpdate = z.object({ message: z.object({ type: z.literal("workspace_update") }) });
+
 // A message between the page and the daemon, as the schema reads it, if it does. Text that isn't
 // JSON doesn't.
 export function read<Message>(
@@ -132,6 +151,11 @@ export async function hold(page: Page, schema: z.ZodType): Promise<Held> {
   };
 }
 
+// Whether the daemon's message is its answer to the page's request.
+function answers(message: string | Buffer, requestId: string): boolean {
+  return read(rpcResponse, message)?.message.payload.requestId === requestId;
+}
+
 // Keeps the daemon's answer to the page's first request that the schema reads from reaching the
 // page, and lets everything else through.
 export async function holdAnswer(
@@ -149,11 +173,59 @@ export async function holdAnswer(
     });
 
     server.onMessage((message) => {
-      const response = read(rpcResponse, message)?.message;
-
-      if (response === undefined || response.payload.requestId !== first) {
+      if (first === undefined || !answers(message, first)) {
         socket.send(message);
       }
     });
   });
+}
+
+// What lets the page be told of its workspaces again, and whether its request has been answered.
+interface Untold {
+  release: () => void;
+  answered: () => boolean;
+}
+
+// From the page's first request that the schema reads on, keeps what the daemon tells the page of
+// its workspaces from reaching it until it's released, and lets everything else through, as its
+// answer to the request.
+export async function holdTold(
+  page: Page,
+  schema: z.ZodType<{ message: { requestId: string } }>,
+): Promise<Untold> {
+  const held: (() => void)[] = [];
+  let first: string | undefined;
+  let answered = false;
+  let released = false;
+
+  await page.routeWebSocket(/./u, (socket) => {
+    const server = socket.connectToServer();
+
+    socket.onMessage((message) => {
+      first ??= read(schema, message)?.message.requestId;
+      server.send(message);
+    });
+
+    server.onMessage((message) => {
+      if (first !== undefined && !released && read(workspaceUpdate, message) !== undefined) {
+        held.push(() => {
+          socket.send(message);
+        });
+      } else {
+        socket.send(message);
+        answered ||= first !== undefined && answers(message, first);
+      }
+    });
+  });
+
+  return {
+    release: () => {
+      released = true;
+
+      for (const send of held.splice(0)) {
+        send();
+      }
+    },
+    answered: () => answered,
+  };
 }

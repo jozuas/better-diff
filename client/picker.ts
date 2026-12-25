@@ -258,12 +258,6 @@ export function pickedWith(picked: Picked, picking: Picking, pick: Pickable): Pi
   return { ...picked, [picking]: pick };
 }
 
-// What the tab picks once the workspace keeps the base, or has forgotten one: the default base,
-// which the one kept is, so the tab compares with it, and what it did once one's forgotten.
-export function afterKept(picked: Picked, { base }: KeptBase): Picked {
-  return base === null ? picked : pickedWith(picked, "base", "default");
-}
-
 // How the key that opens a picker, or swaps the two, is written, on a Mac or elsewhere.
 export function compareKeyText(
   command: Extract<CommandIn<"panel">, "base" | "head" | "swap">,

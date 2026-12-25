@@ -1,10 +1,13 @@
 import type { Page } from "@playwright/test";
+import { z } from "zod";
 
 import { commit } from "../test/commits";
 import { runGit, writeFile } from "../test/repository";
 import {
   branchOff,
+  commitFile,
   commitOnto,
+  commitRow,
   comparisonBar,
   hint,
   keepPaseoBase,
@@ -14,6 +17,7 @@ import {
   showTab,
 } from "./commits";
 import { expect, test } from "./fixtures";
+import { holdTold, keepRequest } from "./messages";
 import { button } from "./panel";
 import { refuseKeeping } from "./refusing";
 
@@ -29,6 +33,33 @@ function withBranches(repository: string): void {
 
 function pin(page: Page, name: string) {
   return pickerRow(page, "base", name).getByRole("img", { name: "Kept for the branch" });
+}
+
+// From now on, notes the names of the comparison bars the page shows, each time they're others, if
+// only until the next render. What's returned gives them, those shown now first. A string, since
+// the tests typecheck without the DOM library.
+async function watchBars(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(`(() => {
+    const note = () => {
+      for (const bar of document.querySelectorAll('[role="group"][aria-label*="..."]')) {
+        const name = bar.getAttribute("aria-label");
+
+        if (window.barsShown.at(-1) !== name) {
+          window.barsShown.push(name);
+        }
+      }
+    };
+
+    window.barsShown = [];
+    note();
+    new MutationObserver(note).observe(document.body, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
+  })()`);
+
+  return async () => z.array(z.string()).parse(await page.evaluate("window.barsShown"));
 }
 
 test("Shift+Enter in the base's picker keeps the branch as the base for the branch checked out, in every tab and client, but one that picked its own, once Paseo reloads too, and in no git config, until a press with Shift on it again forgets it", async ({
@@ -94,6 +125,93 @@ test("keeping another base with a press with Shift has a tab that picked its own
 
   await expect(pickerRow(page, "base", "Default: other")).toContainText("Kept for fix-login");
   await expect(pin(page, "other")).toBeVisible();
+});
+
+test("a tab that picked its own base and keeps another compares with the one it picked until Paseo tells it of the one kept, and never with the default base before it", async ({
+  app,
+  page,
+  repository,
+}) => {
+  withBranches(repository);
+
+  const told = await holdTold(page, keepRequest(z.string()));
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await pressOn(page, "origin/main", "feature", "Enter");
+  await expect(comparisonBar(page, "feature...fix-login")).toBeVisible();
+
+  const bars = await watchBars(page);
+
+  await button(page, "Base: feature").click();
+  await pickerRow(page, "base", "other").click({ modifiers: ["Shift"] });
+  await expect.poll(told.answered).toBe(true);
+  commitFile(repository, "b.txt", "b\n");
+
+  await expect(commitRow(page, "COMMITS (2)", "Change b.txt")).toBeVisible();
+  expect(await bars()).toStrictEqual(["feature...fix-login"]);
+
+  told.release();
+
+  await expect(comparisonBar(page, "other...fix-login")).toBeVisible();
+  expect(await bars()).toStrictEqual(["feature...fix-login", "other...fix-login"]);
+});
+
+test("a base picked in a tab before Paseo tells it of the one it kept stays picked", async ({
+  app,
+  page,
+  repository,
+}) => {
+  withBranches(repository);
+
+  const told = await holdTold(page, keepRequest(z.string()));
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await pressOn(page, "origin/main", "feature", "Enter");
+  await expect(comparisonBar(page, "feature...fix-login")).toBeVisible();
+  await button(page, "Base: feature").click();
+  await pickerRow(page, "base", "other").click({ modifiers: ["Shift"] });
+  await expect.poll(told.answered).toBe(true);
+  await button(page, "Base: feature").click();
+  await pickerRow(page, "base", "main").click();
+  await expect(comparisonBar(page, "main...fix-login")).toBeVisible();
+
+  told.release();
+  await button(page, "Base: main").click();
+
+  await expect(pickerRow(page, "base", "Default: other")).toContainText("Kept for fix-login");
+  await expect(comparisonBar(page, "main...fix-login")).toBeVisible();
+});
+
+test("a tab that forgets the base kept compares with it until Paseo tells it that it's forgotten", async ({
+  app,
+  page,
+  repository,
+}) => {
+  withBranches(repository);
+
+  const told = await holdTold(page, keepRequest(z.null()));
+
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await pressOn(page, "origin/main", "feature", "Shift+Enter");
+  await expect(comparisonBar(page, "feature...fix-login")).toBeVisible();
+
+  const bars = await watchBars(page);
+
+  await button(page, "Base: feature").click();
+  await pickerRow(page, "base", "feature").click({ modifiers: ["Shift"] });
+  await expect.poll(told.answered).toBe(true);
+  commitFile(repository, "b.txt", "b\n");
+
+  await expect(commitRow(page, "COMMITS (2)", "Change b.txt")).toBeVisible();
+  expect(await bars()).toStrictEqual(["feature...fix-login"]);
+
+  told.release();
+
+  await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
+  expect(await bars()).toStrictEqual(["feature...fix-login", "origin/main...fix-login"]);
 });
 
 test("a base is kept with its branch: another branch checked out has its own, and a branch renamed has none", async ({
