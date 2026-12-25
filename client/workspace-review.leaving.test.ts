@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { added, changing, deleted, typed, viewOf } from "../test/answered-view";
+import { pageStorage } from "../test/page-storage";
+import { leftWrites } from "./left-writes";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -102,4 +104,97 @@ test("should the page stay, and the write under way can't be kept, it's tried ag
 
   expect(kept).toStrictEqual(["added", "Fix."]);
   expect(sent.slice(3)).toStrictEqual([[{ write: 3, changes: [deleted] }]]);
+});
+
+const leftFix = { kind: "message", text: "Fix.", said: "" };
+
+const edited = { kind: "edit", id: 2, body: "Why not?" } as const;
+
+test("a view sends what the workspace's views left as their pages went away before its own writes, and has it left no more once it's kept", async () => {
+  const storage = pageStorage();
+  const gone = viewOf(storage);
+  const { review, sent, keep } = viewOf(storage);
+
+  void gone.review.change(added);
+  void gone.review.change(typed("Fix."), edited);
+  gone.review.leave();
+  review.resend();
+  void review.change(deleted);
+
+  const left = [
+    { write: 1, changes: [added] },
+    { write: 2, changes: [leftFix, edited] },
+  ];
+
+  expect(sent).toStrictEqual([left]);
+  expect(leftWrites("w", storage).read()).toStrictEqual([
+    { writer: gone.review.writer, writes: left },
+  ]);
+
+  await keep();
+
+  expect(sent.slice(1)).toStrictEqual([[{ write: 1, changes: [deleted] }]]);
+  expect(leftWrites("w", storage).read()).toStrictEqual([]);
+
+  await keep();
+
+  expect(sent).toHaveLength(2);
+});
+
+test("a view that no view left anything for sends nothing", () => {
+  const { review, sent } = viewOf();
+
+  review.resend();
+
+  expect(sent).toStrictEqual([]);
+});
+
+test("what views left that can't be kept says so, and is tried again every five seconds, still left meanwhile", async () => {
+  const storage = pageStorage();
+  const gone = viewOf(storage);
+  const { review, sent, failed, keep, fail } = viewOf(storage);
+
+  void gone.review.change(added);
+  gone.review.leave();
+  review.resend();
+  await fail();
+
+  expect(failed).toHaveBeenCalledTimes(1);
+  expect(leftWrites("w", storage).read()).toHaveLength(1);
+
+  await vi.advanceTimersByTimeAsync(5000);
+
+  expect(sent).toStrictEqual([[{ write: 1, changes: [added] }], [{ write: 1, changes: [added] }]]);
+
+  await keep();
+
+  expect(failed).toHaveBeenCalledTimes(1);
+  expect(leftWrites("w", storage).read()).toStrictEqual([]);
+});
+
+test("should the page stay, what its view left is left until all of it is kept, and then no more", async () => {
+  const storage = pageStorage();
+  const { review, keep } = viewOf(storage);
+
+  void review.change(added);
+  void review.change(typed("Fix."));
+  review.leave();
+  await keep(0);
+
+  expect(leftWrites("w", storage).read()).toHaveLength(1);
+
+  await keep();
+
+  expect(leftWrites("w", storage).read()).toStrictEqual([]);
+});
+
+test("a view that goes away with all its writes kept leaves nothing, though it hasn't been told of them", async () => {
+  const storage = pageStorage();
+  const { review, keep } = viewOf(storage);
+
+  void review.change(added);
+  await keep();
+  review.leave();
+
+  expect(leftWrites("w", storage).read()).toStrictEqual([]);
 });

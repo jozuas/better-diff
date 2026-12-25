@@ -8,8 +8,9 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { reviewedIn, sameReviewed, toldIn } from "../shared/kept-review";
 import { reviewChangeRpc } from "../shared/review";
 import { lastReviewOf, lastReviewQuery } from "./last-review";
+import { leftWrites } from "./left-writes";
 import { useLatest } from "./web";
-import { usePageHide } from "./window-events";
+import { pageStorage, usePageHide } from "./window-events";
 import { reviewingThrough } from "./workspace-review";
 import type { ReviewState } from "./workspace-review";
 
@@ -39,7 +40,11 @@ export function KeptReview({ workspace, tab, children }: KeptReviewProps): React
     tab,
   });
 
-  const review = useMemo(() => reviewingThrough(workspace, latest), [workspace, latest]);
+  const review = useMemo(
+    () => reviewingThrough(workspace, latest, leftWrites(workspace, pageStorage)),
+    [workspace, latest],
+  );
+
   const shown = useSyncExternalStore(review.subscribe, review.value);
   const metadata = useWorkspace(workspace, (each) => each.metadata);
 
@@ -61,6 +66,10 @@ export function KeptReview({ workspace, tab, children }: KeptReviewProps): React
       review.told(toldIn(metadata, review.writer));
     }
   }, [metadata, review]);
+
+  useEffect(() => {
+    review.resend();
+  }, [review]);
 
   usePageHide(review.leave);
 

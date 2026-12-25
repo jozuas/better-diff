@@ -3,6 +3,7 @@ import { basename } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
+import { loseChanges } from "./messages";
 import { button, openFile } from "./panel";
 import { refuseChanges } from "./refusing";
 import { changeA, comment, deleteComment, messageBox, openReview, pending } from "./review";
@@ -64,6 +65,32 @@ test("what's typed stays though Paseo reloads at once, while the host has yet to
 
   await expect(pending(page, "Why uppercase?")).toBeVisible();
   await expect(messageBox(await openReview(page, 1))).toHaveValue("Fix these.");
+});
+
+test("a comment made and a message typed just before Paseo reloads stay, though what's sent of them as it does never reaches the host", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  const lose = await loseChanges(page);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "BRAVO", "Why uppercase?");
+  lose();
+  await comment(page, "delta", "And this?");
+  await messageBox(await openReview(page, 2)).fill("Fix these.");
+  await page.reload();
+
+  await expect(pending(page, "Why uppercase?")).toBeVisible();
+  await expect(pending(page, "And this?")).toBeVisible();
+  await expect(messageBox(await openReview(page, 2))).toHaveValue("Fix these.");
+
+  await page.reload();
+
+  await expect(messageBox(await openReview(page, 2))).toHaveValue("Fix these.");
 });
 
 test("pending comments and the review's message show on the host's other clients, where a comment made or deleted on one shows at once", async ({

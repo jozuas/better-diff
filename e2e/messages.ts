@@ -96,6 +96,29 @@ export function read<Message>(
   }
 }
 
+// From the function it gives on, has the page's changes of the review never reach the daemon, as what
+// a page sends as it goes away may not, until the page connects again, and lets everything else
+// through. Before the page connects.
+export async function loseChanges(page: Page): Promise<() => void> {
+  let losing = false;
+
+  await page.routeWebSocket(/./u, (socket) => {
+    const server = socket.connectToServer();
+
+    losing = false;
+
+    socket.onMessage((message) => {
+      if (!losing || read(reviewChangeRequest, message) === undefined) {
+        server.send(message);
+      }
+    });
+  });
+
+  return () => {
+    losing = true;
+  };
+}
+
 // Counts the messages the page sends the daemon from now on that the schema reads, and gives how many
 // there have been. Before the page connects.
 export function countSent(page: Page, schema: z.ZodType): () => number {

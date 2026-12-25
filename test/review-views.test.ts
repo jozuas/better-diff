@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
+import { leftWrites } from "../client/left-writes";
 import { reviewingThrough } from "../client/workspace-review";
 import type { Reviewing } from "../client/workspace-review";
 import { reviewsKept } from "../server/reviews";
@@ -8,6 +9,7 @@ import { pendingIn, toldIn } from "../shared/kept-review";
 import type { Metadata } from "../shared/kept-review";
 import { reviewChangeRpc } from "../shared/review";
 import type { Review, ReviewChange } from "../shared/review";
+import { pageStorage } from "./page-storage";
 import { action, adding, changesOf } from "./review-actions";
 import type { Action } from "./review-actions";
 import { reviewHost } from "./review-host";
@@ -57,24 +59,28 @@ function clients(scheduler: fc.Scheduler, acts: readonly Action[][]) {
   const views = acts.map((actions): View => {
     const queue: Metadata[] = [];
 
-    const review = reviewingThrough("w", {
-      current: {
-        change: async (write) => {
-          await scheduler.schedule(Promise.resolve(), "reaches the server");
+    const review = reviewingThrough(
+      "w",
+      {
+        current: {
+          change: async (write) => {
+            await scheduler.schedule(Promise.resolve(), "reaches the server");
 
-          const answer = await reviews.change(reviewChangeRpc.input.parse(write), {
-            paseo: host.paseo,
-          });
+            const answer = await reviews.change(reviewChangeRpc.input.parse(write), {
+              paseo: host.paseo,
+            });
 
-          await scheduler.schedule(Promise.resolve(), "answered");
+            await scheduler.schedule(Promise.resolve(), "answered");
 
-          return reviewChangeRpc.output.parse(answer);
-        },
-        failed: () => {
-          failures.push("failed");
+            return reviewChangeRpc.output.parse(answer);
+          },
+          failed: () => {
+            failures.push("failed");
+          },
         },
       },
-    });
+      leftWrites("w", pageStorage()),
+    );
 
     async function deliver(): Promise<void> {
       await scheduler.schedule(Promise.resolve(), "told");
@@ -195,18 +201,22 @@ test("a view shows the review the workspace keeps, rather than its own changes t
 
   host.add("w");
 
-  const review = reviewingThrough("w", {
-    current: {
-      change: async (write) => {
-        const answer = await first.change(reviewChangeRpc.input.parse(write), {
-          paseo: host.paseo,
-        });
+  const review = reviewingThrough(
+    "w",
+    {
+      current: {
+        change: async (write) => {
+          const answer = await first.change(reviewChangeRpc.input.parse(write), {
+            paseo: host.paseo,
+          });
 
-        return reviewChangeRpc.output.parse(answer);
+          return reviewChangeRpc.output.parse(answer);
+        },
+        failed: () => {},
       },
-      failed: () => {},
     },
-  });
+    leftWrites("w", pageStorage()),
+  );
 
   await review.change({ kind: "add", comment });
   await reviewsKept().change(

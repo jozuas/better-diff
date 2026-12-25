@@ -1,10 +1,13 @@
 import { vi } from "vitest";
 import type { Mock } from "vitest";
 
+import { leftWrites } from "../client/left-writes";
+import type { PageStorage } from "../client/left-writes";
 import { reviewingThrough } from "../client/workspace-review";
 import type { Reviewing } from "../client/workspace-review";
 import type { Told } from "../shared/kept-review";
 import type { Review, ReviewChange, ReviewComment } from "../shared/review";
+import { pageStorage } from "./page-storage";
 
 export const comment: ReviewComment = { path: "a.txt", side: "new", line: 3, id: 2, body: "Why?" };
 
@@ -21,7 +24,8 @@ interface Answer {
   reject: (error: Error) => void;
 }
 
-// A view whose writes are answered as the test says, each time it sends some.
+// A view whose writes are answered as the test says, each time it sends some, and which leaves them
+// in the storage as its page goes away.
 interface AnsweredView {
   review: Reviewing;
   // The writes it sent, each time it sent some.
@@ -33,25 +37,29 @@ interface AnsweredView {
   fail: (at?: number) => Promise<void>;
 }
 
-export function viewOf(): AnsweredView {
+export function viewOf(storage: PageStorage = pageStorage()): AnsweredView {
   const answers: Answer[] = [];
   const sent: AnsweredView["sent"] = [];
   const failed = vi.fn<() => void>();
 
-  const review = reviewingThrough("w", {
-    current: {
-      change: async ({ writes }) => {
-        sent.push(writes);
+  const review = reviewingThrough(
+    "w",
+    {
+      current: {
+        change: async ({ writes }) => {
+          sent.push(writes);
 
-        await new Promise<void>((resolve, reject) => {
-          answers.push({ resolve, reject });
-        });
+          await new Promise<void>((resolve, reject) => {
+            answers.push({ resolve, reject });
+          });
 
-        return {};
+          return {};
+        },
+        failed,
       },
-      failed,
     },
-  });
+    leftWrites("w", storage),
+  );
 
   return {
     review,

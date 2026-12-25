@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { noReview } from "../shared/review";
 import type { ReviewChange } from "../shared/review";
 import { added, changing, comment, deleted, told, typed, viewOf } from "../test/answered-view";
+import { pageStorage } from "../test/page-storage";
+import { leftWrites } from "./left-writes";
 import { badgeLabel, reviewingThrough } from "./workspace-review";
 
 beforeEach(() => {
@@ -260,7 +262,7 @@ test("a view sends its writes for its workspace, and says those that couldn't be
   };
 
   const latest = { current: sending };
-  const review = reviewingThrough("w", latest);
+  const review = reviewingThrough("w", latest, leftWrites("w", pageStorage()));
 
   sending.change.mockRejectedValue(new Error("The host can't be reached."));
   latest.current = { ...sending, failed: vi.fn<() => void>() };

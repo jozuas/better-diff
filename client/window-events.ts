@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { Platform } from "react-native";
 
+import type { PageStorage } from "./left-writes";
 import { useLatest } from "./web";
 
 type WindowEvent = "focus" | "pagehide";
@@ -10,6 +11,7 @@ type WindowEvent = "focus" | "pagehide";
 declare const window: {
   addEventListener: (type: WindowEvent, listener: () => void) => void;
   removeEventListener: (type: WindowEvent, listener: () => void) => void;
+  readonly localStorage: PageStorage;
 };
 
 // Calls the latest listener whenever the app's window has the event, while the caller is mounted.
@@ -45,3 +47,14 @@ export function useWindowFocus(listener: () => void): void {
 export function usePageHide(listener: () => void): void {
   useWindowEvent("pagehide", listener);
 }
+
+const nowhere: PageStorage = {
+  length: 0,
+  key: () => null,
+  getItem: () => null,
+  setItem: () => {},
+  removeItem: () => {},
+};
+
+// What keeps text though the page goes away. Only on the web, as only there does a page go away.
+export const pageStorage: PageStorage = Platform.OS === "web" ? window.localStorage : nowhere;

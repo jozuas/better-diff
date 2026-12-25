@@ -4,14 +4,12 @@ import type { LastReviewed, Told } from "../shared/kept-review";
 import { changedBy, noReview, reviewChange } from "../shared/review";
 import type { Mark, Review, ReviewChange, ReviewComment, reviewChangeRpc } from "../shared/review";
 import { debounced } from "./debounce";
+import type { LeftWrites, Sent } from "./left-writes";
 
 // What tells a view from every other, on this client and the host's others.
 function newWriter(): string {
   return `${Date.now()}-${Math.random()}`;
 }
-
-// What a view sends the server at once: writes of its own, in turn.
-type Sent = Omit<RpcInput<typeof reviewChangeRpc>, "workspace">;
 
 // The review as a view shows it, with what changes it.
 export interface ReviewState {
@@ -37,8 +35,11 @@ export interface Reviewing {
   // Sends at once, as the page goes away, as once Paseo reloads, what would otherwise wait its
   // turn: the writes the workspace hasn't kept yet, the one under way too, as it may never reach
   // the server, and the changes made since, all together. The server makes each once, and the view
-  // sends them again in turn, should the page stay.
+  // sends them again in turn, should the page stay. What's sent then can be lost, so they're left for
+  // the next view of the workspace to send too.
   leave: () => void;
+  // Sends the writes that the workspace's views left as their pages went away, before any of its own.
+  resend: () => void;
   // Hears what the workspace keeps of the review.
   told: (told: Told) => void;
 }
@@ -49,6 +50,8 @@ interface Keeping {
   send: (sent: Sent) => Promise<void>;
   // Hears that a change couldn't be kept.
   failed: () => void;
+  // The writes that the workspace's views left.
+  left: LeftWrites;
 }
 
 // How many milliseconds after a write couldn't be kept it's tried again.
@@ -75,7 +78,7 @@ interface Written {
 // every other view. A write that can't be kept still shows, says so, and is tried again every five
 // seconds, without saying so again, until it's kept, or at once with the next change, which says so
 // again where it fails.
-function reviewing({ writer, send, failed }: Keeping): Reviewing {
+function reviewing({ writer, send, failed, left }: Keeping): Reviewing {
   const listeners = new Set<() => void>();
   let heard = noReview;
   // The writes not yet kept, in turn, and those the view hasn't been told of yet.
@@ -84,6 +87,8 @@ function reviewing({ writer, send, failed }: Keeping): Reviewing {
   // The changes made since the last write started, and what hears that they're kept.
   let unsent: ReviewChange[] = [];
   let unsentKept: (() => void)[] = [];
+  // What other views left that isn't kept yet.
+  let resending: readonly Sent[] = [];
   let written = 0;
   let sending = false;
   const retrying = debounced(retryAfter);
@@ -128,6 +133,34 @@ function reviewing({ writer, send, failed }: Keeping): Reviewing {
     return [...unkept];
   }
 
+  // The view's writes as it leaves them. They may reach the server long after they were made, so a
+  // message typed is only while the message is still what it was before, and never takes the place
+  // of one typed since, as on another client.
+  function leaving(): Sent["writes"] {
+    let before = heard;
+
+    return unseen.map(({ write, changes }) => ({
+      write,
+      changes: changes.map((change) => {
+        const { message } = before;
+
+        before = changedBy(before, [change]);
+
+        return change.kind === "message" ? { said: message, ...change } : change;
+      }),
+    }));
+  }
+
+  async function sendLeft(): Promise<void> {
+    await Promise.all(
+      resending.map(async (sent) => {
+        await send(sent);
+        left.forget(sent.writer);
+      }),
+    );
+    resending = [];
+  }
+
   async function sendWrites(writes: readonly Written[]): Promise<void> {
     await send({ writer, writes: writes.map(({ write, changes }) => ({ write, changes })) });
   }
@@ -142,18 +175,33 @@ function reviewing({ writer, send, failed }: Keeping): Reviewing {
   }
 
   async function sendNext(again: boolean): Promise<void> {
-    const next = sending ? [] : nextWrites();
+    if (sending) {
+      return;
+    }
 
-    if (next.length === 0) {
+    const next = nextWrites();
+
+    if (next.length === 0 && resending.length === 0) {
       return;
     }
 
     sending = true;
 
     try {
-      await sendWrites(next);
+      if (resending.length > 0) {
+        await sendLeft();
+      }
+
+      if (next.length > 0) {
+        await sendWrites(next);
+      }
+
       unkept.splice(0, next.length);
       sending = false;
+
+      if (unkept.length === 0) {
+        left.forget(writer);
+      }
 
       for (const kept of next.flatMap((write) => write.kept)) {
         kept();
@@ -212,7 +260,12 @@ function reviewing({ writer, send, failed }: Keeping): Reviewing {
 
       if (unkept.length > 0) {
         void sendLeaving(unkept);
+        left.keep({ writer, writes: leaving() });
       }
+    },
+    resend: () => {
+      resending = left.read();
+      void sendNext(false);
     },
   };
 }
@@ -225,10 +278,12 @@ export interface Sending {
 }
 
 // A view's review of the workspace, as reviewing has it, of a writer of its own, sending its
-// writes, and hearing those that couldn't be kept, with the latest of what does each.
+// writes, and hearing those that couldn't be kept, with the latest of what does each, and leaving
+// writes to the workspace's next view as `left` keeps them.
 export function reviewingThrough(
   workspace: string,
   latest: { readonly current: Sending },
+  left: LeftWrites,
 ): Reviewing {
   return reviewing({
     writer: newWriter(),
@@ -238,6 +293,7 @@ export function reviewingThrough(
     failed: () => {
       latest.current.failed();
     },
+    left,
   });
 }
 
