@@ -1,11 +1,13 @@
 import type { PluginTab } from "@getpaseo/plugin/client";
-import { useRpc, useWorkspace } from "@getpaseo/plugin/client";
+import { usePaseo, useRpc, useWorkspace } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
+import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 
 import { reviewedIn, sameReviewed, toldIn } from "../shared/kept-review";
 import { reviewChangeRpc } from "../shared/review";
+import { lastReviewOf, lastReviewQuery } from "./last-review";
 import { useLatest } from "./web";
 import { usePageHide } from "./window-events";
 import { reviewingThrough } from "./workspace-review";
@@ -26,6 +28,7 @@ const notSaved = "The review isn't saved on the workspace yet. Better Diff will 
 // host's other clients, as Paseo tells each of them of the workspace's metadata.
 export function KeptReview({ workspace, tab, children }: KeptReviewProps): ReactNode {
   const toast = useToast();
+  const paseo = usePaseo();
   const change = useRpc(reviewChangeRpc);
 
   const latest = useLatest({
@@ -40,8 +43,18 @@ export function KeptReview({ workspace, tab, children }: KeptReviewProps): React
   const shown = useSyncExternalStore(review.subscribe, review.value);
   const metadata = useWorkspace(workspace, (each) => each.metadata);
 
-  const reviewed =
+  const told =
     useWorkspace(workspace, (each) => reviewedIn(each.metadata), sameReviewed) ?? undefined;
+
+  const asked = useQuery(
+    lastReviewQuery(workspace, told, async () => {
+      const now = await paseo.workspaces.ref(workspace).refresh();
+
+      return now;
+    }),
+  );
+
+  const reviewed = lastReviewOf(told, asked);
 
   useEffect(() => {
     if (metadata !== null) {

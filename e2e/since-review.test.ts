@@ -18,9 +18,10 @@ import {
 } from "./commits";
 import { expect, test } from "./fixtures";
 import { heading, hunkBar, status } from "./keyboard";
+import { holdWorkspaces } from "./messages";
 import { button, group, line, openFile } from "./panel";
 import { comment, openReview, pending, review, sendTo } from "./review";
-import { answer, changedBars, sendReview, startWork } from "./since-review";
+import { answer, changedBars, forgetSentReview, sendReview, startWork } from "./since-review";
 
 test("once a review's sent, Commits has a row of the changes since, which says there are none until something changes, and then lists the files changed since, committed or not, and new ones, each diff going from the worktree as it was reviewed to the worktree as it is", async ({
   agents,
@@ -222,6 +223,39 @@ test("the changes since the last review stay selected once Paseo reloads", async
   await expect(line(page, "later")).toBeVisible();
 
   await page.reload();
+
+  await expect(sinceReviewBar(page)).toBeVisible();
+  await expect(changedBars(page)).toHaveCount(3);
+});
+
+test("the changes since the last review stay selected once Paseo reloads before it saves that the review was sent", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  startWork(repository);
+
+  const workspaces = await holdWorkspaces(page);
+
+  await app.openPanel();
+  await sendReview(page, agents);
+  answer(repository);
+  await showTab(page, "Commits");
+  await sinceReviewRow(page).click();
+  await expect(line(page, "later")).toBeVisible();
+  await expect
+    .poll(async () => {
+      const forgotten = await forgetSentReview(page);
+
+      return forgotten;
+    })
+    .toBe(true);
+
+  workspaces.hold();
+  await page.reload();
+  await expect.poll(workspaces.listed).toBe(true);
+  workspaces.release();
 
   await expect(sinceReviewBar(page)).toBeVisible();
   await expect(changedBars(page)).toHaveCount(3);

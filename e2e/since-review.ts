@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { z } from "zod";
 
 import { writeFile } from "../test/repository";
 import type { Agents } from "./agents";
@@ -39,4 +40,47 @@ export function answer(repository: string): void {
 // The bars of the files whose diffs show, each by its status and its path.
 export function changedBars(page: Page): Locator {
   return page.getByRole("group", { name: /^CHANGED /u });
+}
+
+// Has the browser's copy of the workspace, which Paseo shows until the daemon tells it of the
+// workspace as it is, be from before a review was sent of it, with how far the daemon had told it of
+// its workspaces forgotten too, as they are once Paseo reloads before it next saves both, a second
+// later. Gives whether the copy had one sent. A string, since the tests typecheck without the DOM
+// library.
+export async function forgetSentReview(page: Page): Promise<boolean> {
+  const forgotten = await page.evaluate(`new Promise((resolve, reject) => {
+    const opening = indexedDB.open("paseo-replica-row-store");
+
+    opening.onerror = () => reject(opening.error);
+    opening.onsuccess = () => {
+      const writing = opening.result.transaction("rows", "readwrite");
+      const rows = writing.objectStore("rows");
+      const reading = rows.getAll();
+      let sent = false;
+
+      reading.onsuccess = () => {
+        for (const row of reading.result) {
+          const copy = JSON.parse(row.payload);
+
+          if (copy.metadata?.["better-diff.review"]?.review.reviewed !== undefined) {
+            delete copy.metadata["better-diff.review"];
+            sent = true;
+          }
+
+          if (row.kind === "checkpoint") {
+            delete copy.cursors.workspaces;
+          }
+
+          rows.put({ ...row, payload: JSON.stringify(copy) });
+        }
+      };
+      writing.onerror = () => reject(writing.error);
+      writing.oncomplete = () => {
+        opening.result.close();
+        resolve(sent);
+      };
+    };
+  })`);
+
+  return z.boolean().parse(forgotten);
 }

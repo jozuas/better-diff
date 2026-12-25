@@ -44,6 +44,7 @@ export function requestOf(method: string): z.ZodType {
 export const listRequest = z.object({
   message: z.object({
     type: z.literal("plugin.rpc.invoke.request"),
+    requestId: z.string(),
     pluginId: z.literal(pluginId),
     method: z.literal("changes.list"),
   }),
@@ -227,5 +228,65 @@ export async function holdTold(
       }
     },
     answered: () => answered,
+  };
+}
+
+// The daemon's answer to the page's asking for its workspaces, as they are now.
+const workspacesAnswer = z.object({
+  message: z.object({ type: z.literal("fetch_workspaces_response") }),
+});
+
+// What keeps the daemon from telling the page of its workspaces, and lets it again, and whether the
+// page has had the changes it lists, since it connected again meanwhile.
+interface Unasked {
+  hold: () => void;
+  release: () => void;
+  listed: () => boolean;
+}
+
+// Once it's held, keeps all the daemon tells the page of its workspaces from reaching it, asked or
+// not, until it's released, as if the daemon were slow to, and lets everything else through. Before
+// the page connects.
+export async function holdWorkspaces(page: Page): Promise<Unasked> {
+  const kept: (() => void)[] = [];
+  let listed = false;
+  let holding = false;
+
+  await page.routeWebSocket(/./u, (socket) => {
+    const server = socket.connectToServer();
+    const since = holding;
+    let listing: string | undefined;
+
+    socket.onMessage((message) => {
+      listing ??= read(listRequest, message)?.message.requestId;
+      server.send(message);
+    });
+
+    server.onMessage((message) => {
+      const telling = read(workspaceUpdate, message) ?? read(workspacesAnswer, message);
+
+      if (holding && telling !== undefined) {
+        kept.push(() => {
+          socket.send(message);
+        });
+      } else {
+        socket.send(message);
+        listed ||= since && listing !== undefined && answers(message, listing);
+      }
+    });
+  });
+
+  return {
+    hold: () => {
+      holding = true;
+    },
+    release: () => {
+      holding = false;
+
+      for (const send of kept.splice(0)) {
+        send();
+      }
+    },
+    listed: () => listed,
   };
 }
