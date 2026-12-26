@@ -46,6 +46,7 @@ import { visitable } from "./review-keys";
 import type { ReviewKeys } from "./review-keys";
 import { openFileOf, reviewList } from "./review-list";
 import type { Opens, ShownFile } from "./review-list";
+import { ThreadSending } from "./send-threads";
 import { revealer, visiting } from "./visiting";
 import type { Revealing } from "./visiting";
 import { useLatest } from "./web";
@@ -343,11 +344,15 @@ function Reviewing({
   );
 }
 
-// The review, with the pull request's threads where they are here.
+// The review, with the pull request's threads where they are here, and what sends them to an agent.
 export function ReviewProvider(props: ReviewProviderProps): ReactElement {
   return (
     <PlacedThreads {...props}>
-      {(threads) => <Reviewing {...props} threads={threads} />}
+      {(threads) => (
+        <ThreadSending workspace={props.workspace} theme={props.theme}>
+          <Reviewing {...props} threads={threads} />
+        </ThreadSending>
+      )}
     </PlacedThreads>
   );
 }

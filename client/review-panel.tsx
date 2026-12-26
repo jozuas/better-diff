@@ -133,9 +133,7 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending; posting: Postin
           onMessage={(text) => {
             onChange({ kind: "message", text });
           }}
-          onSend={() => {
-            void sent.choice.choose();
-          }}
+          onSend={sent.onChoose}
           onList={() => {
             focus.to(order[0] ?? "message");
           }}

@@ -1,7 +1,8 @@
 import { useRpc } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
-import type { ReactElement, ReactNode } from "react";
-import { useMemo } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
+import { useMemo, useRef } from "react";
+import type { View } from "react-native";
 
 import { branchReviewRpc } from "../shared/branch-review";
 import { diffRpc } from "../shared/diff";
@@ -124,6 +125,9 @@ function useSend(review: SendingProps): (agents: AgentServer, to: Destination) =
 // The menu of agents that one's chosen from, and what sends the review to the one chosen.
 export interface Sending {
   choice: AgentChoice;
+  // The button that opens the menu, and what does as it does.
+  button: RefObject<View | null>;
+  onChoose: () => void;
   onSend: (to: Destination) => void;
 }
 
@@ -142,10 +146,12 @@ export function FeedbackSending({
   ...review
 }: FeedbackSendingProps): ReactElement {
   const send = useSend(review);
+  const button = useRef<View>(null);
 
   return (
     <AgentChoosing
       workspace={review.workspace}
+      listsFirst
       sendable={review.comments.length > 0}
       others={postable}
       disabled={review.attempts.sending}
@@ -154,6 +160,10 @@ export function FeedbackSending({
         <>
           {children({
             choice,
+            button,
+            onChoose: () => {
+              void choice.choose(button);
+            },
             onSend: (to) => {
               void send(choice.server, to);
             },

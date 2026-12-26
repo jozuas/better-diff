@@ -4,10 +4,10 @@ import type { ReactElement } from "react";
 import { useContext, useMemo } from "react";
 import { Text } from "react-native";
 
-import type { AgentChoice } from "./agent-choosing";
 import { AgentMenu } from "./agent-menu";
 import { agentsNotice, canSendTo } from "./feedback";
-import type { Agents, Destination } from "./feedback";
+import type { Agents } from "./feedback";
+import type { Sending } from "./feedback-sending";
 import { FontSizesContext } from "./fonts";
 import type { Attempts } from "./post-attempts";
 import type { Questions } from "./questions";
@@ -36,13 +36,11 @@ function AgentsNotice({ agents, theme }: AgentsNoticeProps): ReactElement | null
   );
 }
 
-interface SendFeedbackProps {
+interface SendFeedbackProps extends Sending {
   // Whether there's a comment pending to send an agent.
   sendable: boolean;
-  choice: AgentChoice;
   posting: Posting;
   attempts: Pick<Attempts, "sending" | "isPosting">;
-  onSend: (to: Destination) => void;
   // What asks before the review's posted.
   questions: Questions;
   theme: PluginTheme;
@@ -54,6 +52,8 @@ interface SendFeedbackProps {
 export function SendFeedback({
   sendable,
   choice,
+  button,
+  onChoose,
   posting,
   attempts,
   onSend,
@@ -66,14 +66,12 @@ export function SendFeedback({
     <>
       {sendable ? <AgentsNotice agents={choice.agents} theme={theme} /> : null}
       <TextButton
-        buttonRef={choice.button}
+        buttonRef={button}
         label={label}
         accessibilityLabel={label}
         look="primary"
         disabled={choice.unsendable}
-        onPress={() => {
-          void choice.choose();
-        }}
+        onPress={onChoose}
         theme={theme}
       />
       <AgentMenu

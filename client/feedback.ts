@@ -202,11 +202,12 @@ async function reviewNow(
   return reviewOf(directory, comments, (file) => diffs.get(fileKey(file)), branch);
 }
 
-// How a review went to an agent: sent, or queued until the turn it's taking ends.
+// How a message went to an agent: sent, or queued until the turn it's taking ends.
 type Went = "sent" | "queued";
 
-// Sends the review to the agent, or starts a new one with it, and gives how it went.
-async function sentTo(
+// Sends the message to the agent, with the review, if it has one, or starts a new one with it, and
+// gives how it went.
+export async function sentTo(
   server: AgentServer,
   to: Destination,
   prompt: string,
@@ -225,18 +226,16 @@ async function sentTo(
   return delivery === "queue" ? "queued" : "sent";
 }
 
-// What the panel says of who a review went to, by how it went: one queued is said to be until the
+// What the panel says of what went to whom, by how it went: what's queued is said to be until the
 // agent's turn ends, as Paseo doesn't say when it's sent then.
-const wentSaid: Record<Went, (label: string) => string> = {
-  sent: (label) => `Feedback sent to ${label}.`,
-  queued: (label) => `Feedback queued for ${label} until its turn ends.`,
+const wentSaid: Record<Went, (what: string, label: string) => string> = {
+  sent: (what, label) => `${what} sent to ${label}.`,
+  queued: (what, label) => `${what} queued for ${label} until its turn ends.`,
 };
 
-// What the panel says of who a review went to, and how, or that nothing was sent, where nothing went.
-function saidOf(to: Destination, went: Went | undefined): string {
-  return went === undefined
-    ? "Nothing was sent."
-    : wentSaid[went]("agent" in to ? to.agent.label : "a new agent");
+// What the panel says once what's named so went to an agent, or a new one.
+export function wentTo(what: string, to: Destination, went: Went): string {
+  return wentSaid[went](what, "agent" in to ? to.agent.label : "a new agent");
 }
 
 // Why comments weren't sent, as said of one and of several.
@@ -306,8 +305,10 @@ export async function feedbackTo(
     const went =
       attachments.length === 0 ? undefined : await sentTo(server, to, prompt, attachments);
 
+    const said = went === undefined ? "Nothing was sent." : wentTo("Feedback", to, went);
+
     return {
-      message: [saidOf(to, went), ...leftSaid(unsent, ["gone", "unread"], why)].join(" "),
+      message: [said, ...leftSaid(unsent, ["gone", "unread"], why)].join(" "),
       variant: went === undefined ? "warning" : "success",
       sent,
       reviewed: went === undefined ? undefined : await reviewedOf(server, worktree),

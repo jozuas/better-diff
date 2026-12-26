@@ -1,12 +1,13 @@
 import { usePaseo } from "@getpaseo/plugin/client";
+import { useToast } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { ReactNode, RefObject } from "react";
-import { useMemo, useRef, useState } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
+import { useMemo, useState } from "react";
 import type { View } from "react-native";
 
-import { offersNothing } from "./agent-items";
-import type { AgentsShown } from "./agent-items";
+import { keepsShut, nothingOffered, offeredBy } from "./agent-items";
+import type { AgentsShown, MenuFor } from "./agent-items";
 import { agentsIn, agentsPage, configOf } from "./feedback";
 import type { Agents, AgentServer } from "./feedback";
 
@@ -15,13 +16,11 @@ export interface AgentChoice {
   server: AgentServer;
   // The workspace's, as listed, if they are.
   agents: UseQueryResult<Agents>;
-  // The button that opens the menu, above which it opens.
-  button: RefObject<View | null>;
   shown: AgentsShown | undefined;
   // Whether it can't be opened: while what it's for can't be done, or there's nothing to choose.
   unsendable: boolean;
-  // Opens it, unless it can't be.
-  choose: () => Promise<void>;
+  // Opens it above the button, unless it can't be.
+  choose: (button: RefObject<View | null>) => Promise<void>;
   close: () => void;
 }
 
@@ -59,29 +58,28 @@ function useAgentServer(workspace: string): AgentServer {
   );
 }
 
-interface AgentChoosingProps {
+interface AgentChoosingProps extends MenuFor {
   // The workspace's ID, whose agents they are.
   workspace: string;
-  // Whether there's something to send them, and something else to choose.
-  sendable: boolean;
-  others: boolean;
+  // Whether they're listed before the menu's opened, so that it can't be while there's none.
+  listsFirst: boolean;
   // Whether nothing can be chosen now, as while something's being sent.
   disabled: boolean;
   // What sends to the one chosen.
   children: (choice: AgentChoice) => ReactNode;
 }
 
-// The menu of the workspace's agents its button opens, which lists them again first, so that it says
-// which are at work now.
+// The menu of the workspace's agents, which lists them again as it's opened, so that it says which are
+// at work now, and where there's nothing to choose then, says so instead.
 export function AgentChoosing({
   workspace,
-  sendable,
-  others,
+  listsFirst,
   disabled,
   children,
-}: AgentChoosingProps): ReactNode {
+  ...menu
+}: AgentChoosingProps): ReactElement {
+  const toast = useToast();
   const server = useAgentServer(workspace);
-  const button = useRef<View>(null);
   const [shown, setShown] = useState<AgentsShown>();
 
   const agents = useQuery({
@@ -91,18 +89,25 @@ export function AgentChoosing({
 
       return listed;
     },
+    enabled: listsFirst,
   });
 
-  const offered = { agents: sendable ? agents.data : undefined, others };
-  const unsendable = disabled || offersNothing(offered);
+  const unsendable = keepsShut({ disabled, listsFirst }, offeredBy(menu, agents.data));
 
-  // Opens the menu above its button, its right edge at the button's, with the agents as they are.
-  async function choose(): Promise<void> {
-    const { data } = await agents.refetch();
-    const listed = { agents: sendable ? data : undefined, others };
+  // Opens the menu above the button, its right edge at the button's, with the agents as they are.
+  async function open(button: RefObject<View | null>): Promise<void> {
+    const { data, error } = await agents.refetch();
+    const offered = offeredBy(menu, data);
+    const nothing = nothingOffered(offered, error);
+
+    if (nothing !== undefined) {
+      toast.show(nothing, { variant: "warning" });
+
+      return;
+    }
 
     button.current?.measureInWindow((x, y, width) => {
-      setShown({ point: { x: x + width, y }, now: Date.now(), ...listed });
+      setShown({ point: { x: x + width, y }, now: Date.now(), ...offered });
     });
   }
 
@@ -111,12 +116,11 @@ export function AgentChoosing({
       {children({
         server,
         agents,
-        button,
         shown,
         unsendable,
-        choose: async () => {
+        choose: async (button) => {
           if (!unsendable) {
-            await choose();
+            await open(button);
           }
         },
         close: () => {

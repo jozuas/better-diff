@@ -1,4 +1,4 @@
-import { agentSections, agentState, canSendTo, newAgentLabel } from "./feedback";
+import { agentSections, agentsNotice, agentState, canSendTo, newAgentLabel } from "./feedback";
 import type { Agents, Destination } from "./feedback";
 import type { MenuItem, Point } from "./menu";
 
@@ -9,9 +9,38 @@ interface Offered {
   others: boolean;
 }
 
+// What a menu of agents is opened for: whether there's something to send them, and something else to
+// choose.
+export interface MenuFor {
+  sendable: boolean;
+  others: boolean;
+}
+
+// What the menu has to choose from, by the agents as listed, if they are.
+export function offeredBy({ sendable, others }: MenuFor, agents: Agents | undefined): Offered {
+  return { agents: sendable ? agents : undefined, others };
+}
+
 // Whether the menu has nothing to choose from.
-export function offersNothing({ agents, others }: Offered): boolean {
+function offersNothing({ agents, others }: Offered): boolean {
   return !others && !canSendTo(agents);
+}
+
+// Whether the menu can't be opened: while nothing can be chosen now, as while something's being sent,
+// or where the agents are listed before it is, there's nothing to choose.
+export function keepsShut(
+  { disabled, listsFirst }: { disabled: boolean; listsFirst: boolean },
+  offered: Offered,
+): boolean {
+  return disabled || (listsFirst && offersNothing(offered));
+}
+
+// What's said in place of the menu, once the agents are listed for it, or couldn't be, while it has
+// nothing to choose from.
+export function nothingOffered(offered: Offered, error: Error | null): string | undefined {
+  return offersNothing(offered)
+    ? agentsNotice({ pending: false, error, agents: offered.agents })
+    : undefined;
 }
 
 // A menu of agents, while it's open: where it goes, the agents it lists, as they were when it opened,
