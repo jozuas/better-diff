@@ -1,7 +1,8 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { comparedCommit, feature, originMain } from "../test/compared";
-import { fetchedQuery, fetchedText } from "./fetched";
+import { comparedCommit, comparisonOf, feature, originMain } from "../test/compared";
+import type { Comparison } from "./comparison";
+import { baseTip, fetchedQuery } from "./fetched";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -57,14 +58,47 @@ test.each([
 test.each([
   [30, "just now"],
   [2 * 60 * 60, "2h ago"],
-])("fetched %i seconds before it's read, a remote says so, as the last time known", (ago, says) => {
-  const fetched = { remote: "upstream", at: 10_000 - ago };
+])(
+  "fetched %i seconds before it's read, the tip of the base's name says so, as the last time known",
+  (ago, says) => {
+    const fetched = { remote: "upstream", at: 10_000 - ago };
 
-  expect(fetchedText({ fetched, readAt: 10_000_000 })).toBe(
-    `Last known fetch of upstream: ${says}`,
-  );
+    expect(baseTip(comparisonOf(), { fetched, readAt: 10_000_000 })).toBe(
+      `Last known fetch of upstream: ${says}`,
+    );
+  },
+);
+
+test("the tip of a base nothing says was fetched, or that isn't read yet, says only its name, and so does the head's", () => {
+  expect(baseTip(comparisonOf(), { fetched: null, readAt: 10_000_000 })).toBeUndefined();
+  expect(baseTip(comparisonOf())).toBeUndefined();
+  expect(baseTip()).toBeUndefined();
 });
 
-test("a remote branch nothing says was fetched has nothing said of it", () => {
-  expect(fetchedText({ fetched: null, readAt: 10_000_000 })).toBeUndefined();
+const pullRequest = { number: 12, branch: "fix-login", base: "next", repository: "Ada/App" };
+
+const anHourAgo = { fetched: { remote: "origin", at: 6400 }, readAt: 10_000_000 };
+
+test("the tip of a default base that isn't known to be the pull request's says so, above when it was last fetched", () => {
+  const comparison = comparisonOf({ defaultFrom: "namesake", pullRequest });
+  const mayNotBe = "May not be the base of pull request #12, next in Ada/App";
+
+  expect(baseTip(comparison)).toBe(mayNotBe);
+  expect(baseTip(comparison, anHourAgo)).toBe(`${mayNotBe}\nLast known fetch of origin: 1h ago`);
+});
+
+test.each<[string, Partial<Comparison>]>([
+  ["the pull request's", { defaultFrom: "pullRequest", pullRequest }],
+  ["one kept for the branch, whatever its pull request's is", { defaultFrom: "kept", pullRequest }],
+  ["the default one of a branch without a pull request", { defaultFrom: "remote" }],
+  [
+    "one the tab picked, whatever the default one is",
+    {
+      defaultFrom: "namesake",
+      pullRequest,
+      picked: { base: "refs/remotes/origin/main", head: "worktree" },
+    },
+  ],
+])("the tip of the base's name says only when it was last fetched of %s", (_, given) => {
+  expect(baseTip(comparisonOf(given), anHourAgo)).toBe("Last known fetch of origin: 1h ago");
 });

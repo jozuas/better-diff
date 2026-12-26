@@ -4,7 +4,7 @@ import type { PullRequest } from "../shared/pull-request";
 import { baseCandidates, compare, withCandidates } from "../test/comparison";
 import { inRepository, runGit } from "../test/repository";
 
-// The branches its pull request can be into, the likeliest first.
+// The branch its pull request is into, and then those that only have its name, the likeliest first.
 const intoNext = ["refs/remotes/upstream/next", "refs/remotes/origin/next", "refs/heads/next"];
 
 // The pull request of the branch checked out, `work`, into `next` of the repository `upstream` is
@@ -35,34 +35,46 @@ test.each(["next", "main", "master", "trunk", "kept-by-paseo"])(
         picked: { base: "default", head: "worktree" },
         defaultBase: picked.base,
         defaultFrom: "pullRequest",
-        pullRequest: 12,
+        pullRequest,
       });
     });
   },
 );
 
 test.each([
-  ["of the remote it's on, where the repository has it", [], intoNext[0]],
-  ["of origin, where that remote's isn't there", intoNext.slice(0, 1), intoNext[1]],
-  ["here, where no remote's is", intoNext.slice(0, 2), intoNext[2]],
-])("the base of a pull request is the branch %s", async (_, gone, ref) => {
+  ["of the remote it's on, where the repository has it", [], intoNext[0], "pullRequest"],
+  [
+    "of origin with its name, where that remote's isn't there, though not known to be it",
+    intoNext.slice(0, 1),
+    intoNext[1],
+    "namesake",
+  ],
+  [
+    "here with its name, where no remote's is, though not known to be it",
+    intoNext.slice(0, 2),
+    intoNext[2],
+    "namesake",
+  ],
+])("the default base is, for that of a pull request, the branch %s", async (_, gone, ref, from) => {
   await inRepository(async (repository) => {
     withRemotes(repository, gone);
 
     await expect(compare(repository, { pullRequest: pullRequestOf() })).resolves.toMatchObject({
       defaultBase: { ref },
-      defaultFrom: "pullRequest",
+      defaultFrom: from,
     });
   });
 });
 
-test("a pull request whose base the repository hasn't leaves the default base as it is without one", async () => {
+test("a pull request whose base the repository hasn't leaves the default base as it is without one, and says which that is", async () => {
   await inRepository(async (repository) => {
     withRemotes(repository, intoNext);
 
-    await expect(compare(repository, { pullRequest: pullRequestOf() })).resolves.toStrictEqual({
+    const pullRequest = pullRequestOf();
+
+    await expect(compare(repository, { pullRequest })).resolves.toStrictEqual({
       ...(await compare(repository)),
-      pullRequest: 12,
+      pullRequest,
     });
   });
 });
@@ -72,10 +84,12 @@ test("the base kept for the branch is the default one in place of its pull reque
     withRemotes(repository);
 
     const bases = { "refs/heads/work": "refs/heads/master" };
+    const pullRequest = pullRequestOf();
 
-    await expect(
-      compare(repository, { bases, pullRequest: pullRequestOf() }),
-    ).resolves.toStrictEqual({ ...(await compare(repository, { bases })), pullRequest: 12 });
+    await expect(compare(repository, { bases, pullRequest })).resolves.toStrictEqual({
+      ...(await compare(repository, { bases })),
+      pullRequest,
+    });
   });
 });
 

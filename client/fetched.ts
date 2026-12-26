@@ -2,6 +2,8 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
 import type { Compared, fetchedRpc } from "../shared/comparison";
 import { agoOf } from "./commit-lists";
+import type { Comparison } from "./comparison";
+import { doubtOf } from "./picker";
 
 // When a remote branch is last known to have been fetched, if it is, and when that was read, in
 // milliseconds since 1970.
@@ -42,10 +44,20 @@ export function fetchedQuery(
   };
 }
 
-// What the tip of the base's name says of when it was last fetched, if anything says it was: the
-// last time that's known, as it can have been fetched since.
-export function fetchedText({ fetched, readAt }: Fetched): string | undefined {
+// When the base was last fetched, if anything says it was: the last time that's known, as it can have
+// been fetched since.
+function fetchedText({ fetched, readAt }: Fetched): string | undefined {
   return fetched === null
     ? undefined
     : `Last known fetch of ${fetched.remote}: ${agoOf(fetched.at, readAt).toLowerCase()}`;
+}
+
+// What the tip of the base's name says under it, of what's compared: that the base isn't known to be
+// the pull request's, where that's so, and when it was last fetched, once that's read, if anything
+// says it was. Nothing in the tip of the head's name, which is given nothing compared.
+export function baseTip(comparison?: Comparison, fetched?: Fetched): string | undefined {
+  const lines = [comparison && doubtOf(comparison), fetched && fetchedText(fetched)];
+  const says = lines.filter((line) => line !== undefined);
+
+  return says.length === 0 ? undefined : says.join("\n");
 }

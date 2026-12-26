@@ -63,13 +63,15 @@ export async function readPullRequest(
   };
 }
 
-// The branches here that can be the base of the pull request, by their full names, the likeliest
-// first: those of the remotes of the repository it's in, whose URLs name it, then `origin`'s, as
-// where the URL goes by another name, and then the local one.
+// The branches here with the name of the pull request's base, by their full names, the likeliest
+// first: those that are it, as last fetched, of the remotes of the repository the pull request is in,
+// whose URLs name it, and then its namesakes, which may not be it: `origin`'s, which is another
+// repository's where that's a fork, but the same one where the URL goes by another name, as one from
+// before it was renamed, and the local one, which can have been left where it was long ago.
 export async function pullRequestBases(
   directory: string,
   { base, repository }: PullRequest,
-): Promise<string[]> {
+): Promise<["pullRequest" | "namesake", string][]> {
   const output = await git(directory, "config", [
     "--null",
     "--get-regexp",
@@ -86,7 +88,11 @@ export async function pullRequestBases(
     .map((entry) => entry.slice("remote.".length, entry.indexOf(".url\n")));
 
   return [
-    ...[...remotes, "origin"].map((remote) => `refs/remotes/${remote}/${base}`),
-    `refs/heads/${base}`,
+    ...remotes.map((remote): ["pullRequest", string] => [
+      "pullRequest",
+      `refs/remotes/${remote}/${base}`,
+    ]),
+    ["namesake", `refs/remotes/origin/${base}`],
+    ["namesake", `refs/heads/${base}`],
   ];
 }

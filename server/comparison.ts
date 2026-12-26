@@ -136,17 +136,18 @@ const usualBases = [
 type DefaultFrom = NonNullable<RpcOutput<typeof comparisonRpc>["defaultFrom"]>;
 
 // What says which base is the default one: the one the workspace keeps for the branch checked out,
-// those that can be the base of the branch's pull request, the likeliest first, and the one Paseo
-// keeps for the worktree.
+// those that are the base of the branch's pull request, or have its name, and which each is, and the
+// one Paseo keeps for the worktree.
 interface GivenBases {
   kept: string | undefined;
-  pullRequest: readonly string[];
+  pullRequest: readonly [DefaultFrom, string][];
   paseo: string | undefined;
 }
 
 // The branches that can be the default base, whether or not the repository has them, by their full
 // names, and which each is, the first first: the one kept for the branch checked out, its pull
-// request's, the one Paseo keeps for the worktree, the remote's default branch, and the usual ones.
+// request's, those with that one's name, the one Paseo keeps for the worktree, the remote's default
+// branch, and the usual ones.
 function baseCandidates(
   refs: readonly Ref[],
   { kept, pullRequest, paseo }: GivenBases,
@@ -155,7 +156,7 @@ function baseCandidates(
 
   return [
     ["kept", kept],
-    ...pullRequest.map((ref): [DefaultFrom, string] => ["pullRequest", ref]),
+    ...pullRequest,
     ["paseo", paseo],
     ["remote", remoteHead?.names],
     ...usualBases.map((ref): [DefaultFrom, string] => ["usual", ref]),
@@ -301,7 +302,7 @@ export async function readComparison({
     },
     defaultBase: defaultBase ?? null,
     defaultFrom: byDefault?.from ?? null,
-    pullRequest: ofBranch?.number ?? null,
+    pullRequest: ofBranch,
     pushed: pushTargetOf(branches, target, comparedWith),
     ...(await between(directory, comparedWith?.commit ?? null, (otherHead ?? worktree).commit)),
     version: commitsVersion(

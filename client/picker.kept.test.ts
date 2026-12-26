@@ -24,6 +24,10 @@ const listed = {
   readAt: 0,
 };
 
+const pullRequest = { number: 12, branch: "fix-login", base: "next", repository: "Ada/App" };
+
+const notFetched = "Pull request #12's base, next in Ada/App, isn't fetched";
+
 const keptMain: Partial<Comparison> = { defaultFrom: "kept", defaultBase: originMain };
 
 function rowsOf(comparison: Comparison, picking: Picking = "base"): PickerRow[] {
@@ -40,17 +44,25 @@ function keptBy(comparison: Comparison, picking: Picking = "base"): [string, str
 }
 
 test.each([
-  ["kept", "Kept for fix-login"],
-  ["pullRequest", "Base of pull request #12"],
-  ["paseo", "Paseo's base for the worktree"],
-  ["remote", "The default branch of origin"],
-  ["usual", ""],
-] as const)("the default base's row says where it comes from, from %j: %j", (defaultFrom, says) => {
-  const [first] = rowsOf(comparisonOf({ defaultFrom, pullRequest: 12 }));
+  ["kept", null, "Kept for fix-login"],
+  ["kept", pullRequest, "Kept for fix-login"],
+  ["pullRequest", pullRequest, "Base of pull request #12"],
+  ["paseo", null, "Paseo's base for the worktree"],
+  ["remote", null, "The default branch of origin"],
+  ["usual", null, ""],
+  ["namesake", pullRequest, "May not be the base of pull request #12, next in Ada/App"],
+  ["paseo", pullRequest, notFetched],
+  ["remote", pullRequest, notFetched],
+  ["usual", pullRequest, notFetched],
+] as const)(
+  "the default base's row says where it comes from, or that it isn't known to be the pull request's, from %j, with the pull request %j: %j",
+  (defaultFrom, of, says) => {
+    const [first] = rowsOf(comparisonOf({ defaultFrom, pullRequest: of }));
 
-  expect(first).toHaveProperty("label", "Default: origin/main");
-  expect(first).toHaveProperty("detail", says);
-});
+    expect(first).toHaveProperty("label", "Default: origin/main");
+    expect(first).toHaveProperty("detail", says);
+  },
+);
 
 test("the head's default says nothing of where a base comes from", () => {
   const [first] = pickerList("head", comparisonOf(keptMain), {

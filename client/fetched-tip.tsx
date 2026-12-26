@@ -5,16 +5,16 @@ import type { ReactElement } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 
 import { fetchedRpc } from "../shared/comparison";
-import type { Compared } from "../shared/comparison";
-import { fetchedQuery, fetchedText } from "./fetched";
+import type { Comparison } from "./comparison";
+import { baseTip, fetchedQuery } from "./fetched";
 import { WholeTip } from "./shortcut-tip";
 
 interface FetchedTipProps {
   directory: string;
   // The name, whole, with the key that opens its picker.
   text: string;
-  // The base, for its name's tip, and none for the head's.
-  base: Compared | null;
+  // What's compared, for the tip of its base's name, and none for the head's.
+  comparison: Comparison | undefined;
   // Whether the pointer is over the name, and not pressing it.
   resting: boolean;
   style: StyleProp<ViewStyle>;
@@ -22,21 +22,23 @@ interface FetchedTipProps {
 }
 
 // What one of the two names says once the pointer rests on it: the name, whole, and under the
-// base's, when it was last fetched, as far as that's known.
+// base's, that it isn't known to be the pull request's, where it's there in place of that, and when it
+// was last fetched, as far as that's known.
 export function FetchedTip({
   directory,
   text,
-  base,
+  comparison,
   resting,
   style,
   theme,
 }: FetchedTipProps): ReactElement {
+  const base = comparison?.base ?? null;
   const { data } = useQuery(fetchedQuery(directory, base, resting, useRpc(fetchedRpc)));
 
   return (
     <WholeTip
       text={text}
-      detail={data && fetchedText(data)}
+      detail={baseTip(comparison, data)}
       resting={resting}
       style={style}
       theme={theme}

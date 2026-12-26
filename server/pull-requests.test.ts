@@ -84,12 +84,16 @@ test.each([
   await expect(readOf(workspace)).resolves.toStrictEqual({ read: false, pullRequest: null });
 });
 
-test("the base of a pull request is a branch of the remotes whose URLs name its repository, in either case, then origin's, and then the local one", async () => {
+test("the base of a pull request is known to be a branch of the remotes whose URLs name its repository, in either case, and not to be origin's by that name, or the local one", async () => {
   await inRepository(async (repository) => {
     const next = { number: 12, branch: "fix-login", base: "next", repository: "Ada/App" };
-    const usual = ["refs/remotes/origin/next", "refs/heads/next"];
 
-    await expect(pullRequestBases(repository, next)).resolves.toStrictEqual(usual);
+    const namesakes = [
+      ["namesake", "refs/remotes/origin/next"],
+      ["namesake", "refs/heads/next"],
+    ];
+
+    await expect(pullRequestBases(repository, next)).resolves.toStrictEqual(namesakes);
 
     for (const [remote, url] of [
       ["origin", "https://github.com/grace/app.git"],
@@ -104,9 +108,9 @@ test("the base of a pull request is a branch of the remotes whose URLs name its 
     runGit(repository, ["config", "remote.other.pushurl", "https://github.com/ada/app"]);
 
     await expect(pullRequestBases(repository, next)).resolves.toStrictEqual([
-      "refs/remotes/fork.of.ada/next",
-      "refs/remotes/upstream/next",
-      ...usual,
+      ["pullRequest", "refs/remotes/fork.of.ada/next"],
+      ["pullRequest", "refs/remotes/upstream/next"],
+      ...namesakes,
     ]);
   });
 });

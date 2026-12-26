@@ -189,13 +189,41 @@ interface Read {
   named: Commit | null | undefined;
 }
 
-// Where the default base comes from, but for one of the usual names, which says so itself.
-const sources = new Map<Comparison["defaultFrom"], (comparison: Comparison) => string>([
-  ["kept", ({ worktree }) => `Kept for ${worktree.name}`],
-  ["pullRequest", ({ pullRequest }) => `Base of pull request #${pullRequest}`],
-  ["paseo", () => "Paseo's base for the worktree"],
-  ["remote", () => "The default branch of origin"],
+// Where the default base comes from, but for one kept for the branch checked out, or of its pull
+// request, and one of the usual names, which says so itself.
+const sources = new Map<Comparison["defaultFrom"], string>([
+  ["paseo", "Paseo's base for the worktree"],
+  ["remote", "The default branch of origin"],
 ]);
+
+// What the default base is to the base of the pull request, of a branch that has one: that, or in
+// place of it, one with its name that may not be it, or another.
+function ofPullRequest({ defaultFrom, pullRequest }: Comparison): string | undefined {
+  if (pullRequest === null) {
+    return undefined;
+  }
+
+  const { number, base, repository } = pullRequest;
+
+  if (defaultFrom === "pullRequest") {
+    return `Base of pull request #${number}`;
+  }
+
+  return defaultFrom === "namesake"
+    ? `May not be the base of pull request #${number}, ${base} in ${repository}`
+    : `Pull request #${number}'s base, ${base} in ${repository}, isn't fetched`;
+}
+
+// That the base isn't known to be the base of the branch's pull request, where it's the default one,
+// there in place of that, as what the branch changes since it may then not be what the pull request
+// changes.
+export function doubtOf(comparison: Comparison): string | undefined {
+  const { picked, defaultFrom } = comparison;
+
+  return picked.base !== "default" || defaultFrom === "kept" || defaultFrom === "pullRequest"
+    ? undefined
+    : ofPullRequest(comparison);
+}
 
 // The default of the picker of one of the two: the default base, in the base's picker, if there is
 // one, with where it comes from, and the worktree, in the head's.
@@ -206,7 +234,10 @@ function usualOf(picking: Picking, comparison: Comparison): Listed["usual"] {
     return { name: worktree.name, detail: "", pick: "worktree" };
   }
 
-  const detail = sources.get(defaultFrom)?.(comparison) ?? "";
+  const detail =
+    defaultFrom === "kept"
+      ? `Kept for ${worktree.name}`
+      : (ofPullRequest(comparison) ?? sources.get(defaultFrom) ?? "");
 
   return defaultBase === null ? null : { name: defaultBase.name, detail, pick: "default" };
 }

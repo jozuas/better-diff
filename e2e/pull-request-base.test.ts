@@ -63,6 +63,40 @@ test("the default base is the branch the pull request is into, on the remote it'
   );
 });
 
+test("a default base that isn't known to be the pull request's says so in the Default row, and in the tip of its name: one with that base's name, and any other", async ({
+  app,
+  page,
+  repository,
+}) => {
+  withFork(repository);
+  runGit(repository, ["remote", "remove", "upstream"]);
+
+  const mayNotBe = "May not be the base of pull request #12, next in ada/app";
+  const notFetched = "Pull request #12's base, next in ada/app, isn't fetched";
+
+  await answerPullRequest(page, intoNext);
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await expect(comparisonBar(page, "origin/next...fix-login")).toBeVisible();
+  await button(page, "Base: origin/next").hover();
+
+  await expect(page.getByRole("tooltip")).toContainText(mayNotBe);
+
+  await button(page, "Base: origin/next").click();
+
+  await expect(pickerRow(page, "base", "Default: origin/next")).toContainText(mayNotBe);
+
+  await page.keyboard.press("Escape");
+  runGit(repository, ["update-ref", "-d", "refs/remotes/origin/next"]);
+
+  await expect(comparisonBar(page, "origin/release...fix-login")).toBeVisible();
+
+  await button(page, "Base: origin/release").click();
+
+  await expect(pickerRow(page, "base", "Default: origin/release")).toContainText(notFetched);
+  expect(runGit(repository, ["branch", "--all", "--list", "*next"])).toBe("");
+});
+
 test("a pull request opened, or gone, while Better Diff is open changes the default base within ten seconds or so", async ({
   app,
   page,

@@ -75,8 +75,8 @@ interface NameProps {
   label: string;
   name: string;
   directory: string;
-  // The base, for its name, whose tip says when it was last fetched.
-  fetched: Comparison["base"];
+  // What's compared, for the base's name, whose tip says more of it.
+  comparison?: Comparison;
   // Where its tip shows from, where that's elsewhere than the bar's right edge.
   tipStyle?: ViewStyle;
   // How the key that opens its picker is written.
@@ -88,14 +88,14 @@ interface NameProps {
 
 // One of the two names, which opens its picker. One too long for its room is cut short at its
 // start, as it's their ends that tell branches apart, and shows whole once the pointer rests on it,
-// the base's with when it was last fetched. With focus on it, as once its picker closes, the arrows
+// the base's with what its tip says of it. With focus on it, as once its picker closes, the arrows
 // move focus to what's open, as they do with focus nowhere keys act on.
 function Name({
   buttonRef,
   label,
   name,
   directory,
-  fetched,
+  comparison,
   tipStyle,
   shortcut,
   onPress,
@@ -129,7 +129,7 @@ function Name({
           <FetchedTip
             directory={directory}
             text={nameTip(name, shortcut)}
-            base={fetched}
+            comparison={comparison}
             resting={hovered && !pressed}
             style={tipStyle}
             theme={theme}
@@ -288,7 +288,7 @@ function TwoNames({ base, head, unrelated, styles, ...picking }: TwoNamesProps):
             label="Base"
             name={base}
             directory={directory}
-            fetched={comparison.base}
+            comparison={comparison}
             tipStyle={styles.baseTip}
             shortcut={compareKeyText("base", onMac())}
             onPress={() => {
@@ -303,7 +303,6 @@ function TwoNames({ base, head, unrelated, styles, ...picking }: TwoNamesProps):
             label="Head"
             name={head}
             directory={directory}
-            fetched={null}
             shortcut={compareKeyText("head", onMac())}
             onPress={() => {
               onPicking("head");
