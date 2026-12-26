@@ -562,7 +562,7 @@ Being built. The review threads of the branch's pull request show under the line
 
   It stays pending, and can still go to an agent.
 
-- One on several lines is posted on them from the first to the last. Where GitHub can't have them so, as where its diff doesn't show the first, it's posted on the last alone, and the review says so before.
+- One on several lines is posted on them from the first to the last. Where GitHub can't have them so, as where its diff doesn't show the first, it's posted on the last alone, and the review says so before. But where the first isn't committed or pushed, or the pull request hasn't it, it can't be posted, for the same reason as on that line alone, as what it says may be about that line.
 - The comments and replies posted no longer pend, nor does the message, unless they were changed meanwhile, as with those sent to an agent. But the worktree last reviewed stays the one last sent to an agent, so what's changed since goes from there still, and the files marked as reviewed stay so.
 - A review posted can't be restored, as Restore sent review would have it posted twice.
 - A toast says what was posted, and how many weren't and why, with the pull request's threads read again, so that they show under their lines. Where nothing was, the review goes on saying why until the next try, with a link where there's something to do about it on GitHub.
