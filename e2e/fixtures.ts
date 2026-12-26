@@ -8,6 +8,8 @@ import { inRepository } from "../test/repository";
 import { agentsOn, sendRequest } from "./agents";
 import type { Agents } from "./agents";
 import { errorsIn } from "./errors";
+import { withPulls } from "./github";
+import type { OpenPull } from "./github";
 import {
   actionRequest,
   diffReadRequest,
@@ -94,6 +96,8 @@ interface Fixtures extends Record<"pageErrors" | "pluginLogs", void> {
   // Has Paseo make a worktree of the repository, as a workspace of its own, as it makes one for an
   // agent, and gives what opens the plugin's screens in it. Archived after the test.
   paseoWorktree: (worktree: PaseoWorktree) => Promise<App>;
+  // Opens a pull request of the branch checked out in the repository, on the tests' GitHub.
+  pullRequest: OpenPull;
 }
 
 const watchRequest = z.object({
@@ -347,6 +351,10 @@ export const test = base.extend<Fixtures>({
     await inPaseoWorktrees(daemon, repository, async (make) => {
       await provide(async (worktree) => appOn(page, daemon, await make(worktree)));
     });
+  },
+
+  pullRequest: async ({ repository }, provide) => {
+    await withPulls(repository, provide);
   },
 
   otherDevice: async ({ browser, viewport, daemon, workspace }, provide) => {

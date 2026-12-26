@@ -1,0 +1,141 @@
+import type { z } from "zod";
+
+import { hasCommit, headOf, newReview, Refusal, threadOn, timeOf } from "./github-state";
+import type { Next, Pull, Review, Thread } from "./github-state";
+
+type NewReview = z.output<typeof newReview>;
+
+export type ReviewEvent = "COMMENT" | "APPROVE" | "REQUEST_CHANGES";
+
+const states = {
+  COMMENT: "COMMENTED",
+  APPROVE: "APPROVED",
+  REQUEST_CHANGES: "CHANGES_REQUESTED",
+} as const;
+
+export function refuseLocked({ isLocked }: Pull): void {
+  if (isLocked) {
+    throw new Refusal("UNPROCESSABLE", "Unable to create comment because issue is locked.");
+  }
+}
+
+function commentsOf(pull: Pull, review: Review): number {
+  return pull.threads.flatMap(({ comments }) => comments.filter((one) => one.review === review))
+    .length;
+}
+
+export function addComment(
+  next: Next,
+  thread: Thread,
+  review: Review,
+  body: string,
+): Thread["comments"][number] {
+  const number = next();
+  const comment = { id: `PRRC_${number}`, number, review, body, createdAt: timeOf(number) };
+
+  thread.comments.push(comment);
+
+  return comment;
+}
+
+interface Started {
+  review: Review;
+  threads: Thread[];
+}
+
+// Has a review with its threads, all of them, or none where one can't be, and no review.
+export function startReview(
+  next: Next,
+  pull: Pull,
+  { author, state, body, commit = headOf(pull), threads, replies }: NewReview,
+  isAnywhere: boolean,
+): Started {
+  if (!hasCommit(pull, commit)) {
+    throw new Refusal("VALIDATION", "The commitOID is not part of the pull request");
+  }
+
+  const number = next();
+  const createdAt = timeOf(number);
+
+  const review = {
+    id: `PRR_${number}`,
+    number,
+    author,
+    state,
+    body,
+    commit,
+    createdAt,
+    submittedAt: state === "PENDING" ? null : createdAt,
+  };
+
+  const started = threads.map((draft) =>
+    threadOn({ pull, commit, id: `PRRT_${next()}` }, draft, isAnywhere),
+  );
+
+  for (const thread of started) {
+    addComment(next, thread, review, thread.body);
+  }
+
+  for (const { thread: id, body: reply } of replies) {
+    const thread = pull.threads.find((one) => one.id === id);
+
+    if (thread === undefined) {
+      throw new Error(`No thread ${id}`);
+    }
+
+    addComment(next, thread, review, reply);
+  }
+
+  pull.reviews.push(review);
+  pull.threads.push(...started);
+  pull.ids.push(review.id, ...started.map(({ id }) => id));
+
+  return { review, threads: started };
+}
+
+// Publishes a pending review, with the message, or its own where it's given none.
+export function submitReview(
+  next: Next,
+  pull: Pull,
+  review: Review,
+  { event, body }: { event: ReviewEvent; body?: string | null | undefined },
+): void {
+  refuseLocked(pull);
+
+  if (review.state !== "PENDING") {
+    throw new Refusal("UNPROCESSABLE", "Review has already been submitted");
+  }
+
+  if (event !== "COMMENT" && pull.author === review.author) {
+    throw new Refusal(
+      "UNPROCESSABLE",
+      event === "APPROVE"
+        ? "Review Can not approve your own pull request"
+        : "Review Can not request changes on your own pull request",
+    );
+  }
+
+  const message = body ?? review.body;
+
+  // GitHub says no more than that.
+  if (event !== "APPROVE" && message === "" && commentsOf(pull, review) === 0) {
+    throw new Refusal("UNPROCESSABLE", "");
+  }
+
+  review.state = states[event];
+  review.body = message;
+  review.submittedAt = timeOf(next());
+}
+
+export function deleteReview(pull: Pull, review: Review): void {
+  if (review.state !== "PENDING") {
+    throw new Refusal("UNPROCESSABLE", "Can not delete a non-pending pull request review");
+  }
+
+  for (const thread of pull.threads) {
+    thread.comments = thread.comments.filter((comment) => comment.review !== review);
+  }
+
+  pull.threads = pull.threads.filter(({ comments }) => comments.length > 0);
+  pull.reviews = pull.reviews.filter((one) => one !== review);
+}

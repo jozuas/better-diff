@@ -1,0 +1,200 @@
+import { randomUUID } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
+import type { IncomingMessage } from "node:http";
+import { dirname, join } from "node:path";
+import { text } from "node:stream/consumers";
+
+import { expect } from "@playwright/test";
+import { z } from "zod";
+
+import { host } from "../test/github";
+import { postedReview, startedReview } from "../test/github-model";
+import type { PostedReview } from "../test/github-model";
+import { asked } from "../test/github-server";
+import type { Asked, failure } from "../test/github-server";
+import type { newReview, pullChange } from "../test/github-state";
+import { makeExecutable, runGit } from "../test/repository";
+import { testsPath } from "./github-server";
+import type { told } from "./github-server";
+
+type Told = z.input<typeof told>;
+
+// Has the tests' GitHub, which runs in the process of e2e/global-setup.ts, do it, and gives what comes
+// of it.
+async function tell<T>(call: Told, schema: z.ZodType<T>): Promise<T> {
+  const response = await new Promise<IncomingMessage>((resolve, reject) => {
+    const asking = request(
+      { socketPath: process.env["PASEO_E2E_GITHUB"], path: testsPath, method: "POST" },
+      resolve,
+    );
+
+    asking.on("error", reject);
+    asking.end(JSON.stringify(call));
+  });
+
+  const said = await text(response);
+
+  if (response.statusCode !== 200) {
+    throw new Error(said);
+  }
+
+  return schema.parse(JSON.parse(said));
+}
+
+// Where the repository's copy of what the tests' GitHub keeps is: removed with it.
+function servedFor(repository: string): string {
+  return join(repository, ".git", "github");
+}
+
+// Has git in the repository reach the tests' GitHub's repositories over ssh, by a command in ssh's
+// place that runs what it's asked to, as ssh does there, in the directory they're served from.
+function serveOverSsh(repository: string): void {
+  const served = servedFor(repository);
+
+  mkdirSync(served, { recursive: true });
+  writeFileSync(
+    join(served, "ssh"),
+    `#!/bin/sh
+for command; do :; done
+cd '${served}' && eval "$command"
+`,
+  );
+  makeExecutable(served, "ssh");
+  runGit(repository, ["config", "core.sshCommand", `'${join(served, "ssh")}'`]);
+}
+
+// Makes the repository on the tests' GitHub, with the branches, each as the revision, has the remote
+// be it, and fetches from it. Gives where it's kept.
+function hostRepository(
+  repository: string,
+  remote: string,
+  name: string,
+  branches: readonly string[],
+): string {
+  const kept = join(servedFor(repository), `${name}.git`);
+
+  mkdirSync(dirname(kept), { recursive: true });
+  runGit(repository, ["init", "--quiet", "--bare", kept]);
+  runGit(repository, ["remote", "add", remote, `git@${host}:${name}.git`]);
+  runGit(repository, ["push", "--quiet", remote, ...branches]);
+  runGit(repository, ["fetch", "--quiet", remote]);
+
+  return kept;
+}
+
+interface Opening {
+  number?: number;
+  title?: string;
+  author?: string;
+  // The local branch that the pull request is into, on GitHub by the same name.
+  base?: string;
+  // Whether the branch is a fork's, which is `origin` then, and the repository the pull request is in
+  // `upstream`.
+  isFork?: boolean;
+}
+
+// A pull request on the tests' GitHub, and what a test does with it and sees of it. Every test, and
+// both daemons, share that GitHub, so each pull request is in a repository of its own.
+interface PullOnGitHub {
+  url: string;
+  // As `ada/app`.
+  repository: string;
+  change: (change: z.input<typeof pullChange>) => Promise<void>;
+  // Has someone leave a review on GitHub's own page, and gives its ID and its threads'.
+  review: (review: z.input<typeof newReview>) => Promise<z.infer<typeof startedReview>>;
+  // Those posted to it, and those pending, which only who they're by sees.
+  reviews: () => Promise<PostedReview[]>;
+  // Has the next request that's of it, and that the failure is of, fail as it says.
+  fail: (failing: Omit<z.input<typeof failure>, "pull">) => Promise<void>;
+  // What Better Diff has asked of it.
+  asked: () => Promise<Asked[]>;
+}
+
+// Opens a pull request of the branch checked out in the repository on the tests' GitHub, with `main`
+// there as well, and has the repository's remotes be what's on GitHub.
+async function openPull(
+  repository: string,
+  { base = "main", isFork = false, ...opening }: Opening = {},
+): Promise<PullOnGitHub> {
+  const app = `app-${randomUUID().slice(0, 8)}`;
+  const name = `ada/${app}`;
+  const head = runGit(repository, ["branch", "--show-current"]).trim();
+  const bases = [...new Set(["main", base])];
+
+  serveOverSsh(repository);
+
+  const [directory, fork] = isFork
+    ? [
+        hostRepository(repository, "upstream", name, bases),
+        {
+          repository: `grace/${app}`,
+          directory: hostRepository(repository, "origin", `grace/${app}`, ["main", head]),
+        },
+      ]
+    : [hostRepository(repository, "origin", name, [...bases, head]), undefined];
+
+  // As `git push --set-upstream` does, by which gh finds a fork's pull request.
+  runGit(repository, ["branch", "--quiet", `--set-upstream-to=origin/${head}`]);
+
+  const url = await tell(
+    { do: "open", pull: { number: 12, ...opening, repository: name, directory, base, head, fork } },
+    z.string(),
+  );
+
+  return {
+    url,
+    repository: name,
+    change: async (change) => {
+      await tell({ do: "change", url, change }, z.null());
+    },
+    review: async (review) => {
+      const made = await tell({ do: "review", url, review }, startedReview);
+
+      return made;
+    },
+    reviews: async () => {
+      const reviews = await tell({ do: "reviews", url }, z.array(postedReview));
+
+      return reviews;
+    },
+    fail: async (failing) => {
+      await tell({ do: "fail", failing: { ...failing, pull: url } }, z.null());
+    },
+    asked: async () => {
+      const all = await tell({ do: "asked", url }, z.array(asked));
+
+      return all;
+    },
+  };
+}
+
+export type OpenPull = (opening?: Opening) => Promise<PullOnGitHub>;
+
+// Runs the test with what opens pull requests of the repository, as in openPull. What Better Diff
+// asked of them that the tests' GitHub refused as nonsense, as a field GitHub doesn't have, fails the
+// test, whatever it made of it.
+export async function withPulls(
+  repository: string,
+  test: (open: OpenPull) => Promise<void>,
+): Promise<void> {
+  const opened: PullOnGitHub[] = [];
+
+  await test(async (opening) => {
+    const pull = await openPull(repository, opening);
+
+    opened.push(pull);
+
+    return pull;
+  });
+
+  const problems = await Promise.all(
+    opened.map(async (pull) => {
+      const all = await pull.asked();
+
+      return all.flatMap((one) => one.problems);
+    }),
+  );
+
+  expect(problems.flat(), "nonsense asked of GitHub").toStrictEqual([]);
+}

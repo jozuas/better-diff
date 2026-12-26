@@ -299,9 +299,9 @@
       }
     },
     {
-      // The one module that runs git. An override replaces a rule's options rather than merging
-      // them, so this repeats the patterns above.
-      "files": ["server/git.ts"],
+      // The one module that runs git, and the one that runs GitHub's CLI. An override replaces a
+      // rule's options rather than merging them, so this repeats the patterns above.
+      "files": ["server/git.ts", "server/gh.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",

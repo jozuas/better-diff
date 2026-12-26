@@ -1,0 +1,291 @@
+import { z } from "zod";
+
+import { Thing } from "./github-answers";
+import { headOf, placeNow, readBranches, Refusal } from "./github-state";
+import type { Comment, Pull, Review, Thread } from "./github-state";
+import type { Variables } from "./graphql";
+
+const page = z.object({
+  first: z.int().nullish(),
+  last: z.int().nullish(),
+  after: z.string().nullish(),
+});
+
+// The things a page at a time, as the arguments say.
+function connectionOf(type: string, name: string, things: Thing[], args: Variables): Thing {
+  const { first, last, after } = page.parse(args);
+  const count = first ?? last ?? undefined;
+
+  if (count === undefined) {
+    throw new Refusal(
+      "MISSING_PAGINATION_BOUNDARIES",
+      `You must provide a \`first\` or \`last\` value to properly paginate the \`${name}\` connection.`,
+    );
+  }
+
+  if (count > 100) {
+    throw new Refusal(
+      "EXCESSIVE_PAGINATION",
+      `Requesting ${count} records on the \`${name}\` connection exceeds the \`first\` limit of 100 records.`,
+    );
+  }
+
+  const start = Number(/^after:(?<at>\d+)$/u.exec(after ?? "after:0")?.groups?.["at"]);
+  const left = things.slice(start);
+  const nodes = first === count ? left.slice(0, count) : left.slice(-count);
+  const end = first === count ? start + nodes.length : things.length;
+
+  return new Thing(`${type}Connection`, {
+    totalCount: things.length,
+    pageInfo: new Thing("PageInfo", {
+      hasNextPage: end < things.length,
+      endCursor: nodes.length === 0 ? null : `after:${end}`,
+    }),
+    nodes,
+  });
+}
+
+function commitOf(oid: string): Thing {
+  return new Thing("Commit", { oid });
+}
+
+export function userOf(login: string): Thing {
+  return new Thing("User", {
+    id: `U_${login}`,
+    login,
+    avatarUrl: `https://avatars.github.localhost/${login}`,
+  });
+}
+
+const chosen = z.object({
+  author: z.string().nullish(),
+  states: z
+    .array(z.enum(["PENDING", "COMMENTED", "APPROVED", "CHANGES_REQUESTED", "DISMISSED"]))
+    .nullish(),
+});
+
+const numbered = z.object({ number: z.int() });
+
+// What someone sees of GitHub.
+export interface View {
+  // Those that aren't pending, or are their own.
+  reviews: (pull: Pull) => Review[];
+  threads: (pull: Pull) => Thread[];
+  // A repository, by its name, with the pull requests to it.
+  repository: (name: string, pulls: readonly Pull[]) => Thing;
+  pull: (pull: Pull) => Thing;
+  review: (pull: Pull, review: Review) => Thing;
+  thread: (pull: Pull, thread: Thread) => Thing;
+  comment: (pull: Pull, thread: Thread, comment: Comment) => Thing;
+}
+
+export function viewOf(viewer: string): View {
+  function isSeen({ author, state }: Review): boolean {
+    return state !== "PENDING" || author === viewer;
+  }
+
+  function commentsIn({ comments }: Thread): Comment[] {
+    return comments.filter(({ review }) => isSeen(review));
+  }
+
+  const view: View = {
+    reviews: (pull) => pull.reviews.filter(isSeen),
+
+    threads: (pull) => pull.threads.filter((thread) => commentsIn(thread).length > 0),
+
+    repository: (name, pulls) =>
+      new Thing(
+        "Repository",
+        {
+          id: `R_${name}`,
+          nameWithOwner: name,
+          isArchived: false,
+          isLocked: false,
+          viewerPermission: pulls[0]?.permission ?? "READ",
+        },
+        {
+          pullRequest: (args) => {
+            const { number } = numbered.parse(args);
+            const pull = pulls.find((one) => one.repository === name && one.number === number);
+
+            if (pull === undefined) {
+              throw new Refusal(
+                "NOT_FOUND",
+                `Could not resolve to a PullRequest with the number of ${number}.`,
+              );
+            }
+
+            readBranches(pull);
+
+            return view.pull(pull);
+          },
+        },
+      ),
+
+    pull: (pull) => {
+      const { id, url, number, title, state, author, isDraft, isLocked, base, head } = pull;
+
+      return new Thing(
+        "PullRequest",
+        {
+          id,
+          number,
+          url,
+          title,
+          state,
+          isDraft,
+          author: userOf(author),
+          locked: isLocked,
+          activeLockReason: null,
+          viewerDidAuthor: author === viewer,
+          viewerCanUpdate: author === viewer || pull.permission === "WRITE",
+          baseRefName: base.name,
+          baseRefOid: base.commit,
+          headRefName: head.name,
+          headRefOid: headOf(pull),
+          isCrossRepository: pull.fork !== undefined,
+          reviewDecision: null,
+        },
+        {
+          headRepository: () => view.repository(pull.fork?.repository ?? pull.repository, [pull]),
+          reviews: (args) => {
+            const { author: by, states } = chosen.parse(args);
+
+            const reviews = view
+              .reviews(pull)
+              .filter((one) => (by ?? one.author) === one.author)
+              .filter((one) => states?.includes(one.state) !== false);
+
+            return connectionOf(
+              "PullRequestReview",
+              "reviews",
+              reviews.map((review) => view.review(pull, review)),
+              args,
+            );
+          },
+          reviewThreads: (args) =>
+            connectionOf(
+              "PullRequestReviewThread",
+              "reviewThreads",
+              view.threads(pull).map((thread) => view.thread(pull, thread)),
+              args,
+            ),
+        },
+      );
+    },
+
+    review: (pull, review) => {
+      const { id, number, author, state, body, commit, createdAt, submittedAt } = review;
+
+      return new Thing(
+        "PullRequestReview",
+        {
+          id,
+          url: `${pull.url}#pullrequestreview-${number}`,
+          author: userOf(author),
+          state,
+          body,
+          commit: commitOf(commit),
+          createdAt,
+          submittedAt,
+          viewerDidAuthor: author === viewer,
+        },
+        {
+          comments: (args) =>
+            connectionOf(
+              "PullRequestReviewComment",
+              "comments",
+              pull.threads.flatMap((thread) =>
+                thread.comments
+                  .filter((comment) => comment.review === review)
+                  .map((comment) => view.comment(pull, thread, comment)),
+              ),
+              args,
+            ),
+        },
+      );
+    },
+
+    thread: (pull, thread) => {
+      const { id, side, startSide, startLine, line, subjectType, hunk, resolvedBy } = thread;
+      const isOnLine = subjectType === "LINE";
+      const mayResolve = pull.author === viewer || pull.permission === "WRITE";
+      const now = placeNow(pull, thread, side, line);
+
+      return new Thing(
+        "PullRequestReviewThread",
+        {
+          id,
+          path: now.path,
+          subjectType,
+          diffSide: side,
+          startDiffSide: startLine === undefined ? null : startSide,
+          isResolved: resolvedBy !== null,
+          resolvedBy: resolvedBy === null ? null : userOf(resolvedBy),
+          // As GitHub calls one on a line its diff doesn't show, though it's there.
+          isOutdated: isOnLine && (now.line === undefined || hunk === ""),
+          isCollapsed: resolvedBy !== null,
+          viewerCanReply: !pull.isLocked,
+          viewerCanResolve: mayResolve && resolvedBy === null,
+          viewerCanUnresolve: mayResolve && resolvedBy !== null,
+        },
+        {
+          comments: (args) =>
+            connectionOf(
+              "PullRequestReviewComment",
+              "comments",
+              commentsIn(thread).map((comment) => view.comment(pull, thread, comment)),
+              args,
+            ),
+        },
+      );
+    },
+
+    comment: (pull, thread, comment) => {
+      const { id, number, review, body, createdAt } = comment;
+      const isOnLine = thread.subjectType === "LINE";
+      const { startLine: start, startSide, side, commit, hunk } = thread;
+      const now = placeNow(pull, thread, side, thread.line);
+      const line = isOnLine ? now.line : undefined;
+      const isGone = isOnLine && line === undefined;
+      const [first = comment] = thread.comments;
+
+      return new Thing(
+        "PullRequestReviewComment",
+        {
+          id,
+          fullDatabaseId: String(number),
+          url: `${pull.url}#discussion_r${number}`,
+          author: userOf(review.author),
+          authorAssociation: review.author === pull.author ? "OWNER" : "CONTRIBUTOR",
+          body,
+          createdAt,
+          lastEditedAt: null,
+          state: review.state === "PENDING" ? "PENDING" : "SUBMITTED",
+          path: now.path,
+          commit: commitOf(isGone ? commit : headOf(pull)),
+          originalCommit: commitOf(commit),
+          line: line ?? null,
+          startLine:
+            (isGone || start === undefined
+              ? undefined
+              : placeNow(pull, thread, startSide, start).line) ?? null,
+          originalLine: isOnLine ? thread.line : null,
+          originalStartLine: start ?? null,
+          diffHunk: hunk,
+          isMinimized: false,
+          minimizedReason: null,
+          viewerDidAuthor: review.author === viewer,
+          viewerCanUpdate: review.author === viewer,
+          viewerCanDelete: review.author === viewer,
+        },
+        {
+          replyTo: () => (first === comment ? null : view.comment(pull, thread, first)),
+          pullRequestReview: () => view.review(pull, review),
+        },
+      );
+    },
+  };
+
+  return view;
+}

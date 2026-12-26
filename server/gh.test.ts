@@ -1,0 +1,191 @@
+import * as fc from "fast-check";
+import { expect, test } from "vitest";
+import { z } from "zod";
+
+import { viewerQuestion, withGitHub } from "../test/github";
+import type { TestGitHub } from "../test/github";
+import { timeout } from "../test/repository";
+import { ask } from "./gh";
+import type { Answer } from "./gh";
+
+type Failing = Parameters<TestGitHub["fail"]>[0]["answer"];
+
+// What comes of a question where GitHub's answer is as given.
+async function askedWith<T>(answer: Failing, schema: z.ZodType<T>): Promise<Answer<T>> {
+  const came = await withGitHub(async (github) => {
+    github.fail({ answer });
+
+    const read = await ask({ ...viewerQuestion, schema });
+
+    return read;
+  });
+
+  return came;
+}
+
+// What JSON, the pipe or gh could change on the way.
+const plain = ["a", "B", "0", " ", '"', "\\", "/", "<", "&", "$", "\n", "\r", "\t", "\f"];
+const wide = ["é", "中", "😀", "\u{2028}", "\u{FEFF}"];
+const control = ["\0", "\u{7}", "\b", "\u{1B}", "\u{7F}", "\u{85}", "\u{9B}"];
+const halfPair = "\uD83D";
+
+const sent = fc.constantFrom(...plain, ...wide, ...control, halfPair);
+
+// gh has no control character from GitHub reach a terminal: it writes an escape as `^[`.
+const received = fc.constantFrom(...plain, ...wide);
+
+function jsonOf(stringUnit: fc.Arbitrary<string>): fc.Arbitrary<z.core.util.JSONType> {
+  return fc.jsonValue({ stringUnit }).map((value) => z.json().parse(value));
+}
+
+test(
+  "asks what it's given, as it is, whatever the text",
+  async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.string({ unit: sent }), jsonOf(sent), async (document, given) => {
+        await withGitHub(async (github) => {
+          github.fail({ answer: { body: "{}" } });
+          await ask({ ...viewerQuestion, document, variables: { given } });
+
+          expect(github.asked().map(({ body }) => z.json().parse(JSON.parse(body)))).toStrictEqual([
+            { query: document, variables: { given } },
+          ]);
+        });
+      }),
+      { numRuns: 20 },
+    );
+  },
+  timeout,
+);
+
+test(
+  "gives all the data of an answer, whatever it is",
+  async () => {
+    await fc.assert(
+      fc.asyncProperty(jsonOf(received), async (data) => {
+        await expect(
+          askedWith({ body: JSON.stringify({ data }) }, z.json()),
+        ).resolves.toStrictEqual({ kind: "answered", data });
+      }),
+      { numRuns: 20 },
+    );
+  },
+  timeout,
+);
+
+const error = fc.record(
+  {
+    type: fc.constantFrom("UNPROCESSABLE", "NOT_FOUND"),
+    message: fc.string({ unit: received }),
+  },
+  { requiredKeys: ["message"], noNullPrototype: true },
+);
+
+test(
+  "gives all the errors of a refusal, and all the data beside them, whatever the status",
+  async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        jsonOf(received),
+        fc.array(error, { minLength: 1, maxLength: 3 }),
+        fc.constantFrom(200, 403, 404, 422, 500, 502),
+        async (data, errors, status) => {
+          await expect(
+            askedWith({ status, body: JSON.stringify({ data, errors }) }, z.json()),
+          ).resolves.toStrictEqual({ kind: "refused", data, errors });
+        },
+      ),
+      { numRuns: 20 },
+    );
+  },
+  timeout,
+);
+
+test(
+  "makes something of any answer, and doesn't take it for what was asked for",
+  async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.oneof(
+          fc.string({ unit: received }),
+          fc.json(),
+          jsonOf(received).map((data) => JSON.stringify({ data })),
+          jsonOf(received).map((errors) => JSON.stringify({ errors })),
+        ),
+        fc.constantFrom(200, 204, 401, 404, 502),
+        fc.constantFrom("application/json", "text/html"),
+        async (body, status, type) => {
+          const came = await askedWith(
+            { status, headers: { "content-type": type }, body },
+            viewerQuestion.schema,
+          );
+
+          expect(["refused", "signedOut", "unanswered"]).toContain(came.kind);
+        },
+      ),
+      { numRuns: 20 },
+    );
+  },
+  timeout,
+);
+
+test.each<[string, Failing, object]>([
+  [
+    "GitHub refuses it, though it can have done it",
+    {
+      body: '{"data":{"add":{"id":null}},"errors":[{"type":"RESOURCE_LIMITS_EXCEEDED","path":["add"],"message":"Too\\nmuch"}]}',
+    },
+    {
+      kind: "refused",
+      errors: [{ type: "RESOURCE_LIMITS_EXCEEDED", message: "Too\nmuch" }],
+      data: { add: { id: null } },
+    },
+  ],
+  [
+    "GitHub fails as it does it",
+    { status: 502, body: '{"errors":[{"message":"Something went wrong"}]}' },
+    { kind: "refused", errors: [{ message: "Something went wrong" }], data: undefined },
+  ],
+  [
+    "the token can't be used for it",
+    { status: 403, body: '{"message":"Not with this token"}' },
+    { kind: "refused", errors: [{ message: "Not with this token" }], data: undefined },
+  ],
+  [
+    "something before GitHub refuses it",
+    { status: 400, headers: { "content-type": "text/html" }, body: "<html>" },
+    { kind: "refused", errors: [{ message: "gh: HTTP 400" }], data: undefined },
+  ],
+  ["the token isn't good", { status: 401, body: '{"message":"Bad"}' }, { kind: "signedOut" }],
+  [
+    "the host fails",
+    { status: 502, headers: { "content-type": "text/html" }, body: "<html>" },
+    { kind: "unanswered", reason: "gh: HTTP 502" },
+  ],
+  [
+    "the host fails, in JSON",
+    { status: 500, body: '{"message":"Oops"}' },
+    { kind: "unanswered", reason: "gh: Oops (HTTP 500)" },
+  ],
+  [
+    "the connection drops",
+    "drop",
+    { kind: "unanswered", reason: 'Post "http://api.github.localhost/graphql": EOF' },
+  ],
+  ["the answer's cut short", "cut", { kind: "unanswered", reason: "unexpected EOF" }],
+  [
+    "the answer isn't GitHub's",
+    { headers: { "content-type": "text/html" }, body: "<html>" },
+    { kind: "unanswered", reason: "✖ Invalid input: expected object, received undefined" },
+  ],
+  [
+    "the answer isn't what was asked for",
+    { body: '{"data":{"viewer":{"login":1}}}' },
+    {
+      kind: "unanswered",
+      reason: "✖ Invalid input: expected string, received number\n  → at viewer.login",
+    },
+  ],
+])("says so when %s", async (_, answer, came) => {
+  await expect(askedWith(answer, viewerQuestion.schema)).resolves.toStrictEqual(came);
+});

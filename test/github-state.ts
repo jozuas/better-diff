@@ -1,0 +1,240 @@
+import { z } from "zod";
+
+import { hunkTo, movedTo } from "./github-lines";
+import type { Place, Side } from "./github-lines";
+import { runGit } from "./repository";
+
+// Why GitHub refuses what it's asked, as its GraphQL API says it.
+export class Refusal extends Error {
+  readonly type: string;
+
+  constructor(type: string, message: string) {
+    super(message);
+    this.type = type;
+  }
+}
+
+const side = z.enum(["LEFT", "RIGHT"]);
+
+// A pull request a test opens.
+export const newPull = z.object({
+  host: z.string().default("github.localhost"),
+  // As `ada/app`.
+  repository: z.string().default("ada/app"),
+  number: z.int().default(1),
+  title: z.string().default("Fix the login"),
+  author: z.string().default("ada"),
+  // Where GitHub keeps the repository's own copy, which its branches are read from each time.
+  directory: z.string(),
+  base: z.string().default("main"),
+  head: z.string(),
+  // Where the head is a branch of a fork's, which GitHub keeps too.
+  fork: z.object({ repository: z.string(), directory: z.string() }).optional(),
+});
+
+// What can change of a pull request once it's open, but for its branches.
+export const pullChange = z.object({
+  // Once it isn't open, its commits stay as they were.
+  state: z.enum(["OPEN", "CLOSED", "MERGED"]).optional(),
+  isDraft: z.boolean().optional(),
+  isLocked: z.boolean().optional(),
+  // What the viewer may do in the repository.
+  permission: z.enum(["READ", "WRITE"]).optional(),
+});
+
+// A thread as a review starts it.
+export const draftThread = z.strictObject({
+  path: z.string(),
+  line: z.int(),
+  side: side.default("RIGHT"),
+  startLine: z
+    .int()
+    .nullish()
+    .transform((line) => line ?? undefined),
+  // Whatever side the last line is on, as on GitHub.
+  startSide: side.default("RIGHT"),
+  body: z.string(),
+});
+
+// A review as someone leaves it on GitHub's own page, where comments can also be on a file, and on a
+// line the diff doesn't show, and where a pending one can be added to.
+export const newReview = z.object({
+  author: z.string(),
+  state: z.enum(["PENDING", "COMMENTED", "APPROVED", "CHANGES_REQUESTED"]).default("COMMENTED"),
+  body: z.string().default(""),
+  // The pull request's last, unless it's given.
+  commit: z.string().optional(),
+  threads: z
+    .array(
+      draftThread.extend({
+        subjectType: z.enum(["LINE", "FILE"]).default("LINE"),
+        line: z.int().default(1),
+        resolvedBy: z.string().nullable().default(null),
+      }),
+    )
+    .default([]),
+  // Each to a thread, by its id.
+  replies: z.array(z.object({ thread: z.string(), body: z.string() })).default([]),
+});
+
+type DraftThread = z.output<typeof newReview>["threads"][number];
+
+export interface Review {
+  id: string;
+  number: number;
+  author: string;
+  state: z.output<typeof newReview>["state"];
+  body: string;
+  commit: string;
+  createdAt: string;
+  submittedAt: string | null;
+}
+
+export interface Comment {
+  id: string;
+  number: number;
+  review: Review;
+  body: string;
+  createdAt: string;
+}
+
+export interface Thread extends DraftThread {
+  id: string;
+  // The path its file has on the left.
+  from: string;
+  // The commit its lines are numbered in on the right, and on the left.
+  commit: string;
+  base: string;
+  hunk: string;
+  // The first is what it was started with.
+  comments: Comment[];
+}
+
+export interface Pull extends Omit<z.output<typeof newPull>, "base" | "head"> {
+  id: string;
+  url: string;
+  state: "OPEN" | "CLOSED" | "MERGED";
+  isDraft: boolean;
+  isLocked: boolean;
+  permission: "READ" | "WRITE";
+  base: { name: string; commit: string };
+  // Its commits, as GitHub has seen them, the last last.
+  head: { name: string; commits: string[] };
+  reviews: Review[];
+  threads: Thread[];
+  // Its own ID and those of all the reviews and threads it's had, deleted ones too.
+  ids: string[];
+}
+
+// Gives a number nothing GitHub has made has yet, each higher than the last.
+export type Next = () => number;
+
+// When GitHub made what has the number: a second after what has the one before.
+export function timeOf(number: number): string {
+  return new Date(Date.UTC(2026, 0, 1, 0, 0, number)).toISOString().replace(".000Z", "Z");
+}
+
+export function headOf(pull: Pull): string {
+  return pull.head.commits.at(-1) ?? "";
+}
+
+// The commit GitHub's diff of the pull request at the commit is from.
+function mergeBaseOf({ directory, base }: Pull, commit: string): string {
+  return runGit(directory, ["merge-base", base.commit, commit]).trim();
+}
+
+// Reads where the pull request's branches are, as GitHub does once they're pushed to while it's open,
+// and keeps its last commit at the ref GitHub has it at, which a fork's is only there by.
+export function readBranches(pull: Pull): void {
+  if (pull.state !== "OPEN") {
+    return;
+  }
+
+  const { directory, number, base, head, fork } = pull;
+  const ref = `refs/pull/${number}/head`;
+  const source = fork?.directory ?? directory;
+  const commit = runGit(source, ["rev-parse", "--verify", `refs/heads/${head.name}`]).trim();
+
+  base.commit = runGit(directory, ["rev-parse", "--verify", `refs/heads/${base.name}`]).trim();
+
+  if (commit !== headOf(pull)) {
+    runGit(directory, ["fetch", "--quiet", "--no-write-fetch-head", source, `+${commit}:${ref}`]);
+    head.commits.push(commit);
+  }
+}
+
+// Whether the commit is one of the pull request's, or was before its branch was pushed anew.
+export function hasCommit({ directory, base, head }: Pull, commit: string): boolean {
+  return head.commits.some((last) =>
+    runGit(directory, ["rev-list", `${base.commit}..${last}`])
+      .split("\n")
+      .includes(commit),
+  );
+}
+
+// Starts a thread on the pull request at the commit. GitHub's own page takes one anywhere in the
+// file, and its API only where its diff shows its lines.
+export function threadOn(
+  { pull, commit, id }: { pull: Pull; commit: string; id: string },
+  draft: DraftThread,
+  isAnywhere: boolean,
+): Thread {
+  const { path, side: endSide, startSide, line, startLine } = draft;
+  const base = mergeBaseOf(pull, commit);
+
+  const thread = {
+    ...draft,
+    id,
+    from: path,
+    commit,
+    base,
+    hunk: "",
+    comments: [],
+  };
+
+  if (draft.subjectType === "FILE") {
+    return thread;
+  }
+
+  const end = hunkTo(pull.directory, [base, commit], { path, side: endSide, line });
+
+  const start =
+    startLine === undefined
+      ? end
+      : hunkTo(pull.directory, [base, commit], { path, side: startSide, line: startLine });
+
+  // Whether GitHub takes any other range isn't known.
+  const isForward =
+    startLine === undefined || (startSide === endSide ? startLine < line : startSide === "LEFT");
+
+  if (end?.hunk !== undefined && start?.hunk !== undefined && isForward) {
+    return { ...thread, ...end, hunk: end.hunk };
+  }
+
+  if (!isAnywhere) {
+    throw new Refusal(
+      "UNPROCESSABLE",
+      `${end === undefined ? "Path" : "Line"} could not be resolved`,
+    );
+  }
+
+  return { ...thread, ...end, hunk: end?.hunk ?? "" };
+}
+
+// Where a line of a thread is now, numbered in the pull request's last commit, or on the left, in its
+// merge base, and the path its file has in that commit.
+export function placeNow(pull: Pull, thread: Thread, on: Side, line: number): Place {
+  const head = headOf(pull);
+
+  const now = movedTo(pull.directory, [thread.commit, head], { path: thread.path, line });
+
+  return on === "RIGHT"
+    ? now
+    : {
+        path: now.path,
+        line: movedTo(pull.directory, [thread.base, mergeBaseOf(pull, head)], {
+          path: thread.from,
+          line,
+        }).line,
+      };
+}

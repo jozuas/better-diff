@@ -49,6 +49,8 @@ in
     pkgs.jq
     # For tools/one-at-a-time.sh. macOS doesn't have flock(1).
     pkgs.flock
+    # The plugin asks GitHub through it, and the tests run it against a GitHub of their own.
+    pkgs.gh
   ]
   ++ lib.optionals (!config.devenv.isTesting) [
     # Only agents use it, through .mcp.json, and its Python dependencies often fail to build upstream.
