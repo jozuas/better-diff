@@ -200,7 +200,7 @@ export function viewOf(viewer: string): View {
           author: accountOf(pull, author),
           state,
           body,
-          commit: commitOf(commit),
+          commit: pull.goneCommits.includes(commit) ? null : commitOf(commit),
           createdAt,
           submittedAt,
           viewerDidAuthor: author === viewer,

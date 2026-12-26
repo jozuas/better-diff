@@ -8,5 +8,7 @@ export function markerOf(attempt: string): string {
 
 // The attempt a review with the text is of, or undefined where Better Diff didn't make it.
 export function attemptOf(body: string): string | undefined {
-  return marker.exec(body.trim())?.groups?.["attempt"];
+  const { attempt } = marker.exec(body.trim())?.groups ?? {};
+
+  return attempt;
 }

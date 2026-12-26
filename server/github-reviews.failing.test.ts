@@ -60,16 +60,18 @@ interface Change {
   isMade: (now: readonly PostedReview[]) => boolean;
 }
 
-const changes: Change[] = [
-  {
-    of: "addPullRequestReview",
-    make: async (opened) => {
-      const came = await startWith(opened, onLine);
+const startOne: Change = {
+  of: "addPullRequestReview",
+  make: async (opened) => {
+    const came = await startWith(opened, onLine);
 
-      return came;
-    },
-    isMade: (now) => now.length === 1,
+    return came;
   },
+  isMade: (now) => now.length === 1,
+};
+
+const changes: Change[] = [
+  startOne,
   {
     of: "addPullRequestReviewThreadReply",
     make: async (opened) => {
@@ -102,14 +104,19 @@ const changes: Change[] = [
 
 type Failing = Parameters<Opened["github"]["fail"]>[0]["answer"];
 
+// An answer with neither what was asked for nor an error.
+const empty: Failing = { body: '{"data":{}}' };
+
 // The ways GitHub was seen to fail, or can, though it's done what it was asked.
 const failings: Failing[] = [
+  empty,
   "drop",
   "cut",
   { status: 502, headers: { "content-type": "text/html" }, body: "<html>" },
   { status: 403, body: '{"message":"You have exceeded a secondary rate limit."}' },
   { body: '{"errors":[{"message":"Something went wrong"}]}' },
   { body: '{"data":null,"errors":[{"type":"RESOURCE_LIMITS_EXCEEDED","message":"Too much"}]}' },
+  { body: '{"errors":[{"type":"NOT_FOUND","message":"No"},{"message":"Something went wrong"}]}' },
   {
     body: '{"data":{"a":{"b":1}},"errors":[{"type":"FORBIDDEN","path":["a","c"],"message":"No"}]}',
   },
@@ -135,12 +142,11 @@ test(
           },
         ),
         {
-          numRuns: 15,
-          examples: changes
-            .slice(0, 1)
-            .flatMap((change) =>
-              failings.map((answer): [Change, Failing, boolean] => [change, answer, true]),
-            ),
+          numRuns: 20,
+          examples: [
+            ...failings.map((answer): [Change, Failing, boolean] => [startOne, answer, true]),
+            ...changes.map((change): [Change, Failing, boolean] => [change, empty, true]),
+          ],
         },
       );
     });

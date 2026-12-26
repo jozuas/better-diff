@@ -60,9 +60,9 @@ export function pullVariables({
   repository,
   number,
 }: Pick<PullRequest, "repository" | "number">): Question<unknown>["variables"] {
-  const [owner = "", name = ""] = repository.split("/");
+  const slash = repository.indexOf("/");
 
-  return { owner, name, number };
+  return { owner: repository.slice(0, slash), name: repository.slice(slash + 1), number };
 }
 
 // What a page of anything is asked for with, beside its nodes.

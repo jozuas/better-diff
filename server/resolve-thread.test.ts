@@ -54,8 +54,12 @@ test.each([
 
 type Failing = Parameters<Opened["github"]["fail"]>[0]["answer"];
 
+// An answer with neither what was asked for nor an error.
+const empty: Failing = { body: '{"data":{}}' };
+
 // The ways GitHub was seen to fail, or can, though it's done what it was asked.
 const failings: Failing[] = [
+  empty,
   "drop",
   "cut",
   { status: 502, headers: { "content-type": "text/html" }, body: "<html>" },
@@ -89,7 +93,13 @@ test(
             ]);
           },
         ),
-        { numRuns: 12 },
+        {
+          numRuns: 14,
+          examples: [
+            [false, ["resolveReviewThread", true], empty, false],
+            [true, ["unresolveReviewThread", false], empty, false],
+          ],
+        },
       );
     });
   },

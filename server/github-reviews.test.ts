@@ -191,6 +191,7 @@ test("the viewer's reviews are all those they've submitted, and then every one t
       { ...on, body: "second" },
     ]);
 
+    github.review(url, { author: viewer, body: "dismissed", state: "DISMISSED" });
     github.review(url, { author: viewer, body: "mine", state: "APPROVED" });
     github.review(url, { author: "bob", body: "theirs" });
 
@@ -201,11 +202,21 @@ test("the viewer's reviews are all those they've submitted, and then every one t
     await expect(gitHubReviews(pull, 1).mine()).resolves.toMatchObject({
       kind: "read",
       reviews: [
+        { body: "dismissed", state: "DISMISSED" },
         { body: "mine", state: "APPROVED" },
         { body: "mine too", state: "COMMENTED" },
         { id: pending, state: "PENDING", comments: [{ body: "first" }, { body: "second" }] },
         { id: other, state: "PENDING" },
       ],
     });
+  });
+});
+
+test("a review on a commit GitHub no longer has is on none", async () => {
+  await withPull(async ({ github, repository, url }) => {
+    github.review(url, { author: viewer });
+    github.change(url, { goneCommits: [hashOf(repository, "HEAD")] });
+
+    await expect(reviews.mine()).resolves.toMatchObject({ reviews: [{ commit: null }] });
   });
 });

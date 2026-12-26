@@ -15,7 +15,7 @@ import type { Document, Json, Variables } from "./graphql";
 export const postedReview = z.object({
   id: z.string(),
   author: z.string(),
-  state: z.enum(["PENDING", "COMMENTED", "APPROVED", "CHANGES_REQUESTED"]),
+  state: z.enum(["PENDING", "COMMENTED", "APPROVED", "CHANGES_REQUESTED", "DISMISSED"]),
   body: z.string(),
   commit: z.string(),
   comments: z.array(

@@ -26,7 +26,7 @@ type FetchCommits = (
   commits: readonly string[],
 ) => Promise<string | null>;
 
-type Start = NonNullable<ThreadRead["start"]>;
+type Start = ThreadRead["start"][number];
 
 type Lines = NonNullable<ThreadPosition["now"]>;
 
@@ -83,26 +83,24 @@ function shown({
 
 // The thread as everyone sees it, or none where nobody but the viewer does yet.
 function threadOf(read: ThreadRead, all: readonly CommentRead[]): PullThread[] {
-  const { id, start, isOutdated, isResolved, resolvedBy, viewerCanReply: canReply } = read;
+  const { id, isOutdated, isResolved, resolvedBy, viewerCanReply: canReply } = read;
   const comments = all.flatMap((comment) => (comment.state === "PENDING" ? [] : [shown(comment)]));
 
-  if (start === undefined || comments.length === 0) {
+  if (comments.length === 0) {
     return [];
   }
 
-  return [
-    {
-      id,
-      position: positionOf(read, start),
-      hunk: start.diffHunk,
-      isOutdated,
-      isResolved,
-      resolvedBy,
-      comments,
-      canReply,
-      canResolve: isResolved ? read.viewerCanUnresolve : read.viewerCanResolve,
-    },
-  ];
+  return read.start.map((start) => ({
+    id,
+    position: positionOf(read, start),
+    hunk: start.diffHunk,
+    isOutdated,
+    isResolved,
+    resolvedBy,
+    comments,
+    canReply,
+    canResolve: isResolved ? read.viewerCanUnresolve : read.viewerCanResolve,
+  }));
 }
 
 // What reads the review threads of a pull request, all of them, and has the commits they're on
@@ -132,7 +130,7 @@ export function pullThreadsRead(fetchCommits: FetchCommits, page = 50): ReadThre
     const read = await allFrom(first, async (after) => {
       const { threads } = await pageFrom(after);
 
-      return commits.size > 1 ? { nodes: [], next: null } : threads;
+      return commits.size > 1 ? { ...threads, next: null } : threads;
     });
 
     const changed = commits.size > 1;

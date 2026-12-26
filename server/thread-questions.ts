@@ -52,7 +52,8 @@ const thread = z.object({
   viewerCanReply: z.boolean(),
   viewerCanResolve: z.boolean(),
   viewerCanUnresolve: z.boolean(),
-  start: z.object({ nodes: z.array(start) }).transform(({ nodes }) => nodes[0]),
+  // Its first comment.
+  start: z.object({ nodes: z.array(start) }).transform(({ nodes }) => nodes),
   comments,
 });
 

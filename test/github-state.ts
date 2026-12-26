@@ -68,7 +68,10 @@ const hidden = z.string().nullable().default(null);
 // line the diff doesn't show, and where a pending one can be added to.
 export const newReview = z.object({
   author: z.string(),
-  state: z.enum(["PENDING", "COMMENTED", "APPROVED", "CHANGES_REQUESTED"]).default("COMMENTED"),
+  // `DISMISSED` once someone has dismissed it since.
+  state: z
+    .enum(["PENDING", "COMMENTED", "APPROVED", "CHANGES_REQUESTED", "DISMISSED"])
+    .default("COMMENTED"),
   body: z.string().default(""),
   // The pull request's last, unless it's given.
   commit: z.string().optional(),

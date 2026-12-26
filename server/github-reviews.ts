@@ -58,7 +58,12 @@ export interface GitHubReviews {
 
 // The errors GitHub was seen to give for what it did none of. With any other, as where making a review
 // took it too long, it may have done all of it.
-const refusals = new Set(["UNPROCESSABLE", "VALIDATION", "NOT_FOUND", "FORBIDDEN"]);
+const refusals = new Set<string | undefined>([
+  "UNPROCESSABLE",
+  "VALIDATION",
+  "NOT_FOUND",
+  "FORBIDDEN",
+]);
 
 // What GitHub gives beside an error where nothing came of what it was asked.
 const nothing = z.record(z.string(), z.null()).nullish();
@@ -67,7 +72,7 @@ const nothing = z.record(z.string(), z.null()).nullish();
 function notDone(answer: Exclude<Answer<never>, { kind: "answered" }>): NotDone {
   const isCertain =
     answer.kind === "refused"
-      ? answer.errors.every(({ type = "" }) => refusals.has(type)) &&
+      ? answer.errors.every(({ type }) => refusals.has(type)) &&
         nothing.safeParse(answer.data).success
       : answer.kind !== "unanswered";
 

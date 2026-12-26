@@ -102,6 +102,7 @@ test.each([
   ["no pull request, but the worktree's git state", { gitRuntime }],
   ["neither, and says so", { gitRuntime: null, githubRuntime: null }],
   ["no git state, but that there's no pull request", { githubRuntime: { pullRequest: null } }],
+  ["no git state, but a pull request", { githubRuntime: { pullRequest: open } }],
   ["no workspace of that name", null],
 ])("says it isn't read yet while Paseo has read %s", async (_, workspace) => {
   await expect(readOf(workspace)).resolves.toStrictEqual({ read: false, pullRequest: null });
