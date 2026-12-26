@@ -71,6 +71,10 @@ test("a thread that GitHub doesn't let the viewer reply to, or resolve, has no b
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
 
-  await expect(threadOf(page, "grace").getByRole("button")).toHaveAccessibleName("Resolve thread");
-  await expect(threadOf(page, "linus").getByRole("button")).toHaveAccessibleName("Reply to thread");
+  const [grace, linus] = [threadOf(page, "grace"), threadOf(page, "linus")];
+
+  await expect(buttonIn(grace, "Resolve thread")).toBeVisible();
+  await expect(buttonIn(grace, "Reply to thread")).toHaveCount(0);
+  await expect(buttonIn(linus, "Reply to thread")).toBeVisible();
+  await expect(buttonIn(linus, "Resolve thread")).toHaveCount(0);
 });
