@@ -39,7 +39,7 @@ export function focusRequests(): FocusRequests {
 }
 
 // Whether a panel moves focus into itself once it first lists the changes: if it was asked to, or
-// else unless focus stays where it is, as in a text field or in the panel already.
+// else unless focus stays where it is, as in a text field, in the panel already or in the review.
 export function entersOnList(asked: boolean, focusStays: boolean): boolean {
   return asked || !focusStays;
 }

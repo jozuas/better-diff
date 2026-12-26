@@ -337,9 +337,9 @@ export function useSelecting(
 
 // Moves focus to what's open in the sidebar's tab that shows, or with nothing open, to the tab
 // itself, and without tabs nowhere, once the changes are first listed in the panel with the id,
-// unless focus is in a text field then, as in a message being written, or already in the panel, as
-// once Better Diff opens, and each time Paseo's command center asks for the workspace's panel, once
-// it shows.
+// unless focus is in a text field then, as in a message being written, already in the panel, or in
+// what's been opened over it since, as the review is, as once Better Diff opens, and each time Paseo's
+// command center asks for the workspace's panel, once it shows.
 export function useFocusOnOpen(
   requests: FocusRequests,
   { workspace, panel }: { workspace: string; panel: string },

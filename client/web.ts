@@ -18,7 +18,7 @@ interface PageElement {
   readonly tagName: string;
   readonly isContentEditable: boolean;
   readonly parentElement: PageElement | null;
-  contains: (element: PageElement | null) => boolean;
+  closest: (selectors: string) => PageElement | null;
   scrollTop: number;
   readonly scrollHeight: number;
   readonly clientHeight: number;
@@ -123,14 +123,14 @@ export function nothingFocused(): boolean {
 }
 
 // Whether focus is somewhere the panel with the id leaves it as it opens: in a text field, as in a
-// message being written, or already in the panel.
+// message being written, already in the panel, or in what's open over the page, as the review is, or a
+// menu.
 export function keepsFocus(panel: string): boolean {
   const element = Platform.OS === "web" ? document.activeElement : null;
 
   return (
     element !== null &&
-    (takesText(element) ||
-      document.querySelector(`#${CSS.escape(panel)}`)?.contains(element) === true)
+    (takesText(element) || element.closest(`#${CSS.escape(panel)}, [aria-modal="true"]`) !== null)
   );
 }
 

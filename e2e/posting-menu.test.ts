@@ -1,6 +1,7 @@
 import { threadsRead } from "../test/pull-threads";
 import { commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
+import { button } from "./panel";
 import { confirmPost, onPull, openEmptyReview, openMenu, pullItem, pullMenu } from "./posting";
 import { agentItem, agentMenu, comment, messageBox, openReview, pending } from "./review";
 
@@ -49,7 +50,6 @@ test("with nothing pending, the review of a pull request opens a menu without ag
   ]);
   await expect(pullItem(page, "Comment, Nothing to post")).toBeDisabled();
   await expect(pullItem(page, "Request changes, Nothing to post")).toBeDisabled();
-  await expect(pullItem(page, "Approve")).toBeFocused();
 
   await confirmPost(page, "Approve", "Confirm: approve as ada?");
 
@@ -57,6 +57,26 @@ test("with nothing pending, the review of a pull request opens a menu without ag
   expect(pull.posts).toMatchObject([
     { verdict: "APPROVE", comments: [], replies: [], message: "" },
   ]);
+});
+
+test("the menu starts on Comment though there's nothing to post, and keeps focus as the panel first lists the changes", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const list = await app.holdList();
+
+  commitTwice(repository);
+  await onPull(page);
+  await app.openPanel();
+  await openMenu(page, await openEmptyReview(page));
+  await expect(pullItem(page, "Comment, Nothing to post")).toBeFocused();
+  list();
+
+  await expect(button(page, "a.txt")).toBeAttached();
+  await expect(pullItem(page, "Comment, Nothing to post")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(pullItem(page, "Approve")).toBeFocused();
 });
 
 test("a message alone can be posted, with any verdict", async ({ app, page, repository }) => {
