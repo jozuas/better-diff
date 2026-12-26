@@ -108,6 +108,15 @@ function wantedAt({ side, path }: ThreadPosition, { lines, commits }: Spot): Wan
   return [side, lines.start?.side ?? side].map((each) => ({ commit: commits[each], path }));
 }
 
+// A line's text, but for its whitespace, as `gh` gives it, which writes each control character as two
+// that show, as `^[` for the one that starts a colour.
+function toldBy(text: string): string {
+  return squeezed(text).replaceAll(
+    /\p{Cc}/gu,
+    (control) => `^${String.fromCodePoint((Number(control.codePointAt(0)) % 128) + 64)}`,
+  );
+}
+
 // Whether the thread's last line is at the spot: whether its file there has the line, and with the
 // text GitHub gives the thread, if it gives any, as for some moments after a push GitHub has threads
 // at the numbers of other lines.
@@ -118,7 +127,7 @@ function isAt(
 ): boolean {
   const has = fileIn(files, commits[side], path)?.lines?.[lines.line - 1];
 
-  return has !== undefined && (text === null || squeezed(has) === squeezed(text));
+  return has !== undefined && (text === null || toldBy(has) === toldBy(text));
 }
 
 // A line of a file in a commit GitHub has.
