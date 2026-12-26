@@ -55,7 +55,7 @@ test("the default base is the branch the pull request is into, on the remote it'
   await showTab(page, "Commits");
   await expect(comparisonBar(page, "origin/release...fix-login")).toBeVisible();
 
-  await answer(intoNext);
+  answer(intoNext);
 
   await expect(comparisonBar(page, "upstream/next...fix-login")).toBeVisible();
 
@@ -137,11 +137,11 @@ test("a pull request opened, or gone, while Better Diff is open changes the defa
   await showTab(page, "Commits");
   await expect(comparisonBar(page, "origin/release...fix-login")).toBeVisible();
 
-  await answer(intoNext);
+  answer(intoNext);
 
   await expect(comparisonBar(page, "upstream/next...fix-login")).toBeVisible({ timeout: 15_000 });
 
-  await answer(none);
+  answer(none);
 
   await expect(comparisonBar(page, "origin/release...fix-login")).toBeVisible({ timeout: 15_000 });
 });
