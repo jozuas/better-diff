@@ -302,6 +302,8 @@ export function ReviewProvider({
       <ReviewBar
         comments={comments}
         onChange={onChange}
+        reviewable={false}
+        unresolved={0}
         restorable={restorable}
         onRestore={() => {
           if (restorable !== undefined) {

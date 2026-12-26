@@ -1,0 +1,72 @@
+import type { ReviewComment, SentReview } from "./comments";
+import type { WrittenNowhere } from "./placing";
+
+// What the button that opens the review says: how many comments are pending, if any is.
+export function reviewLabel(pending: number): string {
+  return pending === 0 ? "Review" : `Review (${pending})`;
+}
+
+// What the review's headed with: the same.
+export function reviewTitle(pending: number): string {
+  return pending === 0 ? "REVIEW" : `REVIEW · ${pending} PENDING`;
+}
+
+// What the bar says of the pull request's threads: how many are unresolved, or nothing where none
+// is.
+export function unresolvedLabel(unresolved: number): string | undefined {
+  return unresolved === 0 ? undefined : `${unresolved} unresolved`;
+}
+
+// Whether there's a review to open: comments pending, or a pull request that can be reviewed.
+export function isReviewing({
+  comments,
+  reviewable,
+}: Pick<BarContents, "comments" | "reviewable">): boolean {
+  return comments.length > 0 || reviewable;
+}
+
+// What the bar under the diff has: the comments pending, whether the branch has a pull request that
+// can be reviewed, the review last sent, while it can be restored, and what's being written under a
+// line while it shows under none, if anything.
+export interface BarContents {
+  comments: readonly ReviewComment[];
+  reviewable: boolean;
+  restorable: SentReview | undefined;
+  writtenNowhere: WrittenNowhere | undefined;
+}
+
+// Whether the bar under the diff has anything: while there's a review to open, or a review sent can
+// be restored, or what's being written under a line shows under none.
+export function barShows({ restorable, writtenNowhere, ...review }: BarContents): boolean {
+  return isReviewing(review) || restorable !== undefined || writtenNowhere !== undefined;
+}
+
+// What the bar says while what's being written under a line shows under none, and what the button
+// beside it that leaves it, as Cancel does, says: a new comment is discarded, and an edit of one
+// saved is, the comment staying pending as it was saved.
+const nowhereSaid: Record<WrittenNowhere, { note: string; discard: string }> = {
+  comment: {
+    note: "The comment being written is no longer in its diffs",
+    discard: "Discard comment",
+  },
+  edit: { note: "The comment being edited is no longer in its diffs", discard: "Discard edit" },
+};
+
+export function writtenNowhereSaid(written: WrittenNowhere): { note: string; discard: string } {
+  return nowhereSaid[written];
+}
+
+// What the button that sends feedback says, and while it's being sent.
+export function sendLabel(sending: boolean): string {
+  return sending ? "Sending feedback" : "Send feedback";
+}
+
+// What the button that discards the review says, or asks once it's pressed.
+export function discardLabel(armed: boolean): string {
+  return armed ? "Confirm discard?" : "Discard review";
+}
+
+// Whether there's anything to discard of the review: comments pending, or a message typed.
+export function isDiscardable(comments: readonly ReviewComment[], message: string): boolean {
+  return comments.length > 0 || message !== "";
+}

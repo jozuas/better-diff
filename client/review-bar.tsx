@@ -4,7 +4,6 @@ import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } f
 import { StyleSheet, Text, View } from "react-native";
 
 import type { SentReview } from "./comments";
-import { barShows, reviewLabel, writtenNowhereSaid } from "./feedback";
 import { useFocusReturn } from "./focus-return";
 import { FontSizesContext } from "./fonts";
 import { chordOf } from "./keymap";
@@ -14,6 +13,13 @@ import type { WrittenNowhere } from "./placing";
 import type { ReviewKeys } from "./review-keys";
 import { ReviewPanel } from "./review-panel";
 import type { ReviewPanelProps } from "./review-panel";
+import {
+  barShows,
+  isReviewing,
+  reviewLabel,
+  unresolvedLabel,
+  writtenNowhereSaid,
+} from "./review-text";
 import { shortcutText } from "./shortcuts";
 import { TextButton } from "./text-button";
 import { onMac } from "./web";
@@ -74,6 +80,10 @@ function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
 }
 
 type BarProps = Omit<ButtonProps, "sending" | "onSending"> & {
+  // Whether the branch has a pull request that can be reviewed, and how many of its threads aren't
+  // resolved.
+  reviewable: boolean;
+  unresolved: number;
   // The review last sent, while it can be restored, and what restores it.
   restorable: SentReview | undefined;
   onRestore: () => void;
@@ -121,11 +131,32 @@ function NowhereNote({ written, onDiscard, theme }: NowhereNoteProps): ReactElem
   );
 }
 
+interface UnresolvedProps {
+  count: number;
+  theme: PluginTheme;
+}
+
+// How many of the pull request's threads are unresolved, while any is.
+function Unresolved({ count, theme }: UnresolvedProps): ReactElement | null {
+  const fonts = useContext(FontSizesContext);
+
+  const style = useMemo(
+    () => ({ fontSize: fonts.small, color: theme.colors.foregroundMuted }),
+    [theme, fonts],
+  );
+
+  const label = unresolvedLabel(count);
+
+  return label === undefined ? null : <Text style={style}>{label}</Text>;
+}
+
 // The bar's buttons: while what's being written under a line shows under none, what says so, and
-// what discards it, what restores the review last sent, while it can be, and while comments are
-// pending, what opens the review of them. The review is sent once at a time, though it's closed and
-// opened again while it's sent.
+// what discards it, what restores the review last sent, while it can be, and while there's a review,
+// what opens it, and how many of the pull request's threads are unresolved. The review is sent once
+// at a time, though it's closed and opened again while it's sent.
 function Bar({
+  reviewable,
+  unresolved,
   restorable,
   onRestore,
   writtenNowhere,
@@ -167,16 +198,17 @@ function Bar({
           theme={theme}
         />
       )}
-      {comments.length === 0 ? null : (
+      {isReviewing({ comments, reviewable }) ? (
         <ReviewButton sending={sending} onSending={sends.run} {...props} />
-      )}
+      ) : null}
+      <Unresolved count={unresolved} theme={theme} />
     </View>
   );
 }
 
 // While it has anything, as barShows has it, a bar under the diff whose button, which says how many
-// comments are pending, opens the review of them, as GitHub's opens a review being written, whose
-// other button restores the review sent, and which says what's being written under a line is no
+// comments are pending, opens the review, as GitHub's opens a review being written, whose other
+// button restores the review sent, and which says what's being written under a line is no
 // longer in its diffs, beside what discards it.
 export function ReviewBar(props: BarProps): ReactElement | null {
   return barShows(props) ? <Bar {...props} /> : null;

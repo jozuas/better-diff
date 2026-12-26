@@ -16,12 +16,10 @@ import type {
   NewAgent,
   Recipient,
   ReviewComment,
-  SentReview,
 } from "./comments";
 import type { ReviewAttachment } from "./located";
 import { fileKey } from "./numbering";
 import type { CommentedFile } from "./numbering";
-import type { WrittenNowhere } from "./placing";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -376,48 +374,4 @@ export function agentsNotice({
   }
 
   return canSendTo(agents) ? undefined : "Start an agent in this workspace to send it feedback.";
-}
-
-// What the button that opens the review says: how many comments are pending.
-export function reviewLabel(pending: number): string {
-  return `Review (${pending})`;
-}
-
-// What the bar under the diff has: the comments pending, the review last sent, while it can be
-// restored, and what's being written under a line while it shows under none, if anything.
-export interface BarContents {
-  comments: readonly ReviewComment[];
-  restorable: SentReview | undefined;
-  writtenNowhere: WrittenNowhere | undefined;
-}
-
-// Whether the bar under the diff has anything: while comments are pending, or a review sent can be
-// restored, or what's being written under a line shows under none.
-export function barShows({ comments, restorable, writtenNowhere }: BarContents): boolean {
-  return comments.length > 0 || restorable !== undefined || writtenNowhere !== undefined;
-}
-
-// What the bar says while what's being written under a line shows under none, and what the button
-// beside it that leaves it, as Cancel does, says: a new comment is discarded, and an edit of one
-// saved is, the comment staying pending as it was saved.
-const nowhereSaid: Record<WrittenNowhere, { note: string; discard: string }> = {
-  comment: {
-    note: "The comment being written is no longer in its diffs",
-    discard: "Discard comment",
-  },
-  edit: { note: "The comment being edited is no longer in its diffs", discard: "Discard edit" },
-};
-
-export function writtenNowhereSaid(written: WrittenNowhere): { note: string; discard: string } {
-  return nowhereSaid[written];
-}
-
-// What the button that sends feedback says, and while it's being sent.
-export function sendLabel(sending: boolean): string {
-  return sending ? "Sending feedback" : "Send feedback";
-}
-
-// What the button that discards the review says, or asks once it's pressed.
-export function discardLabel(armed: boolean): string {
-  return armed ? "Confirm discard?" : "Discard review";
 }

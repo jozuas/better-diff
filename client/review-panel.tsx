@@ -1,144 +1,34 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
-import { usePaseo, useRpc } from "@getpaseo/plugin/client";
-import { ScrollView, useToast } from "@getpaseo/plugin/client/ui";
-import { useQuery } from "@tanstack/react-query";
-import type { UseQueryResult } from "@tanstack/react-query";
+import { ScrollView } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useSyncExternalStore } from "react";
 import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
-import { branchReviewRpc } from "../shared/branch-review";
-import { diffRpc } from "../shared/diff";
-import type { ReviewChange } from "../shared/review";
-import { keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
-import { branchInput } from "./branch-query";
+import type { diffRpc } from "../shared/diff";
 import type { Branch } from "./branch-review";
 import { discarded, editorKeyUp } from "./comments";
-import type { ReviewComment, SentReview } from "./comments";
-import type { GivenBases } from "./comparison";
-import { agentsIn, agentsPage, canSendTo, changesAfter, configOf, feedbackTo } from "./feedback";
-import type { Agents, Destination, FeedbackServer } from "./feedback";
+import type { ReviewComment } from "./comments";
+import { FeedbackSending } from "./feedback-sending";
+import type { Sending, SendingProps } from "./feedback-sending";
 import { useContextMenu, useKeyUp } from "./keyboard";
 import { listFocus } from "./list-focus";
 import { panelPosition } from "./menu";
 import type { Rect } from "./menu";
 import type { CommentedFile } from "./numbering";
 import type { Questions } from "./questions";
-import { DiscardReview, MessageBox, SendFeedback } from "./review-controls";
-import type { AgentChoice, AgentsShown } from "./review-controls";
+import { DiscardReview, MessageBox } from "./review-controls";
 import { ReviewFiles } from "./review-files";
 import { reviewList } from "./review-list";
 import type { ShownFile } from "./review-list";
 import { useReviewStyles } from "./review-styles";
-import { useLatest } from "./web";
+import { isDiscardable, reviewTitle } from "./review-text";
+import { SendFeedback } from "./send-feedback";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
-// What feedback reaches the daemon with: the host's agents, those active most recently first, what
-// an agent's doing, as the daemon has it now, the diffs of the worktree in the directory, with
-// every line of their files, as the unchanged lines around the hunks can be commented on, as shown
-// with whitespace changes hidden or not, how the branch changes files, read the same way, what keeps
-// the worktree as it is, and then as the one reviewed, an agent sent a review, once the turn it's
-// taking ends or in it, as the delivery says, and a new agent in the workspace, which starts with it.
-function useFeedbackServer({
-  directory,
-  workspace,
-  hideWhitespace,
-  given,
-}: ReviewPanelProps): FeedbackServer {
-  const paseo = usePaseo();
-  const readDiff = useRpc(diffRpc);
-  const readBranch = useRpc(branchReviewRpc);
-  const keepWorktree = useRpc(keepWorktreeRpc);
-  const keepReviewed = useRpc(keepReviewedRpc);
-
-  return useMemo(
-    () => ({
-      listAgents: async (cursor) => {
-        const page = await paseo.agents.list({
-          page: agentsPage(cursor),
-          sort: [{ key: "updated_at", direction: "desc" }],
-        });
-
-        return page;
-      },
-      readAgent: async (agent) => {
-        const read = await paseo.agents.ref(agent).refresh();
-
-        return read?.agent ?? null;
-      },
-      readDiff: async ({ diff, path }) => {
-        const read = await readDiff({
-          directory,
-          path,
-          side: diff,
-          expand: true,
-          entire: true,
-          hideWhitespace,
-        });
-
-        return read;
-      },
-      readBranch: async (paths) => {
-        const { branch } = await readBranch(
-          branchInput({ directory, hideWhitespace, ...given }, paths),
-        );
-
-        return branch;
-      },
-      keepWorktree: async () => {
-        const kept = await keepWorktree({ directory });
-
-        return kept;
-      },
-      keepReviewed: async (tree) => {
-        const reviewed = await keepReviewed({ directory, tree });
-
-        return reviewed;
-      },
-      send: async (agent, prompt, attachments, delivery) => {
-        await paseo.agents.ref(agent).send(prompt, { activeTurnBehavior: delivery, attachments });
-      },
-      start: async (template, prompt, attachments) => {
-        await paseo.workspaces
-          .ref(workspace)
-          .agents.create({ config: configOf(template), prompt, attachments });
-      },
-    }),
-    [
-      paseo,
-      readDiff,
-      readBranch,
-      keepWorktree,
-      keepReviewed,
-      directory,
-      workspace,
-      hideWhitespace,
-      given,
-    ],
-  );
-}
-
-export interface ReviewPanelProps {
+export interface ReviewPanelProps extends SendingProps {
   // The button it's opened from, above which it goes.
   anchor: Rect;
-  onClose: () => void;
-  // The worktree's, and its workspace's ID, whose agents the comments are sent to.
-  directory: string;
-  workspace: string;
-  // The comments pending, what they're sent with, and what changes them.
-  comments: readonly ReviewComment[];
-  message: string;
-  onChange: (...changes: ReviewChange[]) => void;
-  // Whether diffs are read with whitespace changes hidden.
-  hideWhitespace: boolean;
-  // What the default base, which the branch is reviewed against, is worked out by.
-  given: GivenBases;
-  // Whether it's being sent, and what sends it, unless it's being sent.
-  sending: boolean;
-  onSending: (send: () => Promise<void>) => Promise<void>;
-  // Keeps the review sent, once some of its comments have been, so it can be restored.
-  onSent: (sent: SentReview) => void;
   // Both diffs of each file comments are on, as read now, if they are.
   diffOf: (file: CommentedFile) => Diff | undefined;
   // How the branch changes them, as read now, if it is.
@@ -149,70 +39,6 @@ export interface ReviewPanelProps {
   // What asks before a comment's deleted, or the review discarded.
   questions: Questions;
   theme: PluginTheme;
-}
-
-// Sends the review to the agent chosen, with the message, unless it's being sent already, while the
-// review says it's being sent, and says what came of it. The comments sent no longer pend, and once
-// some are, the message is empty again, unless it's changed since, and the review sent is kept.
-function useSend(
-  panel: ReviewPanelProps,
-  server: FeedbackServer,
-): (to: Destination) => Promise<void> {
-  const toast = useToast();
-  const latest = useLatest(panel);
-
-  return async (to) => {
-    const { comments, message, directory, onChange } = latest.current;
-
-    await latest.current.onSending(async () => {
-      const told = await feedbackTo(server, directory, comments, to, message);
-
-      toast.show(told.message, { variant: told.variant });
-      onChange(...changesAfter(told, message));
-
-      if (told.sent.length > 0) {
-        latest.current.onSent({ comments: told.sent, message });
-      }
-    });
-  };
-}
-
-// The menu of agents Send feedback opens, which lists them again first, so that it says which are at
-// work now, unless the review can't be sent.
-function useAgentChoice(agents: UseQueryResult<Agents>, sending: boolean): AgentChoice {
-  const button = useRef<View>(null);
-  const [shown, setShown] = useState<AgentsShown>();
-  const unsendable = sending || !canSendTo(agents.data);
-
-  // Opens the menu above Send feedback, its right edge at the button's, while it has an agent to
-  // send to.
-  function open(listed: Agents | undefined): void {
-    if (canSendTo(listed)) {
-      button.current?.measureInWindow((x, y, width) => {
-        setShown({ point: { x: x + width, y }, agents: listed, now: Date.now() });
-      });
-    }
-  }
-
-  async function choose(): Promise<void> {
-    if (unsendable) {
-      return;
-    }
-
-    const { data } = await agents.refetch();
-
-    open(data);
-  }
-
-  return {
-    button,
-    shown,
-    unsendable,
-    choose,
-    close: () => {
-      setShown(undefined);
-    },
-  };
 }
 
 // What tells Discard review apart from the panel's other buttons.
@@ -240,34 +66,18 @@ function useReviewQuestions(id: string, { cancel }: Questions): void {
   );
 }
 
-// The review of the comments pending, over the page above the button it's opened from, until it's
-// closed, with Escape or a click outside it: what the agent's asked, the comments under their files,
-// each of which shows it in its file's diff, and what sends it, to an agent chosen from those in the
-// workspace as they are then, or discards it.
-export function ReviewPanel(props: ReviewPanelProps): ReactElement {
-  const { anchor, onClose, comments, onChange, theme } = props;
+// The review, with what sends it.
+function ReviewDialog(props: ReviewPanelProps & { sent: Sending }): ReactElement {
+  const { anchor, onClose, comments, onChange, sent, theme } = props;
   const styles = useReviewStyles(theme);
   const window = useWindowDimensions();
   const dialog = useId();
   const backdrop = useId();
-  const server = useFeedbackServer(props);
-
-  const agents = useQuery({
-    queryKey: ["better-diff agents", props.workspace],
-    queryFn: async () => {
-      const listed = await agentsIn(server, props.workspace);
-
-      return listed;
-    },
-  });
-
-  const send = useSend(props, server);
   const { sending, questions } = props;
   const focus = useMemo(() => listFocus(), []);
   const armed = useDiscardArmed(questions);
   const files = reviewList(comments, props.diffOf, props.branch);
   const order = files.flatMap((file) => file.comments.map(({ comment }) => comment.id));
-  const choice = useAgentChoice(agents, sending);
 
   useContextMenu(backdrop, onClose);
   useReviewQuestions(dialog, questions);
@@ -276,6 +86,7 @@ export function ReviewPanel(props: ReviewPanelProps): ReactElement {
     if (!sending) {
       questions.ask(discardButton, () => {
         onChange(...discarded(comments));
+        onClose();
       });
     }
   }
@@ -288,14 +99,14 @@ export function ReviewPanel(props: ReviewPanelProps): ReactElement {
         accessibilityLabel="Review"
         style={[styles.panel, panelPosition(anchor, window, 560)]}
       >
-        <Text style={styles.title}>{`REVIEW · ${String(comments.length)} PENDING`}</Text>
+        <Text style={styles.title}>{reviewTitle(comments.length)}</Text>
         <MessageBox
           message={props.message}
           onMessage={(text) => {
             onChange({ kind: "message", text });
           }}
           onSend={() => {
-            void choice.choose();
+            void sent.choice.choose();
           }}
           onList={() => {
             focus.to(order[0] ?? "message");
@@ -318,17 +129,14 @@ export function ReviewPanel(props: ReviewPanelProps): ReactElement {
           />
         </ScrollView>
         <View style={styles.footer}>
-          <DiscardReview armed={armed} onDiscard={discard} disabled={sending} theme={theme} />
-          <View style={styles.spacer} />
-          <SendFeedback
-            agents={agents}
-            choice={choice}
-            sending={sending}
-            onSend={(to) => {
-              void send(to);
-            }}
+          <DiscardReview
+            armed={armed}
+            onDiscard={discard}
+            disabled={sending || !isDiscardable(comments, props.message)}
             theme={theme}
           />
+          <View style={styles.spacer} />
+          <SendFeedback {...sent} sending={sending} theme={theme} />
         </View>
       </View>
       <Pressable
@@ -340,5 +148,17 @@ export function ReviewPanel(props: ReviewPanelProps): ReactElement {
         onPress={onClose}
       />
     </Modal>
+  );
+}
+
+// The review of the comments pending, over the page above the button it's opened from, until it's
+// closed, with Escape or a click outside it, or once it's sent or discarded: what the agent's asked,
+// the comments under their files, each of which shows it in its file's diff, and what sends it, to an
+// agent chosen from those in the workspace as they are then, or discards it.
+export function ReviewPanel(props: ReviewPanelProps): ReactElement {
+  return (
+    <FeedbackSending {...props}>
+      {(sent) => <ReviewDialog {...props} sent={sent} />}
+    </FeedbackSending>
   );
 }
