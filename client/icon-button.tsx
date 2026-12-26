@@ -1,6 +1,6 @@
 import type { PluginSerializableIcon, PluginTheme } from "@getpaseo/plugin";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import type { ReactElement } from "react";
+import type { ReactElement, Ref } from "react";
 import { useContext, useMemo } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import { StyleSheet, View } from "react-native";
@@ -46,6 +46,8 @@ interface IconButtonProps {
   // it does.
   name?: string | undefined;
   hidden?: boolean;
+  disabled?: boolean;
+  buttonRef?: Ref<View>;
   // What it's marked with: restMark, where focus on it, as after a click, is on nothing keys act on,
   // so that an arrow moves it to what's open, as on empty space in the panel.
   dataSet?: typeof restMark;
@@ -61,6 +63,8 @@ export function IconButton({
   shortcut,
   name,
   hidden = false,
+  disabled,
+  buttonRef,
   dataSet,
   style,
   theme,
@@ -69,9 +73,12 @@ export function IconButton({
 
   return (
     <Hoverable
+      ref={buttonRef}
       dataSet={dataSet}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       style={[styles.button, style, hidden && styles.hidden]}
       onPress={onPress}
     >

@@ -1,13 +1,15 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { useToast } from "@getpaseo/plugin/client/ui";
-import type { ReactElement, ReactNode, RefObject } from "react";
+import type { ReactElement, ReactNode, Ref, RefObject } from "react";
 import { createContext, useContext, useMemo, useRef, useState } from "react";
+import { StyleSheet } from "react-native";
 import type { View } from "react-native";
 
 import type { PullThread } from "../shared/pull-threads";
 import { AgentChoosing } from "./agent-choosing";
 import type { AgentChoice } from "./agent-choosing";
 import { AgentMenu } from "./agent-menu";
+import { IconButton } from "./icon-button";
 import { oneAtATime } from "./one-at-a-time";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
@@ -110,24 +112,49 @@ export function ThreadSending({ workspace, theme, children }: ThreadSendingProps
   );
 }
 
-interface SendButtonProps {
+interface SendLookProps {
   label: string;
-  threads: readonly ListedThread[];
+  buttonRef: Ref<View>;
+  disabled: boolean;
+  onPress: () => void;
   theme: PluginTheme;
 }
 
+function SendText({ label, ...props }: SendLookProps): ReactElement {
+  return <TextButton label={label} accessibilityLabel={label} look="plain" {...props} />;
+}
+
+const styles = StyleSheet.create({ disabled: { opacity: 0.5 } });
+
+function SendIcon({ label, disabled, ...props }: SendLookProps): ReactElement {
+  return (
+    <IconButton
+      label={label}
+      name={label}
+      icon="Send"
+      disabled={disabled}
+      style={disabled && styles.disabled}
+      {...props}
+    />
+  );
+}
+
+interface SendButtonProps extends Pick<SendLookProps, "label" | "theme"> {
+  threads: readonly ListedThread[];
+  // What it looks like: its label, or an icon.
+  look: (props: SendLookProps) => ReactElement;
+}
+
 // Asks which agent to send the threads to, once the pull request's read, while there's one.
-function SendButton({ label, threads, theme }: SendButtonProps): ReactElement | null {
+function SendButton({ label, threads, look: Look, theme }: SendButtonProps): ReactElement | null {
   const sends = useContext(SendsThreadsContext);
   const given = toSend(useContext(PullReadContext), threads);
   const button = useRef<View>(null);
 
   return sends === undefined || given === undefined ? null : (
-    <TextButton
+    <Look
       buttonRef={button}
       label={label}
-      accessibilityLabel={label}
-      look="plain"
       disabled={sends.sending}
       onPress={() => {
         sends.onSend(given, button);
@@ -146,7 +173,14 @@ interface SendThreadProps {
 export function SendThread({ thread, theme }: SendThreadProps): ReactElement {
   const threads = sentAlone(useContext(PullThreadsContext), thread);
 
-  return <SendButton label="Send to agent" threads={threads} theme={theme} />;
+  return <SendButton label="Send to agent" threads={threads} look={SendText} theme={theme} />;
+}
+
+// The same as an icon, among those of the thread where the review lists it.
+export function SendListedThread({ thread, theme }: SendThreadProps): ReactElement {
+  const threads = sentAlone(useContext(PullThreadsContext), thread);
+
+  return <SendButton label="Send to agent" threads={threads} look={SendIcon} theme={theme} />;
 }
 
 // Sends all of the pull request's threads that aren't resolved to an agent, over the review's list of
@@ -154,5 +188,7 @@ export function SendThread({ thread, theme }: SendThreadProps): ReactElement {
 export function SendUnresolved({ theme }: { theme: PluginTheme }): ReactElement {
   const threads = unresolvedThreads(useContext(PullThreadsContext));
 
-  return <SendButton label="Send unresolved to agent" threads={threads} theme={theme} />;
+  return (
+    <SendButton label="Send unresolved to agent" threads={threads} look={SendText} theme={theme} />
+  );
 }

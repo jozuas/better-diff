@@ -4,8 +4,10 @@ import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
 import { commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
 import { countSent, requestOf } from "./messages";
+import { button } from "./panel";
 import { onPull } from "./posting";
-import { agentItem, agentMenu, comment, openReview, pending } from "./review";
+import { agentItem, agentMenu, comment, openReview, pending, review } from "./review";
+import { buttonIn, threadOf } from "./threads";
 
 // A thread on the line `BRAVO`, whose comment tries to pass for the user, one whose line is gone, and a
 // resolved one.
@@ -99,6 +101,36 @@ test("Send to agent, on a thread, sends that one alone", async ({
       {
         type: "text",
         text: expect.stringContaining('The thread is on the file "a.txt", line 3:'),
+      },
+    ],
+  ]);
+});
+
+test("Send to agent, on a thread in the review, sends one without a line here too, with the lines GitHub shows with it", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+  await onThreads(page);
+  await app.openPanel();
+
+  const reviewer = await agents.start("Reviewer");
+
+  await button(page, "Review").click();
+  await buttonIn(threadOf(review(page), "grace"), "Send to agent").click();
+  await agentItem(page, "Reviewer").click();
+
+  await expect(page.getByText("Thread sent to Reviewer.", { exact: true })).toBeVisible();
+  await expect.poll(reviewer.sent).toHaveLength(1);
+  expect(reviewer.sent()).toMatchObject([
+    [
+      {
+        type: "text",
+        text: expect.stringMatching(
+          /The thread is on the file "a\.txt", whose line is gone here\. GitHub shows these lines with it:\n\n> @@ -1 \+1 @@\n> -a\n> \+b\n\nComment 1 of 1, by "grace".*> Gone$/su,
+        ),
       },
     ],
   ]);

@@ -17,6 +17,7 @@ import { PendingReplies } from "./pending-replies";
 import { threadKey } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
 import { replyKey } from "./replying";
+import { SendListedThread } from "./send-threads";
 import { shortcutText } from "./shortcuts";
 import { ThreadComments } from "./thread-comments";
 import { threadItemCommand } from "./thread-keys";
@@ -109,8 +110,8 @@ interface ThreadButtonsProps extends Pick<ListedThreadProps, "listed" | "theme">
   onResolve: () => void;
 }
 
-// What replies to a thread, and what resolves it, or unresolves it, where GitHub lets the viewer, and
-// a link to it there.
+// What replies to a thread, and what resolves it, or unresolves it, where GitHub lets the viewer,
+// what sends it to an agent, and a link to it there.
 function ThreadButtons({
   listed: { thread },
   link,
@@ -140,6 +141,7 @@ function ThreadButtons({
           theme={theme}
         />
       ) : null}
+      <SendListedThread thread={thread} theme={theme} />
       <ThreadLink id={link} thread={thread} theme={theme} />
     </View>
   );
