@@ -115,14 +115,15 @@ export function placesQuery(
   hideWhitespace: boolean,
   ask: AskPlaces,
 ): PlacesQuery {
-  const threads = (read?.threads ?? []).map(({ id, position }) => ({ id, position }));
-
-  const asked = {
-    head: read?.head ?? "",
-    base: read?.base ?? "",
-    threads,
-    reviewBase: reviewBase ?? null,
-  };
+  const asked =
+    read === undefined || read.threads.length === 0 || reviewBase === undefined
+      ? undefined
+      : {
+          head: read.head,
+          base: read.base,
+          threads: read.threads.map(({ id, position }) => ({ id, position })),
+          reviewBase,
+        };
 
   return {
     queryKey: [
@@ -132,11 +133,15 @@ export function placesQuery(
       JSON.stringify([asked, read?.unfetched]),
     ],
     queryFn: async () => {
+      if (asked === undefined) {
+        return [];
+      }
+
       const { places } = await ask({ directory, hideWhitespace, ...asked });
 
       return places;
     },
-    enabled: threads.length > 0 && reviewBase !== undefined,
+    enabled: asked !== undefined,
     staleTime: Infinity,
     placeholderData: keepPreviousData,
   };

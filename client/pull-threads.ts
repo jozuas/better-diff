@@ -57,18 +57,11 @@ function listedAt(
   place: ThreadPlace | undefined,
   opens: Opens | undefined,
 ): ListedThread {
-  if (place?.kind !== "lines") {
-    return {
-      thread,
-      path: place?.path ?? thread.position.path,
-      place,
-      target: undefined,
-      file: undefined,
-    };
-  }
+  const on = place?.kind === "lines" ? place.on : [];
+  const elsewhere = place?.kind === "nowhere" ? place.path : null;
 
   const targets = versions.flatMap((version) =>
-    place.on.filter((target) => versionOf(target) === version),
+    on.filter((target) => versionOf(target) === version),
   );
 
   const files = targets.flatMap((target) =>
@@ -77,7 +70,13 @@ function listedAt(
 
   const [target] = targets;
 
-  return { thread, path: target?.path ?? thread.position.path, place, target, file: files[0] };
+  return {
+    thread,
+    path: target?.path ?? elsewhere ?? thread.position.path,
+    place,
+    target,
+    file: files[0],
+  };
 }
 
 function byText(one: string, other: string): number {

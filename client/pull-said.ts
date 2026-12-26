@@ -9,16 +9,22 @@ export function pullTitle({ number }: Pick<Named, "number">): string {
   return `Pull request #${number}`;
 }
 
-// What to do for a pull request to be reviewed, or why it can't be read, by what GitHub's reached
-// with, or answers.
-const failures: Record<GitHubFailure["kind"], (named: Named, reason: string) => string> = {
+// What to do for the pull request to be reviewed, or what's wrong, by what GitHub's reached with, or
+// answers.
+const failures: Record<GitHubFailure["kind"], (named: Named) => string> = {
   missing: ({ number }) => `Install GitHub's CLI, \`gh\`, to review pull request #${number}`,
   signedOut: ({ number, host }) =>
     `Sign in with \`gh auth login --hostname ${host}\` to review pull request #${number}`,
-  refused: ({ number }, reason) =>
-    `GitHub doesn't let you review pull request #${number}: ${reason}`,
-  unanswered: ({ number }, reason) => `Couldn't read pull request #${number}: ${reason}`,
+  refused: ({ number }) => `GitHub doesn't let you review pull request #${number}`,
+  unanswered: ({ number }) => `Couldn't read pull request #${number}`,
 };
+
+// The same, with why, where there's more to say.
+function failureSaid(named: Named, failure: GitHubFailure): string {
+  const said = failures[failure.kind](named);
+
+  return "reason" in failure ? `${said}: ${failure.reason}` : said;
+}
 
 // Whether there's a review to open for the pull request, though nothing's pending: once it's read, or
 // it couldn't be, as the review says what to do about it.
@@ -42,7 +48,7 @@ export function pullNotice({
     return undefined;
   }
 
-  const said = failures[failure.kind](pullRequest, "reason" in failure ? failure.reason : "");
+  const said = failureSaid(pullRequest, failure);
 
   return read === undefined ? said : `These may be out of date. ${said}`;
 }

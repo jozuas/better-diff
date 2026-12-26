@@ -136,8 +136,10 @@ export function commentsByPath(
   editing: Editing | undefined,
   versions: ReadonlyMap<string, Versions>,
 ): (path: string) => FileComments {
+  const onEachLine = pullThreadsOf(pullThreads);
+
   return onceEach((path) => ({
-    pullThreads: pullThreadsOf(pullThreads.filter(({ target }) => target.path === path)),
+    pullThreads: onEachLine,
     threads: threadsIn(path),
     editing: editingOn(editing, path, versions.get(path)),
   }));

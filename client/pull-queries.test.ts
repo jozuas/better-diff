@@ -132,10 +132,20 @@ test("where the threads are is asked again as the worktree or its commits change
     staleTime: Infinity,
     placeholderData: keepPreviousData,
   });
-  expect(query.queryKey.slice(0, 2)).toStrictEqual(["numbered", directory]);
+  expect(query.queryKey.slice(0, 3)).toStrictEqual(["numbered", directory, "thread places"]);
   expect(placesQuery(directory, read, unknown, false, ask).enabled).toBe(false);
   expect(placesQuery(directory, { ...read, threads: [] }, null, false, ask).enabled).toBe(false);
   expect(placesQuery(directory, unknown, null, false, ask).enabled).toBe(false);
+});
+
+test("where the threads are isn't asked before they're read, as none is anywhere yet", async () => {
+  const ask = vi.fn<AskPlaces>();
+  const { read: unread } = { read: undefined };
+
+  await expect(placesQuery(directory, unread, null, false, ask).queryFn()).resolves.toStrictEqual(
+    [],
+  );
+  expect(ask).not.toHaveBeenCalled();
 });
 
 test("where the threads are is another question once anything it's asked by changes, or a commit that couldn't be fetched can be, and the same one as a thread's comments change", () => {

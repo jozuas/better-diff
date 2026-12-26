@@ -6,7 +6,7 @@ import { View } from "react-native";
 
 import type { PullRequest } from "../shared/pull-request";
 import { pullThreadsRpc } from "../shared/pull-threads";
-import { PullReadContext } from "./pull-context";
+import { PullReadContext, pullRead } from "./pull-context";
 import { threadsQuery } from "./pull-queries";
 import { isShown } from "./shown";
 
@@ -32,14 +32,10 @@ export function PullRequestRead({
   const { data, refetch } = useQuery(threadsQuery(directory, pullRequest, shows, askThreads));
 
   const read = useMemo(
-    () => ({
-      pullRequest,
-      read: data?.read,
-      failure: data?.failure,
-      onRefresh: async () => {
+    () =>
+      pullRead(pullRequest, data, async () => {
         await refetch();
-      },
-    }),
+      }),
     [pullRequest, data, refetch],
   );
 

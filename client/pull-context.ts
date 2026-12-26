@@ -19,13 +19,18 @@ export interface PullRead {
   onRefresh: () => Promise<void>;
 }
 
-// The panel's, around all that it shows.
-export const PullReadContext = createContext<PullRead>({
-  pullRequest: undefined,
-  read: undefined,
-  failure: undefined,
-  onRefresh: async () => {},
-});
+// The pull request, if the branch has one, as it's known from what asking for it last answered, if it
+// has, with what reads it again.
+export function pullRead(
+  pullRequest: PullRequest | undefined,
+  known: Pick<PullRead, "read" | "failure"> | undefined,
+  onRefresh: PullRead["onRefresh"],
+): PullRead {
+  return { pullRequest, read: known?.read, failure: known?.failure, onRefresh };
+}
+
+// The panel's, around all that it shows, and none outside it.
+export const PullReadContext = createContext(pullRead(undefined, undefined, async () => {}));
 
 // The pull request's threads where they are here, and what the view does with them.
 export interface PullThreads extends Visiting {
