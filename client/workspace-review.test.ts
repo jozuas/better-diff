@@ -103,6 +103,25 @@ test("a message typed stays to be sent after other changes made since, and a mes
   expect(sent.at(-1)).toStrictEqual([{ write: 2, changes: [typed("Fi"), added, emptied] }]);
 });
 
+test("once a change is kept, it's sent no more, and the page is asked once to forget it", async () => {
+  const forgotten: string[] = [];
+
+  const { review, sent, failed, keep } = viewOf({
+    ...pageStorage(),
+    removeItem: (key) => {
+      forgotten.push(key);
+    },
+  });
+
+  void review.change(added);
+  await keep();
+  await vi.advanceTimersByTimeAsync(10_000);
+
+  expect(sent).toHaveLength(1);
+  expect(forgotten).toHaveLength(1);
+  expect(failed).not.toHaveBeenCalled();
+});
+
 test("a change made while a write is under way says so where its own write can't be kept", async () => {
   const { review, failed, keep, fail } = viewOf();
 
