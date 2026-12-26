@@ -2,6 +2,7 @@ import type { RpcInput } from "@getpaseo/plugin";
 import { z } from "zod";
 
 import type { Metadata } from "./kept-review";
+import { takenOf, takenWrites, unmadeOf } from "./kept-writes";
 import { reply } from "./replies";
 import type { Reply, ReplyChange, replyChangeRpc } from "./replies";
 
@@ -9,18 +10,9 @@ import type { Reply, ReplyChange, replyChangeRpc } from "./replies";
 // of the plugin that knows of no replies keeps only what it knows of a review.
 const key = "better-diff.replies";
 
-// How many views' last writes a workspace keeps the numbers of.
-const writersKept = 16;
-
 // A workspace's replies as its metadata keeps them, in the order of their ids, which is the order
-// they were made in: with the number of the last write made in them of each of the views that wrote
-// them last, the latest last, so that a write sent again isn't made again, though the plugin's server
-// started again since. Both are kept at once, so the workspace never keeps a write's changes without
-// its number, or the number without them.
-const kept = z.object({
-  replies: z.array(reply),
-  taken: z.array(z.tuple([z.string(), z.int().positive()])),
-});
+// they were made in, with the numbers of the writes made in them.
+const kept = z.object({ replies: z.array(reply), taken: takenWrites });
 
 export type KeptReplies = z.infer<typeof kept>;
 
@@ -86,40 +78,16 @@ export function repliesChangedBy(
   return [...now];
 }
 
-// The number of the writer's last write made in the replies: none for a writer that's made none, or
-// that the workspace no longer keeps the number of.
-function takenOf({ taken }: KeptReplies, writer: string): number {
-  return taken.find(([each]) => each === writer)?.[1] ?? 0;
-}
-
 type Sent = Omit<RpcInput<typeof replyChangeRpc>, "workspace">;
 
 // What a workspace keeps of its replies once a view's writes are made in them, one after another, but
-// for those it keeps already, with the numbers of the views' last writes, without those of the views
-// that wrote longest ago, beyond as many as a workspace keeps: undefined where it keeps them all, as
-// where they're sent again.
-export function repliesWrittenBy(
-  before: KeptReplies,
-  { writer, writes }: Sent,
-): KeptReplies | undefined {
-  const taken = takenOf(before, writer);
-  const unmade = writes.filter(({ write }) => write > taken);
-  const last = unmade.at(-1);
+// for those it keeps already: undefined where it keeps them all, as where they're sent again.
+export function repliesWrittenBy(before: KeptReplies, sent: Sent): KeptReplies | undefined {
+  const unmade = unmadeOf(before, sent);
 
-  if (last === undefined) {
-    return undefined;
-  }
-
-  const others = before.taken.filter(([each]) => each !== writer);
-  const latest: KeptReplies["taken"][number] = [writer, last.write];
-
-  return {
-    replies: repliesChangedBy(
-      before.replies,
-      unmade.flatMap(({ changes }) => changes),
-    ),
-    taken: [...others, latest].slice(-writersKept),
-  };
+  return (
+    unmade && { replies: repliesChangedBy(before.replies, unmade.changes), taken: unmade.taken }
+  );
 }
 
 // What a view is told of the replies a workspace keeps, as Paseo tells every client of the

@@ -1,22 +1,19 @@
 import { z } from "zod";
 
+import { takenOf, takenWrites } from "./kept-writes";
 import { noReview, review } from "./review";
 import type { Review, ReviewedWorktree } from "./review";
+
+export { takenOf } from "./kept-writes";
 
 // The key of a workspace's metadata its review is kept under.
 const key = "better-diff.review";
 
-// A workspace's review as its metadata keeps it: with the number of the last write made in it of
-// each of the views that wrote it last, the latest last, so that a write sent again isn't made
-// again, though the plugin's server started again since. Both are kept at once, so the workspace
-// never keeps a write's changes without its number, or the number without them. A version of the
-// plugin leaves what it can't read as it is, but what it reads, it keeps without the fields it doesn't
-// know. So what an earlier version mustn't take for something else, as a line of another version of a
-// file, has to have a value that can't read, as a side of its own, rather than a field it'd drop.
-const kept = z.object({
-  review,
-  taken: z.array(z.tuple([z.string(), z.int().positive()])),
-});
+// A workspace's review as its metadata keeps it, with the numbers of the writes made in it. A version
+// of the plugin leaves what it can't read as it is, but what it reads, it keeps without the fields it
+// doesn't know. So what an earlier version mustn't take for something else, as a line of another version
+// of a file, has to have a value that can't read, as a side of its own, rather than a field it'd drop.
+const kept = z.object({ review, taken: takenWrites });
 
 export type Kept = z.infer<typeof kept>;
 
@@ -72,12 +69,6 @@ export function reviewedIn(metadata?: Metadata): LastReviewed {
 // workspace's metadata: null until it's known.
 export function sameReviewed(one: LastReviewed | null, other: LastReviewed | null): boolean {
   return JSON.stringify(one) === JSON.stringify(other);
-}
-
-// The number of the writer's last write made in the review: none for a writer that's made none, or
-// that the workspace no longer keeps the number of.
-export function takenOf({ taken }: Kept, writer: string): number {
-  return taken.find(([each]) => each === writer)?.[1] ?? 0;
 }
 
 // What a view is told of the review a workspace keeps, as Paseo tells every client of the

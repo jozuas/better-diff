@@ -1,21 +1,19 @@
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
-import { keeping, keptIn, takenOf } from "../shared/kept-review";
+import { keeping, keptIn } from "../shared/kept-review";
 import type { Kept } from "../shared/kept-review";
+import { unmadeOf } from "../shared/kept-writes";
 import { changedBy } from "../shared/review";
 import type { reviewChangeRpc } from "../shared/review";
 import { inTurns, metadataOn } from "./workspace-metadata";
 import type { Host } from "./workspace-metadata";
 
-// How many views' last writes a workspace keeps the numbers of.
-const writersKept = 16;
+// What the workspace keeps of its review once a view's writes are made in it, but for those it keeps
+// already: undefined where it keeps them all, as where they're sent again.
+function writtenBy(before: Kept, sent: RpcInput<typeof reviewChangeRpc>): Kept | undefined {
+  const unmade = unmadeOf(before, sent);
 
-// The numbers with the writer's write, as the latest, without those of the writers that wrote
-// longest ago, beyond as many as a workspace keeps.
-function withTaken(taken: Kept["taken"], writer: string, write: number): Kept["taken"] {
-  const latest: Kept["taken"][number] = [writer, write];
-
-  return [...taken.filter(([each]) => each !== writer), latest].slice(-writersKept);
+  return unmade && { review: changedBy(before.review, unmade.changes), taken: unmade.taken };
 }
 
 type Change = (
@@ -53,26 +51,15 @@ export function reviewsKept(): Reviews {
   const inTurn = inTurns();
 
   return {
-    change: async ({ workspace, writer, writes }, { paseo }) => {
+    change: async (sent, { paseo }) => {
+      const { workspace } = sent;
+
       await inTurn(workspace, async () => {
-        const before = await keptOn(paseo, workspace);
-        const taken = takenOf(before, writer);
-        const unmade = writes.filter(({ write }) => write > taken);
-        const last = unmade.at(-1);
+        const now = writtenBy(await keptOn(paseo, workspace), sent);
 
-        if (last === undefined) {
-          return;
+        if (now !== undefined) {
+          await paseo.workspaces.ref(workspace).setMetadata(keeping(now));
         }
-
-        const now: Kept = {
-          review: changedBy(
-            before.review,
-            unmade.flatMap(({ changes }) => changes),
-          ),
-          taken: withTaken(before.taken, writer, last.write),
-        };
-
-        await paseo.workspaces.ref(workspace).setMetadata(keeping(now));
       });
 
       return {};
