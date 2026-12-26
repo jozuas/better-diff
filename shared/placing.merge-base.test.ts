@@ -3,9 +3,9 @@ import { expect, test } from "vitest";
 
 import { lineAt } from "../test/line-at";
 import { mergeBase } from "../test/merge-base";
-import { isRead, placedIn } from "./anchors";
-import type { Versions } from "./anchors";
-import type { CommentTarget } from "./comments";
+import { isRead, placedIn } from "./placing";
+import type { Versions } from "./placing";
+import type { CommentTarget } from "./review";
 
 const lines = ["a", "b", "c", "d"];
 

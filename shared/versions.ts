@@ -79,3 +79,24 @@ function reversed({ oldStart, newStart, lines }: Hunk): Hunk {
 export function backward(hunks: readonly Hunk[], number: number): number | undefined {
   return forward(hunks.map(reversed), number);
 }
+
+// A diff's hunks, and which way it's gone through: forward, or backward.
+type Step = readonly [hunks: readonly Hunk[], step: typeof forward];
+
+// The line at the number's number once each of the diffs, by its hunks, has taken it one step its
+// way, in turn, or undefined once one of them doesn't have the line.
+export function through(moves: readonly Step[], number: number): number | undefined {
+  let at = number;
+
+  for (const [hunks, step] of moves) {
+    const next = step(hunks, at);
+
+    if (next === undefined) {
+      return undefined;
+    }
+
+    at = next;
+  }
+
+  return at;
+}

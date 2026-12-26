@@ -1,8 +1,9 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { diffRpc } from "../shared/diff";
-import { isRead, placedIn, versionsOf } from "./anchors";
-import type { Versions } from "./anchors";
+import { isRead, placedIn } from "../shared/placing";
+import type { Versions } from "../shared/placing";
+import { versionsOf } from "./anchors";
 import { mergeBaseLines } from "./branch-review";
 import type { Branch } from "./branch-review";
 import type { Editing, ReviewComment } from "./comments";

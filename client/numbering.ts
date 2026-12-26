@@ -1,10 +1,16 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 
-import type { LineMap, diffRpc } from "../shared/diff";
-import { backward, forward } from "../shared/versions";
-import type { CommentTarget, MergeBase, NumberedFile } from "./comments";
+import type { diffRpc } from "../shared/diff";
+import { versionOf } from "../shared/placing";
+import type { LineOnSide, UncommittedVersion, Version } from "../shared/placing";
+import { backward, forward, through } from "../shared/versions";
+import type { MergeBase, NumberedFile } from "./comments";
 import type { NumberedLine } from "./lines";
 import type { Side } from "./side-by-side";
+
+export { versionOf } from "../shared/placing";
+
+export type { UncommittedVersion, Version } from "../shared/placing";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -27,29 +33,14 @@ export interface CommentableDiff {
   base?: MergeBase;
 }
 
-// A version of a file that its uncommitted changes go from, or to.
-export type UncommittedVersion = "head" | "worktree";
-
-// A version of a file the review numbers lines in, which a comment's line is in: HEAD's, the
-// worktree's, or the one where the branch left its base. Not a column of a diff, old or new, which
-// shows HEAD and the worktree only in an uncommitted diff.
-export type Version = UncommittedVersion | "mergeBase";
-
 // The side a comment is kept on for a line of each version, as the review the agent reads has them:
 // of the worktree's uncommitted changes, HEAD on its old side, and the worktree on its new one, and
 // of the branch, the merge base on its old side.
 const sides = { head: "old", worktree: "new", mergeBase: "old" } as const;
 
-const versions = { old: "head", new: "worktree" } as const;
-
 // A line a comment's on, as it's kept: by its side, and its merge base, for a line of that, which
 // tell its version, and its number there.
-type LineKept = Pick<CommentTarget, "side" | "line" | "base">;
-
-// The version the line a comment's kept on is in.
-export function versionOf({ side, base }: Omit<LineKept, "line">): Version {
-  return base === undefined ? versions[side] : "mergeBase";
-}
+type LineKept = Omit<LineOnSide, "anchor">;
 
 // Whether the two are the same line of a file, of the same version.
 export function isSameLine(one: LineKept, other: LineKept): boolean {
@@ -130,27 +121,6 @@ const readFrom: Record<CommentableDiff["diff"], Record<UncommittedVersion, ReadF
 // The diff that has the lines of each of the review's versions, which the review has none of where
 // that diff numbers none: the staged one goes from HEAD, and the unstaged one to the worktree.
 const reviewedBy = { head: "staged", worktree: "unstaged" } as const;
-
-// The line at the number's number once each of the diffs, by its hunks, has taken it one step its
-// way, in turn, or undefined once one of them doesn't have the line.
-function through(
-  moves: readonly (readonly [LineMap, typeof forward])[],
-  number: number,
-): number | undefined {
-  let at = number;
-
-  for (const [hunks, step] of moves) {
-    const next = step(hunks, at);
-
-    if (next === undefined) {
-      return undefined;
-    }
-
-    at = next;
-  }
-
-  return at;
-}
 
 // How the review numbers the lines of the column readFrom has of a diff in the version: by the
 // diffs readFrom has, in turn, and none where one of them numbers none, or the diff that has the

@@ -1,8 +1,8 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { diffRpc } from "../shared/diff";
-import { isRead, placedIn } from "./anchors";
-import type { Versions } from "./anchors";
+import { isRead, placedIn } from "../shared/placing";
+import type { Versions } from "../shared/placing";
 import {
   branchDiff,
   inWorktreeBy,

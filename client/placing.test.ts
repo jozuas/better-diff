@@ -2,11 +2,11 @@ import type { RpcOutput } from "@getpaseo/plugin";
 import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
+import type { Versions } from "../shared/placing";
 import { reviewed } from "../test/comments";
 import { hunkOf } from "../test/hunk-lines";
 import { branchOf, mergeBase } from "../test/merge-base";
 import { underLines } from "../test/pull-threads";
-import type { Versions } from "./anchors";
 import type { Editing, ReviewComment } from "./comments";
 import { fileKey } from "./numbering";
 import type { CommentedFile } from "./numbering";

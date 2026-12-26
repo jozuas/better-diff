@@ -1,8 +1,9 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { branchReviewRpc } from "../shared/branch-review";
-import { linesOf, squeezed } from "./anchors";
-import type { Versions } from "./anchors";
+import { squeezed } from "../shared/placing";
+import type { Versions } from "../shared/placing";
+import { linesOf } from "./anchors";
 import type { CommentTarget, ReviewComment } from "./comments";
 import { numberLines } from "./lines";
 import type { NumberedLine } from "./lines";

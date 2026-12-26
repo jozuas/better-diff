@@ -3,10 +3,11 @@ import { expect, test } from "vitest";
 
 import { squeezed } from "../test/comments";
 import { lineText, uniqueLines } from "../test/line-texts";
-import { isRead, placedIn } from "./anchors";
-import type { Versions } from "./anchors";
-import type { Anchor, CommentTarget } from "./comments";
-import type { Side } from "./side-by-side";
+import { isRead, placedIn } from "./placing";
+import type { Versions } from "./placing";
+import type { Anchor, CommentTarget } from "./review";
+
+type Side = CommentTarget["side"];
 
 const sides = fc.constantFrom<Side>("old", "new");
 
