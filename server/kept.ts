@@ -14,7 +14,7 @@ interface Keeper<Kept, Sent> {
 
 // What a workspace keeps of something, called the name. Fails where this version of the plugin can't
 // read it.
-function readable<Kept>(kept: Kept | "unreadable", name: string, workspace: string): Kept {
+export function readable<Kept>(kept: Kept | "unreadable", name: string, workspace: string): Kept {
   if (kept === "unreadable") {
     throw new Error(`Another version of Better Diff keeps the ${name} of workspace ${workspace}.`);
   }

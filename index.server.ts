@@ -28,6 +28,7 @@ import { syntaxColors } from "./server/highlight";
 import { ignore, readExcludesFile, readPatterns } from "./server/ignore";
 import { markFiles, readReviewed } from "./server/marks";
 import { readNumbering } from "./server/numbering";
+import { postings } from "./server/posting";
 import { fetchCommits } from "./server/pull-commits";
 import { readPullRequest } from "./server/pull-requests";
 import { pullThreadsRead } from "./server/pull-threads";
@@ -69,7 +70,7 @@ import {
 } from "./shared/diff";
 import { excludesFileRpc, ignoreRpc, patternsRpc } from "./shared/ignore";
 import { keepBaseRpc } from "./shared/kept-base";
-import { commentPlacesRpc } from "./shared/posting";
+import { commentPlacesRpc, postReviewRpc, settlePostingRpc } from "./shared/posting";
 import { pullRequestRpc } from "./shared/pull-request";
 import { pullThreadsRpc, resolveThreadRpc, threadPlacesRpc } from "./shared/pull-threads";
 import { replyChangeRpc } from "./shared/replies";
@@ -82,6 +83,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   const inTurn = inTurns();
   const reviews = reviewsKept(inTurn);
   const replies = repliesKept(inTurn);
+  const { post, settle } = postings(inTurn);
   const bases = basesKept();
   const { first, after } = turns();
 
@@ -123,6 +125,8 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(branchReviewRpc, readBranch);
   server.handle(reviewChangeRpc, reviews.change);
   server.handle(replyChangeRpc, replies.change);
+  server.handle(postReviewRpc, post);
+  server.handle(settlePostingRpc, settle);
   server.handle(keepWorktreeRpc, keepWorktree);
   server.handle(keepReviewedRpc, keepReviewed);
   server.handle(reviewedRpc, readReviewed);

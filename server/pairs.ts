@@ -21,8 +21,9 @@ export function numberedBy(pair: Pair | undefined): LineMap | undefined {
 type End = "from" | "to";
 
 // The files at the paths, at that end, that differ between the two commits, or trees, or with none to
-// go from, all there are: none for a path both have the same file at. Each is read by the one diff, whichever end it's looked up at, as
-// git can pair the lines of a file that repeats some otherwise the other way round.
+// go from, all there are: none for a path both have the same file at. Each is read by the one diff,
+// whichever end it's looked up at, as git can pair the lines of a file that repeats some otherwise the
+// other way round.
 export async function pairsAt(
   directory: string,
   { from, to }: { from: string | null; to: string },

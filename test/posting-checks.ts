@@ -1,0 +1,189 @@
+import { attemptOf } from "../server/review-marker";
+import { repliesKeptIn } from "../shared/kept-replies";
+import { keptIn } from "../shared/kept-review";
+import type { Posting } from "../shared/posting";
+import type { Came, Item } from "./posting-cases";
+import type { Reached } from "./posting-checker";
+import { theirs } from "./posting-world";
+import type { World } from "./posting-world";
+
+// What's to hold beside what always does.
+export interface Expected {
+  // What pended as it started.
+  items: readonly Item[];
+  // Whether a user submits, by hand, whatever's pending on GitHub.
+  isSubmittedByHand?: boolean;
+  // Whether another copy of the plugin can have what's posted pend again.
+  isKeptAgain?: boolean;
+  // Whether something can be posted after a copy of the plugin has settled what it found.
+  isPostedLater?: boolean;
+  // Whether all of it's posted in the end, or what's left settled.
+  isPostedInTheEnd?: boolean;
+  isSettledInTheEnd?: boolean;
+}
+
+// What the workspace keeps pending, by what each says.
+function pendingIn({ metadata }: World): string[] {
+  const kept = keptIn(metadata);
+  const replies = repliesKeptIn(metadata);
+
+  if (kept === "unreadable" || replies === "unreadable") {
+    throw new Error("What the workspace keeps can't be read.");
+  }
+
+  const { comments, message } = kept.review;
+
+  return [...comments.map(({ body }) => body), ...replies.replies.map(({ body }) => body), message];
+}
+
+type Review = World["reviews"][number];
+
+function isSubmitted({ state }: Review): boolean {
+  return state !== "PENDING";
+}
+
+function isPending({ state, isDeleted }: Review): boolean {
+  return state === "PENDING" && !isDeleted;
+}
+
+function saidIn({ body, comments }: Review): string[] {
+  return [body, ...comments.map((comment) => comment.body)];
+}
+
+function hasTheirs(review: Review): boolean {
+  return saidIn(review).includes(theirs);
+}
+
+// Why what's there is wrong, whatever's been answered.
+function wrongIn(world: World, { items, isSubmittedByHand = false }: Expected): string | undefined {
+  const pending = pendingIn(world);
+  const posted = world.reviews.filter(isSubmitted).flatMap(saidIn);
+  const twice = items.find((item) => posted.filter((each) => each === item).length > 1);
+  const lost = items.find((item) => !pending.includes(item) && !posted.includes(item));
+
+  if (twice !== undefined) {
+    return `${twice} is posted twice`;
+  }
+
+  if (lost !== undefined) {
+    return `${lost} no longer pends, and isn't posted`;
+  }
+
+  if (posted.some((each) => attemptOf(each) !== undefined)) {
+    return "everyone sees the mark";
+  }
+
+  return !isSubmittedByHand &&
+    world.reviews.some((each) => hasTheirs(each) && (each.isDeleted || isSubmitted(each)))
+    ? "what the user wrote on GitHub is deleted, or submitted"
+    : undefined;
+}
+
+// Whether there's a review an attempt made that still pends, or something that's posted still does.
+function hasLeft({ reviews }: World, pending: readonly string[], items: readonly Item[]): boolean {
+  const posted = new Set(reviews.filter(isSubmitted).flatMap(saidIn));
+
+  return (
+    reviews.some((review) => review.madeFor !== undefined && isPending(review)) ||
+    items.some((item) => posted.has(item) && pending.includes(item))
+  );
+}
+
+// Why what's answered to posting is wrong, by the reviews made for the attempt that gave it.
+function wrongPosting(
+  came: Posting,
+  made: readonly Review[],
+  pending: readonly string[],
+  { isKeptAgain = false }: Expected,
+): string | undefined {
+  const there = made.filter((review) => !review.isDeleted && !hasTheirs(review));
+
+  if (came.kind !== "posted") {
+    return there.length > 0 && !(came.kind === "stopped" && came.why === "unsettled")
+      ? "it says nothing was posted, but there's a review"
+      : undefined;
+  }
+
+  const posted = made.filter(isSubmitted);
+
+  const said = posted.flatMap(({ comments }) =>
+    comments.flatMap(({ body }) => (body === theirs ? [] : [body])),
+  );
+
+  if (posted.length === 0 || came.comments + came.replies !== said.length) {
+    return "it says something else was posted";
+  }
+
+  return !isKeptAgain && said.some((each) => pending.includes(each))
+    ? "what it says was posted pends"
+    : undefined;
+}
+
+// Why what's answered is wrong, by whoever it's answered to.
+function wrongAnswer(
+  name: string,
+  came: Came,
+  world: World,
+  expected: Expected,
+): string | undefined {
+  const pending = pendingIn(world);
+
+  if ("isSettled" in came) {
+    return came.isSettled &&
+      expected.isPostedLater !== true &&
+      hasLeft(world, pending, expected.items)
+      ? "it says it's settled, but something's left"
+      : undefined;
+  }
+
+  const made = world.reviews.filter(({ madeFor }) => madeFor === name);
+
+  return came.kind === "byHand" ? undefined : wrongPosting(came, made, pending, expected);
+}
+
+// Why what there is in the end is wrong, with the last answer.
+function wrongEnd(
+  world: World,
+  last: Came | undefined,
+  { items, isPostedInTheEnd = false, isSettledInTheEnd = false }: Expected,
+): string | undefined {
+  const pending = pendingIn(world);
+
+  if (isPostedInTheEnd && items.some((item) => pending.includes(item))) {
+    return "something still pends";
+  }
+
+  return isSettledInTheEnd && !(last !== undefined && "isSettled" in last && last.isSettled)
+    ? "it isn't settled"
+    : undefined;
+}
+
+// Why what's reached is wrong, if it is: as something's posted twice, or cleared without being posted, or
+// left pending for good, or as it's said that nothing's posted, or left, though something is, or can be
+// yet.
+export function wrongBy(expected: Expected): (reached: Reached<Came>) => string | undefined {
+  // Most of what's reached is of the same worlds.
+  const wrongs = new WeakMap<World, string | false>();
+
+  return ({ world, ends, isOver }) => {
+    const known = wrongs.get(world) ?? wrongIn(world, expected) ?? false;
+
+    wrongs.set(world, known);
+
+    if (known !== false) {
+      return known;
+    }
+
+    const answers = [...ends].flatMap(([name, end]) => ("came" in end ? [{ name, ...end }] : []));
+
+    for (const { name, came } of answers) {
+      const why = wrongAnswer(name, came, world, expected);
+
+      if (why !== undefined) {
+        return `${why}, as ${name} answers ${JSON.stringify(came)}`;
+      }
+    }
+
+    return isOver ? wrongEnd(world, answers.at(-1)?.came, expected) : undefined;
+  };
+}
