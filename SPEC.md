@@ -293,7 +293,7 @@ Plugins can't read Paseo's own font size settings, so the plugin has two of its 
 
 ## Version 2: commits and branches
 
-All four steps are built. Version 1 shows only what's uncommitted, so once an agent commits its work the panel shows "No changes". Version 2 shows what's committed too: what a branch has done since it left its base, what the base has done since, and the same between any two branches. Where in doubt, it does as Magit does, and where git has a command that says it, it shows what the command says rather than working it out. It only reads commits and branches, and changes none (see Version 3). It's built in four steps, each usable without the next: the branch's changes, its commits one by one with what's new on the base, comparing any two, and last comments on committed changes. Seeing commits and branches comes first, as it's what version 2 is for, and only reads git. The last lets more lines be commented on, and leaves how a review is kept and sent, the most intricate part of version 1, as it is. What would change that, or is the most to build, is left for later, with why (see Later, after version 2), but for the changes since the last review, which were built after the four steps (see Changes since the last review).
+All four steps are built. Version 1 shows only what's uncommitted, so once an agent commits its work the panel shows "No changes". Version 2 shows what's committed too: what a branch has done since it left its base, what the base has done since, and the same between any two branches. Where in doubt, it does as Magit does, and where git has a command that says it, it shows what the command says rather than working it out. It only reads commits and branches, and changes none (see Version 4). It's built in four steps, each usable without the next: the branch's changes, its commits one by one with what's new on the base, comparing any two, and last comments on committed changes. Seeing commits and branches comes first, as it's what version 2 is for, and only reads git. The last lets more lines be commented on, and leaves how a review is kept and sent, the most intricate part of version 1, as it is. What would change that, or is the most to build, is left for later, with why (see Later, after version 2), but for the changes since the last review, which were built after the four steps (see Changes since the last review).
 
 Nothing in it asks which git it is: each branch's commits are counted as Magit counts them, with a `git rev-list` of its own, rather than with the `%(ahead-behind)` that git 2.41 brought, and a committed file's attributes are the worktree's, as `git diff` reads them, rather than read from a commit with 2.41's `--attr-source`.
 
@@ -509,13 +509,13 @@ Each of these was left out of version 2 to keep it small, with what it would tak
 - A message with two review attachments, one of the uncommitted changes and one of the branch, has been seen to reach a Claude agent of Paseo 0.18.2 whole, with the base the second names. No other provider's agent has been tried with one. In Paseo 0.18.2's source, each provider it has built in writes every attachment of a message into the prompt as text, so none should get only the first.
 - The oldest git that will do has never been said, for version 1 either, nor tried: devenv has only nixpkgs' newest, so the tests run against no other. Version 2 is written to ask nothing newer of it than version 1 does, so that no test needs another git. Still to settle: the oldest to support, as Debian 12's 2.39. Whichever it is, git before 2.44 fetches what a partial clone hasn't to read a committed file's diff (see Comparisons).
 
-## Version 3: changing commits and branches
+## Version 3: GitHub pull request reviews
 
-Planned, and not specified yet: what version 2 leaves out, as it only reads commits and branches.
+Planned, and not specified yet.
 
-- Fetch, pull and push. Until then, Better Diff makes no network requests.
+## Version 4: changing commits and branches
+
+Planned after version 3, and not specified yet: what version 2 leaves out, as it only reads commits and branches.
+
+- Fetch, pull and push.
 - Anything that changes commits or branches: commit, which Paseo has built in, amend, checkout, merge, rebase, cherry-pick, revert, stash, and making, renaming or deleting a branch, or setting its upstream, as Magit does to pick what a branch is compared with, where version 2 keeps the base in the tab, or on the workspace.
-
-## Version 4: GitHub pull request reviews
-
-Planned after version 3, and not specified yet.
