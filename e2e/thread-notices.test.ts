@@ -108,7 +108,7 @@ test("nothing of the pull request shows once Paseo no longer gives it, as once g
   github.give(null);
 
   await expect(threadOf(page, "grace")).toHaveCount(0, { timeout: 15_000 });
-  await expect(button(page, "Review")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Review(?: \(|$)/u })).toHaveCount(0);
 
   github.give(pullRequest);
 

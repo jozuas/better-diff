@@ -15,7 +15,7 @@ import {
   threadOf,
 } from "./threads";
 
-test("T and Shift+T move focus through the unresolved threads that show under a line, in whichever file, and Escape back to the lines it's on", async ({
+test("T and Shift+T, and on a thread the arrows, move focus through the unresolved threads that show under a line, in whichever file, and Escape back to the lines it's on", async ({
   app,
   page,
   repository,
@@ -48,6 +48,14 @@ test("T and Shift+T move focus through the unresolved threads that show under a 
 
   await page.keyboard.press("Shift+T");
   await page.keyboard.press("Shift+T");
+
+  await expect(threadOf(page, "grace")).toBeFocused();
+
+  await page.keyboard.press("ArrowDown");
+
+  await expect(threadOf(page, "ken")).toBeFocused();
+
+  await page.keyboard.press("ArrowUp");
 
   await expect(threadOf(page, "grace")).toBeFocused();
 
