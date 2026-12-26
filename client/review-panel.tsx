@@ -98,6 +98,7 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending }): ReactElement
   const { sending, questions } = props;
   const focus = useMemo(() => listFocus(), []);
   const armed = useDiscardArmed(questions);
+  const replies = useContext(RepliesContext);
   const files = reviewList(comments, props.diffOf, props.branch);
   const [showsResolved, setShowsResolved] = useState(false);
   const { listing, places } = useThreadListing(showsResolved);
@@ -114,6 +115,7 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending }): ReactElement
     if (!sending) {
       questions.ask(discardButton, () => {
         onChange(...discarded(comments));
+        replies?.onDiscard();
         onClose();
       });
     }
@@ -173,8 +175,9 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending }): ReactElement
         <View style={styles.footer}>
           <DiscardReview
             armed={armed}
+            pending={props}
             onDiscard={discard}
-            disabled={sending || !isDiscardable(comments, props.message)}
+            disabled={sending || !isDiscardable(props, props.message)}
             theme={theme}
           />
           <View style={styles.spacer} />

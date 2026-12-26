@@ -114,12 +114,20 @@ export function sendLabel(sending: boolean): string {
   return sending ? "Sending feedback" : "Send feedback";
 }
 
-// What the button that discards the review says, or asks once it's pressed.
-export function discardLabel(armed: boolean): string {
-  return armed ? "Confirm discard?" : "Discard review";
+// What the button that discards the review says, or asks once it's pressed: where replies are pending,
+// with how many of each it deletes, as those show under the pull request's threads rather than among
+// the comments.
+export function discardLabel(armed: boolean, { comments, replies }: PendingContents): string {
+  if (!armed) {
+    return "Discard review";
+  }
+
+  return replies.length === 0
+    ? "Confirm discard?"
+    : `Confirm: discard ${pendingSaid(comments.length, replies.length)}?`;
 }
 
-// Whether there's anything to discard of the review: comments pending, or a message typed.
-export function isDiscardable(comments: readonly ReviewComment[], message: string): boolean {
-  return comments.length > 0 || message !== "";
+// Whether there's anything to discard of the review: something pending, or a message typed.
+export function isDiscardable(pending: PendingContents, message: string): boolean {
+  return pendingCount(pending) > 0 || message !== "";
 }

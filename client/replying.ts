@@ -50,6 +50,8 @@ export interface Replies {
   onSave: (text: string) => void;
   onCancel: () => void;
   onDelete: (id: number) => void;
+  // Deletes all of them.
+  onDiscard: () => void;
 }
 
 // Outside the panel, and while the branch's pull request isn't read, there are none.
@@ -116,11 +118,6 @@ export function replyKey(id: number): CommentKey {
   return `reply:${id}`;
 }
 
-// What deletes the replies.
-export function repliesDiscarded(replies: readonly Reply[]): ReplyChange[] {
-  return replies.map(({ id }) => ({ kind: "delete", id }));
-}
-
 interface Writing {
   replying: Replying | undefined;
   // What's written of it, or of the comment being written.
@@ -177,6 +174,9 @@ export function repliesOf(
     },
     onDelete: (id) => {
       kept?.onChange({ kind: "delete", id });
+    },
+    onDiscard: () => {
+      kept?.onChange(...pending.map(({ id }): ReplyChange => ({ kind: "delete", id })));
     },
   };
 }

@@ -8,7 +8,6 @@ import { replyOf } from "../test/replies";
 import { listedThreads } from "./pull-threads";
 import {
   isReplying,
-  repliesDiscarded,
   repliesOf,
   repliesOn,
   replyKey,
@@ -211,17 +210,19 @@ test("while the pull request isn't read, or nothing's written, saving changes no
 
   outside.onSave("Done.");
   outside.onDelete(1);
+  outside.onDiscard();
 
   expect(outside.pending).toStrictEqual([]);
   expect(onReplying.mock.calls).toStrictEqual([[]]);
 });
 
-test("discarding the replies deletes each of them, and no other", () => {
-  const replies = [replyOf({ id: 1 }), replyOf({ id: 2, thread: "t2" }), replyOf({ id: 3 })];
+test("discarding the replies deletes all those to the pull request's threads, and no other's", () => {
+  const other = replyOf({ id: 2, pullRequest: "https://github.com/octo/sample/pull/13" });
+  const view = viewOf([replyOf({ id: 1 }), other, replyOf({ id: 3, thread: "t2" })]);
 
-  expect(repliesChangedBy(replies, repliesDiscarded(replies.slice(0, 2)))).toStrictEqual(
-    replies.slice(2),
-  );
+  view.now().onDiscard();
+
+  expect(view.kept()).toStrictEqual([other]);
 });
 
 test("a reply's written to its own thread, where it was started, and a thread it's written to under its line shows whole, though it's folded", () => {

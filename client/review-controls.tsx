@@ -12,6 +12,7 @@ import { useKeys } from "./keyboard";
 import { chordOf } from "./keymap";
 import type { ListFocus } from "./list-focus";
 import { discardLabel } from "./review-text";
+import type { PendingContents } from "./review-text";
 import { shortcutText } from "./shortcuts";
 import { TextButton } from "./text-button";
 import { onMac } from "./web";
@@ -128,23 +129,29 @@ export function MessageBox({
 interface DiscardReviewProps {
   // Whether it asks for confirmation now.
   armed: boolean;
+  // What's pending, which it deletes.
+  pending: PendingContents;
   // Asks for it, or once it's confirmed, discards the review.
   onDiscard: () => void;
   disabled: boolean;
   theme: PluginTheme;
 }
 
-// Discards the comments pending, and the message, on a second press, as discarding changes does.
+// Discards the comments and replies pending, and the message, on a second press, as discarding changes
+// does.
 export function DiscardReview({
   armed,
+  pending,
   onDiscard,
   disabled,
   theme,
 }: DiscardReviewProps): ReactElement {
+  const label = discardLabel(armed, pending);
+
   return (
     <TextButton
-      label={discardLabel(armed)}
-      accessibilityLabel={discardLabel(armed)}
+      label={label}
+      accessibilityLabel={label}
       look={armed ? "armed" : "plain"}
       confirms
       disabled={disabled}
