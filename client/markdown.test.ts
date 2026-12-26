@@ -1,0 +1,121 @@
+import * as fc from "fast-check";
+import { expect, test } from "vitest";
+
+import { withoutImages } from "./markdown";
+
+// Parts of Markdown that start an image, or end one, or what can hide that one starts, and any text.
+const part = fc.oneof(
+  fc.constantFrom(
+    "!",
+    "![",
+    "[",
+    "]",
+    "](",
+    "(https://example.com/a.png)",
+    "[a]: https://example.com/a.png",
+    "\\",
+    "`",
+    "``",
+    "```",
+    "\n```\n",
+    "~~~",
+    "    ",
+    "\n",
+    "\r\n",
+    "\t",
+    '<img src="https://example.com/a.png">',
+    "<img alt='",
+    ">",
+    "é",
+  ),
+  fc.string({ unit: "grapheme", maxLength: 3 }),
+);
+
+const markdown = fc.array(part, { maxLength: 12 }).map((parts) => parts.join(""));
+
+test("no Markdown is left with what starts an image, in code or not, wherever it was", () => {
+  fc.assert(
+    fc.property(markdown, (text) => {
+      expect(withoutImages(text)).not.toContain("![");
+    }),
+    {
+      examples: [
+        ["!![a](b)"],
+        ['!<img src="b">'],
+        ["`![a](b)"],
+        ["\\\\![a](b)"],
+        ["![![a](b)](c)"],
+        ["```\n![a](b)\n````\n![c](d)"],
+      ],
+    },
+  );
+});
+
+test("text without an image is left as it is", () => {
+  fc.assert(
+    fc.property(markdown, (text) => {
+      const plain = text.replaceAll(/!|<img/gu, "");
+
+      expect(withoutImages(plain)).toBe(plain);
+    }),
+  );
+});
+
+test.each([
+  [
+    "what it says",
+    "See ![the graph](https://example.com/a.png).",
+    "See [the graph](https://example.com/a.png).",
+  ],
+  ["that it's an image", "![ ](https://example.com/a.png)", "[image](https://example.com/a.png)"],
+  ["what it says, where it's in the text of a link", "[a ![b](c) d](e)", "[a [b](c) d](e)"],
+  ["what it says, by reference", "![a][b]\n\n[b]: c", "[a][b]\n\n[b]: c"],
+  ["it's an image, by reference", "![][b]\n\n[b]: c", "[image][b]\n\n[b]: c"],
+])("an image is a link to it, of %s", (_, text, shown) => {
+  expect(withoutImages(text)).toBe(shown);
+});
+
+test("an image that's all of a link is that link", () => {
+  expect(withoutImages("[![Coverage](a.svg)](https://example.com) and [![](b.svg)](c)")).toBe(
+    "[Coverage](https://example.com) and [image](c)",
+  );
+  expect(withoutImages("[![Coverage](a.svg)] (as said)")).toBe("[[Coverage](a.svg)] (as said)");
+});
+
+test("an image pasted into GitHub is a link to it, whatever's in its text", () => {
+  expect(
+    withoutImages(
+      `Look: <img width="300" height="20" alt="A [b]" SRC='https://github.com/user-attachments/assets/1' />`,
+    ),
+  ).toBe("Look: [A \\[b\\]](<https://github.com/user-attachments/assets/1>)");
+  expect(withoutImages('<IMG\n  src="a b.png"\n>')).toBe("[image](<a b.png>)");
+  expect(withoutImages(`<img alt="It's" src="a.png">`)).toBe("[It's](<a.png>)");
+  expect(withoutImages("<img alt='a'> <imgs src='b'>")).toBe("<img alt='a'> <imgs src='b'>");
+});
+
+test.each([
+  ["in a line", "`![a](b)`", "`!\u2060[a](b)`"],
+  ["in a line, with a backtick in it", "``a`![a](b)``", "``a`!\u2060[a](b)``"],
+  ["fenced", "```md\n![a](b)\n```", "```md\n!\u2060[a](b)\n```"],
+  [
+    "fenced with tildes, indented",
+    "  ~~~\n```\n![a](b)\n  ~~~",
+    "  ~~~\n```\n!\u2060[a](b)\n  ~~~",
+  ],
+  ["fenced, and never ended", "```\n![a](b)\n\nc", "```\n!\u2060[a](b)\n\nc"],
+  ["of an HTML tag", '`<img src="a">`', '`<img src="a">`'],
+])("code %s stays as it is, but that nothing in it can start an image", (_, code, shown) => {
+  expect(withoutImages(code)).toBe(shown);
+});
+
+test("an image after code is a link to it", () => {
+  expect(withoutImages("```\na\n```\n![b](c)")).toBe("```\na\n```\n[b](c)");
+  expect(withoutImages("`a` ![b](c) `d`")).toBe("`a` [b](c) `d`");
+  expect(withoutImages("a ` b\n![c](d)")).toBe("a ` b\n[c](d)");
+  expect(withoutImages("a ``` b\n![c](d)")).toBe("a ``` b\n[c](d)");
+});
+
+test("an exclamation mark before an image, or one that's escaped, stays, and starts none", () => {
+  expect(withoutImages("Look!![a](b)")).toBe("Look!!\u2060[a](b)");
+  expect(withoutImages("\\![a](b)")).toBe("\\!\u2060[a](b)");
+});
