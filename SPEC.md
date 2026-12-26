@@ -530,11 +530,11 @@ Being built. The review threads of the branch's pull request show under the line
 
 - A thread shows under its line, or the last of its lines, in every diff that has the line, committed or not, a group's or a file's, or since the last review, wherever a comment on the line would (see Review comments), before the comments pending there. Side by side, one on a line both sides have shows once, on the new side.
 - It follows its line as a pending comment does. Its line is found by git's diffs from the pull request's commit to HEAD and the worktree, for one on GitHub's `RIGHT` side, or from the pull request's merge base to the review's, for one on its `LEFT`, and not by its text, as the same text can be on many lines. Where GitHub has no line for it any more, or one whose text isn't the thread's, as in the moments after a push, its line is found from the commit it was made on.
-- It has each comment's author, how long ago it was written, and what it says, as Markdown, in Paseo's own rendering of it. An image shows as a link to it, since loading one tells whoever wrote the comment who's reading it, and from where. A comment by an account that's gone is by "ghost", as on GitHub. One hidden on GitHub shows only that it is, and why, as "Hidden as spam".
+- It has each comment's author, how long ago it was written, and what it says, as Markdown, in Paseo's own rendering of it. An image shows as a link to it, since loading one tells whoever wrote the comment who's reading it, and from where, or one that's all of a link, as that link, with the image's text. A comment by an account that's gone is by "ghost", as on GitHub. One hidden on GitHub shows only that it is, and why, as "Hidden as spam".
 - It's marked Outdated where GitHub says so and it has no line in the pull request any more. A resolved one is folded to one line, "Resolved by ada", with its first comment's author and the start of what it says, which unfolds once pressed.
 - An unchanged line outside the hunks with an unresolved thread shows, as one with a pending comment does. A resolved thread shows none that wouldn't show without it, but one pressed in the review's list, or resolved from here, keeps its line until the panel closes, so that it doesn't go from under the pointer.
 - Comments the viewer has pending on GitHub itself, in a review started there, don't show, as GitHub shows them to nobody else.
-- The review lists every thread of the pull request, after the comments pending, under "Pull request #12", with a link to it: by file, in the order of their lines, the unresolved ones first and then how many are resolved, which shows those too once pressed. Pressing one shows it in its diff, as pressing a pending comment does. One without a line here says why, "Its line is gone", "On the file", "The file isn't here", "Its file couldn't be read" or "Its commit couldn't be fetched", and shows the lines GitHub shows with it.
+- The review lists every thread of the pull request, after the comments pending, under "Pull request #12", with a link to it: by file, in the order of their lines, the unresolved ones first and then how many are resolved, which shows those too once pressed. Pressing one shows it in its diff, as pressing a pending comment does, unfolded where it's resolved. One without a line here says why, "Its line is gone", "On the file", "The file isn't here", "Its file couldn't be read" or "Its commit couldn't be fetched", and shows the lines GitHub shows with it.
 - The bar under the diff has Review while the branch has a pull request on GitHub, though no comment's pending, and though it couldn't be read, as the review then says what to do about it, with how many are pending, as before, and after it how many threads are unresolved, as "4 unresolved".
 
 ### Replying and resolving
@@ -543,6 +543,7 @@ Being built. The review threads of the branch's pull request show under the line
 - A pending reply is kept on the workspace, as a pending comment is, but by its thread, and apart from the review, so that a version of Better Diff that knows of no replies still reads the review. It's changed as the review is: each client's changes made one after another, all of a client's or none, and none twice. A reply isn't sent to an agent with the review, and stays pending. Discard review deletes the replies too, and says how many there are as it asks for confirmation.
 - Resolve, and Unresolve on a resolved one, tells GitHub at once, where GitHub lets the viewer. The thread shows so at once, and goes back to how it was, with why, where GitHub refuses. Neither asks for confirmation, as the other undoes it.
 - A thread that can't be replied to, as in a locked conversation, has no Reply.
+- A pending reply whose thread GitHub no longer has is listed in the review under "Its thread is gone", where it can be edited and deleted.
 
 ### Posting a review
 
@@ -580,7 +581,7 @@ Everyone sees a second review on GitHub, and is told of it, so none is ever post
 
 ### Sending threads to an agent
 
-- Send to agent, on a thread, sends it to an agent chosen as the review's is, from the same menu. Send unresolved to agent, over the review's list of threads, sends all those that are.
+- Send to agent, on a thread, or as an icon beside it in the review's list, sends it to an agent chosen as the review's is, from the same menu. Send unresolved to agent, over the review's list of threads, sends all those that are.
 - The agent is asked to address the threads, and gets, for each, its file and line as they are here, or that it has none and the lines GitHub shows with it, who wrote each comment, what it says, and its link. What others wrote is quoted, and the agent's told that it's quoted from the pull request, and isn't from the user.
 - The threads stay as they are, on GitHub and here, and the comments pending too. It's no review of the worktree, so what's changed since the last review goes from where it did.
 
