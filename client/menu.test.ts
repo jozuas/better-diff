@@ -9,7 +9,9 @@ import {
   menuPosition,
   menuStep,
   panelPosition,
+  sectionsShown,
 } from "./menu";
+import type { MenuSection } from "./menu";
 
 const length = fc.integer({ min: 0, max: 2000 });
 
@@ -276,4 +278,41 @@ test("shows a bar that just fits above where the pointer let go there", () => {
 
   expect(barPosition({ ...letGo(200, 70, true, area), ceiling: 30 }, bar, 10).top).toBe(0);
   expect(barPosition({ ...letGo(200, 70, true, area), ceiling: 41 }, bar, 10).top).toBe(40);
+});
+
+function itemsOf(...labels: readonly string[]) {
+  return labels.map((label) => ({ label, icon: "Bot", disabled: false, onPress: () => {} }));
+}
+
+test("a menu shows the sections that have items, those with a title under it, with what's said of them", () => {
+  const titled = { title: "Pull request #12", note: "Not yet", items: itemsOf("Comment") };
+
+  expect(sectionsShown([[], itemsOf("Reviewer"), { ...titled, items: [] }, titled])).toMatchObject([
+    { title: undefined, note: undefined, items: [{ label: "Reviewer" }], start: 0 },
+    { title: "Pull request #12", note: "Not yet", items: [{ label: "Comment" }], start: 1 },
+  ]);
+});
+
+test("each item of a menu is counted from its section's start as it's counted among all the menu's", () => {
+  const items = fc
+    .array(fc.constantFrom("Comment", "Approve"), { maxLength: 3 })
+    .map((labels) => itemsOf(...labels));
+
+  const section = fc.oneof<fc.Arbitrary<MenuSection>[]>(
+    items,
+    items.map((titled) => ({ title: "Title", note: undefined, items: titled })),
+  );
+
+  fc.assert(
+    fc.property(fc.array(section, { maxLength: 5 }), (sections) => {
+      const shown = sectionsShown(sections);
+      const each = shown.map((one) => one.items);
+      const all = each.flat();
+
+      expect(shown.map((one) => all.slice(one.start, one.start + one.items.length))).toStrictEqual(
+        each,
+      );
+      expect(each.every(({ length: count }) => count > 0)).toBe(true);
+    }),
+  );
 });

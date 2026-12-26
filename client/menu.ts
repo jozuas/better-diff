@@ -80,6 +80,41 @@ export interface MenuItem {
   stays?: boolean;
 }
 
+// A section of a menu with a title, which says what its items are of, and under it, what there is to
+// say of them all, if anything.
+export interface TitledSection {
+  title: string;
+  note: string | undefined;
+  items: readonly MenuItem[];
+}
+
+export type MenuSection = readonly MenuItem[] | TitledSection;
+
+// A section as a menu shows it: its items, the index of the first of them among all the menu's, and
+// its title and what's said under that, if it has them.
+interface ShownSection {
+  title: string | undefined;
+  note: string | undefined;
+  items: readonly MenuItem[];
+  start: number;
+}
+
+// The sections a menu shows: those that have an item.
+export function sectionsShown(sections: readonly MenuSection[]): ShownSection[] {
+  let start = 0;
+
+  return sections.flatMap((section) => {
+    const { title, note, items } =
+      "items" in section ? section : { title: undefined, note: undefined, items: section };
+
+    const shown = { title, note, items, start };
+
+    start += items.length;
+
+    return items.length === 0 ? [] : [shown];
+  });
+}
+
 // How a menu's item looks: dimmed while it's disabled, whatever the pointer does, in the danger
 // colour while it asks to be chosen again, and else highlighted while the pointer is over it.
 export function itemLook(
