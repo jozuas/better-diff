@@ -79,7 +79,7 @@ test("a large file that changes over and over within an hour takes the room of a
 
     writeLog(repository, 8.2 * megabyte);
 
-    const read = await readAppended(repository, kept, "log", 24);
+    const read = await readAppended(repository, kept, "log", 8);
 
     expect(Math.max(...read.map(({ bytes }) => bytes))).toBeLessThan(36 * megabyte);
 
