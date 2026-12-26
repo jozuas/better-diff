@@ -4,7 +4,7 @@ import type { branchReviewRpc } from "../shared/branch-review";
 import { squeezed } from "../shared/placing";
 import type { Versions } from "../shared/placing";
 import { linesOf } from "./anchors";
-import type { CommentTarget, ReviewComment } from "./comments";
+import type { CommentTarget, MergeBase, ReviewComment } from "./comments";
 import { numberLines } from "./lines";
 import type { NumberedLine } from "./lines";
 import { locate } from "./located";
@@ -15,6 +15,12 @@ import type { Side } from "./side-by-side";
 
 // How the branch checked out changes the files comments are on, since it left its base.
 export type Branch = NonNullable<RpcOutput<typeof branchReviewRpc>["branch"]>;
+
+// Where the branch left the base the review has it against, null where it has none, and undefined
+// while that's not read, or can't be.
+export function reviewBaseOf(branch: Branch | null | undefined): MergeBase | null | undefined {
+  return branch ? branch.mergeBase : branch;
+}
 
 // The lines of the file at the path where the branch left its base, null where it has no base, and
 // undefined while that's not read, or can't be.

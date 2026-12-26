@@ -17,6 +17,8 @@ import type {
   Recipient,
   ReviewComment,
 } from "./comments";
+import { leftSaid } from "./left-said";
+import type { LeftWords } from "./left-said";
 import type { ReviewAttachment } from "./located";
 import { fileKey } from "./numbering";
 import type { CommentedFile } from "./numbering";
@@ -56,20 +58,12 @@ type SendOptions = NonNullable<Parameters<ReturnType<Paseo["agents"]["ref"]>["se
 // When an agent that may be taking a turn is sent a review: once the turn ends, or else in it.
 type Delivery = Extract<NonNullable<SendOptions["activeTurnBehavior"]>, "queue" | "steer">;
 
-// What sending feedback reaches the daemon with: a page of the host's agents, what an agent's doing
-// now, unless the host no longer has it, a file's diff, how the branch changes the files at the paths,
-// unless it has no base, what keeps the worktree as it is, for a review that's about to be sent, and
-// gives the tree it's kept as, what has that be the worktree reviewed once the review's been sent,
-// and says whether it's still kept, an agent the review is sent to when the delivery says, which
-// interrupts nothing it's doing, and a new agent in the workspace started as the template says, which
-// is sent it first.
-export interface FeedbackServer {
+// What reaches agents through the daemon: a page of the host's, what one's doing now, unless the host
+// no longer has it, one sent a message when the delivery says, which interrupts nothing it's doing,
+// and a new one in the workspace started as the template says, which is sent it first.
+export interface AgentServer {
   listAgents: (cursor: string | undefined) => Promise<Page<ListedAgent>>;
   readAgent: (agent: string) => Promise<Doing | null>;
-  readDiff: (file: CommentedFile) => Promise<Diff>;
-  readBranch: (paths: readonly string[]) => Promise<Branch | null>;
-  keepWorktree: () => Promise<{ tree: string }>;
-  keepReviewed: (tree: string) => Promise<{ kept: boolean }>;
   send: (
     agent: string,
     prompt: string,
@@ -79,6 +73,17 @@ export interface FeedbackServer {
   start: (template: NewAgent, prompt: string, attachments: ReviewAttachment[]) => Promise<void>;
 }
 
+// What sending feedback reaches the daemon with: agents, a file's diff, how the branch changes the
+// files at the paths, unless it has no base, what keeps the worktree as it is, for a review that's
+// about to be sent, and gives the tree it's kept as, and what has that be the worktree reviewed once
+// the review's been sent, and says whether it's still kept.
+export interface FeedbackServer extends AgentServer {
+  readDiff: (file: CommentedFile) => Promise<Diff>;
+  readBranch: (paths: readonly string[]) => Promise<Branch | null>;
+  keepWorktree: () => Promise<{ tree: string }>;
+  keepReviewed: (tree: string) => Promise<{ kept: boolean }>;
+}
+
 // The agents in the workspace that feedback can be sent to, and what a new agent it's sent to starts
 // as, if one can be started, of all the host lists.
 export interface Agents {
@@ -86,7 +91,7 @@ export interface Agents {
   template: NewAgent | undefined;
 }
 
-export async function agentsIn(server: FeedbackServer, workspace: string): Promise<Agents> {
+export async function agentsIn(server: AgentServer, workspace: string): Promise<Agents> {
   const listed = await listedAll(server.listAgents);
 
   return { recipients: recipientsOf(listed, workspace), template: templateOf(listed, workspace) };
@@ -202,7 +207,7 @@ type Went = "sent" | "queued";
 
 // Sends the review to the agent, or starts a new one with it, and gives how it went.
 async function sentTo(
-  server: FeedbackServer,
+  server: AgentServer,
   to: Destination,
   prompt: string,
   review: ReviewAttachment[],
@@ -235,28 +240,10 @@ function saidOf(to: Destination, went: Went | undefined): string {
 }
 
 // Why comments weren't sent, as said of one and of several.
-const why: Record<Unsent, readonly [string, string]> = {
+const why: LeftWords<Unsent> = {
   gone: ["its line is no longer in its diffs", "their lines are no longer in their diffs"],
   unread: ["its diffs couldn't be read", "their diffs couldn't be read"],
 };
-
-const reasons: readonly Unsent[] = ["gone", "unread"];
-
-// What the panel says, after what was sent, of the comments that weren't, by why.
-function unsentSaid(unsent: readonly Unsent[]): string[] {
-  return reasons.flatMap((reason) => {
-    const count = unsent.filter((each) => each === reason).length;
-    const [one, several] = why[reason];
-
-    if (count === 0) {
-      return [];
-    }
-
-    return [
-      count === 1 ? `1 comment wasn't, as ${one}.` : `${count} comments weren't, as ${several}.`,
-    ];
-  });
-}
 
 // What the panel says once it's tried to send feedback, and the comments that no longer pend, with
 // the worktree as they were sent of it, where it could be kept.
@@ -320,7 +307,7 @@ export async function feedbackTo(
       attachments.length === 0 ? undefined : await sentTo(server, to, prompt, attachments);
 
     return {
-      message: [saidOf(to, went), ...unsentSaid(unsent)].join(" "),
+      message: [saidOf(to, went), ...leftSaid(unsent, ["gone", "unread"], why)].join(" "),
       variant: went === undefined ? "warning" : "success",
       sent,
       reviewed: went === undefined ? undefined : await reviewedOf(server, worktree),
