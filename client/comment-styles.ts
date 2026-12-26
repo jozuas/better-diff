@@ -36,6 +36,32 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     },
     // Which lines a comment on several is on.
     range: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
+    // The comments of a thread on GitHub, each of them, and who wrote it.
+    comments: { gap: 10 },
+    said: { gap: 2 },
+    saidBy: { flexDirection: "row", alignItems: "center", gap: 8 },
+    author: { fontSize: fonts.small, fontWeight: "600", color: theme.colors.foreground },
+    hidden: { fontSize: fonts.commentText, color: theme.colors.foregroundMuted },
+    // As a pending one's marked, but that nothing's to be done about it.
+    outdated: {
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderWidth: 1,
+      borderRadius: fonts.button,
+      borderColor: theme.colors.border,
+      fontSize: fonts.small,
+      color: theme.colors.foregroundMuted,
+    },
+    // Over a thread that's resolved, and all there is of one that's folded.
+    fold: { flex: 1, borderRadius: 4 },
+    foldRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    hovered: { opacity: 0.8 },
+    resolved: { flexShrink: 0, fontSize: fonts.small, color: theme.colors.foregroundMuted },
+    start: { flexShrink: 1, fontSize: fonts.small, color: theme.colors.foregroundMuted },
+    // The replies pending to a thread.
+    replies: { gap: 6 },
+    // What replies to a thread, and resolves it, at its end.
+    actions: { flexDirection: "row", gap: 6 },
     body: { fontSize: fonts.commentText, color: theme.colors.foreground },
     input: {
       minHeight: Math.round(3.5 * fonts.commentText),

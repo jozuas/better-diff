@@ -53,6 +53,13 @@ export const deleteComment: IconFace = {
   icon: deleteFile.icon,
 };
 
+// On a pending reply, under its thread and in the review.
+export const deleteReply: IconFace = {
+  label: "Delete reply",
+  confirmation: "Confirm delete?",
+  icon: deleteFile.icon,
+};
+
 const stageFile: IconAction = { operation: "stage", label: "Stage", icon: "Plus" };
 
 const discardLines: IconAction = {

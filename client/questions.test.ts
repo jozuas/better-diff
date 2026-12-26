@@ -1,9 +1,10 @@
 import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { deleteComment } from "./actions";
+import { deleteComment, deleteReply } from "./actions";
 import { confirmation } from "./confirmation";
 import { askWith, deleteButton } from "./questions";
+import { replyKey } from "./replying";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -75,18 +76,21 @@ test("what a button asks before runs on its second press in a row, and on no oth
   );
 });
 
-test("deleting a pending comment asks as deleting a file does", () => {
+test("deleting a pending comment or reply asks as deleting a file does", () => {
   expect(deleteComment).toStrictEqual({
     label: "Delete review comment",
     confirmation: "Confirm delete?",
     icon: "Trash2",
   });
+  expect(deleteReply).toStrictEqual({ ...deleteComment, label: "Delete reply" });
 });
 
-test("each comment has a button of its own that deletes it, under its line and in the review", () => {
+test("each comment and each reply has a button of its own that deletes it, under its line and in the review", () => {
   fc.assert(
     fc.property(fc.uniqueArray(fc.nat()), (ids) => {
-      const buttons = ids.flatMap((id) => [deleteButton("line", id), deleteButton("list", id)]);
+      const buttons = ids
+        .flatMap((id) => [id, replyKey(id)])
+        .flatMap((id) => [deleteButton("line", id), deleteButton("list", id)]);
 
       expect(new Set(buttons).size).toBe(buttons.length);
     }),

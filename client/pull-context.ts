@@ -2,7 +2,8 @@ import { createContext } from "react";
 
 import type { GitHubFailure } from "../shared/github";
 import type { PullRequest } from "../shared/pull-request";
-import type { ThreadsRead } from "../shared/pull-threads";
+import type { PullThread, ThreadsRead } from "../shared/pull-threads";
+import type { CommentKey } from "./focus-into";
 import type { ThreadsKnown } from "./pull-queries";
 import type { ListedThread } from "./pull-threads";
 import { asAsked } from "./resolving";
@@ -56,12 +57,15 @@ export interface PullThreads extends Visiting {
   listed: readonly ListedThread[];
   // On each of the lines they show under.
   onLines: readonly ThreadOnLines[];
-  // The IDs of the resolved ones that are unfolded, and what unfolds one, or folds it.
-  unfolded: ReadonlySet<string>;
-  onFold: (thread: string, folded: boolean) => void;
-  // The one to show, if any, and what shows one in the diff that has its line, if one does.
+  // The IDs of the resolved ones that are folded, and what folds one, or unfolds it.
+  folded: ReadonlySet<string>;
+  onFold: (thread: string, isFolded: boolean) => void;
+  // Resolves one, which folds it, or unresolves it.
+  onResolve: (thread: PullThread) => void;
+  // The one to show, or the reply pending to one, if any, and what shows one in the diff that has its
+  // line, if one does, or a reply to it, by its key.
   revealing: Revealing | undefined;
-  onShow: (listed: ListedThread) => void;
+  onShow: (listed: ListedThread, reply?: CommentKey) => void;
 }
 
 // The panel's, around its diffs and its review: undefined outside it.

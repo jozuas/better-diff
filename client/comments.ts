@@ -109,9 +109,12 @@ export function rangeLabel(target: CommentTarget): string | undefined {
 // but once in a million.
 const idsAStep = 1_048_576;
 
-// The step after the one the last of the comments' ids is in.
-function stepAfter(comments: readonly ReviewComment[]): number {
-  return Math.floor(Math.max(0, ...comments.map(({ id }) => id)) / idsAStep) + 1;
+// What's pending, by its id: a comment, or a reply to a thread of the branch's pull request.
+type Pending = Pick<ReviewComment, "id">;
+
+// The step after the one the last of those pending has its id in.
+function stepAfter(pending: readonly Pending[]): number {
+  return Math.floor(Math.max(0, ...pending.map(({ id }) => id)) / idsAStep) + 1;
 }
 
 // Gives a number from 0 up to 1, as Math.random does, which picks a comment's id in its step.
@@ -119,6 +122,11 @@ type Picker = () => number;
 
 function idIn(step: number, pick: Picker): number {
   return step * idsAStep + Math.floor(pick() * idsAStep);
+}
+
+// The id of one made after those pending.
+export function idAfter(pending: readonly Pending[], pick: Picker = Math.random): number {
+  return idIn(stepAfter(pending), pick);
 }
 
 // A comment being written on a line: a new one, or an edit of the one with the id, under the line,
@@ -161,7 +169,7 @@ export function saved(
     return said === undefined ? { kind: "edit", id, body } : { kind: "edit", id, body, said };
   }
 
-  return { kind: "add", comment: { ...target, id: idIn(stepAfter(comments), pick), body } };
+  return { kind: "add", comment: { ...target, id: idAfter(comments, pick), body } };
 }
 
 // What the comments shown under the line, of the file's diff, are on, as the review numbers it: in

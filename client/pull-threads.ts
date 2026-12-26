@@ -126,6 +126,20 @@ export function visitableThreads(listed: readonly ListedThread[]): Visitable[] {
   );
 }
 
+// The IDs of the threads that are folded: the resolved ones, but for those a reply is pending to, or
+// as each was last folded or unfolded, by its ID.
+export function foldedOf(
+  listed: readonly ListedThread[],
+  folds: ReadonlyMap<string, boolean>,
+  replied: ReadonlySet<string>,
+): ReadonlySet<string> {
+  return new Set(
+    listed.flatMap(({ thread: { id, isResolved } }) =>
+      isResolved && (folds.get(id) ?? !replied.has(id)) ? [id] : [],
+    ),
+  );
+}
+
 // The threads on each of the lines here they show under. Those that aren't resolved have their lines
 // show, though they're unchanged ones outside the hunks, and of the resolved ones, only those held,
 // by their IDs.
@@ -147,17 +161,4 @@ export function threadsOnLines(
 // Whether one of the threads has the unchanged lines it's on show in the file at the path.
 export function holdsLinesOf(threads: readonly ThreadOnLines[], path: string): boolean {
   return threads.some(({ target, holdsLines }) => holdsLines && target.path === path);
-}
-
-// The set with the thread's ID in it, or without it: the same one where nothing changes.
-export function withThread(
-  set: ReadonlySet<string>,
-  thread: string,
-  isIn: boolean,
-): ReadonlySet<string> {
-  if (set.has(thread) === isIn) {
-    return set;
-  }
-
-  return new Set(isIn ? [...set, thread] : [...set].filter((each) => each !== thread));
 }

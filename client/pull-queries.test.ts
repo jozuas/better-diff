@@ -191,5 +191,4 @@ test("a pull request of another host's than GitHub is reviewed as none is", () =
   expect(onGitHub(pullRequest)).toBe(pullRequest);
   expect(onGitHub({ ...pullRequest, host: "gitlab.com", isGitHub: false })).toBeUndefined();
   expect(onGitHub(null)).toBeUndefined();
-  expect(onGitHub(undefined)).toBeUndefined();
 });

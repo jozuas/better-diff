@@ -8,6 +8,7 @@ import type { LayoutValues, ViewValues } from "../shared/settings";
 import { Changes } from "./changes";
 import { TabSizeContext } from "./diff-styles";
 import { FontSizesProvider } from "./font-sizes";
+import { KeptReplies } from "./kept-replies";
 import { KeptReview } from "./kept-review";
 import { KeysShownContext } from "./key-hints";
 import { layoutOf, noLayout, settingsOf, viewDefaults } from "./settings";
@@ -46,19 +47,21 @@ export function ChangesPanel({ workspaceId, tab, theme }: PluginWorkspacePanelPr
       <TabSizeContext value={view.tabSize}>
         <SyntaxColorsProvider theme={theme}>
           <KeysShownContext value={view.showKeys}>
-            <KeptReview key={workspaceId} workspace={workspaceId} tab={tab}>
-              {(review) => (
-                <Changes
-                  workspace={workspaceId}
-                  directory={directory}
-                  layout={layout}
-                  hideWhitespace={view.hideWhitespace}
-                  review={review}
-                  tab={tab}
-                  theme={theme}
-                />
-              )}
-            </KeptReview>
+            <KeptReplies key={workspaceId} workspace={workspaceId}>
+              <KeptReview workspace={workspaceId} tab={tab}>
+                {(review) => (
+                  <Changes
+                    workspace={workspaceId}
+                    directory={directory}
+                    layout={layout}
+                    hideWhitespace={view.hideWhitespace}
+                    review={review}
+                    tab={tab}
+                    theme={theme}
+                  />
+                )}
+              </KeptReview>
+            </KeptReplies>
           </KeysShownContext>
         </SyntaxColorsProvider>
       </TabSizeContext>

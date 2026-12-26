@@ -11,6 +11,7 @@ import type { CommentTarget, Editing, ReviewComment } from "./comments";
 import { KeyboardFocusContext } from "./focus";
 import { commentsMark, usePageMenu } from "./keyboard";
 import { PendingComment } from "./pending-comment";
+import { PullThreadCard } from "./pull-thread";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
 import type { Thread } from "./under-line";
@@ -125,6 +126,9 @@ function ShownThread({ thread, onLines, review, indent, theme }: ShownThreadProp
 
   return (
     <View nativeID={id} dataSet={commentsMark} style={[styles.thread, { paddingLeft: indent }]}>
+      {thread.pullThreads.map((on) => (
+        <PullThreadCard key={on.thread.id} on={on} {...shown} />
+      ))}
       {thread.comments.map((comment) => (
         <ThreadComment key={comment.id} comment={comment} editing={thread.editing} {...shown} />
       ))}

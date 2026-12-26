@@ -1,0 +1,282 @@
+import * as fc from "fast-check";
+import { expect, test, vi } from "vitest";
+
+import { repliesChangedBy } from "../shared/kept-replies";
+import type { Reply, ReplyChange } from "../shared/replies";
+import { onLines, pullThread } from "../test/pull-threads";
+import { replyOf } from "../test/replies";
+import { listedThreads } from "./pull-threads";
+import {
+  isReplying,
+  repliesDiscarded,
+  repliesOf,
+  repliesOn,
+  replyKey,
+  replyNowhere,
+  showsFolded,
+  visitableReplies,
+  writtenThere,
+} from "./replying";
+import type { Replies, Replying } from "./replying";
+
+const page = "https://github.com/octo/sample/pull/12";
+
+const replying: Replying = { thread: "t1", id: undefined, said: "", where: "line", keyed: false };
+
+// A view's replies on the page's pull request, of a workspace that has these, which it changes at
+// once, and what the view shows of them now, and the workspace has.
+function viewOf(having: readonly Reply[], onPage: string | undefined = page) {
+  let kept = having;
+  let writing: Replying | undefined;
+  const written = { current: "" };
+  const changes: ReplyChange[] = [];
+
+  function onChange(...made: ReplyChange[]): void {
+    changes.push(...made);
+    kept = repliesChangedBy(kept, made);
+  }
+
+  return {
+    changes,
+    kept: () => kept,
+    now: (): Replies =>
+      repliesOf({ replies: kept, onChange }, onPage, {
+        replying: writing,
+        written,
+        onReplying: (next) => {
+          writing = next;
+        },
+      }),
+  };
+}
+
+// What's done in a view: a reply to a thread started, or the one at an index of all those pending to
+// the threads edited, or deleted, with what's typed, and whether it's saved, left, or left for the
+// next.
+interface Step {
+  kind: "reply" | "edit" | "delete";
+  thread: string;
+  at: number;
+  text: string;
+  ends: "save" | "cancel" | "neither";
+}
+
+const step: fc.Arbitrary<Step> = fc.record({
+  kind: fc.constantFrom("reply", "reply", "edit", "delete"),
+  thread: fc.constantFrom("t1", "t2"),
+  at: fc.nat({ max: 3 }),
+  text: fc.oneof(
+    fc.constantFrom(" ", "Done.", "  Why?\r\n\tNot é? "),
+    fc.string({ unit: "binary" }),
+  ),
+  ends: fc.constantFrom("save", "save", "cancel", "neither"),
+});
+
+// What the view's to show of the replies, in the order they were made.
+type Shown = Pick<Reply, "thread" | "body">;
+
+// Does the step in the view, and gives what it's then to show, of what it was: what was typed,
+// without whitespace at either end, where it's saved and says anything.
+function shownAfter(
+  view: ReturnType<typeof viewOf>,
+  shown: readonly Shown[],
+  { kind, thread, at, text, ends }: Step,
+): readonly Shown[] {
+  const reply = view.now().to(thread)[at];
+  const its = shown.filter((each) => each.thread === thread)[at];
+  const body = text.trim();
+
+  if (kind === "reply") {
+    view.now().onReply(thread, "line");
+  } else if (reply === undefined) {
+    return shown;
+  } else if (kind === "delete") {
+    view.now().onDelete(reply.id);
+
+    return shown.filter((each) => each !== its);
+  } else {
+    view.now().onEdit(reply, "line");
+  }
+
+  view.now().onWrite(text);
+
+  if (ends === "cancel") {
+    view.now().onCancel();
+  } else if (ends === "save") {
+    view.now().onSave(view.now().written());
+  }
+
+  if (ends !== "save" || body === "") {
+    return shown;
+  }
+
+  return kind === "reply"
+    ? [...shown, { thread, body }]
+    : shown.map((each) => (each === its ? { thread, body } : each));
+}
+
+// Those of a thread, of all that show.
+function bodiesTo(shown: readonly Shown[], thread: string): string[] {
+  return shown.flatMap((each) => (each.thread === thread ? [each.body] : []));
+}
+
+test("replies are pending to their threads as they're written, edited and deleted, in the order they were made, each with an ID of its own, and those to another pull request's threads stay as they are", () => {
+  const elsewhere = replyOf({ id: 5, pullRequest: "https://github.com/octo/sample/pull/13" });
+
+  fc.assert(
+    fc.property(fc.array(step, { maxLength: 12 }), (steps) => {
+      const view = viewOf([elsewhere]);
+      let shown: readonly Shown[] = [];
+
+      for (const each of steps) {
+        shown = shownAfter(view, shown, each);
+      }
+
+      const { to, count } = view.now();
+
+      expect(["t1", "t2"].map((thread) => bodiesTo(to(thread), thread))).toStrictEqual(
+        ["t1", "t2"].map((thread) => bodiesTo(shown, thread)),
+      );
+      expect(count).toBe(shown.length);
+      expect(repliesOn(view.kept(), elsewhere.pullRequest)).toStrictEqual([elsewhere]);
+      expect(new Set(view.kept().map(({ id }) => id)).size).toBe(view.kept().length);
+    }),
+  );
+});
+
+test("one reply is written at a time, starting with nothing, or with what the reply edited says, until it's saved or left", () => {
+  const view = viewOf([replyOf({ id: 3, body: "Done." })]);
+
+  view.now().onReply("t1", "list", true);
+  view.now().onWrite("Because");
+
+  expect(view.now().replying).toStrictEqual({ ...replying, where: "list", keyed: true });
+
+  view.now().onEdit(replyOf({ id: 3, body: "Done." }), "line");
+
+  expect([view.now().replying, view.now().written()]).toStrictEqual([
+    { ...replying, id: 3, said: "Done." },
+    "Done.",
+  ]);
+
+  view.now().onReply("t1", "line");
+
+  expect(view.now().written()).toBe("");
+
+  view.now().onCancel();
+
+  expect(view.now().replying).toBeUndefined();
+});
+
+test("replying again where a reply's being written keeps what's written of it", () => {
+  const view = viewOf([]);
+
+  view.now().onReply("t1", "line");
+  view.now().onWrite("Because");
+  view.now().onReply("t1", "line", true);
+
+  expect([view.now().replying, view.now().written()]).toStrictEqual([replying, "Because"]);
+
+  view.now().onReply("t1", "list");
+
+  expect(view.now().written()).toBe("");
+});
+
+test("an edit says what the reply said as it started, so that one changed meanwhile elsewhere stays as it is", () => {
+  const view = viewOf([replyOf({ id: 3, body: "Now" })]);
+
+  view.now().onEdit(replyOf({ id: 3, body: "Before" }), "line");
+  view.now().onSave("After");
+
+  expect(view.changes).toStrictEqual([{ kind: "edit", id: 3, body: "After", said: "Before" }]);
+  expect(view.kept()).toStrictEqual([replyOf({ id: 3, body: "Now" })]);
+});
+
+test("while the pull request isn't read, or nothing's written, saving changes nothing, and there are no replies outside a panel", () => {
+  const unread = viewOf([replyOf()], "");
+  const idle = viewOf([]);
+
+  idle.now().onSave("Done.");
+
+  expect([unread.now().count, unread.now().to("t1")]).toStrictEqual([0, []]);
+  expect(idle.kept()).toStrictEqual([]);
+
+  const onReplying = vi.fn<(next?: Replying) => void>();
+
+  const outside = repliesOf(undefined, undefined, {
+    replying,
+    written: { current: "" },
+    onReplying,
+  });
+
+  outside.onSave("Done.");
+  outside.onDelete(1);
+
+  expect(outside.count).toBe(0);
+  expect(onReplying.mock.calls).toStrictEqual([[]]);
+});
+
+test("discarding the replies deletes each of them, and no other", () => {
+  const replies = [replyOf({ id: 1 }), replyOf({ id: 2, thread: "t2" }), replyOf({ id: 3 })];
+
+  expect(repliesChangedBy(replies, repliesDiscarded(replies.slice(0, 2)))).toStrictEqual(
+    replies.slice(2),
+  );
+});
+
+test("a reply's written to its own thread, where it was started, and a thread it's written to under its line shows whole, though it's folded", () => {
+  expect(writtenThere(replying, "t1", "line")).toBe(replying);
+  expect(writtenThere(replying, "t1", "list")).toBeUndefined();
+  expect(writtenThere(replying, "t2", "line")).toBeUndefined();
+  expect(
+    [replying, { ...replying, id: 1 }, { ...replying, where: "list" as const }, undefined].map(
+      (each) => [showsFolded(new Set(["t1"]), "t1", each), isReplying(each, "t1", "line")],
+    ),
+  ).toStrictEqual([
+    [false, true],
+    [false, false],
+    [true, false],
+    [true, false],
+  ]);
+  expect(showsFolded(new Set(["t2"]), "t1", { ...replying, thread: "t2" })).toBe(false);
+});
+
+const files = { modified: ["a.txt"], untracked: [], staged: [], committed: [] };
+
+test("keys visit the replies after one another in the order their threads are listed, each where its thread shows, but not in one that's folded", () => {
+  const listed = listedThreads(
+    [pullThread({ id: "t1" }), pullThread({ id: "t2" }), pullThread({ id: "t3" })],
+    new Map([
+      ["t1", { kind: "lines", on: [{ path: "a.txt", side: "new", line: 1 }] }],
+      ["t2", { kind: "lines", on: [{ path: "a.txt", side: "new", line: 2 }] }],
+    ]),
+    files,
+  );
+
+  const { to } = viewOf([
+    replyOf({ id: 1, thread: "t2" }),
+    replyOf({ id: 2, thread: "t1" }),
+    replyOf({ id: 3, thread: "t3" }),
+    replyOf({ id: 4, thread: "t1" }),
+  ]).now();
+
+  const shown = { group: "modified", path: "a.txt" };
+
+  expect(visitableReplies(listed, new Set(["t2"]), to)).toStrictEqual([
+    { key: "reply:2", file: shown },
+    { key: "reply:4", file: shown },
+    { key: "reply:1", file: undefined },
+    { key: "reply:3", file: undefined },
+  ]);
+  expect(replyKey(4)).toBe("reply:4");
+});
+
+test("a reply written under a line shows under none once its thread's on none, and one written in the review shows there", () => {
+  const shown = [onLines(pullThread({ id: "t1" }), { path: "a.txt", side: "new", line: 1 })];
+
+  expect(replyNowhere(replying, shown)).toBeUndefined();
+  expect(replyNowhere({ ...replying, thread: "t2" }, shown)).toBe("reply");
+  expect(replyNowhere({ ...replying, thread: "t2", id: 3 }, shown)).toBe("replyEdit");
+  expect(replyNowhere({ ...replying, thread: "t2", where: "list" }, shown)).toBeUndefined();
+  expect(replyNowhere(undefined, [])).toBeUndefined();
+});

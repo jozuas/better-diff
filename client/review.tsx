@@ -27,9 +27,18 @@ import {
   versionsByPath,
   writtenNowhere,
 } from "./placing";
+import { PullReadContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import { holdsLinesOf, unresolvedOf } from "./pull-threads";
 import type { Questions } from "./questions";
+import {
+  KeptRepliesContext,
+  RepliesContext,
+  repliesOf,
+  replyNowhere,
+  visitableReplies,
+} from "./replying";
+import type { Replies, Replying } from "./replying";
 import { ReviewBar } from "./review-bar";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
@@ -99,6 +108,37 @@ function useCommentedPaths(
   return kept;
 }
 
+// What's being written, one at a time: a comment, or a reply to a thread of the pull request.
+interface BeingWritten {
+  comment: Editing | undefined;
+  reply: Replying | undefined;
+}
+
+const nothingWritten: BeingWritten = { comment: undefined, reply: undefined };
+
+// The replies pending to the threads of the branch's pull request, with the one being written.
+function useReplies(
+  replying: Replying | undefined,
+  written: { current: string },
+  onWriting: (writing: BeingWritten) => void,
+): Replies {
+  const { read } = useContext(PullReadContext);
+  const kept = useContext(KeptRepliesContext);
+  const page = read?.url;
+
+  return useMemo(
+    () =>
+      repliesOf(kept, page, {
+        replying,
+        written,
+        onReplying: (reply) => {
+          onWriting({ ...nothingWritten, reply });
+        },
+      }),
+    [kept, page, replying, written, onWriting],
+  );
+}
+
 interface ReviewProviderProps {
   // The worktree's, and its workspace's ID, whose agents the comments are sent to.
   directory: string;
@@ -151,13 +191,15 @@ function Reviewing({
   children,
   ...bar
 }: ReviewingProps): ReactElement {
-  const [editing, setEditing] = useState<Editing>();
+  const [writing, setWriting] = useState(nothingWritten);
+  const { comment: editing, reply: replying } = writing;
   const [restorable, setRestorable] = useState<SentReview>();
   const written = useRef("");
   const [revealing, setRevealing] = useState<Revealing>();
   const focus = useContext(KeyboardFocusContext);
   const reveal = useMemo(() => revealer(focus, setRevealing), [focus]);
   const { onLines: pullThreads } = threads;
+  const replies = useReplies(replying, written, setWriting);
   const paths = useCommentedPaths(comments, editing);
   const { directory, hideWhitespace, given } = bar;
   const diffOf = useReviewedDiffs(directory, hideWhitespace, paths);
@@ -177,12 +219,14 @@ function Reviewing({
   );
 
   const inOrder = useMemo(
-    () =>
-      visitable(
+    () => [
+      ...visitable(
         reviewList(comments, diffOf, branch).flatMap((file) => file.comments),
         listed,
       ),
-    [comments, diffOf, branch, listed],
+      ...visitableReplies(threads.listed, threads.folded, replies.to),
+    ],
+    [comments, diffOf, branch, listed, threads, replies],
   );
 
   const latest = useLatest({ listed: inOrder, onOpen });
@@ -202,24 +246,30 @@ function Reviewing({
       revealing,
       onStart: (target, keyed = false) => {
         written.current = "";
-        setEditing({ target, id: undefined, where: "line", keyed });
+        setWriting({
+          ...nothingWritten,
+          comment: { target, id: undefined, where: "line", keyed },
+        });
         setRestorable(undefined);
       },
       onEdit: (comment, where, keyed = false) => {
         written.current = comment.body;
-        setEditing({ target: comment, id: comment.id, said: comment.body, where, keyed });
+        setWriting({
+          ...nothingWritten,
+          comment: { target: comment, id: comment.id, said: comment.body, where, keyed },
+        });
       },
       written: () => written.current,
       onWrite: (text) => {
         written.current = text;
       },
       onCancel: () => {
-        setEditing(undefined);
+        setWriting(nothingWritten);
       },
       onSave: (text) => {
         const change = editing === undefined ? undefined : saved(comments, editing, text);
 
-        setEditing(undefined);
+        setWriting(nothingWritten);
 
         if (change !== undefined) {
           onChange(change);
@@ -252,37 +302,41 @@ function Reviewing({
 
   return (
     <ReviewContext value={review}>
-      <View style={{ flex: 1 }}>{children}</View>
-      <ReviewBar
-        comments={comments}
-        onChange={onChange}
-        unresolved={unresolvedOf(threads.listed)}
-        restorable={restorable}
-        onRestore={() => {
-          if (restorable !== undefined) {
-            onChange(restored(comments, restorable));
-            setRestorable(undefined);
+      <RepliesContext value={replies}>
+        <View style={{ flex: 1 }}>{children}</View>
+        <ReviewBar
+          comments={comments}
+          onChange={onChange}
+          unresolved={unresolvedOf(threads.listed)}
+          restorable={restorable}
+          onRestore={() => {
+            if (restorable !== undefined) {
+              onChange(restored(comments, restorable));
+              setRestorable(undefined);
+            }
+          }}
+          onSent={setRestorable}
+          writtenNowhere={
+            writtenNowhere(editing, commentsIn) ?? replyNowhere(replying, pullThreads)
           }
-        }}
-        onSent={setRestorable}
-        writtenNowhere={writtenNowhere(editing, commentsIn)}
-        onDiscardWritten={() => {
-          setEditing(undefined);
-        }}
-        diffOf={diffOf}
-        branch={branch}
-        onShow={(comment, shown) => {
-          const file = listedFile(shown);
+          onDiscardWritten={() => {
+            setWriting(nothingWritten);
+          }}
+          diffOf={diffOf}
+          branch={branch}
+          onShow={(comment, shown) => {
+            const file = listedFile(shown);
 
-          if (file !== undefined) {
-            reveal(comment.id, file, onOpen);
-          }
-        }}
-        canShow={(file) => listedFile(file) !== undefined}
-        questions={questions}
-        keys={keys}
-        {...bar}
-      />
+            if (file !== undefined) {
+              reveal(comment.id, file, onOpen);
+            }
+          }}
+          canShow={(file) => listedFile(file) !== undefined}
+          questions={questions}
+          keys={keys}
+          {...bar}
+        />
+      </RepliesContext>
     </ReviewContext>
   );
 }

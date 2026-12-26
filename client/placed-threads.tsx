@@ -14,13 +14,14 @@ import { PullReadContext, PullThreadsContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import { placesQuery } from "./pull-queries";
 import {
+  foldedOf,
   hasVisits,
   listedThreads,
   threadKey,
   threadsOnLines,
   visitableThreads,
-  withThread,
 } from "./pull-threads";
+import { KeptRepliesContext, repliesOn } from "./replying";
 import type { ReviewKeys } from "./review-keys";
 import type { Opens } from "./review-list";
 import { revealer, visiting } from "./visiting";
@@ -43,8 +44,6 @@ interface PlacedThreadsProps {
   // The diffs they show in, and the review.
   children: (threads: PullThreads) => ReactNode;
 }
-
-const none: ReadonlySet<string> = new Set();
 
 // Where each of the pull request's threads is here, by its ID, once it's known, following its lines as
 // the files change, by git, in the versions the review numbers lines in.
@@ -75,16 +74,30 @@ function usePlaces({
   return useMemo(() => new Map(places), [places]);
 }
 
+// The IDs of the threads of the pull request that replies are pending to.
+function useReplied(): ReadonlySet<string> {
+  const { read } = useContext(PullReadContext);
+  const replies = useContext(KeptRepliesContext)?.replies;
+  const page = read?.url;
+
+  return useMemo(
+    () => new Set(repliesOn(replies ?? [], page).map(({ thread }) => thread)),
+    [replies, page],
+  );
+}
+
 // The pull request's threads where they are here, for the diffs in it to show under their lines, and
-// the review to list. A resolved one is folded until it's unfolded, and has the unchanged lines it's
-// on show only once the review's shown it there.
+// the review to list. A resolved one is folded until it's unfolded, but while a reply is pending to
+// it, and has the unchanged lines it's on show only then, or once the review's shown it there, or it's
+// been resolved here, so that it can be unresolved.
 export function PlacedThreads({ children, ...props }: PlacedThreadsProps): ReactElement {
   const { keys, listed: opens, onOpen } = props;
-  const { read } = useContext(PullReadContext);
+  const { pullRequest, read, onResolve } = useContext(PullReadContext);
   const focus = useContext(KeyboardFocusContext);
   const places = usePlaces(props);
-  const [unfolded, setUnfolded] = useState(none);
-  const [held, setHeld] = useState(none);
+  const replied = useReplied();
+  const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
   const [revealing, setRevealing] = useState<Revealing>();
   const threads = read?.threads;
 
@@ -93,7 +106,7 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
     [threads, places, opens],
   );
 
-  const latest = useLatest({ listed: visitableThreads(listed), onOpen });
+  const latest = useLatest({ listed: visitableThreads(listed), onOpen, pullRequest, onResolve });
   const visits = useMemo(() => visiting(focus, () => latest.current), [focus, latest]);
   const reveal = useMemo(() => revealer(focus, setRevealing), [focus]);
 
@@ -105,25 +118,46 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
     hints.having({ threads: hasThreads });
   }, [hints, hasThreads]);
 
+  const changes = useMemo<Pick<PullThreads, "onFold" | "onResolve" | "onShow">>(() => {
+    function onFold(thread: string, isFolded: boolean): void {
+      setFolds((now) => new Map([...now, [thread, isFolded]]));
+    }
+
+    function hold(thread: string): void {
+      setHeld((now) => new Set([...now, thread]));
+    }
+
+    return {
+      onFold,
+      onResolve: ({ id, isResolved }) => {
+        const of = latest.current.pullRequest;
+
+        if (of !== undefined) {
+          hold(id);
+          setFolds((now) => new Map([...now].filter(([each]) => each !== id)));
+          void latest.current.onResolve({ pullRequest: of, thread: id, isResolved: !isResolved });
+        }
+      },
+      onShow: ({ thread, file }, reply = threadKey(thread)) => {
+        if (file !== undefined) {
+          hold(thread.id);
+          onFold(thread.id, false);
+          reveal(reply, file, latest.current.onOpen);
+        }
+      },
+    };
+  }, [reveal, latest]);
+
   const shown = useMemo<PullThreads>(
     () => ({
       ...visits,
+      ...changes,
       listed,
-      onLines: threadsOnLines(listed, held),
-      unfolded,
-      onFold: (thread, folded) => {
-        setUnfolded((now) => withThread(now, thread, !folded));
-      },
+      onLines: threadsOnLines(listed, new Set([...held, ...replied])),
+      folded: foldedOf(listed, folds, replied),
       revealing,
-      onShow: ({ thread, file }) => {
-        if (file !== undefined) {
-          setHeld((now) => withThread(now, thread.id, true));
-          setUnfolded((now) => withThread(now, thread.id, thread.isResolved));
-          reveal(threadKey(thread), file, latest.current.onOpen);
-        }
-      },
     }),
-    [visits, listed, held, unfolded, revealing, reveal, latest],
+    [visits, changes, listed, held, replied, folds, revealing],
   );
 
   return <PullThreadsContext value={shown}>{children(shown)}</PullThreadsContext>;

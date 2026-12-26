@@ -7,6 +7,7 @@ import { onLines, pullThread, pullThreads, threadComment } from "../test/pull-th
 import type { CommentTarget } from "./comments";
 import type { OpenFile } from "./groups";
 import {
+  foldedOf,
   hasVisits,
   holdsLinesOf,
   listedThreads,
@@ -14,7 +15,6 @@ import {
   threadsOnLines,
   unresolvedOf,
   visitableThreads,
-  withThread,
 } from "./pull-threads";
 import type { Opens } from "./review-list";
 
@@ -267,19 +267,24 @@ test("keys visit the threads that aren't resolved, each by its ID on GitHub, whe
   expect(hasVisits(visitableThreads(listed.slice(1)))).toBe(false);
 });
 
-test("a thread is put among others, and taken from among them, and leaves the set the same where it's there already, or isn't", () => {
-  const id = fc.constantFrom("t1", "t2", "t3");
+test("a resolved thread is folded, but while a reply's pending to it, unless it was folded or unfolded by hand, and one that isn't resolved never is", () => {
+  const listed = listedThreads(
+    [
+      ...["resolved", "replied", "unfolded", "folded"].map((id) =>
+        pullThread({ id, isResolved: true }),
+      ),
+      pullThread({ id: "unresolved" }),
+    ],
+    new Map(),
+  );
 
-  fc.assert(
-    fc.property(fc.uniqueArray(id), id, fc.boolean(), (ids, thread, isIn) => {
-      const before = new Set(ids);
-      const after = withThread(before, thread, isIn);
+  const folds = new Map([
+    ["unfolded", false],
+    ["folded", true],
+    ["unresolved", true],
+  ]);
 
-      expect(after.has(thread)).toBe(isIn);
-      expect([...after].filter((each) => each !== thread)).toStrictEqual(
-        ids.filter((each) => each !== thread),
-      );
-      expect(after === before).toBe(before.has(thread) === isIn);
-    }),
+  expect(foldedOf(listed, folds, new Set(["replied", "folded"]))).toStrictEqual(
+    new Set(["resolved", "folded"]),
   );
 });
