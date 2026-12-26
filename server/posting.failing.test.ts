@@ -20,6 +20,15 @@ const reply = "addPullRequestReviewThreadReply";
 const submit = "submitPullRequestReview";
 const remove = "deletePullRequestReview";
 
+// What fails of what's asked, one after another, and whether GitHub did it, but for deleting a review
+// it did submit, which is never asked.
+const failures = fc
+  .tuple(
+    fc.constantFrom([start], [reply], [submit], [submit, remove], [reply, remove]),
+    fc.boolean(),
+  )
+  .filter(([[first, next], isDone]) => !(isDone && first === submit && next === remove));
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
 });
@@ -40,11 +49,9 @@ test(
     await withPending(async ({ github, url, keep, pending, posted, postAll, settle }) => {
       await fc.assert(
         fc.asyncProperty(
-          // What fails of what's asked, one after another.
-          fc.constantFrom([start], [reply], [submit], [submit, remove], [reply, remove]),
+          failures,
           fc.constantFrom<Failing["answer"][]>("drop", { body: '{"data":{}}' }),
-          fc.boolean(),
-          async (failing, answer, isDone) => {
+          async ([failing, isDone], answer) => {
             github.clear(url);
 
             const { threads } = github.review(url, {
