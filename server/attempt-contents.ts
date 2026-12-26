@@ -148,12 +148,15 @@ export function reviewMadeBy(
 }
 
 // What of an attempt was posted with the review, which can have been changed on GitHub's own page.
-export function postedIn(review: ViewerReview, { comments, replies, message }: Contents): Contents {
+export function postedIn(
+  review: ViewerReview,
+  { comments, replies, message }: Contents & { message: Item },
+): Contents {
   const said = saidIn(review);
 
   return {
     comments: comments.filter(({ sent }) => said.threads.includes(sent)),
     replies: replies.filter(({ sent }) => said.replies.includes(sent)),
-    message: message?.sent === sentText(review.body) ? message : null,
+    message: message.sent === sentText(review.body) ? message : null,
   };
 }

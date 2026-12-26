@@ -4,9 +4,10 @@ import { expect, test } from "vitest";
 import type { Verdict } from "../shared/posting";
 import type { CommentTarget } from "../shared/review";
 import { commit, hashOf } from "../test/commits";
+import { host } from "../test/github";
 import { commentOn, newId, onBase, withPending } from "../test/pending-review";
 import { replyOf } from "../test/replies";
-import { timeout, writeFile } from "../test/repository";
+import { inDirectory, runGit, timeout, writeFile } from "../test/repository";
 
 const path = "a.txt";
 
@@ -145,30 +146,68 @@ test("a review asked to be posted twice at once is posted once, and settled only
 });
 
 test("what's posted that pends again, as where another copy of the plugin keeps the review it had read before, isn't posted again with the rest", async () => {
-  await withPending(async ({ keep, postAll, posted, pending }) => {
-    const both = { comments: [commentOn({ side: "new", line: 5 }, "one")], message: "Hm" };
+  await withPending(async ({ github, url, keep, postAll, posted, pending }) => {
+    const { threads } = github.review(url, { author: "bob", threads: [{ path, body: "Why?" }] });
+    const reply = replyOf({ id: newId(), thread: String(threads[0]) });
+    const comments = [commentOn({ side: "new", line: 5 }, "one")];
+    const all = { comments, replies: [reply], message: "Hm" };
     const more = commentOn({ side: "new", line: 6 }, "other");
-    const reply = replyOf({ body: "Because" });
+    const later = replyOf({ id: newId(), body: "Because" });
 
-    keep(both);
+    keep(all);
     await postAll();
-    keep(both);
+    keep(all);
 
     await expect(postAll()).resolves.toStrictEqual({ kind: "stopped", why: "changed", url: null });
 
-    keep({ ...both, comments: [...both.comments, more], replies: [reply] });
+    keep({ ...all, comments: [...comments, more], replies: [reply, later] });
 
-    await expect(postAll({ replies: [] })).resolves.toMatchObject({
+    await expect(postAll({ replies: [reply] })).resolves.toMatchObject({
       kind: "posted",
       comments: 1,
       replies: 0,
-      left: ["posted"],
+      left: ["posted", "posted"],
     });
     expect(posted()).toMatchObject([
-      { body: "Hm", comments: [{ body: "one" }] },
+      { body: "Hm", comments: [{ body: "Done." }, { body: "one" }] },
       { body: "", comments: [{ body: "other" }] },
     ]);
-    expect(pending()).toStrictEqual({ ...nothing, replies: [reply] });
+    expect(pending()).toStrictEqual({ ...nothing, replies: [later] });
+  });
+});
+
+test("a message written since is posted, though what's posted before it pends again beside it", async () => {
+  await withPending(async ({ keep, postAll, posted, pending }) => {
+    const both = { comments: [commentOn({ side: "new", line: 5 })], message: "Hm" };
+
+    keep(both);
+    await postAll();
+    keep({ ...both, message: "Another" });
+
+    await expect(postAll()).resolves.toMatchObject({ kind: "posted", comments: 0 });
+    expect(posted()).toMatchObject([
+      { body: "Hm", comments: [{ body: "Why?" }] },
+      { body: "Another", comments: [] },
+    ]);
+    expect(pending()).toStrictEqual(nothing);
+  });
+});
+
+test("the pull request's commits are fetched where they aren't here, to tell where its comments go", async () => {
+  await withPending(async ({ repository, keep, input, post, posted }) => {
+    await inDirectory(async (directory) => {
+      const address = `file://${repository}`;
+
+      runGit(directory, ["clone", "--quiet", "--single-branch", "--branch", "main", address, "."]);
+      runGit(directory, ["config", `url.${address}.insteadOf`, `https://${host}/ada/app.git`]);
+      keep({ comments: [commentOn({ side: "new", line: 4 })] });
+
+      const given = await input();
+
+      expect(hashOf(directory, "HEAD")).not.toBe(given.head);
+      await expect(post({ ...given, directory })).resolves.toMatchObject({ kind: "posted" });
+      expect(posted()).toMatchObject([{ commit: given.head, comments: [{ line: 4 }] }]);
+    });
   });
 });
 

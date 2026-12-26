@@ -6,7 +6,7 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import type { GitHubFailure } from "../shared/github";
 import type { CommentPlace, Posting, settlePostingRpc } from "../shared/posting";
 import { isReady, reviewMadeBy } from "./attempt-contents";
-import { postingOn } from "./attempts";
+import { postingOn, startedIn } from "./attempts";
 import type { Attempts, PostingOn, Started } from "./attempts";
 import { placeComments } from "./comment-places";
 import { gitHubReviews, isTooFast } from "./github-reviews";
@@ -65,7 +65,7 @@ async function misplaced(input: Input, places: Around["placesOf"]): Promise<Post
   const isAsShown = input.comments.every(({ comment, place }) => {
     const at = now.get(comment.id);
 
-    return at?.kind === "postable" && isDeepStrictEqual(at.place, place);
+    return isDeepStrictEqual(at, { ...at, kind: "postable", place });
   });
 
   return isAsShown ? undefined : stopped("changed");
@@ -169,8 +169,8 @@ async function outdated(
   }
 
   // The review of an attempt before it, which wasn't there as this one started.
-  const isLate = [...before].some(
-    ([each, one]) => one.state === "started" && reviewMadeBy(mine.reviews, each, one) !== undefined,
+  const isLate = startedIn(before).some(
+    ([each, one]) => reviewMadeBy(mine.reviews, each, one) !== undefined,
   );
 
   if (isLate) {
@@ -245,7 +245,7 @@ async function tryToPost(trying: Trying, input: Input): Promise<Posting> {
   const end = await takeBack(reviews, on, id, attempt, made);
 
   if (end.kind === "stopped") {
-    return end.stop;
+    return end;
   }
 
   return end.kind === "posted" ? posted(end.url, end.posted, review) : stop;

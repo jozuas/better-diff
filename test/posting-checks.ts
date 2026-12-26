@@ -22,8 +22,8 @@ export interface Expected {
   isSettledInTheEnd?: boolean;
 }
 
-// What the workspace keeps pending, by what each says.
-function pendingIn({ metadata }: World): string[] {
+// What the workspace keeps pending, by what each says, the message last.
+export function pendingIn({ metadata }: World): string[] {
   const kept = keptIn(metadata);
   const replies = repliesKeptIn(metadata);
 

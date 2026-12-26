@@ -68,6 +68,11 @@ function attemptsIn(metadata: Metadata = {}): Attempts | "unreadable" {
   return read.success ? new Map(read.data) : "unreadable";
 }
 
+// Those that have started, and aren't known to be over, each with its ID.
+export function startedIn(attempts: Attempts): [string, Started][] {
+  return [...attempts].flatMap(([id, each]) => (each.state === "started" ? [[id, each]] : []));
+}
+
 // What of a workspace's metadata keeps the attempt, or forgets it.
 function keepingAttempt(id: string, now: Attempt | null): MetadataPatch {
   return { [`${prefix}${id}`]: now };
@@ -98,7 +103,7 @@ export function isPostedWith(
 
   return [...attempts.values()].some(
     (each) =>
-      each.state === "posted" && each.message === said && each.items.some((one) => items.has(one)),
+      each.state === "posted" && each.items.some((one) => items.has(one)) && each.message === said,
   );
 }
 

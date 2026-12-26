@@ -2,7 +2,7 @@ import type { Posting } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import { hasNothingElse, postedIn, reviewMadeBy } from "./attempt-contents";
 import type { Contents } from "./attempt-contents";
-import { hasPosted } from "./attempts";
+import { hasPosted, startedIn } from "./attempts";
 import type { PostingOn, Started } from "./attempts";
 import type { GitHubReviews, ViewerReview } from "./github-reviews";
 
@@ -32,22 +32,23 @@ export function stopped(why: Stopped["why"], url: string | null = null): Stopped
 }
 
 // What became of the review an attempt made: it was posted, or pends with something else in it too,
-// which isn't Better Diff's to delete, or it isn't there, or that can't be told.
+// which isn't Better Diff's to delete, or pends with nothing else, or it isn't there.
 type Fate =
   | { kind: "posted" | "theirs"; review: ViewerReview }
-  | { kind: "none" }
-  | { kind: "unknown" };
+  | { kind: "ours" }
+  | { kind: "none" };
 
-async function lookAt(
+// Undefined where GitHub doesn't say.
+async function fateOf(
   reviews: GitHubReviews,
   id: string,
   attempt: Started,
   made: string,
-): Promise<Fate | { kind: "ours" }> {
+): Promise<Fate | undefined> {
   const read = await reviews.read(made);
 
   if (read.kind !== "read") {
-    return { kind: "unknown" };
+    return undefined;
   }
 
   const { review } = read;
@@ -63,17 +64,17 @@ async function lookAt(
   return hasNothingElse(review, id, attempt) ? { kind: "ours" } : { kind: "theirs", review };
 }
 
-// Deletes the review if it still pends, with nothing else in it. GitHub refuses to delete one that's
-// been posted, so whichever of the two it did first is what became of it.
+// Deletes the review if it still pends, with nothing else in it, and gives what became of it. GitHub
+// refuses to delete one that's been posted, so that's whichever of the two it did first.
 async function removed(
   reviews: GitHubReviews,
   id: string,
   attempt: Started,
   made: string,
-): Promise<Fate> {
-  const before = await lookAt(reviews, id, attempt, made);
+): Promise<Fate | undefined> {
+  const before = await fateOf(reviews, id, attempt, made);
 
-  if (before.kind !== "ours") {
+  if (before?.kind !== "ours") {
     return before;
   }
 
@@ -83,17 +84,14 @@ async function removed(
     return { kind: "none" };
   }
 
-  const after = await lookAt(reviews, id, attempt, made);
+  const after = await fateOf(reviews, id, attempt, made);
 
-  return after.kind === "ours" ? { kind: "unknown" } : after;
+  return after;
 }
 
 // What came of taking back an attempt: nothing was posted, nor is there anything left of it, or some of
-// it was posted all the same, or it can't be taken back, and why.
-type TakenBack =
-  | { kind: "none" }
-  | { kind: "posted"; url: string; posted: Contents }
-  | { kind: "stopped"; stop: Stopped };
+// it was posted all the same, or why it can't be taken back.
+type TakenBack = { kind: "none" } | { kind: "posted"; url: string; posted: Contents } | Stopped;
 
 // Deletes the review the attempt made, by GitHub's ID, unless it's been posted meanwhile, as by whoever
 // came upon it on GitHub's own page, and has the workspace keep what became of it.
@@ -106,13 +104,13 @@ export async function takeBack(
 ): Promise<TakenBack> {
   const fate = await removed(reviews, id, attempt, made);
 
-  if (fate.kind === "none") {
+  if (fate?.kind === "none") {
     await on.keep(id, null);
 
     return fate;
   }
 
-  if (fate.kind === "posted") {
+  if (fate?.kind === "posted") {
     const posted = postedIn(fate.review, attempt);
 
     await on.clear(id, attempt, posted);
@@ -120,10 +118,7 @@ export async function takeBack(
     return { kind: "posted", url: fate.review.url, posted };
   }
 
-  return {
-    kind: "stopped",
-    stop: fate.kind === "theirs" ? stopped("pending", fate.review.url) : stopped("unsettled"),
-  };
+  return fate?.kind === "theirs" ? stopped("pending", fate.review.url) : stopped("unsettled");
 }
 
 // Settles an attempt, and says why it can't be, if it can't. Another server's isn't touched while it
@@ -156,7 +151,7 @@ async function settle(
   if (made !== null) {
     const end = await takeBack(reviews, on, id, attempt, made);
 
-    return end.kind === "stopped" ? end.stop : undefined;
+    return end.kind === "stopped" ? end : undefined;
   }
 
   if (age > longest) {
@@ -186,9 +181,7 @@ export async function settleAll(on: PostingOn, around: Around): Promise<Stopped 
     return stop ?? next(rest);
   }
 
-  const stop = await next(
-    [...now.attempts].flatMap(([id, each]) => (each.state === "started" ? [[id, each]] : [])),
-  );
+  const stop = await next(startedIn(now.attempts));
 
   return stop;
 }

@@ -205,19 +205,26 @@ test("a review the viewer has pending on GitHub, started there, stays as it is, 
   });
 });
 
-test("nothing's posted or settled where another version of the plugin keeps an attempt this one can't read, which stays as it is", async () => {
-  await withPending(async ({ github, workspace, keep, postAll, settle }) => {
-    workspace.add("w", { "better-diff.posting.1a": { state: "later" } });
-    keep(both);
+test.each([
+  ["review", { "better-diff.review": "later" }],
+  ["replies", { "better-diff.replies": "later" }],
+  ["attempts to post the review", { "better-diff.posting.1a": { state: "later" } }],
+])(
+  "nothing's posted or settled where another version of the plugin keeps the %s as this one can't read, which stays so",
+  async (kept, later) => {
+    await withPending(async ({ github, workspace, keep, input, post, settle }) => {
+      keep(both);
 
-    const before = workspace.metadata("w");
+      const given = await input();
+      const before = { ...workspace.metadata("w"), ...later };
+      const why = `Another version of Better Diff keeps the ${kept} of workspace w.`;
 
-    const why =
-      "Another version of Better Diff keeps the attempts to post the review of workspace w.";
+      workspace.add("w", before);
 
-    await expect(postAll()).rejects.toThrow(why);
-    await expect(settle()).rejects.toThrow(why);
-    expect(workspace.metadata("w")).toStrictEqual(before);
-    expect(github.asked()).toStrictEqual([]);
-  });
-});
+      await expect(post(given)).rejects.toThrow(why);
+      await expect(settle()).rejects.toThrow(why);
+      expect(workspace.metadata("w")).toStrictEqual(before);
+      expect(github.asked()).toStrictEqual([]);
+    });
+  },
+);
