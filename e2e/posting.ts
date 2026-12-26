@@ -31,7 +31,7 @@ interface Pull {
 }
 
 // What a test sees of the pull request, and changes of it.
-interface OnPull {
+export interface OnPull {
   change: (given: Partial<Pull>) => void;
   // The reviews the page asked to have posted.
   posts: Posted[];
