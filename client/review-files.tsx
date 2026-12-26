@@ -4,6 +4,7 @@ import { useContext, useLayoutEffect, useRef } from "react";
 import { Text, View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
+import type { CommentPlace } from "../shared/posting";
 import { deleteComment } from "./actions";
 import { CommentEditor } from "./comment-editor";
 import { editedIn } from "./comments";
@@ -13,6 +14,7 @@ import type { ListFocus, ListPlace } from "./list-focus";
 import { ListedPending } from "./listed-pending";
 import { paseoMonospace, useListedStyles } from "./listed-styles";
 import type { ListedStyles } from "./listed-styles";
+import { placeNote } from "./posting-said";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
 import { fileOf, lineLabel, lineNote, linkLabel } from "./review-list";
@@ -26,15 +28,18 @@ interface Showing {
 
 interface CommentLinkProps extends Showing {
   listed: ListedComment;
+  // Where each comment goes on the branch's pull request, by its id, as far as it's known.
+  places: ReadonlyMap<number, CommentPlace> | undefined;
   styles: ListedStyles;
 }
 
 // The comment's line, its number, marked as removed or added, and as staged or committed, and its
 // text, or what's said of it, and what the comment says, which shows the comment in the diff that
-// has its line where it can.
-function CommentLink({ listed, onShow, canShow, styles }: CommentLinkProps): ReactElement {
+// has its line where it can, and what there is to say of where it goes on the pull request.
+function CommentLink({ listed, places, onShow, canShow, styles }: CommentLinkProps): ReactElement {
   const { comment } = listed;
   const file = fileOf(listed);
+  const note = placeNote(places?.get(comment.id));
 
   return (
     <Hoverable
@@ -59,6 +64,7 @@ function CommentLink({ listed, onShow, canShow, styles }: CommentLinkProps): Rea
           <Text numberOfLines={3} style={styles.body}>
             {comment.body}
           </Text>
+          {note === undefined ? null : <Text style={styles.note}>{note}</Text>}
         </View>
       )}
     </Hoverable>
@@ -73,10 +79,8 @@ interface Listing {
   onDiscard: () => void;
 }
 
-interface ReviewedCommentProps extends Showing, Listing {
-  listed: ListedComment;
+interface ReviewedCommentProps extends CommentLinkProps, Listing {
   review: Review;
-  styles: ListedStyles;
   theme: PluginTheme;
 }
 
@@ -154,7 +158,13 @@ function ListedRow({
       onDiscard={onDiscard}
       theme={theme}
     >
-      <CommentLink listed={listed} onShow={onShow} canShow={canShow} styles={styles} />
+      <CommentLink
+        listed={listed}
+        places={props.places}
+        onShow={onShow}
+        canShow={canShow}
+        styles={styles}
+      />
     </ListedPending>
   );
 }
@@ -170,7 +180,7 @@ function ReviewedComment(props: ReviewedCommentProps): ReactElement {
   );
 }
 
-interface ReviewFilesProps extends Showing, Listing {
+interface ReviewFilesProps extends Omit<CommentLinkProps, "listed" | "styles">, Listing {
   files: readonly ListedFile[];
   theme: PluginTheme;
 }

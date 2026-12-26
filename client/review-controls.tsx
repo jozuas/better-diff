@@ -5,7 +5,7 @@ import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "r
 import { StyleSheet, View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
-import { editorKey, reviewPrompt } from "./comments";
+import { editorKey } from "./comments";
 import { FontSizesContext } from "./fonts";
 import { caretAtEnd, handled, heard } from "./key-events";
 import { useKeys } from "./keyboard";
@@ -48,6 +48,9 @@ function useStyles(theme: PluginTheme) {
 
 interface MessageBoxProps {
   message: string;
+  // Its accessible name, and what it says while it's empty.
+  label: string;
+  hint: string;
   onMessage: (text: string) => void;
   onSend: () => void;
   // Moves focus into the comments the review lists.
@@ -56,11 +59,13 @@ interface MessageBoxProps {
   theme: PluginTheme;
 }
 
-// What the agent's asked with the review, which Paseo's own diff asks where it's left empty, with
-// focus once the review opens. Enter does what Send feedback does, as Paseo's message box sends a
+// What the agent's asked with the review, which Paseo's own diff asks where it's left empty, or the
+// text the review has on the pull request it's posted to, with focus once the review opens. Enter does what Send feedback does, as Paseo's message box sends a
 // message, and ↓ with the caret at its end moves focus on into the review's list.
 export function MessageBox({
   message,
+  label,
+  hint,
   onMessage,
   onSend,
   onList,
@@ -107,8 +112,8 @@ export function MessageBox({
     <View nativeID={id} style={[styles.message, focused && styles.focused]}>
       <TextInput
         ref={input}
-        accessibilityLabel="Message for the agent"
-        placeholder={reviewPrompt}
+        accessibilityLabel={label}
+        placeholder={hint}
         placeholderTextColor={theme.colors.foregroundMuted}
         multiline
         autoFocus

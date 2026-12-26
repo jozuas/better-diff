@@ -109,8 +109,18 @@ export const editorSaid: Record<"comment" | "reply", EditorSaid> = {
   },
 };
 
-// What the button that sends feedback says, and while it's being sent.
-export function sendLabel(sending: boolean): string {
+// What the button that sends feedback says, and while it's being sent, or posted to the pull request.
+export function sendLabel({
+  sending,
+  isPosting,
+}: {
+  sending: boolean;
+  isPosting: boolean;
+}): string {
+  if (isPosting) {
+    return "Posting review";
+  }
+
   return sending ? "Sending feedback" : "Send feedback";
 }
 

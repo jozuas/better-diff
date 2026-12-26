@@ -40,6 +40,8 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       color: theme.colors.foregroundMuted,
     },
     body: { fontSize: fonts.commentText, color: theme.colors.foreground },
+    // What there is to say of where a comment goes on the pull request.
+    note: { fontSize: fonts.small, color: theme.colors.statusWarning },
     editor: { paddingHorizontal: 8, paddingVertical: 4 },
     // Of a thread of the pull request, who started it, the lines GitHub shows with it, all of one that
     // no diff shows, and its buttons.

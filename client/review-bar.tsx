@@ -9,8 +9,9 @@ import { FontSizesContext } from "./fonts";
 import { KeyHintsContext } from "./hint-store";
 import { chordOf } from "./keymap";
 import type { Rect } from "./menu";
-import { oneAtATime } from "./one-at-a-time";
 import type { WrittenNowhere } from "./placing";
+import { PostAttempts } from "./post-attempts";
+import type { Attempts } from "./post-attempts";
 import { PullReadContext } from "./pull-context";
 import { isReviewable } from "./pull-said";
 import type { ReviewKeys } from "./review-keys";
@@ -88,7 +89,7 @@ function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
   );
 }
 
-type ReviewBarProps = Omit<ButtonProps, "sending" | "onSending"> & {
+type ReviewBarProps = Omit<ButtonProps, "attempts"> & {
   // How many of the pull request's threads aren't resolved.
   unresolved: number;
   // The review last sent, while it can be restored, and what restores it.
@@ -103,6 +104,7 @@ type ReviewBarProps = Omit<ButtonProps, "sending" | "onSending"> & {
 type BarProps = ReviewBarProps & {
   // Whether the branch has a pull request that can be reviewed.
   reviewable: boolean;
+  attempts: Attempts;
 };
 
 interface NowhereNoteProps {
@@ -164,8 +166,7 @@ function Unresolved({ count, theme }: UnresolvedProps): ReactElement | null {
 
 // The bar's buttons: while what's being written under a line shows under none, what says so, and
 // what discards it, what restores the review last sent, while it can be, and while there's a review,
-// what opens it, and how many of the pull request's threads are unresolved. The review is sent once
-// at a time, though it's closed and opened again while it's sent.
+// what opens it, and how many of the pull request's threads are unresolved.
 function Bar({
   reviewable,
   unresolved,
@@ -176,8 +177,6 @@ function Bar({
   ...props
 }: BarProps): ReactElement {
   const { comments, replies, theme } = props;
-  const [sending, setSending] = useState(false);
-  const sends = useMemo(() => oneAtATime(setSending), []);
 
   const styles = useMemo(
     () =>
@@ -210,9 +209,7 @@ function Bar({
           theme={theme}
         />
       )}
-      {isReviewing({ comments, replies, reviewable }) ? (
-        <ReviewButton sending={sending} onSending={sends.run} {...props} />
-      ) : null}
+      {isReviewing({ comments, replies, reviewable }) ? <ReviewButton {...props} /> : null}
       <Unresolved count={unresolved} theme={theme} />
     </View>
   );
@@ -233,11 +230,16 @@ function useReviewHints(props: Pick<BarProps, "comments" | "replies" | "reviewab
 // While it has anything, as barShows has it, a bar under the diff whose button, which says how many
 // comments are pending, opens the review, as GitHub's opens a review being written, whose other
 // button restores the review sent, and which says what's being written under a line is no
-// longer in its diffs, beside what discards it.
-export function ReviewBar(props: ReviewBarProps): ReactElement | null {
+// longer in its diffs, beside what discards it. The review is sent, or posted, once at a time, though
+// it's closed and opened again while it is.
+export function ReviewBar(props: ReviewBarProps): ReactElement {
   const bar = { ...props, reviewable: isReviewable(useContext(PullReadContext)) };
 
   useReviewHints(bar);
 
-  return barShows(bar) ? <Bar {...bar} /> : null;
+  return (
+    <PostAttempts workspace={props.workspace}>
+      {(attempts) => (barShows(bar) ? <Bar {...bar} attempts={attempts} /> : null)}
+    </PostAttempts>
+  );
 }

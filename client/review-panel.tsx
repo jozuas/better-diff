@@ -5,17 +5,17 @@ import { useContext, useEffect, useId, useMemo, useState, useSyncExternalStore }
 import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import type { diffRpc } from "../shared/diff";
-import type { Reply } from "../shared/replies";
-import type { Branch } from "./branch-review";
 import { discarded, editorKeyUp } from "./comments";
 import type { ReviewComment } from "./comments";
 import { FeedbackSending } from "./feedback-sending";
-import type { Sending, SendingProps } from "./feedback-sending";
+import type { Sending } from "./feedback-sending";
 import { useContextMenu, useKeyUp } from "./keyboard";
 import { listFocus } from "./list-focus";
 import { panelPosition } from "./menu";
 import type { Rect } from "./menu";
 import type { CommentedFile } from "./numbering";
+import { PostNotice } from "./post-notice";
+import { messageText } from "./posting-said";
 import { PullThreadsContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import type { Questions } from "./questions";
@@ -24,6 +24,8 @@ import { DiscardReview, MessageBox } from "./review-controls";
 import { ReviewFiles } from "./review-files";
 import { reviewList } from "./review-list";
 import type { ShownFile } from "./review-list";
+import { ReviewPosting } from "./review-posting";
+import type { Posting, PostingProps } from "./review-posting";
 import { useReviewStyles } from "./review-styles";
 import { isDiscardable, pendingCount, reviewTitle } from "./review-text";
 import { SendFeedback } from "./send-feedback";
@@ -33,22 +35,16 @@ import type { ListingShown } from "./thread-listing";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
-export interface ReviewPanelProps extends SendingProps {
-  // Those pending to the threads of the branch's pull request.
-  replies: readonly Reply[];
+export interface ReviewPanelProps extends PostingProps {
   // The button it's opened from, above which it goes.
   anchor: Rect;
   // Both diffs of each file comments are on, as read now, if they are.
   diffOf: (file: CommentedFile) => Diff | undefined;
-  // How the branch changes them, as read now, if it is.
-  branch: Branch | null | undefined;
   // Opens the file's diff, and shows the comment in it, and whether it can open it.
   onShow: (comment: ReviewComment, file: ShownFile) => void;
   canShow: (file: ShownFile) => boolean;
   // Opens a file whose diff has a thread's line, and shows the thread in it, or a reply to it.
   onShowThread: PullThreads["onShow"];
-  // What asks before a comment's deleted, or the review discarded.
-  questions: Questions;
   theme: PluginTheme;
 }
 
@@ -88,14 +84,15 @@ function useThreadListing(showsResolved: boolean): ListingShown {
   );
 }
 
-// The review, with what sends it.
-function ReviewDialog(props: ReviewPanelProps & { sent: Sending }): ReactElement {
-  const { anchor, onClose, comments, onChange, sent, theme } = props;
+// The review, with what sends it, and what posts it.
+function ReviewDialog(props: ReviewPanelProps & { sent: Sending; posting: Posting }): ReactElement {
+  const { anchor, onClose, comments, onChange, sent, posting, theme } = props;
   const styles = useReviewStyles(theme);
   const window = useWindowDimensions();
   const dialog = useId();
   const backdrop = useId();
-  const { sending, questions } = props;
+  const { attempts, questions } = props;
+  const { sending } = attempts;
   const focus = useMemo(() => listFocus(), []);
   const armed = useDiscardArmed(questions);
   const replies = useContext(RepliesContext);
@@ -131,6 +128,7 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending }): ReactElement
       >
         <Text style={styles.title}>{reviewTitle(pendingCount(props))}</Text>
         <MessageBox
+          {...messageText(posting.pullRequest, comments.length > 0)}
           message={props.message}
           onMessage={(text) => {
             onChange({ kind: "message", text });
@@ -155,6 +153,7 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending }): ReactElement
               props.onShow(comment, file);
             }}
             canShow={props.canShow}
+            places={posting.places}
             theme={theme}
           />
           <ThreadList
@@ -172,6 +171,7 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending }): ReactElement
             theme={theme}
           />
         </ScrollView>
+        <PostNotice notice={posting.notice} theme={theme} />
         <View style={styles.footer}>
           <DiscardReview
             armed={armed}
@@ -181,7 +181,14 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending }): ReactElement
             theme={theme}
           />
           <View style={styles.spacer} />
-          <SendFeedback {...sent} sending={sending} theme={theme} />
+          <SendFeedback
+            {...sent}
+            sendable={comments.length > 0}
+            posting={posting}
+            attempts={attempts}
+            questions={questions}
+            theme={theme}
+          />
         </View>
       </View>
       <Pressable
@@ -199,11 +206,16 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending }): ReactElement
 // The review of the comments pending, over the page above the button it's opened from, until it's
 // closed, with Escape or a click outside it, or once it's sent or discarded: what the agent's asked,
 // the comments under their files, each of which shows it in its file's diff, and what sends it, to an
-// agent chosen from those in the workspace as they are then, or discards it.
+// agent chosen from those in the workspace as they are then, or posts it to the branch's pull request,
+// or discards it.
 export function ReviewPanel(props: ReviewPanelProps): ReactElement {
   return (
-    <FeedbackSending {...props}>
-      {(sent) => <ReviewDialog {...props} sent={sent} />}
-    </FeedbackSending>
+    <ReviewPosting {...props}>
+      {(posting, postable) => (
+        <FeedbackSending {...props} postable={postable}>
+          {(sent) => <ReviewDialog {...props} sent={sent} posting={posting} />}
+        </FeedbackSending>
+      )}
+    </ReviewPosting>
   );
 }

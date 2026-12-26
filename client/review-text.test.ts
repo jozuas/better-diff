@@ -17,10 +17,16 @@ import {
 
 const pendingOne = { path: "a.txt", side: "new", line: 1, id: 1, body: "Why?" } as const;
 
-test("the buttons say how many comments are pending, and whether they're being sent", () => {
+test("the buttons say how many comments are pending, and whether they're being sent, or posted", () => {
   expect([reviewLabel(3), reviewTitle(3)]).toStrictEqual(["Review (3)", "REVIEW · 3 PENDING"]);
   expect([reviewLabel(0), reviewTitle(0)]).toStrictEqual(["Review", "REVIEW"]);
-  expect([sendLabel(false), sendLabel(true)]).toStrictEqual(["Send feedback", "Sending feedback"]);
+  expect(
+    [
+      { sending: false, isPosting: false },
+      { sending: true, isPosting: false },
+      { sending: true, isPosting: true },
+    ].map(sendLabel),
+  ).toStrictEqual(["Send feedback", "Sending feedback", "Posting review"]);
 });
 
 test("replies are pending beside the comments, and each are counted by what they're called", () => {
