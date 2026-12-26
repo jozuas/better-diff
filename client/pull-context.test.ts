@@ -1,6 +1,6 @@
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 
-import { threadsRead } from "../test/pull-threads";
+import { pullThread, threadsRead } from "../test/pull-threads";
 import { pullRead } from "./pull-context";
 
 const pullRequest = {
@@ -11,22 +11,43 @@ const pullRequest = {
   host: "github.com",
 };
 
+const changes = { onRefresh: async () => {}, onResolve: async () => {} };
+
 test("a pull request is known by what asking for it answered, and until it's answered, by itself alone", () => {
-  const onRefresh = vi.fn<() => Promise<void>>();
   const { known } = { known: undefined };
-  const read = threadsRead();
+  const threads = threadsRead();
   const failure = { kind: "missing" } as const;
 
-  expect(pullRead(pullRequest, known, onRefresh)).toStrictEqual({
+  expect(pullRead(pullRequest, known, new Map(), changes)).toStrictEqual({
     pullRequest,
     read: undefined,
     failure: undefined,
-    onRefresh,
+    ...changes,
   });
-  expect(pullRead(pullRequest, { read, failure }, onRefresh)).toStrictEqual({
+  expect(pullRead(pullRequest, { read: undefined, failure }, new Map(), changes)).toStrictEqual({
     pullRequest,
-    read,
+    read: undefined,
     failure,
-    onRefresh,
+    ...changes,
   });
+  expect(
+    pullRead(pullRequest, { read: { threads, asked: 0 }, failure }, new Map(), changes),
+  ).toStrictEqual({ pullRequest, read: threads, failure, ...changes });
+});
+
+test("a thread resolved since it was read is resolved in what's known", () => {
+  const threads = threadsRead({ viewer: "grace" });
+  const resolved = new Map([["t1", { isResolved: true, said: 5 }]]);
+
+  function known(asked: number) {
+    return pullRead(
+      pullRequest,
+      { read: { threads, asked }, failure: undefined },
+      resolved,
+      changes,
+    ).read?.threads;
+  }
+
+  expect(known(4)).toStrictEqual([pullThread({ isResolved: true, resolvedBy: "grace" })]);
+  expect(known(6)).toStrictEqual([pullThread()]);
 });

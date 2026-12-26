@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { GitHubFailure } from "../shared/github";
 import { threadsRead } from "../test/pull-threads";
-import { isReviewable, pullNotice, pullTitle } from "./pull-said";
+import { isReviewable, pullNotice, pullTitle, resolveRefused } from "./pull-said";
 
 const pullRequest = {
   number: 12,
@@ -52,4 +52,15 @@ test("there's a review to open for a pull request that's read, or that couldn't 
   expect(isReviewable({ ...unread, read: threadsRead() })).toBe(true);
   expect(isReviewable({ ...unread, failure })).toBe(true);
   expect(isReviewable({ pullRequest: undefined, read: threadsRead(), failure })).toBe(false);
+});
+
+test("a thread GitHub doesn't resolve, or unresolve, is said to show as it did, and why, or what to do about it", () => {
+  const refused = { kind: "refused", reason: "The conversation is locked" } as const;
+
+  expect(resolveRefused({ pullRequest, isResolved: true }, refused)).toBe(
+    "The thread wasn't resolved: The conversation is locked",
+  );
+  expect(resolveRefused({ pullRequest, isResolved: false }, { kind: "missing" })).toBe(
+    "The thread is still resolved. Install GitHub's CLI, `gh`, to review pull request #12",
+  );
 });

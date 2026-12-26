@@ -11,20 +11,22 @@ import type {
   ThreadsRead,
 } from "../shared/pull-threads";
 import type { MergeBase } from "./comments";
+import { answered } from "./github-answer";
 import { numberedOf } from "./refresh";
 
-type Answer = RpcOutput<typeof pullThreadsRpc>;
-
-type AskThreads = (input: RpcInput<typeof pullThreadsRpc>) => Promise<Answer>;
+type AskThreads = (
+  input: RpcInput<typeof pullThreadsRpc>,
+) => Promise<RpcOutput<typeof pullThreadsRpc>>;
 
 type AskPlaces = (
   input: RpcInput<typeof threadPlacesRpc>,
 ) => Promise<RpcOutput<typeof threadPlacesRpc>>;
 
-// A pull request's threads as last read, if they have been, and why they couldn't be read the last
-// time they were asked for, if they couldn't.
-interface ThreadsKnown {
-  read: ThreadsRead | undefined;
+// A pull request's threads as last read, if they have been, with when they were asked for then, in
+// milliseconds since 1970, and why they couldn't be read the last time they were asked for, if they
+// couldn't.
+export interface ThreadsKnown {
+  read: { threads: ThreadsRead; asked: number } | undefined;
   failure: GitHubFailure | undefined;
 }
 
@@ -38,17 +40,6 @@ interface ThreadsQuery {
   enabled: boolean;
   refetchInterval: number;
   retry: false;
-}
-
-// What GitHub answers, or that it didn't, as where the daemon couldn't be reached to ask it.
-async function answered(ask: () => Promise<Answer>): Promise<Answer> {
-  try {
-    const answer = await ask();
-
-    return answer;
-  } catch (error) {
-    return { kind: "unanswered", reason: error instanceof Error ? error.message : String(error) };
-  }
 }
 
 // The query of the threads of the pull request of the branch checked out in the directory, as GitHub
@@ -76,6 +67,8 @@ export function threadsQuery(
         return { read: undefined, failure: undefined };
       }
 
+      const asked = Date.now();
+
       const answer = await answered(async () => {
         const given = await ask({ directory, pullRequest });
 
@@ -83,7 +76,7 @@ export function threadsQuery(
       });
 
       return answer.kind === "read"
-        ? { read: answer, failure: undefined }
+        ? { read: { threads: answer, asked }, failure: undefined }
         : { read: client.getQueryData<ThreadsKnown>(queryKey)?.read, failure: answer };
     },
     enabled: shows && pullRequest !== undefined,

@@ -26,6 +26,19 @@ function failureSaid(named: Named, failure: GitHubFailure): string {
   return "reason" in failure ? `${said}: ${failure.reason}` : said;
 }
 
+// What a toast says once GitHub, or what asks it, refuses to resolve a thread of the pull request, or
+// unresolve it, which then shows as it did, and why.
+export function resolveRefused(
+  { pullRequest, isResolved }: { pullRequest: Named; isResolved: boolean },
+  failure: GitHubFailure,
+): string {
+  const said = isResolved ? "The thread wasn't resolved" : "The thread is still resolved";
+
+  return "reason" in failure
+    ? `${said}: ${failure.reason}`
+    : `${said}. ${failureSaid(pullRequest, failure)}`;
+}
+
 // Whether there's a review to open for the pull request, though nothing's pending: once it's read, or
 // it couldn't be, as the review says what to do about it.
 export function isReviewable({

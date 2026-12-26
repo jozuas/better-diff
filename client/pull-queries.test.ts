@@ -1,5 +1,5 @@
 import { QueryClient, keepPreviousData } from "@tanstack/react-query";
-import { expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { ThreadPlace, ThreadsRead } from "../shared/pull-threads";
 import { mergeBase } from "../test/merge-base";
@@ -23,7 +23,16 @@ type Ask = Parameters<typeof threadsQuery>[3];
 
 type AskPlaces = Parameters<typeof placesQuery>[4];
 
-// What the query's answered, each of as many times it's asked in turn, from the client.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: 0 });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+// What the query's answered, each of as many times it's asked in turn, from the client, each a
+// second after the last.
 async function answers(client: QueryClient, ask: Ask, times: number): Promise<unknown[]> {
   if (times === 0) {
     return [];
@@ -34,10 +43,12 @@ async function answers(client: QueryClient, ask: Ask, times: number): Promise<un
     staleTime: 0,
   });
 
+  vi.setSystemTime(Date.now() + 1000);
+
   return [answer, ...(await answers(client, ask, times - 1))];
 }
 
-test("a pull request's threads are asked of GitHub by the directory and the pull request, and where it can't be asked, those read before stay, with why", async () => {
+test("a pull request's threads are asked of GitHub by the directory and the pull request, and where it can't be asked, those read before stay, with when they were asked for, and why", async () => {
   const missing = { kind: "missing" } as const;
 
   const ask = vi
@@ -50,10 +61,13 @@ test("a pull request's threads are asked of GitHub by the directory and the pull
 
   await expect(answers(new QueryClient(), ask, 5)).resolves.toStrictEqual([
     { read: undefined, failure: missing },
-    { read, failure: undefined },
-    { read, failure: missing },
-    { read, failure: { kind: "unanswered", reason: "Disconnected" } },
-    { read, failure: undefined },
+    { read: { threads: read, asked: 1000 }, failure: undefined },
+    { read: { threads: read, asked: 1000 }, failure: missing },
+    {
+      read: { threads: read, asked: 1000 },
+      failure: { kind: "unanswered", reason: "Disconnected" },
+    },
+    { read: { threads: read, asked: 4000 }, failure: undefined },
   ]);
   expect(ask.mock.calls[0]).toStrictEqual([{ directory, pullRequest }]);
 });
