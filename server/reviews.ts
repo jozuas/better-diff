@@ -31,30 +31,26 @@ interface Reviews {
   change: Change;
 }
 
+// What the workspace keeps, read anew.
+async function keptOn(host: Host, workspace: string): Promise<Kept> {
+  const kept = keptIn(await metadataOn(host, workspace));
+
+  if (kept === "unreadable") {
+    throw new Error(`Another version of Better Diff keeps the review of workspace ${workspace}.`);
+  }
+
+  return kept;
+}
+
 // The reviews of the host's workspaces, which the server has its views change, and keeps on the
 // workspaces, where the views read them, as Paseo tells every client of a workspace's metadata once
 // the workspace keeps it, so a view is never told of a change that's then lost. The server makes
 // each change in the order it reaches it, whichever view it's from, one at a time, so that one
-// view's change never takes back another's, unless it changes the same thing. What the server has
-// besides is only what it last read from the workspace or had it keep.
+// view's change never takes back another's, unless it changes the same thing. It makes each in the
+// review as the workspace keeps it then, rather than as it last had it kept, as the host can have
+// another copy of the plugin, with a server of its own that changes the review too.
 export function reviewsKept(): Reviews {
-  // What each workspace keeps, as the server last read it or had it kept: unknown until it's read,
-  // and once keeping it fails, as the host may have kept it or not.
-  const held = new Map<string, Kept>();
   const inTurn = inTurns();
-
-  // What the workspace keeps: read, where the server doesn't know.
-  async function keptOn(host: Host, workspace: string): Promise<Kept> {
-    const kept = held.get(workspace) ?? keptIn(await metadataOn(host, workspace));
-
-    if (kept === "unreadable") {
-      throw new Error(`Another version of Better Diff keeps the review of workspace ${workspace}.`);
-    }
-
-    held.set(workspace, kept);
-
-    return kept;
-  }
 
   return {
     change: async ({ workspace, writer, writes }, { paseo }) => {
@@ -68,7 +64,7 @@ export function reviewsKept(): Reviews {
           return;
         }
 
-        const now = {
+        const now: Kept = {
           review: changedBy(
             before.review,
             unmade.flatMap(({ changes }) => changes),
@@ -76,9 +72,7 @@ export function reviewsKept(): Reviews {
           taken: withTaken(before.taken, writer, last.write),
         };
 
-        held.delete(workspace);
         await paseo.workspaces.ref(workspace).setMetadata(keeping(now));
-        held.set(workspace, now);
       });
 
       return {};

@@ -130,37 +130,33 @@ test("a change of a workspace the host hasn't is refused, reading it again each 
   expect(keptReview(host)).toStrictEqual({ ...noReview, comments: [comment] });
 });
 
-test("the review is read from the workspace once, whatever changes need it, until a write fails", async () => {
-  const host = hostWith();
-  const reviews = reviewsKept();
+test("copies of the plugin on one host, as two installed side by side, take back none of the changes of each other's views", async () => {
+  await fc.assert(
+    fc.asyncProperty(writes, async (sent) => {
+      const host = hostWith();
+      const copies = { a: reviewsKept(), b: reviewsKept() };
 
-  await change(reviews, host, { writer: "a", write: 1, changes: [added] });
-  await change(reviews, host, { writer: "a", write: 2, changes: [typed("Fix.")] });
+      const expected = changedBy(
+        noReview,
+        sent.flatMap(({ changes }) => changes),
+      );
 
-  expect(host.reads()).toBe(1);
+      await inTurn(sent, async (write) => {
+        await change(copies[write.writer], host, write);
+      });
 
-  host.fail(true);
-  await expect(
-    change(reviews, host, { writer: "a", write: 3, changes: [typed("")] }),
-  ).rejects.toThrow("The host can't keep it.");
-  host.fail(false);
-  await change(reviews, host, { writer: "a", write: 3, changes: [typed("")] });
-
-  expect(host.reads()).toBe(2);
-  expect(keptReview(host)).toStrictEqual({ ...noReview, comments: [comment] });
+      expect(keptReview(host)).toStrictEqual(expected);
+    }),
+  );
 });
 
-test("the review is read from the workspace once, though all that needs it is a write the workspace keeps already, sent again and again", async () => {
+test("a write the workspace keeps already, sent again, has it keep nothing anew", async () => {
   const host = hostWith();
-
-  await change(reviewsKept(), host, { writer: "a", write: 1, changes: [added] });
-
   const reviews = reviewsKept();
 
   await change(reviews, host, { writer: "a", write: 1, changes: [added] });
   await change(reviews, host, { writer: "a", write: 1, changes: [added] });
 
-  expect(host.reads()).toBe(2);
   expect(host.writes()).toBe(1);
 });
 
