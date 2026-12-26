@@ -15,7 +15,9 @@ import { restored, saved } from "./comments";
 import type { Editing, ReviewComment, SentReview } from "./comments";
 import type { GivenBases } from "./comparison";
 import { KeyboardFocusContext } from "./focus";
+import type { CommentKey } from "./focus-into";
 import type { OpenFile } from "./groups";
+import { KeyHintsContext } from "./hint-store";
 import { fileKey } from "./numbering";
 import type { CommentedFile } from "./numbering";
 import {
@@ -30,10 +32,10 @@ import type { Questions } from "./questions";
 import { ReviewBar } from "./review-bar";
 import { ReviewContext } from "./review-context";
 import type { Review, Revealing } from "./review-context";
-import { commentAfter, visitOf } from "./review-keys";
-import type { ReviewKeys, Visited } from "./review-keys";
+import { visitAfter, visitOf, visitable } from "./review-keys";
+import type { ReviewKeys, Visitable, Visited } from "./review-keys";
 import { openFileOf, reviewList } from "./review-list";
-import type { ListedComment, Opens, ShownFile } from "./review-list";
+import type { Opens, ShownFile } from "./review-list";
 import { useLatest } from "./web";
 
 type Diff = RpcOutput<typeof diffRpc>;
@@ -94,51 +96,67 @@ function useCommentedPaths(
   return kept;
 }
 
-// What moves focus through the comments the review lists, each in its file's diff, which `onOpen`
-// opens while it doesn't show, what has the comment with the ID be the one last visited, from which
-// it moves on, and what moves focus to the comment as the review shows it in the file, just opened.
-function useCommentSteps(
-  listed: readonly ListedComment[],
-  files: Opens | undefined,
+// What moves focus through the comments, or the threads, the review lists, each in its file's diff,
+// which `onOpen` opens while it doesn't show, and what has one of them be the one last visited, from
+// which it moves on.
+function useSteps(
+  listed: readonly Visitable[],
   onOpen: (file: OpenFile) => void,
-): Pick<Review, "onStep" | "onVisit"> & { onShown: (id: number, file: OpenFile) => void } {
+): Pick<Review, "onStep" | "onVisit"> {
   const focus = useContext(KeyboardFocusContext);
-  const latest = useLatest({ listed, files, onOpen });
+  const latest = useLatest({ listed, onOpen });
   const visited = useRef<Visited>(undefined);
 
   return useMemo(
     () => ({
       onStep: (by) => {
         const now = latest.current;
-        const next = commentAfter(now.listed, now.files, visited.current, by);
+        const next = visitAfter(now.listed, visited.current, by);
 
         if (next === undefined) {
           return false;
         }
 
         visited.current = next;
-        focus.toComment(next.id, next.file, () => {
+        focus.toComment(next.key, next.file, () => {
           now.onOpen(next.file);
         });
 
         return true;
       },
-      onVisit: (id) => {
-        visited.current = visitOf(latest.current.listed, id);
-      },
-      // Once the review closes, which has focus until then.
-      onShown: (id, file) => {
-        setTimeout(() => {
-          focus.toComment(id, file, () => {}, true);
-        }, 0);
+      onVisit: (key) => {
+        visited.current = visitOf(latest.current.listed, key);
       },
     }),
     [focus, latest],
   );
 }
 
-// How many milliseconds a comment shown stands out for.
+// How many milliseconds a comment or thread shown stands out for.
 const revealedFor = 3000;
+
+// The comment or thread the review was last asked to show, while it stands out, and what shows one:
+// it opens the file whose diff shows it, and moves focus to it once the review closes, which has
+// focus until then.
+function useRevealing(onOpen: (file: OpenFile) => void) {
+  const focus = useContext(KeyboardFocusContext);
+  const [revealing, setRevealing] = useState<Revealing>();
+
+  function reveal(key: CommentKey, file: OpenFile): void {
+    const asked = { key };
+
+    onOpen(file);
+    setTimeout(() => {
+      focus.toComment(key, file, () => {}, true);
+    }, 0);
+    setRevealing(asked);
+    setTimeout(() => {
+      setRevealing((current) => (current === asked ? undefined : current));
+    }, revealedFor);
+  }
+
+  return { revealing, reveal };
+}
 
 interface ReviewProviderProps {
   // The worktree's, and its workspace's ID, whose agents the comments are sent to.
@@ -189,8 +207,7 @@ export function ReviewProvider({
   const [editing, setEditing] = useState<Editing>();
   const [restorable, setRestorable] = useState<SentReview>();
   const written = useRef("");
-  const [revealing, setRevealing] = useState<Revealing>();
-  const latest = useLatest({ listed, onOpen });
+  const { revealing, reveal } = useRevealing(onOpen);
   const paths = useCommentedPaths(comments, editing);
   const { directory, hideWhitespace, given } = bar;
   const diffOf = useReviewedDiffs(directory, hideWhitespace, paths);
@@ -210,13 +227,24 @@ export function ReviewProvider({
   );
 
   const inOrder = useMemo(
-    () => reviewList(comments, diffOf, branch).flatMap((file) => file.comments),
-    [comments, diffOf, branch],
+    () =>
+      visitable(
+        reviewList(comments, diffOf, branch).flatMap((file) => file.comments),
+        listed,
+      ),
+    [comments, diffOf, branch, listed],
   );
 
-  const { onStep, onVisit, onShown } = useCommentSteps(inOrder, listed, onOpen);
+  const { onStep, onVisit } = useSteps(inOrder, onOpen);
 
   useLayoutEffect(() => keys.addSteps(onStep), [keys, onStep]);
+
+  const pending = comments.length > 0;
+  const hints = useContext(KeyHintsContext);
+
+  useLayoutEffect(() => {
+    hints.having({ comments: pending, threads: false, review: pending });
+  }, [hints, pending]);
 
   const base = branch?.mergeBase;
 
@@ -263,28 +291,9 @@ export function ReviewProvider({
     [base, commentsIn, paths, editing, revealing, comments, onChange, onStep, onVisit, questions],
   );
 
-  // The file the comment's line is in, as a group lists it, if one does.
+  // The file whose diff has the comment's line, as a group lists it, if one does.
   function listedFile(shown: ShownFile): OpenFile | undefined {
-    const now = latest.current;
-
-    return now.listed === undefined ? undefined : openFileOf(shown, now.listed);
-  }
-
-  // Opens the file's diff that has the comment's line, if a group lists it, and has it show the
-  // comment.
-  function onShow(comment: ReviewComment, shown: ShownFile): void {
-    const file = listedFile(shown);
-
-    if (file !== undefined) {
-      const asked = { id: comment.id };
-
-      latest.current.onOpen(file);
-      onShown(comment.id, file);
-      setRevealing(asked);
-      setTimeout(() => {
-        setRevealing((current) => (current === asked ? undefined : current));
-      }, revealedFor);
-    }
+    return listed === undefined ? undefined : openFileOf(shown, listed);
   }
 
   return (
@@ -307,8 +316,14 @@ export function ReviewProvider({
         }}
         diffOf={diffOf}
         branch={branch}
-        onShow={onShow}
-        canShow={(file) => listed !== undefined && openFileOf(file, listed) !== undefined}
+        onShow={(comment, shown) => {
+          const file = listedFile(shown);
+
+          if (file !== undefined) {
+            reveal(comment.id, file);
+          }
+        }}
+        canShow={(file) => listedFile(file) !== undefined}
         questions={questions}
         keys={keys}
         {...bar}

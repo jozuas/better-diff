@@ -42,6 +42,25 @@ test("keys move through the comments with what does, and do nothing while it say
   expect(step.mock.calls).toStrictEqual([[1], [-1]]);
 });
 
+test("keys move through the threads with what does, apart from the comments, and do nothing while it says there's none, or nothing does", () => {
+  const keys = reviewKeys();
+  const step = vi.fn<ReviewTargets["step"]>(() => true);
+  const stepThread = vi.fn<ReviewTargets["stepThread"]>((by) => by === 1);
+
+  keys.addSteps(step);
+
+  expect(keys.stepThread(1)).toBe(false);
+
+  const remove = keys.addThreadSteps(stepThread);
+
+  expect([keys.stepThread(1), keys.stepThread(-1)]).toStrictEqual([true, false]);
+
+  remove();
+
+  expect(keys.stepThread(1)).toBe(false);
+  expect([step.mock.calls, stepThread.mock.calls]).toStrictEqual([[], [[1], [-1]]]);
+});
+
 // What each command does with focus on a comment, or on one of its buttons, and whether it's said to
 // do anything.
 function commanded(command: Parameters<typeof commentCommand>[0], own: boolean) {

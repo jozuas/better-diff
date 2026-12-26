@@ -1,12 +1,13 @@
 import { createContext } from "react";
 
 import type { CommentTarget, Editing, MergeBase, ReviewComment } from "./comments";
+import type { CommentKey } from "./focus-into";
 import type { FileComments } from "./placing";
 import type { Questions } from "./questions";
 
-// A comment the view's been asked to show, as a new request each time it's asked.
+// A comment or thread the view's been asked to show, as a new request each time it's asked.
 export interface Revealing {
-  id: number;
+  key: CommentKey;
 }
 
 // What a diff's lines are commented on with: what shows under the lines of the diffs of the file at
@@ -35,8 +36,8 @@ export interface Review {
   onDelete: (id: number) => void;
   // Moves focus to the comment after the one last visited, 1, or before it, -1.
   onStep: (by: 1 | -1) => boolean;
-  // Has the comment with the ID be the one last visited.
-  onVisit: (id: number) => void;
+  // Has the comment be the one last visited.
+  onVisit: (key: CommentKey) => void;
   questions: Questions;
 }
 

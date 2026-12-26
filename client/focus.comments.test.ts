@@ -165,3 +165,17 @@ test("the review shows a comment at once where the view of its file alone alread
 
   expect(done).toStrictEqual(["comment"]);
 });
+
+test("a comment, a thread and a reply of the same ID each take focus as themselves", () => {
+  const { done, focus, named, open } = commented();
+
+  focus.addComment(1, named("comment"));
+  focus.addComment("thread:1", named("thread"));
+  focus.toComment("thread:1", file, open);
+  focus.toComment("reply:1", file, open);
+  focus.addComment("reply:2", named("another reply"));
+  focus.addComment("reply:1", named("reply"));
+  focus.toComment(1, file, open);
+
+  expect(done).toStrictEqual(["thread", "open", "reply", "comment"]);
+});

@@ -2,7 +2,7 @@ import { createContext } from "react";
 
 import { settled } from "./focus-held";
 import { crossing, isInto, sameFile } from "./focus-into";
-import type { Pending, Showing } from "./focus-into";
+import type { CommentKey, Pending, Showing } from "./focus-into";
 import { compared, indexIn, inOrder, isHunk, landings, moveTo } from "./focus-stops";
 import type { Focusable, Stop } from "./focus-stops";
 import type { GroupName, Open, OpenFile } from "./groups";
@@ -65,15 +65,15 @@ export interface KeyboardFocus extends TabFocus {
   // of the commit selected are read. Without a group, into a view of any group, or file, that shows
   // that.
   toGroup: (group: GroupName | undefined, shows?: Selected) => void;
-  // Adds the comment with the ID, as a diff shows it.
-  addComment: (id: number, comment: Focusable) => () => void;
-  // Moves focus to the comment with the ID, at once while a diff shows it, or else once one does,
-  // after opening its file's diff with `open`, unless that's what shows, or with `alone`, only once
-  // the view of just that file does. Where the diff shows without it, as a collapsed one does, focus
-  // moves to its first hunk, or its file's bar if it has none, until the diff shows it.
-  toComment: (id: number, file: OpenFile, open: () => void, alone?: boolean) => void;
-  // Moves focus to the comment with the ID once a diff shows it again, as once an edit of it ends.
-  backToComment: (id: number) => void;
+  // Adds the comment, thread or reply, as a diff shows it.
+  addComment: (key: CommentKey, comment: Focusable) => () => void;
+  // Moves focus to it, at once while a diff shows it, or else once one does, after opening its file's
+  // diff with `open`, unless that's what shows, or with `alone`, only once the view of just that file
+  // does. Where the diff shows without it, as a collapsed one does, focus moves to its first hunk, or
+  // its file's bar if it has none, until the diff shows it.
+  toComment: (key: CommentKey, file: OpenFile, open: () => void, alone?: boolean) => void;
+  // Moves focus to it once a diff shows it again, as once an edit of it ends.
+  backToComment: (key: CommentKey) => void;
   // Moves focus to the bar after the one at the place, 1, or before it, -1, and shows it. Past the
   // view's last bar, or before its first, while it crosses files, opens the next file, with focus
   // on its bar, or the one before, with focus on its last bar once it shows.
@@ -123,7 +123,7 @@ export function keyboardFocus(): KeyboardFocus {
   const listings = new Set<ListedFiles>();
   const stops = new Set<Stop>();
   const crossings = new Set<object>();
-  const comments = new Map<number, Focusable>();
+  const comments = new Map<CommentKey, Focusable>();
   // The index of the place held among the landings, while one is.
   let held: number | undefined;
   let pending: Pending | undefined;
@@ -149,9 +149,9 @@ export function keyboardFocus(): KeyboardFocus {
 
   // Moves focus to the first hunk of the file, whose diff shows, or its bar if it has none, until the
   // diff shows the comment.
-  function untilComment(id: number, file: OpenFile): void {
+  function untilComment(key: CommentKey, file: OpenFile): void {
     moveTo(entry(file));
-    pending = { bar: "comment", id, file: undefined };
+    pending = { bar: "comment", key, file: undefined };
   }
 
   // Opens the file listed after the file, or before it, with focus on the bar once it shows, while
@@ -281,37 +281,37 @@ export function keyboardFocus(): KeyboardFocus {
       }
     },
     toGroup,
-    addComment: (id, comment) => {
-      comments.set(id, comment);
+    addComment: (key, comment) => {
+      comments.set(key, comment);
 
-      if (pending?.bar === "comment" && pending.id === id) {
+      if (pending?.bar === "comment" && pending.key === key) {
         pending = undefined;
         comment.focus();
       }
 
       return () => {
-        if (comments.get(id) === comment) {
-          comments.delete(id);
+        if (comments.get(key) === comment) {
+          comments.delete(key);
         }
       };
     },
-    toComment: (id, file, open, alone = false) => {
+    toComment: (key, file, open, alone = false) => {
       const inFile = showing !== undefined && sameFile(file, showing.view);
-      const comment = alone && !inFile ? undefined : comments.get(id);
+      const comment = alone && !inFile ? undefined : comments.get(key);
 
       pending = undefined;
 
       if (comment !== undefined) {
         comment.focus();
       } else if (inFile) {
-        untilComment(id, file);
+        untilComment(key, file);
       } else {
-        pending = { bar: "comment", id, file };
+        pending = { bar: "comment", key, file };
         open();
       }
     },
-    backToComment: (id) => {
-      pending = { bar: "comment", id, file: undefined };
+    backToComment: (key) => {
+      pending = { bar: "comment", key, file: undefined };
     },
     toBarBy: (at, step) => {
       const shown = inOrder(stops);
@@ -390,7 +390,7 @@ export function keyboardFocus(): KeyboardFocus {
         pending.file !== undefined &&
         sameFile(pending.file, view)
       ) {
-        untilComment(pending.id, pending.file);
+        untilComment(pending.key, pending.file);
       }
 
       if (pending?.bar === "first" && isInto(pending, now)) {

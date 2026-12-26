@@ -1,6 +1,7 @@
 import { chordsOf, chordText } from "./keymap";
 import type { CommandIn, Place } from "./keymap";
 import { reviewKeyLines } from "./review-key-list";
+import { threadKeyLines } from "./thread-key-list";
 
 // What keys in a place do: the commands they give there, and what those do.
 export type KeyLine = {
@@ -226,6 +227,7 @@ export const keyList: readonly KeySection[] = [
     info: writing,
     lines: reviewKeyLines,
   },
+  { title: "Keys for a pull request's threads", lines: threadKeyLines },
   {
     title: "Keys in a row of Commits",
     lines: [

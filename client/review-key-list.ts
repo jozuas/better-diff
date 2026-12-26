@@ -6,7 +6,7 @@ export const reviewKeyLines: readonly KeyLine[] = [
   {
     place: "panel",
     commands: ["review"],
-    does: "Open the review, from anywhere in the panel, while comments are pending",
+    does: "Open the review, from anywhere in the panel, while comments are pending, or the branch has a pull request to review",
   },
   {
     place: "panel",

@@ -1,9 +1,10 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
+import type { CommentKey } from "./focus-into";
 import type { NumberedLine } from "./lines";
-import { commentAfter, visitOf } from "./review-keys";
-import type { Visited } from "./review-keys";
+import { visitAfter, visitOf, visitable } from "./review-keys";
+import type { Visitable, Visited } from "./review-keys";
 import type { ListedComment, Placed } from "./review-list";
 
 const files = {
@@ -29,52 +30,50 @@ function on([path, id, placed]: readonly [string, number, Placed]): ListedCommen
   return { comment: { ...target, id, body: "" }, target, placed, base: null };
 }
 
-const id = fc.integer({ min: 1, max: 40 });
-const inDiff = fc.constant<Placed>({ line, diff: "unstaged" });
-
-// A comment a diff of a file listed has to show, or one none has.
-const comment = fc.oneof(
-  fc.record({
-    shows: fc.constant(true),
-    listed: fc.tuple(fc.constantFrom("a.txt", "b.txt", "c.txt"), id, inDiff),
-  }),
-  fc.record({
-    shows: fc.constant(false),
-    listed: fc.oneof(
-      fc.tuple(fc.constantFrom("a.txt", "b.txt"), id, fc.constantFrom<Placed>("gone", "unread")),
-      fc.tuple(fc.constant("unlisted.txt"), id, inDiff),
-    ),
-  }),
+// The key of a comment, a thread or a reply, of a few IDs, so that one of each often has the same.
+const key: fc.Arbitrary<CommentKey> = fc.oneof(
+  fc.integer({ min: 1, max: 9 }),
+  fc.integer({ min: 1, max: 9 }).map((id) => `thread:${id}` as const),
+  fc.integer({ min: 1, max: 9 }).map((id) => `reply:${id}` as const),
 );
 
-// Comments as the review lists them, in no order of their IDs, and the IDs of those a diff shows.
+const openFile = fc.record({
+  group: fc.constantFrom("modified", "untracked", "staged", "committed"),
+  path: fc.constantFrom("a.txt", "b.txt", "c.txt"),
+});
+
+// What the review lists, in no order of its keys, each shown by a diff or not, and the keys of
+// those one shows.
 const listed = fc
-  .uniqueArray(comment, { maxLength: 8, selector: ({ listed: [, unique] }) => unique })
-  .map((comments) => ({
-    all: comments.map((each) => on(each.listed)),
-    showing: comments.filter(({ shows }) => shows).map(({ listed: [, shown] }) => shown),
+  .uniqueArray(fc.record({ key, file: fc.option(openFile, { nil: undefined }) }), {
+    maxLength: 8,
+    selector: (each) => each.key,
+  })
+  .map((all) => ({
+    all,
+    showing: all.filter(({ file }) => file !== undefined).map((each) => each.key),
   }));
 
-// The same, with the ID of one a diff shows.
+// The same, with the key of one a diff shows.
 const listedWithOne = listed
   .filter(({ showing }) => showing.length > 0)
   .chain(({ all, showing }) =>
     fc.record({ all: fc.constant(all), one: fc.constantFrom(...showing) }),
   );
 
-// The IDs of the comments that as many steps visit, each from the one before, from the one visited
-// first, if any.
+// The keys of what as many steps visit, each from the one before, from the one visited first, if
+// any.
 function walked(
-  all: readonly ListedComment[],
+  all: readonly Visitable[],
   steps: readonly (1 | -1)[],
   from?: Visited,
-): (number | undefined)[] {
+): (CommentKey | undefined)[] {
   let visited = from;
 
   return steps.map((by) => {
-    visited = commentAfter(all, files, visited, by);
+    visited = visitAfter(all, visited, by);
 
-    return visited?.id;
+    return visited?.key;
   });
 }
 
@@ -82,7 +81,7 @@ function times<Step>(count: number, step: Step): Step[] {
   return Array.from({ length: count }, () => step);
 }
 
-test("the key N visits each comment a diff shows once, in the review's order, and then the first again, and Shift+N each going back from the last, and neither one no diff shows", () => {
+test("the keys N and T visit each comment, or thread, a diff shows once, in the review's order, and then the first again, and with Shift each going back from the last, and neither one no diff shows", () => {
   fc.assert(
     fc.property(listed, ({ all, showing }) => {
       const round = times(showing.length, 1 as const);
@@ -94,7 +93,7 @@ test("the key N visits each comment a diff shows once, in the review's order, an
   );
 });
 
-test("pressing Shift+N takes back what N does, and N what Shift+N does, from any comment a diff shows", () => {
+test("pressing Shift+N takes back what N does, and N what Shift+N does, from any one a diff shows", () => {
   fc.assert(
     fc.property(listedWithOne, ({ all, one }) => {
       const from = visitOf(all, one);
@@ -105,11 +104,11 @@ test("pressing Shift+N takes back what N does, and N what Shift+N does, from any
   );
 });
 
-test("once the comment visited last is deleted, N goes on to the one after it, and Shift+N to the one before it, as they'd have done from it", () => {
+test("once the one visited last is gone, as a comment deleted or a thread resolved is, N goes on to the one after it, and Shift+N to the one before it, as they'd have done from it", () => {
   fc.assert(
     fc.property(listedWithOne, ({ all, one }) => {
       const from = visitOf(all, one);
-      const left = all.filter((each) => each.comment.id !== one);
+      const left = all.filter((each) => each.key !== one);
 
       fc.pre(walked(all, [1], from)[0] !== one);
 
@@ -119,13 +118,28 @@ test("once the comment visited last is deleted, N goes on to the one after it, a
   );
 });
 
-test("a comment is visited in the file whose diff has its line, in the group that lists it, and none while the files aren't listed", () => {
-  const staged = on(["a.txt", 4, { line, diff: "staged" }]);
+test("a comment is visited by its ID, in the file whose diff has its line, in the group that lists it, and not where no diff has its line, no group lists its file, or the files aren't listed yet", () => {
+  const comments = [
+    on(["a.txt", 4, { line, diff: "staged" }]),
+    on(["a.txt", 5, "gone"]),
+    on(["b.txt", 6, "unread"]),
+    on(["unlisted.txt", 7, { line, diff: "unstaged" }]),
+  ];
 
-  expect(commentAfter([staged], files, undefined, 1)).toStrictEqual({
-    id: 4,
-    index: 0,
-    file: { group: "staged", path: "a.txt" },
+  expect(visitable(comments, files)).toStrictEqual([
+    { key: 4, file: { group: "staged", path: "a.txt" } },
+    { key: 5, file: undefined },
+    { key: 6, file: undefined },
+    { key: 7, file: undefined },
+  ]);
+  expect(visitable(comments.slice(0, 1))).toStrictEqual([{ key: 4, file: undefined }]);
+});
+
+test("the one visited has its place among those listed, and the file it's visited in", () => {
+  const staged = { key: 4, file: { group: "staged", path: "a.txt" } } as const;
+
+  expect(visitAfter([{ key: 3, file: undefined }, staged], undefined, 1)).toStrictEqual({
+    ...staged,
+    index: 1,
   });
-  expect(commentAfter([staged], undefined, undefined, 1)).toBeUndefined();
 });

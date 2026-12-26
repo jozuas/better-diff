@@ -16,6 +16,7 @@ function said(hints: readonly Hint[]): string[] {
 // What every place but the filter and the find bar ends its hints with.
 const anywhere = [
   "N: Comments",
+  "T: Threads",
   "A: Review",
   "/: Filter",
   "Ctrl+F: Find",
@@ -92,6 +93,7 @@ test("a group's heading has Enter, which opens it, its actions' keys with Shift 
     "↓ ↑: Move",
     "⌥↓ ⌥↑: Group",
     "N: Comments",
+    "T: Threads",
     "A: Review",
     "/: Filter",
     "⌘F: Find",

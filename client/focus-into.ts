@@ -15,14 +15,18 @@ export interface Into {
   shows: Selected | undefined;
 }
 
+// What a diff shows under its lines that takes focus, and the review lists: a comment pending, by its
+// ID, a thread of the pull request, by its ID on GitHub, or a reply pending to one, by its own.
+export type CommentKey = number | `thread:${string}` | `reply:${number}`;
+
 // A file the keys opened, and which of its bars focus moves to once it shows: past the bars of the
 // view they were pressed in, its own or its last, and from the sidebar, its first hunk's, or its own
 // if it has none. Or what they move focus into the view of, whose first file's first hunk focus
-// moves to once it shows. Or the comment they move focus to once a diff shows it, by its ID, with the
-// file they opened to show it, until its diff shows.
+// moves to once it shows. Or the comment, thread or reply they move focus to once a diff shows it,
+// with the file they opened to show it, until its diff shows.
 export type Pending =
   | { file: OpenFile; bar: "file" | "last" | "entry" }
-  | { bar: "comment"; id: number; file: OpenFile | undefined }
+  | { bar: "comment"; key: CommentKey; file: OpenFile | undefined }
   | ({ bar: "first" } & Into);
 
 export function sameFile(file: OpenFile, other: Pick<Open, "group" | "path">): boolean {

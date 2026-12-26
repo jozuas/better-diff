@@ -298,12 +298,7 @@ export function ChangesView({
             shownDiffs={shownDiffs}
             refresh={refreshNow}
           >
-            <WithKeyStrip
-              panel={id}
-              sidebarHidden={sidebar.sidebarHidden}
-              pending={review.comments.length > 0}
-              theme={theme}
-            >
+            <WithKeyStrip panel={id} sidebarHidden={sidebar.sidebarHidden} theme={theme}>
               <Sidebar
                 {...sidebar}
                 directory={directory}

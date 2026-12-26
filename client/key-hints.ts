@@ -11,12 +11,16 @@ import { actionCommand } from "./shortcuts";
 import type { Level } from "./shortcuts";
 import type { SidebarTab } from "./tab-state";
 
+// What some keys act on, which the panel has or not: comments pending, threads of the pull request
+// that aren't resolved, with a line here, and a review, of either.
+export type Needed = "comments" | "threads" | "review";
+
 // Keys, as they're written, and what they do there, in a word or two.
 export interface Hint {
   keys: string;
   does: string;
-  // Whether they only do it while comments are pending.
-  pending?: true;
+  // What the panel has while they do it, where they only do it then.
+  needs?: Needed;
 }
 
 type Actions = readonly Pick<Action, "operation" | "label">[];
@@ -62,21 +66,24 @@ function acting(
     );
 }
 
-// The keys that move through the comments pending, and open the review of them, from anywhere in the
-// panel, while any is.
-function pendingHints(mac: boolean): Hint[] {
-  return [
-    ...keyed("panel", ["nextComment"], "Comments", mac),
-    ...keyed("panel", ["review"], "Review", mac),
-  ].map(({ keys, does }) => ({ keys, does, pending: true }));
+// What the key does from anywhere in the panel, while the panel has what it acts on.
+function needing(needs: Needed, command: CommandIn<"panel">, does: string, mac: boolean): Hint[] {
+  return keyed("panel", [command], does, mac).map(({ keys, does: said }) => ({
+    keys,
+    does: said,
+    needs,
+  }));
 }
 
-// The keys that work anywhere in the panel: while comments are pending, those that act on
-// them, those that filter and find, those that show the sidebar's tabs, and hide the sidebar, and
+// The keys that work anywhere in the panel: while there are any, those that move through the
+// comments pending and the pull request's threads, and open the review of them, those that filter
+// and find, those that show the sidebar's tabs, and hide the sidebar, and
 // then those that pick what's compared.
 function anywhere(mac: boolean): Hint[] {
   return [
-    ...pendingHints(mac),
+    ...needing("comments", "nextComment", "Comments", mac),
+    ...needing("threads", "nextThread", "Threads", mac),
+    ...needing("review", "review", "Review", mac),
     ...keyed("panel", ["filter"], "Filter", mac),
     ...keyed("panel", ["find"], "Find", mac),
     ...keyed("panel", ["files"], "Files", mac),
@@ -129,6 +136,47 @@ interface LineKeys {
 // What a hunk's keys act on: whether lines in it are selected, and those.
 interface HunkKeys extends BarKeys, MarkKeys, LineKeys {
   selected: boolean;
+}
+
+// What a thread's keys do, as GitHub lets the viewer: reply to it, and resolve it, or unresolve it.
+interface ThreadActions {
+  canReply: boolean;
+  canResolve: boolean;
+  isResolved: boolean;
+}
+
+// What a thread's keys act on under its line: whether it's folded, where it's resolved, as only a
+// resolved one can be.
+interface ThreadKeys extends ThreadActions {
+  folded: boolean;
+}
+
+// What a listed thread's keys act on: whether a diff shows it.
+interface ThreadItemKeys extends ThreadActions {
+  shown: boolean;
+}
+
+// The keys that reply to a thread, and resolve or unresolve it, in the place, where they can be.
+function onThread(
+  place: "thread" | "threadItem",
+  { canReply, canResolve, isResolved }: ThreadActions,
+  mac: boolean,
+): Hint[] {
+  return [
+    ...(canReply ? hinted(place, ["reply"], "Reply", mac) : []),
+    ...(canResolve ? hinted(place, ["resolve"], isResolved ? "Unresolve" : "Resolve", mac) : []),
+  ];
+}
+
+// The key that unfolds a thread that's folded, or folds one that's unfolded, where it can be.
+function folding({ isResolved, folded }: ThreadKeys, mac: boolean): Hint[] {
+  if (!isResolved) {
+    return [];
+  }
+
+  return folded
+    ? keyed("thread", ["unfold"], "Unfold", mac)
+    : keyed("thread", ["fold"], "Fold", mac);
 }
 
 // The key that marks the file as reviewed, in the place, while it can be.
@@ -275,6 +323,22 @@ export const hintsIn = {
     ...keyed("reviewItem", ["down", "up"], "Move", mac),
     ...keyed("reviewItem", ["show"], "Diff", mac),
   ],
+  // A thread of the pull request, under its line.
+  thread: (thread: ThreadKeys, mac: boolean): Hint[] => [
+    ...onThread("thread", thread, mac),
+    ...folding(thread, mac),
+    ...keyed("thread", ["onGitHub"], "GitHub", mac),
+    ...keyed("thread", ["nextThread", "previousThread"], "Move", mac),
+    ...keyed("thread", ["toLines"], "Lines", mac),
+    ...anywhere(mac),
+  ],
+  // A thread the review lists, which a diff shows or not.
+  threadItem: ({ shown, ...thread }: ThreadItemKeys, mac: boolean): Hint[] => [
+    ...onThread("threadItem", thread, mac),
+    ...keyed("threadItem", ["onGitHub"], "GitHub", mac),
+    ...keyed("threadItem", ["down", "up"], "Move", mac),
+    ...(shown ? keyed("threadItem", ["show"], "Diff", mac) : []),
+  ],
   findBar: (mac: boolean): Hint[] => [
     ...keyed("find", ["next"], "Next", mac),
     ...keyed("find", ["previous"], "Previous", mac),
@@ -302,72 +366,8 @@ export const hintsIn = {
   ],
 };
 
-// The hints the panel shows: those of the place focus is in, by what showed them, and what hears
-// them change.
-export interface KeyHints {
-  // Shows the hints of the owner with the id, in place of any others.
-  show: (owner: string, shown: readonly Hint[]) => void;
-  // Shows none, if the hints shown are those of the owner with the id.
-  hide: (owner: string) => void;
-  // The hints shown, the same list until they change.
-  state: () => readonly Hint[];
-  // Calls the listener each time the hints change, until the returned function is called.
-  subscribe: (listener: () => void) => () => void;
-}
-
-// The hints that hold as comments are pending or not.
-export function hintsWhile(pending: boolean, hints: readonly Hint[]): readonly Hint[] {
-  return pending ? hints : hints.filter((hint) => hint.pending !== true);
-}
-
-const none: readonly Hint[] = [];
-
-function written(shown: readonly Hint[]): string {
-  return shown.map(({ keys, does }) => `${keys}\t${does}`).join("\n");
-}
-
-export function keyHints(): KeyHints {
-  let shownBy: string | undefined;
-  let shown = none;
-  const listeners = new Set<() => void>();
-
-  function tell(): void {
-    for (const listener of listeners) {
-      listener();
-    }
-  }
-
-  return {
-    show: (owner, next) => {
-      if (shownBy !== owner || written(shown) !== written(next)) {
-        shownBy = owner;
-        shown = next;
-        tell();
-      }
-    },
-    hide: (owner) => {
-      if (shownBy === owner) {
-        shownBy = undefined;
-        shown = none;
-        tell();
-      }
-    },
-    state: () => shown,
-    subscribe: (listener) => {
-      listeners.add(listener);
-
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-  };
-}
-
 // Whether the panel shows its strip of keys, as the settings say, and until they do, as they start.
 export const KeysShownContext = createContext(viewSettings.schema.parse({}).showKeys);
 
 // Which of the sidebar's tabs shows, while it has them, which the hints name what it lists by.
 export const ListShownContext = createContext<SidebarTab | undefined>(undefined);
-
-// The panel's, which the places focus is in show their hints with.
-export const KeyHintsContext = createContext(keyHints());

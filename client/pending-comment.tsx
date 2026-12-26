@@ -47,7 +47,7 @@ interface PendingCommentProps {
 // Whether the comment, in the element with the id, is one the view's been asked to show, which it
 // stands out as: once it's asked, the views it's in scroll to show it.
 function useRevealed(element: string, comment: number, review: Review): boolean {
-  const asked = review.revealing?.id === comment;
+  const asked = review.revealing?.key === comment;
 
   useLayoutEffect(() => {
     if (asked) {

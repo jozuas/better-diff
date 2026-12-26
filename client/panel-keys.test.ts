@@ -7,8 +7,8 @@ import type { Picking } from "./picker";
 import type { SidebarTab } from "./tab-state";
 
 // What a command anywhere in the panel did, with the find bar open or closed, something to compare
-// or nothing, the sidebar with tabs or without, and comments pending or none: each thing it asked
-// for, in order.
+// or nothing, the sidebar with tabs or without, and comments and threads to move to or none: each
+// thing it asked for, in order.
 function targets(open: boolean, comparable = true, tabbed = true, pending = true) {
   const done: string[] = [];
 
@@ -61,6 +61,11 @@ function targets(open: boolean, comparable = true, tabbed = true, pending = true
         },
         step: (by: 1 | -1) => {
           done.push(`comment ${String(by)}`);
+
+          return pending;
+        },
+        stepThread: (by: 1 | -1) => {
+          done.push(`thread ${String(by)}`);
 
           return pending;
         },
@@ -235,5 +240,18 @@ test.each([true, false])(
       panelCommand("previousComment", panel),
     ]).toStrictEqual([pending, pending]);
     expect(done).toStrictEqual(["comment 1", "comment -1"]);
+  },
+);
+
+test.each([true, false])(
+  "the keys T and Shift+T anywhere in the panel move to the next unresolved thread and the one before, and with none to move to do nothing, and the page hears them (one to move to: %s)",
+  (unresolved) => {
+    const { done, targets: panel } = targets(false, true, true, unresolved);
+
+    expect([
+      panelCommand("nextThread", panel),
+      panelCommand("previousThread", panel),
+    ]).toStrictEqual([unresolved, unresolved]);
+    expect(done).toStrictEqual(["thread 1", "thread -1"]);
   },
 );

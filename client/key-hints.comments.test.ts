@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { hintsIn, hintsWhile } from "./key-hints";
+import { hintsIn } from "./key-hints";
 import type { Hint } from "./key-hints";
 
 // Each hint as the strip shows it: its keys, and what they do.
@@ -11,6 +11,7 @@ function said(hints: readonly Hint[]): string[] {
 // What every place but the filter and the find bar ends its hints with.
 const anywhere = [
   "N: Comments",
+  "T: Threads",
   "A: Review",
   "/: Filter",
   "Ctrl+F: Find",
@@ -42,9 +43,71 @@ test("a comment the review lists has the keys that edit it, delete it and discar
   ]);
 });
 
-test("the keys of the comments and the review are hinted only while comments are pending, and the others whether or not any is", () => {
+test("the keys of the comments, the threads and the review say what the panel has to have for them, and no others do", () => {
   const nowhere = hintsIn.nowhere({ list: "files", hidden: false }, false);
 
-  expect(said(hintsWhile(true, nowhere))).toStrictEqual(["↓: File list", ...anywhere]);
-  expect(said(hintsWhile(false, nowhere))).toStrictEqual(["↓: File list", ...anywhere.slice(2)]);
+  expect(nowhere.map(({ does, needs }) => [does, needs]).slice(1, 5)).toStrictEqual([
+    ["Comments", "comments"],
+    ["Threads", "threads"],
+    ["Review", "review"],
+    ["Filter", undefined],
+  ]);
+  expect(nowhere.filter(({ needs }) => needs !== undefined)).toHaveLength(3);
+});
+
+// An unresolved thread, which the viewer can reply to and resolve.
+const unresolved = { canReply: true, canResolve: true, isResolved: false, folded: false };
+
+test("a thread has the keys that reply to it, resolve it and open it on GitHub, and then those that move focus on from it, and back to its lines", () => {
+  expect(said(hintsIn.thread(unresolved, false))).toStrictEqual([
+    "Enter: Reply",
+    "D: Resolve",
+    "O: GitHub",
+    "↓ ↑: Move",
+    "Esc: Lines",
+    ...anywhere,
+  ]);
+});
+
+test("a resolved thread has the key that unresolves it, and that unfolds it, or once it's unfolded, folds it", () => {
+  const resolved = { ...unresolved, isResolved: true };
+
+  expect(said(hintsIn.thread({ ...resolved, folded: true }, false)).slice(0, 4)).toStrictEqual([
+    "Enter: Reply",
+    "D: Unresolve",
+    "→: Unfold",
+    "O: GitHub",
+  ]);
+  expect(said(hintsIn.thread(resolved, false)).slice(0, 4)).toStrictEqual([
+    "Enter: Reply",
+    "D: Unresolve",
+    "←: Fold",
+    "O: GitHub",
+  ]);
+});
+
+test("a thread has no key that replies to it, nor one that resolves it, where GitHub doesn't let the viewer", () => {
+  const locked = { ...unresolved, canReply: false, canResolve: false };
+
+  expect(said(hintsIn.thread(locked, false)).slice(0, 2)).toStrictEqual(["O: GitHub", "↓ ↑: Move"]);
+  expect(said(hintsIn.threadItem({ ...locked, shown: true }, false))).toStrictEqual([
+    "O: GitHub",
+    "↓ ↑: Move",
+    "→: Diff",
+  ]);
+});
+
+test("a thread the review lists has the keys that reply to it, resolve it and open it on GitHub, and then those that move focus on from it, and into its diff where one shows it", () => {
+  const { folded: _, ...listed } = unresolved;
+
+  expect(said(hintsIn.threadItem({ ...listed, shown: true }, false))).toStrictEqual([
+    "Enter: Reply",
+    "D: Resolve",
+    "O: GitHub",
+    "↓ ↑: Move",
+    "→: Diff",
+  ]);
+  expect(
+    said(hintsIn.threadItem({ ...listed, isResolved: true, shown: false }, false)),
+  ).toStrictEqual(["Enter: Reply", "D: Unresolve", "O: GitHub", "↓ ↑: Move"]);
 });

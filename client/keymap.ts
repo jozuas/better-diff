@@ -46,6 +46,9 @@ const moreFile = { ...more, shift: true } as const;
 const reviewed = { key: "v" } as const;
 const comment = { key: "m" } as const;
 const next = { key: "n" } as const;
+const nextThread = { key: "t" } as const;
+const resolve = { key: "d" } as const;
+const onGitHub = { key: "o" } as const;
 const find = { key: "f", primary: true } as const;
 const findNext = { key: "g", primary: true, mac: true } as const;
 const findPrevious = { ...findNext, shift: true } as const;
@@ -114,6 +117,14 @@ const bindings = [
   { place: "comment", command: "toLines", chords: [left, escape] },
   { place: "comment", command: "edit", chords: [enter] },
   { place: "comment", command: "delete", chords: [backspace] },
+  { place: "thread", command: "nextThread", chords: [down] },
+  { place: "thread", command: "previousThread", chords: [up] },
+  { place: "thread", command: "reply", chords: [enter] },
+  { place: "thread", command: "resolve", chords: [resolve] },
+  { place: "thread", command: "unfold", chords: [right] },
+  { place: "thread", command: "fold", chords: [left] },
+  { place: "thread", command: "toLines", chords: [escape] },
+  { place: "thread", command: "onGitHub", chords: [onGitHub] },
   { place: "message", command: "intoList", chords: [down] },
   { place: "reviewItem", command: "down", chords: [down] },
   { place: "reviewItem", command: "up", chords: [up] },
@@ -121,6 +132,12 @@ const bindings = [
   { place: "reviewItem", command: "edit", chords: [enter] },
   { place: "reviewItem", command: "delete", chords: [backspace] },
   { place: "reviewItem", command: "discardReview", chords: [shiftBackspace] },
+  { place: "threadItem", command: "down", chords: [down] },
+  { place: "threadItem", command: "up", chords: [up] },
+  { place: "threadItem", command: "show", chords: [right] },
+  { place: "threadItem", command: "reply", chords: [enter] },
+  { place: "threadItem", command: "resolve", chords: [resolve] },
+  { place: "threadItem", command: "onGitHub", chords: [onGitHub] },
   { place: "menu", command: "down", chords: [down] },
   { place: "menu", command: "up", chords: [up] },
   { place: "panel", command: "filter", chords: [{ key: "/" }] },
@@ -136,6 +153,8 @@ const bindings = [
   { place: "panel", command: "review", chords: [{ key: "a" }] },
   { place: "panel", command: "nextComment", chords: [next] },
   { place: "panel", command: "previousComment", chords: [{ ...next, shift: true }] },
+  { place: "panel", command: "nextThread", chords: [nextThread] },
+  { place: "panel", command: "previousThread", chords: [{ ...nextThread, shift: true }] },
   { place: "commit", command: "down", chords: [down] },
   { place: "commit", command: "up", chords: [up] },
   { place: "commit", command: "groupDown", chords: [altDown] },
@@ -158,8 +177,8 @@ const bindings = [
 type Binding = (typeof bindings)[number];
 
 // Where focus is: a file's row, a commit's or a group's heading in the sidebar, the filter, a bar in
-// the diff, or a hunk's selected lines, a comment pending on some of them, the review's
-// message, a comment it lists, a file's menu, a picker of the base or the head, the find
+// the diff, or a hunk's selected lines, a comment pending on some of them, or a thread of the pull
+// request's, the review's message, a comment or a thread it lists, a file's menu, a picker of the base or the head, the find
 // bar, or anywhere in the panel, nowhere in it that keys act on, as on the panel itself after a
 // click on empty space in it, and anywhere in it while a button asks its question, before anything
 // in it hears the key.
@@ -175,8 +194,8 @@ export type CommandIn<In extends Place> = Binding extends infer Each
   : never;
 
 // The commands that run once however long their key is held down, as an action does, while a move
-// runs again and again, but for one to another comment, which may open a file's diff: holding
-// Backspace would confirm a discard.
+// runs again and again, but for one to another comment or thread, which may open a file's diff:
+// holding Backspace would confirm a discard.
 const once: ReadonlySet<Command | undefined> = new Set<Command | undefined>([
   "stage",
   "discard",
@@ -186,6 +205,11 @@ const once: ReadonlySet<Command | undefined> = new Set<Command | undefined>([
   "comment",
   "nextComment",
   "previousComment",
+  "nextThread",
+  "previousThread",
+  "reply",
+  "resolve",
+  "onGitHub",
   "edit",
   "delete",
   "show",

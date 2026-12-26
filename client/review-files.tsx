@@ -16,7 +16,7 @@ import { Hinted } from "./key-strip";
 import { useBarFocus, useCommands } from "./keyboard";
 import { chordOf } from "./keymap";
 import { afterDeleted, itemCommand } from "./list-focus";
-import type { ListFocus } from "./list-focus";
+import type { ListFocus, ListPlace } from "./list-focus";
 import { deleteButton } from "./questions";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
@@ -119,8 +119,8 @@ function CommentLink({ listed, onShow, canShow, styles }: CommentLinkProps): Rea
 }
 
 interface Listing {
-  // The IDs of the comments listed, in their order, and what moves focus among them.
-  order: readonly number[];
+  // The places in the review after its message, in their order, and what moves focus among them.
+  order: readonly ListPlace[];
   focus: ListFocus;
   // Discards the review, once confirmed.
   onDiscard: () => void;

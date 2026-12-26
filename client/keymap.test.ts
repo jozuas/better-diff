@@ -278,6 +278,11 @@ test.each<Command>([
   "comment",
   "nextComment",
   "previousComment",
+  "nextThread",
+  "previousThread",
+  "reply",
+  "resolve",
+  "onGitHub",
   "edit",
   "delete",
   "show",
@@ -291,7 +296,7 @@ test.each<Command>([
   expect(isHeld(command, { ...plain, key: "x", code: "KeyX", repeat: false })).toBe(false);
 });
 
-test.each<Command>(["down", "up", "extendDown", "collapse", "single", "filter", "cancel"])(
+test.each<Command>(["down", "up", "extendDown", "collapse", "single", "filter", "fold", "cancel"])(
   "%s runs again and again while its key is held down",
   (command) => {
     expect(isHeld(command, { ...plain, key: "x", code: "KeyX", repeat: true })).toBe(false);

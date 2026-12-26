@@ -7,16 +7,11 @@ import { startedOn } from "./commenting";
 import type { NumberedFile } from "./comments";
 import { FontSizesContext } from "./fonts";
 import type { OpenFile } from "./groups";
+import { KeyHintsContext, keyHints } from "./hint-store";
+import type { KeyHints } from "./hint-store";
 import { atRest } from "./key-events";
-import {
-  hintsIn,
-  hintsWhile,
-  KeyHintsContext,
-  keyHints,
-  KeysShownContext,
-  ListShownContext,
-} from "./key-hints";
-import type { Hint, KeyHints } from "./key-hints";
+import { hintsIn, KeysShownContext, ListShownContext } from "./key-hints";
+import type { Hint } from "./key-hints";
 import { useListener } from "./keyboard";
 import { numberLines } from "./lines";
 import type { LineRange } from "./selection";
@@ -105,15 +100,13 @@ export function HunkHints({
 }
 
 interface KeyStripProps {
-  // Whether comments are pending.
-  pending: boolean;
   theme: PluginTheme;
 }
 
 // A strip along the bottom of the panel, with the keys that work where focus is, and what each
 // does, as lazygit's bottom line has them, so the keys are learnt from the keyboard too. One line,
 // as tall with hints as without, which cuts off those it has no room for.
-function KeyStrip({ pending, theme }: KeyStripProps): ReactElement {
+function KeyStrip({ theme }: KeyStripProps): ReactElement {
   const fonts = useContext(FontSizesContext);
   const hints = useContext(KeyHintsContext);
   const shown = useSyncExternalStore(hints.subscribe, hints.state);
@@ -148,7 +141,7 @@ function KeyStrip({ pending, theme }: KeyStripProps): ReactElement {
 
   return (
     <View role="note" accessibilityLabel="Keys" style={styles.strip}>
-      {hintsWhile(pending, shown).map(({ keys, does }) => (
+      {shown.map(({ keys, does }) => (
         <Text key={`${keys} ${does}`} selectable={false} numberOfLines={1} style={styles.hint}>
           <Text style={styles.keys}>{keys}</Text> {does}
         </Text>
@@ -196,8 +189,6 @@ interface WithKeyStripProps {
   panel: string;
   // Whether the sidebar is hidden.
   sidebarHidden: boolean;
-  // Whether comments are pending, which some keys act on.
-  pending: boolean;
   theme: PluginTheme;
   // The panel's file list and diff, side by side.
   children: ReactNode;
@@ -210,7 +201,6 @@ const styles = StyleSheet.create({ columns: { flex: 1, flexDirection: "row" } })
 export function WithKeyStrip({
   panel,
   sidebarHidden,
-  pending,
   theme,
   children,
 }: WithKeyStripProps): ReactElement {
@@ -223,7 +213,7 @@ export function WithKeyStrip({
   return (
     <KeyHintsContext value={hints}>
       <View style={styles.columns}>{children}</View>
-      {shown ? <KeyStrip pending={pending} theme={theme} /> : null}
+      {shown ? <KeyStrip theme={theme} /> : null}
     </KeyHintsContext>
   );
 }

@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { afterDeleted, itemCommand, listFocus } from "./list-focus";
-import type { ItemKeys } from "./list-focus";
+import type { ItemKeys, ListPlace } from "./list-focus";
 
 // What moves focus in a review, with what it moves it to recorded by name.
 function reviewing() {
@@ -53,15 +53,19 @@ test("once an edit of a comment in the review ends, focus moves back to the comm
   expect(done).toStrictEqual(["one", "one"]);
 });
 
-// The IDs of comments in the order a review lists them, which isn't theirs.
-const listed = fc.uniqueArray(fc.integer({ min: 1, max: 50 }), { minLength: 1, maxLength: 6 });
-
-// A place in the review focus moves to.
-type Place = Parameters<ItemKeys["focus"]["to"]>[0];
+// The places of what a review lists, in its order: comments and replies by their IDs, in no order of
+// theirs, threads, and what shows the resolved ones.
+const listed = fc.uniqueArray(
+  fc.oneof(
+    fc.integer({ min: 1, max: 50 }),
+    fc.constantFrom<ListPlace>("thread:1", "thread:2", "reply:1", "resolved"),
+  ),
+  { minLength: 1, maxLength: 6 },
+);
 
 // The keys of a comment, with what they do recorded: which place focus moves to, and by name, what
 // else each does.
-function keysOf(comment: number, order: readonly number[], shows = true) {
+function keysOf(comment: ListPlace, order: readonly ListPlace[], shows = true) {
   const done: (string | number)[] = [];
 
   const keys: ItemKeys = {
@@ -94,16 +98,16 @@ function keysOf(comment: number, order: readonly number[], shows = true) {
 // Each place focus moves to from the comment as the key's pressed as many times as the review has
 // comments, or until it's in the message.
 function walked(
-  order: readonly number[],
-  from: Place | undefined,
+  order: readonly ListPlace[],
+  from: ListPlace | undefined,
   command: "down" | "up",
   times = order.length,
-): Place[] {
+): ListPlace[] {
   if (from === undefined || from === "message" || times === 0) {
     return [];
   }
 
-  const reached: Place[] = [];
+  const reached: ListPlace[] = [];
 
   itemCommand(command, true, {
     ...keysOf(from, order).keys,
@@ -117,7 +121,7 @@ function walked(
   return [...reached, ...walked(order, reached[0], command, times - 1)];
 }
 
-test("in the review's list, the arrow down moves focus to each comment in turn, staying in the last, and the arrow up back to the first, and on to the message", () => {
+test("in the review's list, the arrow down moves focus to each comment and thread in turn, staying in the last, and the arrow up back to the first, and on to the message", () => {
   fc.assert(
     fc.property(listed, (order) => {
       expect(walked(order, order[0], "down")).toStrictEqual([
@@ -165,7 +169,7 @@ test("the key that shows a listed comment in its diff does nothing where none ca
 
 // The comment that has the place of the one deleted once it's gone, or once it was the last, the one
 // that's then last, or without any, the message, as a simpler model has it.
-function placeTaken(order: readonly number[], deleted: number): Place {
+function placeTaken(order: readonly ListPlace[], deleted: ListPlace): ListPlace {
   const left = order.filter((comment) => comment !== deleted);
   const place = Math.min(order.indexOf(deleted), left.length - 1);
 
