@@ -31,6 +31,7 @@ import { readNumbering } from "./server/numbering";
 import { fetchCommits } from "./server/pull-commits";
 import { readPullRequest } from "./server/pull-requests";
 import { pullThreadsRead } from "./server/pull-threads";
+import { repliesKept } from "./server/replies";
 import { resolveThread } from "./server/resolve-thread";
 import { reviewsKept } from "./server/reviews";
 import { keepReviewed, keepWorktree } from "./server/snapshots";
@@ -38,6 +39,7 @@ import { unsubscribeAll } from "./server/subscribers";
 import { placeThreads } from "./server/thread-places";
 import { turns } from "./server/turns";
 import { readVersion, watchChanges } from "./server/versions";
+import { inTurns } from "./server/workspace-metadata";
 import { branchReviewRpc } from "./shared/branch-review";
 import { changesRpc, versionRpc, watchRpc } from "./shared/changes";
 import {
@@ -70,13 +72,16 @@ import { keepBaseRpc } from "./shared/kept-base";
 import { commentPlacesRpc } from "./shared/posting";
 import { pullRequestRpc } from "./shared/pull-request";
 import { pullThreadsRpc, resolveThreadRpc, threadPlacesRpc } from "./shared/pull-threads";
+import { replyChangeRpc } from "./shared/replies";
 import { reviewChangeRpc } from "./shared/review";
 import { viewSettings } from "./shared/settings";
 import { keepReviewedRpc, keepWorktreeRpc, markRpc, reviewedRpc } from "./shared/snapshots";
 import { syntaxColorsRpc } from "./shared/syntax";
 
 export default function contribute(server: PluginServerContext): PluginCleanup {
-  const reviews = reviewsKept();
+  const inTurn = inTurns();
+  const reviews = reviewsKept(inTurn);
+  const replies = repliesKept(inTurn);
   const bases = basesKept();
   const { first, after } = turns();
 
@@ -117,6 +122,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(committedNumberingRpc, readNumbering);
   server.handle(branchReviewRpc, readBranch);
   server.handle(reviewChangeRpc, reviews.change);
+  server.handle(replyChangeRpc, replies.change);
   server.handle(keepWorktreeRpc, keepWorktree);
   server.handle(keepReviewedRpc, keepReviewed);
   server.handle(reviewedRpc, readReviewed);

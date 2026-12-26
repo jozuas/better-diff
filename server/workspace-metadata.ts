@@ -2,13 +2,16 @@ import type { z } from "zod";
 
 import type { Metadata } from "../shared/kept-review";
 
+// Keys of a workspace's metadata, with what it's to keep under each, or null for it to keep nothing.
+export type MetadataPatch = Record<string, z.core.util.JSONType>;
+
 // What of Paseo's API the plugin's server keeps things on the host's workspaces with: a workspace's
 // metadata, read anew, and what sets keys of it.
 export interface Host {
   workspaces: {
     ref: (workspace: string) => {
       refresh: () => Promise<{ metadata?: Metadata | undefined } | null>;
-      setMetadata: (patch: Record<string, z.core.util.JSONType>) => Promise<void>;
+      setMetadata: (patch: MetadataPatch) => Promise<void>;
     };
   };
 }
@@ -44,7 +47,7 @@ async function over(doing: Promise<unknown>): Promise<void> {
 }
 
 // Does a task with a workspace.
-type InTurn = <Done>(workspace: string, task: () => Promise<Done>) => Promise<Done>;
+export type InTurn = <Done>(workspace: string, task: () => Promise<Done>) => Promise<Done>;
 
 // Has the tasks with each workspace done one at a time, in the order they're given, each once the
 // one before it is over, whether or not that failed, so that none sets what it read of the
