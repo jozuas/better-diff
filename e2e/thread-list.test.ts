@@ -1,4 +1,6 @@
+import { writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
+import { changeLines } from "./numbered";
 import { button, line, openFile } from "./panel";
 import { changeA, changeAAndB, comment, openReview, review } from "./review";
 import {
@@ -65,30 +67,32 @@ test("the review lists the pull request's threads after the comments pending, by
   ).toBe(pullPage);
 });
 
-test("a thread pressed in the review shows in its diff, a resolved one on an unchanged line outside the hunks too, unfolded", async ({
+test("a thread pressed in the review shows in its diff, a resolved one unfolded, and on an unchanged line outside the hunks too", async ({
   app,
   page,
   repository,
 }) => {
-  changeAAndB(repository);
+  changeLines(repository, [100]);
+  writeFile(repository, "b.txt", "one\n");
   await answerGitHub(page, [
-    { thread: threadBy("grace"), place: onSide("new", 3) },
-    { thread: threadBy("linus", { isResolved: true }), place: onLine(1, "b.txt") },
+    { thread: threadBy("grace"), place: onSide("new", 100) },
+    { thread: threadBy("linus", { isResolved: true }), place: onLine(50) },
   ]);
   await app.openPanel();
-  await openFile(page, "MODIFIED FILES (2)", "b.txt");
+  await openFile(page, "UNTRACKED FILES (1)", "b.txt");
   await button(page, "Review").click();
-  await buttonIn(review(page), "Show thread on line 3 of a.txt").click();
+  await buttonIn(review(page), "Show thread on line 100 of a.txt").click();
 
   await expect(review(page)).toHaveCount(0);
   await expect(threadOf(page, "grace")).toBeInViewport();
-  await expect(line(page, "BRAVO")).toBeVisible();
+  await expect(line(page, "a 50")).toHaveCount(0);
 
   await button(page, "Review").click();
   await buttonIn(review(page), "1 resolved").click();
-  await buttonIn(review(page), "Show thread on line 1 of b.txt").click();
+  await buttonIn(review(page), "Show thread on line 50 of a.txt").click();
 
   await expect(threadOf(page, "linus")).toBeInViewport();
+  await expect(line(page, "a 50")).toBeVisible();
   await expect(buttonIn(threadOf(page, "linus"), "Resolved")).toHaveAttribute(
     "aria-expanded",
     "true",

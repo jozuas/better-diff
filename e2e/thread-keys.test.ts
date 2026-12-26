@@ -24,6 +24,7 @@ test("T and Shift+T move focus through the unresolved threads that show under a 
   await answerGitHub(page, [
     { thread: threadBy("linus"), place: onSide("new", 2, "b.txt") },
     { thread: threadBy("ada", { isResolved: true }), place: onSide("new", 3) },
+    { thread: threadBy("ken"), place: onSide("new", 5) },
     { thread: threadBy("grace"), place: onLine(2) },
     { thread: threadBy("alan"), place: { kind: "nowhere", why: "gone", path: "a.txt" } },
   ]);
@@ -39,8 +40,13 @@ test("T and Shift+T move focus through the unresolved threads that show under a 
 
   await page.keyboard.press("t");
 
+  await expect(threadOf(page, "ken")).toBeFocused();
+
+  await page.keyboard.press("t");
+
   await expect(threadOf(page, "linus")).toBeFocused();
 
+  await page.keyboard.press("Shift+T");
   await page.keyboard.press("Shift+T");
 
   await expect(threadOf(page, "grace")).toBeFocused();
