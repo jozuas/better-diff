@@ -8,7 +8,7 @@ import { reviewingThrough } from "../client/workspace-review";
 import type { Reviewing } from "../client/workspace-review";
 import { reviewsKept } from "../server/reviews";
 import { noReview, reviewChangeRpc, review as reviewSchema } from "../shared/review";
-import type { Review } from "../shared/review";
+import type { Review, ReviewChange } from "../shared/review";
 import { pageStorage } from "./page-storage";
 import { reviewHost } from "./review-host";
 
@@ -30,7 +30,7 @@ interface LeavingView {
   // Once the workspace's next view, as Paseo's opened again, has had its first change kept.
   opened: () => Promise<void>;
   // What the workspace's views left that isn't kept yet.
-  left: () => Sent[];
+  left: () => Sent<ReviewChange>[];
   // The review the workspace keeps.
   kept: () => Review;
 }
