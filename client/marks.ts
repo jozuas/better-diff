@@ -267,9 +267,9 @@ async function mark(
 }
 
 // Marks the files at the paths in the group, of those that can be, as reviewed, or if they all are,
-// unmarks them. Whether one can be is as its diff shows it, if it does, as its checkbox has it, which
-// may have been read since the files were listed, as once a submodule whose files changed is at
-// another commit.
+// unmarks them, in every group. Whether one can be is as its diff shows it, if it does, as its
+// checkbox has it, which may have been read since the files were listed, as once a submodule whose
+// files changed is at another commit.
 export async function pressReviewed(
   group: GroupName,
   paths: readonly string[],
@@ -291,7 +291,7 @@ export async function pressReviewed(
   const to = markedTo(group, committed, hideWhitespace);
 
   if (unmarked.length === 0 && already.length > 0) {
-    marking.end(already.map((path) => ({ group, path })));
+    marking.end(marking.files().filter(({ path }) => already.includes(path)));
     onChange({ kind: "unmark", paths: already });
   } else if (to !== undefined && unmarked.length > 0) {
     await mark(group, unmarked, to, marker);

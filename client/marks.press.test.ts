@@ -279,6 +279,26 @@ test("a file unmarked while it's being marked stays unmarked", async () => {
   expect(done.slice(1)).toStrictEqual([{ kind: "unmark", paths: ["a"] }]);
 });
 
+test("a file unmarked in one group is no longer being marked in another, nor is it once it would be, and other files still are", async () => {
+  const { marker, done, answer } = markerOf(unmarked);
+  const pressed = pressReviewed("staged", ["a", "b"], marker);
+
+  await pressReviewed("modified", ["a"], { ...marker, marked: { modified: new Set(["a"]) } });
+
+  const left = [{ group: "staged", path: "b" }];
+
+  expect(marker.marking.files()).toStrictEqual(left);
+
+  answer({ marks: [markOf(a), markOf(b)], stale: [] });
+  await pressed;
+
+  expect(marker.marking.files()).toStrictEqual(left);
+  expect(done.slice(1)).toStrictEqual([
+    { kind: "unmark", paths: ["a"] },
+    { kind: "mark", marks: [markOf(b)] },
+  ]);
+});
+
 test.each([
   [["a"], "a changed after it was shown, so it isn't marked as reviewed. It's been reloaded."],
   [
