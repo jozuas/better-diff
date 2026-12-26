@@ -5,7 +5,7 @@ import { useToast } from "@getpaseo/plugin/client/ui";
 import { notifyManager, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { changesRpc, versionRpc } from "../shared/changes";
@@ -41,6 +41,7 @@ import type { KeptPanelState } from "./kept-panel";
 import { ListShownContext } from "./key-hints";
 import { WithKeyStrip } from "./key-strip";
 import { useFocusOnOpen, usePanelKeys } from "./keyboard";
+import { PullReadContext } from "./pull-context";
 import { askWith } from "./questions";
 import { readAt, refreshOf } from "./refresh";
 import { requests } from "./requests";
@@ -62,21 +63,22 @@ type Listed = RpcOutput<typeof changesRpc>;
 
 type Diff = RpcOutput<typeof diffRpc>;
 
-// The paths of the branch's committed files, of what the tab compares, while they're `wanted`, as
-// while comments are pending, any of which may be on one of them, which the review opens from
+// The paths of the branch's committed files, of what the tab compares, while comments are `pending`,
+// or a pull request has threads, any of which may be on one of them, which the review opens from
 // COMMITTED FILES where the uncommitted changes haven't it: none until they're listed, nor while the
 // head isn't the worktree.
 function useBranchFiles(
   directory: string,
   compared: Compared | undefined,
-  wanted: boolean,
+  pending: boolean,
 ): readonly string[] {
+  const { read } = useContext(PullReadContext);
   const listFiles = useRpc(committedFilesRpc);
   const branch = branchBetween(compared);
 
   const files = useQuery({
     ...committedFilesQuery(directory, branch, listFiles),
-    enabled: branch !== undefined && wanted,
+    enabled: branch !== undefined && (pending || read !== undefined),
   });
 
   return useMemo(() => (files.data ?? []).map(({ path }) => path), [files.data]);

@@ -5,9 +5,10 @@ import { isRead, placedIn, versionsOf } from "./anchors";
 import type { Versions } from "./anchors";
 import { mergeBaseLines } from "./branch-review";
 import type { Branch } from "./branch-review";
-import { threadsOf } from "./comments";
 import type { Editing, ReviewComment } from "./comments";
 import type { CommentedFile } from "./numbering";
+import { pullThreadsOf, threadsOf } from "./under-line";
+import type { FileComments, ThreadOnLines } from "./under-line";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -57,14 +58,6 @@ export function versionsByPath(
 // The comments pending on a file on the lines theirs are in its versions, by the key of the line each
 // is on.
 type Threads = ReadonlyMap<string, readonly ReviewComment[]>;
-
-// What shows under the lines of a file's diffs: the comments pending on the file, as Threads has
-// them, and the comment being written on it, if any, on the line its line is, or while the versions
-// its lines are in aren't read, as on the line it was started on.
-export interface FileComments {
-  threads: Threads;
-  editing: Editing | undefined;
-}
 
 // What's found of each file, by its path, found once for each, so that it's the same each time it's
 // asked for.
@@ -133,15 +126,18 @@ export function threadsByPath(
   );
 }
 
-// What shows under the lines of each file's diffs, by its path, of the comments pending, as
-// threadsIn has them, and the one being written, as it's placed in the versions of its file, by
-// path, found once for each file, so that it's the same each time it's asked for.
+// What shows under the lines of each file's diffs, by its path, of the pull request's threads, as
+// they're on its lines, the comments pending, as threadsIn has them, and the one being written, as
+// it's placed in the versions of its file, by path, found once for each file, so that it's the same
+// each time it's asked for.
 export function commentsByPath(
+  pullThreads: readonly ThreadOnLines[],
   threadsIn: (path: string) => Threads,
   editing: Editing | undefined,
   versions: ReadonlyMap<string, Versions>,
 ): (path: string) => FileComments {
   return onceEach((path) => ({
+    pullThreads: pullThreadsOf(pullThreads.filter(({ target }) => target.path === path)),
     threads: threadsIn(path),
     editing: editingOn(editing, path, versions.get(path)),
   }));

@@ -3,11 +3,13 @@ import { expect, test } from "vitest";
 
 import { asNumbered, commentTarget, reviewComments } from "../test/comments";
 import { hunkLines } from "../test/hunk-lines";
-import { editedIn, shownOn, targetOf, threadAt, threadsOf } from "./comments";
+import { underLines } from "../test/pull-threads";
+import { editedIn, shownOn, targetOf } from "./comments";
 import type { CommentTarget, Editing, ReviewComment } from "./comments";
 import type { NumberedLine } from "./lines";
 import { shows } from "./side-by-side";
 import type { Side } from "./side-by-side";
+import { threadAt, threadsOf } from "./under-line";
 
 const file = { path: "a.txt", numbering: asNumbered };
 
@@ -216,7 +218,7 @@ test("under a line shows the comments on it, in the order they were made, and th
   fc.assert(
     fc.property(reviewComments, editing, targets, (comments, writing, on) => {
       const written = writtenOn(writing, on);
-      const thread = threadAt(threadsOf(comments), written, on);
+      const thread = threadAt(underLines({ comments, editing: written }), on);
 
       expect(partsOf(thread)).toStrictEqual(shownAt(comments, written, on));
     }),
@@ -234,9 +236,7 @@ test("inline, an unchanged line shows the comments on its old number and its new
   ];
 
   expect(
-    threadAt(threadsOf(comments), undefined, shownOn(file, unchanged))?.comments.map(
-      ({ body }) => body,
-    ),
+    threadAt(underLines({ comments }), shownOn(file, unchanged))?.comments.map(({ body }) => body),
   ).toStrictEqual(["First", "Second", "Third"]);
 });
 

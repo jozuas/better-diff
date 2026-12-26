@@ -6,10 +6,12 @@ import { StyleSheet, Text, View } from "react-native";
 import type { SentReview } from "./comments";
 import { useFocusReturn } from "./focus-return";
 import { FontSizesContext } from "./fonts";
+import { KeyHintsContext } from "./hint-store";
 import { chordOf } from "./keymap";
 import type { Rect } from "./menu";
 import { oneAtATime } from "./one-at-a-time";
 import type { WrittenNowhere } from "./placing";
+import { PullReadContext } from "./pull-context";
 import type { ReviewKeys } from "./review-keys";
 import { ReviewPanel } from "./review-panel";
 import type { ReviewPanelProps } from "./review-panel";
@@ -79,10 +81,8 @@ function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
   );
 }
 
-type BarProps = Omit<ButtonProps, "sending" | "onSending"> & {
-  // Whether the branch has a pull request that can be reviewed, and how many of its threads aren't
-  // resolved.
-  reviewable: boolean;
+type ReviewBarProps = Omit<ButtonProps, "sending" | "onSending"> & {
+  // How many of the pull request's threads aren't resolved.
   unresolved: number;
   // The review last sent, while it can be restored, and what restores it.
   restorable: SentReview | undefined;
@@ -91,6 +91,11 @@ type BarProps = Omit<ButtonProps, "sending" | "onSending"> & {
   // changed, and what discards it.
   writtenNowhere: WrittenNowhere | undefined;
   onDiscardWritten: () => void;
+};
+
+type BarProps = ReviewBarProps & {
+  // Whether the branch has a pull request that can be reviewed.
+  reviewable: boolean;
 };
 
 interface NowhereNoteProps {
@@ -206,10 +211,27 @@ function Bar({
   );
 }
 
+// Tells the strip of keys whether comments are pending, and whether there's a review to open, which
+// some keys act on.
+function useReviewHints({ comments, reviewable }: Pick<BarProps, "comments" | "reviewable">): void {
+  const hints = useContext(KeyHintsContext);
+  const pending = comments.length > 0;
+  const review = isReviewing({ comments, reviewable });
+
+  useLayoutEffect(() => {
+    hints.having({ comments: pending, review });
+  }, [hints, pending, review]);
+}
+
 // While it has anything, as barShows has it, a bar under the diff whose button, which says how many
 // comments are pending, opens the review, as GitHub's opens a review being written, whose other
 // button restores the review sent, and which says what's being written under a line is no
 // longer in its diffs, beside what discards it.
-export function ReviewBar(props: BarProps): ReactElement | null {
-  return barShows(props) ? <Bar {...props} /> : null;
+export function ReviewBar(props: ReviewBarProps): ReactElement | null {
+  const { read } = useContext(PullReadContext);
+  const bar = { ...props, reviewable: read !== undefined };
+
+  useReviewHints(bar);
+
+  return barShows(bar) ? <Bar {...bar} /> : null;
 }

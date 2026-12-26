@@ -5,7 +5,7 @@ import { View } from "react-native";
 
 import type { TextRange } from "./changed-text";
 import { CommentThread } from "./comment-thread";
-import { commentedBy, commentsOn, pointedIn, subscribeToPointed } from "./commenting";
+import { commentedBy, commentsOn, pointedIn, rowComments, subscribeToPointed } from "./commenting";
 import type { Commented, Commenting, LineComments } from "./commenting";
 import { DiffLine } from "./diff-line";
 import type { Styles } from "./diff-styles";
@@ -216,10 +216,7 @@ function SideBySideRows({
   return rows.slice(start, end).flatMap((row) => {
     const key = rowKey(row);
 
-    const comments = {
-      old: commentsOn(commented, row.old, "old"),
-      new: commentsOn(commented, row.new, "new"),
-    };
+    const comments = rowComments(commented, row);
 
     return [
       <View key={key} style={styles.line}>

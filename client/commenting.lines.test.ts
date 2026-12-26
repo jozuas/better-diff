@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 
 import { idleReview } from "../test/commenting";
 import { numberedFile } from "../test/comments";
+import { underLines } from "../test/pull-threads";
 import { leavingOut, selectedLines } from "../test/selected-lines";
 import { commentedBy, commentsOn, startedOn } from "./commenting";
 import type { Commenting } from "./commenting";
@@ -18,7 +19,7 @@ import type { Side } from "./side-by-side";
 
 const review: Review = {
   ...idleReview(),
-  commentsIn: () => ({ threads: new Map(), editing: undefined }),
+  commentsIn: () => underLines(),
   commentedOn: () => false,
   editing: undefined,
   revealing: undefined,

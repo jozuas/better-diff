@@ -3,8 +3,8 @@ import { expect, test } from "vitest";
 
 import { idleReview } from "../test/commenting";
 import { numberedFile, commentTarget, diffHunks, reviewComments } from "../test/comments";
+import { underLines } from "../test/pull-threads";
 import { hasComments, linesCommented } from "./commenting";
-import { threadsOf } from "./comments";
 import type { CommentTarget, Editing, NumberedFile, ReviewComment } from "./comments";
 import type { NumberedLine } from "./lines";
 import type { CommentedFile } from "./numbering";
@@ -27,9 +27,6 @@ function onFile(targets: readonly CommentTarget[], editing?: Editing): CommentTa
   ].filter(({ path }) => path === file.path);
 }
 
-// Nothing under any line.
-const nothing = { threads: new Map(), editing: undefined };
-
 // The view's review, of what shows under the lines of the file's diffs, and under no other file's,
 // and the paths of the files commented on.
 function reviewShowing(
@@ -37,10 +34,10 @@ function reviewShowing(
   paths: readonly string[],
   written?: Editing,
 ): Review {
-  const shown = { threads: threadsOf(comments), editing: written };
+  const shown = underLines({ comments, editing: written });
 
   return {
-    commentsIn: (path) => (path === file.path ? shown : nothing),
+    commentsIn: (path) => (path === file.path ? shown : underLines()),
     commentedOn: (path) => paths.includes(path),
     editing: undefined,
     revealing: undefined,

@@ -8,13 +8,14 @@ import type { TextInput as NativeTextInput } from "react-native";
 import { bodyOf } from "../shared/review";
 import { useCommentStyles } from "./comment-styles";
 import { editorKey, editorKeyUp } from "./comments";
-import type { CommentTarget, Editing, ReviewComment, Thread } from "./comments";
+import type { CommentTarget, Editing, ReviewComment } from "./comments";
 import { KeyboardFocusContext } from "./focus";
 import { commentsMark, useKeyUp, useKeys, usePageMenu } from "./keyboard";
 import { PendingComment, RangeLabel } from "./pending-comment";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
 import { TextButton } from "./text-button";
+import type { Thread } from "./under-line";
 
 interface CommentEditorProps {
   review: Review;

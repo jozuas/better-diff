@@ -5,8 +5,8 @@ import type { diffRpc } from "../shared/diff";
 import { reviewed } from "../test/comments";
 import { hunkOf } from "../test/hunk-lines";
 import { branchOf, mergeBase } from "../test/merge-base";
+import { underLines } from "../test/pull-threads";
 import type { Versions } from "./anchors";
-import { threadsOf } from "./comments";
 import type { Editing, ReviewComment } from "./comments";
 import { fileKey } from "./numbering";
 import type { CommentedFile } from "./numbering";
@@ -141,7 +141,7 @@ function shownIn(
   written: Editing | undefined,
   versions: ReadonlyMap<string, Versions>,
 ) {
-  return commentsByPath(threadsByPath(comments, versions), written, versions);
+  return commentsByPath([], threadsByPath(comments, versions), written, versions);
 }
 
 test("the comments on a file show under the lines theirs are in its versions, and not while those aren't known, or their lines are removed", () => {
@@ -151,14 +151,15 @@ test("the comments on a file show under the lines theirs are in its versions, an
   const elsewhere = { ...commentOn(lines, 1, 4), path: "b.txt" };
   const shown = shownIn([onB, onD, gone, elsewhere], undefined, new Map([["a.txt", added]]));
 
-  expect(shown("a.txt")).toStrictEqual({
-    threads: threadsOf([
-      { ...onB, line: 3 },
-      { ...onD, line: 5 },
-    ]),
-    editing: undefined,
-  });
-  expect(shown("b.txt")).toStrictEqual({ threads: new Map(), editing: undefined });
+  expect(shown("a.txt")).toStrictEqual(
+    underLines({
+      comments: [
+        { ...onB, line: 3 },
+        { ...onD, line: 5 },
+      ],
+    }),
+  );
+  expect(shown("b.txt")).toStrictEqual(underLines());
 });
 
 const target = commentOn(lines, 1);
@@ -182,7 +183,7 @@ test("the comment being written shows under the line its line is in its file's v
 test("the comment being written shows under the line it was started on while its file's versions aren't known", () => {
   const unknown = shownIn([], editing, new Map());
 
-  expect(unknown("a.txt")).toStrictEqual({ threads: new Map(), editing });
+  expect(unknown("a.txt")).toStrictEqual(underLines({ editing }));
   expect(unknown("a.txt").editing).toBe(editing);
 });
 
@@ -223,7 +224,7 @@ test("what's being written under a line shows under none not while its line is i
 test("what shows under a file's lines, and the comments pending on it, are the same each time they're asked for", () => {
   const versions = new Map([["a.txt", added]]);
   const threadsIn = threadsByPath([commentOn(lines, 1)], versions);
-  const shown = commentsByPath(threadsIn, undefined, versions);
+  const shown = commentsByPath([], threadsIn, undefined, versions);
 
   expect(threadsIn("a.txt")).toBe(threadsIn("a.txt"));
   expect(shown("a.txt")).toBe(shown("a.txt"));
@@ -234,6 +235,8 @@ test("the comments pending on a file are placed once, whatever's being written",
   const threadsIn = threadsByPath([commentOn(lines, 1)], versions);
 
   for (const written of [undefined, editing, { ...editing, target: commentOn(lines, 3, 2) }]) {
-    expect(commentsByPath(threadsIn, written, versions)("a.txt").threads).toBe(threadsIn("a.txt"));
+    expect(commentsByPath([], threadsIn, written, versions)("a.txt").threads).toBe(
+      threadsIn("a.txt"),
+    );
   }
 });

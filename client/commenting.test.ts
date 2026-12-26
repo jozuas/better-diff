@@ -4,9 +4,10 @@ import { expect, test, vi } from "vitest";
 import { idleReview } from "../test/commenting";
 import { numberedFile, reviewComments } from "../test/comments";
 import { hunkLines } from "../test/hunk-lines";
+import { underLines } from "../test/pull-threads";
 import { commentedBy, commentsOn, pointedIn, subscribeToPointed } from "./commenting";
 import type { Commented, Commenting } from "./commenting";
-import { shownOn, targetOf, threadAt, threadsOf } from "./comments";
+import { shownOn, targetOf } from "./comments";
 import type { Editing, NumberedFile, ReviewComment } from "./comments";
 import type { NumberedLine } from "./lines";
 import { pointedLine } from "./pointed";
@@ -14,19 +15,17 @@ import type { LineAt } from "./pointed";
 import type { Review } from "./review-context";
 import { rowsOf, shows } from "./side-by-side";
 import type { Side } from "./side-by-side";
+import { threadAt } from "./under-line";
 
 const file = numberedFile("a.txt");
-
-// Nothing under any line.
-const nothingShown = { threads: new Map(), editing: undefined };
 
 // The view's review, with the comments, and the one being written, if any, under the lines of the
 // file's diffs, and nothing under any other file's.
 function reviewOf(comments: readonly ReviewComment[], editing?: Editing): Review {
-  const shown = { threads: threadsOf(comments), editing };
+  const shown = underLines({ comments, editing });
 
   return {
-    commentsIn: (path) => (path === file.path ? shown : nothingShown),
+    commentsIn: (path) => (path === file.path ? shown : underLines()),
     commentedOn: (path) => comments.some((comment) => comment.path === path),
     editing,
     revealing: undefined,
@@ -90,9 +89,7 @@ function expectedParts(
     return {
       pointer: shown,
       starts: shown && pointed?.index === index && pointed.side === side,
-      thread: shown
-        ? threadAt(commented.shown.threads, commented.shown.editing, shownOn(file, line, side))
-        : undefined,
+      thread: shown ? threadAt(commented.shown, shownOn(file, line, side)) : undefined,
     };
   });
 }

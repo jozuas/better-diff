@@ -15,11 +15,10 @@ import { restored, saved } from "./comments";
 import type { Editing, ReviewComment, SentReview } from "./comments";
 import type { GivenBases } from "./comparison";
 import { KeyboardFocusContext } from "./focus";
-import type { CommentKey } from "./focus-into";
 import type { OpenFile } from "./groups";
-import { KeyHintsContext } from "./hint-store";
 import { fileKey } from "./numbering";
 import type { CommentedFile } from "./numbering";
+import { PlacedThreads } from "./placed-threads";
 import {
   commentedPaths,
   commentsByPath,
@@ -28,14 +27,18 @@ import {
   versionsByPath,
   writtenNowhere,
 } from "./placing";
+import type { PullThreads } from "./pull-context";
+import { holdsLinesOf, unresolvedOf } from "./pull-threads";
 import type { Questions } from "./questions";
 import { ReviewBar } from "./review-bar";
 import { ReviewContext } from "./review-context";
-import type { Review, Revealing } from "./review-context";
-import { visitAfter, visitOf, visitable } from "./review-keys";
-import type { ReviewKeys, Visitable, Visited } from "./review-keys";
+import type { Review } from "./review-context";
+import { visitable } from "./review-keys";
+import type { ReviewKeys } from "./review-keys";
 import { openFileOf, reviewList } from "./review-list";
 import type { Opens, ShownFile } from "./review-list";
+import { revealer, visiting } from "./visiting";
+import type { Revealing } from "./visiting";
 import { useLatest } from "./web";
 
 type Diff = RpcOutput<typeof diffRpc>;
@@ -96,68 +99,6 @@ function useCommentedPaths(
   return kept;
 }
 
-// What moves focus through the comments, or the threads, the review lists, each in its file's diff,
-// which `onOpen` opens while it doesn't show, and what has one of them be the one last visited, from
-// which it moves on.
-function useSteps(
-  listed: readonly Visitable[],
-  onOpen: (file: OpenFile) => void,
-): Pick<Review, "onStep" | "onVisit"> {
-  const focus = useContext(KeyboardFocusContext);
-  const latest = useLatest({ listed, onOpen });
-  const visited = useRef<Visited>(undefined);
-
-  return useMemo(
-    () => ({
-      onStep: (by) => {
-        const now = latest.current;
-        const next = visitAfter(now.listed, visited.current, by);
-
-        if (next === undefined) {
-          return false;
-        }
-
-        visited.current = next;
-        focus.toComment(next.key, next.file, () => {
-          now.onOpen(next.file);
-        });
-
-        return true;
-      },
-      onVisit: (key) => {
-        visited.current = visitOf(latest.current.listed, key);
-      },
-    }),
-    [focus, latest],
-  );
-}
-
-// How many milliseconds a comment or thread shown stands out for.
-const revealedFor = 3000;
-
-// The comment or thread the review was last asked to show, while it stands out, and what shows one:
-// it opens the file whose diff shows it, and moves focus to it once the review closes, which has
-// focus until then.
-function useRevealing(onOpen: (file: OpenFile) => void) {
-  const focus = useContext(KeyboardFocusContext);
-  const [revealing, setRevealing] = useState<Revealing>();
-
-  function reveal(key: CommentKey, file: OpenFile): void {
-    const asked = { key };
-
-    onOpen(file);
-    setTimeout(() => {
-      focus.toComment(key, file, () => {}, true);
-    }, 0);
-    setRevealing(asked);
-    setTimeout(() => {
-      setRevealing((current) => (current === asked ? undefined : current));
-    }, revealedFor);
-  }
-
-  return { revealing, reveal };
-}
-
 interface ReviewProviderProps {
   // The worktree's, and its workspace's ID, whose agents the comments are sent to.
   directory: string;
@@ -184,6 +125,11 @@ interface ReviewProviderProps {
   children: ReactNode;
 }
 
+interface ReviewingProps extends ReviewProviderProps {
+  // The pull request's threads, where they are here.
+  threads: PullThreads;
+}
+
 // Has the diffs in it comment on their lines, one comment being written at a time: starting another
 // leaves the one being written. A comment's line is numbered as the review the agent reads numbers
 // it, so it shows in whichever of its file's diffs has it, and follows its line as the file
@@ -194,20 +140,24 @@ interface ReviewProviderProps {
 // it, its comments pending again, as for sending it to another agent. While the comment being
 // written, or an edit of one saved, shows under no line, as its line is changed, the bar says so,
 // and discards it.
-export function ReviewProvider({
+function Reviewing({
   comments,
   onChange,
   listed,
   onOpen,
   questions,
   keys,
+  threads,
   children,
   ...bar
-}: ReviewProviderProps): ReactElement {
+}: ReviewingProps): ReactElement {
   const [editing, setEditing] = useState<Editing>();
   const [restorable, setRestorable] = useState<SentReview>();
   const written = useRef("");
-  const { revealing, reveal } = useRevealing(onOpen);
+  const [revealing, setRevealing] = useState<Revealing>();
+  const focus = useContext(KeyboardFocusContext);
+  const reveal = useMemo(() => revealer(focus, setRevealing), [focus]);
+  const { onLines: pullThreads } = threads;
   const paths = useCommentedPaths(comments, editing);
   const { directory, hideWhitespace, given } = bar;
   const diffOf = useReviewedDiffs(directory, hideWhitespace, paths);
@@ -222,8 +172,8 @@ export function ReviewProvider({
   const threadsIn = useMemo(() => threadsByPath(comments, versions), [comments, versions]);
 
   const commentsIn = useMemo(
-    () => commentsByPath(threadsIn, editing, versions),
-    [threadsIn, editing, versions],
+    () => commentsByPath(pullThreads, threadsIn, editing, versions),
+    [pullThreads, threadsIn, editing, versions],
   );
 
   const inOrder = useMemo(
@@ -235,24 +185,19 @@ export function ReviewProvider({
     [comments, diffOf, branch, listed],
   );
 
-  const { onStep, onVisit } = useSteps(inOrder, onOpen);
+  const latest = useLatest({ listed: inOrder, onOpen });
+  const visits = useMemo(() => visiting(focus, () => latest.current), [focus, latest]);
 
-  useLayoutEffect(() => keys.addSteps(onStep), [keys, onStep]);
-
-  const pending = comments.length > 0;
-  const hints = useContext(KeyHintsContext);
-
-  useLayoutEffect(() => {
-    hints.having({ comments: pending, threads: false, review: pending });
-  }, [hints, pending]);
+  useLayoutEffect(() => keys.addSteps(visits.onStep), [keys, visits]);
 
   const base = branch?.mergeBase;
 
   const review = useMemo<Review>(
     () => ({
+      ...visits,
       base,
       commentsIn,
-      commentedOn: (path) => paths.includes(path),
+      commentedOn: (path) => paths.includes(path) || holdsLinesOf(pullThreads, path),
       editing,
       revealing,
       onStart: (target, keyed = false) => {
@@ -281,14 +226,23 @@ export function ReviewProvider({
         }
       },
       onDelete: (id) => {
-        onVisit(id);
+        visits.onVisit(id);
         onChange({ kind: "delete", id });
       },
-      onStep,
-      onVisit,
       questions,
     }),
-    [base, commentsIn, paths, editing, revealing, comments, onChange, onStep, onVisit, questions],
+    [
+      base,
+      commentsIn,
+      paths,
+      pullThreads,
+      editing,
+      revealing,
+      comments,
+      onChange,
+      visits,
+      questions,
+    ],
   );
 
   // The file whose diff has the comment's line, as a group lists it, if one does.
@@ -302,8 +256,7 @@ export function ReviewProvider({
       <ReviewBar
         comments={comments}
         onChange={onChange}
-        reviewable={false}
-        unresolved={0}
+        unresolved={unresolvedOf(threads.listed)}
         restorable={restorable}
         onRestore={() => {
           if (restorable !== undefined) {
@@ -322,7 +275,7 @@ export function ReviewProvider({
           const file = listedFile(shown);
 
           if (file !== undefined) {
-            reveal(comment.id, file);
+            reveal(comment.id, file, onOpen);
           }
         }}
         canShow={(file) => listedFile(file) !== undefined}
@@ -331,5 +284,14 @@ export function ReviewProvider({
         {...bar}
       />
     </ReviewContext>
+  );
+}
+
+// The review, with the pull request's threads where they are here.
+export function ReviewProvider(props: ReviewProviderProps): ReactElement {
+  return (
+    <PlacedThreads {...props}>
+      {(threads) => <Reviewing {...props} threads={threads} />}
+    </PlacedThreads>
   );
 }

@@ -1,11 +1,13 @@
 import { expect, test } from "vitest";
 
 import { mergeBase } from "../test/merge-base";
-import { rangeNumbers, rangeOf, shownOn, targetOf, threadAt, threadsOf } from "./comments";
+import { underLines } from "../test/pull-threads";
+import { rangeNumbers, rangeOf, shownOn, targetOf } from "./comments";
 import type { NumberedFile, ReviewComment } from "./comments";
 import type { NumberedLine } from "./lines";
 import { reviewedFile } from "./numbering";
 import type { CommentableDiff } from "./numbering";
+import { threadAt } from "./under-line";
 
 // A line of a committed diff, with its numbers in the version the diff goes from and in the one it
 // goes to, HEAD.
@@ -123,10 +125,10 @@ test("a line of a diff from the merge base shows the comments on it of each vers
   const inWorktree = onLine(1, { side: "new", line: 2 });
   const inBase = onLine(2, { side: "old", line: 3, base: mergeBase });
   const inHead = onLine(3, { side: "old", line: 3 });
-  const threads = threadsOf([inWorktree, inBase, inHead]);
+  const shownIn = underLines({ comments: [inWorktree, inBase, inHead] });
 
   const shown = ([undefined, "old", "new"] as const).map(
-    (side) => threadAt(threads, undefined, shownOn(fromBase, lineOf(3, 3), side))?.comments,
+    (side) => threadAt(shownIn, shownOn(fromBase, lineOf(3, 3), side))?.comments,
   );
 
   expect(shown).toStrictEqual([[inWorktree, inBase, inHead], [inBase], [inWorktree, inHead]]);

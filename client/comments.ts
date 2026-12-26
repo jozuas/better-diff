@@ -104,26 +104,6 @@ export function rangeLabel(target: CommentTarget): string | undefined {
   return numbers === undefined ? undefined : `Lines ${numbers}`;
 }
 
-// Tells the comments on a line of a version apart from those on others.
-function targetKey(target: CommentTarget): string {
-  return JSON.stringify([target.path, versionOf(target), target.line]);
-}
-
-// The comments by the key of the line each is on, in the order they were made.
-export function threadsOf(
-  comments: readonly ReviewComment[],
-): ReadonlyMap<string, ReviewComment[]> {
-  const threads = new Map<string, ReviewComment[]>();
-
-  for (const comment of comments) {
-    const key = targetKey(comment);
-
-    threads.set(key, [...(threads.get(key) ?? []), comment]);
-  }
-
-  return threads;
-}
-
 // How many ids each step has, of which a comment made takes one at random, so that two comments
 // made at once, on two of the host's clients, have the same id, which changes of each tell it by,
 // but once in a million.
@@ -189,36 +169,6 @@ export function saved(
 // side side by side shows under it inline too, of those the column it shows in has, side by side.
 export function shownOn(file: NumberedFile, line: NumberedLine, column?: Side): CommentTarget[] {
   return inVersions(file, line, versionsShown(file, ["head", "worktree", "mergeBase"], column));
-}
-
-// What shows under a line commented on: the comments on it, in the order they were made, and the
-// comment being written on it, if any.
-export interface Thread {
-  comments: readonly ReviewComment[];
-  editing: Editing | undefined;
-}
-
-function byId(comment: ReviewComment, other: ReviewComment): number {
-  return comment.id - other.id;
-}
-
-// What shows under the line whose comments are on the targets, of the comments by the key of the
-// line each is on and the comment being written under a line, if any: undefined where neither is
-// on it. A comment's id is greater than those of the comments made before it.
-export function threadAt(
-  threads: ReadonlyMap<string, readonly ReviewComment[]>,
-  editing: Editing | undefined,
-  targets: readonly CommentTarget[],
-): Thread | undefined {
-  const keys = targets.map(targetKey);
-  const comments = keys.flatMap((key) => threads.get(key) ?? []).toSorted(byId);
-
-  const written =
-    editing?.where === "line" && keys.includes(targetKey(editing.target)) ? editing : undefined;
-
-  return comments.length === 0 && written === undefined
-    ? undefined
-    : { comments, editing: written };
 }
 
 // A key pressed in a text box, and whether an input method is composing text with it.

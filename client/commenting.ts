@@ -1,15 +1,16 @@
 import { anchored } from "./anchors";
-import { rangeOf, shownOn, targetOf, threadAt } from "./comments";
-import type { CommentTarget, NumberedFile, Thread } from "./comments";
+import { rangeOf, shownOn, targetOf } from "./comments";
+import type { CommentTarget, NumberedFile } from "./comments";
 import type { Cursor } from "./line-cursor";
 import type { IndexedLine, NumberedLine } from "./lines";
 import { isSameLine, versionOf } from "./numbering";
 import type { CommentableDiff, Version } from "./numbering";
-import type { FileComments } from "./placing";
 import type { LineAt, PointedLine, PointerHandlers } from "./pointed";
 import type { Review } from "./review-context";
 import type { LineRange } from "./selection";
 import type { Row, Side } from "./side-by-side";
+import { besideNew, holdsLine, threadAt } from "./under-line";
+import type { FileComments, Thread } from "./under-line";
 
 // How lines can be commented on, as a hunk's can: the file whose diff they're in, with how the
 // review numbers its lines, the lines, which of them the pointer is over, and what moves focus from
@@ -116,13 +117,25 @@ export function commentsOn(
             review.onStart(anchored(target, shown, commented.lines, commented.file.numbering));
           }
         : undefined,
-    thread: threadAt(comments.threads, comments.editing, shownOn(commented.file, shown.line, side)),
+    thread: threadAt(comments, shownOn(commented.file, shown.line, side)),
     onLines: (comment) => {
       commented.onEnter(
         linesOf(commented.file, commented.lines, comment, { index: shown.index, side }),
       );
     },
   };
+}
+
+// What each side's line of a row side by side is commented on with, as commentsOn has it, but for a
+// thread of the pull request on a line both have, which shows under the new one alone.
+export function rowComments(
+  commented: Commented | undefined,
+  row: Row,
+): Record<Side, LineComments> {
+  const old = commentsOn(commented, row.old, "old");
+  const beside = commentsOn(commented, row.new, "new");
+
+  return { old: { ...old, thread: besideNew(old.thread, beside.thread) }, new: beside };
 }
 
 // What a comment on the line shown among the lines of the file's diff is on, in the column, or
@@ -226,29 +239,24 @@ export function subscribeToPointed(commenting?: Commenting): (listener: () => vo
   return commenting?.pointed.subscribe ?? subscribeToNothing;
 }
 
-// What says whether a line of the file's diff has comments under it, or one being written, on either
-// side, as inline, of what shows under its lines.
-function commentedOn(
-  file: NumberedFile,
-  { threads, editing }: FileComments,
-): (line: NumberedLine) => boolean {
-  return (line) => threadAt(threads, editing, shownOn(file, line)) !== undefined;
-}
-
-// What says whether a line of the file's diff has comments under it, or one being written, as
-// commentedOn does, of those the view's review shows under its lines, by what it shows under each
-// file's, while they can be commented on.
+// What says whether a line of the file's diff shows though it's unchanged, for what shows under it, on
+// either side, as inline, of what the view's review shows under the file's lines, by what it shows
+// under each file's, while they can be commented on.
 export function linesCommented(
   commentsIn: Review["commentsIn"] | undefined,
   file: NumberedFile | undefined,
 ): ((line: NumberedLine) => boolean) | undefined {
-  return commentsIn === undefined || file === undefined
-    ? undefined
-    : commentedOn(file, commentsIn(file.path));
+  if (commentsIn === undefined || file === undefined) {
+    return undefined;
+  }
+
+  const shown = commentsIn(file.path);
+
+  return (line) => holdsLine(threadAt(shown, shownOn(file, line)));
 }
 
-// Whether a comment of the view's review is on the file of the diff, or being written on it, while
-// its lines can be commented on.
+// Whether something on the file of the diff has its unchanged lines show, as a comment of the view's
+// review does, while its lines can be commented on.
 export function hasComments(
   review: Review | undefined,
   file: CommentableDiff | undefined,

@@ -23,6 +23,7 @@ import type { ShownFile } from "./review-list";
 import { useReviewStyles } from "./review-styles";
 import { isDiscardable, reviewTitle } from "./review-text";
 import { SendFeedback } from "./send-feedback";
+import { ThreadList } from "./thread-list";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -127,6 +128,7 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending }): ReactElement
             canShow={props.canShow}
             theme={theme}
           />
+          <ThreadList theme={theme} />
         </ScrollView>
         <View style={styles.footer}>
           <DiscardReview

@@ -3,7 +3,7 @@ import { createContext } from "react";
 import type { Hint, Needed } from "./key-hints";
 
 // Which of what some keys act on the panel has.
-export type Having = Readonly<Record<Needed, boolean>>;
+export type Having = Readonly<Partial<Record<Needed, boolean>>>;
 
 // The hints the panel shows: those of the place focus is in, by what showed them, but for those of
 // keys that act on what it hasn't, and what hears them change.
@@ -12,7 +12,7 @@ export interface KeyHints {
   show: (owner: string, shown: readonly Hint[]) => void;
   // Shows none, if the hints shown are those of the owner with the id.
   hide: (owner: string) => void;
-  // Tells which of what some keys act on the panel has now: none of it until it's told.
+  // Tells whether the panel has some of what some keys act on now: none of it until it's told.
   having: (now: Having) => void;
   // The hints shown, the same list until they change.
   state: () => readonly Hint[];
@@ -20,13 +20,11 @@ export interface KeyHints {
   subscribe: (listener: () => void) => () => void;
 }
 
-const nothing: Having = { comments: false, threads: false, review: false };
-
 const none: readonly Hint[] = [];
 
 // The hints of keys that do something while the panel has that.
 function holding(hints: readonly Hint[], having: Having): readonly Hint[] {
-  return hints.filter(({ needs }) => needs === undefined || having[needs]);
+  return hints.filter(({ needs }) => needs === undefined || having[needs] === true);
 }
 
 function written(shown: readonly Hint[]): string {
@@ -36,7 +34,7 @@ function written(shown: readonly Hint[]): string {
 export function keyHints(): KeyHints {
   let shownBy: string | undefined;
   let hints = none;
-  let has = nothing;
+  let has: Having = {};
   // Those of the hints that hold.
   let shown = none;
   const listeners = new Set<() => void>();
@@ -65,9 +63,9 @@ export function keyHints(): KeyHints {
       }
     },
     having: (now) => {
-      const held = holding(hints, now);
+      has = { ...has, ...now };
 
-      has = now;
+      const held = holding(hints, has);
 
       if (written(held) !== written(shown)) {
         change(held);

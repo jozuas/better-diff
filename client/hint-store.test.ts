@@ -130,11 +130,10 @@ const needing = fc.array(
   { maxLength: 4 },
 );
 
-const having: fc.Arbitrary<Having> = fc.record({
-  comments: fc.boolean(),
-  threads: fc.boolean(),
-  review: fc.boolean(),
-});
+const having: fc.Arbitrary<Having> = fc.record(
+  { comments: fc.boolean(), threads: fc.boolean(), review: fc.boolean() },
+  { requiredKeys: [] },
+);
 
 // What's done to a store: an owner shows or hides its hints, or the panel has something else.
 const step = fc.oneof(
@@ -146,7 +145,7 @@ const step = fc.oneof(
 type Step = typeof step extends fc.Arbitrary<infer Each> ? Each : never;
 
 // What a store that's had that done to it shows, as a simpler model has it: what was shown last, but
-// for what the panel hasn't, as it was last told.
+// for what the panel hasn't, as it was last told of each.
 function modelled(steps: readonly Step[]): Hint[] {
   const hidden = steps.findLastIndex(
     (each, at) =>
@@ -155,9 +154,11 @@ function modelled(steps: readonly Step[]): Hint[] {
   );
 
   const shown = steps.slice(hidden + 1).findLast((each) => "show" in each)?.show ?? [];
-  const has = steps.findLast((each) => "having" in each)?.having;
+  const told = steps.flatMap((each) => ("having" in each ? Object.entries(each.having) : []));
 
-  return shown.filter(({ needs }) => needs === undefined || has?.[needs] === true);
+  return shown.filter(
+    ({ needs }) => needs === undefined || told.findLast(([has]) => has === needs)?.[1] === true,
+  );
 }
 
 function done(store: ReturnType<typeof keyHints>, each: Step): void {

@@ -6,6 +6,7 @@ import { changesRpc } from "../shared/changes";
 import { ChangesView } from "./changes-panel";
 import type { ChangesProps } from "./changes-panel";
 import { KeptPanel } from "./kept-panel";
+import { PullRequestRead } from "./pull-read";
 import { ReadReviewed } from "./reviewed-read";
 import { WorkspaceBases } from "./workspace-bases";
 
@@ -41,7 +42,11 @@ export function Changes({ tab, ...panel }: ChangesProps): ReactElement {
               sinceReview={sinceReview}
               bases={bases}
             >
-              {(kept) => <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />}
+              {(kept) => (
+                <PullRequestRead directory={directory} pullRequest={bases.given.pullRequest}>
+                  <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />
+                </PullRequestRead>
+              )}
             </KeptPanel>
           )}
         </WorkspaceBases>
