@@ -1,0 +1,207 @@
+import * as fc from "fast-check";
+import { expect, test } from "vitest";
+import { z } from "zod";
+
+import type { PullSide } from "../shared/github";
+import type { Verdict } from "../shared/posting";
+import { hashOf } from "../test/commits";
+import { host, viewer } from "../test/github";
+import { withPull } from "../test/github-asking";
+import { timeout } from "../test/repository";
+import { gitHubReviews } from "./github-reviews";
+
+const pull = { host, repository: "ada/app", number: 1 };
+
+const reviews = gitHubReviews(pull);
+
+const onLine = { path: "a.txt", side: "RIGHT", line: 5 } as const;
+
+const commented = z.object({
+  comments: z.array(z.object({ id: z.string(), replyTo: z.string().nullable() })),
+});
+
+const side = fc.constantFrom<PullSide[]>("LEFT", "RIGHT");
+
+// The lines the pull request's diff shows, as it changes the fifth and the thirtieth.
+const shown = [2, 3, 4, 5, 6, 7, 8, 27, 28, 29, 30, 31, 32, 33];
+
+// Where a comment goes, on one line or from one to another, with the lines it's on, as GitHub gives
+// them, and the sides.
+const places = fc.oneof(
+  fc.record({ line: fc.constantFrom(...shown), last: side }).map(({ line, last }) => ({
+    place: { path: "a.txt", side: last, line },
+    lines: { line, start: null },
+    sides: { side: last, startSide: null },
+  })),
+  fc
+    .record({
+      ends: fc.subarray(shown, { minLength: 2, maxLength: 2 }),
+      first: side,
+      last: side,
+    })
+    .map(({ ends: [start = 0, line = 0], first, last }) => ({
+      place: { path: "a.txt", side: last, line, start: { line: start, side: first } },
+      lines: { line, start },
+      sides: { side: last, startSide: first },
+    })),
+);
+
+// What gh gives as GitHub does, which control characters aren't.
+const text = fc.string({
+  unit: fc.oneof(
+    fc.constantFrom("\r", "\n", "\t", " ", "<", '"', "\\", "\u{2028}"),
+    fc.string({ unit: "grapheme", minLength: 1, maxLength: 1 }),
+  ),
+  minLength: 1,
+});
+
+test(
+  "a review comes to GitHub as it's given, and back whole, as it's started, by its ID and among the viewer's, whatever it says, and however many of its comments are read at once",
+  async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        text,
+        fc.array(fc.record({ on: places, body: text }), { maxLength: 4 }),
+        fc.integer({ min: 1, max: 3 }),
+        async (body, given, page) => {
+          await withPull(async ({ github, repository, url }) => {
+            const paged = gitHubReviews(pull, page);
+            const commit = hashOf(repository, "HEAD");
+
+            const created = await paged.create(
+              commit,
+              body,
+              given.map(({ on, body: said }) => ({ place: on.place, body: said })),
+            );
+
+            const [kept] = github.reviews(url);
+
+            expect(kept).toMatchObject({
+              author: viewer,
+              state: "PENDING",
+              body,
+              commit,
+              comments: given.map(({ on, body: said }) => ({ ...on.sides, body: said })),
+            });
+
+            const review = {
+              id: kept?.id,
+              state: "PENDING",
+              body,
+              commit,
+              comments: given.map(({ on, body: said }) => ({
+                path: "a.txt",
+                ...on.lines,
+                body: said,
+                replyTo: null,
+              })),
+            };
+
+            expect(created).toMatchObject({ kind: "done", review });
+            await expect(paged.read(String(kept?.id))).resolves.toStrictEqual({
+              ...created,
+              kind: "read",
+            });
+            await expect(paged.mine()).resolves.toMatchObject({ kind: "read", reviews: [review] });
+          });
+        },
+      ),
+      { numRuns: 20 },
+    );
+  },
+  timeout,
+);
+
+test("a comment's control characters come to GitHub as they are, but back as gh gives them", async () => {
+  await withPull(async ({ github, repository, url }) => {
+    const body = "esc \u{1B}[1m, next line \u{85}";
+
+    await expect(
+      reviews.create(hashOf(repository, "HEAD"), "", [{ place: onLine, body }]),
+    ).resolves.toMatchObject({ review: { comments: [{ body: "esc ^[[1m, next line ^E" }] } });
+    expect(github.reviews(url)).toMatchObject([{ comments: [{ body }] }]);
+  });
+});
+
+test("a reply joins the review it's added to, which tells it from a comment that starts a thread", async () => {
+  await withPull(async ({ github, url, start }) => {
+    const { threads } = github.review(url, {
+      author: "bob",
+      threads: [{ path: "a.txt", line: 5, body: "Why?" }],
+    });
+
+    const id = await start([{ path: "a.txt", line: 30, body: "And this?" }]);
+    const replied = await reviews.reply(id, String(threads[0]), "Because");
+    const read = await reviews.read(id);
+    const [, reply] = z.object({ review: commented }).parse(read).review.comments;
+
+    expect(read).toMatchObject({
+      review: {
+        state: "PENDING",
+        url: `${url}#pullrequestreview-${id.replace("PRR_", "")}`,
+        comments: [
+          { body: "And this?", line: 30, replyTo: null },
+          { body: "Because", line: 5 },
+        ],
+      },
+    });
+    expect(replied).toStrictEqual({ kind: "done", comment: reply?.id });
+    expect(reply?.replyTo).toMatch(/^PRRC_/u);
+  });
+});
+
+test.each<[Verdict, string, string]>([
+  ["COMMENT", "COMMENTED", ""],
+  ["APPROVE", "APPROVED", ""],
+  ["REQUEST_CHANGES", "CHANGES_REQUESTED", "Not yet"],
+])(
+  "a review submitted to %s is %s, with its text in place of the mark, though it's %j",
+  async (verdict, state, body) => {
+    await withPull(async ({ github, url, start }) => {
+      const id = await start([{ path: "a.txt", line: 5, body: "Why?" }], "the mark");
+
+      await expect(reviews.submit(id, verdict, body)).resolves.toStrictEqual({
+        kind: "done",
+        state,
+      });
+      expect(github.reviews(url)).toMatchObject([{ state, body }]);
+    });
+  },
+);
+
+test("a review deleted is gone, and none by its ID", async () => {
+  await withPull(async ({ github, url, start }) => {
+    const id = await start([{ path: "a.txt", line: 5, body: "Why?" }]);
+
+    await expect(reviews.remove(id)).resolves.toStrictEqual({ kind: "done" });
+    await expect(reviews.read(id)).resolves.toStrictEqual({ kind: "read", review: null });
+    await expect(reviews.mine()).resolves.toStrictEqual({ kind: "read", reviews: [] });
+    expect(github.reviews(url)).toStrictEqual([]);
+  });
+});
+
+test("the viewer's reviews are all those they've submitted, and then every one that's pending, though two are, and none of anyone else's", async () => {
+  await withPull(async ({ github, url, start }) => {
+    github.atOnce("addPullRequestReview", 2);
+
+    const pending = await Promise.all([start([], "one"), start([], "two")]);
+
+    for (const [author, body] of [
+      [viewer, "mine"],
+      ["bob", "theirs"],
+      [viewer, "mine too"],
+    ] as const) {
+      github.review(url, { author, body, state: "APPROVED" });
+    }
+
+    await expect(reviews.mine()).resolves.toMatchObject({
+      kind: "read",
+      reviews: [
+        { body: "mine", state: "APPROVED" },
+        { body: "mine too", state: "APPROVED" },
+        { id: pending.toSorted()[0] },
+        { id: pending.toSorted()[1] },
+      ],
+    });
+  });
+});

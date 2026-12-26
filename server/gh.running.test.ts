@@ -5,23 +5,8 @@ import { expect, test } from "vitest";
 
 import { viewerQuestion, withGitHub } from "../test/github";
 import { inDirectory, makeExecutable } from "../test/repository";
+import { withVariable } from "../test/variables";
 import { ask } from "./gh";
-
-async function withVariable(
-  name: string,
-  value: string,
-  action: () => Promise<void>,
-): Promise<void> {
-  const environment = process.env;
-
-  process.env = { ...environment, [name]: value };
-
-  try {
-    await action();
-  } finally {
-    process.env = environment;
-  }
-}
 
 test("asks each host its own API, as who's signed in there", async () => {
   await withGitHub(
