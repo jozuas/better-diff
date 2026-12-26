@@ -5,10 +5,8 @@ import type { PostableReview } from "../client/posting";
 import { unpostable } from "../shared/posting";
 import type { CommentPlace, PullPlace, Unpostable } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
-import type { Reply } from "../shared/replies";
 import { reviewComments } from "./comments";
 import { filePath } from "./file-names";
-import { threadsRead } from "./pull-threads";
 
 // The pull request that threadsRead reads.
 export const pullRequest: PullRequest = {
@@ -27,11 +25,6 @@ export function commentOn(given: Partial<ReviewComment> = {}): ReviewComment {
 
 // Where that comment goes on the pull request.
 export const place: PullPlace = { path: "a.txt", side: "RIGHT", line: 1 };
-
-// A reply to that pull request's thread, but for what's given.
-export function replyTo(given: Partial<Reply> = {}): Reply {
-  return { id: 1, pullRequest: threadsRead().url, thread: "t1", body: "Done", ...given };
-}
 
 // A review with nothing in it, but for what's given.
 export function postable(given: Partial<PostableReview> = {}): PostableReview {

@@ -9,9 +9,9 @@ import {
   placedPending,
   placesOf,
   postable,
-  replyTo,
 } from "../test/posting";
 import { threadsRead } from "../test/pull-threads";
+import { replyOf } from "../test/replies";
 import { isAllPosted, isUnsettled, outcomeOf, postableOf, postButton, refusalOf } from "./posting";
 import type { Outcome, PostableReview } from "./posting";
 
@@ -37,12 +37,12 @@ test("each comment is posted where it goes, or left with why, one that nothing's
 });
 
 test("only the replies to the pull request's own threads are posted with it", () => {
-  const other = replyTo({ id: 2, pullRequest: "https://github.com/octo/sample/pull/13" });
-  const replies = [replyTo(), other, replyTo({ id: 3 })];
+  const other = replyOf({ id: 2, pullRequest: "https://github.com/octo/sample/pull/13" });
+  const replies = [replyOf(), other, replyOf({ id: 3 })];
 
   expect(postableOf({ comments: [], replies, message: "" }, new Map(), url).replies).toStrictEqual([
-    replyTo(),
-    replyTo({ id: 3 }),
+    replyOf(),
+    replyOf({ id: 3 }),
   ]);
 });
 
@@ -62,7 +62,7 @@ test("a review with nothing in it can only approve, though it has comments that 
 test("a review with a comment, a reply or a message can be posted with any verdict", () => {
   const each = [
     postable({ comments: placedComments(1) }),
-    postable({ replies: [replyTo()] }),
+    postable({ replies: [replyOf()] }),
     postable({ message: "Hello" }),
   ];
 
@@ -77,7 +77,7 @@ test("the viewer's own pull request can only be commented on, once there's somet
 });
 
 test("what's confirmed is the review as it was asked: another verdict, viewer, comment, place, reply or message, or one more left, asks again", () => {
-  const review = postable({ comments: placedComments(1), replies: [replyTo()], message: "Hello" });
+  const review = postable({ comments: placedComments(1), replies: [replyOf()], message: "Hello" });
 
   const buttons = [
     postButton("COMMENT", review, "ada"),
@@ -94,7 +94,7 @@ test("what's confirmed is the review as it was asked: another verdict, viewer, c
       { ...review, comments: [{ comment: commentOn(), place: { ...place, line: 2 } }] },
       "ada",
     ),
-    postButton("COMMENT", { ...review, replies: [replyTo({ body: "Not yet" })] }, "ada"),
+    postButton("COMMENT", { ...review, replies: [replyOf({ body: "Not yet" })] }, "ada"),
     postButton("COMMENT", { ...review, message: "Hello again" }, "ada"),
     postButton("COMMENT", { ...review, left: ["unpushed"] }, "ada"),
   ];

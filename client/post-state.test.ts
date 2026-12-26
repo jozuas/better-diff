@@ -1,13 +1,14 @@
 import { expect, test } from "vitest";
 
-import { commentOn, place, postable, pullRequest, replyTo } from "../test/posting";
+import { commentOn, place, postable, pullRequest } from "../test/posting";
 import { threadsRead } from "../test/pull-threads";
+import { replyOf } from "../test/replies";
 import { noticeOf, postStateOf } from "./post-state";
 import type { PostState } from "./post-state";
 
 type Readiness = Parameters<typeof postStateOf>[0];
 
-const pending = { comments: [commentOn()], replies: [replyTo()], message: "Hello" };
+const pending = { comments: [commentOn()], replies: [replyOf()], message: "Hello" };
 
 // What's known of a pull request that can be posted to, with the comment on its first line, but for
 // what's given.
@@ -27,7 +28,7 @@ test("once it's known where the comments go, and that nothing's left of an earli
     obstacle: undefined,
     review: postable({
       comments: [{ comment: commentOn(), place }],
-      replies: [replyTo()],
+      replies: [replyOf()],
       message: "Hello",
     }),
   });

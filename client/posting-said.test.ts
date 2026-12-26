@@ -2,7 +2,8 @@ import { expect, test } from "vitest";
 
 import { unpostable } from "../shared/posting";
 import type { Posting, Verdict } from "../shared/posting";
-import { placedComments, place, postable, pullRequest, replyTo } from "../test/posting";
+import { placedComments, place, postable, pullRequest } from "../test/posting";
+import { replyOf } from "../test/replies";
 import type { Outcome, PostableReview } from "./posting";
 import {
   leftLabel,
@@ -54,7 +55,7 @@ test("what's asked before a review's posted says how many of what are posted, an
     "Confirm: approve with 3 comments as ada?",
     "Confirm: request changes with 3 comments as ada?",
   ]);
-  expect(questions(postable({ comments: placedComments(1), replies: [replyTo()] }))).toStrictEqual([
+  expect(questions(postable({ comments: placedComments(1), replies: [replyOf()] }))).toStrictEqual([
     "Confirm: post 1 comment and 1 reply as ada?",
     "Confirm: approve with 1 comment and 1 reply as ada?",
     "Confirm: request changes with 1 comment and 1 reply as ada?",
@@ -63,7 +64,7 @@ test("what's asked before a review's posted says how many of what are posted, an
     questions(
       postable({
         comments: placedComments(2),
-        replies: [replyTo(), replyTo({ id: 2 })],
+        replies: [replyOf(), replyOf({ id: 2 })],
         message: "Hello",
       }),
     )[0],
@@ -116,7 +117,7 @@ function told(outcome: Outcome, verdict: Verdict, review = postable()) {
 
 test("once a review's posted, it says what was, as the server counts it, by each verdict", () => {
   const posted: Posting = { kind: "posted", url, comments: 3, replies: 1, left: [] };
-  const review = postable({ comments: placedComments(3), replies: [replyTo()] });
+  const review = postable({ comments: placedComments(3), replies: [replyOf()] });
 
   expect(told(posted, "COMMENT", review)).toStrictEqual({
     said: "Posted 3 comments and 1 reply to pull request #12.",
