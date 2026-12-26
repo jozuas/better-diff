@@ -11,6 +11,7 @@ const pullRequest = {
   base: "main",
   repository: "octo/sample",
   host: "github.com",
+  isGitHub: true,
 };
 
 type Request = Parameters<Resolving["resolve"]>[0];
