@@ -8,7 +8,7 @@ import { View } from "react-native";
 import type { PullRequest } from "../shared/pull-request";
 import { pullThreadsRpc, resolveThreadRpc } from "../shared/pull-threads";
 import { PullReadContext, pullRead } from "./pull-context";
-import { threadsQuery } from "./pull-queries";
+import { onGitHub, threadsQuery } from "./pull-queries";
 import { resolveRefused } from "./pull-said";
 import { resolving } from "./resolving";
 import type { Resolving } from "./resolving";
@@ -50,14 +50,15 @@ function useResolving(refresh: () => Promise<void>): Resolving {
   );
 }
 
-// The pull request's threads, as GitHub has them, read as the panel in it opens, and each minute
-// while it shows, and not while Paseo hides its tab, with those resolved since as they'll be read.
+// The pull request's threads, where it's one of GitHub's, as that has them, read as the panel in it
+// opens, and each minute while it shows, and not while Paseo hides its tab, with those resolved since
+// as they'll be read.
 export function PullRequestRead({
   directory,
   pullRequest: asked,
   children,
 }: PullRequestReadProps): ReactElement {
-  const pullRequest = asked ?? undefined;
+  const pullRequest = onGitHub(asked);
   const askThreads = useRpc(pullThreadsRpc);
   const [shows, setShows] = useState(false);
   const { data, refetch } = useQuery(threadsQuery(directory, pullRequest, shows, askThreads));

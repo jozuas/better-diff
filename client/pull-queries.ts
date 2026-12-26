@@ -30,6 +30,12 @@ export interface ThreadsKnown {
   failure: GitHubFailure | undefined;
 }
 
+// The branch's pull request, once it's been asked for, where it has one of GitHub's: nothing of the
+// review of one shows for another host's, as GitLab's.
+export function onGitHub(pullRequest: PullRequest | null | undefined): PullRequest | undefined {
+  return pullRequest?.isGitHub === true ? pullRequest : undefined;
+}
+
 // How many milliseconds apart GitHub is asked for the threads while the panel shows.
 const askedEvery = 60_000;
 

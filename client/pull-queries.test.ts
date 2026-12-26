@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ThreadPlace, ThreadsRead } from "../shared/pull-threads";
 import { mergeBase } from "../test/merge-base";
 import { pullThread, threadsRead } from "../test/pull-threads";
-import { placesQuery, threadsQuery } from "./pull-queries";
+import { onGitHub, placesQuery, threadsQuery } from "./pull-queries";
 
 const directory = "/repository";
 
@@ -185,4 +185,11 @@ test("where the threads are is another question once anything it's asked by chan
   expect(keyOf({ ...read, threads: [{ ...pullThread(), comments: [] }] }, null, false)).toBe(
     keys[0],
   );
+});
+
+test("a pull request of another host's than GitHub is reviewed as none is", () => {
+  expect(onGitHub(pullRequest)).toBe(pullRequest);
+  expect(onGitHub({ ...pullRequest, host: "gitlab.com", isGitHub: false })).toBeUndefined();
+  expect(onGitHub(null)).toBeUndefined();
+  expect(onGitHub(undefined)).toBeUndefined();
 });
