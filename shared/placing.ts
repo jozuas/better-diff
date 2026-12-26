@@ -29,7 +29,7 @@ type VersionLines = readonly string[] | null | undefined;
 // The lines of a file where the branch left its base, and which merge base that is.
 interface MergeBaseLines {
   base: MergeBase;
-  lines: readonly string[];
+  lines: VersionLines;
 }
 
 // The lines of each of the versions of a file: of HEAD and the worktree, and of the merge base, null

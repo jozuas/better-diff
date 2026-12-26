@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 import { expect, test } from "vitest";
 
+import { processGroup } from "../test/pull-remote";
+import { meanwhile } from "../test/pulled";
 import {
   commitAll,
   inDirectory,
@@ -327,3 +329,14 @@ test.each<[string, (other: string) => string]>([
     });
   },
 );
+
+test("a command that reads the repository runs in the group of what asks it, so it's stopped with that", async () => {
+  await inRepository(async (repository) => {
+    writeFile(repository, "a.txt", "1\n");
+    commitAll(repository);
+    meanwhile(repository, "status", "ps -o pgid= -p $PPID > .git/group", "always");
+    await git(repository, "status", []);
+
+    expect(readFileSync(join(repository, ".git", "group"), "utf8").trim()).toBe(processGroup());
+  });
+});

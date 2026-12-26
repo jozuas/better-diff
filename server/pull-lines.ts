@@ -102,7 +102,7 @@ function onRight(on: LineOnSide, file: LocalFile, { fromPull, fromCommon }: ByHe
 interface ByBase {
   base: MergeBase;
   pathOf: (path: string) => string;
-  linesOf: (path: string) => Lines;
+  linesOf: (path: string) => Lines | null;
   fromPullBase: Pairs;
 }
 
@@ -128,7 +128,7 @@ async function readByBase(
     pairsAt(directory, { from: pullBase, to: commit }, "to", basePaths, hideWhitespace),
   ]);
 
-  return { base, pathOf, linesOf: (path) => lines.get(pathOf(path)) ?? [], fromPullBase };
+  return { base, pathOf, linesOf: (path) => lines.get(pathOf(path)) ?? null, fromPullBase };
 }
 
 // Where the pull request's merge base has the line of the review's, by the path of the line's file
@@ -205,7 +205,7 @@ export async function readPulledFiles(
       worktree: squeezedLines(file.lines.worktree),
       mergeBase: byBase && {
         base: byBase.base,
-        lines: byBase.linesOf(file.path).map(squeezed),
+        lines: squeezedLines(byBase.linesOf(file.path)),
       },
     },
     find: (on) => {
