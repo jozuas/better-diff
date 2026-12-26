@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { toldIn } from "../shared/kept-review";
+import { keeping, toldIn } from "../shared/kept-review";
 import { changedBy, noReview } from "../shared/review";
 import { reviewChange } from "../test/comments";
 import { reviewHost } from "../test/review-host";
@@ -10,7 +10,9 @@ import {
   change,
   comment,
   hostWith,
+  inTurn,
   keptReview,
+  laterReview,
   reviewKey,
   typed,
 } from "../test/review-writes";
@@ -67,12 +69,30 @@ test("a view reads from the workspace how many of its own writes it keeps, and n
   expect(toldIn(host.metadata("w"), "c")).toStrictEqual({ taken: 0, review });
 });
 
-test("a review the workspace keeps that can't be read is read as none, other plugins' keys stay as they are, and a review with nothing left is kept, with the writes made in it", async () => {
+test("a review another version keeps that this one can't read stays as it is, and refuses changes, reading it again each time, until the workspace keeps one that can be read", async () => {
+  const host = reviewHost();
+  const reviews = reviewsKept();
+
+  host.add("w", { [reviewKey]: laterReview });
+
+  await inTurn([1, 2], async (reads) => {
+    await expect(
+      change(reviews, host, { writer: "a", write: 1, changes: [added] }),
+    ).rejects.toThrow("Another version of Better Diff keeps the review of workspace w.");
+    expect(host.reads()).toBe(reads);
+    expect(host.metadata("w")).toStrictEqual({ [reviewKey]: laterReview });
+  });
+
+  host.add("w", keeping({ review: { ...noReview, message: "Fix." }, taken: [["later", 3]] }));
+  await change(reviews, host, { writer: "a", write: 1, changes: [added] });
+
+  expect(keptReview(host)).toStrictEqual({ ...noReview, comments: [comment], message: "Fix." });
+});
+
+test("other plugins' keys stay as they are, and a review with nothing left is kept, with the writes made in it", async () => {
   const host = reviewHost();
 
-  host.add("w", { [reviewKey]: { comments: "none" }, other: { kept: true } });
-
-  expect(toldIn(host.metadata("w"), "a")).toStrictEqual({ taken: 0, review: noReview });
+  host.add("w", { other: { kept: true } });
 
   const reviews = reviewsKept();
 

@@ -26,7 +26,8 @@ type Change = (
 // What changes the host's workspaces' reviews.
 interface Reviews {
   // Makes the changes of the writes the workspace doesn't keep already, has the workspace keep the
-  // review with all of them at once, and answers. Fails where the host hasn't the workspace.
+  // review with all of them at once, and answers. Fails where the host hasn't the workspace, and where
+  // the workspace keeps a review this version of the plugin can't read, which it leaves as it is.
   change: Change;
 }
 
@@ -45,6 +46,10 @@ export function reviewsKept(): Reviews {
   // What the workspace keeps: read, where the server doesn't know.
   async function keptOn(host: Host, workspace: string): Promise<Kept> {
     const kept = held.get(workspace) ?? keptIn(await metadataOn(host, workspace));
+
+    if (kept === "unreadable") {
+      throw new Error(`Another version of Better Diff keeps the review of workspace ${workspace}.`);
+    }
 
     held.set(workspace, kept);
 

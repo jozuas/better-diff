@@ -2,7 +2,9 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { reviewedWorktree } from "../test/comments";
-import { pendingIn, reviewedIn, sameReviewed } from "./kept-review";
+import { laterReview, reviewKey } from "../test/review-writes";
+import { isUnreadable, pendingIn, reviewedIn, sameReviewed, toldIn } from "./kept-review";
+import { noReview } from "./review";
 import type { ReviewComment } from "./review";
 
 const comment: ReviewComment = { path: "a.txt", side: "new", line: 3, id: 2, body: "Why?" };
@@ -10,7 +12,20 @@ const comment: ReviewComment = { path: "a.txt", side: "new", line: 3, id: 2, bod
 test("a workspace whose metadata keeps no review the plugin can read has no comments pending, whatever other plugins keep there", () => {
   expect(pendingIn({})).toBe(0);
   expect(pendingIn({ other: { comments: [comment] } })).toBe(0);
-  expect(pendingIn({ "better-diff.review": { comments: "none" }, other: { kept: true } })).toBe(0);
+  expect(pendingIn({ [reviewKey]: laterReview, other: { kept: true } })).toBe(0);
+});
+
+test("a review another version keeps that this one can't read isn't told of as none, as where the workspace keeps none", () => {
+  const later = { [reviewKey]: laterReview };
+
+  expect(isUnreadable(later)).toBe(true);
+  expect(toldIn(later, "later")).toBeUndefined();
+  expect(reviewedIn(later)).toBe("none");
+
+  for (const none of [{}, { other: laterReview }]) {
+    expect(isUnreadable(none)).toBe(false);
+    expect(toldIn(none, "later")).toStrictEqual({ taken: 0, review: noReview });
+  }
 });
 
 test("a workspace whose metadata keeps a review has its comments pending, whatever other plugins keep there", () => {

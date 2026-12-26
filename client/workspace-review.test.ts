@@ -38,6 +38,20 @@ test("a view shows its changes over the review the server tells of, though kept,
   expect(review.value()).toStrictEqual(noReview);
 });
 
+test("a view told of a review that can't be read goes on showing what it did, with its own changes, until it's told of one that can", () => {
+  const { review } = viewOf();
+
+  review.told(told({ ...noReview, message: "Fix." }));
+  void review.change(added);
+  review.told();
+
+  expect(review.value()).toStrictEqual({ ...noReview, comments: [comment], message: "Fix." });
+
+  review.told(told(noReview, 1));
+
+  expect(review.value()).toStrictEqual(noReview);
+});
+
 test("changes made while a write is under way are sent together in the next, once it's kept, and each is kept once its write is", async () => {
   const { review, sent, keep } = viewOf();
   const kept: string[] = [];

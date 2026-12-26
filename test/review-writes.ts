@@ -13,6 +13,20 @@ export const reviewKey = "better-diff.review";
 
 const kept = z.object({ review, taken: z.array(z.tuple([z.string(), z.number()])) });
 
+// What a workspace keeps of a review with a comment on a line of a version this one doesn't know, as a
+// later version of the plugin could keep it.
+export const laterReview = {
+  review: {
+    comments: [
+      { path: "a.txt", side: "new", line: 3, id: 2, body: "Why?" },
+      { path: "a.txt", side: "another", line: 4, id: 3, body: "And this?" },
+    ],
+    message: "Fix these.",
+    marks: [],
+  },
+  taken: [["later", 2]],
+} satisfies z.core.util.JSONType;
+
 export const comment = { path: "a.txt", side: "new", line: 3, id: 2, body: "Why?" } as const;
 
 export const added: ReviewChange = { kind: "add", comment };

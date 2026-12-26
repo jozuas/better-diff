@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 
-import { reviewedIn, sameReviewed, toldIn } from "../shared/kept-review";
+import { isUnreadable, reviewedIn, sameReviewed, toldIn } from "../shared/kept-review";
 import { reviewChangeRpc } from "../shared/review";
 import { lastReviewOf, lastReviewQuery } from "./last-review";
 import { leftWrites } from "./left-writes";
@@ -23,6 +23,9 @@ interface KeptReviewProps {
 
 const notSaved = "The review isn't saved on the workspace yet. Better Diff will keep trying.";
 
+const unreadable =
+  "Another version of Better Diff saved this workspace's review, which this one can't read. Reload Paseo or update Better Diff to see it. Until then, comments made here may not be saved.";
+
 // The review comments pending on the workspace, the message they're to be sent with, and the files
 // marked as reviewed, with what changes them, as the plugin's server keeps them on the workspace,
 // so that they stay once the tab closes or Paseo reloads, and show in its other tabs, and on the
@@ -36,6 +39,9 @@ export function KeptReview({ workspace, tab, children }: KeptReviewProps): React
     change,
     failed: () => {
       toast.error(notSaved);
+    },
+    unreadable: () => {
+      toast.error(unreadable);
     },
     tab,
   });
@@ -66,6 +72,14 @@ export function KeptReview({ workspace, tab, children }: KeptReviewProps): React
       review.told(toldIn(metadata, review.writer));
     }
   }, [metadata, review]);
+
+  const cannotRead = useWorkspace(workspace, (each) => isUnreadable(each.metadata)) ?? false;
+
+  useEffect(() => {
+    if (cannotRead) {
+      latest.current.unreadable();
+    }
+  }, [cannotRead, latest]);
 
   useEffect(() => {
     review.resend();

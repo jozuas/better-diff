@@ -40,8 +40,9 @@ export interface Reviewing {
   leave: () => void;
   // Sends the writes that the workspace's views left as their pages went away, before any of its own.
   resend: () => void;
-  // Hears what the workspace keeps of the review.
-  told: (told: Told) => void;
+  // Hears what the workspace keeps of the review: where that can't be read, the view goes on showing
+  // what it did.
+  told: (told?: Told) => void;
 }
 
 interface Keeping {
@@ -250,10 +251,12 @@ function reviewing({ writer, send, failed, left }: Keeping): Reviewing {
         void sendNext(false);
       });
     },
-    told: ({ taken, review }) => {
-      heard = review;
-      unseen = unseen.filter(({ write }) => write > taken);
-      show();
+    told: (told) => {
+      if (told !== undefined) {
+        heard = told.review;
+        unseen = unseen.filter(({ write }) => write > told.taken);
+        show();
+      }
     },
     leave: () => {
       writeUnsent();
