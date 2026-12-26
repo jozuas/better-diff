@@ -65,7 +65,7 @@ fragment Comments on PullRequestReviewCommentConnection {
   ${pageInfo}
 }`;
 
-// What GitHub's asked of a pull request's threads, each with what its answer is read with.
+// What GitHub's asked of a pull request's threads, and to do with them, each with what its answer is read with.
 export const questions = {
   threads: {
     document: `
@@ -133,5 +133,28 @@ query ThreadComments($thread: ID!, $page: Int!, $after: String!) {
 }
 ${commentsFragment}`,
     schema: z.object({ node: z.object({ comments }) }).transform(({ node }) => node.comments),
+  },
+  resolve: {
+    document: `
+mutation ResolveThread($input: ResolveReviewThreadInput!) {
+  resolveReviewThread(input: $input) { thread { id } }
+}`,
+    schema: z.object({ resolveReviewThread: z.object({}) }),
+  },
+  unresolve: {
+    document: `
+mutation UnresolveThread($input: UnresolveReviewThreadInput!) {
+  unresolveReviewThread(input: $input) { thread { id } }
+}`,
+    schema: z.object({ unresolveReviewThread: z.object({}) }),
+  },
+  isResolved: {
+    document: `
+query IsResolved($thread: ID!) {
+  node(id: $thread) { ... on PullRequestReviewThread { isResolved } }
+}`,
+    schema: z
+      .object({ node: z.object({ isResolved: z.boolean() }) })
+      .transform(({ node }) => node.isResolved),
   },
 };
