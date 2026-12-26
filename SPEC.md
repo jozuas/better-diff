@@ -257,7 +257,7 @@ Picking one asks for the file or pattern to ignore, as Magit does. Enter or the 
 
 ### Confirmation
 
-These ask for confirmation: discard hunk, discard lines, discard mode change, discard file, discard selected, discard all, deleting untracked files, deleting a review comment, and discard review. Stage and unstage never ask, since nothing is lost.
+These ask for confirmation: discard hunk, discard lines, discard mode change, discard file, discard selected, discard all, deleting untracked files, deleting a review comment or a pending reply, discard review, and posting the review to a pull request. Stage and unstage never ask, since nothing is lost.
 
 Confirming takes no mouse movement: the clicked button turns into "Confirm discard?" (or "Confirm delete?") for about three seconds, and a second click runs it. A key that runs the action asks the same way: its button turns into the question, and the key pressed again runs it. A key held down runs its action once, so holding Backspace doesn't confirm a discard. Pressing another action's button in the diff or the sidebar, or another that asks, takes the question back, and so does Escape. In the review, Escape takes the question back rather than close the review, and closing it with a question asked takes that back too.
 
