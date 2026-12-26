@@ -2,8 +2,9 @@ import { expect, test } from "vitest";
 
 import { inRepository, runGit, writeFile } from "../test/repository";
 import { readStatus } from "./changes";
+import { changesOf } from "./file-changes";
 import { listingsOf } from "./grouping";
-import { changesOnSide, otherChanges } from "./uncommitted";
+import { changesOnSide, readOtherSide } from "./uncommitted";
 
 // A repository with the file `a` partly staged, `b` only changed in the worktree, `c` only staged,
 // and `d` untracked.
@@ -45,22 +46,20 @@ test("a file has changes on a side only where git status lists it in that side's
   });
 });
 
-test("a file's changes on the other side are read where it has some there, and else there are none, without reading them", async () => {
+test("a file's own changes on a side are given with those on the other, where it has some there, and with the entries git status lists it in", async () => {
   await inRepository(async (repository) => {
     changed(repository);
 
     const entries = await readStatus(repository);
+    const onBothSides = await readOtherSide(repository, entries, ["a", "b"], "unstaged", false);
+    const own = await changesOf(repository, "a", "unstaged", false);
+    const partly = onBothSides("a", own);
+    const unstaged = onBothSides("b", own);
 
-    function listed(path: string) {
-      return entries.filter((entry) => entry.path === path);
-    }
-
-    const [partly, unstaged] = await Promise.all([
-      otherChanges(repository, listed("a"), "a", "unstaged"),
-      otherChanges(repository, listed("b"), "b", "unstaged"),
-    ]);
-
-    expect(partly?.diff.toString()).toContain("+2");
-    expect(unstaged).toBeUndefined();
+    expect(partly.changes.unstaged).toBe(own);
+    expect(partly.changes.staged?.diff.toString()).toContain("+2");
+    expect(partly.listed.map(({ path }) => path)).toStrictEqual(["a"]);
+    expect(unstaged.changes).toStrictEqual({ staged: undefined, unstaged: own });
+    expect(unstaged.listed.map(({ path }) => path)).toStrictEqual(["b"]);
   });
 });

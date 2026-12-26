@@ -1,4 +1,4 @@
-import { commitAll, runGit, writeFile } from "../test/repository";
+import { commitAll, deleteFile, runGit, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { headingOf } from "./keyboard";
 import { button, line, openFile, row } from "./panel";
@@ -106,4 +106,51 @@ test("a staged line of a file the worktree has as a binary file since, of which 
 
   await expect(pending(opened, "Keep three")).toContainText(/^3 staged\s*three/u);
   expect(runGit(repository, ["show", ":a.txt"])).toBe("one\nTWO\nthree\n");
+});
+
+test("a line removed from a file moved without git once it's staged is sent by its number in HEAD, and a line staged at the path the file no longer has can't be commented on", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  const head = Array.from({ length: 12 }, (_, at) => `line ${String(at + 1)}`);
+  const index = ["new 1", "new 2", ...head];
+
+  writeFile(repository, "a.txt", `${head.join("\n")}\n`);
+  commitAll(repository);
+  writeFile(repository, "a.txt", `${index.join("\n")}\n`);
+  runGit(repository, ["add", "a.txt"]);
+  deleteFile(repository, "a.txt");
+  writeFile(repository, "b.txt", `${index.filter((text) => text !== "line 10").join("\n")}\n`);
+
+  await app.openPanel();
+  await openFile(page, "STAGED FILES (1)", "a.txt");
+  await line(page, "new 1").hover();
+
+  await expect(button(page, "Add review comment")).toBeHidden();
+
+  await openFile(page, "MODIFIED FILES (1)", "b.txt");
+  await comment(page, "line 10", "Keep it");
+
+  const reviewer = await agents.start("Reviewer");
+
+  await sendTo(page, await openReview(page, 1), "Reviewer");
+
+  await expect.poll(reviewer.sent).toMatchObject([
+    [
+      prompt,
+      {
+        comments: [
+          {
+            filePath: "b.txt",
+            side: "old",
+            lineNumber: 10,
+            context: { targetLine: { type: "remove", content: "line 10" } },
+          },
+        ],
+      },
+    ],
+  ]);
+  expect(runGit(repository, ["show", "HEAD:a.txt"]).split("\n")[9]).toBe("line 10");
 });

@@ -249,6 +249,47 @@ test("a file moved without git has HEAD's lines as its unstaged diff goes from t
   expect(versionsOf(moved, unchanged([]))).toStrictEqual({ head: ["a", "bc"], worktree: ["a"] });
 });
 
+// The unstaged diff of a file moved without git once it's staged, which adds a line after the two the
+// index has, the first of which HEAD hasn't, and the second of which is HEAD's second.
+const movedOnceStaged = {
+  hunks: [
+    {
+      oldStart: 1,
+      newStart: 1,
+      lines: [
+        { kind: "context", text: "new", newline: true, runs: [] },
+        { kind: "context", text: "b", newline: true, runs: [] },
+        { kind: "added", text: "c", newline: true, runs: [] },
+      ],
+    },
+  ],
+  contents: contentsOf(["new", "b", "c"]),
+  review: {
+    path: "b.txt",
+    staged: [
+      {
+        oldStart: 1,
+        newStart: 1,
+        lines: [{ kind: "removed" }, { kind: "added" }, { kind: "context" }],
+      },
+    ],
+    unstaged: [],
+  },
+} satisfies Read;
+
+test("a file moved without git once it's staged has HEAD's lines by their numbers there, without those the index hasn't", () => {
+  expect(versionsOf(movedOnceStaged, unchanged([]))).toStrictEqual({
+    head: Object.assign([], { 1: "b" }),
+    worktree: ["new", "b", "c"],
+  });
+});
+
+test("a file moved without git once it's staged has none of HEAD's lines where the staged diff numbers none, as of a binary file", () => {
+  const { staged: _, ...review } = movedOnceStaged.review;
+
+  expect(versionsOf({ ...movedOnceStaged, review }, unchanged([])).head).toBeNull();
+});
+
 test("a file whose deletion is staged has HEAD's lines as its staged diff removes them", () => {
   const deleted: Read = {
     hunks: [

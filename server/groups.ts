@@ -7,19 +7,18 @@ import type { Entry } from "./changes";
 import { collapsed, generatedPaths } from "./collapse";
 import { applyChanges, diffOf, inTurn } from "./diff";
 import type { ChangedFile } from "./diff";
-import { changesIn, others } from "./file-changes";
+import { changesIn } from "./file-changes";
 import type { Changes } from "./file-changes";
 import { groupSides, groupsOf, listingsOf } from "./grouping";
 import { highlightedTogether } from "./highlight";
 import type { UnhighlightedDiff } from "./highlight";
-import { onSides, reviewIn } from "./review";
-import { changesOnSide } from "./uncommitted";
+import { reviewIn } from "./review";
+import { readOtherSide } from "./uncommitted";
 
 type Group = RpcInput<typeof groupRpc>["group"];
 
 type GroupFile =
-  // With the entries git status listed the file in, which its changes were read by.
-  | { shown: UnhighlightedDiff & { path: string }; changed: ChangedFile; listed: readonly Entry[] }
+  | { shown: UnhighlightedDiff & { path: string }; changed: ChangedFile }
   // Where the changes can't be read.
   | { shown: { path: string; error: string }; changed: undefined };
 
@@ -41,7 +40,7 @@ async function readFile(
 
     const diff = diffOf(changes);
 
-    return { shown: Object.assign(diff, { path }), changed: { path, changes }, listed };
+    return { shown: Object.assign(diff, { path }), changed: { path, changes } };
   } catch (error) {
     return { shown: { path, error: String(error) }, changed: undefined };
   }
@@ -94,9 +93,9 @@ export async function readGroup({
 
   const side = groupSides[group];
 
-  const [files, otherSides] = await Promise.all([
+  const [files, onBothSides] = await Promise.all([
     filesOf(directory, listings, group, hideWhitespace),
-    changesOnSide(directory, listings, others[side], hideWhitespace),
+    readOtherSide(directory, entries, [...listings.keys()], side, hideWhitespace),
   ]);
 
   const generated = await generatedPaths(
@@ -110,9 +109,9 @@ export async function readGroup({
         return groupFile.shown;
       }
 
-      const { shown: file, changed, listed } = groupFile;
-      const other = otherSides.get(changed.path);
-      const review = reviewIn(changed.path, listed, onSides(side, changed.changes, other));
+      const { shown: file, changed } = groupFile;
+      const { listed, changes } = onBothSides(changed.path, changed.changes);
+      const review = reviewIn(changed.path, listed, changes);
       const reviewed = review === undefined ? file : { ...file, review };
       const read = await highlight(collapsed(reviewed, generated.has(file.path)), file.path, false);
 

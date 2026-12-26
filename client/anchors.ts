@@ -1,6 +1,8 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { diffRpc } from "../shared/diff";
+import { backward } from "../shared/versions";
+import type { Hunk } from "../shared/versions";
 import type { Anchor, CommentTarget, MergeBase } from "./comments";
 import { everyLine } from "./lines";
 import type { IndexedLine, NumberedLine } from "./lines";
@@ -125,13 +127,28 @@ export function linesOf(read: Omit<Read, "review">): Record<Side, string[]> {
   return lines;
 }
 
-// HEAD's lines, as the staged diff goes from them, or where it has no lines, and so changes nothing,
-// as the unstaged diff goes from them, as a file moved without git has them at the path it was
-// moved from.
-function headLines(unstaged: Read, staged: Read): string[] {
+// HEAD's lines, as the staged diff goes from them, or where it has no lines, as of a file moved
+// without git, which the index has at the path it was moved from, as the unstaged diff goes from
+// them, by the numbers HEAD has them at, as where the file was staged before it was moved, without
+// those the index hasn't.
+function headLines(unstaged: Read, staged: Read, inIndex: readonly Hunk[]): string[] {
   const { old, new: index } = linesOf(staged);
 
-  return old.length === 0 && index.length === 0 ? linesOf(unstaged).old : old;
+  if (old.length > 0 || index.length > 0) {
+    return old;
+  }
+
+  const lines: string[] = [];
+
+  for (const [at, text] of linesOf(unstaged).old.entries()) {
+    const number = backward(inIndex, at + 1);
+
+    if (number !== undefined) {
+      lines[number - 1] = text;
+    }
+  }
+
+  return lines;
 }
 
 // The versions of a file the review numbers lines in, as its staged diff and its unstaged one have
@@ -146,8 +163,13 @@ export function versionsOf(
     return { head: undefined, worktree: undefined };
   }
 
+  const { staged: inIndex } = unstaged.review;
+
   return {
-    head: staged.review.staged === undefined ? null : headLines(unstaged, staged),
+    head:
+      staged.review.staged === undefined || inIndex === undefined
+        ? null
+        : headLines(unstaged, staged, inIndex),
     worktree: unstaged.review.unstaged === undefined ? null : linesOf(unstaged).new,
   };
 }

@@ -4,9 +4,9 @@ import type { diffRpc } from "../shared/diff";
 import { readStatus } from "./changes";
 import { changesIn } from "./file-changes";
 import type { Changes, Side } from "./file-changes";
-import { indexChanged, onSides, reviewIn } from "./review";
+import { indexChanged, reviewIn } from "./review";
 import { untilUnchanged } from "./tries";
-import { otherChanges } from "./uncommitted";
+import { readOtherSide } from "./uncommitted";
 
 type Review = NonNullable<RpcOutput<typeof diffRpc>["review"]>;
 
@@ -23,17 +23,17 @@ export async function reviewedChanges(
     const entries = await readStatus(directory);
     const listed = entries.filter((entry) => entry.path === path);
 
-    const [own, other] = await Promise.all([
+    const [own, onBothSides] = await Promise.all([
       changesIn(directory, listed, path, side, hideWhitespace),
-      otherChanges(directory, listed, path, side, hideWhitespace),
+      readOtherSide(directory, entries, [path], side, hideWhitespace),
     ]);
 
-    const changes = onSides(side, own, other);
+    const inIndex = onBothSides(path, own);
 
     return {
       own,
-      review: reviewIn(path, listed, changes),
-      changed: indexChanged(listed, changes),
+      review: reviewIn(path, inIndex.listed, inIndex.changes),
+      changed: indexChanged(inIndex.listed, inIndex.changes),
     };
   });
 

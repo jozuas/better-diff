@@ -8,7 +8,7 @@ import { hashOf } from "./commits";
 import { changesIn, others } from "./file-changes";
 import type { Changes, Side } from "./file-changes";
 import { groupSides, groupsOf, listingsOf } from "./grouping";
-import { reviewIn } from "./review";
+import { onSides, reviewIn } from "./review";
 import type { BothSides } from "./review";
 
 type Review = NonNullable<RpcOutput<typeof diffRpc>["review"]>;
@@ -22,12 +22,6 @@ function changedOn(listed: readonly Entry[], side: Side): boolean {
   return (["modified", "untracked", "staged"] as const).some(
     (group) => groupSides[group] === side && groups[group].length > 0,
   );
-}
-
-// Whether the file git status lists in the entries, which the side's groups list, has changes on
-// the other side too, as a partly staged file has.
-function changedOnOtherSide(listed: readonly Entry[], side: Side): boolean {
-  return changedOn(listed, others[side]);
 }
 
 // Of the files, each with the entries git status lists it in, those with changes on the side, as
@@ -91,22 +85,53 @@ export async function changesOnSide(
   return changes;
 }
 
-// The file's changes on the other side from the side, as readChanges reads them, if it has any
-// there, and undefined where it has none.
-export async function otherChanges(
+// What the review numbers the lines of a file's diff on a side by: its changes on each side, and the
+// entries git status lists it in at the path the index has it at, which name the lines of the index
+// both go to or from.
+interface Reviewed {
+  listed: readonly Entry[];
+  changes: BothSides;
+}
+
+// Reads the changes on the other side from the side of the files at the paths, as git status lists
+// them, and gives what the review numbers each file's diff by, from its own changes on the side. The
+// unstaged diff of a file moved without git once it's staged, or once the index renames it, goes from
+// the path the index has it at, where its staged changes are. The staged diff of one the worktree
+// moves has none of its lines in the worktree, which hasn't the file at that path any more: git status
+// lists the move at the path the file's moved to.
+export async function readOtherSide(
   directory: string,
-  listed: readonly Entry[],
-  path: string,
+  entries: readonly Entry[],
+  paths: readonly string[],
   side: Side,
-  hideWhitespace?: boolean,
-): Promise<Changes | undefined | null> {
-  if (!changedOnOtherSide(listed, side)) {
-    return undefined;
-  }
+  hideWhitespace: boolean | undefined,
+): Promise<(path: string, own: Changes) => Reviewed> {
+  const originalOf = new Map(entries.map(({ path, original }) => [path, original]));
+  const originals = new Set(originalOf.values());
 
-  const changes = await readChanges(directory, listed, path, others[side], hideWhitespace);
+  const listings = listingsOf(
+    entries,
+    paths.flatMap((path) => [path, originalOf.get(path) ?? path]),
+  );
 
-  return changes;
+  // Stryker disable next-line MethodExpression: only saves reading the changes of files the worktree doesn't move, once more.
+  const moved = paths.filter((path) => originals.has(path));
+
+  const [other, movedOther] = await Promise.all([
+    changesOnSide(directory, listings, others[side], hideWhitespace),
+    readOnSide(directory, listingsOf(entries, moved), others[side], hideWhitespace),
+  ]);
+
+  const changes = new Map([...other, ...movedOther]);
+
+  return (path, own) => {
+    const inIndex = side === "unstaged" ? (own.renamedFrom ?? path) : path;
+
+    return {
+      listed: entries.filter((entry) => entry.path === inIndex),
+      changes: onSides(side, own, changes.get(inIndex)),
+    };
+  };
 }
 
 // What the uncommitted changes of some files were read as: the entries git status lists files in,
