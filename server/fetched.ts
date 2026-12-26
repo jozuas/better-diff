@@ -2,10 +2,10 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
-import { z } from "zod";
 
 import type { fetchedRpc } from "../shared/comparison";
 import { git } from "./git";
+import { remotesFetched } from "./remotes";
 import { repositoryOf } from "./repository";
 
 // A remote branch: its full name, its remote's name, the URL that's fetched from, and its name
@@ -17,22 +17,13 @@ interface RemoteBranch {
   name: string;
 }
 
-// What `git remote --verbose` prints of the URL a remote is fetched from, as the config's `insteadOf`
-// has it: the remote's name, and then the URL, before what a partial clone filters by.
-const fetchedFrom = /(?<remote>[^\t\n]+)\t(?<url>.+) \(fetch\)/gu;
-
-const printedRemote = z
-  .tuple([z.string(), z.string(), z.string()])
-  .transform(([, remote, url]) => ({ remote, url, start: `refs/remotes/${remote}/` }));
-
 // The remote branch with the full name, of the remote whose name it has, if there's one, or the
 // longest of those, as of `a` and `a/b`.
 async function remoteBranchOf(directory: string, ref: string): Promise<RemoteBranch | undefined> {
-  const output = await git(directory, "remote", ["--verbose"]);
+  const remotes = await remotesFetched(directory);
 
-  const [longest] = Array.from(output.toString().matchAll(fetchedFrom), (printed) =>
-    printedRemote.parse(printed),
-  )
+  const [longest] = remotes
+    .map(({ remote, url }) => ({ remote, url, start: `refs/remotes/${remote}/` }))
     .filter(({ start }) => ref.startsWith(start))
     .toSorted((one, other) => other.start.length - one.start.length);
 

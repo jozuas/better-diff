@@ -6,6 +6,10 @@ const remoteUrl =
 // What a URL can have around its host: the user before it, and the port after it.
 const aroundHost = /.*@|:\d*$/gu;
 
+// GitHub's host for ssh by the port of HTTPS, where a firewall lets no other through, which has the
+// repositories github.com has.
+const sshOverHttps = "ssh.github.com";
+
 // A repository on a host, each in lower case, as hosts take both in either case: the host, as the URL
 // has it, which for ssh can be a name only this computer has for it, and its name there, as
 // `owner/name`.
@@ -24,6 +28,7 @@ export function repositoryAt(url: string): Repository | undefined {
 
   // The URL has one of the two.
   const at = [authority, login].join("");
+  const host = at.replaceAll(aroundHost, "").toLowerCase();
 
-  return { host: at.replaceAll(aroundHost, "").toLowerCase(), name: path.toLowerCase() };
+  return { host: host === sshOverHttps ? "github.com" : host, name: path.toLowerCase() };
 }

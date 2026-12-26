@@ -3,7 +3,7 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { pullRequest } from "../shared/pull-request";
 import type { PullRequest, pullRequestRpc } from "../shared/pull-request";
 import { repositoryAt } from "../shared/remote-urls";
-import { git } from "./git";
+import { remotesConfigured, remotesFetched } from "./remotes";
 
 // What of a workspace, as Paseo's API gives it, says which pull request its branch has. It has
 // neither part until Paseo has read the worktree's git state, and no pull request where the branch
@@ -75,33 +75,27 @@ export async function readPullRequest(
 // The branches here with the name of the pull request's base, by their full names, the likeliest
 // first. Those known to be it, as last fetched, are of the remotes whose URLs name the repository the
 // pull request is in, on the host it's on: by the name its own URL has for that, or `origin`'s, by
-// which Paseo finds the pull request, as ssh can have another name for the host. Then come its
-// namesakes, which may not be it: those of the remotes whose URLs name the repository on another
-// host, as a mirror's, or on the same one by another of ssh's names for it, `origin`'s, which is
-// another repository's where that's a fork, but the same one where the URL goes by another name, as
-// one from before it was renamed, and the local one, which can have been left where it was long ago.
+// which Paseo finds the pull request, as ssh can have another name for the host. A remote's URL is
+// the one the config gives it, or the one its `insteadOf` writes for that, as either can be the one
+// that names the repository: the first for one fetched through a proxy, the second for one whose URL
+// is shortened. Then come its namesakes, which may not be it: those of the remotes whose URLs name
+// the repository on another host, as a mirror's, or on the same one by another of ssh's names for
+// it, `origin`'s, which is another repository's where that's a fork, but the same one where the URL
+// goes by another name, as one from before it was renamed, and the local one, which can have been
+// left where it was long ago.
 export async function pullRequestBases(
   directory: string,
   { base, repository, host }: PullRequest,
 ): Promise<["pullRequest" | "namesake", string][]> {
-  const output = await git(directory, "config", [
-    "--null",
-    "--get-regexp",
-    String.raw`^remote\..*\.url$`,
+  const [configured, fetched] = await Promise.all([
+    remotesConfigured(directory),
+    remotesFetched(directory),
   ]);
 
-  // Each remote's, as `remote.origin.url`, a newline, and its URL.
-  const remotes = output
-    .toString()
-    .split("\0")
-    .map((entry) => {
-      const end = entry.indexOf("\n");
-
-      return {
-        remote: entry.slice("remote.".length, end - ".url".length),
-        at: repositoryAt(entry.slice(end + 1)),
-      };
-    });
+  const remotes = [...configured, ...fetched].map(({ remote, url }) => ({
+    remote,
+    at: repositoryAt(url),
+  }));
 
   const origins = remotes.filter(({ remote }) => remote === "origin");
   const hosts = new Set([host, ...origins.map(({ at }) => at?.host)]);
@@ -110,15 +104,17 @@ export async function pullRequestBases(
     at?.name === repository.toLowerCase() ? [{ remote, isKnown: hosts.has(at.host) }] : [],
   );
 
-  const known = named.filter(({ isKnown }) => isKnown);
-  const elsewhere = named.filter(({ isKnown }) => !isKnown);
+  // Each once, though several of its URLs name the repository.
+  const known = new Set(named.flatMap(({ remote, isKnown }) => (isKnown ? [remote] : [])));
+
+  const elsewhere = new Set(named.flatMap(({ remote }) => (known.has(remote) ? [] : [remote])));
 
   return [
-    ...known.map(({ remote }): ["pullRequest", string] => [
+    ...[...known].map((remote): ["pullRequest", string] => [
       "pullRequest",
       `refs/remotes/${remote}/${base}`,
     ]),
-    ...[...elsewhere.map(({ remote }) => remote), "origin"].map((remote): ["namesake", string] => [
+    ...[...elsewhere, "origin"].map((remote): ["namesake", string] => [
       "namesake",
       `refs/remotes/${remote}/${base}`,
     ]),

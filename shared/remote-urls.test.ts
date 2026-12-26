@@ -51,6 +51,13 @@ test("a remote's URL names a host by its IPv6 address, without the port after it
   expect(repositoryAt("ssh://git@[2001:db8::1]:2222/ada/app.git")).toStrictEqual(at);
 });
 
+test("the host GitHub has for ssh by the port of HTTPS is the one its repositories are on", () => {
+  expect(repositoryAt("ssh://git@SSH.github.com:443/ada/app.git")).toStrictEqual({
+    host: "github.com",
+    name: "ada/app",
+  });
+});
+
 test.each([
   "",
   "/srv/git/app.git",

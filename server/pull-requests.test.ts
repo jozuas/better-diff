@@ -182,3 +182,41 @@ test("a pull request's host goes by the name origin's URL has for it too, as one
     ]);
   });
 });
+
+test("the base of a pull request is known to be a branch of a remote whose URL names its repository once the config has written another for it, or before", async () => {
+  await inRepository(async (repository) => {
+    addRemotes(repository, [
+      ["origin", "https://github.com/grace/app"],
+      ["host", "gh:ada/app"],
+      ["owner", "ada:app"],
+      ["proxied", "https://github.com/ada/app"],
+      ["other", "ada:app-2"],
+    ]);
+    runGit(repository, ["config", "url.git@github.com:.insteadOf", "gh:"]);
+    runGit(repository, ["config", "url.https://github.com/ada/.insteadOf", "ada:"]);
+    runGit(repository, [
+      "config",
+      "url.https://proxy.test/hub/ada/.insteadOf",
+      "https://github.com/ada/",
+    ]);
+
+    await expect(pullRequestBases(repository, next)).resolves.toStrictEqual([
+      ["pullRequest", "refs/remotes/proxied/next"],
+      ["pullRequest", "refs/remotes/host/next"],
+      ["pullRequest", "refs/remotes/owner/next"],
+      ...namesakes,
+    ]);
+  });
+});
+
+test("the base of a pull request is a branch of a remote once, though it has several URLs", async () => {
+  await inRepository(async (repository) => {
+    addRemotes(repository, [["upstream", "https://gitlab.com/ada/app"]]);
+    runGit(repository, ["remote", "set-url", "--add", "upstream", "https://github.com/ada/app"]);
+
+    await expect(pullRequestBases(repository, next)).resolves.toStrictEqual([
+      ["pullRequest", "refs/remotes/upstream/next"],
+      ...namesakes,
+    ]);
+  });
+});
