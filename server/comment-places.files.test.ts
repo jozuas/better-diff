@@ -34,11 +34,12 @@ test("a comment on several lines goes on the last alone where GitHub has the fir
         {
           ...inWorktree,
           path: "b.txt",
-          line: 3,
+          line: 9,
           start: { side: "old", line: 2, base: reviewBase },
         },
+        { ...inHead, path: "b.txt", line: 2, base: reviewBase },
       ]),
-    ).resolves.toStrictEqual([on("RIGHT", 3, "b.txt", false)]);
+    ).resolves.toStrictEqual([on("RIGHT", 9, "b.txt", false), on("LEFT", 2)]);
   });
 });
 
@@ -64,7 +65,8 @@ test("a comment on the merge base goes at the path of its own file, of all the p
 
 test("a comment on a line whose whitespace alone the pull request changes goes there, though the review hides such changes", async () => {
   await inRepository(async (repository) => {
-    const pull = pulled(repository, { [path]: lines(20) }, { [path]: lines(20, { 10: "  10" }) });
+    const changed = { [path]: lines(30, { 10: "  10", 30: "changed" }) };
+    const pull = pulled(repository, { [path]: lines(30) }, changed);
 
     await expect(
       commentPlaces(repository, { ...pull, hideWhitespace: true }, [

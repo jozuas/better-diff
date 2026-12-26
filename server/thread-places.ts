@@ -63,19 +63,10 @@ function fileHere(
     versions: [
       { on: { side: "new" }, lines: worktree, diffs: [toHead, staged, unstaged] },
       { on: { side: "old" }, lines: head, diffs: [toHead] },
-      ...(base === null
-        ? []
-        : [{ on: { side: "old", base } as const, lines: ofBase, diffs: [toBase?.lines] }]),
+      // Without a merge base, no diff goes to it, so it has none of the commit's lines.
+      { on: { side: "old", ...(base && { base }) }, lines: ofBase, diffs: [toBase?.lines] },
     ],
   };
-}
-
-function filesHere(
-  files: ReadonlyMap<string, NumberedFile>,
-  known: KnownLines,
-  base: MergeBase | null,
-): ReadonlyMap<string, FileHere> {
-  return new Map([...files].map(([path, file]) => [path, fileHere(file, known, base)]));
 }
 
 // The commit's line in the version, as a comment on it there is kept, with what tells it apart, if the
@@ -105,14 +96,14 @@ function isAfter(line: LineOnSide | undefined, first: LineOnSide): boolean {
 function targetsOf(
   path: string,
   lasts: readonly (LineOnSide | undefined)[],
-  firsts: readonly (LineOnSide | undefined)[] = [],
+  firsts: readonly (LineOnSide | undefined)[] | undefined,
 ): CommentTarget[] {
   return lasts.flatMap((last, at) => {
     if (last === undefined) {
       return [];
     }
 
-    const start = firsts.find(
+    const start = firsts?.find(
       (first, version) => version >= at && first !== undefined && isAfter(lasts[version], first),
     );
 
@@ -218,14 +209,17 @@ export async function placeThreads({
 
   const known = { inHead, inBase };
 
+  // By the commit GitHub has each in, and its path there.
   const here = new Map(
-    [...numbered].map(([commit, named]) => [commit, filesHere(named, known, reviewBase)]),
+    [...numbered].flatMap(([commit, named]) =>
+      [...named].map(([path, file]) => [`${commit}:${path}`, fileHere(file, known, reviewBase)]),
+    ),
   );
 
   return {
     places: spots.map((spot) => [
       spot.id,
-      placeOf(spot, ({ commit, path }) => here.get(commit)?.get(path)),
+      placeOf(spot, ({ commit, path }) => here.get(`${commit}:${path}`)),
     ]),
   };
 }

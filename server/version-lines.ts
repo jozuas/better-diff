@@ -25,8 +25,9 @@ export async function linesAt(
   const added = await readOfEach(
     directory,
     await betweenOf(directory, null, commit),
+    // Stryker disable next-line ArrayDeclaration: none of the paths is that of what's listed instead.
     [...new Set(paths)].map((path) => listedAt([], path)),
-    false,
+    undefined,
     ({ diff }) => ({ isThere: diff.length > 0, ...parseDiff(diff) }),
   );
 

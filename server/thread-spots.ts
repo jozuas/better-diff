@@ -186,6 +186,7 @@ export async function findThreads(
   const madeOn = new Set<string>();
 
   for (const { position } of threads) {
+    // Stryker disable next-line ArrowFunction: only saves reading commits whose lines aren't looked at.
     if (position.made && !nowOf(position).some((spot) => isAt(position, spot, current))) {
       madeOn.add(position.made.commit);
     }

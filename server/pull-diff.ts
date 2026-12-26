@@ -56,7 +56,7 @@ export async function readPullRows(
   diff: PullDiff,
   files: readonly CommittedFile[],
 ): Promise<ReadonlyMap<string, readonly Row[]>> {
-  const read = await readOfEach(directory, asGitHub(diff), files, false, (changes) =>
+  const read = await readOfEach(directory, asGitHub(diff), files, undefined, (changes) =>
     rowsOf(parseDiff(changes.diff).hunks),
   );
 

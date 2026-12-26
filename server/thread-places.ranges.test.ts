@@ -131,6 +131,17 @@ test("a thread's line can't be read where its file is binary in its commit, or h
   });
 });
 
+test("a thread on the merge base's side, whose line isn't there, can't be told to be gone where the pull request has the file as a binary one", async () => {
+  await inRepository(async (repository) => {
+    const { base, head } = pulled(repository, { [path]: lines(9) }, { [path]: binary });
+    const made = { commit: head, line: 5, start: null };
+
+    await expect(
+      threadPlaces(repository, { base, head }, [{ ...onLeft(5), made, text: "another" }]),
+    ).resolves.toStrictEqual([nowhere("unread")]);
+  });
+});
+
 test("a thread is on no line of a file staged as a binary one, and on HEAD's alone where only the worktree has it as one", async () => {
   await inRepository(async (repository) => {
     const pull = pulled(repository, { [path]: lines(3) }, { [path]: lines(4) });

@@ -67,7 +67,7 @@ export async function readLocalFiles(
     const { entries, head, unmerged } = await statusAtHead(directory);
 
     if (head === null) {
-      return { local: undefined, changed: false };
+      return {};
     }
 
     const changesOf = await readUnstaged(directory, entries, paths, hideWhitespace);

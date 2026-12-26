@@ -4,13 +4,13 @@ const tries = 3;
 
 // What `read` reads, read again while it says that it changed as it was read, as while a file's two
 // diffs are read of different lines of the index, `tries` times at most.
-export async function untilUnchanged<Read extends { changed: boolean }>(
+export async function untilUnchanged<Read extends { changed?: boolean }>(
   read: () => Promise<Read>,
   left = tries,
 ): Promise<Read> {
   const once = await read();
 
-  if (!once.changed || left <= 1) {
+  if (once.changed !== true || left <= 1) {
     return once;
   }
 
