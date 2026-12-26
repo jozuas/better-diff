@@ -64,7 +64,51 @@ const commandOptions = {
   // Paths NUL-terminated and never quoted.
   "ls-tree": ["-z"],
   "cat-file": [],
+  // Only the objects asked for: no tags, though the config says to fetch them from the URL, nothing
+  // of the submodules, `FETCH_HEAD` as it was, which says when the user last fetched, and no upkeep of
+  // the repository started after it. A commit fetched by its hash moves no ref.
+  fetch: [
+    "--no-tags",
+    "--no-recurse-submodules",
+    "--no-write-fetch-head",
+    "--no-write-commit-graph",
+    "--no-auto-maintenance",
+  ],
 };
+
+// Config a command is run with, whatever the user's says, where it has no option for it.
+const commandConfig: Partial<Record<keyof typeof commandOptions, readonly string[]>> = {
+  fetch: [
+    // The repository's hooks, as reference-transaction, which runs though no ref moves, are for what
+    // the user fetches.
+    "core.hooksPath=/dev/null",
+    // The objects in one pack, rather than each in a file of its own where they're few.
+    "fetch.unpackLimit=1",
+    // The version of git's protocol in which a commit no ref has, as one force-pushed over, can be
+    // asked for by its hash.
+    "protocol.version=2",
+    // As whoever `gh` is signed in as, rather than whoever the user's own helpers, which the empty
+    // one leaves out, sign in as. git asks `gh` itself, so Better Diff never has the token.
+    "credential.helper=",
+    "credential.helper=!gh auth git-credential",
+  ],
+};
+
+// The environment of the one command that may use the network: what git asks for a username or
+// password with, on a terminal or in a window, turned off, as an empty value does, so that it fails
+// at once where `gh` isn't signed in, rather than wait for an answer nobody may see to give. A
+// partial clone needs those objects it left out to fetch others.
+const fetching = {
+  GIT_NO_LAZY_FETCH: undefined,
+  GIT_TERMINAL_PROMPT: "",
+  GIT_ASKPASS: "",
+  SSH_ASKPASS: "",
+  SSH_ASKPASS_REQUIRE: "never",
+};
+
+// That of every other command, which makes no network requests: from git 2.44, a partial clone's
+// objects that weren't fetched, as an old commit's files, aren't fetched to read them.
+const reading = { GIT_NO_LAZY_FETCH: "1" };
 
 // Commands that read their paths from their input: as arguments, as many as a group of files can
 // have would be more than a process can start with.
@@ -180,6 +224,7 @@ export async function git(
       ...(index === undefined
         ? []
         : ["-c", "core.hooksPath=/dev/null", "-c", "core.safecrlf=false"]),
+      ...(commandConfig[command] ?? []).flatMap((setting) => ["-c", setting]),
       // Reading doesn't refresh the index, so it never holds the index lock while an agent's own
       // git command needs it.
       "--no-optional-locks",
@@ -208,10 +253,11 @@ export async function git(
         GIT_INDEX_FILE: index,
         GIT_LITERAL_PATHSPECS: undefined,
         GIT_ICASE_PATHSPECS: undefined,
-        // Better Diff makes no network requests: from git 2.44, a partial clone's objects that
-        // weren't fetched, as an old commit's files, aren't fetched to read them.
-        GIT_NO_LAZY_FETCH: "1",
+        ...(command === "fetch" ? fetching : reading),
       },
+      // In a session of its own, ssh, which a URL can be one for as the config's `insteadOf` has it,
+      // has no terminal to ask on either.
+      detached: command === "fetch",
       signal,
     },
   );
