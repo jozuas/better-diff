@@ -3,7 +3,7 @@ import { createContext } from "react";
 import type { Hint, Needed } from "./key-hints";
 
 // Which of what some keys act on the panel has.
-export type Having = Readonly<Partial<Record<Needed, boolean>>>;
+type Having = Readonly<Partial<Record<Needed, boolean>>>;
 
 // The hints the panel shows: those of the place focus is in, by what showed them, but for those of
 // keys that act on what it hasn't, and what hears them change.

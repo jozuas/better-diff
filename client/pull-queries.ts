@@ -23,7 +23,7 @@ type AskPlaces = (
 
 // A pull request's threads as last read, if they have been, and why they couldn't be read the last
 // time they were asked for, if they couldn't.
-export interface ThreadsKnown {
+interface ThreadsKnown {
   read: ThreadsRead | undefined;
   failure: GitHubFailure | undefined;
 }

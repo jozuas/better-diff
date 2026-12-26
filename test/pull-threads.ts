@@ -73,7 +73,7 @@ const comment: fc.Arbitrary<ThreadComment> = fc.record({
 });
 
 // Any thread, of one of few files, or of any, each with one of a few IDs.
-export const anyThread: fc.Arbitrary<PullThread> = fc
+const anyThread: fc.Arbitrary<PullThread> = fc
   .record({
     id: fc.constantFrom("t1", "t2", "t3", "t4", "t5", "t6"),
     path: fc.oneof(fc.constantFrom("a.txt", "b.txt"), filePath),

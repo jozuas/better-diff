@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { keyHints } from "./hint-store";
-import type { Having } from "./hint-store";
+import type { KeyHints } from "./hint-store";
 import type { Hint, Needed } from "./key-hints";
 
 // Hints of a few keys and words, so that two lists are often the same, or differ only in where
@@ -130,7 +130,7 @@ const needing = fc.array(
   { maxLength: 4 },
 );
 
-const having: fc.Arbitrary<Having> = fc.record(
+const having: fc.Arbitrary<Parameters<KeyHints["having"]>[0]> = fc.record(
   { comments: fc.boolean(), threads: fc.boolean(), review: fc.boolean() },
   { requiredKeys: [] },
 );
