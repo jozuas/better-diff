@@ -1,7 +1,7 @@
 import type { Commit, ListedCommit } from "../shared/comparison";
+import { agoLabel } from "./ago";
 import { headOf } from "./comparison";
 import type { Comparison } from "./comparison";
-import { agoLabel } from "./feedback";
 import type { CommitGroup } from "./groups";
 import { commitsOf } from "./refresh";
 

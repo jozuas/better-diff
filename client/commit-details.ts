@@ -1,6 +1,6 @@
+import { agoLabel } from "./ago";
 import { agoOf } from "./commit-lists";
 import type { SelectedCommit, SelectedRange } from "./comparison";
-import { agoLabel } from "./feedback";
 
 // How the bar of a commit dates it: its day and its time to the minute, in the user's locale, as
 // "1 Dec 2026, 16:38".
