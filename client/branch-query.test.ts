@@ -23,7 +23,13 @@ function reading() {
 
 const bases = { "refs/heads/work": "refs/heads/next" };
 
-const pullRequest = { number: 1, branch: "work", base: "main", repository: "owner/name" };
+const pullRequest = {
+  number: 1,
+  branch: "work",
+  base: "main",
+  repository: "owner/name",
+  host: "github.com",
+};
 
 const given: Given = { directory: "/repository", hideWhitespace: false, bases, pullRequest };
 

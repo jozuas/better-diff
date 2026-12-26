@@ -217,7 +217,14 @@ test("the branch is reviewed against the base kept for it, before its pull reque
     commit(repository);
     keepPaseoBase(repository, "refs/remotes/origin/paseo");
 
-    const pullRequest = { number: 1, branch: "work", base: "into", repository: "owner/name" };
+    const pullRequest = {
+      number: 1,
+      branch: "work",
+      base: "into",
+      repository: "owner/name",
+      host: "github.com",
+    };
+
     const bases = { "refs/heads/work": "refs/remotes/origin/kept" };
 
     await expect(addedTo(repository, { bases, pullRequest })).resolves.toStrictEqual([

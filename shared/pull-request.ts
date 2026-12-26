@@ -8,8 +8,9 @@ export const pullRequest = z.object({
   branch: z.string(),
   // The branch it's into, by its name in the repository the pull request is in.
   base: z.string(),
-  // That repository, as `owner/name`.
+  // That repository, as `owner/name`, and the host it's on, as `github.com`.
   repository: z.string(),
+  host: z.string(),
 });
 
 export type PullRequest = z.infer<typeof pullRequest>;

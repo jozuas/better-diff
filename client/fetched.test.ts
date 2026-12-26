@@ -75,7 +75,13 @@ test("the tip of a base nothing says was fetched, or that isn't read yet, says o
   expect(baseTip()).toBeUndefined();
 });
 
-const pullRequest = { number: 12, branch: "fix-login", base: "next", repository: "Ada/App" };
+const pullRequest = {
+  number: 12,
+  branch: "fix-login",
+  base: "next",
+  repository: "Ada/App",
+  host: "github.com",
+};
 
 const anHourAgo = { fetched: { remote: "origin", at: 6400 }, readAt: 10_000_000 };
 

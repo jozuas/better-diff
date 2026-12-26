@@ -32,6 +32,7 @@ const gitRuntime = { currentBranch: "fix-login" };
 
 const open = {
   number: 12,
+  url: "https://GitHub.com/Ada/App/pull/12",
   state: "open",
   baseRefName: "next",
   repoOwner: "Ada",
@@ -43,7 +44,13 @@ test.each(["open", "merged"])("reads the branch's pull request while it's %s", a
 
   await expect(readOf(workspace)).resolves.toStrictEqual({
     read: true,
-    pullRequest: { number: 12, branch: "fix-login", base: "next", repository: "Ada/App" },
+    pullRequest: {
+      number: 12,
+      branch: "fix-login",
+      base: "next",
+      repository: "Ada/App",
+      host: "github.com",
+    },
   });
 });
 
@@ -70,6 +77,10 @@ test.each([
     "Paseo doesn't say which repository it's in",
     { gitRuntime, githubRuntime: { pullRequest: { ...open, repoName: undefined } } },
   ],
+  [
+    "Paseo doesn't say which host it's on",
+    { gitRuntime, githubRuntime: { pullRequest: { ...open, url: "" } } },
+  ],
 ])("reads that there's no pull request where %s", async (_, workspace) => {
   await expect(readOf(workspace)).resolves.toStrictEqual({ read: true, pullRequest: null });
 });
@@ -84,32 +95,89 @@ test.each([
   await expect(readOf(workspace)).resolves.toStrictEqual({ read: false, pullRequest: null });
 });
 
-test("the base of a pull request is known to be a branch of the remotes whose URLs name its repository, in either case, and not to be origin's by that name, or the local one", async () => {
+const next = {
+  number: 12,
+  branch: "fix-login",
+  base: "next",
+  repository: "Ada/App",
+  host: "github.com",
+};
+
+const namesakes = [
+  ["namesake", "refs/remotes/origin/next"],
+  ["namesake", "refs/heads/next"],
+];
+
+function addRemotes(repository: string, remotes: readonly (readonly [string, string])[]): void {
+  for (const [remote, url] of remotes) {
+    runGit(repository, ["remote", "add", remote, url]);
+  }
+}
+
+test("the base of a pull request is known to be a branch of the remotes whose URLs name its repository and its host, in either case, and not to be origin's by that name, or the local one", async () => {
   await inRepository(async (repository) => {
-    const next = { number: 12, branch: "fix-login", base: "next", repository: "Ada/App" };
-
-    const namesakes = [
-      ["namesake", "refs/remotes/origin/next"],
-      ["namesake", "refs/heads/next"],
-    ];
-
     await expect(pullRequestBases(repository, next)).resolves.toStrictEqual(namesakes);
 
-    for (const [remote, url] of [
+    addRemotes(repository, [
       ["origin", "https://github.com/grace/app.git"],
       ["fork.of.ada", "git@github.com:ada/app.git"],
       ["other", "https://github.com/ada/app-2"],
-      ["mirror", "/srv/git/ada/app.git"],
-      ["upstream", "https://github.com/ADA/App"],
-    ] as const) {
-      runGit(repository, ["remote", "add", remote, url]);
-    }
-
+      ["directory", "/srv/git/ada/app.git"],
+      ["upstream", "https://GitHub.com/ADA/App"],
+    ]);
     runGit(repository, ["config", "remote.other.pushurl", "https://github.com/ada/app"]);
 
     await expect(pullRequestBases(repository, next)).resolves.toStrictEqual([
       ["pullRequest", "refs/remotes/fork.of.ada/next"],
       ["pullRequest", "refs/remotes/upstream/next"],
+      ...namesakes,
+    ]);
+  });
+});
+
+test("the base of a pull request isn't known to be a branch of a remote whose URL names its repository on another host, which comes after those known to be, and before the others", async () => {
+  await inRepository(async (repository) => {
+    addRemotes(repository, [
+      ["origin", "git@github.com:grace/app.git"],
+      ["mirror", "https://gitlab.com/ada/app.git"],
+      ["upstream", "https://github.com/ada/app"],
+    ]);
+
+    await expect(pullRequestBases(repository, next)).resolves.toStrictEqual([
+      ["pullRequest", "refs/remotes/upstream/next"],
+      ["namesake", "refs/remotes/mirror/next"],
+      ...namesakes,
+    ]);
+  });
+});
+
+test("the base of a pull request is known to be a branch of the remotes on its host, though origin's URL names no host", async () => {
+  await inRepository(async (repository) => {
+    addRemotes(repository, [
+      ["origin", "/srv/git/ada/app.git"],
+      ["upstream", "https://github.com/ada/app"],
+    ]);
+
+    await expect(pullRequestBases(repository, next)).resolves.toStrictEqual([
+      ["pullRequest", "refs/remotes/upstream/next"],
+      ...namesakes,
+    ]);
+  });
+});
+
+test("a pull request's host goes by the name origin's URL has for it too, as one of ssh's, and not by those the other remotes' have", async () => {
+  await inRepository(async (repository) => {
+    addRemotes(repository, [
+      ["work", "git@github-work:ada/app.git"],
+      ["home", "git@github-home:ada/app.git"],
+      ["origin", "git@github-work:grace/app.git"],
+      ["upstream", "https://github.com/ada/app"],
+    ]);
+
+    await expect(pullRequestBases(repository, next)).resolves.toStrictEqual([
+      ["pullRequest", "refs/remotes/work/next"],
+      ["pullRequest", "refs/remotes/upstream/next"],
+      ["namesake", "refs/remotes/home/next"],
       ...namesakes,
     ]);
   });

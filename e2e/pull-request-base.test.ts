@@ -18,7 +18,13 @@ const none = { read: true, pullRequest: null };
 // The pull request of `fix-login`, into the repository's `next`.
 const intoNext = {
   read: true,
-  pullRequest: { number: 12, branch: "fix-login", base: "next", repository: "ada/app" },
+  pullRequest: {
+    number: 12,
+    branch: "fix-login",
+    base: "next",
+    repository: "ada/app",
+    host: "github.com",
+  },
 };
 
 // Branches off `main` onto `fix-login`, commits a change to `a.txt` there, and has `next` on both a
@@ -95,6 +101,27 @@ test("a default base that isn't known to be the pull request's says so in the De
 
   await expect(pickerRow(page, "base", "Default: origin/release")).toContainText(notFetched);
   expect(runGit(repository, ["branch", "--all", "--list", "*next"])).toBe("");
+});
+
+test("a branch of a remote whose URL names the pull request's repository on another host is the default base, before origin's, and Better Diff says it may not be the pull request's", async ({
+  app,
+  page,
+  repository,
+}) => {
+  withFork(repository);
+  runGit(repository, ["remote", "set-url", "upstream", "https://gitlab.com/ada/app.git"]);
+
+  await answerPullRequest(page, intoNext);
+  await app.openPanel();
+  await showTab(page, "Commits");
+  await expect(comparisonBar(page, "upstream/next...fix-login")).toBeVisible();
+
+  await button(page, "Base: upstream/next").click();
+
+  await expect(pickerRow(page, "base", "Default: upstream/next")).toContainText(
+    "May not be the base of pull request #12, next in ada/app",
+  );
+  expect(runGit(repository, ["config", "remote.origin.url"])).toContain("github.com");
 });
 
 test("a pull request opened, or gone, while Better Diff is open changes the default base within ten seconds or so", async ({

@@ -24,7 +24,13 @@ const listed = {
   readAt: 0,
 };
 
-const pullRequest = { number: 12, branch: "fix-login", base: "next", repository: "Ada/App" };
+const pullRequest = {
+  number: 12,
+  branch: "fix-login",
+  base: "next",
+  repository: "Ada/App",
+  host: "github.com",
+};
 
 const notFetched = "Pull request #12's base, next in Ada/App, isn't fetched";
 

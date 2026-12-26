@@ -7,7 +7,14 @@ import { pullRequestAsked, pullRequestQuery } from "./pull-request";
 
 type Read = RpcOutput<typeof pullRequestRpc>;
 
-const pullRequest = { number: 12, branch: "fix-login", base: "next", repository: "ada/app" };
+const pullRequest = {
+  number: 12,
+  branch: "fix-login",
+  base: "next",
+  repository: "ada/app",
+  host: "github.com",
+};
+
 const found: Read = { read: true, pullRequest };
 const none: Read = { read: true, pullRequest: null };
 const unread: Read = { read: false, pullRequest: null };

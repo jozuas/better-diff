@@ -8,7 +8,7 @@ const name = fc
   .stringMatching(/^[A-Za-z0-9_][A-Za-z0-9._-]{0,12}$/u)
   .filter((each) => !each.toLowerCase().endsWith(".git"));
 
-const host = fc.constantFrom("github.com", "gitlab.example.com", "192.0.2.7");
+const host = fc.constantFrom("github.com", "GitLab.example.com", "192.0.2.7", "github.com-work");
 
 const written = fc.constantFrom(
   (at: string, path: string) => `https://${at}/${path}`,
@@ -25,7 +25,7 @@ const written = fc.constantFrom(
 
 const ending = fc.constantFrom("", ".git", "/", ".git/", ".GIT", "//");
 
-test("a remote's URL names its owner and its repository, in lower case, in whichever form it's written", () => {
+test("a remote's URL names its host, and its owner and its repository there, in lower case, in whichever form it's written", () => {
   fc.assert(
     fc.property(
       written,
@@ -35,10 +35,20 @@ test("a remote's URL names its owner and its repository, in lower case, in which
       (write, at, names, end) => {
         const path = names.join("/");
 
-        expect(repositoryAt(`${write(at, path)}${end}`)).toBe(path.toLowerCase());
+        expect(repositoryAt(`${write(at, path)}${end}`)).toStrictEqual({
+          host: at.toLowerCase(),
+          name: path.toLowerCase(),
+        });
       },
     ),
   );
+});
+
+test("a remote's URL names a host by its IPv6 address, without the port after it", () => {
+  const at = { host: "[2001:db8::1]", name: "ada/app" };
+
+  expect(repositoryAt("ssh://git@[2001:db8::1]/ada/app.git")).toStrictEqual(at);
+  expect(repositoryAt("ssh://git@[2001:db8::1]:2222/ada/app.git")).toStrictEqual(at);
 });
 
 test.each([

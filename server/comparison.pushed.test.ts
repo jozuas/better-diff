@@ -160,7 +160,15 @@ test.each([
   [
     "the base of its pull request",
     "next",
-    { pullRequest: { number: 12, branch: "work", base: "next", repository: "ada/app" } },
+    {
+      pullRequest: {
+        number: 12,
+        branch: "work",
+        base: "next",
+        repository: "ada/app",
+        host: "github.com",
+      },
+    },
   ],
 ])(
   "a head that only tracks the branch it came off is pushed nowhere, whichever base is picked: %s",

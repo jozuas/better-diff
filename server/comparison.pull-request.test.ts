@@ -10,7 +10,14 @@ const intoNext = ["refs/remotes/upstream/next", "refs/remotes/origin/next", "ref
 // The pull request of the branch checked out, `work`, into `next` of the repository `upstream` is
 // at, but for what's given.
 function pullRequestOf(given: Partial<PullRequest> = {}): PullRequest {
-  return { number: 12, branch: "work", base: "next", repository: "Ada/App", ...given };
+  return {
+    number: 12,
+    branch: "work",
+    base: "next",
+    repository: "Ada/App",
+    host: "github.com",
+    ...given,
+  };
 }
 
 // Sets up a repository with each branch a default base can be, those its pull request can be into

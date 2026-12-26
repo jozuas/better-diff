@@ -15,6 +15,8 @@ interface WorkspaceRead {
         pullRequest?:
           | {
               number?: number | undefined;
+              // Its page's, on its host.
+              url: string;
               // `open`, `merged`, or `closed` without being merged.
               state: string;
               baseRefName: string;
@@ -36,7 +38,13 @@ interface Host {
 // The pull request of the workspace's branch, but for one closed without being merged, as its
 // branch isn't going into its base any more.
 function pullRequestOf({ gitRuntime, githubRuntime }: WorkspaceRead): PullRequest | null {
-  const { number, state, baseRefName, repoOwner, repoName } = githubRuntime?.pullRequest ?? {};
+  const read = githubRuntime?.pullRequest;
+
+  if (!read) {
+    return null;
+  }
+
+  const { number, url, state, baseRefName, repoOwner, repoName } = read;
 
   const repository =
     repoOwner === undefined || repoName === undefined ? undefined : `${repoOwner}/${repoName}`;
@@ -46,6 +54,7 @@ function pullRequestOf({ gitRuntime, githubRuntime }: WorkspaceRead): PullReques
     branch: gitRuntime?.currentBranch,
     base: baseRefName,
     repository,
+    host: repositoryAt(url)?.host,
   });
 
   return found.success && state !== "closed" ? found.data : null;
@@ -64,13 +73,16 @@ export async function readPullRequest(
 }
 
 // The branches here with the name of the pull request's base, by their full names, the likeliest
-// first: those that are it, as last fetched, of the remotes of the repository the pull request is in,
-// whose URLs name it, and then its namesakes, which may not be it: `origin`'s, which is another
-// repository's where that's a fork, but the same one where the URL goes by another name, as one from
-// before it was renamed, and the local one, which can have been left where it was long ago.
+// first. Those known to be it, as last fetched, are of the remotes whose URLs name the repository the
+// pull request is in, on the host it's on: by the name its own URL has for that, or `origin`'s, by
+// which Paseo finds the pull request, as ssh can have another name for the host. Then come its
+// namesakes, which may not be it: those of the remotes whose URLs name the repository on another
+// host, as a mirror's, or on the same one by another of ssh's names for it, `origin`'s, which is
+// another repository's where that's a fork, but the same one where the URL goes by another name, as
+// one from before it was renamed, and the local one, which can have been left where it was long ago.
 export async function pullRequestBases(
   directory: string,
-  { base, repository }: PullRequest,
+  { base, repository, host }: PullRequest,
 ): Promise<["pullRequest" | "namesake", string][]> {
   const output = await git(directory, "config", [
     "--null",
@@ -82,17 +94,34 @@ export async function pullRequestBases(
   const remotes = output
     .toString()
     .split("\0")
-    .filter(
-      (entry) => repositoryAt(entry.slice(entry.indexOf("\n") + 1)) === repository.toLowerCase(),
-    )
-    .map((entry) => entry.slice("remote.".length, entry.indexOf(".url\n")));
+    .map((entry) => {
+      const end = entry.indexOf("\n");
+
+      return {
+        remote: entry.slice("remote.".length, end - ".url".length),
+        at: repositoryAt(entry.slice(end + 1)),
+      };
+    });
+
+  const origins = remotes.filter(({ remote }) => remote === "origin");
+  const hosts = new Set([host, ...origins.map(({ at }) => at?.host)]);
+
+  const named = remotes.flatMap(({ remote, at }) =>
+    at?.name === repository.toLowerCase() ? [{ remote, isKnown: hosts.has(at.host) }] : [],
+  );
+
+  const known = named.filter(({ isKnown }) => isKnown);
+  const elsewhere = named.filter(({ isKnown }) => !isKnown);
 
   return [
-    ...remotes.map((remote): ["pullRequest", string] => [
+    ...known.map(({ remote }): ["pullRequest", string] => [
       "pullRequest",
       `refs/remotes/${remote}/${base}`,
     ]),
-    ["namesake", `refs/remotes/origin/${base}`],
+    ...[...elsewhere.map(({ remote }) => remote), "origin"].map((remote): ["namesake", string] => [
+      "namesake",
+      `refs/remotes/${remote}/${base}`,
+    ]),
     ["namesake", `refs/heads/${base}`],
   ];
 }
