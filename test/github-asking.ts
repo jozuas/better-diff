@@ -6,6 +6,7 @@ import { host, viewer, withGitHub } from "./github";
 import type { TestGitHub } from "./github";
 import { documents } from "./github-documents";
 import type { ReadThread } from "./github-documents";
+import { lines } from "./lines";
 import { inRepository, writeFile } from "./repository";
 
 type Variables = Readonly<Record<string, z.core.util.JSONType>>;
@@ -35,14 +36,6 @@ export async function refused<T>(question: Question<T>, variables: Variables): P
   }
 
   return came.errors.map(({ type, message }) => `${type ?? "No type"}: ${message}`).join("\n");
-}
-
-// Forty lines, each with its number, some of them changed.
-export function lines(changed: readonly number[] = []): string {
-  return Array.from(
-    { length: 40 },
-    (_, index) => `${changed.includes(index + 1) ? "changed" : "line"} ${index + 1}\n`,
-  ).join("");
 }
 
 type NewThreads = NonNullable<Parameters<TestGitHub["review"]>[1]["threads"]>;

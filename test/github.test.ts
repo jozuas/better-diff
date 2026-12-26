@@ -2,16 +2,9 @@ import { expect, test } from "vitest";
 
 import { commit, hashOf } from "./commits";
 import { viewer, withGitHub } from "./github";
-import {
-  answered,
-  lines,
-  readPage,
-  readPull,
-  readThread,
-  refused,
-  withPull,
-} from "./github-asking";
+import { answered, readPage, readPull, readThread, refused, withPull } from "./github-asking";
 import { documents } from "./github-documents";
+import { lines } from "./lines";
 import { writeFile } from "./repository";
 
 const onLine = { path: "a.txt", line: 5, body: "Why?" };

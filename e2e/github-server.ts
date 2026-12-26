@@ -4,10 +4,9 @@ import { join } from "node:path";
 
 import { z } from "zod";
 
-import { host, viewer } from "../test/github";
 import { Thing } from "../test/github-answers";
 import type { Value } from "../test/github-answers";
-import { configure, failure, gitHubServer } from "../test/github-server";
+import { failure, gitHubServer } from "../test/github-server";
 import type { AllOthers, GitHub } from "../test/github-server";
 import { headOf, newPull, newReview, pullChange, readBranches } from "../test/github-state";
 import type { Pull } from "../test/github-state";
@@ -27,7 +26,11 @@ export const told = z.discriminatedUnion("do", [
   z.object({ do: z.literal("reviews"), url }),
   z.object({ do: z.literal("fail"), failing: failure }),
   z.object({ do: z.literal("asked"), url }),
+  z.object({ do: z.literal("isFound"), url }),
 ]);
+
+// The pull requests Paseo has found, by their URLs.
+const foundByPaseo = new Set<string>();
 
 function answerTest(body: string, github: GitHub): Json {
   const call = told.parse(JSON.parse(body));
@@ -47,6 +50,10 @@ function answerTest(body: string, github: GitHub): Json {
 
     case "asked": {
       return github.asked(call.url);
+    }
+
+    case "isFound": {
+      return foundByPaseo.has(call.url);
     }
 
     case "change": {
@@ -144,6 +151,7 @@ const others: AllOthers = {
       );
 
       for (const pull of found) {
+        foundByPaseo.add(pull.url);
         readBranches(pull);
       }
 
@@ -189,14 +197,13 @@ const others: AllOthers = {
   },
 };
 
-// Starts the tests' GitHub, which every gh started from now on asks whatever it asks of any host, and
-// gives what stops it.
+// Starts the tests' GitHub, which the gh each daemon's given then asks, as in e2e/gh.ts, and gives what
+// stops it.
 export async function startGitHub(): Promise<() => void> {
   const directory = mkdtempSync(join(tmpdir(), "better-diff-gh-"));
   const socket = join(directory, "socket");
   const stop = await gitHubServer(others).serve(socket);
 
-  process.env["GH_CONFIG_DIR"] = configure(directory, socket, { [host]: viewer });
   process.env["PASEO_E2E_GITHUB"] = socket;
 
   return () => {

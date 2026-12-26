@@ -311,6 +311,15 @@ export function gitHubServer(others?: AllOthers): Served {
   };
 }
 
+// Has the gh configured in the directory be signed in to the hosts, each as someone, and to no other.
+export function signIn(directory: string, accounts: Readonly<Record<string, string>>): void {
+  const hosts = Object.entries(accounts).map(
+    ([host, login]) => `${host}:\n  user: ${login}\n  oauth_token: ${tokenOf(login)}\n`,
+  );
+
+  writeFileSync(join(directory, "gh", "hosts.yml"), hosts.join(""));
+}
+
 // Writes the config that has gh ask whatever it asks of any host through the socket, signed in to the
 // hosts, each as someone, and gives the directory it's in.
 export function configure(
@@ -320,13 +329,9 @@ export function configure(
 ): string {
   const config = join(directory, "gh");
 
-  const hosts = Object.entries(accounts).map(
-    ([host, login]) => `${host}:\n  user: ${login}\n  oauth_token: ${tokenOf(login)}\n`,
-  );
-
   mkdirSync(config);
   writeFileSync(join(config, "config.yml"), `version: "1"\nhttp_unix_socket: ${socket}\n`);
-  writeFileSync(join(config, "hosts.yml"), hosts.join(""));
+  signIn(directory, accounts);
 
   return config;
 }

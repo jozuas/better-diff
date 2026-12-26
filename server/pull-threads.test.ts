@@ -5,7 +5,8 @@ import type { PullSide } from "../shared/github";
 import type { ThreadComment } from "../shared/pull-threads";
 import { commit, hashOf } from "../test/commits";
 import { viewer } from "../test/github";
-import { lines, withPull } from "../test/github-asking";
+import { withPull } from "../test/github-asking";
+import { lines } from "../test/lines";
 import { runGit, timeout, writeFile } from "../test/repository";
 import { threadsRead } from "../test/threads-read";
 

@@ -8,6 +8,7 @@ import { text } from "node:stream/consumers";
 import { expect } from "@playwright/test";
 import { z } from "zod";
 
+import { commit } from "../test/commits";
 import { host } from "../test/github";
 import { postedReview, startedReview } from "../test/github-model";
 import type { PostedReview } from "../test/github-model";
@@ -15,6 +16,7 @@ import { asked } from "../test/github-server";
 import type { Asked, failure } from "../test/github-server";
 import type { newReview, pullChange } from "../test/github-state";
 import { makeExecutable, runGit } from "../test/repository";
+import { gitHubSocket } from "./gh";
 import { testsPath } from "./github-server";
 import type { told } from "./github-server";
 
@@ -25,7 +27,7 @@ type Told = z.input<typeof told>;
 async function tell<T>(call: Told, schema: z.ZodType<T>): Promise<T> {
   const response = await new Promise<IncomingMessage>((resolve, reject) => {
     const asking = request(
-      { socketPath: process.env["PASEO_E2E_GITHUB"], path: testsPath, method: "POST" },
+      { socketPath: gitHubSocket(), path: testsPath, method: "POST" },
       resolve,
     );
 
@@ -96,7 +98,7 @@ interface Opening {
 
 // A pull request on the tests' GitHub, and what a test does with it and sees of it. Every test, and
 // both daemons, share that GitHub, so each pull request is in a repository of its own.
-interface PullOnGitHub {
+export interface PullOnGitHub {
   url: string;
   // As `ada/app`.
   repository: string;
@@ -105,8 +107,13 @@ interface PullOnGitHub {
   review: (review: z.input<typeof newReview>) => Promise<z.infer<typeof startedReview>>;
   // Those posted to it, and those pending, which only who they're by sees.
   reviews: () => Promise<PostedReview[]>;
+  // Has someone else push a commit to its branch, of what the function makes of a clone they have, so
+  // that the test's repository hasn't it. Gives its hash.
+  push: (change: (clone: string) => void) => string;
   // Has the next request that's of it, and that the failure is of, fail as it says.
   fail: (failing: Omit<z.input<typeof failure>, "pull">) => Promise<void>;
+  // Waits until Paseo has found it.
+  found: () => Promise<void>;
   // What Better Diff has asked of it.
   asked: () => Promise<Asked[]>;
 }
@@ -158,8 +165,33 @@ async function openPull(
 
       return reviews;
     },
+    push: (change) => {
+      const clone = join(servedFor(repository), randomUUID());
+      const from = fork?.directory ?? directory;
+
+      runGit(repository, ["clone", "--quiet", "--branch", head, from, clone]);
+      change(clone);
+
+      const pushed = commit(clone, "Pushed by someone else");
+
+      runGit(clone, ["push", "--quiet"]);
+
+      return pushed;
+    },
     fail: async (failing) => {
       await tell({ do: "fail", failing: { ...failing, pull: url } }, z.null());
+    },
+    found: async () => {
+      await expect
+        .poll(
+          async () => {
+            const isFound = await tell({ do: "isFound", url }, z.boolean());
+
+            return isFound;
+          },
+          { timeout: 20_000 },
+        )
+        .toBe(true);
     },
     asked: async () => {
       const all = await tell({ do: "asked", url }, z.array(asked));

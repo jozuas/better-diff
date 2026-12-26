@@ -2,6 +2,7 @@ import { rmSync } from "node:fs";
 
 import type { FullConfig } from "@playwright/test";
 
+import { giveGh } from "./gh";
 import { startGitHub } from "./github-server";
 import { addTestAgent, daemons, homeOf, paseoUi, passAddress, pinPaseo } from "./paseo";
 import type { Daemon } from "./paseo";
@@ -28,7 +29,7 @@ async function start(daemon: Daemon): Promise<void> {
   // A run that was killed leaves its daemon running.
   await stop(daemon);
   rmSync(homeOf(daemon), { recursive: true, force: true });
-  passAddress(daemon, await paseoUi(daemon, ["start"]));
+  passAddress(daemon, await paseoUi(daemon, ["start"], giveGh(daemon)));
   await addTestAgent(daemon);
 }
 
@@ -37,7 +38,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
   checkBrowsers(config.version);
   pinPaseo();
 
-  // Before the daemons, which run gh with the environment they start in.
+  // Before the daemons, whose gh asks it from the start.
   const stopGitHub = await startGitHub();
 
   // One at a time: each installs the plugin from the checkout, which two at once fail to.

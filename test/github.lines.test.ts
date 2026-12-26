@@ -2,9 +2,10 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { commit, hashOf } from "./commits";
-import { answered, lines, readPull, readThread, refused, withPull } from "./github-asking";
+import { answered, readPull, readThread, refused, withPull } from "./github-asking";
 import { documents } from "./github-documents";
 import { hunkTo } from "./github-lines";
+import { lines } from "./lines";
 import { inDirectory, inRepository, runGit, timeout, writeFile } from "./repository";
 
 const body = "Why?";

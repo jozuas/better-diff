@@ -50,10 +50,14 @@ export function pinPaseo(): void {
   }).trim();
 }
 
-// Runs the paseo-ui skill's script, against the daemon. Asynchronously, so a test's timeout can
-// stop a test waiting on it, and killed after a minute, since nothing stops global setup waiting on
-// a daemon that doesn't answer.
-export async function paseoUi(daemon: Daemon, args: readonly string[]): Promise<string> {
+// Runs the paseo-ui skill's script, against the daemon, with what's given in its environment as well.
+// Asynchronously, so a test's timeout can stop a test waiting on it, and killed after a minute, since
+// nothing stops global setup waiting on a daemon that doesn't answer.
+export async function paseoUi(
+  daemon: Daemon,
+  args: readonly string[],
+  environment: NodeJS.ProcessEnv = {},
+): Promise<string> {
   const output = await new Promise<string>((resolve, reject) => {
     const child = execFile(
       paseoUiScript,
@@ -62,7 +66,12 @@ export async function paseoUi(daemon: Daemon, args: readonly string[]): Promise<
         encoding: "utf8",
         timeout: 60_000,
         // Playwright forces colour in its workers, which would put escape codes in what paseo prints.
-        env: { ...process.env, PASEO_UI_HOME: homeOf(daemon), FORCE_COLOR: "0" },
+        env: {
+          ...process.env,
+          ...environment,
+          PASEO_UI_HOME: homeOf(daemon),
+          FORCE_COLOR: "0",
+        },
       },
       (error, stdout) => {
         if (error === null) {
