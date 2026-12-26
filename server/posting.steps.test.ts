@@ -1,16 +1,15 @@
 import { expect, test } from "vitest";
 
 import type { Posting } from "../shared/posting";
-import { pendingWorld, posts, settles } from "../test/posting-cases";
+import { changesTo, pendingWorld, posts, settles, there } from "../test/posting-cases";
 import type { Came, Item } from "../test/posting-cases";
 import { pendingIn } from "../test/posting-checks";
-import { doing, goThrough, reviewsIn } from "../test/posting-steps";
-import { pullCommit, theirs } from "../test/posting-world";
-import type { World } from "../test/posting-world";
+import { goThrough, reviewsIn } from "../test/posting-steps";
+import { allHappened, pullCommit, theirs } from "../test/posting-world";
+import type { Happening, Operation, World } from "../test/posting-world";
 import type { Started } from "./attempts";
 import { markerOf } from "./review-marker";
 
-const review = "review 1";
 const url = "https://github.com/ada/app/pull/1#1";
 
 const lost = { kind: "unanswered", reason: "No answer" } as const;
@@ -38,36 +37,19 @@ const another: Started = {
   message: { kept: "", sent: "" },
 };
 
-function withAnother(world: World): World {
-  const kept = { "better-diff.posting.0": structuredClone(another) };
+const keepsAnother: Happening = {
+  to: "keep",
+  patch: { "better-diff.posting.0": structuredClone(another) },
+};
 
-  return { ...world, metadata: { ...world.metadata, ...kept } };
-}
-
-// The first review there is, without its first comment, as its author can delete one on GitHub's page.
-function withoutFirst(world: World): World {
-  const [first, ...rest] = world.reviews;
-
-  return first === undefined
-    ? world
-    : { ...world, reviews: [{ ...first, comments: first.comments.slice(1) }, ...rest] };
-}
-
-const theirReview = doing({ to: "create", commit: pullCommit, body: "", threads: [] });
+// A review of the user's own, started on GitHub's page at the same moment.
+const theirReview: Operation[] = [{ to: "create", commit: pullCommit, body: "", threads: [] }];
 
 // The other copy's, made and submitted long after it was asked for.
-const lateReview = doing(
+const lateReview: Operation[] = [
   { to: "create", commit: pullCommit, body: markerOf("0"), threads: [] },
   { to: "submit", id: "review 2", verdict: "COMMENT", body: markerOf("0") },
-);
-
-// Has the workspace keep these pending, as another copy of the plugin can.
-function keepingAll(items: readonly Item[]): (world: World) => World {
-  return (world) => ({
-    ...world,
-    metadata: { ...world.metadata, ...pendingWorld(items).metadata },
-  });
-}
+];
 
 type Meanwhile = Parameters<typeof goThrough>[2][];
 
@@ -87,7 +69,7 @@ test.each<[string, Case]>([
   [
     "GitHub doesn't say which reviews there are, to find an earlier try's",
     {
-      world: withAnother(pendingWorld(["one"])),
+      world: allHappened(pendingWorld(["one"]), [keepsAnother]),
       meanwhile: [{ to: "mine", answer: { to: "mine", came: lost } }],
       answer: stopped("unsettled"),
       left: [],
@@ -107,7 +89,7 @@ test.each<[string, Case]>([
   [
     "another copy of the plugin starts to post it as the review's made",
     {
-      meanwhile: [{ to: "keeps", nth: 3, happens: withAnother }],
+      meanwhile: [{ to: "keeps", nth: 3, happens: [keepsAnother] }],
       answer: stopped("elsewhere"),
       left: [],
     },
@@ -115,7 +97,7 @@ test.each<[string, Case]>([
   [
     "it's changed as the review's made",
     {
-      meanwhile: [{ to: "keeps", nth: 3, happens: keepingAll(["other"]) }],
+      meanwhile: [{ to: "keeps", nth: 3, happens: [changesTo(["other"])] }],
       answer: stopped("changed"),
       left: [],
     },
@@ -139,7 +121,7 @@ test.each<[string, Case]>([
   [
     "an earlier try's review is posted after all as it's made",
     {
-      world: withAnother(pendingWorld(["one"])),
+      world: allHappened(pendingWorld(["one"]), [keepsAnother]),
       meanwhile: [{ to: "mine", nth: 3, happens: lateReview }],
       answer: stopped("unsettled"),
       left: [["COMMENTED"]],
@@ -148,7 +130,7 @@ test.each<[string, Case]>([
   [
     "the review's deleted on GitHub",
     {
-      meanwhile: [{ to: "mine", nth: 2, happens: doing({ to: "remove", id: review }) }],
+      meanwhile: [{ to: "mine", nth: 2, happens: [there("discards")] }],
       answer: stopped("changed"),
       left: [],
     },
@@ -157,7 +139,7 @@ test.each<[string, Case]>([
     "a comment of the review's is deleted on GitHub",
     {
       items: ["one", "other"],
-      meanwhile: [{ to: "mine", nth: 2, happens: withoutFirst }],
+      meanwhile: [{ to: "mine", nth: 2, happens: [there("takesOut")] }],
       answer: stopped("changed"),
       left: [],
     },
@@ -165,7 +147,7 @@ test.each<[string, Case]>([
   [
     "a comment's added to the review on GitHub",
     {
-      meanwhile: [{ to: "mine", nth: 2, happens: doing({ to: "addThere" }) }],
+      meanwhile: [{ to: "mine", nth: 2, happens: [there("adds")] }],
       answer: stopped("pending", url),
       left: [[...one, theirs]],
     },
@@ -204,49 +186,31 @@ test.each<[string, Case]>([
 );
 
 test("an earlier try isn't settled where GitHub doesn't say which reviews there are", async () => {
-  const { came } = await goThrough(settles("a", 1), withAnother(pendingWorld(["one"])), {
-    to: "mine",
-    answer: { to: "mine", came: lost },
-  });
+  const { came } = await goThrough(
+    settles("a", 1),
+    allHappened(pendingWorld(["one"]), [keepsAnother]),
+    {
+      to: "mine",
+      answer: { to: "mine", came: lost },
+    },
+  );
 
   expect(came).toStrictEqual({ isSettled: false });
 });
 
-test.each<Item>(["one", "reply"])(
-  "a posted %s that pends again no longer does once that's settled",
-  async (item) => {
-    const posted = await goThrough(posts("a", [item]), pendingWorld([item]));
-    const again = keepingAll([item])(posted.world);
-    const { came, world } = await goThrough(settles("b", 1), again);
+test("nothing's submitted that was on GitHub just before, and what was posted there is all that no longer pends", async () => {
+  const items: Item[] = ["one", "other", "message"];
 
-    expect(pendingIn(again)).toStrictEqual([item, ""]);
-    expect(came).toStrictEqual({ isSettled: true });
-    expect(pendingIn(world)).toStrictEqual([""]);
-  },
-);
-
-test("a review that says what others before it did isn't taken for one of those where it wasn't made", async () => {
-  const place = { path: "a.txt", side: "RIGHT", line: 1 } as const;
-  const says = { commit: pullCommit, body: "", threads: [{ place, body: "one" }] };
-
-  const before = ["review 1", "review 2", "review 3"].flatMap((id) => [
-    { to: "create", ...says } as const,
-    { to: "submit", id, verdict: "COMMENT", body: "" } as const,
-  ]);
-
-  const tried = await goThrough(posts("a", ["one"]), doing(...before)(pendingWorld(["one"])), {
-    to: "create",
-    answer: { to: "create", came: isUnsure },
+  const { came, world, asked } = await goThrough(posts("a", items), pendingWorld(items), {
+    to: "mine",
+    nth: 2,
+    happens: [there("takesOut"), there("submits")],
   });
 
-  const settled = await goThrough(settles("b", 1), tried.world);
-
-  expect(settled.came).toStrictEqual({ isSettled: true });
-  expect(pendingIn(settled.world)).toStrictEqual(["one", ""]);
-
-  const { came } = await goThrough(posts("c", ["one"], 1), settled.world);
-
-  expect(came).toMatchObject({ kind: "posted", comments: 1 });
+  expect(came).toStrictEqual({ kind: "posted", url, comments: 1, replies: 0, left: [] });
+  expect(asked).not.toContain("submit");
+  expect(reviewsIn(world)).toStrictEqual([["COMMENTED", "other"]]);
+  expect(pendingIn(world)).toStrictEqual(["one", "message"]);
 });
 
 // As GitHub limits how much it's asked.

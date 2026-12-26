@@ -4,7 +4,7 @@ import { keptIn } from "../shared/kept-review";
 import type { Posting } from "../shared/posting";
 import type { Came, Item } from "./posting-cases";
 import type { Reached } from "./posting-checker";
-import { theirs } from "./posting-world";
+import { pullCommit, theirs } from "./posting-world";
 import type { World } from "./posting-world";
 
 // What's to hold beside what always does.
@@ -20,6 +20,8 @@ export interface Expected {
   // Whether all of it's posted in the end, or what's left settled.
   isPostedInTheEnd?: boolean;
   isSettledInTheEnd?: boolean;
+  // The reviews that were there as it started, by their IDs.
+  known: readonly string[];
 }
 
 // What the workspace keeps pending, by what each says, the message last.
@@ -50,16 +52,30 @@ function saidIn({ body, comments }: Review): string[] {
   return [body, ...comments.map((comment) => comment.body)];
 }
 
-function hasTheirs(review: Review): boolean {
-  return saidIn(review).includes(theirs);
+// All that Better Diff's own reviews say that were submitted.
+function postedIn({ reviews }: World): string[] {
+  return reviews
+    .filter((review) => review.madeFor !== undefined && isSubmitted(review))
+    .flatMap(saidIn);
+}
+
+// All that's been posted since on the pull request's commit, by whoever.
+function postedSince({ reviews }: World, { known }: Expected): string[] {
+  return reviews
+    .filter(
+      (review) => isSubmitted(review) && review.commit === pullCommit && !known.includes(review.id),
+    )
+    .flatMap(saidIn);
 }
 
 // Why what's there is wrong, whatever's been answered.
-function wrongIn(world: World, { items, isSubmittedByHand = false }: Expected): string | undefined {
+function wrongIn(world: World, expected: Expected): string | undefined {
+  const { items, isSubmittedByHand = false } = expected;
   const pending = pendingIn(world);
-  const posted = world.reviews.filter(isSubmitted).flatMap(saidIn);
+  const posted = postedIn(world);
   const twice = items.find((item) => posted.filter((each) => each === item).length > 1);
-  const lost = items.find((item) => !pending.includes(item) && !posted.includes(item));
+  const there = postedSince(world, expected);
+  const lost = items.find((item) => !pending.includes(item) && !there.includes(item));
 
   if (twice !== undefined) {
     return `${twice} is posted twice`;
@@ -74,17 +90,17 @@ function wrongIn(world: World, { items, isSubmittedByHand = false }: Expected): 
   }
 
   return !isSubmittedByHand &&
-    world.reviews.some((each) => hasTheirs(each) && (each.isDeleted || isSubmitted(each)))
+    world.reviews.some((each) => each.isTheirs && (each.isDeleted || isSubmitted(each)))
     ? "what the user wrote on GitHub is deleted, or submitted"
     : undefined;
 }
 
 // Whether there's a review an attempt made that still pends, or something that's posted still does.
-function hasLeft({ reviews }: World, pending: readonly string[], items: readonly Item[]): boolean {
-  const posted = new Set(reviews.filter(isSubmitted).flatMap(saidIn));
+function hasLeft(world: World, pending: readonly string[], items: readonly Item[]): boolean {
+  const posted = new Set(postedIn(world));
 
   return (
-    reviews.some((review) => review.madeFor !== undefined && isPending(review)) ||
+    world.reviews.some((review) => review.madeFor !== undefined && isPending(review)) ||
     items.some((item) => posted.has(item) && pending.includes(item))
   );
 }
@@ -96,7 +112,7 @@ function wrongPosting(
   pending: readonly string[],
   { isKeptAgain = false }: Expected,
 ): string | undefined {
-  const there = made.filter((review) => !review.isDeleted && !hasTheirs(review));
+  const there = made.filter((review) => !review.isDeleted && !review.isTheirs);
 
   if (came.kind !== "posted") {
     return there.length > 0 && !(came.kind === "stopped" && came.why === "unsettled")

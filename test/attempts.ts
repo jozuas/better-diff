@@ -93,10 +93,19 @@ export function reviewOf(
   };
 }
 
-// A review of the viewer's, and whether it's the one the attempt made.
+// A review of the viewer's, and what tells that it's the one the attempt made, if anything does: its
+// mark, or where none has that, one of its threads.
 interface Other {
   given: (made: Made) => Partial<ViewerReview>;
-  isIt: (made: Made) => boolean;
+  has: (made: Made) => "mark" | "thread" | undefined;
+}
+
+function threadIn(threads: readonly Said[]): "thread" | undefined {
+  return threads.length > 0 ? "thread" : undefined;
+}
+
+function nothing(): undefined {
+  return undefined;
 }
 
 function submitted(given: Partial<ViewerReview> = {}): () => Partial<ViewerReview> {
@@ -104,33 +113,39 @@ function submitted(given: Partial<ViewerReview> = {}): () => Partial<ViewerRevie
 }
 
 const others: readonly Other[] = [
-  // With the mark, as it pends.
-  { given: () => ({}), isIt: () => true },
-  // Posted, saying the same, which nothing tells of one with a message alone.
-  { given: submitted(), isIt: hasComments },
-  // The same with a thread more, which one with replies alone hasn't.
+  // With the mark, as it pends, and once it's posted with it.
+  { given: () => ({}), has: () => "mark" },
+  { given: () => ({ state: "COMMENTED" }), has: () => "mark" },
+  // Posted, saying the same.
+  { given: submitted(), has: ({ threads }) => threadIn(threads) },
+  // The same, with a thread more, and with its first one alone.
   {
     given: (made) => submitted({ comments: [...reviewOf(made).comments, elsewhere] })(),
-    isIt: ({ threads }) => threads.length > 0,
+    has: ({ threads }) => threadIn(threads),
+  },
+  {
+    given: ({ threads }) => submitted({ comments: threads.slice(0, 1) })(),
+    has: ({ threads }) => threadIn(threads),
   },
   // The same, but not posted, or on another commit.
-  { given: () => ({ body: "Hm" }), isIt: () => false },
-  { given: submitted({ commit: "b".repeat(40) }), isIt: () => false },
+  { given: () => ({ body: "Hm" }), has: nothing },
+  { given: submitted({ commit: "b".repeat(40) }), has: nothing },
   // Without what it was to say.
-  { given: submitted({ comments: [] }), isIt: () => false },
-  { given: submitted({ comments: [elsewhere] }), isIt: () => false },
+  { given: submitted({ comments: [] }), has: nothing },
+  { given: submitted({ comments: [elsewhere] }), has: nothing },
 ];
 
 const several = fc.array(fc.constantFrom(...others), { maxLength: 5 });
 
-// An attempt, the viewer's reviews now, with the ID of the last there was before it, and the first of
-// those since that it made.
+// An attempt, with the ID of the last of the viewer's reviews there was before it, all there are now,
+// and the one of those since that it made, if that can be told.
 export const madeAmong = fc.tuple(anyMade, several, several).map(([made, before, since]) => {
   const reviews = [...before, ...since].map(({ given }, at) =>
     reviewOf(made, { ...given(made), id: `PRR_${at}` }),
   );
 
-  const at = since.findIndex(({ isIt }) => isIt(made));
+  const tells = since.map(({ has }) => has(made));
+  const at = tells.indexOf(tells.includes("mark") ? "mark" : "thread");
 
   return {
     reviews,

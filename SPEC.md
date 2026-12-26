@@ -576,7 +576,7 @@ Everyone sees a second review on GitHub, and is told of it, so none is ever post
 - That it's being posted is kept on the workspace first, under a key of the attempt's own.
 - The review's made on GitHub as a pending one, with every comment at once, which only whoever posts it sees, on the commit the lines are of, so that a push meanwhile moves none. Its text is the attempt's mark until it's submitted, which takes the review's own message in its place, so Better Diff knows its own review again and nobody else sees the mark. Its replies are added to it, and once everything's been read again, and nothing else is posting any of it, it's submitted.
 - After whatever fails, or never answers, GitHub is asked what's there, as it can say that something failed which it's done.
-- Where Better Diff stopped in between, the next time the workspace's panel opens, or a review's posted, it looks for what it left: where the review was submitted, what was posted no longer pends, and else the pending one is deleted, and its comments stay pending. It's never submitted later, on its own.
+- Where Better Diff stopped in between, the next time the workspace's panel opens, or a review's posted, it looks for what it left: where the review was submitted, what was posted no longer pends, and else the pending one is deleted, unless something else has been written in it on GitHub, and its comments stay pending. It's never submitted later, on its own.
 - A review the viewer has pending on GitHub, started there, isn't touched. GitHub keeps one for each person, so none can be posted until it's submitted or discarded there, and the review says so, with a link.
 
 ### Sending threads to an agent

@@ -118,33 +118,35 @@ export function isReady(
   );
 }
 
-// Whether the review has every thread the attempt was to start, or where it was to start none, just its
-// replies. Without either, there's nothing to tell it by.
-function hasAll(review: ViewerReview, { comments, replies }: Contents): boolean {
-  const said = saidIn(review);
+// Whether the review has any thread the attempt was to start.
+function hasThreadOf(review: ViewerReview, { comments }: Contents): boolean {
+  const { threads } = saidIn(review);
 
-  return comments.length > 0
-    ? isWithin(sentOf(comments), said.threads)
-    : replies.length > 0 && said.threads.length === 0 && isSame(said.replies, sentOf(replies));
+  return comments.some(({ sent }) => threads.includes(sent));
 }
 
 // The review of the viewer's that an attempt made, where that stopped before it knew which: the one
 // with its mark, or, as whoever comes upon it on GitHub's own page and submits it there can take that
-// out, one posted since on the same commit that says the same.
+// out, and some of its comments, one posted since on the same commit that has any of its threads. So
+// one without comments isn't known where it's lost its mark, but nothing of the attempt's was posted
+// with it then, as replies are only added to a review that's known.
 export function reviewMadeBy(
   reviews: readonly ViewerReview[],
   id: string,
   attempt: Contents & { commit: string; last: string | null },
 ): ViewerReview | undefined {
   const last = reviews.findIndex((review) => review.id === attempt.last);
+  const since = reviews.slice(last + 1);
 
-  return reviews
-    .slice(last + 1)
-    .find(
+  return (
+    since.find((review) => attemptOf(review.body) === id) ??
+    since.find(
       (review) =>
-        attemptOf(review.body) === id ||
-        (review.state !== "PENDING" && review.commit === attempt.commit && hasAll(review, attempt)),
-    );
+        review.state !== "PENDING" &&
+        review.commit === attempt.commit &&
+        hasThreadOf(review, attempt),
+    )
+  );
 }
 
 // What of an attempt was posted with the review, which can have been changed on GitHub's own page.

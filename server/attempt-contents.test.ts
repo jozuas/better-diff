@@ -56,7 +56,7 @@ test.each<[string, Change, boolean, boolean]>([
   },
 );
 
-test("the review an attempt made is the first since that has its mark, or was posted on its commit, saying what it was to say", () => {
+test("the review an attempt made is the first since that has its mark, or where none does, that was posted on its commit with any of its threads", () => {
   fc.assert(
     fc.property(madeAmong, ({ reviews, attempt, its }) => {
       expect(reviewMadeBy(reviews, attemptId, attempt)).toBe(its);

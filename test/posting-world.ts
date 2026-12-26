@@ -10,8 +10,10 @@ export const pullCommit = "a".repeat(40);
 export const theirs = "written on GitHub";
 
 interface Review extends ViewerReview {
-  // The attempt it was made for, by the mark it was made with.
+  // The attempt it was made for, by the mark it was made with: none where a user made it.
   madeFor: string | undefined;
+  // Whether a user has written something in it, on GitHub's own page.
+  isTheirs: boolean;
   isDeleted: boolean;
 }
 
@@ -21,27 +23,38 @@ export interface World {
   reviews: Review[];
   // The reviews as they were before the last change of them, for a list of them that's behind.
   before: Review[];
+  // What happens at the moment that the next review's made, before that's answered, one after another.
+  asMade: readonly Happening[];
 }
 
-// What posting asks of the host and of GitHub, one at a time, and what a user does on GitHub's page.
-export type Operation =
+// What a user does to the review they have pending on GitHub, on its own page: submits it, with nothing
+// written for its text, adds a comment to it, or to one started for that, takes out its first comment,
+// or discards it.
+export type Hand = "submits" | "adds" | "takesOut" | "discards";
+
+// What the workspace is to keep, and what a user does on GitHub's own page, to the review pending there,
+// or to post one of their own at once.
+export type Happening =
   | { to: "keep"; patch: Metadata }
+  | { to: "there"; does: Hand }
+  | { to: "postThere"; commit: string; threads: readonly DraftThread[] };
+
+// That, and what else posting asks of the host and of GitHub, one at a time.
+export type Operation =
+  | Happening
   | { to: "keeps" }
   | { to: "mine" }
   | { to: "read"; id: string }
   | { to: "create"; commit: string; body: string; threads: readonly DraftThread[] }
   | { to: "reply"; id: string; body: string }
   | { to: "submit"; id: string; verdict: Verdict; body: string }
-  | { to: "remove"; id: string }
-  // On GitHub's page: to submit whatever's pending there, with a text or none, and to add a comment.
-  | { to: "submitThere"; body: string | undefined }
-  | { to: "addThere" };
+  | { to: "remove"; id: string };
 
 type Came<Asked extends keyof GitHubReviews> = Awaited<ReturnType<GitHubReviews[Asked]>>;
 
 // What comes of each.
 export type Answer =
-  | { to: "keep" | "submitThere" | "addThere" }
+  | { to: "keep" | "there" | "postThere" }
   | { to: "keeps"; came: Metadata }
   | { to: "mine"; came: Came<"mine"> }
   | { to: "read"; came: Came<"read"> }
@@ -108,6 +121,7 @@ function reviewOf(
     commit,
     comments: threads.map((thread, index) => commentOf(`${id}, ${index}`, thread)),
     madeFor: attemptOf(body),
+    isTheirs: false,
     isDeleted: false,
   };
 }
@@ -185,29 +199,61 @@ const onTheirs: DraftThread = {
   body: theirs,
 };
 
-function submittedThere(world: World, body: string | undefined): World {
-  const pending = world.reviews.find(isPending);
+// What the review is once the user's done it, but to submit one that isn't there.
+function byHand(review: Review, does: Hand): Review {
+  const { comments } = review;
 
-  return pending === undefined
-    ? world
-    : withReview(world, { ...pending, state: "COMMENTED", body: body ?? pending.body });
+  const now: Record<Hand, Partial<Review>> = {
+    submits: { state: "COMMENTED", body: "" },
+    adds: { comments: [...comments, commentOf(`${review.id}, theirs`, onTheirs)], isTheirs: true },
+    takesOut: { comments: comments.slice(1) },
+    discards: { isDeleted: true },
+  };
+
+  return { ...review, ...now[does] };
 }
 
-function addedThere(world: World): World {
+function doneThere(world: World, does: Hand): World {
   const { reviews } = world;
+  const pending = reviews.find(isPending);
 
-  const own =
-    reviews.find(isPending) ?? reviewOf(world, { body: "", commit: pullCommit, threads: [] });
+  if (pending !== undefined) {
+    return withReview(world, byHand(pending, does));
+  }
 
-  const comments = [...own.comments, commentOf(`${own.id}, theirs`, onTheirs)];
+  const started = reviewOf(world, { body: "", commit: pullCommit, threads: [] });
 
-  return changed(world, [...reviews.filter(({ id }) => id !== own.id), { ...own, comments }]);
+  return does === "adds" ? changed(world, [...reviews, byHand(started, does)]) : world;
+}
+
+function postedThere(
+  world: World,
+  { commit, threads }: Extract<Operation, { to: "postThere" }>,
+): World {
+  const review = reviewOf(world, { body: "", commit, threads });
+
+  return changed(world, [...world.reviews, { ...review, state: "COMMENTED" }]);
 }
 
 function readById({ reviews }: World, id: string): ViewerReview | null {
   const found = reviews.find((review) => review.id === id && !review.isDeleted);
 
   return found === undefined ? null : shown(found);
+}
+
+function happened(world: World, happening: Happening): World {
+  if (happening.to === "keep") {
+    return { ...world, metadata: kept(world.metadata, happening.patch) };
+  }
+
+  return happening.to === "there"
+    ? doneThere(world, happening.does)
+    : postedThere(world, happening);
+}
+
+// The world once they've all happened, one after another.
+export function allHappened(world: World, [first, ...rest]: readonly Happening[]): World {
+  return first === undefined ? world : allHappened(happened(world, first), rest);
 }
 
 function created(
@@ -220,21 +266,17 @@ function created(
   }
 
   const review = reviewOf(world, operation);
+  const { asMade } = world;
+  const made = changed({ ...world, asMade: [] }, [...world.reviews, review]);
 
   return {
-    world: changed(world, [...world.reviews, review]),
+    world: allHappened(made, asMade),
     answer: { to: "create", came: { kind: "done", review: shown(review) } },
   };
 }
 
 // Does it, and says what comes of it.
 export function done(world: World, operation: Operation, rules: Rules): Done {
-  if (operation.to === "keep") {
-    const metadata = kept(world.metadata, operation.patch);
-
-    return { world: { ...world, metadata }, answer: { to: operation.to } };
-  }
-
   if (operation.to === "keeps") {
     return { world, answer: { to: operation.to, came: world.metadata } };
   }
@@ -253,14 +295,7 @@ export function done(world: World, operation: Operation, rules: Rules): Done {
     return created(world, operation, rules);
   }
 
-  if (operation.to === "submitThere") {
-    return {
-      world: submittedThere(world, operation.body),
-      answer: { to: operation.to },
-    };
-  }
-
-  return operation.to === "addThere"
-    ? { world: addedThere(world), answer: { to: operation.to } }
-    : changedReview(world, operation);
+  return operation.to === "reply" || operation.to === "submit" || operation.to === "remove"
+    ? changedReview(world, operation)
+    : { world: happened(world, operation), answer: { to: operation.to } };
 }

@@ -1,6 +1,15 @@
 import { expect, test } from "vitest";
 
-import { byHand, posts, postsAndSettles, savesAgain, settles, surely } from "../test/posting-cases";
+import {
+  byHand,
+  posts,
+  postsAndSettles,
+  repeats,
+  savesAgain,
+  settles,
+  surely,
+  there,
+} from "../test/posting-cases";
 import type { Came, Item } from "../test/posting-cases";
 import type { Runner } from "../test/posting-checker";
 import { without } from "../test/posting-rules";
@@ -113,7 +122,8 @@ test.each<[string, Tried]>([
   [
     "posted as another copy keeps the review as it was before that, and again after",
     {
-      stages: [[posts("a", ["one"]), savesAgain("b")], [posts("c", ["one"], 1)]],
+      items: several,
+      stages: [[posts("a", several), savesAgain("b")], [posts("c", several, 1)]],
       faults: 1,
       isKeptAgain: true,
     },
@@ -128,10 +138,49 @@ test.each<[string, Tried]>([
     },
   ],
   [
+    "only replies, settled once another copy has kept them as they were before they were posted",
+    {
+      items: ["reply"],
+      stages: [[posts("a", ["reply"]), savesAgain("b")], [surely(settles("c", 1))]],
+      faults: 1,
+      isKeptAgain: true,
+      ...isSettled,
+    },
+  ],
+  [
+    "that says what others of the viewer's did, posted again where that goes wrong",
+    {
+      earlier: [repeats(["other"]), repeats(["other"]), repeats(["one"])],
+      stages: [[posts("a", ["one"])], [surely(posts("b", ["one"], 1))]],
+      faults: 1,
+      ...isPosted,
+    },
+  ],
+  [
+    "that says what one of the viewer's does on another commit since, settled where posting it goes wrong",
+    {
+      stages: [
+        [posts("a", ["one"])],
+        [byHand("user", repeats(["one"], "c".repeat(40)))],
+        [surely(settles("b", 1))],
+      ],
+      faults: 1,
+      ...isSettled,
+    },
+  ],
+  [
+    "that says what one the viewer posts on GitHub's page at once does, and settled after",
+    {
+      stages: [[posts("a", ["one"]), byHand("user", repeats(["one"]))], [surely(settles("b", 1))]],
+      faults: 1,
+      ...isSettled,
+    },
+  ],
+  [
     "submitted on GitHub's page as it's posted, and posted again after",
     {
       items: several,
-      stages: [[posts("a", several), byHand("user", "submits")], [posts("b", several, 1)]],
+      stages: [[posts("a", several), byHand("user", there("submits"))], [posts("b", several, 1)]],
       faults: 1,
       isSubmittedByHand: true,
     },
@@ -139,9 +188,23 @@ test.each<[string, Tried]>([
   [
     "added to and submitted on GitHub's page as it's posted, and posted again after",
     {
-      stages: [[posts("a", ["one"]), byHand("user", "adds", "submits")], [posts("b", ["one"], 1)]],
+      stages: [
+        [posts("a", ["one"]), byHand("user", there("adds"), there("submits"))],
+        [posts("b", ["one"], 1)],
+      ],
       faults: 1,
       isSubmittedByHand: true,
+    },
+  ],
+  [
+    "submitted on GitHub's page without its first comment, and settled after",
+    {
+      items: ["one", "other", "message"],
+      asMade: [there("takesOut"), there("submits")],
+      stages: [[posts("a", ["one", "other", "message"])], [surely(settles("b", 1))]],
+      faults: 1,
+      isSubmittedByHand: true,
+      ...isSettled,
     },
   ],
   [
@@ -150,7 +213,7 @@ test.each<[string, Tried]>([
       items: ["one", "message"],
       stages: [
         [posts("a", ["one", "message"])],
-        [byHand("user", "submits")],
+        [byHand("user", there("submits"))],
         [surely(settles("b", 1))],
       ],
       faults: 1,
@@ -175,7 +238,7 @@ test.each<[Rule, string, (leave: Leave) => Tried]>([
     "one is posted twice",
     (leave) => ({
       stages: [
-        [leave(posts("a", ["one"])), byHand("user", "submits")],
+        [leave(posts("a", ["one"])), byHand("user", there("submits"))],
         [leave(posts("b", ["one"], 1))],
       ],
       faults: 1,
@@ -228,7 +291,7 @@ test.each<[Rule, string, (leave: Leave) => Tried]>([
     (leave) => ({
       stages: [
         [leave(posts("a", ["one"]))],
-        [byHand("user", "adds")],
+        [byHand("user", there("adds"))],
         [leave(posts("b", ["one"], 1))],
       ],
       faults: 1,

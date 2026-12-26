@@ -42,7 +42,7 @@ function same<Value>(value: Value): Value {
 }
 
 function withChanges(
-  { paseo, reviews, onPage }: Asked,
+  { paseo, reviews, happen }: Asked,
   { reads = same, keeps = same, lists = same, sees = same, told = same }: Changes,
 ): Asked {
   // Whether its review is there, and not submitted yet.
@@ -88,7 +88,7 @@ function withChanges(
   };
 
   return {
-    onPage,
+    happen,
     reviews: changed,
     paseo: {
       workspaces: {

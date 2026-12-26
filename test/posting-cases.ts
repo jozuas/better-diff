@@ -1,16 +1,18 @@
 import { postings } from "../server/posting";
+import { repliesKept } from "../server/replies";
 import { reviewsKept } from "../server/reviews";
 import type { Input } from "../server/to-post";
 import { inTurns } from "../server/workspace-metadata";
 import { keepingReplies } from "../shared/kept-replies";
 import { keeping } from "../shared/kept-review";
+import { postReviewRpc, settlePostingRpc } from "../shared/posting";
 import type { Posting } from "../shared/posting";
 import { noReview } from "../shared/review";
 import type { ReviewComment } from "../shared/review";
 import type { Runner } from "./posting-checker";
 import type { Asked } from "./posting-replay";
 import { pullCommit } from "./posting-world";
-import type { World } from "./posting-world";
+import type { Hand, Happening, World } from "./posting-world";
 import { replyOf } from "./replies";
 
 // What came of what's run: of posting, or of settling, or that a user did something by hand.
@@ -52,25 +54,44 @@ function given(items: readonly Item[]): Given {
   };
 }
 
-// What there is as the items pend, and nothing's been posted.
-export function pendingWorld(items: readonly Item[]): World {
+// What the workspace keeps as the items pend.
+function keeps(items: readonly Item[]): World["metadata"] {
   const review = given(items);
 
   return {
-    metadata: {
-      ...keeping({
-        review: {
-          ...noReview,
-          comments: review.comments.map(({ comment }) => comment),
-          message: review.message,
-        },
-        taken: [],
-      }),
-      ...keepingReplies({ replies: [...review.replies], taken: [] }),
-    },
-    reviews: [],
-    before: [],
+    ...keeping({
+      review: {
+        ...noReview,
+        comments: review.comments.map(({ comment }) => comment),
+        message: review.message,
+      },
+      taken: [],
+    }),
+    ...keepingReplies({ replies: [...review.replies], taken: [] }),
   };
+}
+
+// What there is as the items pend, and nothing's been posted.
+export function pendingWorld(items: readonly Item[]): World {
+  return { metadata: keeps(items), reviews: [], before: [], asMade: [] };
+}
+
+// Has the items pend here, in place of those that did.
+export function changesTo(items: readonly Item[]): Happening {
+  return { to: "keep", patch: keeps(items) };
+}
+
+// Has a review of the user's own, posted on GitHub's page, say what the comments of the items do, on the
+// same lines, of the commit.
+export function repeats(items: readonly Item[], commit = pullCommit): Happening {
+  const threads = given(items).comments.map(({ comment: { body }, place }) => ({ place, body }));
+
+  return { to: "postThere", commit, threads };
+}
+
+// Does what a user does to the review they have pending on GitHub, on its own page.
+export function there(does: Hand): Happening {
+  return { to: "there", does };
 }
 
 // How long after the one before each stage starts: longer than GitHub can take to make a review.
@@ -94,7 +115,7 @@ function inputOf(items: readonly Item[]): Input {
 
 // A copy of the plugin of its own, started in a stage, and whose next attempt has the ID.
 function copyOf({ reviews }: Asked, stage: number, id: string): ReturnType<typeof postings> {
-  return postings(inTurns(), {
+  const { post, settle } = postings(inTurns(), {
     reviewsOf: () => reviews,
     placesOf: async ({ comments: placed }) => {
       const places = await Promise.resolve(
@@ -111,6 +132,12 @@ function copyOf({ reviews }: Asked, stage: number, id: string): ReturnType<typeo
     now: () => stage * apart,
     newId: () => id,
   });
+
+  // As the RPCs' schemas give what's answered.
+  return {
+    post: async (...asks) => postReviewRpc.output.parse(await post(...asks)),
+    settle: async (...asks) => settlePostingRpc.output.parse(await settle(...asks)),
+  };
 }
 
 // Has a copy of the plugin post the items to the pull request in a stage. The name's its attempt's ID
@@ -162,36 +189,44 @@ export function surely(runner: Runner<Came>): Runner<Came> {
   return { ...runner, isReliable: true };
 }
 
-// Has another copy of the plugin, with its own turns, make a change to the review that changes nothing:
-// it keeps the review as it was as it read it, and so what's been posted meanwhile pends again.
+// Has another copy of the plugin, with its own turns, make a change to the review, and one to its
+// replies, that change nothing: it keeps each as it was as it read it, and so what's been posted
+// meanwhile pends again.
 export function savesAgain(name: string): Runner<Came> {
   return {
     name,
     run: async ({ paseo }) => {
-      const writes = [{ write: 1, changes: [{ kind: "unmark" as const, paths: [] }] }];
+      const by = { workspace: "w", writer: name };
+      const unmarks = { kind: "unmark" as const, paths: [] };
+      const deletes = { kind: "delete" as const, id: 0 };
 
-      await reviewsKept().change({ workspace: "w", writer: name, writes }, { paseo });
+      await reviewsKept().change({ ...by, writes: [{ write: 1, changes: [unmarks] }] }, { paseo });
+      await repliesKept().change({ ...by, writes: [{ write: 1, changes: [deletes] }] }, { paseo });
 
       return { kind: "byHand" };
     },
   };
 }
 
-// Does what a user does by hand, on GitHub's own page.
-export function byHand(name: string, ...does: ("submits" | "adds")[]): Runner<Came> {
+// Has a user do each by hand, one after another.
+export function byHand(name: string, ...does: Happening[]): Runner<Came> {
   return {
     name,
     isReliable: true,
-    run: async ({ onPage }) => {
-      if (does.includes("adds")) {
-        await onPage({ to: "addThere" });
+    run: async ({ happen }) => {
+      async function next([first, ...rest]: readonly Happening[]): Promise<Came> {
+        if (first === undefined) {
+          return { kind: "byHand" };
+        }
+
+        await happen(first);
+
+        return next(rest);
       }
 
-      if (does.includes("submits")) {
-        await onPage({ to: "submitThere", body: "" });
-      }
+      const came = await next(does);
 
-      return { kind: "byHand" };
+      return came;
     },
   };
 }

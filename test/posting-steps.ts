@@ -11,15 +11,15 @@ type Asks = Operation["to"];
 
 // Something that happens just before one of the operations asked for, or that's answered to it, which
 // then isn't done.
-interface Happening {
+interface Meanwhile {
   // What it's to, and which of those that are to that, the first being 1.
   to: Asks;
   nth?: number;
-  happens?: (world: World) => World;
+  happens?: readonly Operation[];
   answer?: Answer;
 }
 
-export interface Went {
+interface Went {
   // What came of it, or nothing where it failed.
   came: Came | undefined;
   world: World;
@@ -34,24 +34,16 @@ export function reviewsIn({ reviews }: World): string[][] {
     .map(({ state, comments }) => [state, comments.map(({ body }) => body)].flat());
 }
 
-// Has the operations be done.
-export function doing(...operations: readonly Operation[]): (world: World) => World {
-  return (world) => {
-    let now = world;
-
-    for (const operation of operations) {
-      now = done(now, operation, rules).world;
-    }
-
-    return now;
-  };
+// The world once they've all been done, one after another.
+function allDone(world: World, [first, ...rest]: readonly Operation[]): World {
+  return first === undefined ? world : allDone(done(world, first, rules).world, rest);
 }
 
 // Runs it alone in the world, with what's to happen meanwhile, all of which has to.
 export async function goThrough(
   { run }: Runner<Came>,
   world: World,
-  ...happenings: readonly Happening[]
+  ...happenings: readonly Meanwhile[]
 ): Promise<Went> {
   const left = new Set(happenings);
   const asked: Asks[] = [];
@@ -70,7 +62,7 @@ export async function goThrough(
 
     const nth = asked.filter((each) => each === to).length;
     const happening = happenings.find((each) => each.to === to && (each.nth ?? 1) === nth);
-    const here = happening?.happens?.(before) ?? before;
+    const here = allDone(before, happening?.happens ?? []);
     const came = done(here, now.asks, rules);
 
     if (happening !== undefined) {
