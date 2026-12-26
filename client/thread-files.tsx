@@ -110,7 +110,7 @@ function ResolvedToggle({
       nativeID={id}
       accessibilityRole="button"
       accessibilityLabel={resolvedLabel(count)}
-      accessibilityState={{ expanded: showsResolved }}
+      aria-expanded={showsResolved}
       style={styles.resolved}
       onPress={() => {
         onShowResolved(!showsResolved);

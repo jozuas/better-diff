@@ -55,7 +55,7 @@ function Fold({ isFolded, onFold, children, ...folded }: ThreadFoldProps): React
       <Hoverable
         accessibilityRole="button"
         accessibilityLabel={said}
-        accessibilityState={{ expanded: !isFolded }}
+        aria-expanded={!isFolded}
         style={styles.fold}
         onPress={() => {
           onFold(!isFolded);
