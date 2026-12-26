@@ -145,8 +145,12 @@ test("a comment is on several lines from a line of the merge base to another, or
   expect(rangeOf(inBase, later)).toStrictEqual({ ...later, start });
   expect(rangeOf(inBase, inHead)).toStrictEqual({ ...inHead, start });
   expect(
-    [rangeOf(inBase, later), rangeOf(inBase, inWorktree), rangeOf(inBase, inHead)].map(
-      rangeNumbers,
-    ),
-  ).toStrictEqual(["3\u20135", "\u22123 to +4", "\u22123 to \u22123"]);
+    [
+      rangeOf(inBase, later),
+      rangeOf(inBase, inWorktree),
+      rangeOf(inBase, inHead),
+      rangeOf(inHead, inBase),
+      rangeOf(inHead, inWorktree),
+    ].map(rangeNumbers),
+  ).toStrictEqual(["3\u20135", "\u22123 to +4", "\u22123 to +3", "+3 to \u22123", "\u22123 to +4"]);
 });

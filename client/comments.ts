@@ -80,21 +80,27 @@ export function rangeOf(first: CommentTarget, last: CommentTarget): CommentTarge
   return { ...last, start };
 }
 
-const signs: Record<Side, string> = { old: "\u2212", new: "+" };
+// The sign of a line in a version next to one in another: of a removed line in the older of them, and
+// of an added one in the newer, as in the diff between them. So HEAD's is either.
+function signIn(version: Version, other: Version): string {
+  return version === "mergeBase" || other === "worktree" ? "\u2212" : "+";
+}
 
 // The numbers of a comment's lines, as the review numbers them, for a comment on several: from the
-// first to the last, and with each one's side where they're of different versions, as GitHub writes
+// first to the last, and with each one's sign where they're of different versions, as GitHub writes
 // them. Undefined for a comment on one line.
 export function rangeNumbers(target: CommentTarget): string | undefined {
-  const { side, line, start } = target;
+  const { line, start } = target;
 
   if (start === undefined) {
     return undefined;
   }
 
-  return versionOf(start) === versionOf(target)
+  const [first, last] = [versionOf(start), versionOf(target)];
+
+  return first === last
     ? `${String(start.line)}\u2013${String(line)}`
-    : `${signs[start.side]}${String(start.line)} to ${signs[side]}${String(line)}`;
+    : `${signIn(first, last)}${String(start.line)} to ${signIn(last, first)}${String(line)}`;
 }
 
 // What a comment on several lines says they are, as Linear says it, or nothing for one on one line.
