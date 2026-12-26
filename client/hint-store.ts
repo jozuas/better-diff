@@ -28,7 +28,7 @@ function holding(hints: readonly Hint[], having: Having): readonly Hint[] {
 }
 
 function written(shown: readonly Hint[]): string {
-  return shown.map(({ keys, does }) => `${keys}\t${does}`).join("\n");
+  return JSON.stringify(shown.map(({ keys, does, needs }) => [keys, does, needs]));
 }
 
 export function keyHints(): KeyHints {

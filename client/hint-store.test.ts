@@ -188,6 +188,16 @@ test("a store shows the hints of keys that act on what the panel has, as it's la
       expect(steps.filter((each) => changedUnheard(hearing, each))).toStrictEqual([]);
       expect(hearing.store.state()).toStrictEqual(modelled(steps));
     }),
+    {
+      examples: [
+        [
+          [
+            { show: [{ keys: "b", does: "c", needs: "comments" }], owner: "b" },
+            { show: [{ keys: "b", does: "c" }], owner: "b" },
+          ],
+        ],
+      ],
+    },
   );
 });
 
