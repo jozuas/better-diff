@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { GitHubFailure } from "../shared/github";
 import { threadsRead } from "../test/pull-threads";
-import { pullNotice, pullTitle } from "./pull-said";
+import { isReviewable, pullNotice, pullTitle } from "./pull-said";
 
 const pullRequest = {
   number: 12,
@@ -41,4 +41,14 @@ test("the review names the pull request, and says nothing more of one that's rea
   expect(
     pullNotice({ pullRequest: undefined, read: undefined, failure: { kind: "missing" } }),
   ).toBeUndefined();
+});
+
+test("there's a review to open for a pull request that's read, or that couldn't be, and for no other", () => {
+  const unread = { pullRequest, read: undefined, failure: undefined };
+  const failure: GitHubFailure = { kind: "signedOut" };
+
+  expect(isReviewable(unread)).toBe(false);
+  expect(isReviewable({ ...unread, read: threadsRead() })).toBe(true);
+  expect(isReviewable({ ...unread, failure })).toBe(true);
+  expect(isReviewable({ pullRequest: undefined, read: threadsRead(), failure })).toBe(false);
 });

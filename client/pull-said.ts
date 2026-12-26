@@ -20,6 +20,16 @@ const failures: Record<GitHubFailure["kind"], (named: Named, reason: string) => 
   unanswered: ({ number }, reason) => `Couldn't read pull request #${number}: ${reason}`,
 };
 
+// Whether there's a review to open for the pull request, though nothing's pending: once it's read, or
+// it couldn't be, as the review says what to do about it.
+export function isReviewable({
+  pullRequest,
+  read,
+  failure,
+}: Pick<PullRead, "pullRequest" | "read" | "failure">): boolean {
+  return pullRequest !== undefined && (read !== undefined || failure !== undefined);
+}
+
 // What the review says of the pull request where its threads would be, while they couldn't be read
 // the last time: what to do about it, or why, and that those shown may be out of date, where they
 // were read before.

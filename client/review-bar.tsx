@@ -12,6 +12,7 @@ import type { Rect } from "./menu";
 import { oneAtATime } from "./one-at-a-time";
 import type { WrittenNowhere } from "./placing";
 import { PullReadContext } from "./pull-context";
+import { isReviewable } from "./pull-said";
 import type { ReviewKeys } from "./review-keys";
 import { ReviewPanel } from "./review-panel";
 import type { ReviewPanelProps } from "./review-panel";
@@ -228,8 +229,7 @@ function useReviewHints({ comments, reviewable }: Pick<BarProps, "comments" | "r
 // button restores the review sent, and which says what's being written under a line is no
 // longer in its diffs, beside what discards it.
 export function ReviewBar(props: ReviewBarProps): ReactElement | null {
-  const { read } = useContext(PullReadContext);
-  const bar = { ...props, reviewable: read !== undefined };
+  const bar = { ...props, reviewable: isReviewable(useContext(PullReadContext)) };
 
   useReviewHints(bar);
 
