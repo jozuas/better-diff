@@ -5,7 +5,7 @@ import type { ReviewChange } from "../shared/review";
 import { added, changing, comment, deleted, told, typed, viewOf } from "../test/answered-view";
 import { pageStorage } from "../test/page-storage";
 import { leftWrites } from "./left-writes";
-import { badgeLabel, reviewingThrough } from "./workspace-review";
+import { reviewingThrough } from "./workspace-review";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -290,11 +290,6 @@ test("a view sends its writes for its workspace, and says those that couldn't be
   });
   expect(sending.failed).not.toHaveBeenCalled();
   expect(latest.current.failed).toHaveBeenCalledTimes(1);
-});
-
-test("a workspace's row in the sidebar says how many comments are pending", () => {
-  expect(badgeLabel(1)).toBe("1 comment");
-  expect(badgeLabel(3)).toBe("3 comments");
 });
 
 test("each view's writer is its own", () => {

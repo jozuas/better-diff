@@ -69,7 +69,7 @@ function keysOf(comment: ListPlace, order: readonly ListPlace[], shows = true) {
   const done: (string | number)[] = [];
 
   const keys: ItemKeys = {
-    comment,
+    place: comment,
     order,
     focus: {
       to: (place) => {

@@ -83,8 +83,3 @@ export function reviewingThrough(
     },
   };
 }
-
-// What a workspace's row in Paseo's sidebar says of that many comments pending.
-export function badgeLabel(count: number): string {
-  return count === 1 ? "1 comment" : `${count} comments`;
-}

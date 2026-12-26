@@ -306,6 +306,7 @@ function Reviewing({
         <View style={{ flex: 1 }}>{children}</View>
         <ReviewBar
           comments={comments}
+          replies={replies.pending}
           onChange={onChange}
           unresolved={unresolvedOf(threads.listed)}
           restorable={restorable}
@@ -332,6 +333,7 @@ function Reviewing({
             }
           }}
           canShow={(file) => listedFile(file) !== undefined}
+          onShowThread={threads.onShow}
           questions={questions}
           keys={keys}
           {...bar}

@@ -19,6 +19,7 @@ import type { ReviewPanelProps } from "./review-panel";
 import {
   barShows,
   isReviewing,
+  pendingCount,
   reviewLabel,
   unresolvedLabel,
   writtenNowhereSaid,
@@ -35,11 +36,12 @@ type ButtonProps = PanelProps & {
   panel: string;
 };
 
-// The button that opens the review, as its key does, which says how many comments are pending, and
-// the review, above it, until it's closed. Focus then goes back where it was, but once the review
+// The button that opens the review, as its key does, which says how many comments and replies are
+// pending, and the review, above it, until it's closed. Focus then goes back where it was, but once the review
 // shows a comment in its diff.
 function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
-  const { comments, theme } = props;
+  const { theme } = props;
+  const label = reviewLabel(pendingCount(props));
   const button = useRef<View>(null);
   const [anchor, setAnchor] = useState<Rect>();
   const { keep, leave } = useFocusReturn(anchor !== undefined, panel);
@@ -57,8 +59,8 @@ function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
     <>
       <TextButton
         buttonRef={button}
-        label={reviewLabel(comments.length)}
-        accessibilityLabel={reviewLabel(comments.length)}
+        label={label}
+        accessibilityLabel={label}
         look="primary"
         disabled={false}
         onPress={open}
@@ -75,6 +77,10 @@ function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
           onShow={(comment, file) => {
             leave();
             props.onShow(comment, file);
+          }}
+          onShowThread={(thread, reply) => {
+            leave();
+            props.onShowThread(thread, reply);
           }}
         />
       )}
@@ -169,7 +175,7 @@ function Bar({
   onDiscardWritten,
   ...props
 }: BarProps): ReactElement {
-  const { comments, theme } = props;
+  const { comments, replies, theme } = props;
   const [sending, setSending] = useState(false);
   const sends = useMemo(() => oneAtATime(setSending), []);
 
@@ -204,7 +210,7 @@ function Bar({
           theme={theme}
         />
       )}
-      {isReviewing({ comments, reviewable }) ? (
+      {isReviewing({ comments, replies, reviewable }) ? (
         <ReviewButton sending={sending} onSending={sends.run} {...props} />
       ) : null}
       <Unresolved count={unresolved} theme={theme} />
@@ -212,12 +218,12 @@ function Bar({
   );
 }
 
-// Tells the strip of keys whether comments are pending, and whether there's a review to open, which
-// some keys act on.
-function useReviewHints({ comments, reviewable }: Pick<BarProps, "comments" | "reviewable">): void {
+// Tells the strip of keys whether comments or replies are pending, and whether there's a review to
+// open, which some keys act on.
+function useReviewHints(props: Pick<BarProps, "comments" | "replies" | "reviewable">): void {
   const hints = useContext(KeyHintsContext);
-  const pending = comments.length > 0;
-  const review = isReviewing({ comments, reviewable });
+  const pending = pendingCount(props) > 0;
+  const review = isReviewing(props);
 
   useLayoutEffect(() => {
     hints.having({ comments: pending, review });

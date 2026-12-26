@@ -5,9 +5,14 @@ import { useContext, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { FontSizesContext } from "./fonts";
-import { PullReadContext } from "./pull-context";
+import type { ListingProps } from "./listed-reply";
+import { PullReadContext, PullThreadsContext } from "./pull-context";
 import type { PullRead } from "./pull-context";
 import { pullNotice, pullTitle } from "./pull-said";
+import { RepliesContext } from "./replying";
+import { ThreadFiles } from "./thread-files";
+import type { ResolvedShown } from "./thread-files";
+import type { ThreadListing } from "./thread-listing";
 
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
@@ -42,13 +47,28 @@ function Title({ pullRequest, read, theme }: TitleProps): ReactElement {
   return read === undefined ? title : <ExternalLink href={read.url}>{title}</ExternalLink>;
 }
 
-interface ThreadListProps {
-  theme: PluginTheme;
+interface ThreadListProps
+  extends
+    Pick<ListingProps, "order" | "focus" | "questions" | "onShow" | "onDiscard" | "theme">,
+    ResolvedShown {
+  // What there is to list, once the pull request's read.
+  listing: ThreadListing;
 }
 
-// The branch's pull request, in the review after the comments pending, while it has one, and what
-// keeps its threads from being read, or read again, and what to do about it.
-export function ThreadList({ theme }: ThreadListProps): ReactElement | null {
+// The threads, in the panel that reads them.
+function Threads(props: ThreadListProps): ReactElement | null {
+  const threads = useContext(PullThreadsContext);
+  const replies = useContext(RepliesContext);
+
+  return threads === undefined || replies === undefined ? null : (
+    <ThreadFiles threads={threads} replies={replies} {...props} />
+  );
+}
+
+// The branch's pull request, in the review after the comments pending, while it has one, with its
+// threads, and what keeps them from being read, or read again, and what to do about it.
+export function ThreadList(props: ThreadListProps): ReactElement | null {
+  const { theme } = props;
   const pull = useContext(PullReadContext);
   const styles = useStyles(theme);
   const notice = pullNotice(pull);
@@ -67,6 +87,7 @@ export function ThreadList({ theme }: ThreadListProps): ReactElement | null {
           {notice}
         </Text>
       )}
+      <Threads {...props} />
     </View>
   );
 }

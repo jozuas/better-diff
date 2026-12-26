@@ -62,3 +62,8 @@ export function threadLabel(thread: Commented): string {
 export function resolveLabel({ isResolved }: Pick<PullThread, "isResolved">): string {
   return isResolved ? "Unresolve" : "Resolve";
 }
+
+// What the same shows, where it's an icon.
+export function resolveIcon({ isResolved }: Pick<PullThread, "isResolved">): string {
+  return isResolved ? "CircleDot" : "CircleCheck";
+}

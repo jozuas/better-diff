@@ -1,10 +1,11 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
-import { useEffect, useId, useMemo, useSyncExternalStore } from "react";
+import { useContext, useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import type { diffRpc } from "../shared/diff";
+import type { Reply } from "../shared/replies";
 import type { Branch } from "./branch-review";
 import { discarded, editorKeyUp } from "./comments";
 import type { ReviewComment } from "./comments";
@@ -15,19 +16,26 @@ import { listFocus } from "./list-focus";
 import { panelPosition } from "./menu";
 import type { Rect } from "./menu";
 import type { CommentedFile } from "./numbering";
+import { PullThreadsContext } from "./pull-context";
+import type { PullThreads } from "./pull-context";
 import type { Questions } from "./questions";
+import { RepliesContext } from "./replying";
 import { DiscardReview, MessageBox } from "./review-controls";
 import { ReviewFiles } from "./review-files";
 import { reviewList } from "./review-list";
 import type { ShownFile } from "./review-list";
 import { useReviewStyles } from "./review-styles";
-import { isDiscardable, reviewTitle } from "./review-text";
+import { isDiscardable, pendingCount, reviewTitle } from "./review-text";
 import { SendFeedback } from "./send-feedback";
 import { ThreadList } from "./thread-list";
+import { listingShown } from "./thread-listing";
+import type { ListingShown } from "./thread-listing";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
 export interface ReviewPanelProps extends SendingProps {
+  // Those pending to the threads of the branch's pull request.
+  replies: readonly Reply[];
   // The button it's opened from, above which it goes.
   anchor: Rect;
   // Both diffs of each file comments are on, as read now, if they are.
@@ -37,6 +45,8 @@ export interface ReviewPanelProps extends SendingProps {
   // Opens the file's diff, and shows the comment in it, and whether it can open it.
   onShow: (comment: ReviewComment, file: ShownFile) => void;
   canShow: (file: ShownFile) => boolean;
+  // Opens a file whose diff has a thread's line, and shows the thread in it, or a reply to it.
+  onShowThread: PullThreads["onShow"];
   // What asks before a comment's deleted, or the review discarded.
   questions: Questions;
   theme: PluginTheme;
@@ -67,6 +77,17 @@ function useReviewQuestions(id: string, { cancel }: Questions): void {
   );
 }
 
+// What the review lists of the pull request, and where in it.
+function useThreadListing(showsResolved: boolean): ListingShown {
+  const threads = useContext(PullThreadsContext);
+  const replies = useContext(RepliesContext);
+
+  return useMemo(
+    () => listingShown(threads, replies, showsResolved),
+    [threads, replies, showsResolved],
+  );
+}
+
 // The review, with what sends it.
 function ReviewDialog(props: ReviewPanelProps & { sent: Sending }): ReactElement {
   const { anchor, onClose, comments, onChange, sent, theme } = props;
@@ -78,7 +99,13 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending }): ReactElement
   const focus = useMemo(() => listFocus(), []);
   const armed = useDiscardArmed(questions);
   const files = reviewList(comments, props.diffOf, props.branch);
-  const order = files.flatMap((file) => file.comments.map(({ comment }) => comment.id));
+  const [showsResolved, setShowsResolved] = useState(false);
+  const { listing, places } = useThreadListing(showsResolved);
+
+  const order = [
+    ...files.flatMap((file) => file.comments.map(({ comment }) => comment.id)),
+    ...places,
+  ];
 
   useContextMenu(backdrop, onClose);
   useReviewQuestions(dialog, questions);
@@ -100,7 +127,7 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending }): ReactElement
         accessibilityLabel="Review"
         style={[styles.panel, panelPosition(anchor, window, 560)]}
       >
-        <Text style={styles.title}>{reviewTitle(comments.length)}</Text>
+        <Text style={styles.title}>{reviewTitle(pendingCount(props))}</Text>
         <MessageBox
           message={props.message}
           onMessage={(text) => {
@@ -128,7 +155,20 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending }): ReactElement
             canShow={props.canShow}
             theme={theme}
           />
-          <ThreadList theme={theme} />
+          <ThreadList
+            listing={listing}
+            showsResolved={showsResolved}
+            onShowResolved={setShowsResolved}
+            order={order}
+            focus={focus}
+            questions={questions}
+            onShow={(listed, reply) => {
+              onClose();
+              props.onShowThread(listed, reply);
+            }}
+            onDiscard={discard}
+            theme={theme}
+          />
         </ScrollView>
         <View style={styles.footer}>
           <DiscardReview

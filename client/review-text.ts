@@ -1,7 +1,32 @@
+import type { Reply } from "../shared/replies";
 import type { ReviewComment, SentReview } from "./comments";
 import type { WrittenNowhere } from "./placing";
 
-// What the button that opens the review says: how many comments are pending, if any is.
+// What's pending: comments, and replies to the pull request's threads.
+export interface PendingContents {
+  comments: readonly ReviewComment[];
+  replies: readonly Reply[];
+}
+
+// How many comments and replies are pending.
+export function pendingCount({ comments, replies }: PendingContents): number {
+  return comments.length + replies.length;
+}
+
+// That many of something, by what one and several are called: nothing of none.
+function counted(count: number, one: string, several: string): string[] {
+  return count === 0 ? [] : [`${count} ${count === 1 ? one : several}`];
+}
+
+// What's said of that many comments and replies pending, as on a workspace's row in Paseo's sidebar.
+export function pendingSaid(comments: number, replies: number): string {
+  return [
+    ...counted(comments, "comment", "comments"),
+    ...counted(replies, "reply", "replies"),
+  ].join(" and ");
+}
+
+// What the button that opens the review says: how many are pending, if any is.
 export function reviewLabel(pending: number): string {
   return pending === 0 ? "Review" : `Review (${pending})`;
 }
@@ -17,19 +42,18 @@ export function unresolvedLabel(unresolved: number): string | undefined {
   return unresolved === 0 ? undefined : `${unresolved} unresolved`;
 }
 
-// Whether there's a review to open: comments pending, or a pull request that can be reviewed.
+// Whether there's a review to open: something pending, or a pull request that can be reviewed.
 export function isReviewing({
-  comments,
   reviewable,
-}: Pick<BarContents, "comments" | "reviewable">): boolean {
-  return comments.length > 0 || reviewable;
+  ...pending
+}: PendingContents & Pick<BarContents, "reviewable">): boolean {
+  return pendingCount(pending) > 0 || reviewable;
 }
 
-// What the bar under the diff has: the comments pending, whether the branch has a pull request that
+// What the bar under the diff has: what's pending, whether the branch has a pull request that
 // can be reviewed, the review last sent, while it can be restored, and what's being written under a
 // line while it shows under none, if anything.
-export interface BarContents {
-  comments: readonly ReviewComment[];
+export interface BarContents extends PendingContents {
   reviewable: boolean;
   restorable: SentReview | undefined;
   writtenNowhere: WrittenNowhere | undefined;

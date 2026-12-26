@@ -8,6 +8,7 @@ import {
   isGone,
   pageOf,
   resolvedSaid,
+  resolveIcon,
   resolveLabel,
   starterOf,
   threadLabel,
@@ -38,6 +39,10 @@ test("a resolved thread says who resolved it, where GitHub says, and its button 
   expect([true, false].map((isResolved) => resolveLabel({ isResolved }))).toStrictEqual([
     "Unresolve",
     "Resolve",
+  ]);
+  expect([true, false].map((isResolved) => resolveIcon({ isResolved }))).toStrictEqual([
+    "CircleDot",
+    "CircleCheck",
   ]);
 });
 

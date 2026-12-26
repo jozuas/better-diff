@@ -6,6 +6,7 @@ import {
   keepingReplies,
   repliesChangedBy,
   repliesKeptIn,
+  repliesPendingIn,
   repliesToldIn,
   repliesWrittenBy,
 } from "./kept-replies";
@@ -171,4 +172,12 @@ test("replies another version keeps that this one can't read aren't told of as n
 
   expect(repliesKeptIn(later)).toBe("unreadable");
   expect(repliesToldIn(later, "later")).toBeUndefined();
+});
+
+test("a workspace has as many replies pending as it keeps, and none where they can't be read", () => {
+  const replies = [replyOf(), replyOf({ id: 2 })];
+
+  expect(repliesPendingIn(keepingReplies({ ...none, replies }))).toBe(2);
+  expect(repliesPendingIn({})).toBe(0);
+  expect(repliesPendingIn({ [key]: { replies: "later" } })).toBe(0);
 });

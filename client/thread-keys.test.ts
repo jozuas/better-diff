@@ -1,10 +1,11 @@
 import { expect, test } from "vitest";
 
 import type { CommandIn } from "./keymap";
-import { threadCommand } from "./thread-keys";
+import type { ListPlace } from "./list-focus";
+import { resolvedCommand, threadCommand, threadItemCommand } from "./thread-keys";
 import type { ThreadKeys } from "./thread-keys";
 
-type Did = [string, ...(number | boolean)[]][];
+type Did = [string, ...(number | boolean | string)[]][];
 
 // What a key that gives the command does with focus on a thread, or on what's in it, and whether it's
 // the thread's to do.
@@ -73,4 +74,74 @@ test("the arrows unfold a resolved thread that's folded, and fold one that isn't
     [["fold", true]],
   ]);
   expect([doneBy("unfold"), doneBy("fold")]).toStrictEqual([[], [["lines"]]]);
+});
+
+const order: ListPlace[] = [7, "thread:t1", "resolved", "thread:t2"];
+
+// The same, of a thread the review lists, at the place, or of what shows the resolved ones.
+function doneInReview(
+  command: CommandIn<"threadItem">,
+  { place = "thread:t1", shown = true, canReply = true, own = true } = {},
+): Did {
+  const did: Did = [];
+
+  function heard(name: string) {
+    return () => {
+      did.push([name]);
+    };
+  }
+
+  const moves = {
+    order,
+    focus: {
+      to: (to: ListPlace) => {
+        did.push(["to", String(to)]);
+      },
+    },
+  };
+
+  const its =
+    place === "resolved"
+      ? resolvedCommand(command, { ...moves, place, onShow: heard("show") })
+      : threadItemCommand(command, own, {
+          ...moves,
+          place: "thread:t1",
+          canReply,
+          canResolve: true,
+          onShow: shown ? heard("show") : undefined,
+          onReply: heard("reply"),
+          onResolve: heard("resolve"),
+          onGitHub: heard("GitHub"),
+        });
+
+  return its ? did : [...did, ["not its own"]];
+}
+
+test("with focus on a thread the review lists, keys move to what's listed after it and before it, show it in its diff, where one can, and do as they do under its line", () => {
+  expect(doneInReview("down")).toStrictEqual([["to", "resolved"]]);
+  expect(doneInReview("up")).toStrictEqual([["to", "7"]]);
+  expect([doneInReview("show"), doneInReview("show", { shown: false })]).toStrictEqual([
+    [["show"]],
+    [],
+  ]);
+  expect([doneInReview("reply"), doneInReview("resolve"), doneInReview("onGitHub")]).toStrictEqual([
+    [["reply"]],
+    [["resolve"]],
+    [["GitHub"]],
+  ]);
+  expect([
+    doneInReview("reply", { canReply: false }),
+    doneInReview("reply", { own: false }),
+    doneInReview("resolve", { own: false }),
+  ]).toStrictEqual([[], [["not its own"]], [["resolve"]]]);
+});
+
+test("with focus on what shows the resolved threads, keys move on from it, and show them, and Enter presses it", () => {
+  const place = "resolved";
+
+  expect(doneInReview("down", { place })).toStrictEqual([["to", "thread:t2"]]);
+  expect(doneInReview("up", { place })).toStrictEqual([["to", "thread:t1"]]);
+  expect(doneInReview("show", { place })).toStrictEqual([["show"]]);
+  expect(doneInReview("reply", { place })).toStrictEqual([["not its own"]]);
+  expect(doneInReview("onGitHub", { place })).toStrictEqual([["not its own"]]);
 });

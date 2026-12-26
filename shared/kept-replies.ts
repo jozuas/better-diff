@@ -39,6 +39,13 @@ export function repliesKeptIn(metadata: Metadata | undefined): KeptReplies | "un
   return kept.safeParse(keeps).data ?? "unreadable";
 }
 
+// How many replies are pending on a workspace with the metadata, as far as they can be read.
+export function repliesPendingIn(metadata: Metadata): number {
+  const keeps = repliesKeptIn(metadata);
+
+  return keeps === "unreadable" ? 0 : keeps.replies.length;
+}
+
 // What of a workspace's metadata keeps the replies, as the workspace's metadata is set.
 export function keepingReplies(now: KeptReplies): Record<typeof key, KeptReplies> {
   return { [key]: now };

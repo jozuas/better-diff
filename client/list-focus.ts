@@ -48,21 +48,33 @@ export function listFocus(): ListFocus {
   };
 }
 
-// Where focus moves as the comment is deleted from the review, which has those places after its
-// message, in their order: to the one that takes its place, or once it was the last, the one before
-// it, or without any other, the message.
-export function afterDeleted(order: readonly ListPlace[], comment: ListPlace): ListPlace {
-  const at = order.indexOf(comment);
+// Where focus moves as what's at the place goes from the review, as a comment does once it's deleted,
+// which has those places after its message, in their order: to the one that takes its place, or once
+// it was the last, the one before it, or without any other, the message.
+export function afterDeleted(order: readonly ListPlace[], place: ListPlace): ListPlace {
+  const at = order.indexOf(place);
 
   return order[at + 1] ?? order[at - 1] ?? "message";
 }
 
-// What keys do with focus on a comment the review lists.
-export interface ItemKeys {
-  comment: ListPlace;
+// Where a comment, a reply or a thread is in the review, which keys move focus through.
+export interface ItemMoves {
+  place: ListPlace;
   // The places in the review after its message, in its order.
   order: readonly ListPlace[];
   focus: Pick<ListFocus, "to">;
+}
+
+// Moves focus to the place in the review after the one given, 1, or before it, -1, of those after its
+// message, in their order: from the first back to the message, and from the last nowhere.
+export function moveIn({ place, order, focus }: ItemMoves, by: 1 | -1): void {
+  const at = order.indexOf(place);
+
+  focus.to(by === 1 ? (order[at + 1] ?? place) : (order[at - 1] ?? "message"));
+}
+
+// What keys do with focus on a comment the review lists, or on a reply it does.
+export interface ItemKeys extends ItemMoves {
   // Shows it in its diff, where one can.
   onShow: (() => void) | undefined;
   onEdit: () => void;
@@ -73,11 +85,11 @@ export interface ItemKeys {
 }
 
 const itemCommands: Record<CommandIn<"reviewItem">, (keys: ItemKeys) => void> = {
-  down: ({ comment, order, focus }) => {
-    focus.to(order[order.indexOf(comment) + 1] ?? comment);
+  down: (keys) => {
+    moveIn(keys, 1);
   },
-  up: ({ comment, order, focus }) => {
-    focus.to(order[order.indexOf(comment) - 1] ?? "message");
+  up: (keys) => {
+    moveIn(keys, -1);
   },
   show: ({ onShow }) => {
     onShow?.();

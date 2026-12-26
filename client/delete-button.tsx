@@ -4,13 +4,11 @@ import { useContext, useMemo, useSyncExternalStore } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { ActionFace } from "./action-face";
-import { buttonLook, buttonText, deleteComment } from "./actions";
+import { buttonLook, buttonText } from "./actions";
 import type { IconFace } from "./actions";
 import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
-import { deleteButton } from "./questions";
 import type { Questions } from "./questions";
-import type { Review } from "./review-context";
 import { ShortcutTip } from "./shortcut-tip";
 
 function useStyles(theme: PluginTheme) {
@@ -98,32 +96,5 @@ export function DeleteButton({
         </>
       )}
     </Hoverable>
-  );
-}
-
-interface DeleteCommentProps extends Pick<DeleteButtonProps, "shortcut" | "theme"> {
-  comment: number;
-  // Where the comment it's on shows.
-  where: Parameters<typeof deleteButton>[0];
-  review: Pick<Review, "onDelete" | "questions">;
-}
-
-// Deletes the comment pending.
-export function DeleteComment({
-  comment,
-  where,
-  review: { onDelete, questions },
-  ...shown
-}: DeleteCommentProps): ReactElement {
-  return (
-    <DeleteButton
-      button={deleteButton(where, comment)}
-      face={deleteComment}
-      onDelete={() => {
-        onDelete(comment);
-      }}
-      questions={questions}
-      {...shown}
-    />
   );
 }

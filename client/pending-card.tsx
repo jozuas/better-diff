@@ -7,7 +7,7 @@ import type { IconFace } from "./actions";
 import { useCommentStyles } from "./comment-styles";
 import { rangeLabel } from "./comments";
 import type { CommentTarget } from "./comments";
-import { DeleteButton } from "./delete-comment";
+import { DeleteButton } from "./delete-button";
 import type { CommentKey } from "./focus-into";
 import { IconButton } from "./icon-button";
 import { hintsIn } from "./key-hints";

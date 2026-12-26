@@ -132,12 +132,12 @@ test("replies are pending to their threads as they're written, edited and delete
         shown = shownAfter(view, shown, each);
       }
 
-      const { to, count } = view.now();
+      const { to, pending } = view.now();
 
       expect(["t1", "t2"].map((thread) => bodiesTo(to(thread), thread))).toStrictEqual(
         ["t1", "t2"].map((thread) => bodiesTo(shown, thread)),
       );
-      expect(count).toBe(shown.length);
+      expect(pending).toHaveLength(shown.length);
       expect(repliesOn(view.kept(), elsewhere.pullRequest)).toStrictEqual([elsewhere]);
       expect(new Set(view.kept().map(({ id }) => id)).size).toBe(view.kept().length);
     }),
@@ -198,7 +198,7 @@ test("while the pull request isn't read, or nothing's written, saving changes no
 
   idle.now().onSave("Done.");
 
-  expect([unread.now().count, unread.now().to("t1")]).toStrictEqual([0, []]);
+  expect([unread.now().pending, unread.now().to("t1")]).toStrictEqual([[], []]);
   expect(idle.kept()).toStrictEqual([]);
 
   const onReplying = vi.fn<(next?: Replying) => void>();
@@ -212,7 +212,7 @@ test("while the pull request isn't read, or nothing's written, saving changes no
   outside.onSave("Done.");
   outside.onDelete(1);
 
-  expect(outside.count).toBe(0);
+  expect(outside.pending).toStrictEqual([]);
   expect(onReplying.mock.calls).toStrictEqual([[]]);
 });
 

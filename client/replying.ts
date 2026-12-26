@@ -36,8 +36,8 @@ export interface Replying {
 export interface Replies {
   // Those to the thread, by its ID.
   to: (thread: string) => readonly Reply[];
-  // How many there are to any of its threads.
-  count: number;
+  // All of them, to any of its threads.
+  pending: readonly Reply[];
   // The one being written, if any.
   replying: Replying | undefined;
   // Starts a new one, but where that's being written there already.
@@ -146,7 +146,7 @@ export function repliesOf(
 
   return {
     to: (thread) => pending.filter((reply) => reply.thread === thread),
-    count: pending.length,
+    pending,
     replying,
     onReply: (thread, where, keyed = false) => {
       if (!isReplying(replying, thread, where)) {
