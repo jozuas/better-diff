@@ -10,6 +10,7 @@ import { PullReadContext, PullThreadsContext } from "./pull-context";
 import type { PullRead } from "./pull-context";
 import { pullNotice, pullTitle } from "./pull-said";
 import { RepliesContext } from "./replying";
+import { SendUnresolved } from "./send-threads";
 import { ThreadFiles } from "./thread-files";
 import type { ResolvedShown } from "./thread-files";
 import type { ThreadListing } from "./thread-listing";
@@ -66,7 +67,8 @@ function Threads(props: ThreadListProps): ReactElement | null {
 }
 
 // The branch's pull request, in the review after the comments pending, while it has one, with its
-// threads, and what keeps them from being read, or read again, and what to do about it.
+// threads, what sends those that aren't resolved to an agent, and what keeps them from being read, or
+// read again, and what to do about it.
 export function ThreadList(props: ThreadListProps): ReactElement | null {
   const { theme } = props;
   const pull = useContext(PullReadContext);
@@ -81,6 +83,7 @@ export function ThreadList(props: ThreadListProps): ReactElement | null {
     <View role="group" accessibilityLabel={pullTitle(pull.pullRequest)} style={styles.list}>
       <View style={styles.heading}>
         <Title pullRequest={pull.pullRequest} read={pull.read} theme={theme} />
+        <SendUnresolved theme={theme} />
       </View>
       {notice === undefined ? null : (
         <Text selectable style={styles.notice}>

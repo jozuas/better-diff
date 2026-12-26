@@ -20,6 +20,7 @@ import { threadKey } from "./pull-threads";
 import { isReplying, RepliesContext, replyKey, showsFolded } from "./replying";
 import type { Replies } from "./replying";
 import type { Review } from "./review-context";
+import { SendThread } from "./send-threads";
 import { shortcutText } from "./shortcuts";
 import { TextButton } from "./text-button";
 import { ThreadComments } from "./thread-comments";
@@ -110,7 +111,8 @@ interface ButtonsProps {
   theme: PluginTheme;
 }
 
-// What replies to the thread, and what resolves it, or unresolves it, where GitHub lets the viewer.
+// What replies to the thread, and what resolves it, or unresolves it, where GitHub lets the viewer,
+// and what sends it to an agent.
 function Buttons({ thread, canReply, onReply, onResolve, theme }: ButtonsProps): ReactElement {
   const styles = useCommentStyles(theme);
   const resolve = resolveLabel(thread);
@@ -139,6 +141,7 @@ function Buttons({ thread, canReply, onReply, onResolve, theme }: ButtonsProps):
           theme={theme}
         />
       ) : null}
+      <SendThread thread={thread} theme={theme} />
     </View>
   );
 }

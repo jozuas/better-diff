@@ -4,14 +4,15 @@ import type { ReactElement, ReactNode, RefObject } from "react";
 import { createContext, useContext, useMemo, useRef, useState } from "react";
 import type { View } from "react-native";
 
+import type { PullThread } from "../shared/pull-threads";
 import { AgentChoosing } from "./agent-choosing";
 import type { AgentChoice } from "./agent-choosing";
 import { AgentMenu } from "./agent-menu";
 import { oneAtATime } from "./one-at-a-time";
-import { PullReadContext } from "./pull-context";
+import { PullReadContext, PullThreadsContext } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
 import { TextButton } from "./text-button";
-import { pullPage, threadsTo, unresolvedThreads } from "./thread-sending";
+import { sentAlone, threadsTo, toSend, unresolvedThreads } from "./thread-sending";
 import type { ThreadsToSend } from "./thread-sending";
 import { useLatest } from "./web";
 
@@ -115,13 +116,13 @@ interface SendButtonProps {
   theme: PluginTheme;
 }
 
-// Asks which agent to send the threads to, once the pull request's read.
+// Asks which agent to send the threads to, once the pull request's read, while there's one.
 function SendButton({ label, threads, theme }: SendButtonProps): ReactElement | null {
   const sends = useContext(SendsThreadsContext);
-  const pull = pullPage(useContext(PullReadContext));
+  const given = toSend(useContext(PullReadContext), threads);
   const button = useRef<View>(null);
 
-  return sends === undefined || pull === undefined ? null : (
+  return sends === undefined || given === undefined ? null : (
     <TextButton
       buttonRef={button}
       label={label}
@@ -129,7 +130,7 @@ function SendButton({ label, threads, theme }: SendButtonProps): ReactElement | 
       look="plain"
       disabled={sends.sending}
       onPress={() => {
-        sends.onSend({ pull, threads }, button);
+        sends.onSend(given, button);
       }}
       theme={theme}
     />
@@ -137,27 +138,21 @@ function SendButton({ label, threads, theme }: SendButtonProps): ReactElement | 
 }
 
 interface SendThreadProps {
-  listed: ListedThread;
+  thread: PullThread;
   theme: PluginTheme;
 }
 
 // Sends the thread it's in to an agent, chosen as the review's is.
-export function SendThread({ listed, theme }: SendThreadProps): ReactElement {
-  return <SendButton label="Send to agent" threads={[listed]} theme={theme} />;
+export function SendThread({ thread, theme }: SendThreadProps): ReactElement {
+  const threads = sentAlone(useContext(PullThreadsContext), thread);
+
+  return <SendButton label="Send to agent" threads={threads} theme={theme} />;
 }
 
-interface SendUnresolvedProps {
-  // All of the pull request's, as the review lists them.
-  listed: readonly ListedThread[];
-  theme: PluginTheme;
-}
+// Sends all of the pull request's threads that aren't resolved to an agent, over the review's list of
+// them, while there's one.
+export function SendUnresolved({ theme }: { theme: PluginTheme }): ReactElement {
+  const threads = unresolvedThreads(useContext(PullThreadsContext));
 
-// Sends all of the threads that aren't resolved to an agent, over the review's list of them, while
-// there's one.
-export function SendUnresolved({ listed, theme }: SendUnresolvedProps): ReactElement | null {
-  const threads = unresolvedThreads(listed);
-
-  return threads.length === 0 ? null : (
-    <SendButton label="Send unresolved to agent" threads={threads} theme={theme} />
-  );
+  return <SendButton label="Send unresolved to agent" threads={threads} theme={theme} />;
 }

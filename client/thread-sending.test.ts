@@ -6,7 +6,7 @@ import { pullThread, threadsRead } from "../test/pull-threads";
 import type { AgentServer } from "./feedback";
 import { listedThreads } from "./pull-threads";
 import { threadsPrompt } from "./thread-prompt";
-import { pullPage, threadsTo, unresolvedThreads } from "./thread-sending";
+import { sentAlone, threadsTo, toSend, unresolvedThreads } from "./thread-sending";
 
 const pull = { number: 12, url: threadsRead().url };
 
@@ -24,19 +24,36 @@ test("the threads that aren't resolved are sent, in the order they're listed", (
   const [first, second] = threads;
   const resolved = listedThreads([pullThread({ id: "t2", isResolved: true })], new Map());
 
-  expect(unresolvedThreads([...one, ...resolved, ...threads.slice(1)])).toStrictEqual([
+  expect(unresolvedThreads({ listed: [...one, ...resolved, ...threads.slice(1)] })).toStrictEqual([
     first,
     second,
   ]);
+});
+
+test("a thread's sent alone, with where the review has it", () => {
+  const [, second] = threads;
+
+  expect(sentAlone({ listed: threads }, { id: "t3" })).toStrictEqual([second]);
+});
+
+test("there's no thread to send until they're read", () => {
+  const { unread } = { unread: undefined };
+
+  expect(unresolvedThreads(unread)).toStrictEqual([]);
+  expect(sentAlone(unread, { id: "t3" })).toStrictEqual([]);
 });
 
 test("threads are sent of the branch's pull request, once it's read", () => {
   const read = threadsRead();
   const { missing } = { missing: undefined };
 
-  expect(pullPage({ pullRequest, read })).toStrictEqual(pull);
-  expect(pullPage({ pullRequest, read: missing })).toBeUndefined();
-  expect(pullPage({ pullRequest: missing, read })).toBeUndefined();
+  expect(toSend({ pullRequest, read }, threads)).toStrictEqual({ pull, threads });
+  expect(toSend({ pullRequest, read: missing }, threads)).toBeUndefined();
+  expect(toSend({ pullRequest: missing, read }, threads)).toBeUndefined();
+});
+
+test("there's nothing to send without a thread", () => {
+  expect(toSend({ pullRequest, read: threadsRead() }, [])).toBeUndefined();
 });
 
 test("an agent's sent the threads as a message, with no review", async () => {

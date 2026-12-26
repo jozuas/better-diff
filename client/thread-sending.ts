@@ -1,13 +1,22 @@
+import type { PullThread } from "../shared/pull-threads";
 import { sentTo, wentTo } from "./feedback";
 import type { AgentServer, Destination } from "./feedback";
-import type { PullRead } from "./pull-context";
+import type { PullRead, PullThreads } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
 import { threadsPrompt } from "./thread-prompt";
 import type { SentThread } from "./thread-prompt";
 
-// The threads that aren't resolved, in the order the review lists them.
-export function unresolvedThreads(listed: readonly ListedThread[]): ListedThread[] {
-  return listed.filter(({ thread }) => !thread.isResolved);
+// The pull request's threads, in the order the review lists them, once they're read.
+type Listing = Pick<PullThreads, "listed"> | undefined;
+
+// Those that aren't resolved.
+export function unresolvedThreads(threads: Listing): ListedThread[] {
+  return threads?.listed.filter(({ thread }) => !thread.isResolved) ?? [];
+}
+
+// The one thread, with where it is here, as the review lists it.
+export function sentAlone(threads: Listing, { id }: Pick<PullThread, "id">): ListedThread[] {
+  return threads?.listed.filter(({ thread }) => thread.id === id) ?? [];
 }
 
 // The pull request threads are of, by its number, and its page.
@@ -16,20 +25,20 @@ interface PullPage {
   url: string;
 }
 
-// The branch's, once it's read.
-export function pullPage({
-  pullRequest,
-  read,
-}: Pick<PullRead, "pullRequest" | "read">): PullPage | undefined {
-  return pullRequest === undefined || read === undefined
-    ? undefined
-    : { number: pullRequest.number, url: read.url };
-}
-
 // Threads of a pull request, to send to an agent.
 export interface ThreadsToSend {
   pull: PullPage;
   threads: readonly SentThread[];
+}
+
+// Threads of the branch's pull request, to send to an agent, once it's read, and while there's one.
+export function toSend(
+  { pullRequest, read }: Pick<PullRead, "pullRequest" | "read">,
+  threads: readonly SentThread[],
+): ThreadsToSend | undefined {
+  return pullRequest === undefined || read === undefined || threads.length === 0
+    ? undefined
+    : { pull: { number: pullRequest.number, url: read.url }, threads };
 }
 
 // What came of sending threads to an agent, as the panel says it.
