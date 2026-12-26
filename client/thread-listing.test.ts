@@ -184,6 +184,13 @@ test("a thread says its line's number here, and its text, where GitHub gives it,
   expect(whereSaid({ thread: pullThread(), place })).toBe("");
 });
 
+test("a thread says its text on GitHub alone until it's known where it is here", () => {
+  const { thread, path } = listedAt(line);
+
+  expect(whereSaid({ thread, place: undefined })).toBe("const a = 1;");
+  expect(showLabel({ target: undefined, path })).toBe("Show thread on a.txt");
+});
+
 test("the review shows all of a thread that no diff here shows, but how it starts until it's known where it is", () => {
   const listed = listedAt(line);
 

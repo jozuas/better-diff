@@ -204,17 +204,17 @@ test("while the pull request isn't read, or nothing's written, saving changes no
 
   const onReplying = vi.fn<(next?: Replying) => void>();
 
-  const outside = repliesOf(undefined, page, {
-    replying,
-    written: { current: "" },
-    onReplying,
-  });
+  const writing = { replying, written: { current: "" }, onReplying };
+  const outside = repliesOf(undefined, page, writing);
 
   outside.onSave("Done.");
   outside.onDelete(1);
   outside.onDiscard();
 
-  expect(outside.pending).toStrictEqual([]);
+  expect([outside.pending, repliesOf(undefined, undefined, writing).pending]).toStrictEqual([
+    [],
+    [],
+  ]);
   expect(onReplying.mock.calls).toStrictEqual([[]]);
 });
 

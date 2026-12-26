@@ -143,12 +143,16 @@ export function lineSaid({ target }: Pick<ListedThread, "target">): string {
   return target === undefined ? "" : (rangeNumbers(target) ?? String(target.line));
 }
 
-// What the button that shows a thread in its diff is called: by its line, or its lines.
-export function showLabel(listed: Pick<ListedThread, "target" | "path">): string {
-  const lines = lineSaid(listed);
-  const named = listed.target?.start === undefined ? `line ${lines}` : `lines ${lines}`;
+// What the button that shows a thread in its diff is called: by its line, or its lines, once it's known
+// where they are.
+export function showLabel({ target, path }: Pick<ListedThread, "target" | "path">): string {
+  if (target === undefined) {
+    return `Show thread on ${path}`;
+  }
 
-  return `Show thread on ${named} of ${listed.path}`;
+  const named = target.start === undefined ? "line" : "lines";
+
+  return `Show thread on ${named} ${lineSaid({ target })} of ${path}`;
 }
 
 // Whether the review shows all of a thread, rather than how it starts: once it's known that no diff

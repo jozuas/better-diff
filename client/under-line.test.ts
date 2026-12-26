@@ -11,7 +11,7 @@ import {
 } from "../test/pull-threads";
 import type { CommentTarget, Editing, ReviewComment } from "./comments";
 import { versionOf } from "./numbering";
-import { besideNew, holdsLine, threadAt } from "./under-line";
+import { besideNew, holdsLine, startedAt, threadAt } from "./under-line";
 import type { Thread, ThreadOnLines } from "./under-line";
 
 // Whether the two are the same line of the same version of the same file.
@@ -152,4 +152,11 @@ test("a thread started first shows first, though GitHub gives it after another",
       ]),
     ),
   ).toStrictEqual(["t2", "t1"]);
+});
+
+test("a thread started when its first comment was written, or where it has none, before any other", () => {
+  const comments = [threadComment({ written: 3 }), threadComment({ written: 5 })];
+
+  expect(startedAt(pullThread({ comments }))).toBe(3);
+  expect(startedAt(pullThread({ comments: [] }))).toBe(0);
 });
