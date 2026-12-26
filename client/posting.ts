@@ -91,11 +91,7 @@ export async function outcomeOf(post: () => Promise<Posting>): Promise<Outcome> 
 
 // Whether the review may have been posted though nothing says so, until which is found out.
 export function isUnsettled(outcome: Outcome): boolean {
-  return (
-    outcome.kind === "lost" ||
-    outcome.kind === "unanswered" ||
-    (outcome.kind === "stopped" && outcome.why === "unsettled")
-  );
+  return outcome.kind === "lost" || (outcome.kind === "stopped" && outcome.why === "unsettled");
 }
 
 // Whether all of the review was posted, so that nothing's left to look over.

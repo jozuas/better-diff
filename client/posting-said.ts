@@ -162,9 +162,14 @@ export interface Notice {
   url: string | undefined;
 }
 
+// What's said where that may have been posted.
+function mayBePosted(what: string): string {
+  return `It isn't known yet whether ${what} was posted. Better Diff is finding out, and posts nothing twice.`;
+}
+
 type Stopped = Extract<Outcome, { kind: "stopped" }>["why"];
 
-// Why nothing was posted, where something stopped it, and what to do about it.
+// Why nothing was posted, where something stopped it, and what to do about it, or that it may have been.
 const stops: Record<Stopped, (named: Named) => string> = {
   pending: ({ number }) =>
     `Nothing was posted, as you have a review pending on pull request #${number} on GitHub. Submit or discard it there first.`,
@@ -174,15 +179,10 @@ const stops: Record<Stopped, (named: Named) => string> = {
     `Nothing was posted, as the commits of pull request #${number} aren't here, and couldn't be fetched. Try again once GitHub can be reached.`,
   changed: ({ number }) =>
     `Nothing was posted, as pull request #${number}, or the files here, changed meanwhile. Look at where the comments go now, and post them again.`,
-  unsettled: () =>
-    "Nothing more was posted, as it isn't known yet whether an earlier try was. Better Diff is finding out.",
+  unsettled: () => mayBePosted("the review, or one before it,"),
   tooFast: () =>
     "Nothing was posted, as GitHub refuses reviews that follow each other this fast. Try again in a few minutes.",
 };
-
-// What's said where the review may have been posted.
-const mayBePosted =
-  "It isn't known yet whether the review was posted. Better Diff is finding out, and posts nothing twice.";
 
 // What's posted, and with what.
 export interface Posted {
@@ -218,8 +218,8 @@ function postedSaid(
 
 type Unposted = Exclude<Outcome["kind"], "posted" | "stopped">;
 
-// Why the review wasn't posted, or may not have been, where GitHub couldn't be asked, or didn't
-// answer, and what to do about it.
+// Why the review wasn't posted, where GitHub couldn't be asked, or refused, or may not have been, where
+// the host didn't answer, and what to do about it.
 const failures: Record<Unposted, (named: Named, reason: string) => PostTold> = {
   missing: ({ number }) =>
     refused(
@@ -230,8 +230,9 @@ const failures: Record<Unposted, (named: Named, reason: string) => PostTold> = {
       `Nothing was posted. Sign in with \`gh auth login --hostname ${host}\` to post to pull request #${number}.`,
     ),
   refused: (_, reason) => refused(`Nothing was posted, as GitHub refused the review: ${reason}`),
-  unanswered: (_, reason) => warned(`${mayBePosted} GitHub didn't answer: ${reason}`),
-  lost: (_, reason) => warned(`${mayBePosted} The host didn't answer: ${reason}`),
+  unanswered: (_, reason) =>
+    refused(`Nothing was posted, as GitHub couldn't be reached: ${reason}`),
+  lost: (_, reason) => warned(`${mayBePosted("the review")} The host didn't answer: ${reason}`),
 };
 
 export function toldOf(outcome: Outcome, posted: Posted): PostTold {

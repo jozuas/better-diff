@@ -128,12 +128,8 @@ function stopped(why: Extract<Posting, { kind: "stopped" }>["why"]): Posting {
   return { kind: "stopped", why, url: null };
 }
 
-test("a review may have been posted only where no answer came of it, or an earlier try's isn't known of yet", () => {
-  const unsettled: Outcome[] = [
-    { kind: "lost", reason: "Disconnected" },
-    { kind: "unanswered", reason: "Offline" },
-    stopped("unsettled"),
-  ];
+test("a review may have been posted only where no answer came of it, or the server can't tell yet", () => {
+  const unsettled: Outcome[] = [{ kind: "lost", reason: "Disconnected" }, stopped("unsettled")];
 
   const settled: Outcome[] = [
     posted,
@@ -145,6 +141,7 @@ test("a review may have been posted only where no answer came of it, or an earli
     { kind: "missing" },
     { kind: "signedOut" },
     { kind: "refused", reason: "Not yours" },
+    { kind: "unanswered", reason: "Offline" },
   ];
 
   expect(unsettled.map(isUnsettled)).toStrictEqual(unsettled.map(() => true));

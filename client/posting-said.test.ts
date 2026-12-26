@@ -174,7 +174,7 @@ test("each reason several comments can't be posted is said of them all", () => {
   );
 });
 
-test("where nothing was posted as something stopped it, it says what, and what to do, with the page to go to for it", () => {
+test("where something stopped it, it says what, and what to do, with the page to go to for it", () => {
   const whys = ["pending", "elsewhere", "missing", "changed", "unsettled", "tooFast"] as const;
 
   expect(
@@ -184,7 +184,7 @@ test("where nothing was posted as something stopped it, it says what, and what t
     "Nothing was posted from here, as another client, or copy of Better Diff, is posting the review.",
     "Nothing was posted, as the commits of pull request #12 aren't here, and couldn't be fetched. Try again once GitHub can be reached.",
     "Nothing was posted, as pull request #12, or the files here, changed meanwhile. Look at where the comments go now, and post them again.",
-    "Nothing more was posted, as it isn't known yet whether an earlier try was. Better Diff is finding out.",
+    "It isn't known yet whether the review, or one before it, was posted. Better Diff is finding out, and posts nothing twice.",
     "Nothing was posted, as GitHub refuses reviews that follow each other this fast. Try again in a few minutes.",
   ]);
   expect(told({ kind: "stopped", why: "pending", url }, "COMMENT")).toMatchObject({
@@ -199,6 +199,7 @@ test("where GitHub couldn't be asked, or refused, nothing was posted, and it say
     { kind: "missing" },
     { kind: "signedOut" },
     { kind: "refused", reason: "The conversation is locked" },
+    { kind: "unanswered", reason: "Offline" },
   ];
 
   expect(failures.map((failure) => told(failure, "COMMENT"))).toStrictEqual(
@@ -206,24 +207,19 @@ test("where GitHub couldn't be asked, or refused, nothing was posted, and it say
       "Nothing was posted. Install GitHub's CLI, `gh`, to post to pull request #12.",
       "Nothing was posted. Sign in with `gh auth login --hostname github.com` to post to pull request #12.",
       "Nothing was posted, as GitHub refused the review: The conversation is locked",
+      "Nothing was posted, as GitHub couldn't be reached: Offline",
     ].map((said) => ({ said, url: undefined, variant: "error" })),
   );
 });
 
-const unknown: Outcome[] = [
-  { kind: "unanswered", reason: "Offline" },
-  { kind: "lost", reason: "Disconnected" },
-];
+const lost: Outcome = { kind: "lost", reason: "Disconnected" };
 
-test("where no answer came, it says the review may have been posted, that it's being found out, and that nothing's posted twice, rather than that it failed", () => {
-  const mayBe =
-    "It isn't known yet whether the review was posted. Better Diff is finding out, and posts nothing twice.";
-
-  expect(unknown.map((outcome) => told(outcome, "COMMENT"))).toStrictEqual(
-    [`${mayBe} GitHub didn't answer: Offline`, `${mayBe} The host didn't answer: Disconnected`].map(
-      (said) => ({ said, url: undefined, variant: "warning" }),
-    ),
-  );
+test("where the host didn't answer, it says the review may have been posted, that it's being found out, and that nothing's posted twice, rather than that it failed", () => {
+  expect(told(lost, "COMMENT")).toStrictEqual({
+    said: "It isn't known yet whether the review was posted. Better Diff is finding out, and posts nothing twice. The host didn't answer: Disconnected",
+    url: undefined,
+    variant: "warning",
+  });
 });
 
 test("the review goes on saying why it wasn't posted, but not that it was, or may have been", () => {
@@ -232,7 +228,9 @@ test("the review goes on saying why it wasn't posted, but not that it was, or ma
 
   expect(noticeAfter({ kind: "stopped", why: "changed", url: null }, notice)).toBe(notice);
   expect(noticeAfter({ kind: "missing" }, notice)).toBe(notice);
-  expect([posted, ...unknown].map((outcome) => noticeAfter(outcome, notice))).toStrictEqual([
+  const unsettled: Posting = { kind: "stopped", why: "unsettled", url: null };
+
+  expect([posted, unsettled, lost].map((outcome) => noticeAfter(outcome, notice))).toStrictEqual([
     undefined,
     undefined,
     undefined,
