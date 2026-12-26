@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 
 import type { Page, TestInfo } from "@playwright/test";
 import { expect, test as base } from "@playwright/test";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { inRepository } from "../test/repository";
 import { agentsOn, sendRequest } from "./agents";
@@ -10,8 +10,10 @@ import type { Agents } from "./agents";
 import { errorsIn } from "./errors";
 import { withPulls } from "./github";
 import type { OpenPull } from "./github";
+import { askedElsewhere } from "./hosts";
 import {
   actionRequest,
+  closedMessage,
   diffReadRequest,
   hold,
   holdAnswer,
@@ -19,6 +21,9 @@ import {
   read,
   reviewChangeRequest,
   rpcResponse,
+  subscribeResponse,
+  subscriptionEvent,
+  watchRequest,
 } from "./messages";
 import type { Held } from "./messages";
 import { addressOf, inPaseoWorktrees, inWorkspace, paseoUi, pluginId } from "./paseo";
@@ -75,8 +80,10 @@ interface App {
   holdReviewAnswer: () => Promise<void>;
 }
 
-// pageErrors and pluginLogs check each test, and give it nothing.
-interface Fixtures extends Record<"pageErrors" | "pluginLogs", void> {
+// Each checks the test, or tells of it, and gives it nothing.
+type Checks = "otherHosts" | "pageErrors" | "pluginLogs";
+
+interface Fixtures extends Record<Checks, void> {
   // The daemon the test runs against, the shared one unless the test changes the settings the host
   // keeps for the plugin.
   daemon: Daemon;
@@ -98,37 +105,6 @@ interface Fixtures extends Record<"pageErrors" | "pluginLogs", void> {
   paseoWorktree: (worktree: PaseoWorktree) => Promise<App>;
   // Opens a pull request of the branch checked out in the repository, on the tests' GitHub.
   pullRequest: OpenPull;
-}
-
-const watchRequest = z.object({
-  message: z.object({
-    type: z.literal("plugin.rpc.subscribe.request"),
-    requestId: z.string(),
-    pluginId: z.literal(pluginId),
-    method: z.literal("changes.watch"),
-  }),
-});
-
-const subscribeResponse = z.object({
-  message: z.object({
-    type: z.literal("plugin.rpc.subscribe.response"),
-    payload: z.object({ requestId: z.string(), subscriptionId: z.string() }),
-  }),
-});
-
-const subscriptionEvent = z.object({
-  message: z.object({
-    type: z.literal("plugin.rpc.event"),
-    payload: z.object({ subscriptionId: z.string() }),
-  }),
-});
-
-// What the daemon tells the page once it has closed the subscription.
-function closedMessage(subscriptionId: string): string {
-  return JSON.stringify({
-    type: "session",
-    message: { type: "plugin.rpc.closed", payload: { subscriptionId } },
-  });
 }
 
 async function show(page: Page, path: string): Promise<void> {
@@ -358,13 +334,16 @@ export const test = base.extend<Fixtures>({
   },
 
   otherDevice: async ({ browser, viewport, daemon, workspace }, provide) => {
-    const context = await browser.newContext({ baseURL: addressOf(daemon).url, viewport });
+    const { url } = addressOf(daemon);
+    const context = await browser.newContext({ baseURL: url, viewport });
+    const asked = await askedElsewhere(context, url);
     const page = await context.newPage();
     const errors = errorsIn(page);
 
     await provide({ page, app: appOn(page, daemon, workspace) });
     await context.close();
     expect(errors, "errors in the other device's page").toStrictEqual([]);
+    expect(asked, "what the other device's pages asked other hosts").toStrictEqual([]);
   },
 
   agents: async ({ daemon, workspace }, provide, testInfo) => {
@@ -384,6 +363,18 @@ export const test = base.extend<Fixtures>({
         writeFileSync(path, await paseoUi(daemon, ["paseo", "plugin", "logs", pluginId]));
         await testInfo.attach("plugin logs", { path, contentType: "text/plain" });
       }
+    },
+    { auto: true },
+  ],
+
+  // What the test's pages ask any host but the daemon's, as one of the network's, fails the test, and
+  // goes nowhere, but for what the test answers itself.
+  otherHosts: [
+    async ({ context, daemon }, provide) => {
+      const asked = await askedElsewhere(context, addressOf(daemon).url);
+
+      await provide();
+      expect(asked, "what the pages asked other hosts").toStrictEqual([]);
     },
     { auto: true },
   ],

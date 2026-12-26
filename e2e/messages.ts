@@ -77,6 +77,39 @@ export function keepRequest(
 // What the daemon tells the page of a workspace once it changes, as its metadata does.
 const workspaceUpdate = z.object({ message: z.object({ type: z.literal("workspace_update") }) });
 
+// A request that subscribes the page to changes.
+export const watchRequest = z.object({
+  message: z.object({
+    type: z.literal("plugin.rpc.subscribe.request"),
+    requestId: z.string(),
+    pluginId: z.literal(pluginId),
+    method: z.literal("changes.watch"),
+  }),
+});
+
+// The daemon's answer to one that subscribes the page, and what it then tells it.
+export const subscribeResponse = z.object({
+  message: z.object({
+    type: z.literal("plugin.rpc.subscribe.response"),
+    payload: z.object({ requestId: z.string(), subscriptionId: z.string() }),
+  }),
+});
+
+export const subscriptionEvent = z.object({
+  message: z.object({
+    type: z.literal("plugin.rpc.event"),
+    payload: z.object({ subscriptionId: z.string() }),
+  }),
+});
+
+// What the daemon tells the page once it has closed the subscription.
+export function closedMessage(subscriptionId: string): string {
+  return JSON.stringify({
+    type: "session",
+    message: { type: "plugin.rpc.closed", payload: { subscriptionId } },
+  });
+}
+
 // A message between the page and the daemon, as the schema reads it, if it does. Text that isn't
 // JSON doesn't.
 export function read<Message>(
