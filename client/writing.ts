@@ -7,7 +7,7 @@ export function newWriter(): string {
 }
 
 // What a view's told the workspace keeps, and how many of the view's own writes are made in it.
-export interface Told<Value> {
+interface Told<Value> {
   taken: number;
   value: Value;
 }

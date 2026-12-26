@@ -6,6 +6,7 @@ import { useContext, useLayoutEffect, useMemo, useState } from "react";
 import { branchReviewRpc } from "../shared/branch-review";
 import { threadPlacesRpc } from "../shared/pull-threads";
 import { branchQuery } from "./branch-query";
+import { reviewBaseOf } from "./branch-review";
 import type { GivenBases } from "./comparison";
 import { KeyboardFocusContext } from "./focus";
 import type { OpenFile } from "./groups";
@@ -62,13 +63,7 @@ function usePlaces({
   });
 
   const { data: places } = useQuery(
-    placesQuery(
-      directory,
-      read,
-      branch === null ? null : branch?.mergeBase,
-      hideWhitespace,
-      askPlaces,
-    ),
+    placesQuery(directory, read, reviewBaseOf(branch), hideWhitespace, askPlaces),
   );
 
   return useMemo(() => new Map(places), [places]);
