@@ -35,7 +35,8 @@ const sent = fc.constantFrom(...plain, ...wide, ...control, halfPair);
 const received = fc.constantFrom(...plain, ...wide);
 
 function jsonOf(stringUnit: fc.Arbitrary<string>): fc.Arbitrary<z.core.util.JSONType> {
-  return fc.jsonValue({ stringUnit }).map((value) => z.json().parse(value));
+  // As it's read, since JSON has no -0.
+  return fc.json({ stringUnit }).map((written) => z.json().parse(JSON.parse(written)));
 }
 
 test(
