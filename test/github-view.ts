@@ -11,7 +11,12 @@ const page = z.object({
   after: z.string().nullish(),
 });
 
-// The things a page at a time, as the arguments say.
+// The number GitHub made what has the ID as, as `PRRT_12`.
+function madeAs({ fields }: Thing): number {
+  return Number(z.string().parse(fields["id"]).replace(/^\D+/u, ""));
+}
+
+// The things a page at a time, as the arguments say, in the order they were made in.
 function connectionOf(type: string, name: string, things: Thing[], args: Variables): Thing {
   const { first, last, after } = page.parse(args);
   const count = first ?? last ?? undefined;
@@ -30,16 +35,21 @@ function connectionOf(type: string, name: string, things: Thing[], args: Variabl
     );
   }
 
+  // From what came next once the last on the page before was made, though that's gone since.
   const start = Number(/^after:(?<at>\d+)$/u.exec(after ?? "after:0")?.groups?.["at"]);
-  const left = things.slice(start);
+
+  const left = things
+    .filter((thing) => madeAs(thing) > start)
+    .toSorted((one, other) => madeAs(one) - madeAs(other));
+
   const nodes = first === count ? left.slice(0, count) : left.slice(-count);
-  const end = first === count ? start + nodes.length : things.length;
+  const end = nodes.at(-1);
 
   return new Thing(`${type}Connection`, {
     totalCount: things.length,
     pageInfo: new Thing("PageInfo", {
-      hasNextPage: end < things.length,
-      endCursor: nodes.length === 0 ? null : `after:${end}`,
+      hasNextPage: end !== left.at(-1),
+      endCursor: end === undefined ? null : `after:${madeAs(end)}`,
     }),
     nodes,
   });

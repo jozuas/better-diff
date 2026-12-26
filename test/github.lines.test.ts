@@ -15,6 +15,10 @@ test.each([
   ["several of one hunk", { startLine: 4, line: 6 }],
   ["several across two hunks", { startLine: 5, line: 30 }],
   ["several from the left to the right", { startLine: 5, startSide: "LEFT", line: 5 }],
+  [
+    "several from the right to the left",
+    { startLine: 6, startSide: "RIGHT", line: 5, side: "LEFT" },
+  ],
 ])("a comment can be on %s", async (_, on) => {
   await withPull(async ({ github, url, start }) => {
     await start([{ path: "a.txt", body, ...on }]);
@@ -27,11 +31,6 @@ test.each([
   ["a line four lines from a change", { line: 9 }, "Line"],
   ["one the file hasn't", { line: 41 }, "Line"],
   ["several that start outside the hunks", { startLine: 15, line: 30 }, "Line"],
-  [
-    "several on the left whose first line has no side",
-    { startLine: 28, line: 30, side: "LEFT" },
-    "Line",
-  ],
   ["a file the pull request doesn't change", { path: "b.txt", line: 1 }, "Path"],
 ])("a review with a comment on %s is refused, and none of it kept", async (_, on, what) => {
   await withPull(async ({ github, url, id }) => {

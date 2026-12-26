@@ -15,6 +15,9 @@ import type { Variables } from "./graphql";
 
 const echoed = { clientMutationId: z.string().nullish() };
 
+// How many comments a review has that takes GitHub longer to make than it gives a request.
+const many = 50;
+
 // What each mutation takes, but for what Better Diff has no use for, as an event that publishes a
 // review as it's started.
 const inputs = {
@@ -31,7 +34,8 @@ const inputs = {
           resolvedBy: null,
         })),
       )
-      .nullish(),
+      .nullish()
+      .transform((threads) => threads ?? []),
   }),
   addPullRequestReviewThreadReply: z.strictObject({
     ...echoed,
@@ -56,8 +60,9 @@ function payloadOf(
   mutation: string,
   { clientMutationId = null }: Echoed,
   fields: Thing["fields"],
+  asked: Thing["asked"] = {},
 ): Thing {
-  return new Thing(`${mutation}Payload`, { clientMutationId, ...fields });
+  return new Thing(`${mutation}Payload`, { clientMutationId, ...fields }, asked);
 }
 
 // The node with the ID, where there's one.
@@ -157,9 +162,17 @@ export function mutationsOf(
     {
       addPullRequestReview: (args) => {
         const input = inputs.addPullRequestReview.parse(args["input"]);
+        const { threads: drafts } = input;
         const pull = nodes.pull(input.pullRequestId);
 
         refuseLocked(pull);
+
+        if (pull.isTooSoon && drafts.length > 0) {
+          throw new Refusal(
+            "UNPROCESSABLE",
+            drafts.map(() => "was submitted too quickly").join(", "),
+          );
+        }
 
         if (pendingOf(pull) !== undefined) {
           throw new Refusal(
@@ -176,15 +189,31 @@ export function mutationsOf(
             state: "PENDING",
             body: input.body ?? "",
             commit: input.commitOID ?? undefined,
-            threads: input.threads ?? [],
+            threads: drafts,
             replies: [],
           },
           false,
         );
 
-        return payloadOf("AddPullRequestReview", input, {
-          pullRequestReview: view.review(pull, review),
-        });
+        pull.isTooSoon = drafts.length >= many;
+
+        return payloadOf(
+          "AddPullRequestReview",
+          input,
+          {},
+          {
+            pullRequestReview: () => {
+              if (pull.isTooSoon) {
+                throw new Refusal(
+                  "RESOURCE_LIMITS_EXCEEDED",
+                  "Resource limits for this query exceeded.",
+                );
+              }
+
+              return view.review(pull, review);
+            },
+          },
+        );
       },
 
       addPullRequestReviewThreadReply: (args) => {

@@ -40,6 +40,8 @@ export const pullChange = z.object({
   isLocked: z.boolean().optional(),
   // What the viewer may do in the repository.
   permission: z.enum(["READ", "WRITE"]).optional(),
+  // Whether a review with comments comes too soon after others, as after one with many.
+  isTooSoon: z.boolean().optional(),
 });
 
 // A thread as a review starts it.
@@ -117,6 +119,7 @@ export interface Pull extends Omit<z.output<typeof newPull>, "base" | "head"> {
   isDraft: boolean;
   isLocked: boolean;
   permission: "READ" | "WRITE";
+  isTooSoon: boolean;
   base: { name: string; commit: string };
   // Its commits, as GitHub has seen them, the last last.
   head: { name: string; commits: string[] };
@@ -203,9 +206,9 @@ export function threadOn(
       ? end
       : hunkTo(pull.directory, [base, commit], { path, side: startSide, line: startLine });
 
-  // Whether GitHub takes any other range isn't known.
-  const isForward =
-    startLine === undefined || (startSide === endSide ? startLine < line : startSide === "LEFT");
+  // From either side to the other, whatever the lines. Whether GitHub takes one that runs backwards on
+  // one side isn't known.
+  const isForward = startLine === undefined || startSide !== endSide || startLine < line;
 
   if (end?.hunk !== undefined && start?.hunk !== undefined && isForward) {
     return { ...thread, ...end, hunk: end.hunk };

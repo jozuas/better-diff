@@ -61,6 +61,13 @@ export async function readPull(): Promise<z.output<typeof documents.read.schema>
   return pull;
 }
 
+// Reads a page of the pull request's threads.
+export async function readPage(page: Variables): Promise<z.output<typeof documents.page.schema>> {
+  const read = await answered(documents.page, { owner: "ada", name: "app", number: 1, ...page });
+
+  return read;
+}
+
 // The pull request's first thread, which it has to have.
 export async function readThread(): Promise<ReadThread> {
   const { threads } = await readPull();

@@ -116,8 +116,9 @@ function unknownField({ type }: Thing, name: string): Value {
 }
 
 // A GitHub of the tests' own: pull requests, and what's done to them, by whoever asks, or by a test.
-// It does as GitHub was seen to, on a pull request made to try it. How GitHub says that a pull request
-// is locked, or that a review was submitted already, wasn't noted, so those words are its own.
+// It does as GitHub was seen to, on a pull request made to try it. How GitHub refuses to delete a
+// review that's submitted, or changes requested of one's own pull request, wasn't seen, so those words
+// are its own.
 export function gitHubModel(others: Others | undefined): Model {
   const pulls: Pull[] = [];
   let made = 0;
@@ -224,6 +225,7 @@ export function gitHubModel(others: Others | undefined): Model {
         isDraft: false,
         isLocked: false,
         permission: "WRITE",
+        isTooSoon: false,
         base: { name: base, commit: "" },
         head: { name: head, commits: [] },
         reviews: [],

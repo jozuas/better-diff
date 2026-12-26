@@ -2,7 +2,15 @@ import { expect, test } from "vitest";
 
 import { commit, hashOf } from "./commits";
 import { viewer, withGitHub } from "./github";
-import { answered, lines, readPull, readThread, refused, withPull } from "./github-asking";
+import {
+  answered,
+  lines,
+  readPage,
+  readPull,
+  readThread,
+  refused,
+  withPull,
+} from "./github-asking";
 import { documents } from "./github-documents";
 import { writeFile } from "./repository";
 
@@ -18,7 +26,9 @@ test("a review started is seen by whoever started it alone, until it's submitted
       state: "COMMENTED",
       body: "Hi",
     });
-    await expect(refused(documents.submit, submitted)).resolves.toContain("UNPROCESSABLE");
+    await expect(refused(documents.submit, submitted)).resolves.toBe(
+      "UNPROCESSABLE: Could not comment pull request review.",
+    );
     await expect(answered(documents.node, { id: review })).resolves.toMatchObject({
       state: "COMMENTED",
     });
@@ -105,7 +115,9 @@ test("one's own pull request can't be approved, and the review stays pending, as
 
     await expect(
       refused(documents.submit, { input: { ...input, event: "APPROVE" } }),
-    ).resolves.toBe("UNPROCESSABLE: Review Can not approve your own pull request");
+    ).resolves.toBe(
+      "UNPROCESSABLE: Could not approve for pull request review. Can not approve your own pull request",
+    );
     await expect(
       refused(documents.submit, { input: { ...input, event: "COMMENT" } }),
     ).resolves.toBe("UNPROCESSABLE: ");
@@ -156,7 +168,54 @@ test("a closed pull request takes a review, and a locked one doesn't", async () 
 
     await expect(
       refused(documents.start, { input: { pullRequestId: id, threads: [onLine] } }),
-    ).resolves.toContain("UNPROCESSABLE");
+    ).resolves.toBe("UNPROCESSABLE: Issue is locked");
+  });
+});
+
+test("a review of fifty comments is made though GitHub says it took too long, and one too soon after it isn't", async () => {
+  await withPull(async ({ github, url, id, start }) => {
+    const threads = Array.from({ length: 50 }, () => onLine);
+
+    await expect(
+      refused(documents.start, { input: { pullRequestId: id, threads } }),
+    ).resolves.toContain("RESOURCE_LIMITS_EXCEEDED");
+
+    const { reviews } = await readPull();
+
+    expect(github.reviews(url).map(({ comments }) => comments.length)).toStrictEqual([50]);
+    await Promise.all(
+      reviews.map(async (review) => {
+        await answered(documents.delete, { input: { pullRequestReviewId: review.id } });
+      }),
+    );
+
+    await expect(
+      refused(documents.start, { input: { pullRequestId: id, threads: [onLine, onLine] } }),
+    ).resolves.toBe("UNPROCESSABLE: was submitted too quickly, was submitted too quickly");
+    expect(github.reviews(url)).toStrictEqual([]);
+
+    github.change(url, { isTooSoon: false });
+    await start([onLine, onLine]);
+  });
+});
+
+test("a page goes on from the last one's end, though a thread on that is gone since", async () => {
+  await withPull(async ({ github, url, start }) => {
+    const review = await start([onLine]);
+
+    const [first, second] = ["bob", "eve"].map(
+      (author) => github.review(url, { author, threads: [onLine] }).threads[0],
+    );
+
+    const before = await readPage({ first: 2 });
+
+    expect(before).toMatchObject({ threads: [{}, { id: first }], hasNext: true });
+    await answered(documents.delete, { input: { pullRequestReviewId: review } });
+
+    await expect(readPage({ first: 2, after: before.end })).resolves.toMatchObject({
+      threads: [{ id: second }],
+      hasNext: false,
+    });
   });
 });
 

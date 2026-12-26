@@ -66,6 +66,35 @@ export const documents = {
         threads: repository.pullRequest.reviewThreads.nodes,
       })),
   },
+  page: {
+    document: `
+      query Page($owner: String!, $name: String!, $number: Int!, $first: Int!, $after: String) {
+        repository(owner: $owner, name: $name) {
+          pullRequest(number: $number) {
+            reviewThreads(first: $first, after: $after) {
+              nodes { id }
+              pageInfo { hasNextPage endCursor }
+            }
+          }
+        }
+      }`,
+    schema: z
+      .object({
+        repository: z.object({
+          pullRequest: z.object({
+            reviewThreads: z.object({
+              nodes: z.array(z.object({ id: z.string() })),
+              pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
+            }),
+          }),
+        }),
+      })
+      .transform(({ repository }) => {
+        const { nodes, pageInfo } = repository.pullRequest.reviewThreads;
+
+        return { threads: nodes, hasNext: pageInfo.hasNextPage, end: pageInfo.endCursor };
+      }),
+  },
   start: {
     document: `
       mutation Start($input: AddPullRequestReviewInput!) {

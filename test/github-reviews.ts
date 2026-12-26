@@ -13,9 +13,16 @@ const states = {
   REQUEST_CHANGES: "CHANGES_REQUESTED",
 } as const;
 
+// What GitHub says it couldn't do of a review as it's submitted.
+const attempted = {
+  COMMENT: "comment",
+  APPROVE: "approve for",
+  REQUEST_CHANGES: "request changes for",
+} as const;
+
 export function refuseLocked({ isLocked }: Pull): void {
   if (isLocked) {
-    throw new Refusal("UNPROCESSABLE", "Unable to create comment because issue is locked.");
+    throw new Refusal("UNPROCESSABLE", "Issue is locked");
   }
 }
 
@@ -102,17 +109,16 @@ export function submitReview(
 ): void {
   refuseLocked(pull);
 
+  const failed = `Could not ${attempted[event]} pull request review.`;
+
   if (review.state !== "PENDING") {
-    throw new Refusal("UNPROCESSABLE", "Review has already been submitted");
+    throw new Refusal("UNPROCESSABLE", failed);
   }
 
   if (event !== "COMMENT" && pull.author === review.author) {
-    throw new Refusal(
-      "UNPROCESSABLE",
-      event === "APPROVE"
-        ? "Review Can not approve your own pull request"
-        : "Review Can not request changes on your own pull request",
-    );
+    const what = event === "APPROVE" ? "approve" : "request changes on";
+
+    throw new Refusal("UNPROCESSABLE", `${failed} Can not ${what} your own pull request`);
   }
 
   const message = body ?? review.body;
