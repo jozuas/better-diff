@@ -85,9 +85,11 @@ test("while the sidebar is hidden, an arrow pressed where keys act on nothing mo
 
   hiddenSidebar(withHunks.focus, withHunks.done);
   withHunks.add([1, 0], [0, 1], [0, fileBar], [0, 0]);
+  withHunks.focus.shown({ group: "modified" });
   withHunks.focus.toSidebar("open");
   hiddenSidebar(withoutHunks.focus, withoutHunks.done);
   withoutHunks.add([1, 0], [0, modeBar], [0, fileBar]);
+  withoutHunks.focus.shown({ group: "modified" });
   withoutHunks.focus.toSidebar("open");
 
   expect(withHunks.done).toStrictEqual(shown([0, 0]));
@@ -98,9 +100,25 @@ test("while the sidebar is hidden, an arrow pressed where keys act on nothing mo
   const { done, focus } = recorded();
 
   hiddenSidebar(focus, done);
+  focus.shown({ group: "modified" });
   focus.toSidebar("open");
 
   expect(done).toStrictEqual([]);
+});
+
+test("while the sidebar is hidden, an arrow pressed where keys act on nothing waits for the view to show its hunks, rather than moving focus to its file's bar", () => {
+  const { done, focus, add } = recorded();
+
+  hiddenSidebar(focus, done);
+  add([0, fileBar]);
+  focus.toSidebar("open");
+  add([0, 0]);
+
+  expect(done).toStrictEqual([]);
+
+  focus.shown({ group: "modified", path: "0" });
+
+  expect(done).toStrictEqual(shown([0, 0]));
 });
 
 test("a press of the pointer moves focus to the bar at the place, without showing it, and to none where there's none", () => {

@@ -197,6 +197,16 @@ export function keyboardFocus(): KeyboardFocus {
     }
   }
 
+  // Moves focus to the first hunk of the view keys move focus into, of any without a group, at once
+  // while it shows, or else once it does, as until then it can have the file's bar without its hunks.
+  function toGroup(group?: GroupName, shows?: Selected): void {
+    const into = { group, shows };
+    const shown = showing !== undefined && isInto(into, showing);
+
+    pending = shown ? undefined : { bar: "first", ...into };
+    moveTo(shown ? first() : undefined);
+  }
+
   // To the file's row, or while the sidebar doesn't list it, as while its group is collapsed or the
   // filter hides it, to its group's heading.
   function toRow(file: Row): void {
@@ -253,7 +263,7 @@ export function keyboardFocus(): KeyboardFocus {
       toFilter,
       toRow,
       toFirst: () => {
-        moveTo(first());
+        toGroup();
       },
       abandon: () => {
         pending = undefined;
@@ -270,13 +280,7 @@ export function keyboardFocus(): KeyboardFocus {
         moveTo(target);
       }
     },
-    toGroup: (group, shows) => {
-      const into = { group, shows };
-      const shown = showing !== undefined && isInto(into, showing);
-
-      pending = shown ? undefined : { bar: "first", ...into };
-      moveTo(shown ? first() : undefined);
-    },
+    toGroup,
     addComment: (id, comment) => {
       comments.set(id, comment);
 

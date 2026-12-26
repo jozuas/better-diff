@@ -111,7 +111,7 @@ Tab reaches nothing in the panel: every action has a key of its own, and Tab mov
 #### The sidebar
 
 - S hides the sidebar, or shows it again, from anywhere in the panel but a text field, as its button does (see File sidebar). Focus stays where it is, but in the sidebar, which hides with it: from there it moves to the sidebar's button, where keys act as they do nowhere.
-- While the sidebar is hidden, F, C, `/`, B and H show it again, with focus where they move it, and so does ← from the diff, to the file's row, or in Commits, to what's selected there. Focus that would move into the sidebar on its own moves to its button instead: as the panel opens, and once what focus was on is gone. An arrow pressed where keys act on nothing moves focus into the diff, to the first hunk of the first file it shows, or that file's bar if it has none, so it still does something, and the strip of keys names it "↓ Diff".
+- While the sidebar is hidden, F, C, `/`, B and H show it again, with focus where they move it, and so does ← from the diff, to the file's row, or in Commits, to what's selected there. Focus that would move into the sidebar on its own moves to its button instead: as the panel opens, and once what focus was on is gone. An arrow pressed where keys act on nothing moves focus into the diff, to the first hunk of the first file it shows, or that file's bar if it has none, once the diff shows its hunks, so it still does something, and the strip of keys names it "↓ Diff".
 - Keys in a file's view open the next file the sidebar lists, or the one before, whether it shows or is hidden.
 
 #### Menus
