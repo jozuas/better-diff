@@ -27,7 +27,9 @@ import { syntaxColors } from "./server/highlight";
 import { ignore, readExcludesFile, readPatterns } from "./server/ignore";
 import { markFiles, readReviewed } from "./server/marks";
 import { readNumbering } from "./server/numbering";
+import { fetchCommits } from "./server/pull-commits";
 import { readPullRequest } from "./server/pull-requests";
+import { pullThreadsRead } from "./server/pull-threads";
 import { resolveThread } from "./server/resolve-thread";
 import { reviewsKept } from "./server/reviews";
 import { keepReviewed, keepWorktree } from "./server/snapshots";
@@ -64,7 +66,7 @@ import {
 import { excludesFileRpc, ignoreRpc, patternsRpc } from "./shared/ignore";
 import { keepBaseRpc } from "./shared/kept-base";
 import { pullRequestRpc } from "./shared/pull-request";
-import { resolveThreadRpc } from "./shared/pull-threads";
+import { pullThreadsRpc, resolveThreadRpc } from "./shared/pull-threads";
 import { reviewChangeRpc } from "./shared/review";
 import { viewSettings } from "./shared/settings";
 import { keepReviewedRpc, keepWorktreeRpc, markRpc, reviewedRpc } from "./shared/snapshots";
@@ -93,6 +95,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(comparisonRpc, readComparison);
   server.handle(keepBaseRpc, bases.keep);
   server.handle(pullRequestRpc, readPullRequest);
+  server.handle(pullThreadsRpc, pullThreadsRead(fetchCommits));
   server.handle(resolveThreadRpc, resolveThread);
   server.handle(branchesRpc, listBranches);
   server.handle(distanceRpc, readDistance);
