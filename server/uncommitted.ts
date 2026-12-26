@@ -85,12 +85,37 @@ export async function changesOnSide(
   return changes;
 }
 
-// What the review numbers the lines of a file's diff on a side by: its changes on each side, and the
-// entries git status lists it in at the path the index has it at, which name the lines of the index
-// both go to or from.
-interface Reviewed {
+// What the review numbers the lines of a file's diff on a side by: the path the index has the file at,
+// its changes on each side, and the entries git status lists it in at that path, which name the lines
+// of the index both go to or from.
+export interface Reviewed {
+  indexPath: string;
   listed: readonly Entry[];
   changes: BothSides;
+}
+
+// The changes on the side of the files listed, as changesOnSide reads them, with those of the ones
+// at the paths that the worktree moves, which git status lists at the path each is moved to, as it
+// does the move.
+async function changesWithMoved(
+  directory: string,
+  entries: readonly Entry[],
+  listings: ReadonlyMap<string, readonly Entry[]>,
+  paths: readonly string[],
+  side: Side,
+  hideWhitespace: boolean | undefined,
+): Promise<Map<string, Changes | null>> {
+  const originals = new Set(entries.map(({ original }) => original));
+
+  // Stryker disable next-line MethodExpression: only saves reading the changes of files the worktree doesn't move, once more.
+  const moved = paths.filter((path) => originals.has(path));
+
+  const [changed, changedMoved] = await Promise.all([
+    changesOnSide(directory, listings, side, hideWhitespace),
+    readOnSide(directory, listingsOf(entries, moved), side, hideWhitespace),
+  ]);
+
+  return new Map([...changed, ...changedMoved]);
 }
 
 // Reads the changes on the other side from the side of the files at the paths, as git status lists
@@ -105,33 +130,53 @@ export async function readOtherSide(
   paths: readonly string[],
   side: Side,
   hideWhitespace: boolean | undefined,
-): Promise<(path: string, own: Changes) => Reviewed> {
+): Promise<(path: string, own: BothSides[Side]) => Reviewed> {
   const originalOf = new Map(entries.map(({ path, original }) => [path, original]));
-  const originals = new Set(originalOf.values());
 
   const listings = listingsOf(
     entries,
     paths.flatMap((path) => [path, originalOf.get(path) ?? path]),
   );
 
-  // Stryker disable next-line MethodExpression: only saves reading the changes of files the worktree doesn't move, once more.
-  const moved = paths.filter((path) => originals.has(path));
+  const other = others[side];
 
-  const [other, movedOther] = await Promise.all([
-    changesOnSide(directory, listings, others[side], hideWhitespace),
-    readOnSide(directory, listingsOf(entries, moved), others[side], hideWhitespace),
-  ]);
-
-  const changes = new Map([...other, ...movedOther]);
+  const changes = await changesWithMoved(
+    directory,
+    entries,
+    listings,
+    paths,
+    other,
+    hideWhitespace,
+  );
 
   return (path, own) => {
-    const inIndex = side === "unstaged" ? (own.renamedFrom ?? path) : path;
+    const indexPath = side === "unstaged" ? (own?.renamedFrom ?? path) : path;
 
     return {
-      listed: entries.filter((entry) => entry.path === inIndex),
-      changes: onSides(side, own, changes.get(inIndex)),
+      indexPath,
+      listed: entries.filter((entry) => entry.path === indexPath),
+      changes: onSides(side, own, changes.get(indexPath)),
     };
   };
+}
+
+// Reads the changes on each side of the files at the paths, whether git status lists them or not,
+// and gives what the review numbers the unstaged diff of each by, as readOtherSide does.
+export async function readUnstaged(
+  directory: string,
+  entries: readonly Entry[],
+  paths: readonly string[],
+  hideWhitespace: boolean | undefined,
+): Promise<(path: string) => Reviewed> {
+  const listings = listingsOf(entries, paths);
+  const side = "unstaged";
+
+  const [own, onBothSides] = await Promise.all([
+    changesWithMoved(directory, entries, listings, paths, side, hideWhitespace),
+    readOtherSide(directory, entries, paths, side, hideWhitespace),
+  ]);
+
+  return (path) => onBothSides(path, own.get(path));
 }
 
 // What the uncommitted changes of some files were read as: the entries git status lists files in,
@@ -206,13 +251,25 @@ function changedSince(read: UncommittedRead, path: string): Changed | undefined 
   };
 }
 
-// How the review numbers the lines HEAD has of the file at the path, as reviewIn has it, by its
-// uncommitted changes as read, or undefined where they can't be read, or weren't read of the lines
-// of the index git status listed it with.
-export function uncommittedOf(read: UncommittedRead, path: string): Review | undefined {
-  const changed = changedSince(read, path);
+// A file's uncommitted changes, and how the review numbers its lines by them.
+interface Uncommitted {
+  review: Review;
+  changes: BothSides;
+}
 
-  return changed === undefined ? undefined : reviewIn(changed.path, changed.listed, changed);
+// How the review numbers the lines HEAD has of the file at the path, as reviewIn has it, by its
+// uncommitted changes as read, with those, or undefined where they can't be read, or weren't read of
+// the lines of the index git status listed it with.
+export function uncommittedOf(read: UncommittedRead, path: string): Uncommitted | undefined {
+  const changes = changedSince(read, path);
+
+  if (changes === undefined) {
+    return undefined;
+  }
+
+  const review = reviewIn(changes.path, changes.listed, changes);
+
+  return review && { review, changes };
 }
 
 // The uncommitted changes of the files at the paths, of those git status lists as renamed or copied

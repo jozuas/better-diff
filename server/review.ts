@@ -107,6 +107,6 @@ export function reviewIn(
 }
 
 // The file's changes on the side, and on the other, as read, by side.
-export function onSides(side: Side, own: Changes, other: Changes | undefined | null): BothSides {
+export function onSides(side: Side, own: BothSides[Side], other: BothSides[Side]): BothSides {
   return side === "staged" ? { staged: own, unstaged: other } : { staged: other, unstaged: own };
 }

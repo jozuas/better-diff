@@ -57,15 +57,22 @@ function* filesOf(fields: ArrayIterator<string>): Generator<CommittedFile> {
   }
 }
 
+// The files that differ between the two.
+export async function filesBetween(
+  directory: string,
+  { options, alternates }: Between,
+): Promise<CommittedFile[]> {
+  const output = await git(directory, "diff-tree", options, [], { alternates });
+
+  return [...filesOf(output.toString().split("\0").values())];
+}
+
 export async function listCommittedFiles({
   directory,
   from,
   to,
 }: RpcInput<typeof committedFilesRpc>): Promise<RpcOutput<typeof committedFilesRpc>> {
-  const { options, alternates } = await betweenOf(directory, from, to);
-  const output = await git(directory, "diff-tree", options, [], { alternates });
-
-  return { files: [...filesOf(output.toString().split("\0").values())] };
+  return { files: await filesBetween(directory, await betweenOf(directory, from, to)) };
 }
 
 // A count of lines, as `git diff --numstat` prints it: `-` for a binary file's, of none.

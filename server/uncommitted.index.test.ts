@@ -37,7 +37,7 @@ test("a committed file isn't numbered by uncommitted diffs read of other lines o
 
     const after = await readNow(repository);
 
-    expect(uncommittedOf(after, "a.txt")).toMatchObject({ path: "a.txt" });
+    expect(uncommittedOf(after, "a.txt")).toMatchObject({ review: { path: "a.txt" } });
     expect(uncommittedOf({ ...after, entries: before.entries }, "a.txt")).toBeUndefined();
   });
 });

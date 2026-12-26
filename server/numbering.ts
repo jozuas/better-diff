@@ -1,135 +1,187 @@
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
 import { listedAt } from "../shared/comparison";
-import type { committedNumberingRpc } from "../shared/comparison";
-import type { LineMap } from "../shared/diff";
+import type { CommittedFile, committedNumberingRpc } from "../shared/comparison";
+import { readEach } from "./batches";
 import { hashOf } from "./commits";
-import { betweenOf, listCommittedFiles, readOfEach } from "./committed";
-import { lineMapOf } from "./line-map";
+import { listCommittedFiles } from "./committed";
+import { numberedBy, pairsAt } from "./pairs";
+import type { Pair } from "./pairs";
+import type { BothSides } from "./review";
 import { uncommittedOf, uncommittedSince } from "./uncommitted";
+import type { UncommittedRead } from "./uncommitted";
 
-type Input = RpcInput<typeof committedNumberingRpc>;
+type Numbering = RpcOutput<typeof committedNumberingRpc>["numbered"][number][1];
 
-// A file of a commit, as another has it: by its path in the commit, the one the other has it at, and
-// how the diff from the one to the other numbers its lines, where that changes it.
-interface InOther {
-  path: string;
-  otherPath: string;
-  lines: LineMap | undefined;
+// Files of a commit, by their paths in it.
+export interface CommitFiles {
+  commit: string;
+  paths: readonly string[];
 }
 
-// The files of the commit at the paths, as the other commit has them, but for those whose diff from
-// the one to the other numbers no lines, or can't be read.
-async function filesIn(
-  { directory, to, paths, hideWhitespace }: Input,
-  other: string,
-): Promise<InOther[]> {
-  const { files } = await listCommittedFiles({ directory, from: to, to: other });
-
-  // Stryker disable next-line MethodExpression: only saves reading the changes of files at other paths, which number none of these.
-  const changed = files.filter(({ path, renamedFrom }) => paths.includes(renamedFrom ?? path));
-
-  const read = await readOfEach(
-    directory,
-    await betweenOf(directory, to, other),
-    changed,
-    hideWhitespace,
-    lineMapOf,
-  );
-
-  return paths.flatMap((path): InOther[] => {
-    const at = changed.findIndex((file) => (file.renamedFrom ?? file.path) === path);
-    const file = read[at];
-
-    if (file === undefined) {
-      return [{ path, otherPath: path, lines: undefined }];
-    }
-
-    return file.read === undefined ? [] : [{ path, otherPath: file.path, lines: file.read }];
-  });
+// A file of a commit as the review has it: how it numbers the file's lines, the path HEAD has it at,
+// and the uncommitted changes to it there, and the path the merge base has it at, or where that isn't
+// given, HEAD.
+export interface NumberedFile {
+  review: Numbering;
+  headPath: string;
+  changes: BothSides;
+  basePath: string;
 }
 
-// How the merge base numbers a file's lines, and the commit it is.
+// The merge base, with the files that differ between it and HEAD, and how it has a commit's files, by
+// their paths in that.
 interface InBase {
   commit: string;
-  lines: LineMap;
+  files: readonly CommittedFile[];
+  pairOf: (path: string) => Pair | undefined;
 }
 
-// How the merge base, the commit `base`, numbers the lines of the files of the commit at the paths,
-// by path and the one HEAD has the file at, where it has the file, as the one the branch changes to
-// what HEAD has there.
-async function numberingInBase(
-  input: Input,
-  base: string,
-  head: string,
-): Promise<(path: string, headPath: string) => InBase | undefined> {
-  const [files, branch] = await Promise.all([
-    filesIn(input, base),
-    listCommittedFiles({ directory: input.directory, from: base, to: head }),
-  ]);
+// How the merge base numbers the lines of the file the commit has at the path, where it has the file
+// as the one the branch changes to what HEAD has.
+function toBaseOf(path: string, basePath: string, { commit, pairOf }: InBase): Numbering["toBase"] {
+  const pair = pairOf(path);
+  const lines = numberedBy(pair);
 
-  return (path, headPath) => {
-    const file = files.find((each) => each.path === path);
-    const { renamedFrom } = listedAt(branch.files, headPath);
+  return lines === undefined || (pair?.to ?? path) !== basePath ? undefined : { commit, lines };
+}
 
-    return file?.otherPath === (renamedFrom ?? headPath)
-      ? { commit: base, lines: file.lines ?? [] }
-      : undefined;
-  };
+// A file of a commit, by its path there: how HEAD has it, and at which path.
+interface InHead {
+  path: string;
+  pair: Pair | undefined;
+  headPath: string;
+}
+
+// The file the commit has at the path, with the path HEAD has it at: the one the diff to HEAD pairs it
+// with, or where the branch moved the merge base's file from there, that it's moved to, as git can take
+// a file for moved from the one's and not from the other's, where they differ.
+function inHeadOf(path: string, pair: Pair | undefined, inBase: InBase | undefined): InHead {
+  const to = pair?.to ?? path;
+  const moved = inBase?.files.find(({ renamedFrom }) => renamedFrom === to);
+
+  return { path, pair, headPath: moved?.path ?? to };
+}
+
+// The file the commit has at the path, as the review has it: its lines that HEAD still has by the diff
+// from the commit to HEAD, and then as uncommittedOf has it, by the file's uncommitted changes, with
+// the path HEAD has it at where they rename it, and by the diff from the commit to the merge base,
+// where that's given. Undefined where the diff to HEAD numbers no lines, or it or the uncommitted
+// changes can't be read.
+function numberedFile(
+  { path, pair, headPath }: InHead,
+  read: UncommittedRead,
+  inBase: InBase | undefined,
+): NumberedFile | undefined {
+  const uncommitted = uncommittedOf(read, headPath);
+
+  if (numberedBy(pair) === undefined || uncommitted === undefined) {
+    return undefined;
+  }
+
+  const { changes } = uncommitted;
+  const review: Numbering = { ...uncommitted.review };
+
+  if (review.path !== headPath) {
+    review.headPath = headPath;
+  }
+
+  if (pair?.lines !== undefined) {
+    review.toHead = pair.lines;
+  }
+
+  if (inBase === undefined) {
+    return { review, headPath, changes, basePath: headPath };
+  }
+
+  const basePath = listedAt(inBase.files, headPath).renamedFrom ?? headPath;
+  const toBase = toBaseOf(path, basePath, inBase);
+
+  return { review: { ...review, ...(toBase && { toBase }) }, headPath, changes, basePath };
+}
+
+// What the review numbers a commit's lines in: the commit HEAD is at, with the worktree's changes
+// since, with whitespace changes hidden where they're to be hidden, and the merge base, if one's
+// given.
+interface Local {
+  head: string;
+  base?: string | undefined;
+  hideWhitespace: boolean | undefined;
+}
+
+// The files of each of the commits, by the commit and their paths there, as the review has them, as
+// numberedFile has it, but for those it hasn't. The uncommitted changes are read once for them all.
+// None of the files where HEAD is at another commit once they're read.
+export async function numberedFiles(
+  directory: string,
+  commits: readonly CommitFiles[],
+  { head, base, hideWhitespace }: Local,
+): Promise<ReadonlyMap<string, ReadonlyMap<string, NumberedFile>>> {
+  // How the other commit has the files of the one at the paths, by those.
+  async function pairsIn(to: string, { commit: from, paths }: CommitFiles) {
+    const pairs = await pairsAt(directory, { from, to }, "from", paths, hideWhitespace);
+
+    return pairs;
+  }
+
+  const branch =
+    base === undefined
+      ? undefined
+      : { commit: base, ...(await listCommittedFiles({ directory, from: base, to: head })) };
+
+  async function readInBase(files: CommitFiles): Promise<InBase | undefined> {
+    const inBase = branch && { ...branch, pairOf: await pairsIn(branch.commit, files) };
+
+    return inBase;
+  }
+
+  const inOthers = await readEach(commits, async (files) => {
+    const [pairOf, inBase] = await Promise.all([pairsIn(head, files), readInBase(files)]);
+
+    const named = files.paths.map((path) => inHeadOf(path, pairOf(path), inBase));
+
+    return { commit: files.commit, inBase, named };
+  });
+
+  const headPaths = inOthers.flatMap(({ named }) => named.map(({ headPath }) => headPath));
+
+  const read = await uncommittedSince(directory, head, headPaths, hideWhitespace);
+
+  return new Map(
+    inOthers.map(({ commit, inBase, named }) => {
+      const files = named.flatMap((each): [string, NumberedFile][] => {
+        const file = read && numberedFile(each, read, inBase);
+
+        return file === undefined ? [] : [[each.path, file]];
+      });
+
+      return [commit, new Map(files)];
+    }),
+  );
 }
 
 // How the review numbers the lines of the committed diffs of the files at the paths, which go to the
-// commit, by path: those HEAD still has by the diff from the commit to HEAD, and then as
-// uncommittedOf has it, by the file's uncommitted changes as uncommittedSince reads them, with the
-// path HEAD has it at where they rename it, and by the diff from the commit to the merge base, where
-// that's given. Of none while HEAD has no commit, or where it moves as they're read.
-export async function readNumbering(
-  input: Input,
-): Promise<RpcOutput<typeof committedNumberingRpc>> {
-  const { directory, hideWhitespace, base } = input;
+// commit, by path, as numberedFile has them: of none while HEAD has no commit, or where it moves as
+// they're read.
+export async function readNumbering({
+  directory,
+  to,
+  paths,
+  hideWhitespace,
+  base,
+}: RpcInput<typeof committedNumberingRpc>): Promise<RpcOutput<typeof committedNumberingRpc>> {
   const head = await hashOf(directory, "HEAD");
 
   if (head === undefined) {
     return { numbered: [] };
   }
 
-  const [files, inBase] = await Promise.all([
-    filesIn(input, head),
-    base === undefined ? undefined : numberingInBase(input, base, head),
-  ]);
-
-  const headPaths = files.map(({ otherPath }) => otherPath);
-  const read = await uncommittedSince(directory, head, headPaths, hideWhitespace);
-
-  if (read === undefined) {
-    return { numbered: [] };
-  }
+  const local = { head, base, hideWhitespace };
+  const numbered = await numberedFiles(directory, [{ commit: to, paths }], local);
 
   return {
-    numbered: files.flatMap(({ path, otherPath: headPath, lines: toHead }) => {
-      const review = uncommittedOf(read, headPath);
-
-      if (review === undefined) {
-        return [];
-      }
-
-      const numbered = { ...review };
-
-      if (review.path !== headPath) {
-        numbered.headPath = headPath;
-      }
-
-      if (toHead !== undefined) {
-        numbered.toHead = toHead;
-      }
-
-      const toBase = inBase?.(path, headPath);
-
-      if (toBase !== undefined) {
-        numbered.toBase = toBase;
-      }
-
-      return [[path, numbered]];
-    }),
+    numbered: [...numbered.values()].flatMap((files) =>
+      [...files].map(([path, { review }]): [string, Numbering] => [path, review]),
+    ),
   };
 }

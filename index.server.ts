@@ -4,6 +4,7 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { basesKept } from "./server/bases";
 import { readBranch } from "./server/branch-review";
 import { listChanges } from "./server/changes";
+import { placeComments } from "./server/comment-places";
 import { readRange } from "./server/commit-ranges";
 import {
   countChanged,
@@ -34,6 +35,7 @@ import { resolveThread } from "./server/resolve-thread";
 import { reviewsKept } from "./server/reviews";
 import { keepReviewed, keepWorktree } from "./server/snapshots";
 import { unsubscribeAll } from "./server/subscribers";
+import { placeThreads } from "./server/thread-places";
 import { turns } from "./server/turns";
 import { readVersion, watchChanges } from "./server/versions";
 import { branchReviewRpc } from "./shared/branch-review";
@@ -65,8 +67,9 @@ import {
 } from "./shared/diff";
 import { excludesFileRpc, ignoreRpc, patternsRpc } from "./shared/ignore";
 import { keepBaseRpc } from "./shared/kept-base";
+import { commentPlacesRpc } from "./shared/posting";
 import { pullRequestRpc } from "./shared/pull-request";
-import { pullThreadsRpc, resolveThreadRpc } from "./shared/pull-threads";
+import { pullThreadsRpc, resolveThreadRpc, threadPlacesRpc } from "./shared/pull-threads";
 import { reviewChangeRpc } from "./shared/review";
 import { viewSettings } from "./shared/settings";
 import { keepReviewedRpc, keepWorktreeRpc, markRpc, reviewedRpc } from "./shared/snapshots";
@@ -97,6 +100,8 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(pullRequestRpc, readPullRequest);
   server.handle(pullThreadsRpc, pullThreadsRead(fetchCommits));
   server.handle(resolveThreadRpc, resolveThread);
+  server.handle(threadPlacesRpc, placeThreads);
+  server.handle(commentPlacesRpc, placeComments);
   server.handle(branchesRpc, listBranches);
   server.handle(distanceRpc, readDistance);
   server.handle(fetchedRpc, readFetched);

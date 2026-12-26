@@ -226,7 +226,7 @@ test("a committed file git status lists as moved in the worktree isn't numbered 
   const read = { entries: [movedToB], staged: new Map(), unstaged: new Map([["b.txt", null]]) };
 
   expect(uncommittedOf(read, "a.txt")).toBeUndefined();
-  expect(uncommittedOf({ ...read, unstaged: new Map() }, "a.txt")).toStrictEqual({
+  expect(uncommittedOf({ ...read, unstaged: new Map() }, "a.txt")?.review).toStrictEqual({
     path: "a.txt",
     staged: [],
     unstaged: [],
@@ -258,5 +258,5 @@ test("a committed file the index renames, and that git status lists as moved aga
   expect(uncommittedOf(read, "a.txt")).toBeUndefined();
   expect(
     uncommittedOf({ ...read, unstaged: new Map([["c.txt", renamedFrom("b.txt")]]) }, "a.txt"),
-  ).toMatchObject({ path: "c.txt" });
+  ).toMatchObject({ review: { path: "c.txt" } });
 });
