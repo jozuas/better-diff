@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import {
   barShows,
   discardLabel,
+  editorSaid,
   isDiscardable,
   reviewLabel,
   reviewTitle,
@@ -46,7 +47,7 @@ test("the bar under the diff shows while comments are pending, or the branch has
   expect(barShows({ ...nothing, writtenNowhere: "comment" })).toBe(true);
 });
 
-test("while what's being written under a line shows under none, the bar says whether it's a new comment or an edit of one saved, and what leaves it says which it discards", () => {
+test("while what's being written under a line shows under none, the bar says whether it's a new comment or reply or an edit of one saved, and what leaves it says which it discards", () => {
   expect(writtenNowhereSaid("comment")).toStrictEqual({
     note: "The comment being written is no longer in its diffs",
     discard: "Discard comment",
@@ -54,5 +55,32 @@ test("while what's being written under a line shows under none, the bar says whe
   expect(writtenNowhereSaid("edit")).toStrictEqual({
     note: "The comment being edited is no longer in its diffs",
     discard: "Discard edit",
+  });
+  expect(writtenNowhereSaid("reply")).toStrictEqual({
+    note: "The reply being written is no longer in its diffs",
+    discard: "Discard reply",
+  });
+  expect(writtenNowhereSaid("replyEdit")).toStrictEqual({
+    note: "The reply being edited is no longer in its diffs",
+    discard: "Discard edit",
+  });
+});
+
+test("where a comment or a reply is written says which it is, as its buttons do", () => {
+  expect(editorSaid).toStrictEqual({
+    comment: {
+      label: "Review comment",
+      placeholder: "Leave a comment",
+      cancel: "Cancel review comment",
+      save: "Save review comment",
+      button: "Comment",
+    },
+    reply: {
+      label: "Reply",
+      placeholder: "Leave a reply",
+      cancel: "Cancel reply",
+      save: "Save reply",
+      button: "Reply",
+    },
   });
 });

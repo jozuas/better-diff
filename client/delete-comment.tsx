@@ -5,9 +5,11 @@ import { StyleSheet, View } from "react-native";
 
 import { ActionFace } from "./action-face";
 import { buttonLook, buttonText, deleteComment } from "./actions";
+import type { IconFace } from "./actions";
 import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
 import { deleteButton } from "./questions";
+import type { Questions } from "./questions";
 import type { Review } from "./review-context";
 import { ShortcutTip } from "./shortcut-tip";
 
@@ -43,26 +45,28 @@ function useStyles(theme: PluginTheme) {
   );
 }
 
-interface DeleteCommentProps {
-  comment: number;
-  // Where the comment it's on shows.
-  where: Parameters<typeof deleteButton>[0];
+interface DeleteButtonProps {
+  // What tells it apart from the panel's other buttons.
+  button: string;
+  // What it says and shows.
+  face: IconFace;
   // How its key is written, which shows under it once the pointer rests on it.
   shortcut?: string | undefined;
-  review: Pick<Review, "onDelete" | "questions">;
+  onDelete: () => void;
+  questions: Questions;
   theme: PluginTheme;
 }
 
-// Deletes the comment on a second press, as discarding changes does.
-export function DeleteComment({
-  comment,
-  where,
+// Deletes what it's on, a comment pending or a reply, on a second press, as discarding changes does.
+export function DeleteButton({
+  button,
+  face,
   shortcut,
-  review: { onDelete, questions },
+  onDelete,
+  questions,
   theme,
-}: DeleteCommentProps): ReactElement {
+}: DeleteButtonProps): ReactElement {
   const styles = useStyles(theme);
-  const button = deleteButton(where, comment);
   // Only arming it or disarming it, or an action starting or ending, renders it again.
   const armed = useSyncExternalStore(questions.subscribe, () => questions.state().armed === button);
   const busy = useSyncExternalStore(questions.subscribe, () => questions.state().busy);
@@ -70,22 +74,20 @@ export function DeleteComment({
   return (
     <Hoverable
       accessibilityRole="button"
-      accessibilityLabel={buttonText(deleteComment, armed)}
+      accessibilityLabel={buttonText(face, armed)}
       accessibilityState={{ disabled: busy }}
       disabled={busy}
       style={styles.button}
       onPress={() => {
-        questions.ask(button, () => {
-          onDelete(comment);
-        });
+        questions.ask(button, onDelete);
       }}
     >
       {({ hovered, pressed }) => (
         <>
           <View style={armed ? styles.armed : styles.icon}>
             <ActionFace
-              action={deleteComment}
-              look={buttonLook(deleteComment, armed, hovered)}
+              action={face}
+              look={buttonLook(face, armed, hovered)}
               hovered={hovered}
               pressed={pressed}
               size={styles.iconSize}
@@ -96,5 +98,32 @@ export function DeleteComment({
         </>
       )}
     </Hoverable>
+  );
+}
+
+interface DeleteCommentProps extends Pick<DeleteButtonProps, "shortcut" | "theme"> {
+  comment: number;
+  // Where the comment it's on shows.
+  where: Parameters<typeof deleteButton>[0];
+  review: Pick<Review, "onDelete" | "questions">;
+}
+
+// Deletes the comment pending.
+export function DeleteComment({
+  comment,
+  where,
+  review: { onDelete, questions },
+  ...shown
+}: DeleteCommentProps): ReactElement {
+  return (
+    <DeleteButton
+      button={deleteButton(where, comment)}
+      face={deleteComment}
+      onDelete={() => {
+        onDelete(comment);
+      }}
+      questions={questions}
+      {...shown}
+    />
   );
 }

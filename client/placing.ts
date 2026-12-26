@@ -95,7 +95,7 @@ function editingOn(
 
 // What's being written under a line while it shows under none: a new comment, or an edit of one
 // saved, which stays pending as it was saved.
-export type WrittenNowhere = "comment" | "edit";
+export type WrittenNowhere = "comment" | "edit" | "reply" | "replyEdit";
 
 // What's being written under a line, if anything, while it shows under none, as while its line is
 // changed or removed, by what shows under the lines of each file's diffs.

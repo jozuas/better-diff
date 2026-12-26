@@ -4,7 +4,7 @@ import { useContext, useId, useLayoutEffect, useMemo, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
-import { CommentEditor } from "./comment-thread";
+import { CommentEditor } from "./comment-editor";
 import { editedIn } from "./comments";
 import type { ReviewComment } from "./comments";
 import { DeleteComment } from "./delete-comment";

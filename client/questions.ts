@@ -1,5 +1,6 @@
 import type { Confirmation } from "./confirmation";
 import type { ControlsStore } from "./controls";
+import type { CommentKey } from "./focus-into";
 
 // What asks before something that loses work is done: a button's first press arms it, and its second
 // does it, as confirmation has it. The state has which button is armed, if any.
@@ -23,8 +24,8 @@ export function askWith({ press }: Pick<Confirmation, "press">): Questions["ask"
 // list.
 type Shown = "line" | "list";
 
-// What tells the button that deletes the comment with the id, where it's shown, apart from the
+// What tells the button that deletes the comment, or the reply, where it's shown, apart from the
 // panel's other buttons.
-export function deleteButton(where: Shown, id: number): string {
+export function deleteButton(where: Shown, id: CommentKey): string {
   return `comment:${where}:${String(id)}`;
 }

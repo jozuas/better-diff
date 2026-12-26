@@ -1,124 +1,19 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { TextInput } from "@getpaseo/plugin/client/ui";
-import type { ReactElement, Ref } from "react";
-import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import type { ReactElement } from "react";
+import { useContext, useId, useLayoutEffect, useRef } from "react";
 import { View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
-import { bodyOf } from "../shared/review";
+import { CommentEditor } from "./comment-editor";
+import type { CommentEditorProps } from "./comment-editor";
 import { useCommentStyles } from "./comment-styles";
-import { editorKey, editorKeyUp } from "./comments";
 import type { CommentTarget, Editing, ReviewComment } from "./comments";
 import { KeyboardFocusContext } from "./focus";
-import { commentsMark, useKeyUp, useKeys, usePageMenu } from "./keyboard";
-import { PendingComment, RangeLabel } from "./pending-comment";
+import { commentsMark, usePageMenu } from "./keyboard";
+import { PendingComment } from "./pending-comment";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
-import { TextButton } from "./text-button";
 import type { Thread } from "./under-line";
-
-interface CommentEditorProps {
-  review: Review;
-  // The lines the comment written is on now, where it's written.
-  target: CommentTarget;
-  // Called once it's saved or left.
-  onLeave?: (() => void) | undefined;
-  inputRef?: Ref<NativeTextInput> | undefined;
-  theme: PluginTheme;
-}
-
-// Where a comment is written, with focus once it shows: Comment, or Enter, as in Paseo's message
-// box, saves it, unless it's only whitespace, and Cancel, or Escape, as in Paseo's own diff, leaves
-// it. It starts with what's written of the comment, which is what the comment edited says, or
-// nothing for a new one, until something else is written.
-export function CommentEditor({
-  review,
-  target,
-  onLeave,
-  inputRef,
-  theme,
-}: CommentEditorProps): ReactElement {
-  const styles = useCommentStyles(theme);
-  const [text, setText] = useState(review.written);
-  const [focused, setFocused] = useState(false);
-  const id = useId();
-  const saveable = bodyOf(text) !== undefined;
-
-  function save(): void {
-    review.onSave(text);
-    onLeave?.();
-  }
-
-  function cancel(): void {
-    review.onCancel();
-    onLeave?.();
-  }
-
-  useKeys(id, (event) => {
-    if (editorKey(event) !== "save") {
-      return false;
-    }
-
-    if (saveable) {
-      save();
-    }
-
-    return true;
-  });
-
-  // Kept from the review the comment may be edited in, which closes once Escape is released.
-  useKeyUp(id, (event) => {
-    if (editorKeyUp(event) === "cancel") {
-      event.preventDefault();
-      event.stopPropagation();
-      cancel();
-    }
-  });
-
-  return (
-    <View nativeID={id} style={[styles.box, focused && styles.focused]}>
-      <RangeLabel target={target} theme={theme} />
-      <TextInput
-        ref={inputRef}
-        accessibilityLabel="Review comment"
-        placeholder="Leave a comment"
-        placeholderTextColor={theme.colors.foregroundMuted}
-        multiline
-        autoFocus
-        value={text}
-        onChangeText={(changed) => {
-          setText(changed);
-          review.onWrite(changed);
-        }}
-        onFocus={() => {
-          setFocused(true);
-        }}
-        onBlur={() => {
-          setFocused(false);
-        }}
-        style={styles.input}
-      />
-      <View style={styles.buttons}>
-        <TextButton
-          label="Cancel"
-          accessibilityLabel="Cancel review comment"
-          onPress={cancel}
-          look="plain"
-          disabled={false}
-          theme={theme}
-        />
-        <TextButton
-          label="Comment"
-          accessibilityLabel="Save review comment"
-          look="primary"
-          disabled={!saveable}
-          onPress={save}
-          theme={theme}
-        />
-      </View>
-    </View>
-  );
-}
 
 interface EditedCommentProps {
   comment: number;
@@ -182,7 +77,7 @@ function ThreadComment({ comment, editing, onLines, ...shown }: ThreadCommentPro
   );
 }
 
-interface NewCommentProps extends Omit<CommentEditorProps, "target" | "onLeave"> {
+interface NewCommentProps extends Pick<CommentEditorProps, "review" | "theme"> {
   editing: Editing | undefined;
   // Moves focus back to the lines the comment's on.
   onLines: ((comment: CommentTarget) => void) | undefined;
@@ -219,8 +114,8 @@ interface ShownThreadProps extends CommentThreadProps {
   review: Review;
 }
 
-// The comments, and a new one being written. Pressing the pointer in them, or a right click, is
-// theirs, rather than the lines'.
+// The pull request's threads, the comments, and a new one being written. Pressing the pointer in them,
+// or a right click, is theirs, rather than the lines'.
 function ShownThread({ thread, onLines, review, indent, theme }: ShownThreadProps): ReactElement {
   const styles = useCommentStyles(theme);
   const id = useId();
@@ -238,8 +133,9 @@ function ShownThread({ thread, onLines, review, indent, theme }: ShownThreadProp
   );
 }
 
-// Under a line, the comments pending on it, in the order they were made, with the one being edited
-// in its place, and after them a new one being written.
+// Under a line, the pull request's threads on it, in the order they were started, then the comments
+// pending on it, in the order they were made, with the one being edited in its place, and after them
+// a new one being written.
 export function CommentThread({ thread, ...shown }: CommentThreadProps): ReactElement | null {
   const review = useContext(ReviewContext);
 

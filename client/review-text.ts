@@ -50,11 +50,40 @@ const nowhereSaid: Record<WrittenNowhere, { note: string; discard: string }> = {
     discard: "Discard comment",
   },
   edit: { note: "The comment being edited is no longer in its diffs", discard: "Discard edit" },
+  reply: { note: "The reply being written is no longer in its diffs", discard: "Discard reply" },
+  replyEdit: { note: "The reply being edited is no longer in its diffs", discard: "Discard edit" },
 };
 
 export function writtenNowhereSaid(written: WrittenNowhere): { note: string; discard: string } {
   return nowhereSaid[written];
 }
+
+// What a text box a comment or a reply is written in says: what it's called, what it shows while it's
+// empty, and what its buttons that leave it and save it are called, and the second one says.
+export interface EditorSaid {
+  label: string;
+  placeholder: string;
+  cancel: string;
+  save: string;
+  button: string;
+}
+
+export const editorSaid: Record<"comment" | "reply", EditorSaid> = {
+  comment: {
+    label: "Review comment",
+    placeholder: "Leave a comment",
+    cancel: "Cancel review comment",
+    save: "Save review comment",
+    button: "Comment",
+  },
+  reply: {
+    label: "Reply",
+    placeholder: "Leave a reply",
+    cancel: "Cancel reply",
+    save: "Save reply",
+    button: "Reply",
+  },
+};
 
 // What the button that sends feedback says, and while it's being sent.
 export function sendLabel(sending: boolean): string {
