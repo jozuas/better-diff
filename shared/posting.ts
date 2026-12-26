@@ -76,7 +76,7 @@ const posting = z.discriminatedUnion("kind", [
     url: z.string(),
     comments: z.int(),
     replies: z.int(),
-    // Why each of the others wasn't.
+    // Why each of the others given wasn't.
     left: z.array(unpostable),
   }),
   // Nothing was, and why:
@@ -91,13 +91,15 @@ const posting = z.discriminatedUnion("kind", [
       "missing",
       // what's posted would no longer be what the view showed, as once someone's pushed,
       "changed",
-      // whether an earlier try was posted can't be told yet,
+      // whether it was posted, or an earlier try was, can't be told yet, as where GitHub stopped
+      // answering, or gh was signed out, in between,
       "unsettled",
       // or GitHub refuses to be posted to so fast.
       "tooFast",
     ]),
     url: z.string().nullable(),
   }),
+  // GitHub couldn't be asked, or refused, and certainly nothing was posted.
   ...gitHubFailure.options,
 ]);
 
