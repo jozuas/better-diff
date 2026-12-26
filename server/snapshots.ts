@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
@@ -20,11 +20,14 @@ type Kind = "reviewed" | "sending" | "now";
 // for a review of the worktree sent from another workspace not to be the end of the one before, and
 // of those whose reviews are yet to be sent for as many clients to send theirs at once. One whose
 // review then isn't sent goes as others are. The worktree as it is now takes one for each hour it's
-// read in, so that what's no longer in it goes, and the last hour's is still there for a view that
-// has yet to hear of a change.
+// read in, or more once one is full, so that what's no longer in it goes, and the one before is
+// still there for a view that has yet to hear of a change.
 const kept: Record<Kind, number> = { reviewed: 16, sending: 4, now: 2 };
 
 const anHour = 3_600_000;
+
+// How many bytes an object directory of the worktree as it is now can take before it's ever full.
+const roomForAny = 16_000_000;
 
 async function directoryOf(directory: string, kind: Kind): Promise<string> {
   return join(dirname(await indexOf(directory)), "better-diff", kind);
@@ -204,16 +207,85 @@ export interface Now {
   stores: string[];
 }
 
+// The file that says, in an object directory of the worktree as it is now, how many bytes the first
+// tree written to it took, with every object it has that the repository hasn't.
+function firstIn(store: string): string {
+  return join(store, "first");
+}
+
+// How many bytes the files in the object directory take. One that goes as it's read, as one git
+// writes an object to before it names it, takes none.
+async function sizeOf(store: string): Promise<number> {
+  const names = await readdir(store, { recursive: true });
+
+  const sizes = await Promise.allSettled(
+    names.map(async (name) => {
+      const read = await stat(join(store, name));
+
+      return read.isFile() ? read.size : 0;
+    }),
+  );
+
+  return sizes
+    .flatMap((size) => (size.status === "fulfilled" ? [size.value] : []))
+    .reduce((sum, size) => sum + size, 0);
+}
+
+// Whether the object directory has taken half as much again as its first tree did. Each version of
+// a file is kept whole, so a large one that changes every second, as a log, would else fill the disk
+// within the hour, while a new directory for each read would write the files that haven't changed
+// each time too. One whose first tree is still being written isn't full.
+async function isFull(store: string): Promise<boolean> {
+  const first = await readFile(firstIn(store)).catch(() => null);
+
+  return (
+    first !== null && (await sizeOf(store)) > Math.max(roomForAny, 1.5 * Number(first.toString()))
+  );
+}
+
+// The object directory to write the worktree as it is now to, the hour's last, or the next once
+// that's full. They're numbered, so that reads at once go on to the same one.
+async function storeForNow(directory: string): Promise<string> {
+  const hour = join(await directoryOf(directory, "now"), `${Math.floor(Date.now() / anHour)}-`);
+  const stores = await nowStores(directory);
+
+  const last = stores
+    .filter((store) => store.startsWith(hour))
+    .toSorted()
+    .at(-1);
+
+  if (last !== undefined && !(await isFull(last))) {
+    return last;
+  }
+
+  const number = last === undefined ? 0 : Number(last.slice(hour.length)) + 1;
+
+  return `${hour}${String(number).padStart(4, "0")}`;
+}
+
+// Writes the worktree as a tree, as writeTree does, in the object directory. Where that fails, as
+// each time it's read with a filter that does, what's been written takes room all the same.
+async function writeNow(directory: string, index: string, store: string): Promise<string> {
+  try {
+    const tree = await writeTree(directory, index, store);
+
+    return tree;
+  } finally {
+    await removeOld(dirname(store), "now");
+
+    if (!existsSync(firstIn(store))) {
+      await writeFile(firstIn(store), String(await sizeOf(store)));
+    }
+  }
+}
+
 export async function worktreeNow(directory: string): Promise<Now> {
   const tree = await withIndexCopy(directory, async (index) => {
-    const stores = await directoryOf(directory, "now");
-    const store = join(stores, String(Math.floor(Date.now() / anHour)));
+    const store = await storeForNow(directory);
 
     await mkdir(store, { recursive: true });
 
-    const written = await writeTree(directory, index, store);
-
-    await removeOld(stores, "now");
+    const written = await writeNow(directory, index, store);
 
     return written;
   });
