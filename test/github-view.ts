@@ -289,7 +289,7 @@ export function viewOf(viewer: string): View {
           originalStartLine: start ?? null,
           diffHunk: hunk,
           isMinimized: hidden !== null,
-          minimizedReason: hidden,
+          minimizedReason: hidden === "" ? null : hidden,
           viewerDidAuthor: review.author === viewer,
           viewerCanUpdate: review.author === viewer,
           viewerCanDelete: review.author === viewer,

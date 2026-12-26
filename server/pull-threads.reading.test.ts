@@ -1,0 +1,202 @@
+import { expect, test } from "vitest";
+
+import type { PullRequest } from "../shared/pull-request";
+import { commit, hashOf } from "../test/commits";
+import { viewer } from "../test/github";
+import { lines, withPull } from "../test/github-asking";
+import { runGit, writeFile } from "../test/repository";
+import { pullRequest, threadsAnswered, threadsRead } from "../test/threads-read";
+import { markerOf } from "./review-marker";
+
+const on = { path: "a.txt", line: 30, body: "Why?" };
+
+// Has someone push a commit to the branch that's checked out, which puts a line before the others.
+function push(repository: string): void {
+  writeFile(repository, "a.txt", `pushed\n${lines([5, 30])}`);
+  commit(repository);
+}
+
+// Answers why commits can't be fetched, or that they're all here, and keeps what it's asked for.
+function fetching(unfetched: string | null) {
+  const asked: { directory: string; pullRequest: PullRequest; commits: readonly string[] }[] = [];
+
+  return {
+    asked,
+    async fetchCommits(directory: string, pull: PullRequest, commits: readonly string[]) {
+      asked.push({ directory, pullRequest: pull, commits });
+      await Promise.resolve();
+
+      return unfetched;
+    },
+  };
+}
+
+test.each([
+  ["ada", false],
+  [viewer, true],
+])("a pull request of %s's is the viewer's own: %s", async (author, isOwn) => {
+  await withPull(async ({ repository, url }) => {
+    await expect(threadsAnswered()).resolves.toStrictEqual({
+      kind: "read",
+      viewer,
+      url,
+      head: hashOf(repository, "HEAD"),
+      base: hashOf(repository, "main"),
+      isOwn,
+      pending: null,
+      unfetched: null,
+      threads: [],
+    });
+  }, author);
+});
+
+test("a review the viewer has pending on GitHub is told of by its page, but for one Better Diff is posting", async () => {
+  await withPull(async ({ github, url, pend }) => {
+    pend([], markerOf("1a"));
+    github.review(url, { author: "bob", state: "PENDING" });
+
+    await expect(threadsRead()).resolves.toMatchObject({ pending: null });
+
+    const id = pend([], "Mine");
+
+    await expect(threadsRead()).resolves.toMatchObject({
+      pending: `${url}#pullrequestreview-${id.replace("PRR_", "")}`,
+    });
+  });
+});
+
+test("a push while threads are read has them all read again, so that all are on lines of one commit", async () => {
+  await withPull(async ({ github, repository, url }) => {
+    github.review(url, { author: "bob", threads: [on, on, on] });
+    github.before(2, () => {
+      push(repository);
+    });
+
+    const read = await threadsRead(1);
+
+    expect(read.head).toBe(hashOf(repository, "HEAD"));
+    expect(read.threads.map(({ position }) => position.now?.line)).toStrictEqual([31, 31, 31]);
+    // Two of the first try, which stops there, and three of the second.
+    expect(github.asked()).toHaveLength(5);
+  });
+});
+
+test("a push to the base while threads are read has them all read again too", async () => {
+  await withPull(async ({ github, repository, url }) => {
+    github.review(url, { author: "bob", threads: [on, on] });
+    runGit(repository, ["checkout", "--quiet", "main"]);
+    github.before(2, () => {
+      writeFile(repository, "b.txt", "pushed\n");
+      commit(repository);
+    });
+
+    const read = await threadsRead(1);
+
+    expect(read.base).toBe(hashOf(repository, "main"));
+    expect(read.threads).toHaveLength(2);
+    expect(github.asked()).toHaveLength(4);
+  });
+});
+
+test("threads aren't read for as long as someone pushes each time they are", async () => {
+  await withPull(async ({ github, repository, url }) => {
+    github.review(url, { author: "bob", threads: [on, on, on] });
+
+    let count = 0;
+
+    function pushAgain(): void {
+      count += 1;
+      writeFile(repository, "a.txt", `${count}\n${lines([5, 30])}`);
+      commit(repository);
+      github.before(2, pushAgain);
+    }
+
+    github.before(2, pushAgain);
+
+    const { fetchCommits, asked } = fetching(null);
+
+    await expect(threadsAnswered(1, fetchCommits)).resolves.toStrictEqual({
+      kind: "unanswered",
+      reason: "The pull request's branches kept moving as its threads were read.",
+    });
+    expect(count).toBe(3);
+    expect(github.asked()).toHaveLength(6);
+    expect(asked).toStrictEqual([]);
+  });
+});
+
+test("threads are answered with why the commits they're on can't be fetched", async () => {
+  await withPull(async ({ github, repository, url }) => {
+    const made = hashOf(repository, "HEAD");
+
+    github.review(url, {
+      author: "bob",
+      threads: [
+        on,
+        { ...on, line: 5 },
+        { ...on, line: 5 },
+        { path: "a.txt", subjectType: "FILE", body: "Why?" },
+      ],
+    });
+    writeFile(repository, "a.txt", lines([30]));
+    commit(repository);
+
+    const { fetchCommits, asked } = fetching("No route to host");
+
+    await expect(threadsRead(50, fetchCommits)).resolves.toMatchObject({
+      unfetched: "No route to host",
+      threads: [
+        { isOutdated: false },
+        { isOutdated: true },
+        { isOutdated: true },
+        { position: { isFile: true } },
+      ],
+    });
+    expect(asked).toStrictEqual([
+      {
+        directory: "/repository",
+        pullRequest,
+        commits: [hashOf(repository, "HEAD"), hashOf(repository, "main"), made],
+      },
+    ]);
+  });
+});
+
+test("no commits are fetched for threads on lines the pull request still has, but its own", async () => {
+  await withPull(async ({ github, repository, url }) => {
+    github.review(url, { author: "bob", threads: [on] });
+    push(repository);
+
+    const { fetchCommits, asked } = fetching(null);
+
+    await expect(threadsRead(50, fetchCommits)).resolves.toMatchObject({ unfetched: null });
+    expect(asked.map(({ commits }) => commits)).toStrictEqual([
+      [hashOf(repository, "HEAD"), hashOf(repository, "main")],
+    ]);
+  });
+});
+
+test.each([
+  ["a later page of threads", "repository"],
+  ["the rest of a thread's comments", "node"],
+])("what comes before %s isn't shown where that can't be read", async (_, of) => {
+  await withPull(async ({ github, url }) => {
+    const { threads } = github.review(url, { author: "bob", threads: [on, on] });
+
+    github.review(url, {
+      author: "ada",
+      replies: [{ thread: String(threads[0]), body: "Because" }],
+    });
+    github.before(2, () => {
+      github.fail({ of, answer: { status: 502, headers: {} } });
+    });
+
+    const { fetchCommits, asked } = fetching(null);
+
+    await expect(threadsAnswered(1, fetchCommits)).resolves.toStrictEqual({
+      kind: "unanswered",
+      reason: "gh: HTTP 502",
+    });
+    expect(asked).toStrictEqual([]);
+  });
+});

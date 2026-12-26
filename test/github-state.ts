@@ -61,7 +61,7 @@ export const draftThread = z.strictObject({
   body: z.string(),
 });
 
-// Why a comment's hidden, as `SPAM`: none where it isn't.
+// Why a comment's hidden, as `SPAM`, empty where GitHub doesn't say: none where it isn't.
 const hidden = z.string().nullable().default(null);
 
 // A review as someone leaves it on GitHub's own page, where comments can also be on a file, and on a
