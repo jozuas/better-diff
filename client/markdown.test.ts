@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
+import { htmlAsMarkdown } from "../test/paseo-markdown";
 import { withoutImages } from "./markdown";
 
 // Parts of Markdown that start an image, or end one, or what can hide that one starts, and any text.
@@ -24,8 +25,22 @@ const part = fc.oneof(
     "\r\n",
     "\t",
     '<img src="https://example.com/a.png">',
+    "<img src=a.png alt=b>",
     "<img alt='",
+    "'",
     ">",
+    '<a href="a.png">',
+    "</a>",
+    "<!-- a -->",
+    "<b>",
+    "</b>",
+    "<code>",
+    "</code>",
+    "&#33;",
+    "&#x0021;",
+    "&excl;",
+    "&#91;",
+    "&lsqb;",
     "é",
   ),
   fc.string({ unit: "grapheme", maxLength: 3 }),
@@ -33,10 +48,13 @@ const part = fc.oneof(
 
 const markdown = fc.array(part, { maxLength: 12 }).map((parts) => parts.join(""));
 
-test("no Markdown is left with what starts an image, in code or not, wherever it was", () => {
+test("no Markdown is left with what starts an image, in code or not, wherever it was, nor once Paseo writes its HTML as Markdown", () => {
   fc.assert(
     fc.property(markdown, (text) => {
-      expect(withoutImages(text)).not.toContain("![");
+      const shown = withoutImages(text);
+
+      expect(shown).not.toContain("![");
+      expect(htmlAsMarkdown(shown)).not.toContain("![");
     }),
     {
       examples: [
@@ -46,6 +64,15 @@ test("no Markdown is left with what starts an image, in code or not, wherever it
         ["\\\\![a](b)"],
         ["![![a](b)](c)"],
         ["```\n![a](b)\n````\n![c](d)"],
+        ["<img src=a.png>"],
+        ['<img alt=">" src="a.png">'],
+        ['!<a href="a.png">b</a>'],
+        ["!<!-- a -->[b](c)"],
+        ["<b>!</b>[a](b)"],
+        ["<code>a\n\n&#33;[b](c)</code>"],
+        ["<code>&excl;&lsqb;b](c)</code>"],
+        ["<code>!&#91;b](c)</code>"],
+        ["`<img src=a.png>"],
       ],
     },
   );
@@ -54,7 +81,7 @@ test("no Markdown is left with what starts an image, in code or not, wherever it
 test("text without an image is left as it is", () => {
   fc.assert(
     fc.property(markdown, (text) => {
-      const plain = text.replaceAll(/!|<img/gu, "");
+      const plain = text.replaceAll(/[!&]|<img/gu, "");
 
       expect(withoutImages(plain)).toBe(plain);
     }),
@@ -83,15 +110,29 @@ test("an image that's all of a link is that link", () => {
   expect(withoutImages("[![Coverage](a.svg)] (as said)")).toBe("[[Coverage](a.svg)] (as said)");
 });
 
-test("an image pasted into GitHub is a link to it, whatever's in its text", () => {
-  expect(
-    withoutImages(
-      `Look: <img width="300" height="20" alt="A [b]" SRC='https://github.com/user-attachments/assets/1' />`,
-    ),
-  ).toBe("Look: [A \\[b\\]](<https://github.com/user-attachments/assets/1>)");
-  expect(withoutImages('<IMG\n  src="a b.png"\n>')).toBe("[image](<a b.png>)");
-  expect(withoutImages(`<img alt="It's" src="a.png">`)).toBe("[It's](<a.png>)");
-  expect(withoutImages("<img alt='a'> <imgs src='b'>")).toBe("<img alt='a'> <imgs src='b'>");
+test.each([
+  [
+    "whatever's in its text, and however it's written",
+    `Look: <img width="300" height=20 alt="A [b] > c" SRC='https://github.com/user-attachments/assets/1' />`,
+    "Look: [A \\[b\\] > c](<https://github.com/user-attachments/assets/1>)",
+  ],
+  ["on several lines", '<IMG\n  src="a b.png"\n>', "[image](<a b.png>)"],
+  ["with a quote of the other kind", `<img alt="It's" src="a.png">`, "[It's](<a.png>)"],
+  ["without quotes", "<img src=a.png alt=b>", "[b](<a.png>)"],
+  ["of its own source", `<img alt=" src='b.png'" src="a.png">`, "[ src='b.png'](<a.png>)"],
+  ["with what ends a link's address", `<img src="a>b.png">`, "[image](<a%3Eb.png>)"],
+])("an image pasted into GitHub is a link to it, %s", (_, text, shown) => {
+  expect(withoutImages(text)).toBe(shown);
+});
+
+test("an image pasted into GitHub that's all of a link is that link, and one of nothing is what it says", () => {
+  const link = '<a href="b"> <img src="a.png" alt="c"> </a>';
+
+  expect(withoutImages(link)).toBe('<a href="b"> c </a>');
+  expect(withoutImages('<a href="b">d <img src="a.png" alt="c"></a>')).toBe(
+    '<a href="b">d [c](<a.png>)</a>',
+  );
+  expect(withoutImages("<img alt='a'> <imgs src='b'>")).toBe("a <\u2060imgs src='b'>");
 });
 
 test.each([
@@ -104,7 +145,7 @@ test.each([
     "  ~~~\n```\n!\u2060[a](b)\n  ~~~",
   ],
   ["fenced, and never ended", "```\n![a](b)\n\nc", "```\n!\u2060[a](b)\n\nc"],
-  ["of an HTML tag", '`<img src="a">`', '`<img src="a">`'],
+  ["of an HTML tag", '`<img src="a">`', '`<\u2060img src="a">`'],
 ])("code %s stays as it is, but that nothing in it can start an image", (_, code, shown) => {
   expect(withoutImages(code)).toBe(shown);
 });

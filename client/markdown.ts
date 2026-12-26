@@ -11,45 +11,65 @@ const fenced =
 
 const inLine = "(?<!`)(?<ticks>`+)(?!`)[^]*?[^`]\\k<ticks>(?!`)";
 
-// A link of an image alone, but for where it goes, an image up to its text, or all of that where it
-// says nothing, and one as GitHub writes those pasted into it.
+// A link of an image alone, but for where it goes, and an image up to its text, or all of that where it
+// says nothing.
 const linked = "\\[!\\[(?<linked>[^[\\]]*)\\]\\([^()]*\\)\\](?=\\()";
 const image = "(?<![\\\\!])!\\[(?<unsaid>\\s*\\])?";
-const pasted = "(?<pasted><img\\s[^<>]*>)";
+
+// The attributes of an HTML tag, and one that's an image, as GitHub writes those pasted into it, after
+// the start of a link of that alone, where it's in one.
+const value = "\"[^\"]*\"|'[^']*'|[^\\s\"'=<>`]+";
+const attributes = `(?:\\s+[\\w:.-]+(?:\\s*=\\s*(?:${value}))?)*\\s*`;
+const tag = `<img${attributes}\\/?>`;
+const pasted = `(?<link><a${attributes}>\\s*(?=${tag}\\s*<\\/a\\s*>))?(?<pasted>${tag})`;
 
 const images = new RegExp(`${fenced}|${inLine}|${linked}|${image}|${pasted}`, "gimu");
+
+const attribute = new RegExp(`\\s(?<name>[\\w:.-]+)\\s*=\\s*(?<value>${value})`, "gu");
+
+// What an image can start with, though it's not found here, as Paseo's Markdown writes a comment's HTML
+// as Markdown before it shows it: an exclamation mark, or an entity of one, which HTML code has read,
+// before a bracket, or what can leave one there, as a link or a comment in HTML, or an entity, and an
+// image's tag.
+const starts = /!(?=[[<&])|&(?:#0*33|#x0*21|excl);|<(?=img)/giu;
 
 function said(text: string | undefined): string {
   return text === undefined || text.trim() === "" ? unnamed : text;
 }
 
-// The value of the attribute of the HTML tag, if it has it, in quotes.
-function attribute(tag: string, name: string): string | undefined {
-  const quoted = new RegExp(`\\s${name}\\s*=\\s*(?<quote>["'])(?<value>.*?)\\k<quote>`, "isu");
-  const { value } = quoted.exec(tag)?.groups ?? {};
+// The attributes of the HTML tag that have a value, by their names.
+function attributesOf(found: string): Map<string, string> {
+  const having = new Map<string, string>();
 
-  return value;
+  for (const { groups: { name = "", value: quoted = "" } = {} } of found.matchAll(attribute)) {
+    having.set(name.toLowerCase(), quoted.replaceAll(/^["']|["']$/gu, ""));
+  }
+
+  return having;
 }
 
-// A link to the image of the HTML tag, or the tag, where it has none.
-function pastedLink(tag: string): string {
-  const source = attribute(tag, "src");
-  const text = said(attribute(tag, "alt")).replaceAll(/[[\]\\]/gu, "\\$&");
+// A link to the image of the HTML tag, or what it says, in a link already, or where it's of none.
+function pastedLink(found: string, link: string | undefined): string {
+  const having = attributesOf(found);
+  const source = having.get("src");
+  const text = said(having.get("alt")).replaceAll(/[[\]\\]/gu, "\\$&");
 
-  return source === undefined ? tag : `[${text}](<${source}>)`;
+  return source === undefined || link !== undefined
+    ? `${link ?? ""}${text}`
+    : `[${text}](<${source.replaceAll(/[<>\r\n]/gu, encodeURIComponent)}>)`;
 }
 
 // What takes the place of what the pattern found: a link to the image it's of, or of the link, or
 // what's found, where it's code.
 function linkFor({ 0: found, groups = {} }: RegExpExecArray): string {
-  const { linked: link, pasted: tag, unsaid } = groups;
+  const { linked: text, link, pasted: html, unsaid } = groups;
 
-  if (tag !== undefined) {
-    return pastedLink(tag);
+  if (html !== undefined) {
+    return pastedLink(html, link);
   }
 
-  if (link !== undefined) {
-    return `[${said(link)}]`;
+  if (text !== undefined) {
+    return `[${said(text)}]`;
   }
 
   if (found.startsWith("![")) {
@@ -72,5 +92,5 @@ export function withoutImages(markdown: string): string {
     end = found.index + found[0].length;
   }
 
-  return (shown + markdown.slice(end)).replaceAll("![", `!${joiner}[`);
+  return (shown + markdown.slice(end)).replaceAll(starts, `$&${joiner}`);
 }
