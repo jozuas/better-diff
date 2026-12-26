@@ -50,8 +50,20 @@ test.each(["open", "merged"])("reads the branch's pull request while it's %s", a
       base: "next",
       repository: "Ada/App",
       host: "github.com",
+      isGitHub: true,
     },
   });
+});
+
+test.each([
+  ["GitHub's", { forge: "github" }, true],
+  ["GitLab's", { forge: "gitlab" }, false],
+  ["Gitea's", { forge: "gitea" }, false],
+  ["GitHub's, as Paseo that says nothing of it reads no other", {}, true],
+])("says whether the pull request is GitHub's where it's %s", async (_, given, isGitHub) => {
+  const workspace = { ...given, gitRuntime, githubRuntime: { pullRequest: open } };
+
+  await expect(readOf(workspace)).resolves.toMatchObject({ pullRequest: { number: 12, isGitHub } });
 });
 
 test.each([
@@ -101,6 +113,7 @@ const next = {
   base: "next",
   repository: "Ada/App",
   host: "github.com",
+  isGitHub: true,
 };
 
 const namesakes = [

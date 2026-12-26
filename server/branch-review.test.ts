@@ -223,6 +223,7 @@ test("the branch is reviewed against the base kept for it, before its pull reque
       base: "into",
       repository: "owner/name",
       host: "github.com",
+      isGitHub: true,
     };
 
     const bases = { "refs/heads/work": "refs/remotes/origin/kept" };

@@ -24,6 +24,7 @@ const intoNext = {
     base: "next",
     repository: "ada/app",
     host: "github.com",
+    isGitHub: true,
   },
 };
 

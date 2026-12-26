@@ -13,6 +13,7 @@ const pullRequest = {
   base: "next",
   repository: "ada/app",
   host: "github.com",
+  isGitHub: true,
 };
 
 const found: Read = { read: true, pullRequest };

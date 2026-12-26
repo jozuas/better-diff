@@ -30,6 +30,7 @@ const pullRequest = {
   base: "next",
   repository: "Ada/App",
   host: "github.com",
+  isGitHub: true,
 };
 
 const notFetched = "Pull request #12's base, next in Ada/App, isn't fetched";

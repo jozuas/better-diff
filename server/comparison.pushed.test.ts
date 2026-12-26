@@ -167,6 +167,7 @@ test.each([
         base: "next",
         repository: "ada/app",
         host: "github.com",
+        isGitHub: true,
       },
     },
   ],

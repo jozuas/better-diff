@@ -29,6 +29,7 @@ const pullRequest = {
   base: "main",
   repository: "owner/name",
   host: "github.com",
+  isGitHub: true,
 };
 
 const given: Given = { directory: "/repository", hideWhitespace: false, bases, pullRequest };

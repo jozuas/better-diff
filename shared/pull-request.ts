@@ -11,6 +11,9 @@ export const pullRequest = z.object({
   // That repository, as `owner/name`, and the host it's on, as `github.com`.
   repository: z.string(),
   host: z.string(),
+  // Whether that's GitHub's, whose review threads show, rather than GitLab's or Gitea's, which give
+  // the base alone.
+  isGitHub: z.boolean(),
 });
 
 export type PullRequest = z.infer<typeof pullRequest>;

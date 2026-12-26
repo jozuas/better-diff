@@ -81,6 +81,7 @@ const pullRequest = {
   base: "next",
   repository: "Ada/App",
   host: "github.com",
+  isGitHub: true,
 };
 
 const anHourAgo = { fetched: { remote: "origin", at: 6400 }, readAt: 10_000_000 };

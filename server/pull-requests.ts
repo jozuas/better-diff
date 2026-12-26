@@ -9,6 +9,8 @@ import { remotesConfigured, remotesFetched } from "./remotes";
 // neither part until Paseo has read the worktree's git state, and no pull request where the branch
 // has none, or Paseo isn't signed in to the host it's on.
 interface WorkspaceRead {
+  // What the host it's on runs, as `github` or `gitlab`. A Paseo that reads only GitHub's doesn't say.
+  forge?: string | undefined;
   gitRuntime?: { currentBranch?: string | null | undefined } | null | undefined;
   githubRuntime?:
     | {
@@ -37,7 +39,11 @@ interface Host {
 
 // The pull request of the workspace's branch, but for one closed without being merged, as its
 // branch isn't going into its base any more.
-function pullRequestOf({ gitRuntime, githubRuntime }: WorkspaceRead): PullRequest | null {
+function pullRequestOf({
+  forge = "github",
+  gitRuntime,
+  githubRuntime,
+}: WorkspaceRead): PullRequest | null {
   const read = githubRuntime?.pullRequest;
 
   if (!read) {
@@ -55,6 +61,7 @@ function pullRequestOf({ gitRuntime, githubRuntime }: WorkspaceRead): PullReques
     base: baseRefName,
     repository,
     host: repositoryAt(url)?.host,
+    isGitHub: forge === "github",
   });
 
   return found.success && state !== "closed" ? found.data : null;

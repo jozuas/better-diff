@@ -16,6 +16,7 @@ function pullRequestOf(given: Partial<PullRequest> = {}): PullRequest {
     base: "next",
     repository: "Ada/App",
     host: "github.com",
+    isGitHub: true,
     ...given,
   };
 }
@@ -28,13 +29,20 @@ function withRemotes(repository: string, gone: readonly string[] = []): void {
   withCandidates(repository, [...intoNext.filter((ref) => !gone.includes(ref)), ...baseCandidates]);
 }
 
-test.each(["next", "main", "master", "trunk", "kept-by-paseo"])(
-  "compares with %s, the base of the branch's pull request, as with the same branch picked, whatever else but the base kept could be the default base",
-  async (base) => {
+test.each([
+  ["next", true],
+  ["next", false],
+  ["main", true],
+  ["master", true],
+  ["trunk", true],
+  ["kept-by-paseo", true],
+])(
+  "compares with %s, the base of the branch's pull request, as with the same branch picked, whatever else but the base kept could be the default base, and whether it's GitHub's (%s) or not",
+  async (base, isGitHub) => {
     await inRepository(async (repository) => {
       withRemotes(repository);
 
-      const pullRequest = pullRequestOf({ base, repository: "Grace/App" });
+      const pullRequest = pullRequestOf({ base, repository: "Grace/App", isGitHub });
       const picked = await compare(repository, { base: `refs/remotes/origin/${base}` });
 
       await expect(compare(repository, { pullRequest })).resolves.toStrictEqual({

@@ -11,6 +11,7 @@ const pullRequest = {
   base: "main",
   repository: "ada/app",
   host: "github.com",
+  isGitHub: true,
 };
 
 const pick = fc.constantFrom("default", "worktree", "refs/heads/a", "1234abcd");
