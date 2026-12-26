@@ -514,11 +514,100 @@ Each of these was left out of version 2 to keep it small, with what it would tak
 
 ## Version 3: GitHub pull request reviews
 
-Planned, and not specified yet.
+Being built. The review threads of the branch's pull request show under the lines they're on, and can be replied to, resolved, and sent to an agent to deal with. The review of the branch can be posted to the pull request, as well as sent to an agent. What Paseo does already, as making a pull request, its checks and merging it, stays with Paseo.
+
+### The pull request, and GitHub
+
+- The pull request is that of the branch checked out, as Paseo reads it (see Comparisons), as in a workspace Paseo makes from one. One whose branch isn't checked out can't be reviewed. Nor can one of GitLab's or Gitea's, which Paseo reads as it does one of GitHub's, and says which it is: it gives the base as before, and nothing of this version shows.
+- Better Diff asks GitHub through its CLI, `gh`, as Paseo does, so whoever is signed in to it on the host is who a review is by, and Better Diff never has a token. It names the pull request's host each time, as `gh api` asks github.com otherwise. Whether `gh` is signed in to that host is asked first, as it sends a request without a token where it's signed in only to another, which GitHub answers with something else than that. A token in the daemon's environment, as `GH_TOKEN`, is who `gh` takes itself to be signed in as, so the review says who it's posted as before it is.
+- Where `gh` isn't installed, isn't signed in to the host, or can't reach it, the review says so where the threads would be, and what to do about it, as "Sign in with `gh auth login --hostname github.com` to review pull request #12", and everything else works as it does without a pull request. Where the threads were read before, they still show, and the review says they may be out of date, and why.
+- The threads are read as the panel opens, each minute while it shows, and at once after a reply, a review or a thread's resolving. Nothing's read while no Better Diff panel shows.
+- Better Diff fetches only the commits it needs of the pull request, and only those the repository hasn't: the one its branch is at on GitHub, the one its base was at, and those that outdated threads were made on. It fetches each by its hash, from the pull request's repository, as whoever `gh` is signed in as, as the threads are read or a review's posted. So a thread can be placed though someone else pushed, or the base is on a remote Paseo doesn't fetch, as a fork's `upstream`. It moves no branch and makes no ref, and leaves `FETCH_HEAD`, the tags and the submodules as they are, so to git and other tools nothing's been fetched, and `git gc` removes the commits in time, after which they're fetched again. A commit that can't be fetched, as offline, leaves its threads without a line here, and no review can be posted until the pull request's own are here.
+- What GitHub compares is the commit the pull request's branch is at with the merge base of that and its base, as GitHub says the base was. Not the base as last fetched here, as once the pull request's merged, that has all its commits.
+- So from version 3, Better Diff makes network requests of its own, and its README and overview say which.
+
+### Review threads
+
+- A thread shows under its line, or the last of its lines, in every diff that has the line, committed or not, a group's or a file's, or since the last review, wherever a comment on the line would (see Review comments), before the comments pending there. Side by side, one on a line both sides have shows once, on the new side.
+- It follows its line as a pending comment does. Its line is found by git's diffs from the pull request's commit to HEAD and the worktree, for one on GitHub's `RIGHT` side, or from the pull request's merge base to the review's, for one on its `LEFT`, and not by its text, as the same text can be on many lines. Where GitHub has no line for it any more, or one whose text isn't the thread's, as in the moments after a push, its line is found from the commit it was made on.
+- It has each comment's author, how long ago it was written, and what it says, as Markdown, in Paseo's own rendering of it. An image shows as a link to it, since loading one tells whoever wrote the comment who's reading it, and from where. A comment by an account that's gone is by "ghost", as on GitHub. One hidden on GitHub shows only that it is, and why, as "Hidden as spam".
+- It's marked Outdated where GitHub says so and it has no line in the pull request any more. A resolved one is folded to one line, "Resolved by ada", with its first comment's author and the start of what it says, which unfolds once pressed.
+- An unchanged line outside the hunks with an unresolved thread shows, as one with a pending comment does. A resolved thread shows none that wouldn't show without it.
+- Comments the viewer has pending on GitHub itself, in a review started there, don't show, as GitHub shows them to nobody else.
+- The review lists every thread of the pull request, after the comments pending, under "Pull request #12", with a link to it: by file, in the order of their lines, the unresolved ones first and then how many are resolved, which shows those too once pressed. Pressing one shows it in its diff, as pressing a pending comment does. One without a line here says why, "Its line is gone", "On the file", "The file isn't here" or "Its commit couldn't be fetched", and shows the lines GitHub shows with it.
+- The bar under the diff has Review while the branch has a pull request that can be reviewed, though no comment's pending, with how many are, as before, and after it how many threads are unresolved, as "4 unresolved".
+
+### Replying and resolving
+
+- Reply, at a thread's end, writes a reply as a comment is written (see Review comments). Saved, it's pending: it shows after the thread's comments, marked Pending, and can be edited and deleted as a pending comment can. It's posted with the review, as one to a thread is on GitHub while a review's being written there, so a round of replies reaches everyone at once. It counts among the comments pending, so replies alone make a review.
+- A pending reply is kept on the workspace, as a pending comment is, but by its thread, and apart from the review, so that a version of Better Diff that knows of no replies still reads the review. It's changed as the review is: each client's changes made one after another, all of a client's or none, and none twice. A reply isn't sent to an agent with the review, and stays pending.
+- Resolve, and Unresolve on a resolved one, tells GitHub at once, where GitHub lets the viewer. The thread shows so at once, and goes back to how it was, with why, where GitHub refuses. Neither asks for confirmation, as the other undoes it.
+- A thread that can't be replied to, as in a locked conversation, has no Reply.
+
+### Posting a review
+
+- There's one review, as before: the same comments are pending, and whether they go to an agent or to GitHub is chosen as the review is sent, not as each is made. The menu Send feedback opens has, after the agents, and a line, "Pull request #12", with Comment, Approve and Request changes. Approve and Request changes can't be chosen on the viewer's own pull request, nor Comment or Request changes with no message and nothing to post. Approve can with neither.
+- Choosing one asks for confirmation in its place, since everyone sees what's posted, and it can't be taken back unseen: "Confirm: post 3 comments as ada?". Focus starts on the first agent, as before, or where there's none, on Comment, which posts nothing until it's confirmed.
+- The review's message goes with it, as the review's own text, and it needs none where there's a comment, a reply or an approval.
+- Each comment is posted on a line of what the pull request compares: the commit its branch is at on GitHub, on GitHub's `RIGHT` side, or the merge base of that and the pull request's base, on its `LEFT`. Which one is worked out as it's posted, from the version of the file the comment is on (see Step 4), and not from the old or new side it's kept on, as HEAD is on the old side of the uncommitted changes, and on the `RIGHT` of the pull request:
+  - One on a line of the merge base goes on the `LEFT`. Where the review's base isn't the pull request's, as while another is kept for the branch, it goes on the line the pull request's own merge base has it at.
+  - One on a line of HEAD goes on the `RIGHT`, on the line the pull request's commit has it at.
+  - One on a line of the worktree does too, by the line HEAD has it at.
+- Which line of the one is which of the other is read from the same diff in both directions, from GitHub's commit to the one here, so that a comment posted comes back as a thread on the line it was made on, however often the line is repeated.
+- GitHub takes no comment on a line its diff doesn't show, more than three lines from any change, though its own page does, and refuses a whole review with one. So a comment can't be posted, and the review says which can't beside each, and how many in the menu, before it's sent, where:
+  - its line isn't committed, or isn't pushed,
+  - the pull request has changed its line since, as where someone else pushed,
+  - the pull request's base doesn't have its line,
+  - or the pull request's diff doesn't show it.
+
+  It stays pending, and can still go to an agent.
+
+- One on several lines is posted on them from the first to the last. Where GitHub can't have them so, as where its diff doesn't show the first, it's posted on the last alone, and the review says so before.
+- The comments and replies posted no longer pend, nor does the message, unless they were changed meanwhile, as with those sent to an agent. But the worktree last reviewed stays the one last sent to an agent, so what's changed since goes from there still, and the files marked as reviewed stay so.
+- A review posted can't be restored, as Restore sent review would have it posted twice.
+- A toast says what was posted, and how many weren't and why, with the pull request's threads read again, so that they show under their lines.
+
+#### Posted once
+
+Everyone sees a second review on GitHub, and is told of it, so none is ever posted twice, and none's comments are cleared without being posted, though Better Diff, Paseo or the network stops at any moment, or two clients, or two copies of Better Diff on a host, post the same review at once.
+
+- The server posts it, and has what was posted no longer pend, rather than the view doing the one and then the other. Other changes to the review are made meanwhile.
+- That it's being posted is kept on the workspace first, under a key of the attempt's own.
+- The review's made on GitHub as a pending one, with every comment at once, which only whoever posts it sees, on the commit the lines are of, so that a push meanwhile moves none. Its text is the attempt's mark until it's submitted, which takes the review's own message in its place, so Better Diff knows its own review again and nobody else sees the mark. Its replies are added to it, and once everything's been read again, and nothing else is posting any of it, it's submitted.
+- After whatever fails, or never answers, GitHub is asked what's there, as it can say that something failed which it's done.
+- Where Better Diff stopped in between, the next time the workspace's panel opens, or a review's posted, it looks for what it left: where the review was submitted, what was posted no longer pends, and else the pending one is deleted, and its comments stay pending. It's never submitted later, on its own.
+- A review the viewer has pending on GitHub, started there, isn't touched. GitHub keeps one for each person, so none can be posted until it's submitted or discarded there, and the review says so, with a link.
+
+### Sending threads to an agent
+
+- Send to agent, on a thread, sends it to an agent chosen as the review's is, from the same menu. Send unresolved to agent, over the review's list of threads, sends all those that are.
+- The agent is asked to address the threads, and gets, for each, its file and line as they are here, or that it has none and the lines GitHub shows with it, who wrote each comment, what it says, and its link. What others wrote is quoted, and the agent's told that it's quoted from the pull request, and isn't from the user.
+- The threads stay as they are, on GitHub and here, and the comments pending too. It's no review of the worktree, so what's changed since the last review goes from where it did.
+
+### Keyboard for pull requests
+
+- N and Shift+N move through the comments pending, as before, and T and Shift+T, likewise, through the unresolved threads that have a line here, in the order the review lists them.
+- A thread takes focus as one, with its comments in it. Enter replies, D resolves it, or unresolves it, and unfolds nothing, → unfolds a resolved one and ← folds it, O opens it on GitHub, and ↓, ↑ and Escape do as they do on a pending comment, among the threads. ← on one that's unfolded, or not resolved, goes back to its lines.
+- In the review's list, → shows the thread in its diff, and the others do as they do there.
+- The strip of keys, the tips and the list in the settings have them.
+
+### Later, after version 3
+
+- Editing or deleting what's been posted, and a comment on a file as a whole. GitHub's API takes the second only apart from the review's other comments.
+- Posting a comment on a line the pull request's diff doesn't show, once GitHub's API takes it, as its page does.
+- How many threads each file has, in its row in the sidebar.
+- Suggested changes: writing one, and applying one from a thread.
+- Reviewing a pull request whose branch isn't checked out, and GitLab's and Gitea's.
+
+### Open questions for version 3
+
+- GitHub's own rename detection isn't documented, so a file git takes as renamed can be one GitHub takes as deleted and added. A comment on its old lines is then refused, with the review it's in, and Better Diff says that GitHub refused a line, without being able to say which.
+- GitHub limits how fast an account posts, by a rule it doesn't publish: some hundred comments within minutes were refused, with "was submitted too quickly", for minutes after. Better Diff says so and tries nothing again by itself.
+- Requesting changes with comments and no message was seen on GitHub's pull requests, but not tried by the API, as nobody can request changes to a pull request of their own.
 
 ## Version 4: changing commits and branches
 
-Planned after version 3, and not specified yet: what version 2 leaves out, as it only reads commits and branches.
+Planned after version 3, and not specified yet: what version 2 leaves out, as it only reads commits and branches, and version 3 fetches only a pull request's commits.
 
 - Fetch, pull and push.
 - Anything that changes commits or branches: commit, which Paseo has built in, amend, checkout, merge, rebase, cherry-pick, revert, stash, and making, renaming or deleting a branch, or setting its upstream, as Magit does to pick what a branch is compared with, where version 2 keeps the base in the tab, or on the workspace.

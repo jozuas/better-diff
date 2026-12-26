@@ -39,7 +39,7 @@ const lineOnSide = {
 // A comment's lines: the line it's on, which it shows under, and for a comment on several lines, as
 // GitHub's start line and side, the first of them, which can be on the other side from the last
 // inline, as a removed line before an added one is.
-const commentTarget = z.object({
+export const commentTarget = z.object({
   path: z.string(),
   ...lineOnSide,
   start: z.object(lineOnSide).exactOptional(),
@@ -51,7 +51,7 @@ const commentId = z.int().positive();
 
 // A review comment that's pending: kept until it's sent to an agent, and edited or deleted until
 // then. Its id tells it apart from the others pending.
-const reviewComment = commentTarget.extend({ id: commentId, body: z.string() });
+export const reviewComment = commentTarget.extend({ id: commentId, body: z.string() });
 
 export type ReviewComment = z.infer<typeof reviewComment>;
 
