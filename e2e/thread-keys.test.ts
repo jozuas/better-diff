@@ -1,0 +1,208 @@
+import { expect, test } from "./fixtures";
+import { hint, hunkBar, selectionOf, strip } from "./keyboard";
+import { openFile } from "./panel";
+import { changeA, changeAAndB, messageBox, review } from "./review";
+import {
+  answerGitHub,
+  buttonIn,
+  onLine,
+  onSide,
+  openedBy,
+  pendingReply,
+  pullPage,
+  replyEditor,
+  threadBy,
+  threadOf,
+} from "./threads";
+
+test("T and Shift+T move focus through the unresolved threads that show under a line, in whichever file, and Escape back to the lines it's on", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeAAndB(repository);
+  await answerGitHub(page, [
+    { thread: threadBy("linus"), place: onSide("new", 2, "b.txt") },
+    { thread: threadBy("ada", { isResolved: true }), place: onSide("new", 3) },
+    { thread: threadBy("grace"), place: onLine(2) },
+    { thread: threadBy("alan"), place: { kind: "nowhere", why: "gone", path: "a.txt" } },
+  ]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (2)", "a.txt");
+  await hunkBar(page, "a.txt").focus();
+
+  await expect(hint(page, "T", "Threads")).toBeVisible();
+
+  await page.keyboard.press("t");
+
+  await expect(threadOf(page, "grace")).toBeFocused();
+
+  await page.keyboard.press("t");
+
+  await expect(threadOf(page, "linus")).toBeFocused();
+
+  await page.keyboard.press("Shift+T");
+
+  await expect(threadOf(page, "grace")).toBeFocused();
+
+  await page.keyboard.press("Escape");
+
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+  await expect.poll(selectionOf(page)).toStrictEqual(["alpha"]);
+});
+
+test("with focus on a thread, Enter replies, with focus back on it once saved, and Enter and Backspace edit and delete the reply N moves to", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(2) }]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await hunkBar(page, "a.txt").focus();
+  await page.keyboard.press("t");
+
+  const shown = threadOf(page, "grace");
+
+  await expect(shown).toBeFocused();
+  await expect(strip(page)).toHaveText(
+    /^(?:↩|Enter) ReplyD ResolveO GitHub↓ ↑ Move(?:⎋|Esc) Lines/u,
+  );
+
+  await page.keyboard.press("Enter");
+  await expect(replyEditor(page)).toBeFocused();
+  await page.keyboard.type("So it's heard");
+  await page.keyboard.press("Enter");
+
+  await expect(shown).toBeFocused();
+
+  await page.keyboard.press("n");
+
+  const pendingOne = pendingReply(page, "So it's heard");
+
+  await expect(pendingOne).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(replyEditor(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  await expect(pendingOne).toBeFocused();
+
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+
+  await expect(pendingReply(page, "")).toHaveCount(0);
+  await expect(shown).toBeFocused();
+});
+
+test("with focus on a thread, D resolves it, arrow right unfolds it and arrow left folds it, and then goes back to its lines, and D unresolves it", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(2) }]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await hunkBar(page, "a.txt").focus();
+  await page.keyboard.press("t");
+  await page.keyboard.press("d");
+
+  const shown = threadOf(page, "grace");
+  const fold = buttonIn(shown, "Resolved by ada");
+
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await expect(shown).toBeFocused();
+
+  await page.keyboard.press("ArrowRight");
+
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
+
+  await page.keyboard.press("ArrowLeft");
+
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+
+  await page.keyboard.press("d");
+
+  await expect(buttonIn(shown, "Resolve thread")).toBeVisible();
+
+  await page.keyboard.press("ArrowLeft");
+
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+});
+
+test("O opens the thread with focus on GitHub, under its line and in the review", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(2) }]);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await hunkBar(page, "a.txt").focus();
+  await page.keyboard.press("t");
+  await expect(threadOf(page, "grace")).toBeFocused();
+
+  async function pressO(): Promise<void> {
+    await page.keyboard.press("o");
+  }
+
+  expect(await openedBy(page, pressO)).toBe(`${pullPage}#discussion_grace`);
+
+  await page.keyboard.press("a");
+  await expect(messageBox(review(page))).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(threadOf(review(page), "grace")).toBeFocused();
+
+  expect(await openedBy(page, pressO)).toBe(`${pullPage}#discussion_grace`);
+});
+
+test("in the review, the arrows move through the threads and the replies to them, Enter replies, D resolves, with focus on what takes the thread's place, and arrow right shows the resolved ones, or one in its diff", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, [
+    { thread: threadBy("grace"), place: onLine(2) },
+    { thread: threadBy("linus"), place: onSide("new", 3) },
+  ]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await hunkBar(page, "a.txt").focus();
+  await page.keyboard.press("a");
+
+  const opened = review(page);
+
+  await expect(messageBox(opened)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+
+  await expect(threadOf(opened, "grace")).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(replyEditor(opened)).toBeFocused();
+  await page.keyboard.type("So it's heard");
+  await page.keyboard.press("Enter");
+  await expect(threadOf(opened, "grace")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+
+  await expect(pendingReply(opened, "So it's heard")).toBeFocused();
+
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("d");
+
+  await expect(threadOf(opened, "linus")).toBeFocused();
+
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+
+  await expect(threadOf(opened, "grace")).toBeFocused();
+
+  await page.keyboard.press("ArrowRight");
+
+  await expect(opened).toHaveCount(0);
+});
