@@ -113,14 +113,9 @@ export function postQuestion(verdict: Verdict, review: PostableReview, viewer: s
   return `Confirm: ${verdicts[verdict].asked(contents)} as ${viewer}?`;
 }
 
-const refusals: Record<Refusal, string> = {
-  own: "It's your own",
-  nothing: "Nothing to post",
-};
-
 // What the menu says after a verdict that can't be chosen.
 export function refusalSaid(refusal: Refusal): string {
-  return refusals[refusal];
+  return refusal === "own" ? "It's your own" : "Nothing to post";
 }
 
 // How many of the comments can't be posted, as the menu says it, if any can't.
@@ -216,23 +211,24 @@ function postedSaid(
   return { said: [`${done}.`, ...others].join(" "), url, variant: "success" };
 }
 
-type Unposted = Exclude<Outcome["kind"], "posted" | "stopped">;
+type Unanswered = Extract<Outcome, { reason: string }>["kind"];
 
-// Why the review wasn't posted, where GitHub couldn't be asked, or refused, or may not have been, where
-// the host didn't answer, and what to do about it.
-const failures: Record<Unposted, (named: Named, reason: string) => PostTold> = {
+// Why the review wasn't posted, or may not have been, where GitHub refused it, or it or the host didn't
+// answer, by the reason that gives.
+const unanswered: Record<Unanswered, (reason: string) => PostTold> = {
+  refused: (reason) => refused(`Nothing was posted, as GitHub refused the review: ${reason}`),
+  unanswered: (reason) => refused(`Nothing was posted, as GitHub couldn't be reached: ${reason}`),
+  lost: (reason) => warned(`${mayBePosted("the review")} The host didn't answer: ${reason}`),
+};
+
+type Unasked = Exclude<Outcome["kind"], "posted" | "stopped" | Unanswered>;
+
+// What to do for a review to be posted, where GitHub couldn't be asked to.
+const unasked: Record<Unasked, (named: Named) => string> = {
   missing: ({ number }) =>
-    refused(
-      `Nothing was posted. Install GitHub's CLI, \`gh\`, to post to pull request #${number}.`,
-    ),
+    `Nothing was posted. Install GitHub's CLI, \`gh\`, to post to pull request #${number}.`,
   signedOut: ({ number, host }) =>
-    refused(
-      `Nothing was posted. Sign in with \`gh auth login --hostname ${host}\` to post to pull request #${number}.`,
-    ),
-  refused: (_, reason) => refused(`Nothing was posted, as GitHub refused the review: ${reason}`),
-  unanswered: (_, reason) =>
-    refused(`Nothing was posted, as GitHub couldn't be reached: ${reason}`),
-  lost: (_, reason) => warned(`${mayBePosted("the review")} The host didn't answer: ${reason}`),
+    `Nothing was posted. Sign in with \`gh auth login --hostname ${host}\` to post to pull request #${number}.`,
 };
 
 export function toldOf(outcome: Outcome, posted: Posted): PostTold {
@@ -246,7 +242,9 @@ export function toldOf(outcome: Outcome, posted: Posted): PostTold {
     return warned(stops[outcome.why](pullRequest), outcome.url ?? undefined);
   }
 
-  return failures[outcome.kind](pullRequest, "reason" in outcome ? outcome.reason : "");
+  return "reason" in outcome
+    ? unanswered[outcome.kind](outcome.reason)
+    : refused(unasked[outcome.kind](pullRequest));
 }
 
 // What the review goes on saying of the try until the next: why it wasn't posted, with the page to go

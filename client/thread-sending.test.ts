@@ -10,12 +10,7 @@ import { pullPage, threadsTo, unresolvedThreads } from "./thread-sending";
 
 const pull = { number: 12, url: threadsRead().url };
 
-const listed = listedThreads(
-  [pullThread(), pullThread({ id: "t2", isResolved: true }), pullThread({ id: "t3" })],
-  new Map(),
-);
-
-const threads = unresolvedThreads(listed);
+const threads = listedThreads([pullThread(), pullThread({ id: "t3" })], new Map());
 
 const one = threads.slice(0, 1);
 
@@ -26,7 +21,13 @@ const reviewer = {
 const template = { provider: "claude", model: "opus", mode: null, thinking: null };
 
 test("the threads that aren't resolved are sent, in the order they're listed", () => {
-  expect(threads.map(({ thread }) => thread.id)).toStrictEqual(["t1", "t3"]);
+  const [first, second] = threads;
+  const resolved = listedThreads([pullThread({ id: "t2", isResolved: true })], new Map());
+
+  expect(unresolvedThreads([...one, ...resolved, ...threads.slice(1)])).toStrictEqual([
+    first,
+    second,
+  ]);
 });
 
 test("threads are sent of the branch's pull request, once it's read", () => {
