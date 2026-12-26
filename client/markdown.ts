@@ -41,8 +41,8 @@ function said(text: string | undefined): string {
 function attributesOf(found: string): Map<string, string> {
   const having = new Map<string, string>();
 
-  for (const { groups: { name = "", value: quoted = "" } = {} } of found.matchAll(attribute)) {
-    having.set(name.toLowerCase(), quoted.replaceAll(/^["']|["']$/gu, ""));
+  for (const [, name, quoted] of found.matchAll(attribute)) {
+    having.set(String(name).toLowerCase(), String(quoted).replaceAll(/^["']|["']$/gu, ""));
   }
 
   return having;

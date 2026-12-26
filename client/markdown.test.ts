@@ -70,6 +70,8 @@ test("no Markdown is left with what starts an image, in code or not, wherever it
         ["!<!-- a -->[b](c)"],
         ["<b>!</b>[a](b)"],
         ["<code>a\n\n&#33;[b](c)</code>"],
+        ["<code>&#x21;[b](c)</code>"],
+        ["<code>&#x0021;[b](c)</code>"],
         ["<code>&excl;&lsqb;b](c)</code>"],
         ["<code>!&#91;b](c)</code>"],
         ["`<img src=a.png>"],
