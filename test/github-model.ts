@@ -70,6 +70,10 @@ export interface Model {
   // Has someone leave a review on GitHub's own page, and gives its ID and its threads'.
   review: (url: string, review: z.input<typeof newReview>) => z.infer<typeof startedReview>;
   reviews: (url: string) => PostedReview[];
+  // Has the pull request be without any, as it was opened.
+  clear: (url: string) => void;
+  // The ID GitHub has the pull request by.
+  idOf: (url: string) => string;
   // Whether what's asked names the pull request, or anything in it.
   mentions: (url: string, body: string) => boolean;
   answer: (query: string, variables: Variables, asker: Asker) => Answered;
@@ -226,6 +230,8 @@ export function gitHubModel(others: Others | undefined): Model {
         isLocked: false,
         permission: "WRITE",
         isTooSoon: false,
+        goneAccounts: [],
+        goneCommits: [],
         base: { name: base, commit: "" },
         head: { name: head, commits: [] },
         reviews: [],
@@ -250,6 +256,12 @@ export function gitHubModel(others: Others | undefined): Model {
     },
 
     reviews: (url) => postedOn(pullAt(url)),
+
+    clear: (url) => {
+      Object.assign(pullAt(url), { reviews: [], threads: [], isTooSoon: false });
+    },
+
+    idOf: (url) => pullAt(url).id,
 
     mentions: (url, body) => {
       const { repository = "", ids = [] } = pulls.find((pull) => pull.url === url) ?? {};

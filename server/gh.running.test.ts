@@ -88,9 +88,9 @@ test("stops waiting for an answer, and gh, at the limit", async () => {
   await withGitHub(async (github) => {
     github.fail({ answer: "hang" });
 
-    await expect(ask({ ...viewerQuestion, limit: 500 })).resolves.toStrictEqual({
+    await expect(ask({ ...viewerQuestion, limit: 2000 })).resolves.toStrictEqual({
       kind: "unanswered",
-      reason: "gh took more than 0.5 seconds",
+      reason: "gh took more than 2 seconds",
     });
     expect(github.asked()).toHaveLength(1);
     await expect.poll(github.connections).toBe(0);

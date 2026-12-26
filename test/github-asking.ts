@@ -2,7 +2,7 @@ import type { z } from "zod";
 
 import { ask } from "../server/gh";
 import { branchAt, commit, startOn } from "./commits";
-import { host, withGitHub } from "./github";
+import { host, viewer, withGitHub } from "./github";
 import type { TestGitHub } from "./github";
 import { documents } from "./github-documents";
 import type { ReadThread } from "./github-documents";
@@ -45,14 +45,18 @@ export function lines(changed: readonly number[] = []): string {
   ).join("");
 }
 
+type NewThreads = NonNullable<Parameters<TestGitHub["review"]>[1]["threads"]>;
+
 export interface Opened {
   github: TestGitHub;
   repository: string;
   url: string;
   // The pull request's ID.
   id: string;
-  // Starts a review with the threads, and gives its ID.
+  // Starts a review with the threads by GitHub's API, and gives its ID.
   start: (threads: Variables[], body?: string) => Promise<string>;
+  // Has the viewer have one pending already, which asks GitHub nothing.
+  pend: (threads: NewThreads, body?: string) => string;
 }
 
 export async function readPull(): Promise<z.output<typeof documents.read.schema>> {
@@ -97,7 +101,7 @@ export async function withPull(
 
     await withGitHub(async (github) => {
       const url = github.open({ directory: repository, head: "fix-login", author });
-      const { id } = await readPull();
+      const id = github.idOf(url);
 
       await run({
         github,
@@ -111,6 +115,8 @@ export async function withPull(
 
           return review.id;
         },
+        pend: (threads, body = "") =>
+          github.review(url, { author: viewer, state: "PENDING", threads, body }).review,
       });
     });
   });

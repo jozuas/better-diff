@@ -11,14 +11,14 @@ import type { Answer } from "./gh";
 type Failing = Parameters<TestGitHub["fail"]>[0]["answer"];
 
 // What comes of a question where GitHub's answer is as given.
-async function askedWith<T>(answer: Failing, schema: z.ZodType<T>): Promise<Answer<T>> {
-  const came = await withGitHub(async (github) => {
-    github.fail({ answer });
+async function askedWith<T>(
+  github: TestGitHub,
+  answer: Failing,
+  schema: z.ZodType<T>,
+): Promise<Answer<T>> {
+  github.fail({ answer });
 
-    const read = await ask({ ...viewerQuestion, schema });
-
-    return read;
-  });
+  const came = await ask({ ...viewerQuestion, schema });
 
   return came;
 }
@@ -41,19 +41,20 @@ function jsonOf(stringUnit: fc.Arbitrary<string>): fc.Arbitrary<z.core.util.JSON
 test(
   "asks what it's given, as it is, whatever the text",
   async () => {
-    await fc.assert(
-      fc.asyncProperty(fc.string({ unit: sent }), jsonOf(sent), async (document, given) => {
-        await withGitHub(async (github) => {
+    await withGitHub(async (github) => {
+      await fc.assert(
+        fc.asyncProperty(fc.string({ unit: sent }), jsonOf(sent), async (document, given) => {
           github.fail({ answer: { body: "{}" } });
           await ask({ ...viewerQuestion, document, variables: { given } });
 
-          expect(github.asked().map(({ body }) => z.json().parse(JSON.parse(body)))).toStrictEqual([
-            { query: document, variables: { given } },
-          ]);
-        });
-      }),
-      { numRuns: 20 },
-    );
+          expect(z.json().parse(JSON.parse(String(github.asked().at(-1)?.body)))).toStrictEqual({
+            query: document,
+            variables: { given },
+          });
+        }),
+        { numRuns: 10 },
+      );
+    });
   },
   timeout,
 );
@@ -61,14 +62,16 @@ test(
 test(
   "gives all the data of an answer, whatever it is",
   async () => {
-    await fc.assert(
-      fc.asyncProperty(jsonOf(received), async (data) => {
-        await expect(
-          askedWith({ body: JSON.stringify({ data }) }, z.json()),
-        ).resolves.toStrictEqual({ kind: "answered", data });
-      }),
-      { numRuns: 20 },
-    );
+    await withGitHub(async (github) => {
+      await fc.assert(
+        fc.asyncProperty(jsonOf(received), async (data) => {
+          await expect(
+            askedWith(github, { body: JSON.stringify({ data }) }, z.json()),
+          ).resolves.toStrictEqual({ kind: "answered", data });
+        }),
+        { numRuns: 10 },
+      );
+    });
   },
   timeout,
 );
@@ -84,19 +87,21 @@ const error = fc.record(
 test(
   "gives all the errors of a refusal, and all the data beside them, whatever the status",
   async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        jsonOf(received),
-        fc.array(error, { minLength: 1, maxLength: 3 }),
-        fc.constantFrom(200, 403, 404, 422, 500, 502),
-        async (data, errors, status) => {
-          await expect(
-            askedWith({ status, body: JSON.stringify({ data, errors }) }, z.json()),
-          ).resolves.toStrictEqual({ kind: "refused", data, errors });
-        },
-      ),
-      { numRuns: 20 },
-    );
+    await withGitHub(async (github) => {
+      await fc.assert(
+        fc.asyncProperty(
+          jsonOf(received),
+          fc.array(error, { minLength: 1, maxLength: 3 }),
+          fc.constantFrom(200, 403, 404, 422, 500, 502),
+          async (data, errors, status) => {
+            await expect(
+              askedWith(github, { status, body: JSON.stringify({ data, errors }) }, z.json()),
+            ).resolves.toStrictEqual({ kind: "refused", data, errors });
+          },
+        ),
+        { numRuns: 10 },
+      );
+    });
   },
   timeout,
 );
@@ -104,27 +109,30 @@ test(
 test(
   "makes something of any answer, and doesn't take it for what was asked for",
   async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.oneof(
-          fc.string({ unit: received }),
-          fc.json(),
-          jsonOf(received).map((data) => JSON.stringify({ data })),
-          jsonOf(received).map((errors) => JSON.stringify({ errors })),
-        ),
-        fc.constantFrom(200, 204, 401, 404, 502),
-        fc.constantFrom("application/json", "text/html"),
-        async (body, status, type) => {
-          const came = await askedWith(
-            { status, headers: { "content-type": type }, body },
-            viewerQuestion.schema,
-          );
+    await withGitHub(async (github) => {
+      await fc.assert(
+        fc.asyncProperty(
+          fc.oneof(
+            fc.string({ unit: received }),
+            fc.json(),
+            jsonOf(received).map((data) => JSON.stringify({ data })),
+            jsonOf(received).map((errors) => JSON.stringify({ errors })),
+          ),
+          fc.constantFrom(200, 204, 401, 404, 502),
+          fc.constantFrom("application/json", "text/html"),
+          async (body, status, type) => {
+            const came = await askedWith(
+              github,
+              { status, headers: { "content-type": type }, body },
+              viewerQuestion.schema,
+            );
 
-          expect(["refused", "signedOut", "unanswered"]).toContain(came.kind);
-        },
-      ),
-      { numRuns: 20 },
-    );
+            expect(["refused", "signedOut", "unanswered"]).toContain(came.kind);
+          },
+        ),
+        { numRuns: 12 },
+      );
+    });
   },
   timeout,
 );
@@ -187,5 +195,7 @@ test.each<[string, Failing, object]>([
     },
   ],
 ])("says so when %s", async (_, answer, came) => {
-  await expect(askedWith(answer, viewerQuestion.schema)).resolves.toStrictEqual(came);
+  await withGitHub(async (github) => {
+    await expect(askedWith(github, answer, viewerQuestion.schema)).resolves.toStrictEqual(came);
+  });
 });

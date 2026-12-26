@@ -1,7 +1,7 @@
 import type { z } from "zod";
 
 import { hasCommit, headOf, newReview, Refusal, threadOn, timeOf } from "./github-state";
-import type { Next, Pull, Review, Thread } from "./github-state";
+import type { Comment, Next, Pull, Review, Thread } from "./github-state";
 
 type NewReview = z.output<typeof newReview>;
 
@@ -35,10 +35,10 @@ export function addComment(
   next: Next,
   thread: Thread,
   review: Review,
-  body: string,
-): Thread["comments"][number] {
+  { body, hidden }: Pick<Comment, "body" | "hidden">,
+): Comment {
   const number = next();
-  const comment = { id: `PRRC_${number}`, number, review, body, createdAt: timeOf(number) };
+  const comment = { id: `PRRC_${number}`, number, review, body, createdAt: timeOf(number), hidden };
 
   thread.comments.push(comment);
 
@@ -80,10 +80,10 @@ export function startReview(
   );
 
   for (const thread of started) {
-    addComment(next, thread, review, thread.body);
+    addComment(next, thread, review, thread);
   }
 
-  for (const { thread: id, body: reply } of replies) {
+  for (const { thread: id, ...reply } of replies) {
     const thread = pull.threads.find((one) => one.id === id);
 
     if (thread === undefined) {

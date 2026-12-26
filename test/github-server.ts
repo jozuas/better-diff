@@ -54,12 +54,17 @@ export const asked = z.object({
 export type Asked = z.infer<typeof asked>;
 
 // What a test does with the tests' GitHub, by its pull requests' URLs, and sees of it.
-export interface GitHub extends Pick<Model, "open" | "change" | "review" | "reviews"> {
+export interface GitHub extends Pick<
+  Model,
+  "open" | "change" | "review" | "reviews" | "clear" | "idOf"
+> {
   // Has the next request the failure is of fail as it says.
   fail: (failing: z.input<typeof failure>) => void;
   // Has the next requests that ask for the field, as many as it says, wait for each other, and count
   // as asked at the same moment.
   atOnce: (field: string, count: number) => void;
+  // Has something happen just before it answers a request, the next being the first.
+  before: (count: number, happen: () => void) => void;
   // What's been asked of the pull request, or of any, but for what gh and Paseo ask for themselves.
   asked: (url?: string) => Asked[];
 }
@@ -149,6 +154,8 @@ export function gitHubServer(others?: AllOthers): Served {
   const model = gitHubModel(others);
   const all: Asked[] = [];
   const failures: Failure[] = [];
+  // By how many requests came until then.
+  const happening = new Map<number, () => void>();
   const connections = new Set<Socket>();
   let together: { field: string; count: number; waiting: (() => void)[] } | undefined;
 
@@ -157,11 +164,16 @@ export function gitHubServer(others?: AllOthers): Served {
     change: model.change,
     review: model.review,
     reviews: model.reviews,
+    clear: model.clear,
+    idOf: model.idOf,
     fail: (failing) => {
       failures.push(failure.parse(failing));
     },
     atOnce: (field, count) => {
       together = { field, count, waiting: [] };
+    },
+    before: (count, happen) => {
+      happening.set(all.length + count, happen);
     },
     asked: (url) => (url === undefined ? all : all.filter(({ body }) => model.mentions(url, body))),
   };
@@ -232,6 +244,7 @@ export function gitHubServer(others?: AllOthers): Served {
 
     if (read.name === undefined || others?.ask(read.name) !== true) {
       all.push(one);
+      happening.get(all.length)?.();
     }
 
     const failing = failureOf(one);

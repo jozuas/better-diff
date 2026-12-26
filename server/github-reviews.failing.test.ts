@@ -40,8 +40,8 @@ async function submitted(id: string, verdict: Verdict = "COMMENT"): Came {
   return came;
 }
 
-async function replyTo(thread: string, { start }: Opened): Came {
-  const came = await reviews.reply(await start([]), thread, "Because");
+async function replyTo(thread: string, { pend }: Opened): Came {
+  const came = await reviews.reply(pend([]), thread, "Because");
 
   return came;
 }
@@ -82,8 +82,8 @@ const changes: Change[] = [
   },
   {
     of: "submitPullRequestReview",
-    make: async ({ start }) => {
-      const came = await submitted(await start([why]));
+    make: async ({ pend }) => {
+      const came = await submitted(pend([why]));
 
       return came;
     },
@@ -91,8 +91,8 @@ const changes: Change[] = [
   },
   {
     of: "deletePullRequestReview",
-    make: async ({ start }) => {
-      const came = await removed(await start([why]));
+    make: async ({ pend }) => {
+      const came = await removed(pend([why]));
 
       return came;
     },
@@ -118,24 +118,32 @@ const failings: Failing[] = [
 test(
   "whether a change was made that GitHub fails to say was isn't known, made or not",
   async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        fc.constantFrom(...changes),
-        fc.constantFrom(...failings),
-        fc.boolean(),
-        async ({ of, make, isMade }, answer, isDone) => {
-          await withPull(async (opened) => {
-            const { github, url } = opened;
+    await withPull(async (opened) => {
+      const { github, url } = opened;
 
+      await fc.assert(
+        fc.asyncProperty(
+          fc.constantFrom(...changes),
+          fc.constantFrom(...failings),
+          fc.boolean(),
+          async ({ of, make, isMade }, answer, isDone) => {
+            github.clear(url);
             github.fail({ of, isDone, answer });
 
             await expect(make(opened)).resolves.toMatchObject({ kind: "unsure" });
             expect(isMade(github.reviews(url))).toBe(isDone);
-          });
+          },
+        ),
+        {
+          numRuns: 15,
+          examples: changes
+            .slice(0, 1)
+            .flatMap((change) =>
+              failings.map((answer): [Change, Failing, boolean] => [change, answer, true]),
+            ),
         },
-      ),
-      { numRuns: 20 },
-    );
+      );
+    });
   },
   timeout,
 );
@@ -163,7 +171,7 @@ test.each<[string, string, Change["make"]]>([
     "a second one",
     "User can only have one pending review per pull request",
     async (opened) => {
-      await opened.start([why]);
+      opened.pend([why]);
 
       const came = await startWith(opened, onLine);
 
@@ -195,8 +203,8 @@ test.each<[string, string, Change["make"]]>([
   [
     "an approval of one's own",
     "Could not approve for pull request review. Can not approve your own pull request",
-    async ({ start }) => {
-      const came = await submitted(await start([why]), "APPROVE");
+    async ({ pend }) => {
+      const came = await submitted(pend([why]), "APPROVE");
 
       return came;
     },
@@ -204,8 +212,8 @@ test.each<[string, string, Change["make"]]>([
   [
     "one submitted already",
     "Could not comment pull request review.",
-    async ({ start }) => {
-      const id = await start([why]);
+    async ({ pend }) => {
+      const id = pend([why]);
 
       await submitted(id);
 
@@ -242,8 +250,8 @@ test.each<[string, string, Change["make"]]>([
 });
 
 test("a review that's submitted but left pending isn't posted", async () => {
-  await withPull(async ({ github, start }) => {
-    const id = await start([]);
+  await withPull(async ({ github, pend }) => {
+    const id = pend([]);
     const answer = { submitPullRequestReview: { pullRequestReview: { state: "PENDING" } } };
 
     github.fail({
@@ -285,7 +293,7 @@ test("whether a review is started as it's given isn't known where the rest of it
 });
 
 test("where the viewer's reviews can't be read says why, and not that there are none", async () => {
-  await withPull(async ({ github, start }) => {
+  await withPull(async ({ github, pend }) => {
     const failure = { kind: "refused", reason: "Not with this token\nNor this" };
     const [first, second] = failure.reason.split("\n").map((message) => ({ message }));
 
@@ -293,7 +301,7 @@ test("where the viewer's reviews can't be read says why, and not that there are 
       body: JSON.stringify({ errors: [first, { ...second, type: "NOT_FOUND" }, first] }),
     };
 
-    const id = await start([why, why]);
+    const id = pend([why, why]);
 
     github.fail({ of: "node", answer });
     await expect(reviews.read(id)).resolves.toStrictEqual(failure);

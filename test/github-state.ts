@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { hunkTo, movedTo } from "./github-lines";
+import { hunkTo, movedTo, ofCommits } from "./github-lines";
 import type { Place, Side } from "./github-lines";
 import { runGit } from "./repository";
 
@@ -42,6 +42,9 @@ export const pullChange = z.object({
   permission: z.enum(["READ", "WRITE"]).optional(),
   // Whether a review with comments comes too soon after others, as after one with many.
   isTooSoon: z.boolean().optional(),
+  // The accounts that are gone, and the commits GitHub no longer has.
+  goneAccounts: z.array(z.string()).optional(),
+  goneCommits: z.array(z.string()).optional(),
 });
 
 // A thread as a review starts it.
@@ -58,6 +61,9 @@ export const draftThread = z.strictObject({
   body: z.string(),
 });
 
+// Why a comment's hidden, as `SPAM`: none where it isn't.
+const hidden = z.string().nullable().default(null);
+
 // A review as someone leaves it on GitHub's own page, where comments can also be on a file, and on a
 // line the diff doesn't show, and where a pending one can be added to.
 export const newReview = z.object({
@@ -72,11 +78,12 @@ export const newReview = z.object({
         subjectType: z.enum(["LINE", "FILE"]).default("LINE"),
         line: z.int().default(1),
         resolvedBy: z.string().nullable().default(null),
+        hidden,
       }),
     )
     .default([]),
   // Each to a thread, by its id.
-  replies: z.array(z.object({ thread: z.string(), body: z.string() })).default([]),
+  replies: z.array(z.object({ thread: z.string(), body: z.string(), hidden })).default([]),
 });
 
 type DraftThread = z.output<typeof newReview>["threads"][number];
@@ -98,6 +105,7 @@ export interface Comment {
   review: Review;
   body: string;
   createdAt: string;
+  hidden: string | null;
 }
 
 export interface Thread extends DraftThread {
@@ -120,6 +128,8 @@ export interface Pull extends Omit<z.output<typeof newPull>, "base" | "head"> {
   isLocked: boolean;
   permission: "READ" | "WRITE";
   isTooSoon: boolean;
+  goneAccounts: string[];
+  goneCommits: string[];
   base: { name: string; commit: string };
   // Its commits, as GitHub has seen them, the last last.
   head: { name: string; commits: string[] };
@@ -143,7 +153,16 @@ export function headOf(pull: Pull): string {
 
 // The commit GitHub's diff of the pull request at the commit is from.
 function mergeBaseOf({ directory, base }: Pull, commit: string): string {
-  return runGit(directory, ["merge-base", base.commit, commit]).trim();
+  return ofCommits(directory, ["merge-base", base.commit, commit]).trim();
+}
+
+// The commits the branches are at.
+function tipsOf(directory: string, ...branches: string[]): string[] {
+  const refs = branches.map((branch) => `refs/heads/${branch}`);
+
+  return runGit(directory, ["rev-parse", ...refs])
+    .trim()
+    .split("\n");
 }
 
 // Reads where the pull request's branches are, as GitHub does once they're pushed to while it's open,
@@ -156,9 +175,13 @@ export function readBranches(pull: Pull): void {
   const { directory, number, base, head, fork } = pull;
   const ref = `refs/pull/${number}/head`;
   const source = fork?.directory ?? directory;
-  const commit = runGit(source, ["rev-parse", "--verify", `refs/heads/${head.name}`]).trim();
 
-  base.commit = runGit(directory, ["rev-parse", "--verify", `refs/heads/${base.name}`]).trim();
+  const [commit = "", into = ""] =
+    fork === undefined
+      ? tipsOf(directory, head.name, base.name)
+      : [...tipsOf(source, head.name), ...tipsOf(directory, base.name)];
+
+  base.commit = into;
 
   if (commit !== headOf(pull)) {
     runGit(directory, ["fetch", "--quiet", "--no-write-fetch-head", source, `+${commit}:${ref}`]);
@@ -169,7 +192,7 @@ export function readBranches(pull: Pull): void {
 // Whether the commit is one of the pull request's, or was before its branch was pushed anew.
 export function hasCommit({ directory, base, head }: Pull, commit: string): boolean {
   return head.commits.some((last) =>
-    runGit(directory, ["rev-list", `${base.commit}..${last}`])
+    ofCommits(directory, ["rev-list", `${base.commit}..${last}`])
       .split("\n")
       .includes(commit),
   );

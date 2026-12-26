@@ -67,6 +67,11 @@ export function userOf(login: string): Thing {
   });
 }
 
+// Nobody, once their account's gone.
+function accountOf({ goneAccounts }: Pull, login: string): Thing | null {
+  return goneAccounts.includes(login) ? null : userOf(login);
+}
+
 const chosen = z.object({
   author: z.string().nullish(),
   states: z
@@ -192,7 +197,7 @@ export function viewOf(viewer: string): View {
         {
           id,
           url: `${pull.url}#pullrequestreview-${number}`,
-          author: userOf(author),
+          author: accountOf(pull, author),
           state,
           body,
           commit: commitOf(commit),
@@ -231,7 +236,7 @@ export function viewOf(viewer: string): View {
           diffSide: side,
           startDiffSide: startLine === undefined ? null : startSide,
           isResolved: resolvedBy !== null,
-          resolvedBy: resolvedBy === null ? null : userOf(resolvedBy),
+          resolvedBy: resolvedBy === null ? null : accountOf(pull, resolvedBy),
           // As GitHub calls one on a line its diff doesn't show, though it's there.
           isOutdated: isOnLine && (now.line === undefined || hunk === ""),
           isCollapsed: resolvedBy !== null,
@@ -252,7 +257,7 @@ export function viewOf(viewer: string): View {
     },
 
     comment: (pull, thread, comment) => {
-      const { id, number, review, body, createdAt } = comment;
+      const { id, number, review, body, createdAt, hidden } = comment;
       const isOnLine = thread.subjectType === "LINE";
       const { startLine: start, startSide, side, commit, hunk } = thread;
       const now = placeNow(pull, thread, side, thread.line);
@@ -266,7 +271,7 @@ export function viewOf(viewer: string): View {
           id,
           fullDatabaseId: String(number),
           url: `${pull.url}#discussion_r${number}`,
-          author: userOf(review.author),
+          author: accountOf(pull, review.author),
           authorAssociation: review.author === pull.author ? "OWNER" : "CONTRIBUTOR",
           body,
           createdAt,
@@ -274,7 +279,7 @@ export function viewOf(viewer: string): View {
           state: review.state === "PENDING" ? "PENDING" : "SUBMITTED",
           path: now.path,
           commit: commitOf(isGone ? commit : headOf(pull)),
-          originalCommit: commitOf(commit),
+          originalCommit: pull.goneCommits.includes(commit) ? null : commitOf(commit),
           line: line ?? null,
           startLine:
             (isGone || start === undefined
@@ -283,8 +288,8 @@ export function viewOf(viewer: string): View {
           originalLine: isOnLine ? thread.line : null,
           originalStartLine: start ?? null,
           diffHunk: hunk,
-          isMinimized: false,
-          minimizedReason: null,
+          isMinimized: hidden !== null,
+          minimizedReason: hidden,
           viewerDidAuthor: review.author === viewer,
           viewerCanUpdate: review.author === viewer,
           viewerCanDelete: review.author === viewer,

@@ -32,6 +32,18 @@ export interface Place {
   line: number | undefined;
 }
 
+const known = new Map<string, string>();
+
+// What git prints of commits, which it's asked once, as commits never change.
+export function ofCommits(directory: string, args: readonly string[]): string {
+  const asked = JSON.stringify([directory, args]);
+  const printed = known.get(asked) ?? runGit(directory, args);
+
+  known.set(asked, printed);
+
+  return printed;
+}
+
 const hunkHeader = /^@@ -(?<left>\d+)(?:,\d+)? \+(?<right>\d+)(?:,\d+)? @@/u;
 
 function hunksIn(diff: string): Hunk[] {
@@ -64,7 +76,7 @@ function hunksIn(diff: string): Hunk[] {
 }
 
 function changedBetween(directory: string, commits: readonly [string, string]): Changed[] {
-  const names = runGit(directory, [
+  const names = ofCommits(directory, [
     "diff-tree",
     "-r",
     "-z",
@@ -91,7 +103,7 @@ function hunksOf(
   { from, path }: Changed,
   context: number,
 ): Hunk[] {
-  const diff = runGit(directory, [
+  const diff = ofCommits(directory, [
     "diff",
     "--find-renames",
     "--no-ext-diff",

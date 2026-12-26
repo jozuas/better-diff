@@ -5,6 +5,7 @@ import { z } from "zod";
 import { configure, gitHubServer } from "./github-server";
 import type { GitHub } from "./github-server";
 import { inDirectory } from "./repository";
+import { withVariable } from "./variables";
 
 // The host the tests' GitHub is on, which gh asks without TLS, and which is only ever this computer,
 // so a request that missed the tests' GitHub couldn't reach the real one.
@@ -42,12 +43,18 @@ export async function withGitHub<T>(
     const socket = join(directory, "socket");
     const { github, connections, left, serve } = gitHubServer();
     const stop = await serve(socket);
-    const environment = process.env;
-
-    process.env = { ...environment, GH_CONFIG_DIR: configure(directory, socket, accounts) };
 
     try {
-      const tested = await test({ ...github, connections, stop });
+      const tested = await withVariable(
+        "GH_CONFIG_DIR",
+        configure(directory, socket, accounts),
+        async () => {
+          const came = await test({ ...github, connections, stop });
+
+          return came;
+        },
+      );
+
       const problems = github.asked().flatMap((one) => one.problems);
 
       if (problems.length > 0) {
@@ -60,7 +67,6 @@ export async function withGitHub<T>(
 
       return tested;
     } finally {
-      process.env = environment;
       stop();
     }
   });

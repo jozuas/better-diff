@@ -32,6 +32,7 @@ const inputs = {
           ...draft,
           subjectType: "LINE" as const,
           resolvedBy: null,
+          hidden: null,
         })),
       )
       .nullish()
@@ -247,7 +248,11 @@ export function mutationsOf(
           ).review;
 
         return payloadOf("AddPullRequestReviewThreadReply", input, {
-          comment: view.comment(pull, thread, addComment(next, thread, review, input.body)),
+          comment: view.comment(
+            pull,
+            thread,
+            addComment(next, thread, review, { body: input.body, hidden: null }),
+          ),
         });
       },
 
