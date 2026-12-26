@@ -10,6 +10,7 @@ const pullRequest = {
   base: "main",
   repository: "octo/sample",
   host: "github.example.com",
+  isGitHub: true,
 };
 
 test.each<[GitHubFailure, string]>([
