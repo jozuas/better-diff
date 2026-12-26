@@ -213,6 +213,7 @@ test("the threads show under each of the lines they're on here, unresolved ones 
     pullThread({ id: "t2", isResolved: true }),
     pullThread({ id: "t3", isResolved: true }),
     pullThread({ id: "t4" }),
+    pullThread({ id: "t5" }),
   ];
 
   const on = [inHead("a.txt"), inWorktree("a.txt")];

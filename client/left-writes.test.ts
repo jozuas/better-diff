@@ -3,7 +3,8 @@ import { expect, test } from "vitest";
 
 import { added, typed } from "../test/answered-view";
 import { pageStorage } from "../test/page-storage";
-import { leftWrites } from "./left-writes";
+import { replyOf } from "../test/replies";
+import { leftReplies, leftWrites } from "./left-writes";
 
 const sent = { writer: "one", writes: [{ write: 1, changes: [added] }] };
 const later = { writer: "one", writes: [{ write: 2, changes: [typed("Fix.")] }] };
@@ -42,15 +43,25 @@ test("only the workspace's own writes left are read, whatever any message says",
   );
 });
 
-test("what else the browser keeps isn't read, nor writes left that can't be", () => {
-  const left = { workspace: "w", ...sent };
+const reply = { kind: "add", reply: replyOf() } as const;
 
-  const storage = pageStorage({
-    "paseo.settings": JSON.stringify(left),
-    "better-diff.left-writes.broken": "{",
-    "better-diff.left-writes.newer": JSON.stringify({ ...left, writes: "none" }),
-    "better-diff.left-writes.one": JSON.stringify(left),
-  });
+const repliesSent = { writer: "one", writes: [{ write: 1, changes: [reply] }] };
 
-  expect(leftWrites("w", storage).read()).toStrictEqual([sent]);
-});
+test.each([
+  { of: "review", prefix: "better-diff.left-writes.", made: sent, leftBy: leftWrites },
+  { of: "replies", prefix: "better-diff.left-replies.", made: repliesSent, leftBy: leftReplies },
+])(
+  "of the writes left of the $of, what else the browser keeps isn't read, nor those that can't be",
+  ({ prefix, made, leftBy }) => {
+    const left = { workspace: "w", ...made };
+
+    const storage = pageStorage({
+      "paseo.settings": JSON.stringify(left),
+      [`${prefix}broken`]: "{",
+      [`${prefix}newer`]: JSON.stringify({ ...left, writes: "none" }),
+      [`${prefix}one`]: JSON.stringify(left),
+    });
+
+    expect(leftBy("w", storage).read()).toStrictEqual([made]);
+  },
+);

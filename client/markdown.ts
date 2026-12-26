@@ -25,8 +25,10 @@ function said(text: string | undefined): string {
 
 // The value of the attribute of the HTML tag, if it has it, in quotes.
 function attribute(tag: string, name: string): string | undefined {
-  return new RegExp(`\\s${name}\\s*=\\s*(?<quote>["'])(?<value>.*?)\\k<quote>`, "isu").exec(tag)
-    ?.groups?.["value"];
+  const quoted = new RegExp(`\\s${name}\\s*=\\s*(?<quote>["'])(?<value>.*?)\\k<quote>`, "isu");
+  const { value } = quoted.exec(tag)?.groups ?? {};
+
+  return value;
 }
 
 // A link to the image of the HTML tag, or the tag, where it has none.

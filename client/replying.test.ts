@@ -24,7 +24,7 @@ const replying: Replying = { thread: "t1", id: undefined, said: "", where: "line
 
 // A view's replies on the page's pull request, of a workspace that has these, which it changes at
 // once, and what the view shows of them now, and the workspace has.
-function viewOf(having: readonly Reply[], onPage: string | undefined = page) {
+function viewOf(having: readonly Reply[], onPage: string | null = page) {
   let kept = having;
   let writing: Replying | undefined;
   const written = { current: "" };
@@ -39,7 +39,7 @@ function viewOf(having: readonly Reply[], onPage: string | undefined = page) {
     changes,
     kept: () => kept,
     now: (): Replies =>
-      repliesOf({ replies: kept, onChange }, onPage, {
+      repliesOf({ replies: kept, onChange }, onPage ?? undefined, {
         replying: writing,
         written,
         onReplying: (next) => {
@@ -192,17 +192,19 @@ test("an edit says what the reply said as it started, so that one changed meanwh
 });
 
 test("while the pull request isn't read, or nothing's written, saving changes nothing, and there are no replies outside a panel", () => {
-  const unread = viewOf([replyOf()], "");
+  const unread = viewOf([replyOf()], null);
   const idle = viewOf([]);
 
+  unread.now().onReply("t1", "line");
+  unread.now().onSave("Done.");
   idle.now().onSave("Done.");
 
   expect([unread.now().pending, unread.now().to("t1")]).toStrictEqual([[], []]);
-  expect(idle.kept()).toStrictEqual([]);
+  expect([unread.changes, idle.changes]).toStrictEqual([[], []]);
 
   const onReplying = vi.fn<(next?: Replying) => void>();
 
-  const outside = repliesOf(undefined, undefined, {
+  const outside = repliesOf(undefined, page, {
     replying,
     written: { current: "" },
     onReplying,
@@ -273,7 +275,8 @@ test("keys visit the replies after one another in the order their threads are li
 });
 
 test("a reply written under a line shows under none once its thread's on none, and one written in the review shows there", () => {
-  const shown = [onLines(pullThread({ id: "t1" }), { path: "a.txt", side: "new", line: 1 })];
+  const on = { path: "a.txt", side: "new", line: 1 } as const;
+  const shown = ["t1", "t3"].map((id) => onLines(pullThread({ id }), on));
 
   expect(replyNowhere(replying, shown)).toBeUndefined();
   expect(replyNowhere({ ...replying, thread: "t2" }, shown)).toBe("reply");

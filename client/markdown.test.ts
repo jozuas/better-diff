@@ -79,6 +79,7 @@ test("an image that's all of a link is that link", () => {
   expect(withoutImages("[![Coverage](a.svg)](https://example.com) and [![](b.svg)](c)")).toBe(
     "[Coverage](https://example.com) and [image](c)",
   );
+  expect(withoutImages("[![ ](b.svg)](c)")).toBe("[image](c)");
   expect(withoutImages("[![Coverage](a.svg)] (as said)")).toBe("[[Coverage](a.svg)] (as said)");
 });
 

@@ -104,6 +104,21 @@ test("a thread shows as it was last asked to be at once, and once all that's ask
   );
 });
 
+test("a thread asked for again shows as it was asked to last while GitHub answers what it was asked first", async () => {
+  const ask = vi
+    .fn<Asking["ask"]>()
+    .mockResolvedValueOnce({ kind: "done" })
+    .mockReturnValueOnce(new Promise(() => {}));
+
+  const { resolve, state } = resolving({ ask, ...quiet });
+  const first = resolve({ pullRequest, thread: "t1", isResolved: true });
+
+  void resolve({ pullRequest, thread: "t1", isResolved: false });
+  await first;
+
+  expect(state().get("t1")?.isResolved).toBe(false);
+});
+
 test("each request is answered, after which the threads are read again, and says why where it's refused, or can't be asked", async () => {
   const onAnswered = vi.fn<Asking["onAnswered"]>();
   const onRefused = vi.fn<Asking["onRefused"]>();

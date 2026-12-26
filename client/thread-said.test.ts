@@ -55,6 +55,12 @@ test("a thread's marked Outdated only where GitHub says it is, and it's on no li
   expect(isGone({ isOutdated: false, position: nowhere })).toBe(false);
 });
 
+test("a thread that has no comments any more is started by ghost, and says nothing", () => {
+  const empty = { comments: [] };
+
+  expect([starterOf(empty), threadStart(empty), pageOf(empty)]).toStrictEqual(["ghost", "", ""]);
+});
+
 test("a thread's page is its first comment's", () => {
   const comments = [threadComment({ url: "one" }), threadComment({ url: "two" })];
 

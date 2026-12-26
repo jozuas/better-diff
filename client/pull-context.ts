@@ -44,6 +44,7 @@ export function pullRead(
 }
 
 // The panel's, around all that it shows, and none outside it.
+// Stryker disable next-line ObjectLiteral: all that resolves threads shows in the panel, which gives its own.
 export const PullReadContext = createContext(
   pullRead(undefined, undefined, new Map(), {
     onRefresh: async () => {},

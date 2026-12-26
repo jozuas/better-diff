@@ -57,12 +57,12 @@ function listedAt(
   place: ThreadPlace | undefined,
   opens: Opens | undefined,
 ): ListedThread {
-  const on = place?.kind === "lines" ? place.on : [];
   const elsewhere = place?.kind === "nowhere" ? place.path : null;
 
-  const targets = versions.flatMap((version) =>
-    on.filter((target) => versionOf(target) === version),
-  );
+  const targets =
+    place?.kind === "lines"
+      ? versions.flatMap((version) => place.on.filter((target) => versionOf(target) === version))
+      : [];
 
   const files = targets.flatMap((target) =>
     opens === undefined ? [] : (fileOf(target, opens) ?? []),
