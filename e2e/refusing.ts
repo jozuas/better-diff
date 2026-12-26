@@ -140,3 +140,11 @@ export async function refuseResolving(page: Page): Promise<Refusing> {
 export async function refuseKeeping(page: Page): Promise<void> {
   await refusing(page, "base.keep", "refusing");
 }
+
+// Has the daemon never answer the review the page has the plugin's server post, once it's told to, as
+// where the host can't be reached any more.
+export async function losePosts(page: Page): Promise<Refusing> {
+  const posts = await refusing(page, "review.post", "allowed");
+
+  return posts;
+}

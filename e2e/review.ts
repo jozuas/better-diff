@@ -119,7 +119,7 @@ export async function sendTo(page: Page, opened: Locator, agent: string): Promis
 }
 
 export function messageBox(scope: Locator): Locator {
-  return scope.getByRole("textbox", { name: "Message for the agent", exact: true });
+  return scope.getByRole("textbox", { name: /^Message for the agent/u });
 }
 
 // Expects the pending comment that says the body to be under the line with the text, and above the
