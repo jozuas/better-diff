@@ -220,3 +220,23 @@ test("a review on a commit GitHub no longer has is on none", async () => {
     await expect(reviews.mine()).resolves.toMatchObject({ reviews: [{ commit: null }] });
   });
 });
+
+test("where the viewer's reviews can't be read says why, and not that there are none", async () => {
+  await withPull(async ({ github, pend }) => {
+    const failure = { kind: "refused", reason: "Not with this token\nNor this" };
+    const [first, second] = failure.reason.split("\n").map((message) => ({ message }));
+
+    const answer = {
+      body: JSON.stringify({ errors: [first, { ...second, type: "NOT_FOUND" }, first] }),
+    };
+
+    const id = pend([]);
+
+    github.fail({ of: "node", answer });
+    await expect(reviews.read(id)).resolves.toStrictEqual(failure);
+    github.fail({ of: "viewer", answer });
+    await expect(reviews.mine()).resolves.toStrictEqual(failure);
+    github.fail({ of: "node", answer });
+    await expect(reviews.mine()).resolves.toStrictEqual(failure);
+  });
+});

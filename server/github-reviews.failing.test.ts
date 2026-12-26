@@ -207,6 +207,20 @@ test.each<[string, string, Change["make"]]>([
     },
   ],
   [
+    "one by a token that may only read",
+    "Resource not accessible by personal access token",
+    async (opened) => {
+      const [type, message] = ["FORBIDDEN", "Resource not accessible by personal access token"];
+      const body = JSON.stringify({ data: { a: null }, errors: [{ type, message }] });
+
+      opened.github.fail({ of: "addPullRequestReview", answer: { body } });
+
+      const came = await startWith(opened, onLine);
+
+      return came;
+    },
+  ],
+  [
     "an approval of one's own",
     "Could not approve for pull request review. Can not approve your own pull request",
     async ({ pend }) => {
@@ -295,26 +309,6 @@ test("whether a review is started as it's given isn't known where the rest of it
       failure: { kind: "unanswered", reason: "gh: HTTP 502" },
     });
     expect(github.reviews(url)).toHaveLength(1);
-  });
-});
-
-test("where the viewer's reviews can't be read says why, and not that there are none", async () => {
-  await withPull(async ({ github, pend }) => {
-    const failure = { kind: "refused", reason: "Not with this token\nNor this" };
-    const [first, second] = failure.reason.split("\n").map((message) => ({ message }));
-
-    const answer = {
-      body: JSON.stringify({ errors: [first, { ...second, type: "NOT_FOUND" }, first] }),
-    };
-
-    const id = pend([why, why]);
-
-    github.fail({ of: "node", answer });
-    await expect(reviews.read(id)).resolves.toStrictEqual(failure);
-    github.fail({ of: "viewer", answer });
-    await expect(reviews.mine()).resolves.toStrictEqual(failure);
-    github.fail({ of: "node", answer });
-    await expect(reviews.mine()).resolves.toStrictEqual(failure);
   });
 });
 

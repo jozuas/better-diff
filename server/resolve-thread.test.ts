@@ -46,6 +46,8 @@ test.each([
     await expect(resolved(threadOn(opened, was), isResolved)).resolves.toStrictEqual({
       kind: "done",
     });
+    // GitHub isn't asked again how it is.
+    expect(opened.github.asked()).toHaveLength(1);
     await expect(threadsRead()).resolves.toMatchObject({
       threads: [{ isResolved, resolvedBy: by }],
     });

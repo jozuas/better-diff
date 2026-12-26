@@ -23,10 +23,11 @@ export async function resolveThread({
     return answer;
   }
 
-  const now = await readOrFailure(async () => ({
-    kind: "read" as const,
-    isResolved: await dataOf({ host, ...questions.isResolved, variables: { thread } }),
-  }));
+  const now = await readOrFailure(async () => {
+    const isNow = await dataOf({ host, ...questions.isResolved, variables: { thread } });
 
-  return now.kind === "read" && now.isResolved === isResolved ? { kind: "done" } : answer;
+    return isNow === isResolved ? { kind: "done" as const } : answer;
+  });
+
+  return now.kind === "done" ? now : answer;
 }
