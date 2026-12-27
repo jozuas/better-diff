@@ -54,6 +54,17 @@ test("a box too far below its line to show with it shows as one that has none do
   );
 });
 
+test("a box's line shows below the bars wherever both fit, however little room is left", () => {
+  fc.assert(
+    fc.property(heights, fc.nat({ max: 2 * ring }), (given, left) => {
+      const { bars, above, height } = given;
+      const box = boxOffset({ ...given, room: bars + above + height + left });
+
+      expect(box - above).toBeGreaterThanOrEqual(bars);
+    }),
+  );
+});
+
 test.each([
   ["whole, with its line", { room: 800, bars: 80, above: 20, height: 100 }, 400],
   ["from its line, where it's taller", { room: 800, bars: 80, above: 20, height: 900 }, 104],

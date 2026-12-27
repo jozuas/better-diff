@@ -109,14 +109,18 @@ test("an arrow or Escape does what it does at once, and ends what's typed on", (
 });
 
 test("pressed again within 0.4 seconds of saving something, Enter does nothing, and later does what it does", () => {
-  expect(
-    heard(0, [
-      [pressOf("Enter"), 150],
-      [pressOf("Enter"), 249],
-      [pressOf("Enter"), 1],
-      [pressOf("t"), 1],
-    ]),
-  ).toStrictEqual(["typed", "typed", "other", "waits"]);
+  fc.assert(
+    fc.property(fc.nat(), (saved) => {
+      expect(
+        heard(saved, [
+          [pressOf("Enter"), 150],
+          [pressOf("Enter"), 249],
+          [pressOf("Enter"), 1],
+          [pressOf("t"), 1],
+        ]),
+      ).toStrictEqual(["typed", "typed", "other", "waits"]);
+    }),
+  );
 });
 
 test("once something's typed on, Enter is typed on too, and so is what's typed after it", () => {

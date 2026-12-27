@@ -81,16 +81,18 @@ test("what's being written, a comment, a thread listed and a reply kept are plac
   expect(beforeRead.placedOf("reply:7")).toBeUndefined();
 });
 
-test("the pull request's tab lists a thread it has, and one that's gone while a reply's kept to it", () => {
+test("the pull request's tab lists a thread it has, and one that's gone while a reply's kept to it, and none until it's read", () => {
   const listed = draftPlace(placedIn(), read, noneKept);
   const gone = draftPlace(placedIn({ threads: { listed: [] } }), read, noneKept);
   const kept = { replies: [replyOf({ thread: "t1", pullRequest: read.read.url })] };
   const stray = draftPlace(placedIn({ threads: { listed: [] } }), read, kept);
+  const unread = draftPlace(placedIn({ threads: { listed: [] } }), reading, kept);
 
-  expect([listed, gone, stray].map(({ isInTab }) => isInTab("t1"))).toStrictEqual([
+  expect([listed, gone, stray, unread].map(({ isInTab }) => isInTab("t1"))).toStrictEqual([
     true,
     false,
     true,
+    false,
   ]);
 });
 

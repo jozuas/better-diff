@@ -142,7 +142,7 @@ test("where the comment started goes is asked while it's written, once what tell
 
   const untold: Editing = { ...started, target: { ...target, anchor } };
 
-  expect(isAsked(untold, untold)).toBe(false);
+  expect([untold, started].map((each) => isAsked(each, each))).toStrictEqual([false, false]);
 });
 
 test("a comment started is asked about as one pending on its lines, and none is until one's started", () => {

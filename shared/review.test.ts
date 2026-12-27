@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import { asideMessage } from "../test/aside";
 import { addressee, commentBody, mark, reviewChange, reviewComments } from "../test/comments";
+import { lineText } from "../test/line-texts";
 import { reviewedWorktree } from "../test/review-parts";
 import {
   changedBy,
@@ -48,6 +49,28 @@ test("each change is one the plugin's server reads as it is", () => {
   fc.assert(
     fc.property(reviewChange, (change) => {
       expect(reviewChangeSchema.parse(change)).toStrictEqual(change);
+    }),
+  );
+});
+
+// What tells a comment's line apart, as it was started, or with more of the lines around it once its
+// version's been read.
+const anchor = fc.record(
+  {
+    text: lineText,
+    before: fc.array(lineText, { maxLength: 3 }),
+    after: fc.array(lineText, { maxLength: 3 }),
+    nearby: fc.record({ before: lineText, after: lineText }, { noNullPrototype: true }),
+  },
+  { requiredKeys: ["text", "before", "after"], noNullPrototype: true },
+);
+
+test("what tells each of a comment's lines apart is read as it was kept", () => {
+  fc.assert(
+    fc.property(anchor, anchor, (last, first) => {
+      const kept = { ...comment, anchor: last, start: { side: "old", line: 1, anchor: first } };
+
+      expect(reviewSchema.parse({ ...noReview, comments: [kept] }).comments).toStrictEqual([kept]);
     }),
   );
 });
