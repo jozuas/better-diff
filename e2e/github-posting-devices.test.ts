@@ -28,6 +28,7 @@ test("two devices that post the same review at once post it once", async ({
       await expect(postQuestion(review(each))).toHaveText(
         `Post 1 comment to ${pull.repository} #12, as ${viewer}?`,
       );
+      await expect(confirmButton(review(each))).toBeEnabled();
     }),
   );
   await Promise.all(
