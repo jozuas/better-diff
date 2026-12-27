@@ -67,8 +67,8 @@ test("a comment made on a committed line is the line's, whichever diff it's made
   const opened = await openReview(page, 2);
 
   await expect(opened.getByRole("group", { name: "Pending review comment" })).toContainText([
-    /^3\s*alpha/u,
-    /^\+3\s*BRAVO/u,
+    /^On line 3 of a\.txt3\s*alpha/u,
+    /^On line 3 of a\.txt\+3\s*BRAVO/u,
   ]);
 
   await sendTo(page, opened, "Reviewer");

@@ -93,12 +93,18 @@ test("a base kept for the branch in one tab is the one a review sent from anothe
   const opened = await openReview(page, 2);
   const listed = opened.getByRole("group", { name: "Pending review comment" });
 
-  await expect(listed).toContainText([/^\+3\s*BRAVO/u, /^\+5\s*delta/u]);
+  await expect(listed).toContainText([
+    /^On line 3 of a\.txt\+3\s*BRAVO/u,
+    /^On line 5 of a\.txt\+5\s*delta/u,
+  ]);
 
   await pressOn(other, "origin/main", "next", "Shift+Enter");
   await expect(comparisonBar(other, "next...fix-login")).toBeVisible();
 
-  await expect(listed).toContainText([/^3\s*BRAVO/u, /^\+5\s*delta/u]);
+  await expect(listed).toContainText([
+    /^On line 3 of a\.txt3\s*BRAVO/u,
+    /^On line 5 of a\.txt\+5\s*delta/u,
+  ]);
 
   await sendTo(page, opened, "Reviewer");
 
@@ -168,18 +174,18 @@ test("the review lists comments on lines the branch added after the others, unde
   const listed = opened.getByRole("group", { name: "Pending review comment" });
 
   await expect(listed).toContainText([
-    /^\+1\s*first\s*uncommitted\s*Why first\?/u,
-    /^\+1\s*one\s*uncommitted\s*Why one\?/u,
-    /^\+3\s*BRAVO\s*Why uppercase\?/u,
+    /^On line 1 of a\.txt\+1\s*first\s*uncommitted\s*Why first\?/u,
+    /^On line 1 of b\.txt\+1\s*one\s*uncommitted\s*Why one\?/u,
+    /^On line 3 of a\.txt\+3\s*BRAVO\s*Why uppercase\?/u,
   ]);
   await expect(opened.getByText("a.txt", { exact: true })).toHaveCount(2);
 
   runGit(repository, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
 
   await expect(listed).toContainText([
-    /^\+1\s*first\s*uncommitted\s*Why first\?/u,
-    /^4\s*BRAVO\s*Why uppercase\?/u,
-    /^\+1\s*one\s*uncommitted\s*Why one\?/u,
+    /^On line 1 of a\.txt\+1\s*first\s*uncommitted\s*Why first\?/u,
+    /^On line 4 of a\.txt4\s*BRAVO\s*Why uppercase\?/u,
+    /^On line 1 of b\.txt\+1\s*one\s*uncommitted\s*Why one\?/u,
   ]);
   await expect(opened.getByText("a.txt", { exact: true })).toHaveCount(1);
 });

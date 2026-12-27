@@ -63,10 +63,12 @@ test("the review lists the comments under their files, in the order of their lin
   await expect(files).toHaveCount(2);
   await expect(files.first()).toHaveAccessibleName("a.txt");
   await expect(files.first().getByRole("group")).toHaveText([
-    /^\+3\s*BRAVO\s*uncommitted\s*Why uppercase\?/u,
-    /^\+5\s*delta\s*uncommitted\s*Not needed/u,
+    /^On line 3 of a\.txt\+3\s*BRAVO\s*uncommitted\s*Why uppercase\?/u,
+    /^On line 5 of a\.txt\+5\s*delta\s*uncommitted\s*Not needed/u,
   ]);
-  await expect(files.last().getByRole("group")).toHaveText([/^\+2\s*TWO\s*uncommitted\s*In b/u]);
+  await expect(files.last().getByRole("group")).toHaveText([
+    /^On line 2 of b\.txt\+2\s*TWO\s*uncommitted\s*In b/u,
+  ]);
 
   await opened.getByRole("button", { name: "Show line 2 of b.txt", exact: true }).click();
 
