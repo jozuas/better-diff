@@ -7,7 +7,7 @@ import type { Reply } from "../shared/replies";
 import { bodyOf } from "../shared/review";
 import { finishedOf } from "../shared/unfinished";
 import type { ReviewComment } from "./comments";
-import { toResolveBy } from "./resolves";
+import { isStray, toResolveBy } from "./resolves";
 import type { ToResolve } from "./resolves";
 
 type PostInput = RpcInput<typeof postReviewRpc>;
@@ -17,13 +17,14 @@ type PostInput = RpcInput<typeof postReviewRpc>;
 export type CommentPlaces = ReadonlyMap<number, CommentPlace> | null;
 
 // What of a review can be posted to a pull request, each comment with where it goes, and which of the
-// other comments can't be, by their IDs.
+// other comments can't be, and of the other replies, as their threads are gone, by their IDs.
 export interface PostableReview extends Pick<PostInput, "message"> {
   comments: PostInput["comments"];
   replies: readonly Reply[];
   // The threads those are to resolve once they're posted.
   resolving: readonly ToResolve[];
   left: readonly number[];
+  strays: readonly number[];
 }
 
 // What's pending: the comments, the replies, and the message they're to go with.
@@ -35,7 +36,7 @@ export interface Pending {
 
 // What of what's pending can be posted to the pull request, as it was last read, by where its comments
 // go, of those that are finished: a reply is to a thread of one pull request, and stays pending while the
-// branch has another.
+// branch has another. GitHub refuses a whole review with a reply to a thread it no longer has.
 export function postableOf(
   { comments, replies, message }: Pending,
   places: ReadonlyMap<number, CommentPlace>,
@@ -43,15 +44,17 @@ export function postableOf(
 ): PostableReview {
   const placed = finishedOf(comments).map((comment) => ({ comment, at: places.get(comment.id) }));
   const ofPull = finishedOf(replies).filter(({ pullRequest }) => pullRequest === read.url);
+  const answers = ofPull.filter((reply) => !isStray(reply, read));
 
   return {
     comments: placed.flatMap(({ comment, at }) =>
       at?.kind === "postable" ? [{ comment, place: at.place }] : [],
     ),
-    replies: ofPull,
-    resolving: toResolveBy(ofPull, read),
+    replies: answers,
+    resolving: toResolveBy(answers, read),
     message,
     left: placed.flatMap(({ comment, at }) => (at?.kind === "postable" ? [] : [comment.id])),
+    strays: ofPull.filter((reply) => isStray(reply, read)).map(({ id }) => id),
   };
 }
 
@@ -97,12 +100,12 @@ function isUnsettled(outcome: Outcome): boolean {
 
 // Whether all of the review was posted, and resolved the threads it was to, so that nothing's left to look
 // over.
-function isAllPosted(outcome: Outcome, { left }: PostableReview): boolean {
+function isAllPosted(outcome: Outcome, { left, strays }: PostableReview): boolean {
   return (
     outcome.kind === "posted" &&
     outcome.left.length === 0 &&
     outcome.unresolved.length === 0 &&
-    left.length === 0
+    left.length + strays.length === 0
   );
 }
 

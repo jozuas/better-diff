@@ -8,6 +8,7 @@ import { misaddressed } from "./posting-said";
 import { uncommittedText, unpushedText } from "./pull-apart";
 import type { ListedThread } from "./pull-threads";
 import { onlyHereSaid, staysSaid } from "./resolved-said";
+import { pendingAre } from "./review-text";
 import { unfinishedNote } from "./unfinished";
 import type { Unfinished } from "./unfinished";
 
@@ -63,18 +64,6 @@ function onlyHere({ read: { isOwn }, uncommitted, review, threads }: PostFacts):
   return [...(files === undefined ? [] : [files]), ...onlyHereSaid(answered, threads)];
 }
 
-function leftOut(left: number): string[] {
-  if (left === 0) {
-    return [];
-  }
-
-  return [
-    left === 1
-      ? "1 comment can't be posted and stays pending"
-      : `${left} comments can't be posted and stay pending`,
-  ];
-}
-
 // What the question asked before a review's posted says under it, a line for each thing that matters
 // then: a review whose warnings change is asked about again.
 export function postWarnings(facts: PostFacts): string[] {
@@ -84,7 +73,12 @@ export function postWarnings(facts: PostFacts): string[] {
     ...pastRead(facts),
     ...unpushed(facts),
     ...onlyHere(facts),
-    ...leftOut(facts.review.left.length),
+    ...pendingAre(
+      facts.review.left.length,
+      facts.review.strays.length,
+      "can't be posted and stays pending",
+      "can't be posted and stay pending",
+    ),
     ...unfinishedNote(facts.unfinished),
     ...staysSaid(facts.review.resolving),
   ];

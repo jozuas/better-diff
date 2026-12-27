@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { postable } from "../test/posting";
 import type { Hint } from "./key-hints";
 import type { CommandIn } from "./keymap";
 import type { ListPlace } from "./list-focus";
@@ -12,7 +13,7 @@ type Submitting = Pick<ReviewView, "primary" | "secondary" | "asks" | "postSays"
 const question: PostQuestion = {
   key: "",
   verdict: "REQUEST_CHANGES",
-  review: { comments: [], replies: [], resolving: [], message: "", left: [] },
+  review: postable(),
   said: "",
   warnings: [],
 };

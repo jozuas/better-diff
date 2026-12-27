@@ -7,9 +7,8 @@ import { View } from "react-native";
 
 import { settlePostingRpc } from "../shared/posting";
 import type { Verdict } from "../shared/posting";
-import type { ReviewComment } from "../shared/review";
 import { noticeFor, onceClosed, shownOnce, stillTold, toldNow } from "./last-told";
-import type { LastTold } from "./last-told";
+import type { LastTold, PendingNow } from "./last-told";
 import { oneAtATime } from "./one-at-a-time";
 import { settledAsked, settledQuery } from "./posting-queries";
 import type { Settled, Settling } from "./posting-queries";
@@ -55,8 +54,8 @@ export interface Attempts extends Trying {
 
 interface PostAttemptsProps {
   workspace: string;
-  // The comments pending.
-  comments: readonly Pick<ReviewComment, "id">[];
+  // What's pending.
+  pending: PendingNow;
   // Runs once a review's been posted.
   onPosted: () => void;
   // What shows the review.
@@ -70,10 +69,10 @@ interface LastTelling {
 
 // What's said of the last attempt to post the review to the pull request with the key, or to send it, and
 // what changes that. Once it's no longer so, it isn't said again, whatever's pending since.
-function useLastTold(pull: string, comments: PostAttemptsProps["comments"]): LastTelling {
+function useLastTold(pull: string, pending: PendingNow): LastTelling {
   const { read, asOf } = useContext(PullReadContext);
   const [told, setTold] = useState<LastTold>();
-  const still = stillTold(told, comments, { pull, read, asOf });
+  const still = stillTold(told, pending, { pull, read, asOf });
 
   if (still !== told) {
     setTold(still);
@@ -101,7 +100,7 @@ function useVerdict(pull: string): [Verdict | undefined, (verdict?: Verdict) => 
 // read again.
 export function PostAttempts({
   workspace,
-  comments,
+  pending,
   onPosted: onAnyPosted,
   children,
 }: PostAttemptsProps): ReactElement {
@@ -115,7 +114,7 @@ export function PostAttempts({
   const { isOpen, open } = useMemo(() => openness(), []);
   const attempts = useMemo(() => oneAtATime(setSending), []);
   const pull = pullKey(pullRequest);
-  const { last, setTold } = useLastTold(pull, comments);
+  const { last, setTold } = useLastTold(pull, pending);
   const [verdict, onVerdict] = useVerdict(pull);
 
   const onOpen = useCallback(() => {

@@ -18,13 +18,19 @@ const { read: unread, asOf: never } = { read: undefined, asOf: undefined };
 
 const unknown: Now = { pull: "octo/sample#12", read: unread, asOf: never };
 
-// Whether it's still said, with the comments with those IDs pending, and the pull request as it is now.
-function isTold(given: Partial<ReviewNotice>, ids: readonly number[], now: Partial<Now> = {}) {
+// Whether it's still said, with the comments and replies with those IDs pending, and the pull request as it
+// is now.
+function isTold(
+  given: Partial<ReviewNotice>,
+  comments: readonly number[],
+  now: Partial<Now> = {},
+  replies: readonly number[] = [],
+) {
   const told = toldAs(given);
 
   const still = stillTold(
     told,
-    ids.map((id) => ({ id })),
+    { comments: comments.map((id) => ({ id })), replies: replies.map((id) => ({ id })) },
     { ...unknown, ...now },
   );
 
@@ -35,17 +41,44 @@ function isTold(given: Partial<ReviewNotice>, ids: readonly number[], now: Parti
 
 const ids = fc.uniqueArray(fc.integer({ min: 1, max: 5 }));
 
-test("what's said of comments left pending is so for as long as each of them is, whatever's pending since", () => {
+// The IDs of both, those of the second told apart from the same ones of the first.
+function both([comments, replies]: readonly [number[], number[]]): number[] {
+  return [...comments, ...replies.map((id) => -id)];
+}
+
+test("what's said of comments and replies left pending is so for as long as each of them is, whatever's pending since", () => {
+  const some = fc.tuple(ids, ids);
+
   fc.assert(
     fc.property(
-      ids.filter((left) => left.length > 0),
-      ids,
-      (left, pending) => {
-        const isEach = new Set([...left, ...pending]).size === pending.length;
+      some.filter(([left, strays]) => left.length + strays.length > 0),
+      some,
+      (stay, pending) => {
+        const [left, strays] = stay;
+        const [comments, replies] = pending;
+        const all = both(pending);
 
-        expect(isTold({ left }, pending)).toBe(isEach);
+        expect(isTold({ left, strays }, comments, {}, replies)).toBe(
+          new Set([...both(stay), ...all]).size === all.length,
+        );
       },
     ),
+    {
+      examples: [
+        [
+          [[], [1]],
+          [[1], []],
+        ],
+        [
+          [[], [1]],
+          [[], [1]],
+        ],
+        [
+          [[1], []],
+          [[1], []],
+        ],
+      ],
+    },
   );
 });
 
@@ -86,13 +119,14 @@ test("what's so only until GitHub's read again is no longer said once it has bee
 
 test("what's said of another pull request than the branch has is kept as it was, and isn't said for this one", () => {
   const told = toldAs({ left: [1] });
-  const { told: none } = { told: undefined };
+  const { told: nothing } = { told: undefined };
+  const none = { comments: [], replies: [] };
 
-  expect(stillTold(told, [], { ...unknown, pull: "octo/sample#13" })).toBe(told);
+  expect(stillTold(told, none, { ...unknown, pull: "octo/sample#13" })).toBe(told);
   expect(noticeFor(told, "octo/sample#13")).toBeUndefined();
   expect(noticeFor(told, "octo/sample#12")).toBe(told.notice);
-  expect(noticeFor(none, "octo/sample#12")).toBeUndefined();
-  expect(stillTold(none, [], unknown)).toBeUndefined();
+  expect(noticeFor(nothing, "octo/sample#12")).toBeUndefined();
+  expect(stillTold(nothing, none, unknown)).toBeUndefined();
 });
 
 test("once the review closes, what it has shown is over, whatever's left of what was posted", () => {

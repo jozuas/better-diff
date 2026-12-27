@@ -39,7 +39,15 @@ export const place: PullPlace = { path: "a.txt", side: "RIGHT", line: 1 };
 
 // A review with nothing in it, but for what's given.
 export function postable(given: Partial<PostableReview> = {}): PostableReview {
-  return { comments: [], replies: [], resolving: [], message: "", left: [], ...given };
+  return {
+    comments: [],
+    replies: [],
+    resolving: [],
+    message: "",
+    left: [],
+    strays: [],
+    ...given,
+  };
 }
 
 // As many comments as asked, each with where it goes.

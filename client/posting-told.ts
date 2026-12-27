@@ -15,9 +15,10 @@ export interface ReviewNotice {
   url?: string | undefined;
   // Whether there's something to try again.
   retries?: boolean;
-  // Which comments it says still pend, by their IDs, and which threads that replies posted were to
-  // resolve it says aren't, by GitHub's.
+  // Which comments, and which replies, it says still pend, by their IDs, and which threads that replies
+  // posted were to resolve it says aren't, by GitHub's.
   left?: readonly number[];
+  strays?: readonly number[];
   unresolved?: readonly string[];
   // Whether it's so only until GitHub's read again, as how to sign in to it is, and whether it's of an agent
   // the review was sent to.

@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import type { Reply } from "../shared/replies";
 import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
-import { isResolvable, isToResolve, resolvesNote, toResolveBy, writtenSaid } from "./resolves";
+import { isResolvable, isToResolve, replyNote, toResolveBy, writtenSaid } from "./resolves";
 import type { ToResolve } from "./resolves";
 
 const first = threadComment({ author: "grace" });
@@ -28,15 +28,15 @@ test("a reply that's to resolve its thread says so, until someone else writes in
   const resolves = { said: "Resolves once posted", isWarning: false };
   const stays = { said: "Won't resolve: eve has written since", isWarning: true };
 
-  expect(resolvesNote(resolving, readWith())).toStrictEqual(resolves);
-  expect(resolvesNote(resolving, readWith({ id: "c2", author: "ada" }))).toStrictEqual(resolves);
+  expect(replyNote(resolving, readWith())).toStrictEqual(resolves);
+  expect(replyNote(resolving, readWith({ id: "c2", author: "ada" }))).toStrictEqual(resolves);
+  expect(replyNote(resolving, readWith({ id: "c2", author: "eve", hidden: "spam" }))).toStrictEqual(
+    resolves,
+  );
   expect(
-    resolvesNote(resolving, readWith({ id: "c2", author: "eve", hidden: "spam" })),
-  ).toStrictEqual(resolves);
-  expect(
-    resolvesNote(resolving, readWith({ id: "c2", author: "grace" }, { id: "c3", author: "eve" })),
+    replyNote(resolving, readWith({ id: "c2", author: "grace" }, { id: "c3", author: "eve" })),
   ).toStrictEqual(stays);
-  expect(resolvesNote(resolving, readWith({ id: "c2", author: null }))).toMatchObject({
+  expect(replyNote(resolving, readWith({ id: "c2", author: null }))).toMatchObject({
     said: "Won't resolve: ghost has written since",
   });
 });
@@ -54,11 +54,22 @@ test("a reply is to resolve its thread where that was asked for, and nobody else
   ]).toStrictEqual([false, false, false, false]);
 });
 
-test("a reply says nothing of its thread where it's not to resolve it, or that's resolved already, or gone", () => {
-  expect(resolvesNote(replyOf(), readWith())).toBeUndefined();
-  expect(resolvesNote(resolving, threadsRead({ threads: [] }))).toBeUndefined();
+test("a reply whose thread's gone says so, and what to do with it, whether or not it was to resolve that", () => {
+  const says = {
+    said: "Its thread was deleted. Put it in your message, or delete it",
+    isWarning: true,
+  };
+
+  for (const threads of [[], [pullThread({ id: "t0" })]]) {
+    expect(replyNote(resolving, threadsRead({ threads }))).toStrictEqual(says);
+    expect(replyNote(replyOf(), threadsRead({ threads }))).toStrictEqual(says);
+  }
+});
+
+test("a reply says nothing of its thread where it's not to resolve it, or that's resolved already", () => {
+  expect(replyNote(replyOf(), readWith())).toBeUndefined();
   expect(
-    resolvesNote(resolving, threadsRead({ threads: [pullThread({ isResolved: true })] })),
+    replyNote(resolving, threadsRead({ threads: [pullThread({ isResolved: true })] })),
   ).toBeUndefined();
 });
 

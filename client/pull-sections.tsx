@@ -15,6 +15,7 @@ import { ReviewRow } from "./pull-reviews";
 import type { Folding } from "./pull-reviews";
 import { usePullStyles } from "./pull-styles";
 import { threadKey, unresolvedOf } from "./pull-threads";
+import { repliedToDeleted } from "./replies-listed";
 import { SendUnresolved } from "./send-buttons";
 import { freshIn } from "./thread-news";
 import { sectionHeading, threadSections, threadsShown } from "./thread-sections";
@@ -68,9 +69,6 @@ function Section({
   );
 }
 
-// What the tab calls the replies to threads the pull request no longer has.
-const gone = "Its thread is gone";
-
 type StraysProps = Omit<ListingProps, "threads"> & {
   strays: PullListed["strays"];
   order: readonly ListPlace[];
@@ -82,8 +80,8 @@ function Strays({ strays, theme, ...props }: StraysProps): ReactElement | null {
   const styles = usePullStyles(theme);
 
   return strays.length === 0 ? null : (
-    <View role="list" accessibilityLabel={gone}>
-      <Text style={styles.instead}>{gone}</Text>
+    <View role="list" accessibilityLabel={repliedToDeleted}>
+      <Text style={styles.instead}>{repliedToDeleted}</Text>
       {strays.map((thread) => (
         <RepliesPending
           key={thread}

@@ -28,6 +28,7 @@ test("each comment that's finished is posted where it goes, or left, as one that
         resolving: [],
         message: "Hello",
         left: pending.filter(({ posted }) => posted.length === 0).map(({ comment }) => comment.id),
+        strays: [],
       });
     }),
   );
@@ -39,6 +40,21 @@ test("only the replies to the pull request's own threads that are finished are p
 
   expect(postableOf({ comments: [], replies, message: "" }, new Map(), read).replies).toStrictEqual(
     [replyOf(), replyOf({ id: 3 })],
+  );
+});
+
+test("a reply whose thread the pull request no longer has isn't posted, nor resolves anything, but is left", () => {
+  const other = "https://github.com/octo/sample/pull/13";
+
+  const replies = [
+    replyOf({ id: 1, thread: "gone", resolves: ["c1"] }),
+    replyOf({ id: 2 }),
+    replyOf({ id: 3, thread: "gone", unfinished: true }),
+    replyOf({ id: 4, thread: "gone", pullRequest: other }),
+  ];
+
+  expect(postableOf({ comments: [], replies, message: "" }, new Map(), read)).toStrictEqual(
+    postable({ replies: [replyOf({ id: 2 })], strays: [1] }),
   );
 });
 
@@ -174,9 +190,10 @@ test("a review that wasn't posted stays open as it is", () => {
   expect(settled.map((outcome) => doneAfter(outcome))).toStrictEqual(settled.map(() => []));
 });
 
-test("the review closes once it's posted, with none of its comments left, by the server or before, nor a thread it was to resolve", () => {
+test("the review closes once it's posted, with nothing of it left, by the server or before, nor a thread it was to resolve", () => {
   expect(doneAfter(posted)).toStrictEqual(["posted", "closed"]);
   expect(doneAfter(posted, { ...review, left: [2] })).toStrictEqual(["posted"]);
+  expect(doneAfter(posted, { ...review, strays: [2] })).toStrictEqual(["posted"]);
   expect(doneAfter({ ...posted, left: ["posted"] })).toStrictEqual(["posted"]);
   expect(
     doneAfter({ ...posted, unresolved: [{ thread: "t1", why: { kind: "written", by: "grace" } }] }),

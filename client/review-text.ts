@@ -59,6 +59,18 @@ export function pendingSaid(comments: number, replies: number): string {
   return pendingParts(comments, replies).join(" and ");
 }
 
+// That many comments and replies pending, and what's so of them, by whether that's one: nothing of none.
+export function pendingAre(
+  comments: number,
+  replies: number,
+  one: string,
+  several: string,
+): string[] {
+  const count = comments + replies;
+
+  return count === 0 ? [] : [`${pendingSaid(comments, replies)} ${count === 1 ? one : several}`];
+}
+
 // What the button that opens the review says: how many comments and replies are pending, if any is, as the
 // workspace's row in Paseo's sidebar does, those written for other pull requests among them.
 export function reviewLabel(

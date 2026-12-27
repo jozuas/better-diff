@@ -31,6 +31,7 @@ test("once a review's posted, it says what was, as the server counts it, by each
     toast: "Posted 3 comments and 1 reply to pull request #12.",
     url,
     left: [],
+    strays: [],
     unresolved: [],
   });
   expect(told(posted, "APPROVE", review)).toMatchObject({
@@ -65,6 +66,7 @@ test("once some of a review's posted, it says how many comments are still pendin
       "Posted 1 comment to pull request #12. 3 comments are still pending: the review says why.",
     url,
     left: [8, 9],
+    strays: [],
     unresolved: [],
   });
   expect(told(some, "COMMENT", postable({ comments }))).toMatchObject({
@@ -72,6 +74,20 @@ test("once some of a review's posted, it says how many comments are still pendin
     said: "Posted 1 comment. 1 comment is still pending: it says why below.",
     toast: "Posted 1 comment to pull request #12. 1 comment is still pending: the review says why.",
     left: [],
+  });
+});
+
+test("once some of a review's posted, it says how many replies are still pending too, as their threads are gone", () => {
+  const one: Posting = { ...posted, comments: 1, replies: 0 };
+
+  expect(told(one, "COMMENT", postable({ strays: [3] }))).toMatchObject({
+    severity: "warning",
+    said: "Posted 1 comment. 1 reply is still pending: it says why below.",
+    toast: "Posted 1 comment to pull request #12. 1 reply is still pending: the review says why.",
+    strays: [3],
+  });
+  expect(told(one, "COMMENT", postable({ left: [8], strays: [3] }))).toMatchObject({
+    said: "Posted 1 comment. 1 comment and 1 reply are still pending: each says why below.",
   });
 });
 
@@ -186,6 +202,19 @@ test("where GitHub has no place for a comment's line, or its file, it says whose
     [several, several, other],
     [one, one, other],
     [several, several, other],
+  ]);
+});
+
+test("where GitHub refused a reply for its thread, it says that that was deleted, and not what GitHub calls it", () => {
+  const says = "Could not resolve to a node with the global id of";
+
+  const said = ["PRRT_1", "PRR_1"].map(
+    (id) => told({ kind: "refused", reason: `${says} '${id}'` })?.said,
+  );
+
+  expect(said).toStrictEqual([
+    "Nothing was posted, as a thread you reply to was deleted meanwhile. The rest can be posted again.",
+    "Nothing was posted, as GitHub refused the review.",
   ]);
 });
 

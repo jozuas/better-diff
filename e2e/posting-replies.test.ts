@@ -62,6 +62,42 @@ test("replies alone can be posted, and count among what's posted", async ({
   ]);
 });
 
+test("a reply whose thread was deleted on GitHub says so, and stays pending as the rest of the review is posted, which the question says", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const deleted = "Its thread was deleted. Put it in your message, or delete it";
+
+  commitTwice(repository);
+
+  const pull = await onThread(page);
+
+  await app.openPanel();
+  await reply(page, "Renamed it");
+  await comment(page, "delta", "Not needed");
+  pull.change({ read: threadsRead({ threads: [] }) });
+  await page.reload();
+
+  const opened = await openReview(page, 2);
+  const listed = opened.getByRole("list", { name: "Replies to deleted threads", exact: true });
+
+  await expect(pendingReply(listed)).toContainText(deleted);
+  await postAs(opened, "Comment", "1 reply can't be posted and stays pending");
+
+  await expect(
+    opened.getByText("Posted 1 comment. 1 reply is still pending: it says why below.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(pendingReply(listed)).toContainText("Renamed it");
+  expect(pull.posts).toMatchObject([{ comments: [{}], replies: [] }]);
+
+  await listed.getByRole("button", { name: "Delete reply", exact: true }).click();
+  await listed.getByRole("button", { name: "Confirm delete?", exact: true }).click();
+  await expect(listed).toHaveCount(0);
+});
+
 test("the review lists a reply under its thread's file, with who started the thread, where it's edited, and shown in its diff once pressed", async ({
   app,
   page,

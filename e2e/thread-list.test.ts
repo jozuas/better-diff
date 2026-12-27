@@ -331,7 +331,7 @@ test("a reply pending to a thread is listed under its row, in a collapsed sectio
   github.threads = github.threads.filter(({ id }) => id !== "grace");
   await page.clock.fastForward(60_000);
 
-  const stray = pullIn(page).getByRole("list", { name: "Its thread is gone" });
+  const stray = pullIn(page).getByRole("list", { name: "Replies to deleted threads" });
 
   await buttonIn(pendingReply(stray, "So it's heard"), "Edit reply").click();
   await expect(replyEditor(stray)).toHaveValue("So it's heard");

@@ -12,7 +12,7 @@ import { PullThreadsContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
 import type { Questions } from "./questions";
-import { repliedOn } from "./replies-listed";
+import { repliedOn, repliedToDeleted } from "./replies-listed";
 import type { RepliesListed } from "./replies-listed";
 import { RepliesContext, replyKey } from "./replying";
 import type { Replies } from "./replying";
@@ -47,10 +47,6 @@ function Replied({ to, numbers, theme }: RepliedProps): ReactElement {
     </View>
   );
 }
-
-// What the review calls the replies to threads the pull request no longer has, which can still be edited
-// and deleted.
-const gone = "Its thread is gone";
 
 interface ReviewRepliesProps extends GoingOn {
   listed: RepliesListed;
@@ -133,8 +129,8 @@ export function ReviewReplies({
         </View>
       ))}
       {strays.length === 0 ? null : (
-        <View role="list" accessibilityLabel={gone} style={styles.file}>
-          <Text style={styles.path}>{gone}</Text>
+        <View role="list" accessibilityLabel={repliedToDeleted} style={styles.file}>
+          <Text style={styles.path}>{repliedToDeleted}</Text>
           {strays.map((reply) => (
             <ListedReply
               key={reply.id}

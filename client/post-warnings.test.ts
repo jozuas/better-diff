@@ -15,6 +15,7 @@ const { addressee: none } = { addressee: undefined };
 function warnings({
   state = "open",
   left = [],
+  strays = [],
   resolving = [],
   replies = [],
   isOwn = false,
@@ -22,6 +23,7 @@ function warnings({
 }: Partial<Omit<PostFacts, "read" | "review">> & {
   state?: PostFacts["read"]["state"];
   left?: PostFacts["review"]["left"];
+  strays?: PostFacts["review"]["strays"];
   resolving?: PostFacts["review"]["resolving"];
   replies?: PostFacts["review"]["replies"];
   isOwn?: boolean;
@@ -29,7 +31,7 @@ function warnings({
   return postWarnings({
     read: { state, head: "fe724fbd00aa", isOwn },
     verdict: "APPROVE",
-    review: postable({ left, resolving, replies }),
+    review: postable({ left, strays, resolving, replies }),
     apart: unknown,
     uncommitted: 0,
     number: 12,
@@ -46,11 +48,15 @@ test("the question asked before a review's posted warns of a pull request that i
   expect(warnings({ state: "closed" })).toStrictEqual(["It's closed"]);
 });
 
-test("the question asked before a review's posted says how many comments it leaves pending, where it does", () => {
+test("the question asked before a review's posted says how many comments and replies it leaves pending, where it does", () => {
   expect(warnings({ left: [1] })).toStrictEqual(["1 comment can't be posted and stays pending"]);
   expect(warnings({ state: "merged", left: [1, 2] })).toStrictEqual([
     "It's merged already",
     "2 comments can't be posted and stay pending",
+  ]);
+  expect(warnings({ strays: [1] })).toStrictEqual(["1 reply can't be posted and stays pending"]);
+  expect(warnings({ left: [1], strays: [1] })).toStrictEqual([
+    "1 comment and 1 reply can't be posted and stay pending",
   ]);
 });
 

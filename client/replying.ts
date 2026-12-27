@@ -9,7 +9,7 @@ import type { DraftBox, SavesOtherwise } from "./drafts";
 import type { ListedKey } from "./focus-into";
 import { placeOf } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
-import { isResolvable, isToResolve, resolvesNote } from "./resolves";
+import { isResolvable, isToResolve, replyNote } from "./resolves";
 import type { Visitable } from "./review-keys";
 import type { Note } from "./review-text";
 import { lastOf } from "./thread-turns";
@@ -253,7 +253,7 @@ export function repliesOf(
       onStart({ pullRequest, thread, id, said: body, where });
     },
     otherwise: savesOtherwise(),
-    noteOf: (reply) => (pull === undefined ? undefined : resolvesNote(reply, pull)),
+    noteOf: (reply) => (pull === undefined ? undefined : replyNote(reply, pull)),
     onSave: (text) => {
       save(text, edited?.resolves);
     },

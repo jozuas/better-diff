@@ -234,7 +234,7 @@ export function ReviewBar({ onPosted, ...props }: ReviewBarProps): ReactElement 
   useReviewHints(bar);
 
   return (
-    <PostAttempts workspace={props.workspace} comments={props.comments} onPosted={onPosted}>
+    <PostAttempts workspace={props.workspace} pending={props} onPosted={onPosted}>
       {(attempts) => (shows ? <Bar {...bar} attempts={attempts} /> : null)}
     </PostAttempts>
   );

@@ -58,6 +58,9 @@ export function repliesInOrder({ files, strays }: RepliesListed): Reply[] {
   return [...files.flatMap(({ replies }) => replies.map(({ reply }) => reply)), ...strays];
 }
 
+// What heads the replies to threads the pull request no longer has, which can still be edited and deleted.
+export const repliedToDeleted = "Replies to deleted threads";
+
 // What the review heads a file's replies with, apart from its comments, which its path alone heads.
 export function repliedOn(path: string): string {
   return `Replies on ${path}`;

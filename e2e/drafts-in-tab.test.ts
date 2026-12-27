@@ -114,7 +114,7 @@ test("a reply pending to a thread that's gone from GitHub is edited where the Pu
   github.threads = github.threads.filter(({ id }) => id !== "grace");
   await page.clock.fastForward(60_000);
 
-  const strays = pullIn(page).getByRole("list", { name: "Its thread is gone" });
+  const strays = pullIn(page).getByRole("list", { name: "Replies to deleted threads" });
 
   await buttonIn(pendingReply(strays, "So it's heard"), "Edit reply").click();
 

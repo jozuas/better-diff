@@ -7,7 +7,7 @@ import type { Settled } from "./posting-queries";
 import type { ReviewNotice, Severity, Told } from "./posting-told";
 import { troubleSaid } from "./pull-said";
 import { unresolvedSaid, withThreads } from "./resolved-said";
-import { counted, listed } from "./review-text";
+import { counted, listed, pendingAre } from "./review-text";
 import { whereSaid } from "./thread-listing";
 import type { Unfinished } from "./unfinished";
 import { needsSaid } from "./unfinished";
@@ -152,13 +152,6 @@ function same(severity: Severity, said: string): Told {
   return { severity, said, toast: said };
 }
 
-// How many comments a try left pending, if any, and what says why.
-function leftSaid(left: number, why: string): string[] {
-  return counted(left, "comment is", "comments are").map(
-    (said) => `${said} still pending: ${why}.`,
-  );
-}
-
 function postedSaid(
   { pullRequest, verdict, review }: Posted,
   { comments, replies, left, resolved, unresolved, url }: Extract<Outcome, { kind: "posted" }>,
@@ -166,34 +159,53 @@ function postedSaid(
   const message = bodyOf(review.message) === undefined ? undefined : "your message";
   const contents = contentsOf({ comments, replies, message });
   const { did } = verdicts[verdict];
-  const pending = review.left.length + left.length;
+  const pending = [review.left.length + left.length, review.strays.length] as const;
   const threads = withThreads("resolved", resolved);
   const stay = unresolvedSaid(unresolved, pullRequest);
 
   return {
-    severity: pending + stay.length === 0 ? "done" : "warning",
+    severity: pending[0] + pending[1] + stay.length === 0 ? "done" : "warning",
     said: [
       `${did(contents)}${threads}.`,
-      ...leftSaid(pending, pending === 1 ? "it says why below" : "each says why below"),
+      ...pendingAre(
+        ...pending,
+        "is still pending: it says why below.",
+        "are still pending: each says why below.",
+      ),
       ...stay,
     ].join(" "),
     toast: [
       `${did(contents, toPull(pullRequest))}${threads}.`,
-      ...leftSaid(pending, "the review says why"),
+      ...pendingAre(
+        ...pending,
+        "is still pending: the review says why.",
+        "are still pending: the review says why.",
+      ),
       ...stay,
     ].join(" "),
     url,
     left: review.left,
+    strays: review.strays,
     unresolved: unresolved.map(({ thread }) => thread),
   };
 }
+
+// What GitHub says of a thread it no longer has, as one deleted since the pull request was read.
+const threadGone = /\bcould not resolve to a node\b.*'PRRT_/iu;
 
 // What GitHub says of a comment's line, or its file, that it has no place for, though git does.
 const lineRefused = /\b(?:line|path) could not be resolved/iu;
 
 // Why the review wasn't posted, where GitHub refused it, by the reason that gives, and where that's a
-// comment's line, whose that is, which is known of one alone, or what to do about it.
+// comment's line, whose that is, which is known of one alone, or a thread's that's gone, what to do.
 function refusedSaid(reason: string, comments: PostableReview["comments"]): Told {
+  if (threadGone.test(reason)) {
+    return same(
+      "error",
+      "Nothing was posted, as a thread you reply to was deleted meanwhile. The rest can be posted again.",
+    );
+  }
+
   if (!lineRefused.test(reason)) {
     const said = "Nothing was posted, as GitHub refused the review";
 

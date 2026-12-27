@@ -55,9 +55,21 @@ export function writtenSaid(by: string): string {
   return `${by} has written since`;
 }
 
-// What a reply pending says of its thread, where it's to resolve that.
-export function resolvesNote(reply: Reply, read: Read): Note | undefined {
+// Whether the reply's thread is one the pull request no longer has, as one deleted on GitHub.
+export function isStray({ thread }: Reply, { threads }: Pick<Read, "threads">): boolean {
+  return threads.every(({ id }) => id !== thread);
+}
+
+// What a reply pending says of its thread, where it's to resolve that, or can't be posted to it.
+export function replyNote(reply: Reply, read: Read): Note | undefined {
   const [resolving] = resolvedBy(reply, read);
+
+  if (isStray(reply, read)) {
+    return {
+      said: "Its thread was deleted. Put it in your message, or delete it",
+      isWarning: true,
+    };
+  }
 
   if (resolving === undefined) {
     return undefined;
