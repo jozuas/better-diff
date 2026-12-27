@@ -1,7 +1,7 @@
 import type { PullApart } from "../shared/pull-apart";
 import type { PullReview, ThreadsRead } from "../shared/pull-threads";
 import { saidShort, saidWhole } from "./agent-said";
-import type { AgentSaid } from "./agent-said";
+import type { AgentNote } from "./handed";
 import { behindSaid } from "./pull-apart";
 import type { PullRead } from "./pull-context";
 import { failureSaid, readingSaid } from "./pull-said";
@@ -22,6 +22,8 @@ export interface StandingPart {
   short?: string;
   since: number | undefined;
   isWarning: boolean;
+  // The agent it's said of, where it's said of one.
+  of?: AgentNote;
 }
 
 // What's become of the pull request: that it's merged or closed, or still a draft, if it's any of those.
@@ -146,12 +148,13 @@ function plain(said: readonly (string | undefined)[]): StandingPart[] {
 
 // What's said of the agents that are stuck, as what's wrong, each with no more of a long title than leaves
 // room for the rest.
-function stuckSaid(said: readonly AgentSaid[]): StandingPart[] {
-  return said.map((each) => ({
-    said: saidWhole(each),
-    short: saidShort(each),
+function stuckSaid(notes: readonly AgentNote[]): StandingPart[] {
+  return notes.map((of) => ({
+    said: saidWhole(of.says),
+    short: saidShort(of.says),
     since: undefined,
     isWarning: true,
+    of,
   }));
 }
 

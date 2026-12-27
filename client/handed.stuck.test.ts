@@ -25,6 +25,7 @@ test.each<[string, Partial<HandedThread>, AgentNow]>([
     const { notes, endings, all, isWith } = knownOf(given, agent);
 
     expect(notes.get("t1")).toStrictEqual({
+      agent: "a1",
       standing: "permission",
       says: { before: "", title: "Docs pass", after: " needs permission" },
       since: undefined,

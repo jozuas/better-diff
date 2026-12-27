@@ -31,6 +31,7 @@ export const threadKeyLines: readonly KeyLine[] = [
   },
   { place: "thread", commands: ["resolve"], does: "Resolve the thread, or unresolve it" },
   { place: "thread", commands: ["send"], does: "Send the thread to an agent" },
+  { place: "thread", commands: ["openAgent"], does: "Open the agent the thread was sent to" },
   {
     place: "thread",
     commands: ["unfold"],
@@ -91,6 +92,11 @@ export const threadKeyLines: readonly KeyLine[] = [
     does: "Resolve the listed thread, or unresolve it",
   },
   { place: "threadItem", commands: ["send"], does: "Send the listed thread to an agent" },
+  {
+    place: "threadItem",
+    commands: ["openAgent"],
+    does: "Open the agent the listed thread was sent to",
+  },
   { place: "threadItem", commands: ["onGitHub"], does: "Open the listed thread on GitHub" },
   {
     place: "sendNote",

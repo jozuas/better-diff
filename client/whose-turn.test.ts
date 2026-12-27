@@ -241,7 +241,7 @@ test("an agent that failed at a thread is told of until the viewer has answered 
           ["t1", at],
           ["t2", at],
         ]),
-      }).map(saidWhole),
+      }).map(({ says }) => saidWhole(says)),
     ),
   ).toStrictEqual([["Tests failed", "Docs needs permission"], ["Docs needs permission"]]);
 });
@@ -257,7 +257,7 @@ test("an agent that needs permission to go on with a thread is told of though th
         viewer: "ada",
         notes: new Map([["t1", stuckNote("failed", "Tests", { others })]]),
         answered: new Map([["t1", at]]),
-      }).map(saidWhole),
+      }).map(({ says }) => saidWhole(says)),
     ),
   ).toStrictEqual([["Tests failed", "Docs needs permission"], ["Docs needs permission"]]);
 });
@@ -276,12 +276,13 @@ test("agents stuck at threads are each told of once, until the viewer's written 
     ["gone", stuckNote("failed", "Build")],
   ]);
 
-  expect(stuckOn(listed, { ...own, ...nothing, notes: said }).map(saidWhole)).toStrictEqual([
-    "Docs needs permission",
-    "Tests failed",
-  ]);
   expect(
-    stuckOn(listed, { viewer: "grace", answered: new Map(), notes: said }).map(saidWhole),
+    stuckOn(listed, { ...own, ...nothing, notes: said }).map(({ says }) => saidWhole(says)),
+  ).toStrictEqual(["Docs needs permission", "Tests failed"]);
+  expect(
+    stuckOn(listed, { viewer: "grace", answered: new Map(), notes: said }).map(({ says }) =>
+      saidWhole(says),
+    ),
   ).toStrictEqual(["Docs needs permission", "Tests failed", "Lint failed"]);
   expect(
     stuckOn(listed, {

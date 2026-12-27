@@ -7,13 +7,14 @@ import type { PullThread } from "../shared/pull-threads";
 import { Ago } from "./ago-label";
 import { FontSizesContext } from "./fonts";
 import { isStuck, sendAllLook } from "./handed";
-import type { HandedNote } from "./handed";
-import { IconButton } from "./icon-button";
+import type { AgentNote, HandedNote } from "./handed";
+import { Hoverable } from "./hoverable";
 import { chordOf } from "./keymap";
+import { opening, openLabel } from "./open-agent";
 import { SendsThreadsContext } from "./send-context";
-import { nameTip, shortcutText } from "./shortcuts";
+import { shortcutText } from "./shortcuts";
 import { TextButton } from "./text-button";
-import { sentSaid } from "./unsent";
+import { partId, sentSaid } from "./unsent";
 import { onMac } from "./web";
 
 interface SendButtonProps {
@@ -31,22 +32,6 @@ export function SendThread({ onSend, theme }: SendButtonProps): ReactElement {
       disabled={false}
       onPress={onSend}
       shortcut={shortcutText(chordOf("thread", "send", onMac()), onMac())}
-      theme={theme}
-    />
-  );
-}
-
-// The same as an icon, among those of the thread's row in the sidebar.
-export function SendListedThread({ onSend, theme }: SendButtonProps): ReactElement {
-  return (
-    <IconButton
-      label="Send to agent"
-      icon="Send"
-      shortcut={nameTip(
-        "Send to agent",
-        shortcutText(chordOf("threadItem", "send", onMac()), onMac()),
-      )}
-      onPress={onSend}
       theme={theme}
     />
   );
@@ -75,7 +60,9 @@ function useStyles(theme: PluginTheme) {
         },
         why: { fontSize: fonts.small, color: theme.colors.statusDanger },
         text: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
+        opens: { flexShrink: 1, minWidth: 0 },
         says: { flexDirection: "row", flexShrink: 1, minWidth: 0 },
+        under: { textDecorationLine: "underline" },
         title: { flexShrink: 1 },
         around: { flexShrink: 0 },
         warning: { color: theme.colors.statusWarning },
@@ -85,17 +72,19 @@ function useStyles(theme: PluginTheme) {
 }
 
 interface WhyProps {
+  // Its ID, where something's described by it.
+  id?: string;
   // What says why, if there's something to say.
   said: string | undefined;
   theme: PluginTheme;
 }
 
 // Why threads couldn't be sent, where that was asked for.
-function Why({ said, theme }: WhyProps): ReactElement | null {
+function Why({ id, said, theme }: WhyProps): ReactElement | null {
   const styles = useStyles(theme);
 
   return said === undefined ? null : (
-    <Text numberOfLines={4} style={styles.why}>
+    <Text nativeID={id} numberOfLines={4} style={styles.why}>
       {said}
     </Text>
   );
@@ -129,18 +118,21 @@ export function SendUnresolved({ isOwn, theme }: SendUnresolvedProps): ReactElem
 }
 
 interface AgentProps {
-  note: Pick<HandedNote, "standing" | "says">;
+  // The ID of what's said of it.
+  id: string;
+  note: AgentNote;
   theme: PluginTheme;
 }
 
-// An agent, and how far it's got with the thread.
-function Agent({ note, theme }: AgentProps): ReactElement {
+// An agent, and how far it's got with the thread, underlined while the pointer's over it, where that
+// opens it.
+function AgentText({ id, note, hovered, theme }: AgentProps & { hovered: boolean }): ReactElement {
   const styles = useStyles(theme);
   const { says } = note;
-  const text = [styles.text, isStuck(note) && styles.warning];
+  const text = [styles.text, isStuck(note) && styles.warning, hovered && styles.under];
 
   return (
-    <View style={styles.says}>
+    <View nativeID={id} style={styles.says}>
       <Text style={[text, styles.around]}>{says.before}</Text>
       <Text numberOfLines={1} style={[text, styles.title]}>
         {says.title}
@@ -150,14 +142,36 @@ function Agent({ note, theme }: AgentProps): ReactElement {
   );
 }
 
+// The same, which opens the agent once pressed, where there's one to open.
+function Agent(props: AgentProps): ReactElement {
+  const styles = useStyles(props.theme);
+  const { agent, says } = props.note;
+  const onOpen = opening(useContext(SendsThreadsContext), agent);
+
+  return onOpen === undefined ? (
+    <AgentText hovered={false} {...props} />
+  ) : (
+    <Hoverable
+      accessibilityRole="link"
+      accessibilityLabel={openLabel(says)}
+      style={styles.opens}
+      onPress={onOpen}
+    >
+      {({ hovered }) => <AgentText hovered={hovered} {...props} />}
+    </Hoverable>
+  );
+}
+
 interface NoteProps {
+  // The ID of all that's said of sending the thread.
+  id: string;
   note: HandedNote;
   theme: PluginTheme;
 }
 
 // How far the last agent it was sent to has got with the thread, and since when, and which of the others
 // still have it: on one line, or where there's no room for that, on more, whose first dots are out of it.
-function Note({ note, theme }: NoteProps): ReactElement {
+function Note({ id, note, theme }: NoteProps): ReactElement {
   const styles = useStyles(theme);
   const { since, others } = note;
 
@@ -166,18 +180,20 @@ function Note({ note, theme }: NoteProps): ReactElement {
       <View style={styles.parts}>
         <View style={styles.part}>
           <Text style={styles.dot} />
-          <Agent note={note} theme={theme} />
+          <Agent id={partId(id, 0)} note={note} theme={theme} />
           {since === undefined ? null : (
             <>
               <Text style={styles.dot}>·</Text>
-              <Ago since={since} theme={theme} />
+              <View nativeID={partId(id, "since")}>
+                <Ago since={since} theme={theme} />
+              </View>
             </>
           )}
         </View>
-        {others.map((other) => (
+        {others.map((other, at) => (
           <View key={other.agent} style={styles.part}>
             <Text style={styles.dot}>·</Text>
-            <Agent note={other} theme={theme} />
+            <Agent id={partId(id, at + 1)} note={other} theme={theme} />
           </View>
         ))}
       </View>
@@ -186,7 +202,7 @@ function Note({ note, theme }: NoteProps): ReactElement {
 }
 
 interface HandedToProps {
-  // Its ID, which what the thread's in is described by.
+  // Its ID, by which those of its parts are, which what the thread's in is described by.
   id: string;
   thread: Pick<PullThread, "id">;
   theme: PluginTheme;
@@ -199,9 +215,9 @@ export function HandedTo({ id, thread, theme }: HandedToProps): ReactElement | n
   const said = sentSaid(useContext(SendsThreadsContext), thread);
 
   return said === undefined ? null : (
-    <View nativeID={id} style={styles.sent}>
-      {said.note === undefined ? null : <Note note={said.note} theme={theme} />}
-      <Why said={said.why} theme={theme} />
+    <View style={styles.sent}>
+      {said.note === undefined ? null : <Note id={id} note={said.note} theme={theme} />}
+      <Why id={partId(id, "why")} said={said.why} theme={theme} />
     </View>
   );
 }

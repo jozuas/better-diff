@@ -18,6 +18,7 @@ const thread = {
   canReply: true,
   canResolve: true,
   isResolved: false,
+  onAgent: undefined,
   unfolded: undefined,
   hasFolded: false,
   ...beside,
@@ -30,6 +31,16 @@ test("a thread has the keys that reply to it, resolve it, send it to an agent, m
     "G: Send to agent",
     "→: Diff",
     ...throughLinked,
+  ]);
+});
+
+test("a thread sent to an agent has the key that opens that, after the one that sends it", () => {
+  const sent = { ...thread, onAgent: () => {} };
+
+  expect(said(pullHintsIn.thread(sent, false)).slice(2, 5)).toStrictEqual([
+    "G: Send to agent",
+    "W: Open agent",
+    "→: Diff",
   ]);
 });
 

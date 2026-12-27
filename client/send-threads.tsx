@@ -27,6 +27,7 @@ import { handedAgain } from "./handing";
 import { KeyHintsContext } from "./hint-store";
 import type { Rect } from "./menu";
 import { oneAfterAnother } from "./one-at-a-time";
+import { OpenAgentContext } from "./open-agent";
 import { agentTold, toastOptions } from "./posting-told";
 import { PullReadContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
@@ -266,6 +267,7 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
   const { notes, unsent, answered, all, starts, onReviewed, onSend } = handed;
   const { asked, note, onAsk, onNote, onSent, onClose } = useAsking(handed, panel);
   const hints = useContext(KeyHintsContext);
+  const openAgent = useContext(OpenAgentContext);
   const hasUnresolved = all.threads.length > 0;
 
   const sends = useMemo<SendsThreads>(() => {
@@ -287,8 +289,9 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
       },
       startsAnew: starts,
       onReviewed,
+      openAgent,
     };
-  }, [notes, unsent, answered, seen, all, starts, onReviewed, listed, onAsk, panel]);
+  }, [notes, unsent, answered, seen, all, starts, onReviewed, openAgent, listed, onAsk, panel]);
 
   useLayoutEffect(
     () => keys.addThreadSending(() => onAsk(all.threads, cornerOf(rectOf(panel)), true)),

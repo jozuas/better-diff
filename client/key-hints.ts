@@ -172,19 +172,22 @@ export interface ThreadActions {
   canReply: boolean;
   canResolve: boolean;
   isResolved: boolean;
+  // Opens the agent it was sent to, where there's one to.
+  onAgent: (() => void) | undefined;
 }
 
-// The keys that reply to a thread, and resolve or unresolve it, in the place, where they can be, and
-// that sends it to an agent.
+// The keys that reply to a thread, and resolve or unresolve it, in the place, where they can be, that
+// sends it to an agent, and that opens the one it was sent to.
 export function onThread(
   place: "thread" | "threadItem",
-  { canReply, canResolve, isResolved }: ThreadActions,
+  { canReply, canResolve, isResolved, onAgent }: ThreadActions,
   mac: boolean,
 ): Hint[] {
   return [
     ...(canReply ? hinted(place, ["reply"], "Reply", mac) : []),
     ...(canResolve ? hinted(place, ["resolve"], isResolved ? "Unresolve" : "Resolve", mac) : []),
     ...hinted(place, ["send"], "Send to agent", mac),
+    ...(onAgent === undefined ? [] : hinted(place, ["openAgent"], "Open agent", mac)),
   ];
 }
 

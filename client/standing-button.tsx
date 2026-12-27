@@ -5,9 +5,11 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { Ago } from "./ago-label";
 import { FontSizesContext } from "./fonts";
+import type { AgentNote } from "./handed";
 import { Hoverable, TintLayer } from "./hoverable";
 import { restMark } from "./key-events";
 import { chordOf } from "./keymap";
+import { opening, openLabel } from "./open-agent";
 import { PullApartContext } from "./pull-apart";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
 import { shownOf, standingLabel, standingOf } from "./pull-standing";
@@ -34,6 +36,7 @@ function useStyles(theme: PluginTheme) {
         },
         parts: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
         warning: { color: theme.colors.statusWarning },
+        opens: { textDecorationLine: "underline" },
         // From its left edge, which is by the diff's.
         tip: {
           top: "auto",
@@ -53,13 +56,42 @@ interface PartProps {
   theme: PluginTheme;
 }
 
-function Part({ part, theme }: PartProps): ReactElement {
+// What a part says.
+function PartText({ part, theme }: PartProps): ReactElement {
   const styles = useStyles(theme);
-  const { since, isWarning } = part;
+
+  return <Text style={part.isWarning && styles.warning}>{shownOf(part)}</Text>;
+}
+
+// The same, of an agent, which opens it once pressed, where there's one to open.
+function AgentPart({ of, ...said }: PartProps & { of: AgentNote }): ReactElement {
+  const styles = useStyles(said.theme);
+  const onOpen = opening(useContext(SendsThreadsContext), of.agent);
+
+  return onOpen === undefined ? (
+    <PartText {...said} />
+  ) : (
+    <Text
+      accessibilityRole="link"
+      accessibilityLabel={openLabel(of.says)}
+      style={styles.opens}
+      onPress={onOpen}
+    >
+      <PartText {...said} />
+    </Text>
+  );
+}
+
+function Part({ part, theme }: PartProps): ReactElement {
+  const { since, of } = part;
 
   return (
     <>
-      <Text style={isWarning && styles.warning}>{shownOf(part)}</Text>
+      {of === undefined ? (
+        <PartText part={part} theme={theme} />
+      ) : (
+        <AgentPart of={of} part={part} theme={theme} />
+      )}
       {since === undefined ? null : (
         <>
           {" · "}

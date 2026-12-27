@@ -22,6 +22,7 @@ test.each<Command>([
   "resolve",
   "onGitHub",
   "send",
+  "openAgent",
   "sendThreads",
   "edit",
   "delete",

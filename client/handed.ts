@@ -94,15 +94,12 @@ const around: Record<Got, Omit<AgentSaid, "title">> = {
   unknown: { before: "Sent to ", after: "" },
 };
 
-// How far an agent has got with a thread, and what the thread says of it.
-interface AgentNote {
+// How far an agent has got with a thread, and what the thread says of it, and its ID, where there's an
+// agent to open: there's none while it's being sent it, or once the host no longer has it.
+export interface AgentNote {
+  agent: string | undefined;
   standing: Standing;
   says: AgentSaid;
-}
-
-// The same, of an agent it was sent to before the last, by its ID.
-interface OtherNote extends AgentNote {
-  agent: string;
 }
 
 // What a thread says of the agent it was last sent to, and since when that's so, in milliseconds
@@ -110,7 +107,7 @@ interface OtherNote extends AgentNote {
 // still have it.
 export interface HandedNote extends AgentNote {
   since: number | undefined;
-  others: readonly OtherNote[];
+  others: readonly AgentNote[];
   // The thread's last comment as it was sent, by its ID, and when that was, in milliseconds since 1970.
   last: string;
   sent: number;
@@ -141,8 +138,8 @@ export function sendingsOf({ thread }: OnGitHub, kept: readonly HandedThread[]):
 }
 
 // What a thread says of the agents it was sent to before the last, that still have it.
-function othersOf(before: readonly HandedThread[], agents: AgentsNow): OtherNote[] {
-  const each = before.map((sent): OtherNote => {
+function othersOf(before: readonly HandedThread[], agents: AgentsNow): AgentNote[] {
+  const each = before.map((sent): AgentNote => {
     const agent = agents.get(sent.agent);
     const standing = standingOf(sent, agent);
     const { after } = standing === "permission" ? around.permission : { after: " still has it" };
@@ -157,12 +154,13 @@ function othersOf(before: readonly HandedThread[], agents: AgentsNow): OtherNote
   return each.filter(({ standing }) => having.has(standing));
 }
 
-function noteOf(sent: HandedThread, others: OtherNote[], agents: AgentsNow): HandedNote {
+function noteOf(sent: HandedThread, others: AgentNote[], agents: AgentsNow): HandedNote {
   const agent = agents.get(sent.agent);
   const standing = standingOf(sent, agent);
   const waits = standing === "queued" || standing === "dropped" || standing === "permission";
 
   return {
+    agent: agent === null ? undefined : sent.agent,
     standing,
     says: { ...around[standing], title: agent?.title ?? sent.title },
     since: waits ? undefined : (sent.ended?.at ?? sent.sent),
@@ -188,7 +186,7 @@ function notesOf(
 
       if (to !== undefined) {
         const says = { before: "Sending to ", title: `${to}…`, after: "" };
-        const now = { says, since: undefined, others: [], sent: Infinity };
+        const now = { agent: undefined, says, since: undefined, others: [], sent: Infinity };
 
         return [[id, { ...now, standing: "sending", last: lastOf(each.thread) }]];
       }

@@ -8,6 +8,7 @@ const unresolved = {
   canReply: true,
   canResolve: true,
   isResolved: false,
+  onAgent: undefined,
   folded: false,
   hasMore: false,
   hasFolded: false,
@@ -119,6 +120,16 @@ test("a thread whose comments have anything folded has the key that unfolds it, 
   expect(arrows({ ...folded, list: "pull", hasUnfolded: true })).toStrictEqual([
     "→: Unfold",
     "←: Pull request",
+  ]);
+});
+
+test("a thread sent to an agent has the key that opens that, after the one that sends it", () => {
+  const sent = { ...unresolved, onAgent: () => {} };
+
+  expect(said(threadHints(sent, false)).slice(2, 5)).toStrictEqual([
+    "G: Send to agent",
+    "W: Open agent",
+    "↓ ↑: Move",
   ]);
 });
 

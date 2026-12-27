@@ -32,6 +32,7 @@ function doneBy(command: CommandIn<"thread">, given: Partial<ThreadKeys> = {}, o
     onReply: heard("reply"),
     onResolve: heard("resolve"),
     onSend: heard("send"),
+    onAgent: heard("agent"),
     onFold: (isFolded) => {
       did.push(["fold", isFolded]);
     },
@@ -84,6 +85,7 @@ function doneInRow(
     onReply: heard("reply"),
     onResolve: heard("resolve"),
     onSend: heard("send"),
+    onAgent: heard("agent"),
     onGitHub: heard("GitHub"),
     ...given,
   });
@@ -97,6 +99,15 @@ test("with focus on a thread, keys move to the thread after it and before it, an
   expect(doneBy("toLines")).toStrictEqual([["lines"]]);
   expect(doneBy("onGitHub")).toStrictEqual([["GitHub"]]);
   expect(doneBy("send")).toStrictEqual([["send"]]);
+});
+
+test("a key opens the agent a thread was sent to, with focus on it or on one of its buttons, and a listed one's, where there's one to open", () => {
+  for (const own of [true, false]) {
+    expect(doneBy("openAgent", {}, own)).toStrictEqual([["agent"]]);
+    expect(doneInRow("openAgent", {}, own)).toStrictEqual([["agent"]]);
+  }
+
+  expect(doneBy("openAgent", { onAgent: undefined })).toStrictEqual([]);
 });
 
 test("keys reply to a thread and resolve it where GitHub lets the viewer, and else do nothing", () => {

@@ -230,11 +230,15 @@ test("on the viewer's own pull request, how many threads agents have is said aft
 test("an agent that's stuck at a thread is said as something wrong, on anyone's pull request, before all but what keeps that from being read, and what waits for the viewer before what's been decided", () => {
   const read = threadsRead({ threads: [thread("t1")], reviews: [pullReview()], isDraft: true });
 
-  const stuck = new Map([["t1", stuckNote("permission", "Docs pass")]]);
+  const note = stuckNote("permission", "Docs pass");
 
   const parts = standingOf(
     { pullRequest, read, failure: { kind: "signedOut" } },
-    { ...noThreads, listed: listedThreads(read.threads, new Map()), notes: stuck },
+    {
+      ...noThreads,
+      listed: listedThreads(read.threads, new Map()),
+      notes: new Map([["t1", note]]),
+    },
   );
 
   expect(parts[2]).toStrictEqual({
@@ -242,6 +246,7 @@ test("an agent that's stuck at a thread is said as something wrong, on anyone's 
     short: "Docs pass needs permission",
     since: undefined,
     isWarning: true,
+    of: note,
   });
   expect(parts.map(({ said }) => said)).toStrictEqual([
     "#12",

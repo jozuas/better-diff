@@ -20,6 +20,7 @@ const once: ReadonlySet<Command | undefined> = new Set<Command | undefined>([
   "resolve",
   "onGitHub",
   "send",
+  "openAgent",
   "sendThreads",
   "edit",
   "delete",

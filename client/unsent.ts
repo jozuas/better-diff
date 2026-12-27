@@ -95,12 +95,32 @@ export function sentSaid(
   return said.note === undefined && said.why === undefined ? undefined : said;
 }
 
-// What a thread's described by, by its ID, that of what's said of sending it: nothing, where nothing's
-// said of that.
+// The ID of a part of what's said of sending a thread, by that of all of it: of an agent, the last it was
+// sent to the first and the others after it, of how long that's been so, or of why it couldn't be sent.
+export function partId(all: string, part: number | "since" | "why"): string {
+  return `${all}-${part}`;
+}
+
+// What a thread's described by, as a list of IDs, by that of all that's said of sending it: nothing, where
+// nothing's said of that. It's each part's own, as what's in a control is read by the control's name.
 export function describedBy(
   sends: SaidOfAll,
   thread: Pick<PullThread, "id">,
-  said: string,
+  all: string,
 ): string | undefined {
-  return sentSaid(sends, thread) === undefined ? undefined : said;
+  const said = sentSaid(sends, thread);
+
+  if (said === undefined) {
+    return undefined;
+  }
+
+  const { note, why } = said;
+  const others = note?.others.map((_, at) => partId(all, at + 1)) ?? [];
+
+  return [
+    ...(note === undefined ? [] : [partId(all, 0)]),
+    ...(note?.since === undefined ? [] : [partId(all, "since")]),
+    ...others,
+    ...(why === undefined ? [] : [partId(all, "why")]),
+  ].join(" ");
 }

@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 
 import type { AgentNow } from "../client/comments";
 import { handedOf } from "../client/handed";
-import type { HandedNote } from "../client/handed";
+import type { AgentNote, HandedNote } from "../client/handed";
 import { listedThreads } from "../client/pull-threads";
 import type { Reader } from "../client/thread-turns";
 import type { HandedChange, HandedThread } from "../shared/handed";
@@ -43,6 +43,7 @@ export function agentNow({
 // what's given.
 export function handedNote(given: Partial<HandedNote> = {}): HandedNote {
   return {
+    agent: "a1",
     standing: "with",
     says: { before: "With ", title: "Docs pass", after: "" },
     since: undefined,
@@ -54,10 +55,7 @@ export function handedNote(given: Partial<HandedNote> = {}): HandedNote {
 }
 
 // What a thread says of an agent it was sent to before the last, by its ID, but for what's given.
-export function otherNote(
-  agent: string,
-  given: Partial<HandedNote> = {},
-): HandedNote["others"][number] {
+export function otherNote(agent: string, given: Partial<HandedNote> = {}): AgentNote {
   const { standing, says } = handedNote(given);
 
   return { agent, standing, says };

@@ -7,9 +7,8 @@ import { Description } from "./announcements";
 import type { CommentKey } from "./focus-into";
 import { foldsOf } from "./folds";
 import { followLink } from "./follow-link";
-import { IconButton } from "./icon-button";
-import { chordOf } from "./keymap";
 import type { ListPlace } from "./list-focus";
+import { ListedButtons } from "./listed-buttons";
 import { ListedReply } from "./listed-reply";
 import { placeMark } from "./marked";
 import { PendingReplies } from "./pending-replies";
@@ -25,14 +24,11 @@ import { placeOf, threadKey } from "./pull-threads";
 import type { Questions } from "./questions";
 import { replyKey } from "./replying";
 import type { Replies } from "./replying";
-import { SendListedThread } from "./send-buttons";
-import { SendsThreadsContext } from "./send-context";
-import { nameTip, shortcutText } from "./shortcuts";
+import { openerOf, SendsThreadsContext } from "./send-context";
 import { ThreadFocusContext } from "./thread-focus";
 import { threadItemCommand } from "./thread-keys";
-import { ThreadLink } from "./thread-link";
 import { rowLabel, unfoldedIn } from "./thread-listing";
-import { resolveIcon, resolveLabel, threadLabel } from "./thread-said";
+import { threadLabel } from "./thread-said";
 import { Marks, ThreadStart, Where, WholeThread } from "./thread-start";
 import type { ThreadProps } from "./thread-start";
 import { describedBy } from "./unsent";
@@ -47,56 +43,6 @@ export interface ListingProps {
   questions: Questions;
   moving: PullMoving;
   theme: PluginTheme;
-}
-
-interface ThreadButtonsProps extends Pick<ThreadProps, "listed" | "theme"> {
-  // The ID of what the link to the thread is in.
-  link: string;
-  onReply: () => void;
-  onResolve: () => void;
-  onSend: () => void;
-}
-
-// What replies to a thread, and what resolves it, or unresolves it, where GitHub lets the viewer,
-// what sends it to an agent, and a link to it there.
-function ThreadButtons({
-  listed: { thread },
-  link,
-  onReply,
-  onResolve,
-  onSend,
-  theme,
-}: ThreadButtonsProps): ReactElement {
-  return (
-    <>
-      {thread.canReply ? (
-        <IconButton
-          label="Reply to thread"
-          icon="Reply"
-          shortcut={nameTip(
-            "Reply",
-            shortcutText(chordOf("threadItem", "reply", onMac()), onMac()),
-          )}
-          onPress={onReply}
-          theme={theme}
-        />
-      ) : null}
-      {thread.canResolve ? (
-        <IconButton
-          label={`${resolveLabel(thread)} thread`}
-          icon={resolveIcon(thread)}
-          shortcut={nameTip(
-            resolveLabel(thread),
-            shortcutText(chordOf("threadItem", "resolve", onMac()), onMac()),
-          )}
-          onPress={onResolve}
-          theme={theme}
-        />
-      ) : null}
-      <SendListedThread onSend={onSend} theme={theme} />
-      <ThreadLink id={link} thread={thread} bare theme={theme} />
-    </>
-  );
 }
 
 interface ListedThreadProps extends ThreadProps, ListingProps {
@@ -216,6 +162,7 @@ function ThreadRow({
   const sentTo = useId();
   const pending = useId();
   const sends = useContext(SendsThreadsContext);
+  const onAgent = openerOf(sends, thread);
   const apart = useContext(PullApartContext);
   const unfolded = unfoldedIn(listed, isUnfolded);
 
@@ -253,6 +200,7 @@ function ThreadRow({
           onReply: reply,
           onResolve: resolve,
           onSend: send,
+          onAgent,
           onGitHub: () => {
             followLink(link);
           },
@@ -272,7 +220,10 @@ function ThreadRow({
         })
       }
       hints={() =>
-        pullHintsIn.thread({ ...thread, ...folding, unfolded, ...moving.leadsFrom(place) }, onMac())
+        pullHintsIn.thread(
+          { ...thread, ...folding, onAgent, unfolded, ...moving.leadsFrom(place) },
+          onMac(),
+        )
       }
       focus={moving.focus}
       current={current}
@@ -287,7 +238,7 @@ function ThreadRow({
       marks={placeMark(placeOf(listed), place)}
       describedBy={[describedBy(sends, thread, sentTo), pending].join(" ")}
       buttons={
-        <ThreadButtons
+        <ListedButtons
           listed={listed}
           link={link}
           onReply={reply}

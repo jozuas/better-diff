@@ -9,6 +9,8 @@ interface OnThread {
   onResolve: () => void;
   // Asks which agent to send it to.
   onSend: () => void;
+  // Opens the agent it was sent to, where there's one to.
+  onAgent: (() => void) | undefined;
   // Opens it on GitHub.
   onGitHub: () => void;
 }
@@ -20,7 +22,7 @@ function reply({ canReply, onReply }: OnThread): void {
 }
 
 const onThread: Record<
-  "reply" | "comment" | "resolve" | "send" | "onGitHub",
+  "reply" | "comment" | "resolve" | "send" | "openAgent" | "onGitHub",
   (keys: OnThread) => void
 > = {
   reply,
@@ -32,6 +34,9 @@ const onThread: Record<
   },
   send: ({ onSend }) => {
     onSend();
+  },
+  openAgent: ({ onAgent }) => {
+    onAgent?.();
   },
   onGitHub: ({ onGitHub }) => {
     onGitHub();

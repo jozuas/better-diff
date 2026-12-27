@@ -5,6 +5,7 @@ import { agentNow, handedNote, handedOne, known, listed, otherNote } from "../te
 import { saidWhole } from "./agent-said";
 import type { AgentNow } from "./comments";
 import { agentsToRead, stillHaving } from "./handed";
+import type { AgentNote } from "./handed";
 
 const [first, second] = listed;
 
@@ -30,11 +31,24 @@ const asking: AgentNow = {
   ],
 };
 
-// What the first thread says of the last agent it was sent to, and then of the others.
-function saysOf(kept: readonly HandedThread[], agents?: Record<string, AgentNow | null>): string[] {
+// What the first thread has of the last agent it was sent to, and then of the others.
+function notesOf(
+  kept: readonly HandedThread[],
+  agents?: Record<string, AgentNow | null>,
+): AgentNote[] {
   const note = known(kept, agents).notes.get("t1");
 
-  return note === undefined ? [] : [note, ...note.others].map(({ says }) => saidWhole(says));
+  return note === undefined ? [] : [note, ...note.others];
+}
+
+// What it says of each.
+function saysOf(...of: Parameters<typeof notesOf>): string[] {
+  return notesOf(...of).map(({ says }) => saidWhole(says));
+}
+
+// Their IDs.
+function idsOf(...of: Parameters<typeof notesOf>): (string | undefined)[] {
+  return notesOf(...of).map(({ agent }) => agent);
 }
 
 test("a thread sent to another agent says how far that has got, and then which of those it was sent to before still has it, or needs permission", () => {
@@ -79,6 +93,16 @@ test("while an agent it was sent to before the last still has a thread, that's r
 
   expect(known(failed).all.threads).toStrictEqual([second]);
   expect(known(failed, { a1: null }).all.threads).toStrictEqual([first, second]);
+});
+
+test("what a thread says of an agent has its ID, to open it by, unless the host no longer has it", () => {
+  const has = { a1: running, a2: running };
+
+  expect([idsOf(twice()), idsOf(twice(), has)]).toStrictEqual([
+    ["a2", "a1"],
+    ["a2", "a1"],
+  ]);
+  expect(idsOf(twice(), { ...has, a2: null })).toStrictEqual([undefined, "a1"]);
 });
 
 test("the turn of an agent it was sent to before the last is told of as ended once it has", () => {

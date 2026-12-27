@@ -27,7 +27,7 @@ import type { Quotes } from "./quoted-lines";
 import { isReplying, RepliesContext, replyKey, showsFolded, startedInRow } from "./replying";
 import type { Replies } from "./replying";
 import type { Review } from "./review-context";
-import { SendsThreadsContext } from "./send-context";
+import { openerOf, SendsThreadsContext } from "./send-context";
 import { ThreadButtons } from "./thread-buttons";
 import type { ThreadButtonsProps } from "./thread-buttons";
 import { ThreadComments } from "./thread-comments";
@@ -218,12 +218,12 @@ function useUnfolding(thread: PullThread, { unfolded, onUnfold }: PullThreads): 
 function ShownThread(props: ShownProps): ReactElement {
   const { on, onLines, linesOn, threads, replies, folding, theme } = props;
   const { thread, target } = on;
-  const { canReply, canResolve, isResolved } = thread;
   const box = useRef<View>(null);
   const link = useId();
   const sentTo = useId();
   const description = useId();
   const sends = useContext(SendsThreadsContext);
+  const onAgent = openerOf(sends, thread);
   const { toListed } = useContext(KeyboardFocusContext);
   const list = useContext(ListShownContext);
   const { unfolding, hasMore } = useUnfolding(thread, threads);
@@ -267,9 +267,7 @@ function ShownThread(props: ShownProps): ReactElement {
       place="thread"
       onCommand={(command, own) =>
         threadCommand(command, own, {
-          canReply,
-          canResolve,
-          isResolved,
+          ...thread,
           isFolded: folded,
           onStep: threads.onStep,
           onLines: toLines,
@@ -277,6 +275,7 @@ function ShownThread(props: ShownProps): ReactElement {
           onReply: reply,
           onResolve: resolve,
           onSend: send,
+          onAgent,
           onFold: fold,
           onWhole: () => {
             threads.onUnfold(allOf(thread));
@@ -290,7 +289,7 @@ function ShownThread(props: ShownProps): ReactElement {
       }
       onGone={toLines}
       hints={(file) =>
-        threadHints({ ...thread, ...folding, ...file, folded, hasMore, list }, onMac())
+        threadHints({ ...thread, ...folding, ...file, onAgent, folded, hasMore, list }, onMac())
       }
       theme={theme}
     >

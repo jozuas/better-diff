@@ -102,6 +102,7 @@ test("a turn that ended stays so, whatever the agent does next, and is kept once
   const later = known(kept, { a1: agentNow({ ...running, heard: 9500, title: null }) });
 
   expect(later.notes.get("t2")).toStrictEqual({
+    agent: "a1",
     standing: "finished",
     says: { before: "", title: "Docs", after: " finished" },
     since: 9000,
@@ -174,6 +175,7 @@ test("a thread being sent says so, whatever it said before, and since no time", 
   const sending = new Map([["t1", "Reviewer"]]);
 
   expect(known([handedOne()], {}, sending).notes.get("t1")).toStrictEqual({
+    agent: undefined,
     standing: "sending",
     says: { before: "Sending to ", title: "Reviewer…", after: "" },
     since: never,

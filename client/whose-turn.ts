@@ -1,11 +1,10 @@
 import type { PullThread } from "../shared/pull-threads";
 import type { SeenThread } from "../shared/review";
 import { saidWhole } from "./agent-said";
-import type { AgentSaid } from "./agent-said";
 import { isAnsweredSince } from "./answered";
 import type { Answered } from "./answered";
 import { isStuck, stillHaving } from "./handed";
-import type { HandedNote } from "./handed";
+import type { AgentNote, HandedNote } from "./handed";
 import type { ListedThread } from "./pull-threads";
 import { isHidden, isWaiting, isWrittenSince } from "./thread-turns";
 import type { Reader } from "./thread-turns";
@@ -88,7 +87,7 @@ export function turnsOn(
 export function stuckOn(
   threads: readonly ListedThread[],
   turns: Omit<Turns, "isOwn" | "seen">,
-): AgentSaid[] {
+): AgentNote[] {
   const stuck = threads.flatMap(({ thread }) => {
     const note = turns.notes.get(thread.id);
     const asking = stillHaving(note).filter(isStuck);
@@ -98,5 +97,5 @@ export function stuckOn(
       : asking;
   });
 
-  return [...new Map(stuck.map(({ says }) => [saidWhole(says), says])).values()];
+  return [...new Map(stuck.map((note) => [saidWhole(note.says), note])).values()];
 }

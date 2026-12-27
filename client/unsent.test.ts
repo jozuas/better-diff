@@ -1,10 +1,10 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { handedNote } from "../test/handed";
+import { handedNote, otherNote } from "../test/handed";
 import { pullThread, threadComment } from "../test/pull-threads";
 import { listedThreads } from "./pull-threads";
-import { describedBy, failedBut, failedToSend, sentSaid, unsentOf } from "./unsent";
+import { describedBy, failedBut, failedToSend, partId, sentSaid, unsentOf } from "./unsent";
 import type { Failed } from "./unsent";
 
 const comments = [threadComment({ id: "c1" }), threadComment({ id: "c2", author: "grace" })];
@@ -75,7 +75,7 @@ test("once threads are sent again, no try that had any of them is said to have f
   );
 });
 
-test("a thread's described by what's said of sending it, while there's something to say: of the agent it was last sent to, or why it couldn't be sent, or both", () => {
+test("a thread's described by each part of what's said of sending it, while there's something to say: of the agent it was last sent to, or why it couldn't be sent, or both", () => {
   const note = handedNote();
 
   const sends = {
@@ -100,9 +100,23 @@ test("a thread's described by what's said of sending it, while there's something
     nothing,
   ]);
   expect(ids.map((thread) => describedBy(sends, thread, "said"))).toStrictEqual([
-    "said",
-    "said",
-    "said",
+    "said-0",
+    "said-0 said-why",
+    "said-why",
     nothing,
   ]);
+});
+
+test("a thread's described by how long an agent has had it, or since when it's over, after what's said of that agent, and before what's said of the others that still have it", () => {
+  const note = handedNote({ since: 1000, others: [otherNote("a2"), otherNote("a3")] });
+
+  const sends = {
+    notes: new Map([["t1", note]]),
+    unsent: { threads: new Map([["t1", "Refused."]]) },
+  };
+
+  expect(describedBy(sends, { id: "t1" }, "said")).toBe(
+    ["said-0", "said-since", "said-1", "said-2", "said-why"].join(" "),
+  );
+  expect([partId("said", 0), partId("said", "since")]).toStrictEqual(["said-0", "said-since"]);
 });

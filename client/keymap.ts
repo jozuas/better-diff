@@ -54,6 +54,7 @@ const nextThread = { key: "t" } as const;
 const resolve = { key: "d" } as const;
 const onGitHub = { key: "o" } as const;
 const send = { key: "g" } as const;
+const openAgent = { key: "w" } as const;
 const find = { key: "f", primary: true } as const;
 const findNext = { key: "g", primary: true, mac: true } as const;
 const findPrevious = { ...findNext, shift: true } as const;
@@ -144,6 +145,7 @@ const bindings = [
   { place: "thread", command: "comment", chords: [comment] },
   { place: "thread", command: "resolve", chords: [resolve] },
   { place: "thread", command: "send", chords: [send] },
+  { place: "thread", command: "openAgent", chords: [openAgent] },
   { place: "thread", command: "unfold", chords: [right] },
   { place: "thread", command: "fold", chords: [left] },
   { place: "thread", command: "toLines", chords: [escape] },
@@ -179,6 +181,7 @@ const bindings = [
   { place: "threadItem", command: "comment", chords: [comment] },
   { place: "threadItem", command: "resolve", chords: [resolve] },
   { place: "threadItem", command: "send", chords: [send] },
+  { place: "threadItem", command: "openAgent", chords: [openAgent] },
   { place: "threadItem", command: "onGitHub", chords: [onGitHub] },
   { place: "pullItem", command: "down", chords: [down] },
   { place: "pullItem", command: "up", chords: [up] },

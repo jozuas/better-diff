@@ -6,6 +6,8 @@ import type { Answered } from "./answered";
 import type { ReviewComment } from "./comments";
 import type { Handing } from "./feedback";
 import type { HandedNote, SendAll } from "./handed";
+import { agentOf, opening } from "./open-agent";
+import type { OpenAgent } from "./open-agent";
 import type { Unsent } from "./unsent";
 
 // What sends threads of the branch's pull request to agents.
@@ -31,6 +33,16 @@ export interface SendsThreads {
   // Has the threads that the agent has, or had, on the files of the comments, be ones it was sent again, as
   // those went to it in a review.
   onReviewed: (comments: readonly ReviewComment[], handing: Handing) => void;
+  // Shows an agent's tab, where Paseo can.
+  openAgent: OpenAgent | undefined;
+}
+
+// What opens the agent the thread was sent to, where there's one to open.
+export function openerOf(
+  sends: Pick<SendsThreads, "notes" | "openAgent">,
+  { id }: Pick<PullThread, "id">,
+): (() => void) | undefined {
+  return opening(sends, agentOf(sends.notes.get(id)));
 }
 
 // Stryker disable next-line ObjectLiteral,ArrayDeclaration,BooleanLiteral,StringLiteral: never read, as said below.
@@ -49,4 +61,5 @@ export const SendsThreadsContext = createContext<SendsThreads>({
   // Stryker disable next-line BooleanLiteral: so does what sends anything.
   startsAnew: true,
   onReviewed: () => {},
+  openAgent: undefined,
 });

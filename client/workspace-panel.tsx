@@ -2,6 +2,7 @@ import type { PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { useSettings, useWorkspace } from "@getpaseo/plugin/client";
 import { Loading, useToast } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
+import { useMemo } from "react";
 
 import { layoutSettings, viewSettings } from "../shared/settings";
 import type { LayoutValues, ViewValues } from "../shared/settings";
@@ -12,6 +13,7 @@ import { KeysShownContext } from "./hint-store";
 import { KeptHanded } from "./kept-handed";
 import { KeptReplies } from "./kept-replies";
 import { KeptReview } from "./kept-review";
+import { agentOpener, OpenAgentContext } from "./open-agent";
 import { layoutOf, noLayout, settingsOf, viewDefaults } from "./settings";
 import { SyntaxColorsProvider } from "./syntax-colors";
 
@@ -33,9 +35,15 @@ function usePanelSettings(): PanelSettings | undefined {
 
 // The workspace's changed files, and the diff of the one opened, shown as the host's settings and
 // this device's say, once they're read.
-export function ChangesPanel({ workspaceId, tab, theme }: PluginWorkspacePanelProps): ReactElement {
+export function ChangesPanel({
+  workspaceId,
+  tab,
+  navigation,
+  theme,
+}: PluginWorkspacePanelProps): ReactElement {
   const directory = useWorkspace(workspaceId, (workspace) => workspace.directory);
   const settings = usePanelSettings();
+  const openAgent = useMemo(() => agentOpener(navigation), [navigation]);
 
   if (directory === null || settings === undefined) {
     return <Loading />;
@@ -50,19 +58,21 @@ export function ChangesPanel({ workspaceId, tab, theme }: PluginWorkspacePanelPr
           <KeysShownContext value={view.showKeys}>
             <KeptReplies key={workspaceId} workspace={workspaceId}>
               <KeptHanded workspace={workspaceId}>
-                <KeptReview workspace={workspaceId} tab={tab}>
-                  {(review) => (
-                    <Changes
-                      workspace={workspaceId}
-                      directory={directory}
-                      layout={layout}
-                      hideWhitespace={view.hideWhitespace}
-                      review={review}
-                      tab={tab}
-                      theme={theme}
-                    />
-                  )}
-                </KeptReview>
+                <OpenAgentContext value={openAgent}>
+                  <KeptReview workspace={workspaceId} tab={tab}>
+                    {(review) => (
+                      <Changes
+                        workspace={workspaceId}
+                        directory={directory}
+                        layout={layout}
+                        hideWhitespace={view.hideWhitespace}
+                        review={review}
+                        tab={tab}
+                        theme={theme}
+                      />
+                    )}
+                  </KeptReview>
+                </OpenAgentContext>
               </KeptHanded>
             </KeptReplies>
           </KeysShownContext>
