@@ -13,13 +13,16 @@ import { review } from "./review";
 import { buttonIn, expectDown, pullIn, threadOf } from "./threads";
 
 // What git shows of the repository and its submodule that a fetch can change: their branches, remote
-// branches and tags, where each has been, and what the repository fetched last.
+// branches and tags, and where each has been.
 function shownOf(repository: string): string[] {
-  const refs = [repository, join(repository, "sub")].flatMap((directory) =>
+  return [repository, join(repository, "sub")].flatMap((directory) =>
     [["for-each-ref"], ["reflog", "show", "--all"]].flatMap((args) => gitLines(directory, args)),
   );
+}
 
-  return [...refs, readFileSync(join(repository, ".git", "FETCH_HEAD"), "utf8")];
+// What git says the repository fetched last.
+function lastFetched(repository: string): string {
+  return readFileSync(join(repository, ".git", "FETCH_HEAD"), "utf8");
 }
 
 test("each of a pull request's threads shows under the line GitHub has it on, on either side, or in the review, with why it's on none", async ({
@@ -85,6 +88,7 @@ test("a thread made on a commit someone else has pushed over since is found, onc
   await openDiscussed(page, app, pull);
 
   const before = shownOf(repository);
+  const fetched = lastFetched(repository);
   const moved = commit(source, "Move the submodule");
 
   const over = pull.push((clone) => {
@@ -108,6 +112,8 @@ test("a thread made on a commit someone else has pushed over since is found, onc
   await expect(threadOf(page, "linus")).toContainText("Outdated");
   expect(gitLines(repository, ["cat-file", "-t", over])).toStrictEqual(["commit"]);
   expect(shownOf(repository)).toStrictEqual(before);
+  // Paseo's own fetches empty it as they fail.
+  expect(fetched).toContain(lastFetched(repository));
 });
 
 test("threads follow their lines as those move, with what's committed and what isn't, though others say the same", async ({
