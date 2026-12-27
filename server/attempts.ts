@@ -10,7 +10,7 @@ import type { Came } from "../shared/posting";
 import { pullRequest } from "../shared/pull-request";
 import type { Reply } from "../shared/replies";
 import type { ReviewComment } from "../shared/review";
-import { hashOf, item, summaryOf } from "./attempt-contents";
+import { hashOf, item, replyItems, resolvedBy, summaryOf, toResolve } from "./attempt-contents";
 import type { Contents } from "./attempt-contents";
 import { readable } from "./kept";
 import { metadataOn } from "./workspace-metadata";
@@ -37,7 +37,7 @@ const started = z.object({
   // The review it made on GitHub, once that's known.
   review: z.string().nullable(),
   comments: z.array(item),
-  replies: z.array(item),
+  replies: replyItems,
   message: item,
 });
 
@@ -51,9 +51,22 @@ const posted = z.object({
   at: z.int(),
   items: z.array(z.string()),
   message: z.string().nullable(),
-  // What that comes to, which an earlier version of the plugin didn't keep.
-  summary: postedSummary.nullable().default(null),
+  // What that comes to, which an earlier version of the plugin didn't keep, or not what came of threads.
+  summary: postedSummary
+    .extend({
+      resolved: postedSummary.shape.resolved.default(0),
+      unresolved: postedSummary.shape.unresolved.default([]),
+    })
+    .nullable()
+    .default(null),
+  // The threads its replies are to resolve on the host, until it's known what came of that.
+  resolves: z
+    .object({ host: z.string(), threads: z.array(toResolve) })
+    .nullable()
+    .default(null),
 });
+
+export type Posted = z.infer<typeof posted>;
 
 const attempt = z.discriminatedUnion("state", [started, posted]);
 
@@ -76,6 +89,13 @@ function attemptsIn(metadata: Metadata = {}): Attempts | "unreadable" {
 // Those that have started, and aren't known to be over, each with its ID.
 export function startedIn(attempts: Attempts): [string, Started][] {
   return [...attempts].flatMap(([id, each]) => (each.state === "started" ? [[id, each]] : []));
+}
+
+// Those that posted replies whose threads are still to be resolved, each with its ID.
+export function resolvingIn(attempts: Attempts): [string, Posted][] {
+  return [...attempts].flatMap(([id, each]) =>
+    each.state === "posted" && each.resolves !== null ? [[id, each]] : [],
+  );
 }
 
 // What came of the attempt with the ID, once all there is to settle is, by the attempts the workspace
@@ -165,20 +185,26 @@ export function hasPosted({ kept, replies, attempts }: Postable): boolean {
   );
 }
 
+// What's kept of an attempt that has posted the contents, whose replies are still to resolve their
+// threads, if any are to.
+function postedOf({ at, verdict: given, pullRequest: { host } }: Started, done: Contents): Posted {
+  const threads = resolvedBy(done.replies);
+
+  return {
+    state: "posted",
+    at,
+    items: [...done.comments, ...done.replies].map((each) => each.kept),
+    message: done.message?.kept ?? null,
+    summary: { verdict: given, ...summaryOf(done), resolved: 0, unresolved: [] },
+    resolves: threads.length === 0 ? null : { host, threads },
+  };
+}
+
 // What of a workspace's metadata has what an attempt posted no longer pend, nor what any before it did,
 // but for what's changed since, and keeps that it's posted, and as many of those before it as a
 // workspace keeps. All at once, so that nothing's cleared that isn't known to be posted, or the other
 // way round.
-function keepingPosted(
-  now: Postable,
-  id: string,
-  { at, verdict: given }: Started,
-  done: Contents,
-): MetadataPatch {
-  const items = [...done.comments, ...done.replies].map((each) => each.kept);
-  const said = done.message?.kept ?? null;
-  const summary = { verdict: given, ...summaryOf(done) };
-  const own = { state: "posted", at, items, message: said, summary } as const;
+function keepingPosted(now: Postable, id: string, own: Posted): MetadataPatch {
   const left = leftOf(now, new Map([...now.attempts, [id, own]]));
 
   const forgotten = [...now.attempts]
@@ -190,11 +216,14 @@ function keepingPosted(
     ...Object.fromEntries(forgotten.map(([each]) => [`${prefix}${each}`, null])),
     ...keepingLeft(now, {
       ...left,
-      message: said === hashOf(left.message) ? "" : left.message,
+      message: own.message === hashOf(left.message) ? "" : left.message,
     }),
     ...keepingAttempt(id, own),
   };
 }
+
+// What came of the threads that replies posted were to resolve.
+export type Resolved = Pick<z.infer<typeof postedSummary>, "resolved" | "unresolved">;
 
 // What posting a workspace's review reads and keeps on it. Each fails where the host hasn't the
 // workspace, or can't be reached, and all but the second where another version of the plugin keeps
@@ -203,8 +232,10 @@ export interface PostingOn {
   read: () => Promise<Postable>;
   // Keeps the attempt, or with none, forgets it.
   keep: (id: string, now: Started | null) => Promise<void>;
-  // Has what the attempt posted no longer pend.
-  clear: (id: string, now: Started, posted: Contents) => Promise<void>;
+  // Has what the attempt posted no longer pend, and gives what's kept of it.
+  clear: (id: string, now: Started, posted: Contents) => Promise<Posted>;
+  // Keeps what came of resolving the threads of the replies it posted.
+  resolved: (id: string, now: Posted, came: Resolved) => Promise<void>;
   // Has what any of the attempts posted no longer pend.
   clearAll: () => Promise<void>;
 }
@@ -228,9 +259,18 @@ export function postingOn(host: Host, workspace: string, inTurn: InTurn): Postin
       await setMetadata(keepingAttempt(id, now));
     },
     clear: async (id, now, done) => {
+      const own = postedOf(now, done);
+
       await inTurn(workspace, async () => {
-        await setMetadata(keepingPosted(await read(), id, now, done));
+        await setMetadata(keepingPosted(await read(), id, own));
       });
+
+      return own;
+    },
+    resolved: async (id, now, came) => {
+      const summary = now.summary && { ...now.summary, ...came };
+
+      await setMetadata(keepingAttempt(id, { ...now, summary, resolves: null }));
     },
     clearAll: async () => {
       await inTurn(workspace, async () => {

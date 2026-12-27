@@ -130,7 +130,7 @@ test("nothing's posted until the pull request's read, and where it couldn't be, 
 
 const last: ReviewNotice = { severity: "warning", said: "Nothing was posted." };
 
-const now = { comments: 1, hasPending: false };
+const now = { comments: 1, hasPending: false, resolved: new Set<string>() };
 
 function notices(state: PostState, of: ReviewNotice | undefined = last, at = now): ReviewNotice[] {
   return noticesOf(state, of, at);

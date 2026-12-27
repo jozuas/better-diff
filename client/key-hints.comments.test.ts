@@ -49,6 +49,18 @@ test("where a comment's written, the keys save it, start a new line and leave it
   ]);
 });
 
+test("where a reply that can resolve its thread is written, a key has it do, after the one that saves it", () => {
+  expect(said(hintsIn.editor("Reply", false, true, "Reply and resolve"))).toStrictEqual([
+    "↩: Reply",
+    "⌘↩: Reply and resolve",
+    "⇧↩: New line",
+    "Esc: Cancel",
+  ]);
+  expect(said(hintsIn.editor("Save", false, false, "Save and resolve"))[1]).toBe(
+    "Ctrl+Enter: Save and resolve",
+  );
+});
+
 test("a comment the review lists has the keys that edit it, delete it and discard the review, those that move focus on from it, and the one that posts or sends the review, and a reply the sidebar lists, neither of those that act on the review", () => {
   expect(said(hintsIn.reviewItem({ discardable: true }, false))).toStrictEqual([
     "Enter: Edit",

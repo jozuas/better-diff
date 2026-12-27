@@ -2,8 +2,10 @@ import type { Posting } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import { hasNothingElse, postedIn, reviewMadeBy } from "./attempt-contents";
 import type { Contents } from "./attempt-contents";
-import { hasPosted, startedIn } from "./attempts";
-import type { PostingOn, Started } from "./attempts";
+import { hasPosted, resolvingIn, startedIn } from "./attempts";
+import type { PostingOn, Resolved, Started } from "./attempts";
+import { finish, resolveEach } from "./finishing";
+import type { Resolves } from "./finishing";
 import type { GitHubReviews, ViewerReview } from "./github-reviews";
 
 // How long after an attempt starts GitHub can still make its review, in milliseconds, as where it was
@@ -16,7 +18,7 @@ const patience = 120_000;
 const longest = 86_400_000;
 
 // What posting asks beside the workspace.
-export interface Around {
+export interface Around extends Resolves {
   // The viewer's reviews of a pull request on GitHub.
   reviewsOf: (pullRequest: Pick<PullRequest, "host" | "repository" | "number">) => GitHubReviews;
   // The time, in milliseconds since 1970.
@@ -91,13 +93,18 @@ async function removed(
 
 // What came of taking back an attempt: nothing was posted, nor is there anything left of it, or some of
 // it was posted all the same, or why it can't be taken back.
-type TakenBack = { kind: "none" } | { kind: "posted"; url: string; posted: Contents } | Stopped;
+type TakenBack =
+  | { kind: "none" }
+  | { kind: "posted"; url: string; posted: Contents; came: Resolved }
+  | Stopped;
 
 // Deletes the review the attempt made, by GitHub's ID, unless it's been posted meanwhile, as by whoever
-// came upon it on GitHub's own page, and has the workspace keep what became of it.
+// came upon it on GitHub's own page, and has the workspace keep what became of it, and the threads
+// resolved that the replies posted are to.
 export async function takeBack(
   reviews: GitHubReviews,
   on: PostingOn,
+  around: Resolves,
   id: string,
   attempt: Started,
   made: string,
@@ -113,9 +120,9 @@ export async function takeBack(
   if (fate?.kind === "posted") {
     const posted = postedIn(fate.review, attempt);
 
-    await on.clear(id, attempt, posted);
+    const came = await finish(on, around, id, attempt, posted);
 
-    return { kind: "posted", url: fate.review.url, posted };
+    return { kind: "posted", url: fate.review.url, posted, came };
   }
 
   return fate?.kind === "theirs" ? stopped("pending", fate.review.url) : stopped("unsettled");
@@ -125,10 +132,11 @@ export async function takeBack(
 // can still be posting its review, as from another copy of the plugin on the host.
 async function settle(
   on: PostingOn,
-  { reviewsOf, now, own }: Around,
+  around: Around,
   id: string,
   attempt: Started,
 ): Promise<Stopped | undefined> {
+  const { reviewsOf, now, own } = around;
   const age = now() - attempt.at;
 
   if (age < patience && !own.has(id)) {
@@ -149,7 +157,7 @@ async function settle(
   }
 
   if (made !== null) {
-    const end = await takeBack(reviews, on, id, attempt, made);
+    const end = await takeBack(reviews, on, around, id, attempt, made);
 
     return end.kind === "stopped" ? end : undefined;
   }
@@ -169,15 +177,18 @@ interface Settling {
 }
 
 // Settles what the attempts to post the workspace's review left where they stopped in between, one
-// after another: has what was posted no longer pend, though it pends again, and deletes what wasn't
-// from GitHub.
+// after another: has what was posted no longer pend, though it pends again, resolves the threads its
+// replies are to, and deletes what wasn't posted from GitHub.
 export async function settleAll(on: PostingOn, around: Around): Promise<Settling> {
   const now = await on.read();
   const left = startedIn(now.attempts);
+  const resolving = resolvingIn(now.attempts);
 
   if (hasPosted(now)) {
     await on.clearAll();
   }
+
+  await resolveEach(on, around, resolving);
 
   async function next([first, ...rest]: [string, Started][]): Promise<Stopped | undefined> {
     if (first === undefined) {
@@ -189,5 +200,5 @@ export async function settleAll(on: PostingOn, around: Around): Promise<Settling
     return stop ?? next(rest);
   }
 
-  return { stop: await next(left), first: left[0]?.[0] ?? null };
+  return { stop: await next(left), first: [...resolving, ...left][0]?.[0] ?? null };
 }

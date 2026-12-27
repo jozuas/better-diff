@@ -15,6 +15,7 @@ import { chordOf } from "./keymap";
 import { deleteButton } from "./questions";
 import type { Review } from "./review-context";
 import { commentCommand } from "./review-keys";
+import type { Note } from "./review-text";
 import { shortcutText } from "./shortcuts";
 import { UnderLineBox } from "./under-line-box";
 import { onMac } from "./web";
@@ -44,6 +45,8 @@ interface PendingCardProps {
   // The lines it's on, where it has lines of its own, as a reply hasn't.
   target?: CommentTarget;
   body: string;
+  // What there is to say of what comes of it, if anything.
+  note: Note | undefined;
   // What its buttons are called.
   edit: string;
   face: IconFace;
@@ -67,6 +70,7 @@ export function PendingCard({
   label,
   target,
   body,
+  note,
   edit,
   face,
   review,
@@ -132,6 +136,9 @@ export function PendingCard({
       <Text selectable style={styles.body}>
         {body}
       </Text>
+      {note === undefined ? null : (
+        <Text style={note.isWarning ? styles.warning : styles.note}>{note.said}</Text>
+      )}
     </UnderLineBox>
   );
 }

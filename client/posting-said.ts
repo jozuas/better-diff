@@ -4,6 +4,7 @@ import { bodyOf } from "../shared/review";
 import type { Outcome, PostableReview, Refusal } from "./posting";
 import type { Settled } from "./posting-queries";
 import type { ReviewNotice, Severity, Told } from "./posting-told";
+import { unresolvedSaid, withThreads } from "./resolved-said";
 
 type Named = Pick<PullRequest, "number" | "host">;
 
@@ -116,10 +117,11 @@ export function confirmLabel(verdict: Verdict): string {
   return verdicts[verdict].confirm;
 }
 
-// What's asked before the review's posted: what's posted, where, and who as, as everyone sees it.
+// What's asked before the review's posted: what's posted, where, how many threads that resolves, and who
+// as, as everyone sees it.
 export function postQuestion(
   verdict: Verdict,
-  { comments, replies, message }: PostableReview,
+  { comments, replies, resolving, message }: PostableReview,
   { repository, number }: Pick<PullRequest, "repository" | "number">,
   viewer: string,
 ): string {
@@ -129,7 +131,10 @@ export function postQuestion(
     message: bodyOf(message) === undefined ? undefined : "the message",
   });
 
-  return `${verdicts[verdict].asks(`${repository} #${number}`, contents)}, as ${viewer}?`;
+  const resolves = resolving.filter(({ by }) => by === undefined).length;
+  const asks = verdicts[verdict].asks(`${repository} #${number}`, contents);
+
+  return `${asks}${withThreads("resolve", resolves)}, as ${viewer}?`;
 }
 
 function toPull({ number }: Pick<Named, "number">): string {
@@ -172,25 +177,30 @@ function leftSaid(left: number, why: string): string[] {
 
 function postedSaid(
   { pullRequest, verdict, review }: Posted,
-  { comments, replies, left, url }: Extract<Outcome, { kind: "posted" }>,
+  { comments, replies, left, resolved, unresolved, url }: Extract<Outcome, { kind: "posted" }>,
 ): Told {
   const message = bodyOf(review.message) === undefined ? undefined : "your message";
   const contents = contentsOf({ comments, replies, message });
   const { did } = verdicts[verdict];
   const pending = review.left.length + left.length;
+  const threads = withThreads("resolved", resolved);
+  const stay = unresolvedSaid(unresolved, pullRequest);
 
   return {
-    severity: pending === 0 ? "done" : "warning",
+    severity: pending + stay.length === 0 ? "done" : "warning",
     said: [
-      `${did(contents)}.`,
+      `${did(contents)}${threads}.`,
       ...leftSaid(pending, pending === 1 ? "it says why below" : "each says why below"),
+      ...stay,
     ].join(" "),
     toast: [
-      `${did(contents, toPull(pullRequest))}.`,
+      `${did(contents, toPull(pullRequest))}${threads}.`,
       ...leftSaid(pending, "the review says why"),
+      ...stay,
     ].join(" "),
     url,
     left: pending,
+    unresolved: unresolved.map(({ thread }) => thread),
   };
 }
 
@@ -263,7 +273,7 @@ function lowered(said: string): string {
 
 // What's said once it's known what came of a try GitHub didn't answer: what got there, or that nothing
 // did, or where that isn't known either, that it's over.
-export function cameSaid(came: Came | null, pullRequest: Pick<Named, "number">): Told {
+export function cameSaid(came: Came | null, pullRequest: Named): Told {
   const to = toPull(pullRequest);
 
   if (came === null) {
@@ -278,15 +288,17 @@ export function cameSaid(came: Came | null, pullRequest: Pick<Named, "number">):
     };
   }
 
-  const { comments, replies, hasMessage, verdict } = came;
+  const { comments, replies, hasMessage, verdict, resolved, unresolved } = came;
   const message = hasMessage ? "your message" : undefined;
   const contents = contentsOf({ comments, replies, message });
-  const did = lowered(verdicts[verdict].did(contents));
+  const did = `${lowered(verdicts[verdict].did(contents))}${withThreads("resolved", resolved)}`;
+  const stay = unresolvedSaid(unresolved, pullRequest);
 
   return {
-    severity: "done",
-    said: `It got there: ${did}.`,
-    toast: `Your review got to ${to}: ${did}.`,
+    severity: stay.length === 0 ? "done" : "warning",
+    said: [`It got there: ${did}.`, ...stay].join(" "),
+    toast: [`Your review got to ${to}: ${did}.`, ...stay].join(" "),
+    unresolved: unresolved.map(({ thread }) => thread),
   };
 }
 

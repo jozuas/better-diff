@@ -36,6 +36,7 @@ export function PendingComment({
       label="Pending review comment"
       target={comment}
       body={comment.body}
+      note={undefined}
       edit="Edit review comment"
       face={deleteComment}
       review={review}

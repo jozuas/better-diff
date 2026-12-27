@@ -1,5 +1,6 @@
 import { createContext } from "react";
 
+import type { PullThread, ThreadsRead } from "../shared/pull-threads";
 import type { Reply, ReplyChange } from "../shared/replies";
 import { bodyOf } from "../shared/review";
 import { idAfter } from "./comments";
@@ -8,7 +9,9 @@ import type { ListedKey } from "./focus-into";
 import type { WrittenNowhere } from "./placing";
 import { placeOf } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
+import { isResolvable, resolvesNote } from "./resolves";
 import type { Visitable } from "./review-keys";
+import type { Note } from "./review-text";
 import type { ThreadOnLines } from "./under-line";
 
 // The replies pending on the workspace, to threads of any of its pull requests, in the order they were
@@ -46,7 +49,12 @@ export interface Replies extends DraftBox {
   replying: Replying | undefined;
   onReply: (thread: string, where: Replying["where"], fromRow?: boolean) => void;
   onEdit: (reply: Reply, where: Replying["where"]) => void;
+  // Saves it, an edited one so that it no longer resolves its thread.
   onSave: (text: string) => void;
+  // What saves one to the thread, by its ID, so that it resolves that once it's posted, where it can.
+  savesResolving: (thread: string) => ((text: string) => void) | undefined;
+  // What one that's to resolve its thread says of that.
+  noteOf: (reply: Reply) => Note | undefined;
   onDelete: (id: number) => void;
   // Deletes all of them.
   onDiscard: () => void;
@@ -113,12 +121,14 @@ export function showsFolded(
 }
 
 // What saves what's written as a reply on the page's pull request, if it says anything: a new one,
-// after all those pending on the workspace, or an edit.
+// after all those pending on the workspace, or an edit, which `resolves` its thread, as it has just the
+// comments given, by their IDs, or doesn't.
 function replySaved(
   replies: readonly Reply[],
   page: string,
   { thread, id, said }: Pick<Replying, "thread" | "id" | "said">,
   text: string,
+  resolves: string[] | undefined,
 ): ReplyChange | undefined {
   const body = bodyOf(text);
 
@@ -126,9 +136,11 @@ function replySaved(
     return undefined;
   }
 
+  const more = resolves === undefined ? {} : { resolves };
+
   return id === undefined
-    ? { kind: "add", reply: { id: idAfter(replies), pullRequest: page, thread, body } }
-    : { kind: "edit", id, body, said };
+    ? { kind: "add", reply: { id: idAfter(replies), pullRequest: page, thread, body, ...more } }
+    : { kind: "edit", id, body, said, ...more };
 }
 
 // What the reply with the id takes focus as, and is shown as.
@@ -144,15 +156,40 @@ interface Writing {
   onEnd: () => void;
 }
 
-// The replies of those the workspace keeps that are to the pull request with the page, with what
-// writes them: none while there's no page, as while the pull request isn't read.
+// The replies of those the workspace keeps that are to the pull request, as its threads were last read,
+// with what writes them: none while it isn't read.
 export function repliesOf(
   kept: KeptReplies | undefined,
-  page: string | undefined,
+  pull: Pick<ThreadsRead, "url" | "threads" | "viewer"> | undefined,
   { replying, box, onStart, onEnd }: Writing,
 ): Replies {
+  const page = pull?.url;
   const replies = kept?.replies ?? [];
   const pending = repliesOn(kept, page);
+
+  function threadOf(id: string): PullThread | undefined {
+    return pull?.threads.find((thread) => thread.id === id);
+  }
+
+  // Saves what's written, which resolves its thread where it's given the comments that has.
+  function save(text: string, seen?: PullThread["comments"]): void {
+    const change =
+      page === undefined || replying === undefined
+        ? undefined
+        : replySaved(
+            replies,
+            page,
+            replying,
+            text,
+            seen?.map(({ id }) => id),
+          );
+
+    onEnd();
+
+    if (change !== undefined) {
+      kept?.onChange(change);
+    }
+  }
 
   return {
     ...box,
@@ -165,17 +202,15 @@ export function repliesOf(
     onEdit: ({ thread, id, body }, where) => {
       onStart({ thread, id, said: body, where });
     },
+    savesResolving: (thread) =>
+      isResolvable(threadOf(thread))
+        ? (text) => {
+            save(text, threadOf(thread)?.comments);
+          }
+        : undefined,
+    noteOf: (reply) => (pull === undefined ? undefined : resolvesNote(reply, pull)),
     onSave: (text) => {
-      const change =
-        page === undefined || replying === undefined
-          ? undefined
-          : replySaved(replies, page, replying, text);
-
-      onEnd();
-
-      if (change !== undefined) {
-        kept?.onChange(change);
-      }
+      save(text);
     },
     onDelete: (id) => {
       kept?.onChange({ kind: "delete", id });

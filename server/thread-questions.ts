@@ -275,6 +275,38 @@ mutation UnresolveThread($input: UnresolveReviewThreadInput!) {
 }`,
     schema: z.object({ unresolveReviewThread: z.object({}) }),
   },
+  written: {
+    document: `
+query WrittenIn($thread: ID!, $page: Int!) {
+  viewer { login }
+  node(id: $thread) {
+    ... on PullRequestReviewThread {
+      isResolved
+      comments(last: $page) { nodes { id author { login } isMinimized } }
+    }
+  }
+}`,
+    schema: z
+      .object({
+        viewer: z.object({ login: z.string() }),
+        node: z.object({
+          isResolved: z.boolean(),
+          comments: z.object({
+            nodes: z.array(z.object({ id: z.string(), author: account, isMinimized: z.boolean() })),
+          }),
+        }),
+      })
+      .transform(({ viewer, node: { isResolved, comments: last } }) => ({
+        viewer: viewer.login,
+        isResolved,
+        // Its last ones.
+        comments: last.nodes.map(({ id, author, isMinimized }) => ({
+          id,
+          author,
+          hidden: isMinimized ? "minimized" : null,
+        })),
+      })),
+  },
   isResolved: {
     document: `
 query IsResolved($thread: ID!) {

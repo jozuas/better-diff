@@ -7,6 +7,7 @@ import type { diffRpc } from "../shared/diff";
 import { discarded, editorKeyUp } from "./comments";
 import { FeedbackSending } from "./feedback-sending";
 import type { Sending } from "./feedback-sending";
+import type { CommentKey } from "./focus-into";
 import { isHeldEnter } from "./key-events";
 import { useCommands, useContextMenu, useKeys, useKeyUp } from "./keyboard";
 import { listFocus } from "./list-focus";
@@ -14,6 +15,7 @@ import { panelPosition } from "./menu";
 import type { Rect } from "./menu";
 import type { CommentedFile } from "./numbering";
 import { PullThreadsContext } from "./pull-context";
+import type { ListedThread } from "./pull-threads";
 import type { Questions } from "./questions";
 import { RepliesContext } from "./replying";
 import { ReviewAsking } from "./review-asking";
@@ -157,6 +159,11 @@ function ReviewDialog(props: ReviewDialogProps): ReactElement {
     }
   }
 
+  function showThread(thread: ListedThread, reply?: CommentKey): void {
+    onClose();
+    props.onShowThread(thread, reply);
+  }
+
   const now = { asked, isSendable: !sent.choice.unsendable };
 
   useEffect(() => onOpen(), [onOpen]);
@@ -183,6 +190,7 @@ function ReviewDialog(props: ReviewDialogProps): ReactElement {
           last={attempts.last}
           onRetry={posting.onRetry}
           onDismiss={attempts.onDismiss}
+          onShowThread={showThread}
           theme={theme}
         />
         <MessageBox
@@ -225,10 +233,7 @@ function ReviewDialog(props: ReviewDialogProps): ReactElement {
             props.onShow(comment, file);
           }}
           canShow={props.canShow}
-          onShowThread={(thread, reply) => {
-            onClose();
-            props.onShowThread(thread, reply);
-          }}
+          onShowThread={showThread}
           onDiscard={discard}
           places={posting.places}
           isQuiet={view.primary === "agent"}

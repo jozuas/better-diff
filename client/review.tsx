@@ -148,7 +148,7 @@ function useWriting(
 
   const replies = useMemo(
     () =>
-      repliesOf(kept, page, {
+      repliesOf(kept, pull.read, {
         replying,
         box,
         onStart: (reply) => {
@@ -156,7 +156,7 @@ function useWriting(
         },
         onEnd: drafts.end,
       }),
-    [kept, page, replying, drafts, box, start],
+    [kept, pull.read, replying, drafts, box, start],
   );
 
   const nowhere = shownNowhere(draft, {

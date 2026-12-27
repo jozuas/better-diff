@@ -208,7 +208,15 @@ test("nothing's submitted that was on GitHub just before, and what was posted th
     happens: [there("takesOut"), there("submits")],
   });
 
-  expect(came).toStrictEqual({ kind: "posted", url, comments: 1, replies: 0, left: [] });
+  expect(came).toStrictEqual({
+    kind: "posted",
+    url,
+    comments: 1,
+    replies: 0,
+    left: [],
+    resolved: 0,
+    unresolved: [],
+  });
   expect(asked).not.toContain("submit");
   expect(reviewsIn(world)).toStrictEqual([["COMMENTED", "other"]]);
   expect(pendingIn(world)).toStrictEqual(["one", "message"]);
@@ -216,7 +224,7 @@ test("nothing's submitted that was on GitHub just before, and what was posted th
 
 // As GitHub limits how much it's asked.
 test("no more is asked than it takes to post a review, or to take it back", async () => {
-  const items: Item[] = ["one", "reply"];
+  const items: Item[] = ["one", "resolving"];
   const making = ["keeps", "keeps", "mine", "keep", "create", "keep", "reply", "keeps", "mine"];
   const runner = posts("a", items);
   const done = await goThrough(runner, pendingWorld(items));
@@ -226,6 +234,6 @@ test("no more is asked than it takes to post a review, or to take it back", asyn
     answer: { to: "submit", came: isRefused },
   });
 
-  expect(done.asked).toStrictEqual([...making, "submit", "keeps", "keep"]);
+  expect(done.asked).toStrictEqual([...making, "submit", "keeps", "keep", "resolve", "keep"]);
   expect(undone.asked).toStrictEqual([...making, "submit", "read", "remove", "keep"]);
 });

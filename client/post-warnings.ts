@@ -4,6 +4,7 @@ import type { ThreadsRead } from "../shared/pull-threads";
 import { commitsText } from "./committed-files";
 import type { PostableReview } from "./posting";
 import { unpushedText } from "./pull-apart";
+import { staysSaid } from "./resolved-said";
 
 // What the question asked before a review's posted warns of by: the pull request as last read, and the
 // review as it would be posted, with its verdict.
@@ -59,5 +60,6 @@ export function postWarnings(facts: PostFacts): string[] {
     ...pastRead(facts),
     ...unpushed(facts),
     ...leftOut(facts.review.left.length),
+    ...staysSaid(facts.review.resolving),
   ];
 }

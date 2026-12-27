@@ -15,22 +15,26 @@ const id = fc.integer({ min: 1, max: 4 });
 
 const body = fc.oneof(fc.constantFrom("Done.", "Why?"), commentBody);
 
+// The comments a thread has as a reply that resolves it is saved.
+const resolves = fc.uniqueArray(fc.constantFrom("c1", "c2", "c3"));
+
 const reply: fc.Arbitrary<Reply> = fc.record(
   {
     id,
     pullRequest: fc.constantFrom(page, "https://github.com/octo/sample/pull/13"),
     thread: fc.constantFrom("t1", "t2"),
     body,
+    resolves,
   },
-  { noNullPrototype: true },
+  { noNullPrototype: true, requiredKeys: ["id", "pullRequest", "thread", "body"] },
 );
 
 // Any change of a workspace's replies, as a view makes it.
 export const replyChange: fc.Arbitrary<ReplyChange> = fc.oneof(
   fc.record({ kind: fc.constant("add" as const), reply }, { noNullPrototype: true }),
   fc.record(
-    { kind: fc.constant("edit" as const), id, body, said: body },
-    { noNullPrototype: true },
+    { kind: fc.constant("edit" as const), id, body, said: body, resolves },
+    { noNullPrototype: true, requiredKeys: ["kind", "id", "body", "said"] },
   ),
   fc.record({ kind: fc.constant("delete" as const), id }, { noNullPrototype: true }),
 );

@@ -68,16 +68,31 @@ export const verdict = z.enum(["COMMENT", "APPROVE", "REQUEST_CHANGES"]);
 
 export type Verdict = z.infer<typeof verdict>;
 
+// A thread that a reply posted was to resolve, and isn't known to have been, by GitHub's ID, and why:
+// someone else has written in it since the reply was, by their name, or what GitHub says.
+const notResolved = z.object({
+  thread: z.string(),
+  why: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("written"), by: z.string().nullable() }),
+    ...gitHubFailure.options,
+  ]),
+});
+
+export type NotResolved = z.infer<typeof notResolved>;
+
 // Tells an attempt to post a review apart from every other: the view gives each one of its own, by which
 // it can ask later what came of it.
 const attemptId = z.string().regex(/^[\da-f-]+$/u);
 
-// What an attempt posted, with what verdict.
+// What an attempt posted, with what verdict, and of the threads its replies were to resolve, how many it
+// did, and which aren't resolved.
 export const postedSummary = z.object({
   verdict,
   comments: z.int(),
   replies: z.int(),
   hasMessage: z.boolean(),
+  resolved: z.int(),
+  unresolved: z.array(notResolved),
 });
 
 // What came of posting a review.
@@ -90,6 +105,9 @@ const posting = z.discriminatedUnion("kind", [
     replies: z.int(),
     // Why each of the others given wasn't.
     left: z.array(unpostable),
+    // How many threads the replies posted had resolved, and those they were to, but aren't.
+    resolved: z.int(),
+    unresolved: z.array(notResolved),
   }),
   // Nothing was, and why:
   z.object({
@@ -118,7 +136,8 @@ const posting = z.discriminatedUnion("kind", [
 export type Posting = z.infer<typeof posting>;
 
 // Posts the comments, at the places the view showed they go, and the replies, as one review, once,
-// however often it's asked to, and has them no longer pend.
+// however often it's asked to, has them no longer pend, and then resolves the threads the replies are
+// to resolve.
 export const postReviewRpc = defineRpc({
   name: "review.post",
   input: z.object({

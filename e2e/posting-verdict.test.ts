@@ -186,7 +186,15 @@ test("once a review GitHub didn't answer is known to have got there, the verdict
   pull.change({
     settled: {
       isSettled: true,
-      came: { kind: "posted", comments: 0, replies: 0, hasMessage: false, verdict: "APPROVE" },
+      came: {
+        kind: "posted",
+        comments: 0,
+        replies: 0,
+        hasMessage: false,
+        verdict: "APPROVE",
+        resolved: 0,
+        unresolved: [],
+      },
     },
   });
   await page.clock.runFor(16_000);

@@ -6,11 +6,13 @@ import type { GitHubFailure } from "../shared/github";
 import type { CommentPlace, Posting, settlePostingRpc } from "../shared/posting";
 import { isReady, reviewMadeBy } from "./attempt-contents";
 import { cameOf, postingOn, startedIn } from "./attempts";
-import type { Attempts, PostingOn, Started } from "./attempts";
+import type { Attempts, PostingOn, Resolved, Started } from "./attempts";
 import { placeComments } from "./comment-places";
+import { finish } from "./finishing";
 import { gitHubReviews, isTooFast } from "./github-reviews";
 import type { GitHubReviews, ViewerReview } from "./github-reviews";
 import { fetchCommits } from "./pull-commits";
+import { resolveSeen } from "./resolve-thread";
 import { attemptOf, markerOf } from "./review-marker";
 import { settleAll, stopped, takeBack } from "./settling";
 import type { Around as AroundSettling } from "./settling";
@@ -42,6 +44,7 @@ async function placesOf(input: Input): Promise<ReadonlyMap<number, CommentPlace>
 const real: Around = {
   reviewsOf: (pullRequest) => gitHubReviews(pullRequest),
   placesOf,
+  resolve: resolveSeen,
   now: () => Date.now(),
 };
 
@@ -76,6 +79,7 @@ interface AroundServer extends Around {
 interface Trying {
   reviews: GitHubReviews;
   on: PostingOn;
+  around: AroundServer;
   id: string;
   // As the workspace keeps it.
   attempt: Started;
@@ -198,8 +202,16 @@ function posted(
   url: string,
   { comments, replies }: Record<"comments" | "replies", readonly unknown[]>,
   { left }: ToPost,
+  came: Resolved,
 ): Posting {
-  return { kind: "posted", url, comments: comments.length, replies: replies.length, left };
+  return {
+    kind: "posted",
+    url,
+    comments: comments.length,
+    replies: replies.length,
+    left,
+    ...came,
+  };
 }
 
 // Whether the last the viewer said of the pull request, but for comments, is that they approve of it at
@@ -211,7 +223,7 @@ function approvalOf(reviews: readonly ViewerReview[], commit: string): ViewerRev
 }
 
 async function tryToPost(trying: Trying, input: Input): Promise<Posting> {
-  const { reviews, on, id, attempt, review } = trying;
+  const { reviews, on, around, id, attempt, review } = trying;
 
   await on.keep(id, attempt);
 
@@ -227,24 +239,22 @@ async function tryToPost(trying: Trying, input: Input): Promise<Posting> {
   try {
     stop = await submit(trying, made, input);
   } catch (error) {
-    await takeBack(reviews, on, id, attempt, made);
+    await takeBack(reviews, on, around, id, attempt, made);
 
     throw error;
   }
 
   if (stop === undefined) {
-    await on.clear(id, attempt, attempt);
-
-    return posted(url, attempt, review);
+    return posted(url, attempt, review, await finish(on, around, id, attempt, attempt));
   }
 
-  const end = await takeBack(reviews, on, id, attempt, made);
+  const end = await takeBack(reviews, on, around, id, attempt, made);
 
   if (end.kind === "stopped") {
     return end;
   }
 
-  return end.kind === "posted" ? posted(end.url, end.posted, review) : stop;
+  return end.kind === "posted" ? posted(end.url, end.posted, review, end.came) : stop;
 }
 
 async function post(on: PostingOn, around: AroundServer, input: Input): Promise<Posting> {
@@ -285,7 +295,7 @@ async function post(on: PostingOn, around: AroundServer, input: Input): Promise<
   const approval = isBare ? approvalOf(mine.reviews, head) : undefined;
 
   if (approval !== undefined) {
-    return posted(approval.url, review, review);
+    return posted(approval.url, review, review, { resolved: 0, unresolved: [] });
   }
 
   const { host, repository, number } = pullRequest;
@@ -295,6 +305,7 @@ async function post(on: PostingOn, around: AroundServer, input: Input): Promise<
   const trying: Trying = {
     reviews,
     on,
+    around,
     id,
     attempt: {
       state: "started",

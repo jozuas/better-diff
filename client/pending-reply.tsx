@@ -13,6 +13,7 @@ import { EditedReply } from "./pending-replies";
 import type { Questions } from "./questions";
 import { replyKey, writtenThere } from "./replying";
 import type { Replies } from "./replying";
+import type { Note } from "./review-text";
 import { startOf } from "./thread-said";
 
 interface PendingReplyProps extends Pick<ItemKeys, "order" | "onDiscard"> {
@@ -27,6 +28,20 @@ interface PendingReplyProps extends Pick<ItemKeys, "order" | "onDiscard"> {
   // What's over what it says.
   children: ReactNode;
   theme: PluginTheme;
+}
+
+interface ReplyNoteProps {
+  note: Note | undefined;
+  theme: PluginTheme;
+}
+
+// What there is to say of the thread a reply's to resolve, if it's to.
+function ReplyNote({ note, theme }: ReplyNoteProps): ReactElement | null {
+  const styles = useListedStyles(theme);
+
+  return note === undefined ? null : (
+    <Text style={note.isWarning ? styles.note : styles.quiet}>{note.said}</Text>
+  );
 }
 
 // A reply pending, what it says as text, which shows it in its diff, where one can.
@@ -71,6 +86,7 @@ function ReplyRow({
             <Text numberOfLines={3} style={styles.body}>
               {startOf(reply.body)}
             </Text>
+            <ReplyNote note={replies.noteOf(reply)} theme={theme} />
           </View>
         )}
       </Hoverable>

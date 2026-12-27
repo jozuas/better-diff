@@ -17,6 +17,11 @@ const key = "better-diff.replies";
 
 const none: KeptReplies = { replies: [], taken: [] };
 
+// The reply as it says that instead, with nothing left of what it was to do.
+function saying({ resolves: _resolves, ...reply }: Reply, body: string): Reply {
+  return { ...reply, body };
+}
+
 // What the changes make of no replies, as a simpler model has it: of each id apart from the others,
 // what's said under it, if anything, which only a change of that id changes.
 function modelled(changes: readonly ReplyChange[]): Reply[] {
@@ -31,7 +36,9 @@ function modelled(changes: readonly ReplyChange[]): Reply[] {
     } else if (change.kind === "add") {
       said.set(id, now ?? change.reply);
     } else if (now !== undefined && now.body === change.said) {
-      said.set(id, { ...now, body: change.body });
+      const { body, resolves } = change;
+
+      said.set(id, resolves === undefined ? saying(now, body) : { ...now, body, resolves });
     }
   }
 

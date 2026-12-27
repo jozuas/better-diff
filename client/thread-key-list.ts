@@ -19,6 +19,11 @@ export const threadKeyLines: readonly KeyLine[] = [
     does: "Move from a thread to the next, or the one before",
   },
   { place: "thread", commands: ["reply"], does: "Reply to the thread" },
+  {
+    place: "reply",
+    commands: ["saveAndResolve"],
+    does: "Save the reply being written, and have it resolve its thread once it's posted",
+  },
   { place: "thread", commands: ["resolve"], does: "Resolve the thread, or unresolve it" },
   { place: "thread", commands: ["send"], does: "Send the thread to an agent" },
   { place: "thread", commands: ["unfold"], does: "Unfold a resolved thread" },

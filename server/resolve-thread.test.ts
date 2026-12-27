@@ -3,12 +3,12 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { resolveThreadRpc } from "../shared/pull-threads";
-import { viewer, withGitHub } from "../test/github";
+import { host, viewer, withGitHub } from "../test/github";
 import { withPull } from "../test/github-asking";
 import type { Opened } from "../test/github-asking";
 import { timeout } from "../test/repository";
 import { pullRequest, threadsRead } from "../test/threads-read";
-import { resolveThread } from "./resolve-thread";
+import { resolveSeen, resolveThread } from "./resolve-thread";
 
 type Resolved = RpcOutput<typeof resolveThreadRpc>;
 
@@ -145,3 +145,73 @@ test("nobody signed in resolves no thread", async () => {
     expect(github.asked()).toStrictEqual([]);
   }, {});
 });
+
+// The comments of the pull request's threads, by GitHub's IDs.
+async function commentsSeen(): Promise<string[]> {
+  const { threads } = await threadsRead();
+
+  return threads.flatMap(({ comments }) => comments.map(({ id }) => id));
+}
+
+interface Since {
+  // What's been written in the thread since, in order, and who by, and whether it's hidden.
+  written: { author: string; hidden: string | null }[];
+  isResolved?: boolean;
+  // Whose account is gone.
+  gone?: string[];
+  came: Awaited<ReturnType<typeof resolveSeen>>;
+}
+
+const eve = { author: "eve", hidden: null };
+const bob = { author: "bob", hidden: null };
+const isDone = { kind: "resolved" } as const;
+const mine = { author: viewer, hidden: null };
+
+test.each<[string, Since]>([
+  ["nobody has written in it", { written: [], came: isDone }],
+  ["only the viewer has", { written: [mine], came: isDone }],
+  ["all anyone else has is hidden", { written: [{ ...eve, hidden: "SPAM" }], came: isDone }],
+  ["it's resolved already", { written: [eve], isResolved: true, came: { kind: "already" } }],
+  ["another has", { written: [eve, mine], came: { kind: "written", by: "eve" } }],
+  ["others have", { written: [eve, bob], came: { kind: "written", by: "bob" } }],
+  ["one who's gone has", { written: [eve], gone: ["eve"], came: { kind: "written", by: null } }],
+])(
+  "a thread that's to be resolved as it was seen is, or isn't, and says who's written in it since, where %s",
+  async (_, { written, isResolved = false, gone = [], came }) => {
+    await withPull(async (opened) => {
+      const { github, url } = opened;
+      const thread = threadOn(opened, isResolved);
+      const seen = await commentsSeen();
+
+      for (const { author, hidden } of written) {
+        github.review(url, { author, replies: [{ thread, body: "Hm", hidden }] });
+      }
+
+      github.change(url, { goneAccounts: gone });
+
+      await expect(resolveSeen(host, thread, seen)).resolves.toStrictEqual(came);
+
+      const { threads } = await threadsRead();
+
+      expect(threads.map((now) => now.isResolved)).toStrictEqual([came.kind !== "written"]);
+      expect(threads.map(({ resolvedBy }) => resolvedBy === "bob")).toStrictEqual([isResolved]);
+    });
+  },
+);
+
+test.each<[string, string, Awaited<ReturnType<typeof resolveSeen>>]>([
+  ["how it is", "node", { kind: "unanswered", reason: "gh: HTTP 502" }],
+  ["that it's resolved", "resolveReviewThread", { kind: "unanswered", reason: "gh: HTTP 502" }],
+])(
+  "a thread that's to be resolved as it was seen isn't, and says why, where GitHub doesn't say %s",
+  async (_, of, expected) => {
+    await withPull(async (opened) => {
+      const thread = threadOn(opened, false);
+      const seen = await commentsSeen();
+
+      opened.github.fail({ of, answer: { status: 502, headers: {} } });
+
+      await expect(resolveSeen(host, thread, seen)).resolves.toStrictEqual(expected);
+    });
+  },
+);

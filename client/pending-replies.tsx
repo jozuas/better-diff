@@ -58,6 +58,7 @@ export function EditedReply({
       review={replies}
       kept={replying.said}
       said={editorSaid.reply}
+      onSaveResolving={replies.savesResolving(replying.thread)}
       onLeave={() => {
         focus.backTo(replyKey(reply));
       }}
@@ -75,7 +76,13 @@ interface NewReplyProps extends Pick<EditorProps, "replies" | "theme"> {
 // Where a new reply is written, while one is. Focus goes back to the thread once it's saved or left.
 function NewReply({ replying, replies, onThread, theme }: NewReplyProps): ReactElement | null {
   return replying === undefined || replying.id !== undefined ? null : (
-    <CommentEditor review={replies} said={editorSaid.reply} onLeave={onThread} theme={theme} />
+    <CommentEditor
+      review={replies}
+      said={editorSaid.reply}
+      onSaveResolving={replies.savesResolving(replying.thread)}
+      onLeave={onThread}
+      theme={theme}
+    />
   );
 }
 

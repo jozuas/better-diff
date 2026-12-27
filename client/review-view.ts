@@ -78,9 +78,13 @@ function noticesNow({ whose, state, trying, comments }: Shown): ReviewNotice[] {
     return [{ severity: "waiting", said: "Sending to the agent\u2026" }];
   }
 
+  const read = "read" in whose ? whose.read : undefined;
+  const resolved = read?.threads.filter(({ isResolved }) => isResolved).map(({ id }) => id);
+
   return noticesOf(state, last, {
     comments,
-    hasPending: "read" in whose && whose.read.pending !== null,
+    hasPending: read !== undefined && read.pending !== null,
+    resolved: new Set(resolved),
   });
 }
 

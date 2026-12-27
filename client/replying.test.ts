@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 
 import { repliesChangedBy } from "../shared/kept-replies";
 import type { Reply, ReplyChange } from "../shared/replies";
-import { onLines, pullThread } from "../test/pull-threads";
+import { onLines, pullThread, threadComment, threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
 import type { WrittenNowhere } from "./placing";
 import { listedThreads } from "./pull-threads";
@@ -23,11 +23,20 @@ import type { Replies, Replying } from "./replying";
 
 const page = "https://github.com/octo/sample/pull/12";
 
+// The pull request's threads, of which the first, of two comments, is still to be resolved.
+const read = threadsRead({
+  url: page,
+  threads: [
+    pullThread({ comments: [threadComment(), threadComment({ id: "c2" })] }),
+    pullThread({ id: "t2", isResolved: true }),
+  ],
+});
+
 const replying: Replying = { thread: "t1", id: undefined, said: "", where: "line" };
 
 // A view's replies on the page's pull request, of a workspace that has these, which it changes at
 // once, and what the view shows of them now, and the workspace has.
-function viewOf(having: readonly Reply[], onPage: string | null = page) {
+function viewOf(having: readonly Reply[], isRead = true) {
   let kept = having;
   let writing: Replying | undefined;
   let text = "";
@@ -42,7 +51,7 @@ function viewOf(having: readonly Reply[], onPage: string | null = page) {
     changes,
     kept: () => kept,
     now: (): Replies =>
-      repliesOf({ replies: kept, onChange }, onPage ?? undefined, {
+      repliesOf({ replies: kept, onChange }, isRead ? read : undefined, {
         replying: writing,
         box: {
           written: () => text,
@@ -66,14 +75,14 @@ function viewOf(having: readonly Reply[], onPage: string | null = page) {
 }
 
 // What's done in a view: a reply to a thread started, or the one at an index of all those pending to
-// the threads edited, or deleted, with what's typed, and whether it's saved, left, or left for the
-// next.
+// the threads edited, or deleted, with what's typed, and whether it's saved, on its own or to resolve its
+// thread, left, or left for the next.
 interface Step {
   kind: "reply" | "edit" | "delete";
   thread: string;
   at: number;
   text: string;
-  ends: "save" | "cancel" | "neither";
+  ends: "save" | "resolve" | "cancel" | "neither";
 }
 
 const step: fc.Arbitrary<Step> = fc.record({
@@ -84,14 +93,15 @@ const step: fc.Arbitrary<Step> = fc.record({
     fc.constantFrom(" ", "Done.", "  Why?\r\n\tNot é? "),
     fc.string({ unit: "binary" }),
   ),
-  ends: fc.constantFrom("save", "save", "cancel", "neither"),
+  ends: fc.constantFrom("save", "save", "resolve", "resolve", "cancel", "neither"),
 });
 
 // What the view's to show of the replies, in the order they were made.
-type Shown = Pick<Reply, "thread" | "body">;
+type Shown = Pick<Reply, "thread" | "body" | "resolves">;
 
 // Does the step in the view, and gives what it's then to show, of what it was: what was typed,
-// without whitespace at either end, where it's saved and says anything.
+// without whitespace at either end, where it's saved and says anything, which resolves its thread only
+// where that was asked, and can be.
 function shownAfter(
   view: ReturnType<typeof viewOf>,
   shown: readonly Shown[],
@@ -119,20 +129,23 @@ function shownAfter(
     view.now().onCancel();
   } else if (ends === "save") {
     view.now().onSave(view.now().written());
+  } else if (ends === "resolve") {
+    (view.now().savesResolving(thread) ?? view.now().onSave)(view.now().written());
   }
 
-  if (ends !== "save" || body === "") {
+  if (ends === "cancel" || ends === "neither" || body === "") {
     return shown;
   }
 
-  return kind === "reply"
-    ? [...shown, { thread, body }]
-    : shown.map((each) => (each === its ? { thread, body } : each));
+  const resolves = ends === "resolve" && thread === "t1";
+  const now = { thread, body, ...(resolves && { resolves: ["c1", "c2"] }) };
+
+  return kind === "reply" ? [...shown, now] : shown.map((each) => (each === its ? now : each));
 }
 
-// Those of a thread, of all that show.
-function bodiesTo(shown: readonly Shown[], thread: string): string[] {
-  return shown.flatMap((each) => (each.thread === thread ? [each.body] : []));
+// What those of a thread say, of all that show, and which of its comments they were to resolve it after.
+function saidTo(shown: readonly Shown[], thread: string): unknown[] {
+  return shown.flatMap((each) => (each.thread === thread ? [[each.body, each.resolves]] : []));
 }
 
 test("replies are pending to their threads as they're written, edited and deleted, in the order they were made, each with an ID of its own, and those to another pull request's threads stay as they are", () => {
@@ -149,8 +162,8 @@ test("replies are pending to their threads as they're written, edited and delete
 
       const { to, pending } = view.now();
 
-      expect(["t1", "t2"].map((thread) => bodiesTo(to(thread), thread))).toStrictEqual(
-        ["t1", "t2"].map((thread) => bodiesTo(shown, thread)),
+      expect(["t1", "t2"].map((thread) => saidTo(to(thread), thread))).toStrictEqual(
+        ["t1", "t2"].map((thread) => saidTo(shown, thread)),
       );
       expect(pending).toHaveLength(shown.length);
       expect(repliesOn({ replies: view.kept() }, elsewhere.pullRequest)).toStrictEqual([elsewhere]);
@@ -212,11 +225,12 @@ test("an edit says what the reply said as it started, so that one changed meanwh
 });
 
 test("while the pull request isn't read, or nothing's written, saving changes nothing, and there are no replies outside a panel", () => {
-  const unread = viewOf([replyOf()], null);
+  const unread = viewOf([replyOf()], false);
   const idle = viewOf([]);
 
   unread.now().onReply("t1", "line");
   unread.now().onSave("Done.");
+  idle.now().savesResolving("t1")?.("Done.");
   idle.now().onSave("Done.");
 
   expect([unread.now().pending, unread.now().to("t1")]).toStrictEqual([[], []]);
@@ -226,7 +240,7 @@ test("while the pull request isn't read, or nothing's written, saving changes no
   const onEnd = vi.fn<() => void>();
 
   const writing = { replying, box, onStart: () => {}, onEnd };
-  const outside = repliesOf(undefined, page, writing);
+  const outside = repliesOf(undefined, read, writing);
 
   outside.onSave("Done.");
   outside.onDelete(1);
@@ -237,6 +251,20 @@ test("while the pull request isn't read, or nothing's written, saving changes no
     [],
   ]);
   expect(onEnd.mock.calls).toStrictEqual([[]]);
+});
+
+test("only a reply to a thread that can be resolved can resolve it, and one that's to says so, while the pull request's read", () => {
+  const resolving = replyOf({ resolves: ["c1", "c2"] });
+  const { noteOf, savesResolving } = viewOf([resolving]).now();
+  const unread = viewOf([resolving], false).now();
+
+  expect([savesResolving("t2"), savesResolving("t3"), unread.savesResolving("t1")]).toStrictEqual([
+    undefined,
+    undefined,
+    undefined,
+  ]);
+  expect(noteOf(resolving)).toStrictEqual({ said: "Resolves once posted", isWarning: false });
+  expect([noteOf(replyOf()), unread.noteOf(resolving)]).toStrictEqual([undefined, undefined]);
 });
 
 test("discarding the replies deletes all those to the pull request's threads, and no other's", () => {

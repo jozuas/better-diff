@@ -226,7 +226,15 @@ async function onSlowPull(page: Page): Promise<{ posted: () => number; answer: (
         answers.push(resolve);
       });
 
-      return { kind: "posted", url: "", comments: 0, replies: 0, left: [] };
+      return {
+        kind: "posted",
+        url: "",
+        comments: 0,
+        replies: 0,
+        left: [],
+        resolved: 0,
+        unresolved: [],
+      };
     },
   });
 

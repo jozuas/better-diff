@@ -123,7 +123,15 @@ const cames: { came: Came; said: string; toast: string }[] = [
     toast: "Your review didn't get to pull request #12, and nothing was posted.",
   },
   {
-    came: { kind: "posted", comments: 1, replies: 0, hasMessage: false, verdict: "COMMENT" },
+    came: {
+      kind: "posted",
+      comments: 1,
+      replies: 0,
+      hasMessage: false,
+      verdict: "COMMENT",
+      resolved: 0,
+      unresolved: [],
+    },
     said: "It got there: posted 1 comment.",
     toast: "Your review got to pull request #12: posted 1 comment.",
   },

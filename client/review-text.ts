@@ -9,6 +9,12 @@ export interface PendingContents {
   replies: readonly Reply[];
 }
 
+// What's said of what's pending, beside it, and whether that's to be looked at.
+export interface Note {
+  said: string;
+  isWarning: boolean;
+}
+
 // How many comments and replies are pending.
 export function pendingCount({ comments, replies }: PendingContents): number {
   return comments.length + replies.length;

@@ -71,6 +71,8 @@ function allPosted({ comments, replies }: Posted): RpcOutput<typeof postReviewRp
     comments: comments.length,
     replies: replies.length,
     left: [],
+    resolved: new Set(replies.filter(({ resolves }) => resolves).map(({ thread }) => thread)).size,
+    unresolved: [],
   };
 }
 

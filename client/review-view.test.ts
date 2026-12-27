@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { placedComments, postable, pullRequest } from "../test/posting";
-import { threadsRead } from "../test/pull-threads";
+import { pullThread, threadsRead } from "../test/pull-threads";
 import { reviewPrompt } from "./comments";
 import type { Whose } from "./destinations";
 import type { PostQuestion } from "./post-question";
@@ -119,6 +119,21 @@ test("the review says what came of the last try for as long as that's so", () =>
 
   expect(viewOf({ trying: { ...idle, last: ofPending } }).notices).toStrictEqual([ofPending]);
   expect(viewOf({ whose: known, trying: { ...idle, last: ofPending } }).notices).toStrictEqual([]);
+});
+
+test("the review says that a thread wasn't resolved until it is", () => {
+  const last = {
+    severity: "warning",
+    said: "1 thread wasn't resolved.",
+    unresolved: ["t1"],
+  } as const;
+
+  const trying = { ...idle, last };
+  const resolved = { ...other, read: threadsRead({ threads: [pullThread({ isResolved: true })] }) };
+
+  expect(viewOf({ trying }).notices).toStrictEqual([last]);
+  expect(viewOf({ whose: { kind: "unread", pullRequest }, trying }).notices).toStrictEqual([last]);
+  expect(viewOf({ whose: resolved, trying }).notices).toStrictEqual([]);
 });
 
 test("what's being written in the review is told apart by what it's of", () => {

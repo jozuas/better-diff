@@ -48,6 +48,18 @@ const threadComment = z.object({
 
 export type ThreadComment = z.infer<typeof threadComment>;
 
+// Who else has written in a thread since it had just the comments seen, by GitHub's IDs, the last of
+// them, or null for an account that's gone: undefined where nobody has, but in a comment it hides.
+export function writtenSince(
+  seen: readonly string[],
+  comments: readonly Pick<ThreadComment, "id" | "author" | "hidden">[],
+  viewer: string,
+): string | null | undefined {
+  return comments.findLast(
+    ({ id, author, hidden }) => hidden === null && author !== viewer && !seen.includes(id),
+  )?.author;
+}
+
 const thread = z.object({
   // GitHub's.
   id: z.string(),

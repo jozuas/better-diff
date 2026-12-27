@@ -12,6 +12,7 @@ import { paseoUi, pluginId } from "./paseo";
 import type { Daemon } from "./paseo";
 import { notice, postAs } from "./posting";
 import { comment, openReview, pending, review } from "./review";
+import { buttonIn, pendingReply, replyEditor, threadOf } from "./threads";
 import { metadataSetter } from "./workspace-metadata";
 
 // For a daemon whose plugin no other test uses as it stops.
@@ -23,21 +24,35 @@ function questionOf({ repository }: PullOnGitHub): string {
   return `Post 1 comment to ${repository} #12, as ${viewer}?`;
 }
 
-// Comments on the pull request's last line, and has the review be posted by a server that stops as
-// it's submitted, and starts again.
-async function postAndStop(
-  { app, page, daemon }: { app: App; page: Page; daemon: Daemon },
+interface Paseo {
+  app: App;
+  page: Page;
+  daemon: Daemon;
+}
+
+// Has the server that posts the review stop once it's asked GitHub for the field, and start again.
+async function stopAt(
+  { app, page, daemon }: Paseo,
   pull: PullOnGitHub,
+  field: string,
 ): Promise<void> {
-  await openDiscussed(page, app, pull);
-  await comment(page, "delta", "Not needed");
-  await postAs(await openReview(page, 1), "Comment", questionOf(pull));
-  await pull.askedFor("submitPullRequestReview");
+  await pull.askedFor(field);
   // As one who's left, whose page would say the plugin's gone.
   await page.goto("about:blank");
   await paseoUi(daemon, ["paseo", "plugin", "reload", pluginId]);
   await app.showWorkspace();
   await showTab(page, "Commits");
+}
+
+// Comments on the pull request's last line, and has the review be posted by a server that stops as
+// it's submitted, and starts again.
+async function postAndStop(paseo: Paseo, pull: PullOnGitHub): Promise<void> {
+  const { app, page } = paseo;
+
+  await openDiscussed(page, app, pull);
+  await comment(page, "delta", "Not needed");
+  await postAs(await openReview(page, 1), "Comment", questionOf(pull));
+  await stopAt(paseo, pull, "submitPullRequestReview");
 }
 
 // What a workspace keeps of an attempt to post its review that hasn't ended.
@@ -121,5 +136,37 @@ test("a review the host stopped posting once GitHub had it submitted is there on
   expect(await pull.reviews()).toMatchObject([
     { author: "bob" },
     { author: viewer, state: "COMMENTED", body: "", comments: [{ body: "Not needed" }] },
+  ]);
+});
+
+test("a thread the host stopped resolving, once the reply that's to was posted, is resolved as the panel opens again", async ({
+  app,
+  daemon,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await askAbout(repository, pullRequest);
+  const bobs = threadOf(page, "bob");
+
+  await openDiscussed(page, app, pull);
+  await buttonIn(bobs, "Reply to thread").click();
+  await replyEditor(page).fill("So it's heard");
+  await buttonIn(bobs, "Reply and resolve").click();
+  await expect(pendingReply(bobs, "So it's heard")).toContainText("Resolves once posted");
+  await pull.fail({ of: "resolveReviewThread", answer: "hang" });
+  await postAs(
+    await openReview(page, 1),
+    "Comment",
+    `Post 1 reply to ${pull.repository} #12, and resolve 1 thread, as ${viewer}?`,
+  );
+  await stopAt({ app, page, daemon }, pull, "resolveReviewThread");
+
+  await expect(buttonIn(bobs, `Resolved by ${viewer}`)).toBeVisible({ timeout: 20_000 });
+  await expect(pendingReply(page, "So it's heard")).toHaveCount(0);
+  await expect(button(page, "Review")).toBeVisible();
+  expect(await pull.reviews()).toMatchObject([
+    { author: "bob" },
+    { author: viewer, state: "COMMENTED", comments: [{ body: "So it's heard" }] },
   ]);
 });

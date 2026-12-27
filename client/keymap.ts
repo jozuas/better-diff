@@ -64,7 +64,7 @@ const shiftF3 = { ...f3, shift: true } as const;
 // Every key the panel hears, by the place focus is in and the command it gives there. None takes
 // Cmd or Ctrl, which Paseo's own shortcuts take, but the find bar's ⌘F and ⌘G, or Ctrl+F
 // elsewhere, which Paseo leaves free and other apps find with, and ⌘↩, or Ctrl+Enter, in the review,
-// which is open over the rest of Paseo. None takes `?` either, which shows
+// which is open over the rest of Paseo, and in a reply being written, as in its message box. None takes `?` either, which shows
 // Paseo's list of its shortcuts.
 const bindings = [
   { place: "row", command: "down", chords: [down] },
@@ -143,6 +143,7 @@ const bindings = [
   { place: "review", command: "submit", chords: [primaryEnter] },
   { place: "message", command: "submit", chords: [enter] },
   { place: "message", command: "intoList", chords: [down] },
+  { place: "reply", command: "saveAndResolve", chords: [primaryEnter] },
   { place: "verdict", command: "nextVerdict", chords: [right] },
   { place: "verdict", command: "previousVerdict", chords: [left] },
   { place: "verdict", command: "submit", chords: [enter] },
@@ -217,9 +218,9 @@ type Binding = (typeof bindings)[number];
 
 // Where focus is: a file's row, a commit's or a group's heading in the sidebar, the filter, a bar in
 // the diff, a part of a pull request's overview, or a hunk's selected lines, a comment pending on some
-// of them, or a thread of the pull request's, anywhere in the review, its message, its verdict, a
-// comment or a reply that's listed, a thread the sidebar lists, or what else it does of the pull
-// request, a menu, the note threads are sent to an agent with, a picker of the base or the head, the
+// of them, or a thread of the pull request's, a reply being written, anywhere in the review, its
+// message, its verdict, a comment or a reply that's listed, a thread the sidebar lists, or what else it
+// does of the pull request, a menu, the note threads are sent to an agent with, a picker of the base or the head, the
 // find bar, or anywhere in the panel, nowhere in it that keys act on, as on the panel itself after a
 // click on empty space in it, and anywhere in it while a button asks its question, before anything in
 // it hears the key.

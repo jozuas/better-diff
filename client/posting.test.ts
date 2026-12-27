@@ -2,13 +2,15 @@ import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
 
 import type { Posting, Verdict } from "../shared/posting";
+import type { Reply } from "../shared/replies";
 import { placedComments, placedPending, placesOf, postable } from "../test/posting";
 import { threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
 import { attemptId, endPosting, outcomeOf, postableOf, refusalOf } from "./posting";
 import type { Outcome, PostableReview } from "./posting";
 
-const { url } = threadsRead();
+const read = threadsRead();
+const { url } = read;
 
 test("each comment is posted where it goes, or left with why, one that nothing's known of as unread, and none is lost", () => {
   fc.assert(
@@ -16,12 +18,13 @@ test("each comment is posted where it goes, or left with why, one that nothing's
       const comments = pending.map(({ comment }) => comment);
 
       expect(
-        postableOf({ comments, replies: [], message: "Hello" }, placesOf(pending), url),
+        postableOf({ comments, replies: [], message: "Hello" }, placesOf(pending), read),
       ).toStrictEqual({
         comments: pending.flatMap(({ comment, posted }) =>
           posted.map((at) => ({ comment, place: at })),
         ),
         replies: [],
+        resolving: [],
         message: "Hello",
         left: pending.flatMap(({ left }) => left),
       });
@@ -33,10 +36,26 @@ test("only the replies to the pull request's own threads are posted with it", ()
   const other = replyOf({ id: 2, pullRequest: "https://github.com/octo/sample/pull/13" });
   const replies = [replyOf(), other, replyOf({ id: 3 })];
 
-  expect(postableOf({ comments: [], replies, message: "" }, new Map(), url).replies).toStrictEqual([
-    replyOf(),
-    replyOf({ id: 3 }),
-  ]);
+  expect(postableOf({ comments: [], replies, message: "" }, new Map(), read).replies).toStrictEqual(
+    [replyOf(), replyOf({ id: 3 })],
+  );
+});
+
+// The threads a review of the replies resolves.
+function resolving(replies: readonly Reply[]): PostableReview["resolving"] {
+  return postableOf({ comments: [], replies, message: "" }, new Map(), read).resolving;
+}
+
+test("a review posted resolves the threads that the replies posted with it are to", () => {
+  const other = replyOf({
+    pullRequest: "https://github.com/octo/sample/pull/13",
+    resolves: ["c1"],
+  });
+
+  const replies = [replyOf({ id: 2, resolves: ["c1"] }), replyOf({ id: 3 })];
+
+  expect(resolving(replies)).toStrictEqual([{ thread: "t1", by: undefined }]);
+  expect(resolving([other])).toStrictEqual([]);
 });
 
 const verdicts: readonly Verdict[] = ["COMMENT", "APPROVE", "REQUEST_CHANGES"];
@@ -71,7 +90,15 @@ test("a pull request whose conversation is locked takes no verdict, whatever the
   expect(refusals(postable(), true)).toStrictEqual(locked);
 });
 
-const posted: Posting = { kind: "posted", url, comments: 1, replies: 0, left: [] };
+const posted: Posting = {
+  kind: "posted",
+  url,
+  comments: 1,
+  replies: 0,
+  left: [],
+  resolved: 0,
+  unresolved: [],
+};
 
 test("what came of posting is what the server answers, or that it didn't, and why", async () => {
   await expect(
@@ -143,10 +170,13 @@ test("a review that wasn't posted stays open as it is", () => {
   expect(settled.map((outcome) => doneAfter(outcome))).toStrictEqual(settled.map(() => []));
 });
 
-test("the review closes once it's posted, with none of its comments left, by the server or before", () => {
+test("the review closes once it's posted, with none of its comments left, by the server or before, nor a thread it was to resolve", () => {
   expect(doneAfter(posted)).toStrictEqual(["posted", "closed"]);
   expect(doneAfter(posted, { ...review, left: ["gone"] })).toStrictEqual(["posted"]);
   expect(doneAfter({ ...posted, left: ["posted"] })).toStrictEqual(["posted"]);
+  expect(
+    doneAfter({ ...posted, unresolved: [{ thread: "t1", why: { kind: "written", by: "grace" } }] }),
+  ).toStrictEqual(["posted"]);
 });
 
 test("each attempt has an ID of its own, of digits its RPC takes", () => {

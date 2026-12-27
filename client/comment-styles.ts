@@ -34,6 +34,9 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       fontWeight: "600",
       color: theme.colors.statusWarning,
     },
+    // What there is to say of what comes of what's pending, under it.
+    note: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
+    warning: { fontSize: fonts.small, color: theme.colors.statusWarning },
     // Which lines a comment on several is on.
     range: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
     // The comments of a thread on GitHub, each of them, and who wrote it.

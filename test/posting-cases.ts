@@ -39,10 +39,17 @@ function placeOf({ line }: ReviewComment): Input["comments"][number]["place"] {
 
 // What a review can have, by what each says.
 const comments = [commentOf(1, "one"), commentOf(2, "other")];
-const reply = replyOf({ id: 1, body: "reply" });
 const message = "message";
 
-export type Item = "one" | "other" | "reply" | "message";
+// The thread that one of the replies is to resolve, which nobody's written in since.
+const toResolve = "to resolve";
+
+const replies = [
+  replyOf({ id: 1, body: "reply" }),
+  replyOf({ id: 2, thread: toResolve, body: "resolving", resolves: ["their comment"] }),
+];
+
+export type Item = "one" | "other" | "reply" | "resolving" | "message";
 
 type Given = Pick<Input, "comments" | "replies" | "message">;
 
@@ -51,7 +58,7 @@ function given(items: readonly Item[]): Given {
     comments: comments.flatMap((comment) =>
       items.some((item) => item === comment.body) ? [{ comment, place: placeOf(comment) }] : [],
     ),
-    replies: items.includes("reply") ? [reply] : [],
+    replies: replies.filter(({ body }) => items.some((item) => item === body)),
     message: items.includes("message") ? message : "",
   };
 }
@@ -75,7 +82,7 @@ function keeps(items: readonly Item[]): World["metadata"] {
 
 // What there is as the items pend, and nothing's been posted.
 export function pendingWorld(items: readonly Item[]): World {
-  return { metadata: keeps(items), reviews: [], before: [], asMade: [] };
+  return { metadata: keeps(items), reviews: [], resolved: [], before: [], asMade: [] };
 }
 
 // Has the items pend here, in place of those that did.
@@ -117,7 +124,7 @@ function inputOf(attempt: string, items: readonly Item[]): Input {
 }
 
 // A copy of the plugin of its own, started in a stage.
-function copyOf({ reviews }: Asked, stage: number): ReturnType<typeof postings> {
+function copyOf({ reviews, resolve }: Asked, stage: number): ReturnType<typeof postings> {
   const { post, settle } = postings(inTurns(), {
     reviewsOf: () => reviews,
     placesOf: async ({ comments: placed }) => {
@@ -132,6 +139,7 @@ function copyOf({ reviews }: Asked, stage: number): ReturnType<typeof postings> 
         ]),
       );
     },
+    resolve,
     now: () => stage * apart,
   });
 

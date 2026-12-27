@@ -1,3 +1,4 @@
+import type { Resolves } from "../server/finishing";
 import type { GitHubReviews } from "../server/github-reviews";
 import type { Host } from "../server/workspace-metadata";
 import type { Answer, Happening, Operation } from "./posting-world";
@@ -6,6 +7,7 @@ import type { Answer, Happening, Operation } from "./posting-world";
 export interface Asked {
   paseo: Host;
   reviews: GitHubReviews;
+  resolve: Resolves["resolve"];
   // Has it happen, as a user does it.
   happen: (happening: Happening) => Promise<void>;
 }
@@ -95,6 +97,11 @@ function answering(answers: readonly Answer[], onAsked: (asks: Operation) => voi
 
         return came;
       },
+    },
+    resolve: async (_, thread) => {
+      const { came } = await ask({ to: "resolve", thread });
+
+      return came;
     },
     happen: async (happening) => {
       await ask(happening);

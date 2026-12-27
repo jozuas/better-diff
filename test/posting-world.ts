@@ -1,3 +1,4 @@
+import type { Resolves } from "../server/finishing";
 import type { GitHubReviews, ViewerReview } from "../server/github-reviews";
 import { attemptOf } from "../server/review-marker";
 import type { Metadata } from "../shared/kept-review";
@@ -19,10 +20,12 @@ interface Review extends ViewerReview {
   isDeleted: boolean;
 }
 
-// What posting a review changes: what the workspace keeps, and the viewer's reviews on GitHub.
+// What posting a review changes: what the workspace keeps, and on GitHub, the viewer's reviews, and which
+// threads are resolved.
 export interface World {
   metadata: Metadata;
   reviews: Review[];
+  resolved: readonly string[];
   // The reviews as they were before the last change of them, for a list of them that's behind.
   before: Review[];
   // What happens at the moment that the next review's made, before that's answered, one after another.
@@ -50,7 +53,8 @@ export type Operation =
   | { to: "create"; commit: string; body: string; threads: readonly Draft[] }
   | { to: "reply"; id: string; body: string }
   | { to: "submit"; id: string; verdict: Verdict; body: string }
-  | { to: "remove"; id: string };
+  | { to: "remove"; id: string }
+  | { to: "resolve"; thread: string };
 
 type Came<Asked extends keyof GitHubReviews> = Awaited<ReturnType<GitHubReviews[Asked]>>;
 
@@ -64,6 +68,7 @@ export type Answer =
   | { to: "reply"; came: Came<"reply"> }
   | { to: "submit"; came: Came<"submit"> }
   | { to: "remove"; came: Came<"remove"> }
+  | { to: "resolve"; came: Awaited<ReturnType<Resolves["resolve"]>> }
   // The host doesn't answer, so asking it fails.
   | { to: "nothing" };
 
@@ -295,6 +300,18 @@ export function done(world: World, operation: Operation, rules: Rules): Done {
 
   if (operation.to === "create") {
     return created(world, operation, rules);
+  }
+
+  if (operation.to === "resolve") {
+    const { to, thread } = operation;
+    const { resolved } = world;
+
+    return resolved.includes(thread)
+      ? { world, answer: { to, came: { kind: "already" } } }
+      : {
+          world: { ...world, resolved: [...resolved, thread] },
+          answer: { to, came: { kind: "resolved" } },
+        };
   }
 
   return operation.to === "reply" || operation.to === "submit" || operation.to === "remove"

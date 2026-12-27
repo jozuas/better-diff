@@ -85,6 +85,7 @@ async function settled(host: ReviewHost, now: number, attempt: string | null): P
   const { settle } = postings(inTurns(), {
     reviewsOf: () => reviews,
     placesOf: unasked,
+    resolve: unasked,
     now: () => now,
   });
 
@@ -166,7 +167,28 @@ test("what came of an attempt is what it posted, and isn't said where an earlier
   );
 
   await expect(settled(host, 120_001, "one")).resolves.toStrictEqual(
-    isSettled({ kind: "posted", verdict: "APPROVE", comments: 2, replies: 1, hasMessage: true }),
+    isSettled({
+      kind: "posted",
+      verdict: "APPROVE",
+      comments: 2,
+      replies: 1,
+      hasMessage: true,
+      resolved: 0,
+      unresolved: [],
+    }),
   );
   await expect(settled(host, 120_001, "earlier")).resolves.toStrictEqual(isSettled(null));
+});
+
+test("what an earlier version of the plugin kept that an attempt posted resolved no thread", async () => {
+  const host = reviewHost();
+  const summary = { verdict: "COMMENT", comments: 0, replies: 2, hasMessage: false } as const;
+
+  host.add("w", {
+    [`${prefix}one`]: { state: "posted", at: 0, items: [], message: null, summary },
+  });
+
+  await expect(settled(host, 1, "one")).resolves.toStrictEqual(
+    isSettled({ kind: "posted", ...summary, resolved: 0, unresolved: [] }),
+  );
 });

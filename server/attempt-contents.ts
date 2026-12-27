@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
 import type { postedSummary, PullPlace } from "../shared/posting";
+import { seenComments } from "../shared/replies";
 import type { Reply } from "../shared/replies";
 import type { ReviewComment } from "../shared/review";
 import type { ViewerReview } from "./github-reviews";
@@ -16,12 +17,21 @@ export const item = z.object({ kept: z.string(), sent: z.string() });
 
 type Item = z.infer<typeof item>;
 
+// A thread a reply is to resolve once it's posted, by GitHub's ID, and the comments it had then.
+export const toResolve = z.object({ thread: z.string(), seen: seenComments });
+
+type ToResolve = z.infer<typeof toResolve>;
+
+export const replyItems = z.array(item.extend({ resolves: toResolve.exactOptional() }));
+
+type ReplyItem = z.infer<typeof replyItems>[number];
+
 type PostedSummary = z.infer<typeof postedSummary>;
 
 // What an attempt to post a review posts, or of that, what was posted.
 export interface Contents {
   comments: readonly Item[];
-  replies: readonly Item[];
+  replies: readonly ReplyItem[];
   // None where it wasn't posted.
   message: Item | null;
 }
@@ -49,7 +59,7 @@ export function summaryOf({
   comments,
   replies,
   message,
-}: Contents): Omit<PostedSummary, "verdict"> {
+}: Contents): Pick<PostedSummary, "comments" | "replies" | "hasMessage"> {
   return {
     comments: comments.length,
     replies: replies.length,
@@ -65,8 +75,21 @@ export function commentItem(comment: ReviewComment, { path, line, start }: PullP
   return { kept: hashOf(comment), sent: sentThread(path, line, start?.line ?? null, comment.body) };
 }
 
-export function replyItem(reply: Reply): Item {
-  return { kept: hashOf(reply), sent: sentText(reply.body) };
+export function replyItem(reply: Reply): ReplyItem {
+  const { thread, body, resolves: seen } = reply;
+
+  return { kept: hashOf(reply), sent: sentText(body), ...(seen && { resolves: { thread, seen } }) };
+}
+
+// The threads the replies are to resolve, each once, by the last reply to it that is.
+export function resolvedBy(replies: readonly ReplyItem[]): ToResolve[] {
+  const threads = new Map(
+    replies.flatMap(({ resolves }) =>
+      resolves === undefined ? [] : [[resolves.thread, resolves] as const],
+    ),
+  );
+
+  return [...threads.values()];
 }
 
 // The message, and what the review says for it.

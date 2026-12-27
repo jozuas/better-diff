@@ -5,6 +5,8 @@ import type { ThreadsRead } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import { bodyOf } from "../shared/review";
 import type { ReviewComment } from "./comments";
+import { toResolveBy } from "./resolves";
+import type { ToResolve } from "./resolves";
 
 type PostInput = RpcInput<typeof postReviewRpc>;
 
@@ -17,6 +19,8 @@ export type CommentPlaces = ReadonlyMap<number, CommentPlace> | null;
 export interface PostableReview extends Pick<PostInput, "message"> {
   comments: PostInput["comments"];
   replies: readonly Reply[];
+  // The threads those are to resolve once they're posted.
+  resolving: readonly ToResolve[];
   left: readonly Unpostable[];
 }
 
@@ -27,20 +31,22 @@ export interface Pending {
   message: string;
 }
 
-// What of what's pending can be posted to the pull request with the page, by where its comments go: a
-// reply is to a thread of one pull request, and stays pending while the branch has another.
+// What of what's pending can be posted to the pull request, as it was last read, by where its comments
+// go: a reply is to a thread of one pull request, and stays pending while the branch has another.
 export function postableOf(
   { comments, replies, message }: Pending,
   places: ReadonlyMap<number, CommentPlace>,
-  url: string,
+  read: Pick<ThreadsRead, "url" | "threads" | "viewer">,
 ): PostableReview {
   const placed = comments.map((comment) => ({ comment, at: places.get(comment.id) }));
+  const ofPull = replies.filter(({ pullRequest }) => pullRequest === read.url);
 
   return {
     comments: placed.flatMap(({ comment, at }) =>
       at?.kind === "postable" ? [{ comment, place: at.place }] : [],
     ),
-    replies: replies.filter(({ pullRequest }) => pullRequest === url),
+    replies: ofPull,
+    resolving: toResolveBy(ofPull, read),
     message,
     left: placed.flatMap(({ at = { kind: "not", why: "unread" } }) =>
       at.kind === "not" ? [at.why] : [],
@@ -87,9 +93,15 @@ function isUnsettled(outcome: Outcome): boolean {
   return outcome.kind === "stopped" ? outcome.why === "unsettled" : outcome.kind === "lost";
 }
 
-// Whether all of the review was posted, so that nothing's left to look over.
+// Whether all of the review was posted, and resolved the threads it was to, so that nothing's left to look
+// over.
 function isAllPosted(outcome: Outcome, { left }: PostableReview): boolean {
-  return outcome.kind === "posted" && outcome.left.length === 0 && left.length === 0;
+  return (
+    outcome.kind === "posted" &&
+    outcome.left.length === 0 &&
+    outcome.unresolved.length === 0 &&
+    left.length === 0
+  );
 }
 
 interface Posters {

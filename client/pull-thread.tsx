@@ -86,6 +86,7 @@ function RepliesShown({
           shown={replyKey(reply.id)}
           label="Pending reply"
           body={reply.body}
+          note={replies.noteOf(reply)}
           edit="Edit reply"
           face={deleteReply}
           review={review}

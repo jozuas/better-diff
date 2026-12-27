@@ -5,9 +5,15 @@ import { useContext, useMemo } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import { FontSizesContext } from "./fonts";
+import { Hoverable } from "./hoverable";
 import { IconButton } from "./icon-button";
+import { stillUnresolved } from "./posting-told";
 import type { ReviewNotice, Severity } from "./posting-told";
+import { PullThreadsContext } from "./pull-context";
+import type { ListedThread } from "./pull-threads";
 import { TextButton } from "./text-button";
+import { wholeWhere, whereSaid } from "./thread-listing";
+import { pageOf } from "./thread-said";
 
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
@@ -40,6 +46,14 @@ function useStyles(theme: PluginTheme) {
           lineHeight: Math.round(1.4 * fonts.small),
           color: theme.colors.foreground,
         },
+        links: {
+          flexDirection: "row",
+          flexWrap: "wrap",
+          alignItems: "center",
+          columnGap: 12,
+          rowGap: 4,
+        },
+        thread: { borderRadius: 4 },
         link: { fontSize: fonts.small, color: theme.colors.accent },
       }),
       icon: fonts.buttonIcon,
@@ -86,6 +100,67 @@ function Page({
   );
 }
 
+interface UnresolvedProps {
+  // The threads it says weren't resolved, those that still aren't, and what shows one in its diff.
+  unresolved: readonly ListedThread[];
+  onShowThread: (thread: ListedThread) => void;
+  theme: PluginTheme;
+}
+
+// A thread to resolve yet, in the diff that shows it, or where none does, on GitHub.
+function Unresolved({
+  listed,
+  onShowThread,
+  theme,
+}: Pick<UnresolvedProps, "onShowThread" | "theme"> & { listed: ListedThread }): ReactElement {
+  const styles = useStyles(theme);
+  const where = <Text style={styles.link}>{whereSaid(listed)}</Text>;
+
+  return listed.file === undefined ? (
+    <ExternalLink
+      href={pageOf(listed.thread)}
+      accessibilityLabel={`Open thread on ${wholeWhere(listed)} on GitHub`}
+    >
+      {where}
+    </ExternalLink>
+  ) : (
+    <Hoverable
+      accessibilityRole="button"
+      accessibilityLabel={`Show thread on ${wholeWhere(listed)}`}
+      style={styles.thread}
+      onPress={() => {
+        onShowThread(listed);
+      }}
+    >
+      {() => where}
+    </Hoverable>
+  );
+}
+
+// Those, and the page to go to for what's said, if there are any.
+function Links({
+  url,
+  unresolved,
+  onShowThread,
+  theme,
+}: UnresolvedProps & Pick<ReviewNotice, "url">): ReactElement | null {
+  const styles = useStyles(theme);
+
+  return url === undefined && unresolved.length === 0 ? null : (
+    <View style={styles.links}>
+      <Page url={url} theme={theme} />
+      {unresolved.map((listed) => (
+        <Unresolved
+          key={listed.thread.id}
+          listed={listed}
+          onShowThread={onShowThread}
+          theme={theme}
+        />
+      ))}
+    </View>
+  );
+}
+
 interface NoticeButtonsProps {
   // Tries again what it's about, where there's something to, and takes it away, where that's for the
   // reader to do.
@@ -114,13 +189,19 @@ function NoticeButtons({ onRetry, onDismiss, theme }: NoticeButtonsProps): React
   );
 }
 
-interface NoticeProps extends NoticeButtonsProps {
+interface NoticeProps extends NoticeButtonsProps, UnresolvedProps {
   notice: ReviewNotice;
 }
 
-// Something the review says at its top, with a link to the page to go to for it, or what tries again
-// what it's about.
-function NoticeBox({ notice, theme, ...buttons }: NoticeProps): ReactElement {
+// Something the review says at its top, with a link to the page to go to for it, and to each of the
+// threads that are to be resolved yet, or what tries again what it's about.
+function NoticeBox({
+  notice,
+  unresolved,
+  onShowThread,
+  theme,
+  ...buttons
+}: NoticeProps): ReactElement {
   const styles = useStyles(theme);
   const { severity, said, url } = notice;
 
@@ -133,14 +214,14 @@ function NoticeBox({ notice, theme, ...buttons }: NoticeProps): ReactElement {
         <Text selectable style={styles.said}>
           {said}
         </Text>
-        <Page url={url} theme={theme} />
+        <Links url={url} unresolved={unresolved} onShowThread={onShowThread} theme={theme} />
       </View>
       <NoticeButtons theme={theme} {...buttons} />
     </View>
   );
 }
 
-interface NoticesProps {
+interface NoticesProps extends Pick<UnresolvedProps, "onShowThread"> {
   notices: readonly ReviewNotice[];
   // What came of the last try, which can be dismissed.
   last: ReviewNotice | undefined;
@@ -155,14 +236,19 @@ export function Notices({
   last,
   onRetry,
   onDismiss,
+  onShowThread,
   theme,
 }: NoticesProps): ReactElement[] {
+  const listed = useContext(PullThreadsContext)?.listed ?? [];
+
   return notices.map((notice) => (
     <NoticeBox
       key={notice.said}
       notice={notice}
       onRetry={notice.retries === true ? onRetry : undefined}
       onDismiss={notice === last ? onDismiss : undefined}
+      unresolved={stillUnresolved(notice, listed)}
+      onShowThread={onShowThread}
       theme={theme}
     />
   ));

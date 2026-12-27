@@ -47,6 +47,13 @@ function byId(one: Reply, other: Reply): number {
   return one.id - other.id;
 }
 
+type Edit = Extract<ReplyChange, { kind: "edit" }>;
+
+// The reply once it's edited, which resolves its thread only where the edit says so.
+function edited({ id, pullRequest, thread }: Reply, { body, resolves }: Edit): Reply {
+  return { id, pullRequest, thread, body, ...(resolves && { resolves }) };
+}
+
 // The replies once the change is made.
 function changed(replies: readonly Reply[], change: ReplyChange): readonly Reply[] {
   if (change.kind === "add") {
@@ -60,7 +67,7 @@ function changed(replies: readonly Reply[], change: ReplyChange): readonly Reply
   }
 
   return replies.map((each) =>
-    each.id === change.id && each.body === change.said ? { ...each, body: change.body } : each,
+    each.id === change.id && each.body === change.said ? edited(each, change) : each,
   );
 }
 

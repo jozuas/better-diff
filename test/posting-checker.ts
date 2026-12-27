@@ -112,7 +112,7 @@ const lost = { kind: "unanswered", reason: "No answer" } as const;
 const refused = { kind: "refused", reason: "Refused" } as const;
 
 // What GitHub's asked to change, which it can do though its answer never comes, or long after.
-const changes = ["create", "reply", "submit", "remove"] as const;
+const changes = ["create", "reply", "submit", "remove", "resolve"] as const;
 
 function changeOf(to: Operation["to"]): (typeof changes)[number] | undefined {
   return changes.find((change) => change === to);
@@ -126,9 +126,20 @@ function unanswered({ to }: Operation): Answer {
 
   const change = changeOf(to);
 
-  return change === undefined
-    ? { to: "nothing" }
+  if (change === undefined) {
+    return { to: "nothing" };
+  }
+
+  return change === "resolve"
+    ? { to: change, came: lost }
     : { to: change, came: { kind: "unsure", failure: lost } };
+}
+
+// What's answered where GitHub refuses the change.
+function refusedTo(change: (typeof changes)[number]): Answer {
+  return change === "resolve"
+    ? { to: change, came: refused }
+    : { to: change, came: { kind: "notDone", failure: refused } };
 }
 
 // One thing that can come of what's asked.
@@ -178,11 +189,7 @@ function outcomesOf(world: World, asks: Operation, rules: Rules, canFail: boolea
     ...(change === undefined
       ? []
       : [
-          {
-            ...fault,
-            said: ", which is refused",
-            answer: { to: change, came: { kind: "notDone", failure: refused } } as const,
-          },
+          { ...fault, said: ", which is refused", answer: refusedTo(change) },
           { ...fault, said: ", which isn't answered, and can be done yet", answer, late: [asks] },
           {
             ...fault,

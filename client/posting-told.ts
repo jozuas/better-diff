@@ -1,3 +1,6 @@
+import { unresolvedOf } from "./pull-threads";
+import type { ListedThread } from "./pull-threads";
+
 // How what's said matters: that it's done, that something's to be looked at, that it failed, or that
 // something's awaited.
 export type Severity = "done" | "warning" | "error" | "waiting";
@@ -10,8 +13,10 @@ export interface ReviewNotice {
   url?: string | undefined;
   // Whether there's something to try again.
   retries?: boolean;
-  // How many comments it says still pend.
+  // How many comments it says still pend, and which threads that replies posted were to resolve it says
+  // aren't, by GitHub's IDs.
   left?: number;
+  unresolved?: readonly string[];
   // Whether it's of a review the viewer has pending on GitHub, or of an agent it was sent to.
   isOfPending?: boolean;
   isOfAgent?: boolean;
@@ -88,11 +93,31 @@ export function openness(): Openness {
   };
 }
 
-// Whether what the notice is about is still so: as many comments pending as it says do, or more, and no
-// review pending on GitHub known of, which is what the review says then.
+// What a notice's still so by: how many comments are pending, whether the viewer's known to have a review
+// pending on GitHub, and which of the pull request's threads, by their IDs, are resolved.
+export interface ReviewNow {
+  comments: number;
+  hasPending: boolean;
+  resolved: ReadonlySet<string>;
+}
+
+// Those of the threads the notice says aren't resolved that still aren't, as they're listed.
+export function stillUnresolved(
+  { unresolved = [] }: ReviewNotice,
+  listed: readonly ListedThread[],
+): ListedThread[] {
+  return unresolvedOf(listed).filter(({ thread }) => unresolved.includes(thread.id));
+}
+
+// Whether what the notice is about is still so: as many comments pending as it says do, or more, or any
+// of the threads unresolved that it says are, and no review pending on GitHub known of, which is what the
+// review says then.
 export function isStill(
-  { left = 0, isOfPending = false }: ReviewNotice,
-  now: { comments: number; hasPending: boolean },
+  { left = 0, unresolved = [], isOfPending = false }: ReviewNotice,
+  { comments, hasPending, resolved }: ReviewNow,
 ): boolean {
-  return now.comments >= left && !(isOfPending && now.hasPending);
+  const isLeft = left > 0 && comments >= left;
+  const isUnresolved = unresolved.some((thread) => !resolved.has(thread));
+
+  return (isLeft || isUnresolved || left + unresolved.length === 0) && !(isOfPending && hasPending);
 }

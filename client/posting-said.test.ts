@@ -88,6 +88,20 @@ test("what's asked before a review's posted says how many of what are posted, wh
   );
 });
 
+test("what's asked says how many threads it resolves, but for those someone has written in since", () => {
+  const resolving = [
+    { thread: "t1", by: undefined },
+    { thread: "t2", by: "grace" },
+    { thread: "t3", by: undefined },
+  ];
+
+  expect(questions(postable({ replies: [replyOf()], resolving }))).toStrictEqual([
+    "Post 1 reply to octo/sample #12, and resolve 2 threads, as ada?",
+    "Approve octo/sample #12 with 1 reply, and resolve 2 threads, as ada?",
+    "Request changes to octo/sample #12 with 1 reply, and resolve 2 threads, as ada?",
+  ]);
+});
+
 test("an approval alone asks for only that, though it leaves comments, or has a message of whitespace", () => {
   expect(questions(postable({ left: ["gone"], message: " " }))[1]).toBe(
     "Approve octo/sample #12, as ada?",
@@ -116,7 +130,15 @@ function told(outcome: Outcome, verdict: Verdict = "COMMENT", review = postable(
   return toldOf(outcome, { pullRequest, verdict, review });
 }
 
-const posted: Posting = { kind: "posted", url, comments: 3, replies: 1, left: [] };
+const posted: Posting = {
+  kind: "posted",
+  url,
+  comments: 3,
+  replies: 1,
+  left: [],
+  resolved: 0,
+  unresolved: [],
+};
 
 test("once a review's posted, it says what was, as the server counts it, by each verdict, and a toast says where too", () => {
   const review = postable({ comments: placedComments(3), replies: [replyOf()] });
@@ -127,6 +149,7 @@ test("once a review's posted, it says what was, as the server counts it, by each
     toast: "Posted 3 comments and 1 reply to pull request #12.",
     url,
     left: 0,
+    unresolved: [],
   });
   expect(told(posted, "APPROVE", review)).toMatchObject({
     said: "Approved with 3 comments and 1 reply.",
@@ -160,6 +183,7 @@ test("once some of a review's posted, it says how many comments are still pendin
       "Posted 1 comment to pull request #12. 3 comments are still pending: the review says why.",
     url,
     left: 3,
+    unresolved: [],
   });
   expect(told(some, "COMMENT", postable({ comments }))).toMatchObject({
     severity: "warning",
@@ -167,6 +191,29 @@ test("once some of a review's posted, it says how many comments are still pendin
     toast: "Posted 1 comment to pull request #12. 1 comment is still pending: the review says why.",
     left: 1,
   });
+});
+
+// A thread someone wrote in before it was to be resolved.
+const stays: Extract<Posting, { kind: "posted" }>["unresolved"] = [
+  { thread: "t2", why: { kind: "written", by: "grace" } },
+];
+
+test("once a review's posted, it says how many threads it resolved, and as something to look at, which it didn't", () => {
+  const replied: Posting = { ...posted, comments: 0, replies: 2, resolved: 2 };
+
+  expect(told(replied)).toMatchObject({
+    severity: "done",
+    said: "Posted 2 replies, and resolved 2 threads.",
+    toast: "Posted 2 replies to pull request #12, and resolved 2 threads.",
+  });
+  expect(told({ ...replied, resolved: 1, unresolved: stays, left: ["posted"] })).toMatchObject({
+    severity: "warning",
+    said: "Posted 2 replies, and resolved 1 thread. 1 comment is still pending: it says why below. 1 thread wasn't resolved: grace has written since.",
+    toast:
+      "Posted 2 replies to pull request #12, and resolved 1 thread. 1 comment is still pending: the review says why. 1 thread wasn't resolved: grace has written since.",
+    unresolved: ["t2"],
+  });
+  expect(told({ ...replied, resolved: 0, unresolved: stays })?.severity).toBe("warning");
 });
 
 test("where something stopped it, it says what, and what to do, with the page to go to for it", () => {
@@ -233,16 +280,37 @@ test("where it isn't known whether the review was posted, nothing's said to have
 });
 
 test("once it's known what came of a try GitHub didn't answer, it says what got there, by its verdict", () => {
-  const came = { kind: "posted", comments: 2, replies: 1 } as const;
+  const came = { kind: "posted" as const, comments: 2, replies: 1, resolved: 0, unresolved: [] };
 
   expect(cameSaid({ ...came, verdict: "COMMENT", hasMessage: true }, pullRequest)).toStrictEqual({
     severity: "done",
     said: "It got there: posted 2 comments, 1 reply and your message.",
     toast: "Your review got to pull request #12: posted 2 comments, 1 reply and your message.",
+    unresolved: [],
   });
   expect(
     cameSaid({ ...came, verdict: "REQUEST_CHANGES", hasMessage: false }, pullRequest).said,
   ).toBe("It got there: requested changes with 2 comments and 1 reply.");
+});
+
+test("once it's known what came of a try GitHub didn't answer, it says which threads it resolved, and which it didn't", () => {
+  const came = {
+    kind: "posted",
+    verdict: "COMMENT",
+    comments: 0,
+    replies: 2,
+    hasMessage: false,
+    resolved: 1,
+    unresolved: stays,
+  } as const;
+
+  expect(cameSaid({ ...came, unresolved: [...stays] }, pullRequest)).toStrictEqual({
+    severity: "warning",
+    said: "It got there: posted 2 replies, and resolved 1 thread. 1 thread wasn't resolved: grace has written since.",
+    toast:
+      "Your review got to pull request #12: posted 2 replies, and resolved 1 thread. 1 thread wasn't resolved: grace has written since.",
+    unresolved: ["t2"],
+  });
 });
 
 test("once it's known that a try GitHub didn't answer posted nothing, it says so, and where it isn't known, that it's over", () => {

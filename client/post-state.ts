@@ -6,7 +6,7 @@ import type { CommentPlaces, Pending, PostableReview } from "./posting";
 import type { Settled } from "./posting-queries";
 import { checking } from "./posting-said";
 import { isStill } from "./posting-told";
-import type { ReviewNotice } from "./posting-told";
+import type { ReviewNotice, ReviewNow } from "./posting-told";
 import { failureSaid } from "./pull-said";
 
 type Named = Pick<PullRequest, "number" | "host">;
@@ -14,7 +14,10 @@ type Named = Pick<PullRequest, "number" | "host">;
 // What's known of whether a review can be posted to the pull request, as its threads were read.
 interface Readiness {
   pullRequest: Named;
-  read: Pick<ThreadsRead, "pending" | "unfetched" | "url" | "isLocked" | "isOwn">;
+  read: Pick<
+    ThreadsRead,
+    "pending" | "unfetched" | "url" | "isLocked" | "isOwn" | "threads" | "viewer"
+  >;
   settled: Settled;
   // Where the comments go, undefined until it's known, and why it couldn't be read, if it couldn't.
   places: CommentPlaces | undefined;
@@ -92,7 +95,7 @@ export function postStateOf(
 
   return settled === "asking" || places === undefined
     ? finding
-    : { kind: "ready", review: postableOf(pending, places, read.url) };
+    : { kind: "ready", review: postableOf(pending, places, read) };
 }
 
 // What the review says at its top: what came of the last try to send it to an agent, or to post it, for as
@@ -100,7 +103,7 @@ export function postStateOf(
 export function noticesOf(
   state: PostState,
   last: ReviewNotice | undefined,
-  now: { comments: number; hasPending: boolean },
+  now: ReviewNow,
 ): ReviewNotice[] {
   const stops = state.kind === "stopped" ? [state.notice] : [];
 

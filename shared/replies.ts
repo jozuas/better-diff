@@ -3,6 +3,10 @@ import { z } from "zod";
 
 const replyId = z.int().positive();
 
+// The comments of a thread as a reply to it was saved, by GitHub's IDs, where the thread's to be
+// resolved once the reply's posted, but not where someone else has written in it since.
+export const seenComments = z.array(z.string());
+
 // A reply that's pending, kept until it's posted, and edited or deleted until then: to a thread, by
 // GitHub's id, of the pull request with the page, as a workspace's branch can come to have another.
 export const reply = z.object({
@@ -10,6 +14,7 @@ export const reply = z.object({
   pullRequest: z.string(),
   thread: z.string(),
   body: z.string(),
+  resolves: seenComments.exactOptional(),
 });
 
 export type Reply = z.infer<typeof reply>;
@@ -18,8 +23,15 @@ export type Reply = z.infer<typeof reply>;
 export const replyChange = z.discriminatedUnion("kind", [
   // A reply made: pending after those made before it, unless one already has its id.
   z.object({ kind: z.literal("add"), reply }),
-  // What a reply edited says, but only while it says what it said as the edit started.
-  z.object({ kind: z.literal("edit"), id: replyId, body: z.string(), said: z.string() }),
+  // What a reply edited says, and whether it resolves its thread from then on, but only while it says
+  // what it said as the edit started.
+  z.object({
+    kind: z.literal("edit"),
+    id: replyId,
+    body: z.string(),
+    said: z.string(),
+    resolves: seenComments.exactOptional(),
+  }),
   z.object({ kind: z.literal("delete"), id: replyId }),
 ]);
 

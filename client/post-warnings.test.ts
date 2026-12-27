@@ -9,15 +9,17 @@ const { apart: unknown } = { apart: undefined };
 function warnings({
   state = "open",
   left = [],
+  resolving = [],
   ...given
 }: Partial<Pick<PostFacts, "verdict" | "apart">> & {
   state?: PostFacts["read"]["state"];
   left?: PostFacts["review"]["left"];
+  resolving?: PostFacts["review"]["resolving"];
 }): string[] {
   return postWarnings({
     read: { state, head: "fe724fbd00aa" },
     verdict: "APPROVE",
-    review: postable({ left }),
+    review: postable({ left, resolving }),
     apart: unknown,
     ...given,
   });
@@ -64,5 +66,17 @@ test("the question asked before a review's posted says how many commits aren't p
     "Approves fe724fb, 1 commit newer than what you've read",
     "2 commits aren't pushed yet",
     "1 comment can't be posted and stays pending",
+  ]);
+});
+
+test("the question asked before a review's posted says last which threads its replies won't resolve, though they were to", () => {
+  const resolving = [
+    { thread: "t1", by: "grace" },
+    { thread: "t2", by: undefined },
+  ];
+
+  expect(warnings({ left: ["gone"], resolving })).toStrictEqual([
+    "1 comment can't be posted and stays pending",
+    "1 thread won't be resolved: grace has written since",
   ]);
 });

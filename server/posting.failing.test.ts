@@ -168,7 +168,15 @@ test(
 
       await expect(cameOf(null)).resolves.toStrictEqual({
         isSettled: true,
-        came: { kind: "posted", verdict: "APPROVE", comments: 1, replies: 0, hasMessage: true },
+        came: {
+          kind: "posted",
+          verdict: "APPROVE",
+          comments: 1,
+          replies: 0,
+          hasMessage: true,
+          resolved: 0,
+          unresolved: [],
+        },
       });
       expect(posted()).toMatchObject([{ ...once[0], state: "APPROVED" }]);
       expect(pending()).toStrictEqual(nothing);

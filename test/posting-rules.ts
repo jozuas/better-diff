@@ -23,7 +23,8 @@ export type Rule =
   | "a review that's lost its mark is known by what it says"
   | "an error doesn't say that nothing was done"
   | "what the user adds to a review isn't touched"
-  | "another copy's attempt is left alone at first";
+  | "another copy's attempt is left alone at first"
+  | "the threads left to resolve are kept";
 
 const prefix = "better-diff.posting.";
 
@@ -44,7 +45,7 @@ function same<Value>(value: Value): Value {
 }
 
 function withChanges(
-  { paseo, reviews, happen }: Asked,
+  { paseo, reviews, resolve, happen }: Asked,
   { reads = same, keeps = same, lists = same, sees = same, told = same }: Changes,
 ): Asked {
   // Whether its review is there, and not submitted yet.
@@ -91,6 +92,7 @@ function withChanges(
 
   return {
     happen,
+    resolve,
     reviews: changed,
     paseo: {
       workspaces: {
@@ -233,6 +235,15 @@ const leavingOut: Record<Rule, (id: string) => Changes> = {
       withAttempts(metadata, (other, attempt) => [
         other,
         other === id ? attempt : { ...z.record(z.string(), z.json()).parse(attempt), at: longAgo },
+      ]),
+  }),
+  "the threads left to resolve are kept": () => ({
+    keeps: (patch) =>
+      withAttempts(patch, (id, attempt) => [
+        id,
+        attempt !== null && attempts.parse(attempt).state === "posted"
+          ? { ...z.record(z.string(), z.json()).parse(attempt), resolves: null }
+          : attempt,
       ]),
   }),
 };

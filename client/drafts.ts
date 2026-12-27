@@ -27,10 +27,12 @@ export interface DraftBox {
   onCancel: () => void;
 }
 
-// What its box says: what the button that saves it says, and the one that leaves it, by what it's
-// called, and how it looks, which asks first once it's pressed where that `asks`.
+// What its box says: what the button that saves it says, and the one that has a reply resolve its thread
+// too, where it can, and the one that leaves it, by what it's called, and how it looks, which asks first
+// once it's pressed where that `asks`.
 export interface DraftSaid {
   saves: string;
+  resolves: string | undefined;
   leaves: LeavesSaid;
 }
 
@@ -47,9 +49,22 @@ export function leavesSaid(asks: boolean, said: LeavesSaid): LeavesSaid {
   return asks ? { label: discard, name: discard, look: "armed" } : said;
 }
 
-export function draftSaid(said: EditorSaid, { kept }: Draft, asks: boolean): DraftSaid {
+// What saves a draft: plainly, or as it's `asked`, where a reply can, so that it resolves its thread too.
+export function saving<Save>(plainly: Save, resolving: Save | undefined, asked: boolean): Save {
+  return asked && resolving !== undefined ? resolving : plainly;
+}
+
+export function draftSaid(
+  said: EditorSaid,
+  { kept }: Draft,
+  asks: boolean,
+  canResolve: boolean,
+): DraftSaid {
+  const resolves = kept === undefined ? "Reply and resolve" : "Save and resolve";
+
   return {
     saves: kept === undefined ? said.button : "Save",
+    resolves: canResolve ? resolves : undefined,
     leaves: leavesSaid(asks, { label: "Cancel", name: said.cancel, look: "plain" }),
   };
 }

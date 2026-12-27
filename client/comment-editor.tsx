@@ -10,16 +10,18 @@ import { useCaretAtEnd } from "./caret";
 import { useCommentStyles } from "./comment-styles";
 import { editorKey, editorKeyUp } from "./comments";
 import type { CommentTarget } from "./comments";
-import { draftSaid, losesWords } from "./drafts";
-import type { DraftBox } from "./drafts";
+import { draftSaid, losesWords, saving } from "./drafts";
+import type { DraftBox, DraftSaid } from "./drafts";
 import { KeyboardFocusContext } from "./focus";
 import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useKeyUp, useKeys } from "./keyboard";
+import { chordOf, chordText, commandOf } from "./keymap";
 import { RangeLabel } from "./pending-card";
 import type { Review } from "./review-context";
 import { editorSaid } from "./review-text";
 import type { EditorSaid } from "./review-text";
+import { shortcutText } from "./shortcuts";
 import { TextButton } from "./text-button";
 import { ignoreTypedOn } from "./typed-keys";
 import { nothingFocused, onMac } from "./web";
@@ -33,6 +35,8 @@ export interface CommentEditorProps {
   kept?: string | undefined;
   // What it's called, and its buttons.
   said?: EditorSaid;
+  // Saves a reply that's to resolve its thread once it's posted, where it can.
+  onSaveResolving?: ((text: string) => void) | undefined;
   // Moves focus on from it, before it's saved or left, as it's gone then.
   onLeave: () => void;
   inputRef?: RefObject<NativeTextInput | null>;
@@ -66,8 +70,56 @@ function useDraftInput(
   return input;
 }
 
+interface SaveButtonsProps extends Pick<DraftSaid, "saves" | "resolves"> {
+  // What the first is called.
+  name: string;
+  disabled: boolean;
+  onSave: (resolving: boolean) => void;
+  theme: PluginTheme;
+}
+
+// What saves what's written, and what saves a reply so that it resolves its thread too, where it can.
+function SaveButtons({
+  saves,
+  resolves,
+  name,
+  disabled,
+  onSave,
+  theme,
+}: SaveButtonsProps): ReactElement {
+  return (
+    <>
+      {resolves === undefined ? null : (
+        <TextButton
+          label={resolves}
+          accessibilityLabel={resolves}
+          look="plain"
+          disabled={disabled}
+          onPress={() => {
+            onSave(true);
+          }}
+          shortcut={shortcutText(chordOf("reply", "saveAndResolve", onMac()), onMac())}
+          theme={theme}
+        />
+      )}
+      <TextButton
+        label={saves}
+        accessibilityLabel={name}
+        look="primary"
+        disabled={disabled}
+        onPress={() => {
+          onSave(false);
+        }}
+        shortcut={chordText({ key: "Enter" }, onMac())}
+        theme={theme}
+      />
+    </>
+  );
+}
+
 // Where a comment, or a reply, is written, with focus once it's started: its button, or Enter, as
-// in Paseo's message box, saves it, unless it's only whitespace, and Cancel, or Escape, as in
+// in Paseo's message box, saves it, unless it's only whitespace, as another of a reply's, or ⌘↩, or
+// Ctrl+Enter, does to have it resolve its thread too, where it can, and Cancel, or Escape, as in
 // Paseo's own diff, leaves it, once it's asked whether to discard what's written, where that would
 // be lost, which writing more takes back. It starts with what's written of the comment, which is
 // what the comment edited says, or nothing for a new one, until something else is written.
@@ -76,6 +128,7 @@ export function CommentEditor({
   target,
   kept,
   said = editorSaid.comment,
+  onSaveResolving,
   onLeave,
   inputRef,
   theme,
@@ -88,13 +141,13 @@ export function CommentEditor({
   const id = useId();
   const saveable = bodyOf(text) !== undefined;
   const draft = { kept, text };
-  const { saves, leaves } = draftSaid(said, draft, asks);
+  const { saves, resolves, leaves } = draftSaid(said, draft, asks, onSaveResolving !== undefined);
 
   useCaretAtEnd(id);
 
-  function save(): void {
+  function save(resolving: boolean): void {
     onLeave();
-    review.onSave(text);
+    saving(review.onSave, onSaveResolving, resolving)(text);
   }
 
   // Leaves it, once it's asked whether to discard what's written, where that would be lost.
@@ -112,7 +165,7 @@ export function CommentEditor({
     }
 
     if (saveable) {
-      save();
+      save(commandOf("reply", event, onMac()) === "saveAndResolve");
       ignoreTypedOn(event.timeStamp);
     }
 
@@ -130,7 +183,7 @@ export function CommentEditor({
 
   return (
     <View nativeID={id} style={[styles.box, focused && styles.focused]}>
-      <Hinted focused={focused} hints={() => hintsIn.editor(saves, asks, onMac())} />
+      <Hinted focused={focused} hints={() => hintsIn.editor(saves, asks, onMac(), resolves)} />
       <RangeLabel target={target} theme={theme} />
       <TextInput
         ref={input}
@@ -161,12 +214,12 @@ export function CommentEditor({
           disabled={false}
           theme={theme}
         />
-        <TextButton
-          label={saves}
-          accessibilityLabel={said.save}
-          look="primary"
+        <SaveButtons
+          saves={saves}
+          resolves={resolves}
+          name={said.save}
           disabled={!saveable}
-          onPress={save}
+          onSave={save}
           theme={theme}
         />
       </View>
