@@ -8,7 +8,7 @@ import { saying, showTab, sinceReviewRow, uncommittedRow } from "./commits";
 import { expect, test } from "./fixtures";
 import { status } from "./keyboard";
 import { button } from "./panel";
-import { comment, openReview, review, sendTo } from "./review";
+import { comment, openReview, restoreButton, review, sendTo } from "./review";
 import { answer, sendReview, startWork } from "./since-review";
 
 const changedSince = /^Changes since last review3 files$/u;
@@ -33,7 +33,7 @@ test("a review nothing could be sent of, or that's restored, discarded, or refus
   await showTab(page, "Commits");
   await expect(sinceReviewRow(page)).toHaveText(changedSince);
 
-  await button(page, "Restore sent review").click();
+  await restoreButton(page).click();
   await sendTo(page, await openReview(page, 1), "Reviewer");
 
   await expect(page.getByText(/^Nothing was sent\. 1 comment wasn't/u)).toBeVisible();

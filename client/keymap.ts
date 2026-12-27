@@ -194,6 +194,7 @@ const bindings = [
   { place: "panel", command: "olderCommit", chords: [{ key: "[", code: "BracketLeft" }] },
   { place: "panel", command: "newerCommit", chords: [{ key: "]", code: "BracketRight" }] },
   { place: "panel", command: "review", chords: [{ key: "a" }] },
+  { place: "panel", command: "restore", chords: [{ key: "u" }] },
   { place: "panel", command: "nextComment", chords: [next] },
   { place: "panel", command: "previousComment", chords: [{ ...next, shift: true }] },
   { place: "panel", command: "nextThread", chords: [nextThread] },

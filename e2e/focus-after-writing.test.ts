@@ -8,6 +8,7 @@ import {
   editor,
   openReview,
   pending,
+  restoreButton,
   review,
   sendTo,
   startComment,
@@ -160,7 +161,7 @@ test("once the review's sent with focus on a comment, focus moves to the lines t
   await expect(pending(page, "Why uppercase?")).toBeFocused();
   await sendTo(page, await openReview(page, 1), "Reviewer");
 
-  await expect(button(page, "Restore sent review")).toBeVisible();
+  await expect(restoreButton(page)).toBeVisible();
   await expect(hunkBar(page, "a.txt")).toBeFocused();
   await expect.poll(selectionOf(page)).toStrictEqual(["BRAVO"]);
 });

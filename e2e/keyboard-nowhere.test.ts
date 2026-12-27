@@ -4,7 +4,7 @@ import { commitAll, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { heading, hint, hunkBar, selectionOf, writeLong } from "./keyboard";
 import { box, button, line, openFile } from "./panel";
-import { changeA, comment, openReview, pending, sendTo } from "./review";
+import { changeA, comment, openReview, pending, restoreButton, sendTo } from "./review";
 
 // Presses the pointer on the strip of keys along the bottom of the panel, which takes no focus of
 // its own, so focus is then on the panel itself.
@@ -140,11 +140,11 @@ test("focus on the bar's Review, or on what restores a review sent, is nowhere k
   await expect(hint(page, "↩|Enter", "Stage")).toBeVisible();
 
   await sendTo(page, await openReview(page, 1), "Reviewer");
-  await button(page, "Restore sent review").focus();
+  await restoreButton(page).focus();
 
   await expect(hint(page, "↓", "File list")).toBeVisible();
 
-  await button(page, "Restore sent review").click();
+  await restoreButton(page).click();
   await expect(pending(page, "Why uppercase?")).toBeVisible();
   await page.keyboard.press("n");
 
@@ -163,12 +163,12 @@ test("a click on a button of the bar under the diff leaves focus, and the lines 
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
   await comment(page, "BRAVO", "Why uppercase?");
   await sendTo(page, await openReview(page, 1), "Reviewer");
-  await expect(button(page, "Restore sent review")).toBeVisible();
+  await expect(restoreButton(page)).toBeVisible();
   await expect.poll(selectionOf(page)).toStrictEqual(["BRAVO"]);
   await page.keyboard.press("Escape");
   await page.keyboard.press("ArrowRight");
   await expect.poll(selectionOf(page)).toStrictEqual(["bravo"]);
-  await button(page, "Restore sent review").click();
+  await restoreButton(page).click();
 
   await expect(pending(page, "Why uppercase?")).toBeVisible();
   await expect(hunkBar(page, "a.txt")).toBeFocused();

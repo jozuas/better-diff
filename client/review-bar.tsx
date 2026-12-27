@@ -28,6 +28,7 @@ import type { Attempts } from "./post-attempts";
 import { PostingNote } from "./posting-note";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
 import { isReviewable } from "./pull-said";
+import { RestoreButton } from "./restore-button";
 import type { ReviewKeys } from "./review-keys";
 import { ReviewPanel } from "./review-panel";
 import type { ReviewPanelProps } from "./review-panel";
@@ -154,6 +155,8 @@ type ReviewBarProps = Omit<ButtonProps, "attempts"> & {
   // The review last sent, while it can be restored, and what restores it.
   restorable: SentReview | undefined;
   onRestore: () => void;
+  // Has nothing be restored any more, as a review's been posted.
+  onPosted: () => void;
   // What's being written under a line, if anything, while it shows under none, as while its line is
   // changed, whether it's been asked whether to discard it, and what does, or asks.
   writtenNowhere: WrittenNowhere | undefined;
@@ -161,7 +164,7 @@ type ReviewBarProps = Omit<ButtonProps, "attempts"> & {
   onDiscardWritten: () => void;
 };
 
-type BarProps = ReviewBarProps & {
+type BarProps = Omit<ReviewBarProps, "onPosted"> & {
   // Whether the branch has a pull request that can be reviewed.
   reviewable: boolean;
   attempts: Attempts;
@@ -291,29 +294,24 @@ function Bar({
         theme={theme}
       />
       {restorable === undefined ? null : (
-        <TextButton
-          label="Restore sent review"
-          accessibilityLabel="Restore sent review"
-          look="plain"
-          disabled={false}
-          onPress={onRestore}
-          dataSet={restMark}
-          theme={theme}
-        />
+        <RestoreButton keys={props.keys} to={restorable.to} onRestore={onRestore} theme={theme} />
       )}
       {isReviewing({ comments, replies, reviewable }) ? <ReviewButton {...props} /> : null}
     </View>
   );
 }
 
-// Tells the strip of keys whether there's a review to open, which a key does.
-function useReviewHints(props: Pick<BarProps, "comments" | "replies" | "reviewable">): void {
+// Tells the strip of keys whether there's a review to open, or one to restore, which a key does.
+function useReviewHints(
+  props: Pick<BarProps, "comments" | "replies" | "reviewable" | "restorable">,
+): void {
   const hints = useContext(KeyHintsContext);
   const review = isReviewing(props);
+  const sent = props.restorable !== undefined;
 
   useLayoutEffect(() => {
-    hints.having({ review });
-  }, [hints, review]);
+    hints.having({ review, sent });
+  }, [hints, review, sent]);
 }
 
 // While it has anything, as barShows has it, a bar under the diff that says what the branch's pull
@@ -321,7 +319,7 @@ function useReviewHints(props: Pick<BarProps, "comments" | "replies" | "reviewab
 // GitHub's opens a review being written, whose other button restores the review sent, and which says
 // what's being written under a line is no longer in its diffs, beside what discards it. The review is
 // sent, or posted, once at a time, though it's closed and opened again while it is.
-export function ReviewBar(props: ReviewBarProps): ReactElement {
+export function ReviewBar({ onPosted, ...props }: ReviewBarProps): ReactElement {
   const pull = useContext(PullReadContext);
 
   const bar = { ...props, reviewable: isReviewable(pull) };
@@ -330,7 +328,7 @@ export function ReviewBar(props: ReviewBarProps): ReactElement {
   useReviewHints(bar);
 
   return (
-    <PostAttempts workspace={props.workspace} comments={props.comments}>
+    <PostAttempts workspace={props.workspace} comments={props.comments} onPosted={onPosted}>
       {(attempts) => (shows ? <Bar {...bar} attempts={attempts} /> : null)}
     </PostAttempts>
   );

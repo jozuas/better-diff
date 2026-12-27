@@ -10,6 +10,11 @@ export const reviewKeyLines: readonly KeyLine[] = [
   },
   {
     place: "panel",
+    commands: ["restore"],
+    does: "Restore the review last sent to an agent, from anywhere in the panel, while the bar under the diff can",
+  },
+  {
+    place: "panel",
     commands: ["nextComment", "previousComment"],
     does: "Move to the next pending comment, or the one before, from anywhere in the panel",
   },

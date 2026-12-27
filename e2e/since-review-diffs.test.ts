@@ -13,7 +13,7 @@ import { expect, test } from "./fixtures";
 import { status } from "./keyboard";
 import { countOn, writeChanged } from "./numbered";
 import { box, button, group, line, openFile, scrollToTop } from "./panel";
-import { comment, openReview, sendTo } from "./review";
+import { comment, openReview, restoreButton, sendTo } from "./review";
 import { reviewedBox } from "./reviewed";
 import { answer, changedBars, sendReview, startWork } from "./since-review";
 
@@ -140,7 +140,7 @@ test("as the worktree changes, the line at the top of the changes since the last
   await comment(page, "a 5 changed", "Why?");
   await agents.start("Reviewer");
   await sendTo(page, await openReview(page, 1), "Reviewer");
-  await expect(button(page, "Restore sent review")).toBeVisible();
+  await expect(restoreButton(page)).toBeVisible();
 
   writeChanged(repository, [5, 80, ...last]);
 

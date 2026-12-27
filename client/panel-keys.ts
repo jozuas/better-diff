@@ -98,7 +98,7 @@ function picking(picked: Picking) {
 // or shows it again, ⌘F opens the find bar, ⌘G and ⇧⌘G move from match to match while it's open, B
 // and H open the base's picker and the head's, showing Commits, which has the bar they open under, R
 // swaps the two, [ and ] go to the older commit and the newer one, A opens the review, which then has
-// focus rather than what that was to move to, N and ⇧N move from comment to comment pending, T and ⇧T
+// focus rather than what that was to move to, U restores the review last sent, N and ⇧N move from comment to comment pending, T and ⇧T
 // from thread to unresolved thread, and ⇧G asks which agent to send those to.
 const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boolean> = {
   filter: ({ focus, sidebar }) => {
@@ -136,6 +136,7 @@ const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boole
 
     return opened;
   },
+  restore: ({ review }) => review.restore(),
   nextComment: ({ review }) => review.step(1),
   previousComment: ({ review }) => review.step(-1),
   nextThread: ({ review }) => review.stepThread(1),

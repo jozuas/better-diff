@@ -339,6 +339,9 @@ export function Reviewing({
               }
             }}
             onSent={setRestorable}
+            onPosted={() => {
+              setRestorable(undefined);
+            }}
             unsaved={unsaved}
             onGoOn={goOn}
             writtenNowhere={nowhere}

@@ -5,7 +5,7 @@ import { threadsRead } from "../test/pull-threads";
 import { commitFile, commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
 import { countSent, requestOf } from "./messages";
-import { button, selectLines } from "./panel";
+import { selectLines } from "./panel";
 import {
   confirmButton,
   notice,
@@ -15,7 +15,7 @@ import {
   postButton,
   verdictOption,
 } from "./posting";
-import { comment, editor, messageBox, openReview, pending, review } from "./review";
+import { comment, editor, messageBox, openReview, pending, restoreButton, review } from "./review";
 
 test("a review posted goes to the pull request at the places shown, by the server, which has it no longer pend, rather than the page, and then its threads are read again, and the review closes", async ({
   app,
@@ -71,7 +71,7 @@ test("a review posted goes to the pull request at the places shown, by the serve
   ]);
   expect(changes()).toBe(before.changes);
   expect(reviewed.map((count) => count())).toStrictEqual([0, 0, 0]);
-  await expect(button(page, "Restore sent review")).toHaveCount(0);
+  await expect(restoreButton(page)).toHaveCount(0);
 });
 
 const onBravo = {

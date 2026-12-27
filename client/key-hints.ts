@@ -8,11 +8,12 @@ import { actionCommand } from "./shortcuts";
 import type { Bar, Level } from "./shortcuts";
 import type { SidebarTab } from "./tab-state";
 
-// What some keys act on, which the panel has or not: a comment or a reply pending that a diff shows, or
-// another than the one with focus, a thread of the pull request that isn't resolved, with a line here,
-// or another than the one with focus, or such threads wherever they are, a review, of either, a commit
-// to go to, what the base and the head are picked of, and swapped, and each of the sidebar's tabs that
-// a key shows, but for the one that shows already.
+// What some keys act on, which the panel has or not: a comment or a reply pending that a diff
+// shows, or another than the one with focus, a thread of the pull request that isn't resolved, with
+// a line here, or another than the one with focus, or such threads wherever they are, a review, of
+// either, one sent that can be restored, a commit to go to, what the base and the head are picked
+// of, and swapped, and each of the sidebar's tabs that a key shows, but for the one that shows
+// already.
 export type Needed =
   | "comments"
   | "otherComments"
@@ -20,6 +21,7 @@ export type Needed =
   | "otherThreads"
   | "unresolved"
   | "review"
+  | "sent"
   | "steps"
   | "picks"
   | "swaps"
@@ -116,11 +118,13 @@ export function reviewing(
 }
 
 // The other keys that work anywhere in the panel: while there are any, those that send the pull
-// request's threads to an agent, and show it, those that filter and find, those that show the sidebar's
-// other tabs, and hide the sidebar, and then those that pick what's compared.
+// request's threads to an agent, restore the review last sent, and show the pull request, those
+// that filter and find, those that show the sidebar's other tabs, and hide the sidebar, and then
+// those that pick what's compared.
 export function elsewhere(mac: boolean): Hint[] {
   return [
     ...needing("unresolved", keyed("panel", ["sendThreads"], "Send threads", mac)),
+    ...needing("sent", keyed("panel", ["restore"], "Restore review", mac)),
     ...needing("pull", keyed("panel", ["pull"], "Pull request", mac)),
     ...keyed("panel", ["filter"], "Filter", mac),
     ...keyed("panel", ["find"], "Find", mac),

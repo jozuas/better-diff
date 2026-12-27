@@ -11,6 +11,8 @@ import type { ListedComment, Opens } from "./review-list";
 export interface ReviewTargets {
   // Opens the review.
   open: () => boolean;
+  // Restores the review last sent.
+  restore: () => boolean;
   // Moves focus to the comment after the last one it was on, 1, or before it, -1.
   step: (by: 1 | -1) => boolean;
   // The same, among the pull request's unresolved threads.
@@ -26,6 +28,7 @@ export interface ReviewKeys extends ReviewTargets {
   // Closes the review, with focus left to what closes it, and does nothing while it's closed.
   close: () => void;
   addCloser: (close: () => void) => () => void;
+  addRestorer: (restore: () => void) => () => void;
   addSteps: (step: ReviewTargets["step"]) => () => void;
   addThreadSteps: (step: ReviewTargets["stepThread"]) => () => void;
   addThreadSending: (send: ReviewTargets["sendThreads"]) => () => void;
@@ -52,26 +55,31 @@ function latest<Added>() {
 export function reviewKeys(): ReviewKeys {
   const opener = latest<() => void>();
   const closer = latest<() => void>();
+  const restorer = latest<() => void>();
   const steps = latest<ReviewTargets["step"]>();
   const threadSteps = latest<ReviewTargets["stepThread"]>();
   const threadSending = latest<ReviewTargets["sendThreads"]>();
 
+  function run(added: Pick<typeof opener, "now">): boolean {
+    const does = added.now();
+
+    does?.();
+
+    return does !== undefined;
+  }
+
   return {
-    open: () => {
-      const open = opener.now();
-
-      open?.();
-
-      return open !== undefined;
-    },
+    open: () => run(opener),
+    restore: () => run(restorer),
     close: () => {
-      closer.now()?.();
+      run(closer);
     },
     step: (by) => steps.now()?.(by) === true,
     stepThread: (by) => threadSteps.now()?.(by) === true,
     sendThreads: () => threadSending.now()?.() === true,
     addOpener: opener.add,
     addCloser: closer.add,
+    addRestorer: restorer.add,
     addSteps: steps.add,
     addThreadSteps: threadSteps.add,
     addThreadSending: threadSending.add,

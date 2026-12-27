@@ -58,6 +58,7 @@ test("on a Mac, the keys of commits' rows, and those that work anywhere, are wri
     "N: Comments",
     "⌥↓ ⌥↑: Group",
     "⇧G: Send threads",
+    "U: Restore review",
     "P: Pull request",
     "/: Filter",
     "⌘F: Find",

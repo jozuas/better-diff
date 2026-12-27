@@ -11,6 +11,7 @@ import {
   openReview,
   pending,
   prompt,
+  restoreButton,
   review,
   sendTo,
 } from "./review";
@@ -57,7 +58,7 @@ test("comments on lines the branch committed go to the agent as a review of the 
 
   await expect.poll(busy.sent).toMatchObject([sent]);
 
-  await button(page, "Restore sent review").click();
+  await restoreButton(page).click();
   await sendTo(page, await openReview(page, 2), "New agent");
 
   await expect(page.getByText("Feedback sent to a new agent.", { exact: true })).toBeVisible();

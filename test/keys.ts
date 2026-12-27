@@ -90,6 +90,7 @@ export const keys: [Place, Chord, Command][] = [
   ["panel", { key: "[" }, "olderCommit"],
   ["panel", { key: "]" }, "newerCommit"],
   ["panel", { key: "a" }, "review"],
+  ["panel", { key: "u" }, "restore"],
   ["panel", { key: "n" }, "nextComment"],
   ["panel", { key: "n", shift: true }, "previousComment"],
   ["panel", { key: "t" }, "nextThread"],

@@ -13,7 +13,7 @@ import type { AgentChoice } from "./agent-choosing";
 import { branchInput } from "./branch-query";
 import type { ReviewComment, SentReview } from "./comments";
 import type { GivenBases } from "./comparison";
-import { changesAfter, feedbackTo } from "./feedback";
+import { calledTo, changesAfter, feedbackTo } from "./feedback";
 import type { AgentServer, Destination, FeedbackServer } from "./feedback";
 import type { Attempts } from "./post-attempts";
 import { agentTold } from "./posting-told";
@@ -108,7 +108,7 @@ function useSend(review: SendingProps): (agents: AgentServer, to: Destination) =
       onChange(...changesAfter(told, message));
 
       if (told.sent.length > 0) {
-        latest.current.onSent({ comments: told.sent, message, messageTo });
+        latest.current.onSent({ to: calledTo(to), comments: told.sent, message, messageTo });
       }
 
       const isAll = told.sent.length === comments.length;

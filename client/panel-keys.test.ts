@@ -74,6 +74,11 @@ function targets(open: boolean, comparable = true, tabbed = true, pending = true
 
           return pending;
         },
+        restore: () => {
+          done.push("restore the review sent");
+
+          return pending;
+        },
         step: (by: 1 | -1) => {
           done.push(`comment ${String(by)}`);
 
@@ -290,6 +295,16 @@ test.each<[boolean, string[]]>([
     const { done, targets: panel } = targets(false, true, true, pending);
 
     expect([panelCommand("review", panel), done]).toStrictEqual([pending, does]);
+  },
+);
+
+test.each([true, false])(
+  "the key U anywhere in the panel restores the review sent, and with none to restore does nothing, and the page hears it (one to restore: %s)",
+  (sent) => {
+    const { done, targets: panel } = targets(false, true, true, sent);
+
+    expect(panelCommand("restore", panel)).toBe(sent);
+    expect(done).toStrictEqual(["restore the review sent"]);
   },
 );
 

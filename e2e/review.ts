@@ -129,6 +129,11 @@ export async function sendTo(page: Page, opened: Locator, agent: string): Promis
   await agentItem(page, agent).click();
 }
 
+// The button that restores the review last sent, whoever that went to.
+export function restoreButton(page: Page): Locator {
+  return page.getByRole("button", { name: /^Restore review sent to /u });
+}
+
 export function messageBox(scope: Locator): Locator {
   return scope.getByRole("textbox", { name: /^Message for/u });
 }

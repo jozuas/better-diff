@@ -47,14 +47,18 @@ export interface Attempts extends Trying {
   // Has it not be until it's asked again what came of the attempt with the ID, or with none, of the
   // first there is, as once the review may have been posted.
   onUnsettled: (attempt: string | null) => void;
-  // Changes the verdict to post it with, or has it be what it starts as.
-  onVerdict: (verdict?: Verdict) => void;
+  // Changes the verdict to post it with.
+  onVerdict: (verdict: Verdict) => void;
+  // Has the verdict be what it starts as, and nothing sent before be restored, as a review's been posted.
+  onPosted: () => void;
 }
 
 interface PostAttemptsProps {
   workspace: string;
   // The comments pending.
   comments: readonly Pick<ReviewComment, "id">[];
+  // Runs once a review's been posted.
+  onPosted: () => void;
   // What shows the review.
   children: (attempts: Attempts) => ReactNode;
 }
@@ -95,7 +99,12 @@ function useVerdict(pull: string): [Verdict | undefined, (verdict?: Verdict) => 
 // settled, once the workspace's pull request is known, and while it can't be, it's tried again, but
 // while Paseo hides the panel. Once it can, what came of it is said, and the pull request's threads are
 // read again.
-export function PostAttempts({ workspace, comments, children }: PostAttemptsProps): ReactElement {
+export function PostAttempts({
+  workspace,
+  comments,
+  onPosted: onAnyPosted,
+  children,
+}: PostAttemptsProps): ReactElement {
   const { pullRequest, onRefresh } = useContext(PullReadContext);
   const client = useQueryClient();
   const toast = useToast();
@@ -134,11 +143,16 @@ export function PostAttempts({ workspace, comments, children }: PostAttemptsProp
     tellIn(came, isOpen());
   }
 
+  function onPosted(): void {
+    onVerdict();
+    onAnyPosted();
+  }
+
   const query = settledQuery(workspace, pullRequest, shows, settle, (came, of) => {
     tell(cameSaid(came, of));
 
     if (came?.kind === "posted") {
-      onVerdict();
+      onPosted();
     }
 
     void onRefresh();
@@ -194,6 +208,7 @@ export function PostAttempts({ workspace, comments, children }: PostAttemptsProp
         },
         verdict: verdict ?? "COMMENT",
         onVerdict,
+        onPosted,
       })}
     </View>
   );

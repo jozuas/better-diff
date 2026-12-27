@@ -90,9 +90,7 @@ function usePost(
         { attempt, review },
         {
           onUnsettled: attempts.onUnsettled,
-          onPosted: () => {
-            attempts.onVerdict();
-          },
+          onPosted: attempts.onPosted,
           onClose: onAllSent,
         },
       );

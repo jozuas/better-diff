@@ -93,6 +93,7 @@ test("the keys of the comments, the threads, the review, what's compared and the
     ["Threads", "threads"],
     ["Comments", "comments"],
     ["Send threads", "unresolved"],
+    ["Restore review", "sent"],
     ["Pull request", "pull"],
     ["Files", "files"],
     ["Commits", "commits"],

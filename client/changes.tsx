@@ -113,10 +113,10 @@ function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps
               pull={awaited}
             >
               {(kept) => (
-              <Announcing>
-                <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />
-              </Announcing>
-            )}
+                <Announcing>
+                  <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />
+                </Announcing>
+              )}
             </KeptPanel>
           </SinceReadContext>
         </LastSinceContext>

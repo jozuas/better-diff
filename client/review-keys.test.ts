@@ -41,6 +41,25 @@ test("the review closes with what last said how, while it does, and else nothing
   expect(close.mock.calls).toStrictEqual([[]]);
 });
 
+test("the review sent is restored with what does, apart from what opens the review, and else nothing is", () => {
+  const keys = reviewKeys();
+  const open = vi.fn<() => void>();
+  const restore = vi.fn<() => void>();
+
+  keys.addOpener(open);
+
+  expect(keys.restore()).toBe(false);
+
+  const remove = keys.addRestorer(restore);
+
+  expect(keys.restore()).toBe(true);
+
+  remove();
+
+  expect(keys.restore()).toBe(false);
+  expect([restore.mock.calls, open.mock.calls]).toStrictEqual([[[]], []]);
+});
+
 test("keys move through the comments with what does, and do nothing while it says there's none, or nothing does", () => {
   const keys = reviewKeys();
   const step = vi.fn<ReviewTargets["step"]>((by) => by === 1);

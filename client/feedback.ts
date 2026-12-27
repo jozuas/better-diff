@@ -259,10 +259,15 @@ export async function sentTo(
   return { agent: id, title: label, queued: delivery === "queue", after: heardAt(now) };
 }
 
+// What an agent something goes to is called, or a new one.
+export function calledTo(to: Destination): string {
+  return "agent" in to ? to.agent.label : "a new agent";
+}
+
 // What the panel says once what's named so went to an agent, or a new one, by how it went: what's
 // queued is said to be until the agent's turn ends, as Paseo doesn't say when it's sent then.
 export function wentTo(what: string, to: Destination, { queued }: Pick<Went, "queued">): string {
-  const label = "agent" in to ? to.agent.label : "a new agent";
+  const label = calledTo(to);
 
   return queued ? `${what} queued for ${label} until its turn ends.` : `${what} sent to ${label}.`;
 }

@@ -10,6 +10,7 @@ export const reviewing = ["A: Review", "T: Threads", "N: Comments"];
 
 export const elsewhere = [
   "Shift+G: Send threads",
+  "U: Restore review",
   "P: Pull request",
   "/: Filter",
   "Ctrl+F: Find",
