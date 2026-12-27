@@ -105,7 +105,7 @@ test("a comment deleted is no longer pending, and the others stay as they were",
   );
 });
 
-test("the message typed takes the place of the review's, and so does one changed from what it said, while it still says it", () => {
+test("the message typed takes the place of the one it was typed over, and from an app from before it said that, of whatever's there", () => {
   fc.assert(
     fc.property(commentBody, commentBody, (message, text) => {
       const review = { ...noReview, comments: [comment], message };
@@ -114,21 +114,6 @@ test("the message typed takes the place of the review's, and so does one changed
       expect(changedBy(review, [{ kind: "message", text }])).toStrictEqual(typed);
       expect(changedBy(review, [{ kind: "message", text, said: message }])).toStrictEqual(typed);
     }),
-  );
-});
-
-test("a message changed from what it said changes nothing once it says something else", () => {
-  fc.assert(
-    fc.property(
-      fc.tuple(commentBody, commentBody).filter(([message, said]) => message !== said),
-      commentBody,
-      ([message, said], text) => {
-        const review = { ...noReview, comments: [comment], message };
-
-        expect(changedBy(review, [{ kind: "message", text, said }])).toStrictEqual(review);
-      },
-    ),
-    { examples: [[["", "undefined"], ""]] },
   );
 });
 

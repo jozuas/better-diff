@@ -1,0 +1,142 @@
+import * as fc from "fast-check";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { commentBody } from "./comments";
+import { devicesOn, goOn } from "./devices";
+import type { Device } from "./devices";
+import { inTurn } from "./review-writes";
+import { reviewed, textsIn } from "./reviewing";
+import type { Doing } from "./reviewing";
+
+// What happens on a device: what its user does to the review as it shows there, or what its connection to
+// the host does, what's on its way, or its page.
+type Step = { on: number } & (
+  | { does: "review"; doing: Doing }
+  | { does: "connect"; network: Parameters<Device["connect"]>[0] }
+  | { does: "reload"; arrives: boolean }
+  | { does: "arrive" | "hear" }
+);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const written = {
+  at: fc.nat(),
+  // Mostly the same one, as few change it.
+  pull: fc.option(fc.constantFrom(12, 12, 12, 13), { nil: null }),
+  text: commentBody,
+};
+
+// Any that does the review's messages, a comment, or all of it something.
+const kinds = ["empty", "useLate", "forget", "delete", "discard", "send"] as const;
+
+function doing(more: Doing["kind"][]): fc.Arbitrary<Doing> {
+  const kind = fc.oneof(
+    { weight: 5, arbitrary: fc.constant("type" as const) },
+    { weight: 2, arbitrary: fc.constant("add" as const) },
+    { weight: 5, arbitrary: fc.constantFrom(...kinds, ...more) },
+  );
+
+  return fc.record({ kind, ...written }, { noNullPrototype: true });
+}
+
+function step(devices: number, ...more: Doing["kind"][]): fc.Arbitrary<Step> {
+  const on = fc.nat(devices - 1);
+
+  return fc.oneof(
+    {
+      weight: 4,
+      arbitrary: fc.record({ on, does: fc.constant("review" as const), doing: doing(more) }),
+    },
+    {
+      weight: 2,
+      arbitrary: fc.record({
+        on,
+        does: fc.constant("connect" as const),
+        network: fc.constantFrom("up", "down", "deaf"),
+      }),
+    },
+    {
+      weight: 1,
+      arbitrary: fc.record({ on, does: fc.constant("reload" as const), arrives: fc.boolean() }),
+    },
+    {
+      weight: 4,
+      arbitrary: fc.record({ on, does: fc.constantFrom("arrive" as const, "hear" as const) }),
+    },
+  );
+}
+
+// Has the steps happen, one after another, and all of it reach the host and every device then, and gives
+// what each shows, what the workspace keeps, and the texts it should have: each written on any device, but
+// for those that a user of one had it show, and wrote another in place of, deleted or sent.
+async function happen(count: number, steps: readonly Step[]) {
+  const { devices, kept, settle } = devicesOn(count);
+  const texts = new Set<string>();
+
+  await inTurn([...steps.entries()], async ([at, each]) => {
+    const device = devices[each.on];
+
+    if (each.does === "review" && device !== undefined) {
+      const { gone, made } = reviewed(device.review(), each.doing, at);
+
+      for (const text of gone) {
+        texts.delete(text);
+      }
+
+      for (const text of made) {
+        texts.add(text);
+      }
+    } else if (each.does === "connect") {
+      device?.connect(each.network);
+    } else if (each.does === "reload") {
+      device?.reload(each.arrives);
+    } else if (each.does === "arrive") {
+      device?.arrive();
+    } else {
+      device?.hear();
+    }
+
+    await goOn();
+  });
+  await settle();
+
+  return {
+    shown: devices.map((device) => device.review().value()),
+    kept: kept(),
+    texts: [...texts].toSorted(),
+  };
+}
+
+test("nothing written in a review on either of two devices is lost, but what was deleted, replaced or sent where it showed, whatever order the host hears of it in, as either's cut off from it, and reloads", async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(step(2, "deleteLate"), { maxLength: 30, size: "max" }),
+      async (steps) => {
+        const { shown, kept, texts } = await happen(2, steps);
+        const keeps = textsIn(kept);
+
+        expect(keeps).toStrictEqual(expect.arrayContaining(texts));
+        expect(new Set(keeps).size).toBe(keeps.length);
+        expect(shown).toStrictEqual([kept, kept]);
+      },
+    ),
+    { numRuns: 500 },
+  );
+});
+
+test("a review written on one device has just what's been written there, however it's cut off from the host, and reloads", async () => {
+  await fc.assert(
+    fc.asyncProperty(fc.array(step(1), { maxLength: 30, size: "max" }), async (steps) => {
+      const { shown, kept, texts } = await happen(1, steps);
+
+      expect(textsIn(kept)).toStrictEqual(texts);
+      expect(shown).toStrictEqual([kept]);
+    }),
+  );
+});

@@ -3,8 +3,8 @@ import { expect, test } from "vitest";
 import { z } from "zod";
 
 import { changedBy, noReview } from "../shared/review";
+import { addressee } from "../test/aside";
 import { commentBody, keptComment, reviewComments } from "../test/comments";
-import { addressee } from "../test/review-parts";
 import { withoutId } from "../test/saved";
 import { messageTyped, restored } from "./comments";
 import type { ReviewComment } from "./comments";
@@ -70,11 +70,11 @@ test("a review restored keeps the review's message, for whom it is, while it say
   );
 });
 
-test("the message typed says whom it's for, once that's known", () => {
+test("the message typed says what it was typed over, and whom it's for, once that's known", () => {
   const { messageTo: unknown } = { messageTo: undefined };
 
-  expect([messageTyped("Hm", 12), messageTyped("Hm", unknown)]).toStrictEqual([
-    { kind: "message", text: "Hm", messageTo: 12 },
-    { kind: "message", text: "Hm" },
+  expect([messageTyped("H", "Hm", 12), messageTyped("", "Hm", unknown)]).toStrictEqual([
+    { kind: "message", text: "Hm", said: "H", messageTo: 12 },
+    { kind: "message", text: "Hm", said: "" },
   ]);
 });

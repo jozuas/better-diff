@@ -25,7 +25,6 @@ const changingHanded: Changing<readonly HandedThread[], HandedChange> = {
   read: (change) => handedChange.parse(change),
   shownNext: (next) => next,
   joined: (unsent, made) => [...unsent, ...made],
-  leaving: (change) => change,
 };
 
 // What a view sends its writes to the plugin's server with, and hears that a change couldn't be

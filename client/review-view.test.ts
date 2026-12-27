@@ -38,6 +38,7 @@ function viewOf(given: Partial<Parameters<typeof reviewView>[0]> = {}): ReviewVi
     messageTo: undefined,
     listedFor: [],
     unsaved: undefined,
+    hasLate: false,
     threads: [],
     ...given,
   });
@@ -255,6 +256,14 @@ test("a review goes without the comments and replies that aren't finished, which
     primary: "post",
     needs: "Finish your comment, or add a message",
   });
+});
+
+test("a message that came late isn't part of a review sent to an agent, or posted, which each says", () => {
+  const left = viewOf({ hasLate: true });
+  const said = ["What's also written in another window isn't part of it"];
+
+  expect(left.agentNotes).toStrictEqual([...viewOf().agentNotes, ...said]);
+  expect(left.asks).toMatchObject({ warnings: said });
 });
 
 test("while the review's on its way, it says where to, and asks nothing", () => {

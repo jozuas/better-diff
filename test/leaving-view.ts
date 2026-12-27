@@ -1,16 +1,16 @@
 import type { RpcInput } from "@getpaseo/plugin";
 import type * as fc from "fast-check";
-import { z } from "zod";
 
 import { leftWrites } from "../client/left-writes";
 import type { Sent } from "../client/left-writes";
 import { reviewingThrough } from "../client/workspace-review";
 import type { Reviewing } from "../client/workspace-review";
 import { reviewsKept } from "../server/reviews";
-import { noReview, reviewChangeRpc, review as reviewSchema } from "../shared/review";
+import { reviewChangeRpc } from "../shared/review";
 import type { Review, ReviewChange } from "../shared/review";
 import { pageStorage } from "./page-storage";
 import { reviewHost } from "./review-host";
+import { keptReview } from "./review-writes";
 
 // Once the promise is done, whether it failed or not.
 async function finished(promise: Promise<unknown>): Promise<void> {
@@ -126,10 +126,6 @@ export function leavingView(
       await next.change({ kind: "unmark", paths: [] });
     },
     left: () => leftWrites("w", storage).read(),
-    kept: () =>
-      z
-        .object({ review: reviewSchema })
-        .default({ review: noReview })
-        .parse(host.metadata("w")?.["better-diff.review"]).review,
+    kept: () => keptReview(host),
   };
 }

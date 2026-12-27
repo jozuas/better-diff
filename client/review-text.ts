@@ -99,7 +99,7 @@ export function reviewTitle(
 }
 
 // Whether there's a review to open: something pending, a pull request that can be reviewed, or what was
-// written for one, the branch's or another, as only the review shows that.
+// written for one, the branch's or another, or came late, as only the review shows that.
 export function isReviewing({
   reviewable,
   messageTo,
@@ -108,7 +108,7 @@ export function isReviewing({
 }: PendingContents & Pick<BarContents, "reviewable" | "messageTo" | "left">): boolean {
   const isForOne = (messageTo ?? "agent") !== "agent" || left.groups.length > 0;
 
-  return pendingCount(pending) > 0 || reviewable || isForOne;
+  return pendingCount(pending) > 0 || reviewable || isForOne || left.late.length > 0;
 }
 
 // What the bar under the diff has: what's pending, whether the branch has a pull request, and whether

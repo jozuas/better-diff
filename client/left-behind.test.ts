@@ -33,7 +33,7 @@ function hadSeven(given: Partial<PullRequest>): Partial<Pull> {
 
 // The review as a view has it, with what hears it change.
 function stateOf(
-  { message, messageTo, aside = [] }: Review,
+  { message, messageTo, aside = [], late = [] }: Review,
   onChange: ReviewState["onChange"] = () => {},
 ): ReviewState {
   return {
@@ -44,6 +44,7 @@ function stateOf(
     marks: [],
     seen: [],
     aside,
+    late,
     onChange,
   };
 }
@@ -89,9 +90,18 @@ const setsAside: ReviewChange[] = [{ kind: "setAside", to: 12 }];
 const deletesOne: ReviewChange = { kind: "delete", id: 1 };
 
 test.each<[string, ReviewChange[], ReviewChange[]]>([
-  ["typing another message", [{ kind: "message", text: "F", messageTo: "agent" }], setsAside],
+  [
+    "typing another message",
+    [{ kind: "message", text: "F", said: "", messageTo: "agent" }],
+    setsAside,
+  ],
   ["restoring a review", [{ kind: "restore", comments: [], message: "Fix." }], setsAside],
-  ["discarding the review", [deletesOne, { kind: "message", text: "" }], setsAside],
+  [
+    "having one that came late as the review's",
+    [{ kind: "useLate", message: { text: "F" } }],
+    setsAside,
+  ],
+  ["discarding the review", [deletesOne, { kind: "message", text: "", said: "" }], []],
   ["emptying the message a review's sent with", [{ kind: "message", text: "", said: "" }], []],
   ["deleting a comment", [deletesOne], []],
 ])("%s sets the message aside first only where it would take its place", (_, changes, before) => {
@@ -128,11 +138,11 @@ test("whichever pull request the branch comes to have, what's typed is the revie
       }
 
       for (const [{ pull, messageTo }, text] of all) {
-        const { aside, onChange } = here(pull);
+        const { message: said, aside, onChange } = here(pull);
 
-        onChange({ kind: "message", text, messageTo });
+        onChange({ kind: "message", text, said, messageTo });
 
-        expect(here(pull).message).toBe(text);
+        expect(here(pull)).toMatchObject({ message: text, late: [] });
         expect(here(pull).aside).toStrictEqual(expect.arrayContaining<AsideMessage>([...aside]));
       }
     }),
@@ -236,7 +246,11 @@ test("only the replies are counted, as Paseo's sidebar counts them, and each has
   const left = leftOf(state, none, [replyOf({ id: 4 }), replyOf({ id: 9 })]);
 
   expect(left.replies).toBe(2);
-  expect(leftPlaces(left.groups)).toStrictEqual(["reply:4", "reply:9", "message:12:Hm"]);
+  expect(leftPlaces(left.groups.map(({ items }) => items))).toStrictEqual([
+    "reply:4",
+    "reply:9",
+    "message:12:Hm",
+  ]);
   expect(leftOf(stateOf(noReview), twelve)).toStrictEqual(nothingLeft);
 });
 
@@ -258,6 +272,50 @@ test("each deletes itself alone", () => {
   expect(onReplies.mock.calls).toStrictEqual([[{ kind: "delete", id: 4 }]]);
   expect(onChange.mock.calls).toStrictEqual([
     [{ kind: "forget", message: { to: 12, text: "Hm" } }],
+  ]);
+});
+
+const ofTwelve = { text: "Late", to: 12 };
+const ofAgent = { text: "Hm" };
+
+test("the messages that came late are listed apart, but for those for a pull request the branch doesn't have, which are among those for it", () => {
+  const state = stateOf({
+    ...noReview,
+    aside: [{ to: 12, text: "Hm" }],
+    late: [ofTwelve, ofAgent],
+  });
+
+  function listed(pull: Pull) {
+    const left = leftOf(state, pull, []);
+
+    return { groups: headings(left), late: left.late.map(({ body }) => body) };
+  }
+
+  expect(listed(none)).toStrictEqual({
+    groups: [["For #12, which this branch doesn't have now", ["Hm", "Late"]]],
+    late: ["Hm"],
+  });
+  expect(listed(twelve)).toStrictEqual({ groups: [["For #12", ["Hm"]]], late: ["Late", "Hm"] });
+  expect(listed(unknown)).toStrictEqual({ groups: [["For #12", ["Hm"]]], late: ["Late", "Hm"] });
+});
+
+test("one that came late becomes the review's, or is deleted, wherever it's listed, and has a place of its own", () => {
+  const onChange = vi.fn<ReviewState["onChange"]>();
+  const state = stateOf({ ...noReview, late: [ofTwelve, ofAgent] }, onChange);
+  const { groups, late } = leftOf(state, none, []);
+
+  late[0]?.onUse();
+  late[0]?.onDelete();
+  groups[0]?.items[0]?.onDelete();
+
+  expect(onChange.mock.calls).toStrictEqual([
+    [{ kind: "useLate", message: ofAgent }],
+    [{ kind: "deleteLate", message: ofAgent }],
+    [{ kind: "forget", message: ofTwelve }],
+  ]);
+  expect(leftPlaces([late, ...groups.map(({ items }) => items)])).toStrictEqual([
+    "late::Hm",
+    "message:12:Late",
   ]);
 });
 

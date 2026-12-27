@@ -1,16 +1,14 @@
 import * as fc from "fast-check";
 
+import type { LateItem } from "../client/left-behind";
 import type { LastReviews, ReviewedWorktree } from "../shared/last-reviewed";
-import type { Addressee, ReviewChange, SeenThread } from "../shared/review";
+import type { ReviewChange, SeenThread } from "../shared/review";
 
 // The worktree as a review was sent of it.
 export const reviewedWorktree: fc.Arbitrary<ReviewedWorktree> = fc.record(
   { tree: fc.constantFrom("7777aaaa", "8888bbbb"), sent: fc.integer({ min: 0, max: 3 }) },
   { noNullPrototype: true },
 );
-
-// Whom a review's message is for.
-export const addressee = fc.constantFrom<Addressee[]>("agent", 12, 13);
 
 // A branch checked out, one of a few.
 export const branch = fc.constantFrom("refs/heads/fix-login", "refs/heads/typo");
@@ -41,3 +39,14 @@ export const seenThread: fc.Arbitrary<SeenThread> = fc.record(
 
 // How many of a review's aren't finished, where all are.
 export const noneUnfinished = { comments: 0, replies: 0, edits: 0 };
+
+// A message that came late, as the review lists it.
+export function lateItem(body: string): LateItem {
+  return {
+    place: `late:${body}`,
+    kind: "message",
+    body,
+    onUse: () => {},
+    onDelete: () => {},
+  };
+}

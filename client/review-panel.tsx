@@ -44,7 +44,7 @@ function useReviewListing(
   unsaved: Unsaved | undefined,
 ): ReviewListing {
   const threads = useContext(PullThreadsContext)?.listed;
-  const { groups } = useContext(LeftBehindContext);
+  const left = useContext(LeftBehindContext);
 
   const files = useMemo(
     () => reviewList([...unsavedComment(unsaved), ...comments], diffOf, branch),
@@ -52,8 +52,8 @@ function useReviewListing(
   );
 
   return useMemo(
-    () => reviewListing(files, [...unsavedReply(unsaved), ...replies], threads ?? [], groups),
-    [files, replies, unsaved, threads, groups],
+    () => reviewListing(files, [...unsavedReply(unsaved), ...replies], threads ?? [], left),
+    [files, replies, unsaved, threads, left],
   );
 }
 

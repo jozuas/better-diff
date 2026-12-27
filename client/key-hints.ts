@@ -1,5 +1,5 @@
 import { buttonOf } from "./actions";
-import type { Action } from "./actions";
+import type { Action, ItemFace } from "./actions";
 import { chordsOf, chordText } from "./keymap";
 import type { Command, CommandIn, Place } from "./keymap";
 import type { MarkingText } from "./marks";
@@ -217,7 +217,7 @@ export interface InReview {
 // What a comment or a reply that's listed has: what Enter does with it, the button that deletes it,
 // whether a diff shows it, and what it's in, unless that's the sidebar.
 interface ReviewItem {
-  does?: "Edit" | "Copy";
+  does?: ItemFace["does"];
   button: string;
   shows: boolean;
   review: InReview | undefined;

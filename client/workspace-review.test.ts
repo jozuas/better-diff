@@ -58,14 +58,14 @@ test("changes made while a write is under way are sent together in the next, onc
 
   changing(review, kept, "F", typed("F"));
   changing(review, kept, "added", added);
-  changing(review, kept, "Fix", typed("Fix"));
+  changing(review, kept, "Fix", typed("Fix", "F"));
 
   await keep();
 
   expect(kept).toStrictEqual(["F"]);
   expect(sent).toStrictEqual([
     [{ write: 1, changes: [typed("F")] }],
-    [{ write: 2, changes: [added, typed("Fix")] }],
+    [{ write: 2, changes: [added, typed("Fix", "F")] }],
   ]);
 
   await keep();
@@ -73,18 +73,18 @@ test("changes made while a write is under way are sent together in the next, onc
   expect(kept).toStrictEqual(["F", "added", "Fix"]);
 });
 
-test("the message typed takes the place of that typed before it that isn't sent yet, though other changes are made with it", async () => {
+test("the message typed takes the place of that typed before it that isn't sent yet, over what that was, though other changes are made with it", async () => {
   const { review, sent, keep } = viewOf();
 
   void review.change(typed("F"));
-  void review.change(typed("Fi"));
-  void review.change(added, typed("Fix"));
+  void review.change(typed("Fi", "F"));
+  void review.change(added, typed("Fix", "Fi"));
 
   expect(review.value().message).toBe("Fix");
 
   await keep();
 
-  expect(sent.at(-1)).toStrictEqual([{ write: 2, changes: [added, typed("Fix")] }]);
+  expect(sent.at(-1)).toStrictEqual([{ write: 2, changes: [added, typed("Fix", "F")] }]);
 });
 
 test.each<ReviewChange>([
@@ -94,13 +94,13 @@ test.each<ReviewChange>([
   "a message typed stays to be sent before what sets it aside for another, as $kind does",
   async (setsAside) => {
     const { review, sent, keep } = viewOf();
-    const forTwelve: ReviewChange = { kind: "message", text: "Fi", messageTo: 12 };
+    const forTwelve: ReviewChange = { kind: "message", text: "Fi", said: "", messageTo: 12 };
 
     review.told(told({ ...noReview, aside: [{ to: 13, text: "" }] }));
     void review.change(added);
     void review.change(forTwelve);
     void review.change(setsAside, typed("F"));
-    void review.change(typed("Fix"));
+    void review.change(typed("Fix", "F"));
 
     expect(review.value().message).toBe("Fix");
     expect(review.value().aside).toContainEqual({ to: 12, text: "Fi" });
@@ -113,20 +113,53 @@ test.each<ReviewChange>([
   },
 );
 
-test("a message typed stays to be sent after other changes made since, and a message changed from what it said doesn't take its place", async () => {
+test("a message typed takes the place of none it wasn't typed over, nor of one that doesn't say what that was typed over", async () => {
   const { review, sent, keep } = viewOf();
-  const emptied: ReviewChange = { kind: "message", text: "", said: "Fi" };
+  const earlier: ReviewChange = { kind: "message", text: "Fi" };
 
-  void review.change(typed("F"));
-  void review.change(typed("Fi"));
   void review.change(added);
-  void review.change(emptied);
+  void review.change(earlier);
+  void review.change(typed("Fix", "Fi"));
+  void review.change(typed("Hm", "Fi"));
 
-  expect(review.value().message).toBe("");
+  expect(review.value()).toMatchObject({ message: "Fix", late: [{ text: "Hm" }] });
 
   await keep();
 
-  expect(sent.at(-1)).toStrictEqual([{ write: 2, changes: [typed("Fi"), added, emptied] }]);
+  expect(sent.at(-1)).toStrictEqual([
+    { write: 2, changes: [earlier, typed("Fix", "Fi"), typed("Hm", "Fi")] },
+  ]);
+});
+
+test("a message started once another's emptied leaves that emptied, as it may be for another than that was", async () => {
+  const { review, sent, keep } = viewOf();
+  const started: ReviewChange = { kind: "message", text: "Hm", said: "", messageTo: 12 };
+
+  void review.change(added);
+  void review.change(typed("Fix"));
+  void review.change(typed("", "Fix"));
+  void review.change(started);
+
+  expect(review.value().message).toBe("Hm");
+
+  await keep();
+
+  expect(sent.at(-1)).toStrictEqual([{ write: 2, changes: [typed(""), started] }]);
+});
+
+test("a message typed over one that came late, or is the review's in its place, isn't sent as typed over what that was", async () => {
+  const { review, sent, keep } = viewOf();
+  const swapped: ReviewChange = { kind: "useLate", message: { text: "Late" } };
+
+  review.told(told({ ...noReview, message: "Hm", late: [{ text: "Late" }] }));
+  void review.change(added);
+  void review.change(typed("Late", "Hm"), swapped, typed("Later", "Late"));
+
+  await keep();
+
+  expect(sent.at(-1)).toStrictEqual([
+    { write: 2, changes: [typed("Late", "Hm"), swapped, typed("Later", "Late")] },
+  ]);
 });
 
 test("once a change is kept, it's sent no more, and the page is asked once to forget it", async () => {
@@ -256,7 +289,7 @@ test("a view shows only those of its writes after the ones the server tells that
   const { review, keep } = viewOf();
 
   void review.change(added);
-  void review.change({ kind: "message", text: "Fix." });
+  void review.change(typed("Fix."));
   await keep();
   review.told(told(noReview, 1));
 
@@ -343,7 +376,7 @@ test("the comments pending are the same list until they change, though the messa
 
   const shown = review.value().comments;
 
-  void review.change(typed("Fix."));
+  void review.change(typed("Fix.", "F"));
   review.told(told({ ...noReview, comments: [structuredClone(comment)], message: "F" }));
 
   expect(review.value()).toStrictEqual({ ...noReview, comments: [comment], message: "Fix." });

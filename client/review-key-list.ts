@@ -87,7 +87,7 @@ export const reviewKeyLines: readonly KeyLine[] = [
   {
     place: "reviewItem",
     commands: ["edit"],
-    does: "Edit the listed comment there, or copy what's listed for a pull request the branch doesn't have now",
+    does: "Edit the listed comment there, use a message also written in another window instead, or copy what's listed for a pull request the branch doesn't have now",
   },
   { place: "reviewItem", commands: ["delete"], does: "Delete the listed comment" },
   { place: "reviewItem", commands: ["discardReview"], does: "Discard the review" },

@@ -3,10 +3,10 @@ import { ExternalLink } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
 import { Text, View } from "react-native";
 
-import { copyFace, deleteLeft } from "./actions";
+import { deleteLeft, leftFaces } from "./actions";
 import { Copying } from "./copying";
-import { kindSaid, leftSaid } from "./left-behind";
-import type { LeftGroup, LeftItem } from "./left-behind";
+import { kindSaid, lateHeading, lateName, leftSaid } from "./left-behind";
+import type { LateItem, LeftGroup, LeftItem } from "./left-behind";
 import type { ListFocus, ListPlace } from "./list-focus";
 import { ListedPending } from "./listed-pending";
 import { useListedStyles } from "./listed-styles";
@@ -26,11 +26,15 @@ interface ListedProps {
 
 interface LeftRowProps extends ListedProps {
   item: LeftItem;
-  number: string;
+  // What a screen reader calls it.
+  label: string;
+  // Has it be the review's, where it can.
+  onUse?: () => void;
 }
 
-// One of them, whole, with keys and buttons that copy it, and delete it.
-function LeftRow({ item, number, theme, ...listed }: LeftRowProps): ReactElement {
+// One of them, whole, with keys and buttons that have it be the review's, where it can, copy it, and delete
+// it.
+function LeftRow({ item, label, onUse, theme, ...listed }: LeftRowProps): ReactElement {
   const styles = useListedStyles(theme);
   const { place, kind, body, onDelete } = item;
 
@@ -40,12 +44,11 @@ function LeftRow({ item, number, theme, ...listed }: LeftRowProps): ReactElement
         <ListedPending
           place={place}
           where="review"
-          label={leftSaid(item, number)}
+          label={label}
           described={startOf(body)}
-          first={copyFace(kind)}
+          {...leftFaces(kind, onCopy, onUse)}
           face={deleteLeft(kind)}
           onShow={undefined}
-          onFirst={onCopy}
           onDelete={onDelete}
           theme={theme}
           {...listed}
@@ -62,6 +65,33 @@ function LeftRow({ item, number, theme, ...listed }: LeftRowProps): ReactElement
         </ListedPending>
       )}
     </Copying>
+  );
+}
+
+interface LateListProps extends ListedProps {
+  late: readonly LateItem[];
+}
+
+// The messages that came late, as another was the review's by then, any of which can be in its place.
+export function LateList({ late, ...listed }: LateListProps): ReactElement | null {
+  const styles = useListedStyles(listed.theme);
+
+  return late.length === 0 ? null : (
+    <View role="list" accessibilityLabel={lateHeading} style={styles.file}>
+      <Text style={styles.path}>{lateHeading}</Text>
+      {late.map((item) => (
+        <LeftRow
+          key={item.place}
+          item={item}
+          label={lateName}
+          onUse={() => {
+            item.onUse();
+            listed.focus.to("message");
+          }}
+          {...listed}
+        />
+      ))}
+    </View>
   );
 }
 
@@ -89,7 +119,7 @@ export function LeftBehindList({ groups, ...listed }: LeftBehindListProps): Reac
             )}
           </View>
           {items.map((item) => (
-            <LeftRow key={item.place} item={item} number={number} {...listed} />
+            <LeftRow key={item.place} item={item} label={leftSaid(item, number)} {...listed} />
           ))}
         </View>
       ))}

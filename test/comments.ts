@@ -9,11 +9,11 @@ import type { Numbering } from "../client/numbering";
 import type { diffRpc } from "../shared/diff";
 import type { Mark, ReviewChange } from "../shared/review";
 import { review } from "../shared/review";
-import { asideChange } from "./aside";
+import { addressee, asideChange } from "./aside";
 import { filePath } from "./file-names";
 import { hunkLines } from "./hunk-lines";
 import { mergeBase } from "./merge-base";
-import { addressee, branch, keptByBranch, reviewedWorktree, seenThread } from "./review-parts";
+import { branch, keptByBranch, reviewedWorktree, seenThread } from "./review-parts";
 
 type Diff = RpcOutput<typeof diffRpc>;
 

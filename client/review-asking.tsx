@@ -151,6 +151,7 @@ export function ReviewAsking({ posting, children, ...props }: ReviewAskingProps)
     written: writtenIn(useContext(ReviewContext), useContext(RepliesContext)),
     apart: useContext(PullApartContext),
     listedFor: useContext(LeftBehindContext).groups.map(({ number }) => number),
+    hasLate: useContext(LeftBehindContext).late.length > 0,
     threads: useContext(PullThreadsContext)?.listed ?? [],
   });
 

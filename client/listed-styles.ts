@@ -40,6 +40,8 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       gap: 2,
       paddingRight: 8,
     },
+    // One that says what it does, among those with icons.
+    button: { alignSelf: "center" },
     link: { flex: 1, borderRadius: 4, overflow: "hidden" },
     content: { gap: 2, paddingLeft: 12, paddingRight: 4, paddingVertical: 4 },
     hovered: { backgroundColor: theme.colors.surface2 },

@@ -126,7 +126,8 @@ test("what's set aside stays so whatever else changes", () => {
     ({ kind }) => !["setAside", "takeBack", "forget"].includes(kind),
   );
 
-  const aside = [{ to: 12, text: "Hm" }];
+  // Longer than any that's typed over.
+  const aside = [{ to: 12, text: "Three things before it goes in." }];
 
   fc.assert(
     fc.property(fc.array(others, { maxLength: 4 }), commentBody, (changes, message) => {

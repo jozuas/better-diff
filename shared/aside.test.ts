@@ -1,8 +1,8 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { asideMessage } from "../test/aside";
-import { asideWith, asideWithout, isLeftBehind } from "./aside";
+import { asideMessage, lateMessage } from "../test/aside";
+import { asideWith, asideWithout, eachOnce, isLeftBehind } from "./aside";
 
 const several = fc.array(asideMessage, { maxLength: 5 });
 
@@ -29,6 +29,25 @@ test("a message set aside is deleted by whom it's for and what it says", () => {
   ];
 
   expect(asideWithout([same, ...others, same], same)).toStrictEqual(others);
+});
+
+test("messages listed once each are those there, in the order each came first", () => {
+  const messages = fc.array(lateMessage, { maxLength: 6 });
+
+  fc.assert(
+    fc.property(messages, (all) => {
+      const once = eachOnce(all);
+
+      expect(new Set(once.map((each) => JSON.stringify(each)))).toStrictEqual(
+        new Set(all.map((each) => JSON.stringify(each))),
+      );
+      expect(once).toHaveLength(
+        new Set(all.map(({ text, to }) => JSON.stringify([text, to]))).size,
+      );
+      expect(all.filter((each) => once.includes(each))).toStrictEqual(once);
+    }),
+    { examples: [[[{ text: "Hm" }, { text: "Hm", to: 12 }, { text: "Hm" }]]] },
+  );
 });
 
 test("a message is left behind where it's for another pull request than the branch has, but not one for an agent, or for nobody that's known", () => {

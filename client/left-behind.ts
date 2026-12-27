@@ -1,7 +1,7 @@
 import { createContext } from "react";
 
-import { asideFor, isLeftBehind } from "../shared/aside";
-import type { AsideMessage } from "../shared/aside";
+import { asideFor, eachOnce, isLeftBehind } from "../shared/aside";
+import type { AsideMessage, LateMessage } from "../shared/aside";
 import { pullPage } from "../shared/pull-request";
 import { bodyOf } from "../shared/review";
 import type { Addressee, ReviewChange } from "../shared/review";
@@ -31,15 +31,23 @@ export interface LeftGroup {
   items: LeftItem[];
 }
 
-// The same, for any, and how many of them are replies, and what has the review, while it has no message,
-// have the one set aside for its own pull request, if one is.
+// A message for whom the review's is for, or may be, that came late, as another had been written on another
+// client by then.
+export interface LateItem extends LeftItem {
+  // Has it be the review's, and that be listed in its place.
+  onUse: () => void;
+}
+
+// The same, for any, and how many of them are replies, and the messages that came late, and what has the
+// review, while it has no message, have the one set aside for its own pull request, if one is.
 export interface LeftBehind {
   groups: readonly LeftGroup[];
   replies: number;
+  late: readonly LateItem[];
   takesBack: ReviewChange | undefined;
 }
 
-export const nothingLeft: LeftBehind = { groups: [], replies: 0, takesBack: undefined };
+export const nothingLeft: LeftBehind = { groups: [], replies: 0, late: [], takesBack: undefined };
 
 // The panel's, and none outside it.
 export const LeftBehindContext = createContext(nothingLeft);
@@ -47,9 +55,13 @@ export const LeftBehindContext = createContext(nothingLeft);
 // The panel's: hears whom what the review's message box says is for, while it's being typed in, or nobody.
 export const TypingToContext = createContext<(to?: Addressee) => void>(() => {});
 
-// Whether the change writes the review's message anew, rather than emptying it once it's sent.
+// Whether the change writes the review's message anew, rather than emptying it.
 function writesMessage(change: ReviewChange): boolean {
-  return change.kind === "restore" || (change.kind === "message" && change.said === undefined);
+  return (
+    change.kind === "restore" ||
+    change.kind === "useLate" ||
+    (change.kind === "message" && change.text !== "")
+  );
 }
 
 // The review as the branch's pull request has it, or a branch without one: with no message where the one
@@ -131,15 +143,22 @@ function takingBack(
     : { kind: "takeBack", to: own.to };
 }
 
-// What the workspace keeps that's written for a pull request, and isn't in the review: the replies to
-// threads of any but the one that's read, and the messages set aside, by the pull request they're for.
+// Whether a message is for a pull request that the branch doesn't have, so far as that's known.
+function isForAnother({ isKnown, pullRequest }: Pull) {
+  return (message: LateMessage): message is AsideMessage =>
+    isKnown && isLeftBehind(message.to, pullRequest?.number);
+}
+
+// What the workspace keeps that isn't in the review: the replies to threads of any pull request but the
+// one that's read, and the messages set aside, by the pull request they're for, and those that came late.
 export function leftBehind(
   { replies, onChange: onReplies }: KeptReplies,
-  review: Pick<ReviewState, "message" | "aside" | "onChange">,
+  review: Pick<ReviewState, "message" | "aside" | "late" | "onChange">,
   pull: Pull,
 ): LeftBehind {
-  const { aside, onChange } = review;
+  const { aside, late, onChange } = review;
   const left = replies.filter(({ pullRequest }) => pullRequest !== pull.read?.url);
+  const isElsewhere = isForAnother(pull);
 
   const items = [
     ...left.map(({ id, pullRequest, body }) => ({
@@ -151,7 +170,7 @@ export function leftBehind(
         onReplies({ kind: "delete", id });
       },
     })),
-    ...aside.map((message: AsideMessage) => ({
+    ...eachOnce([...aside, ...late.filter(isElsewhere)]).map((message) => ({
       number: String(message.to),
       place: `message:${message.to}:${message.text}` as const,
       kind: "message" as const,
@@ -173,12 +192,29 @@ export function leftBehind(
     })),
     replies: left.length,
     takesBack: takingBack(review, pull),
+    late: late
+      .filter((message) => !isElsewhere(message))
+      .map((message) => ({
+        place: `late:${message.to ?? ""}:${message.text}`,
+        kind: "message",
+        body: message.text,
+        onUse: () => {
+          onChange({ kind: "useLate", message });
+        },
+        onDelete: () => {
+          onChange({ kind: "deleteLate", message });
+        },
+      })),
   };
 }
 
+// What those that came late are listed under, and what a screen reader calls one.
+export const lateHeading = "Also written in another window";
+export const lateName = "Message written in another window";
+
 // The places keys move focus through in what's left behind, in the order it's listed in.
-export function leftPlaces(groups: readonly LeftGroup[]): ListPlace[] {
-  return groups.flatMap(({ items }) => items.map(({ place }) => place));
+export function leftPlaces(lists: readonly (readonly LeftItem[])[]): ListPlace[] {
+  return lists.flatMap((items) => items.map(({ place }) => place));
 }
 
 // What each is called.

@@ -1,8 +1,10 @@
 import { z } from "zod";
 
+import { asideMessage, lateMessage } from "./aside";
 import { takenOf, takenWrites } from "./kept-writes";
 import { lastReviews } from "./last-reviewed";
 import type { LastReviews } from "./last-reviewed";
+import { beside, besideOf } from "./messages";
 import { byId, noReview, review, reviewComment } from "./review";
 import type { Review, ReviewComment } from "./review";
 import { finishedOf, isUnfinished } from "./unfinished";
@@ -13,12 +15,21 @@ import { finishedOf, isUnfinished } from "./unfinished";
 const key = "better-diff.review";
 const unfinishedKey = "better-diff.unfinished";
 
+// The one the messages beside its own are kept under, apart from it too, as such a version drops what it
+// doesn't know of a review as it changes one.
+const besideKey = "better-diff.messages";
+
 // A workspace's review as its metadata keeps it, with the numbers of the writes made in it. A version
 // of the plugin leaves what it can't read as it is, but what it reads, it keeps without the fields it
 // doesn't know. So what an earlier version mustn't take for something else, as a line of another version
 // of a file, has to have a value that can't read, as a side of its own, rather than a field it'd drop.
 const kept = z.object({ review, taken: takenWrites });
 const keptUnfinished = z.array(reviewComment);
+
+const keptBeside = z.object({
+  aside: z.array(asideMessage).default([]),
+  late: z.array(lateMessage).default([]),
+});
 
 export type Kept = z.infer<typeof kept>;
 
@@ -33,27 +44,39 @@ export type Metadata = Readonly<Record<string, z.core.util.JSONType>>;
 export function keptIn(metadata: Metadata | undefined): Kept | "unreadable" {
   const now = kept.safeParse(metadata?.[key] ?? nothingKept).data;
   const unfinished = keptUnfinished.safeParse(metadata?.[unfinishedKey] ?? []).data;
+  const messages = keptBeside.safeParse(metadata?.[besideKey] ?? {}).data;
 
-  if (now === undefined || unfinished === undefined) {
+  if (now === undefined || unfinished === undefined || messages === undefined) {
     return "unreadable";
   }
 
   const comments = [...now.review.comments, ...unfinished].toSorted(byId);
+  // Those set aside were kept in the review itself once.
+  const { aside } = besideOf(now.review);
 
-  return { ...now, review: { ...now.review, comments } };
+  return {
+    ...now,
+    review: beside(
+      { ...now.review, comments },
+      { ...messages, aside: [...aside, ...messages.aside] },
+    ),
+  };
 }
 
 // What of a workspace's metadata keeps the review, as the workspace's metadata is set: null for a key
 // that's to keep nothing.
 export function keeping({
-  review: now,
+  review: { aside = [], late = [], ...now },
   taken,
-}: Kept): Record<typeof key, Kept> & Record<typeof unfinishedKey, ReviewComment[] | null> {
+}: Kept): Record<typeof key, Kept> &
+  Record<typeof unfinishedKey, ReviewComment[] | null> &
+  Record<typeof besideKey, z.infer<typeof keptBeside> | null> {
   const unfinished = now.comments.filter(isUnfinished);
 
   return {
     [key]: { review: { ...now, comments: finishedOf(now.comments) }, taken },
     [unfinishedKey]: unfinished.length === 0 ? null : unfinished,
+    [besideKey]: aside.length + late.length === 0 ? null : { aside, late },
   };
 }
 

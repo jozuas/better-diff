@@ -5,6 +5,7 @@ import { leftWrites } from "../client/left-writes";
 import { reviewingThrough } from "../client/workspace-review";
 import { reviewsKept } from "../server/reviews";
 import { toldIn } from "../shared/kept-review";
+import { noReview } from "../shared/review";
 import { leavingView } from "./leaving-view";
 import { pageStorage } from "./page-storage";
 import { action, changesOf } from "./review-actions";
@@ -47,8 +48,12 @@ test("once the workspace's next view opens, the workspace keeps the review as th
 });
 
 test.each([
-  ["stays as it was typed, where it's still what it was before", "Old.", "Fix these."],
-  ["leaves the one typed since on another client as it is", "Typed since.", "Typed since."],
+  ["stays as it was typed, where it's still what it was before", "Old.", { message: "Fix these." }],
+  [
+    "is kept beside one typed since on another client",
+    "Typed since.",
+    { message: "Typed since.", late: [{ text: "Fix these." }] },
+  ],
 ])(
   "a message left as the page went away, once the workspace's next view sends it, %s",
   async (_, now, keeps) => {
@@ -73,10 +78,10 @@ test.each([
 
     await change(reviews, host, { writer: "other", write: 1, changes: [typed("Old.")] });
     leaving.told(toldIn(host.metadata("w"), leaving.writer));
-    void leaving.change(typed("Fix"));
-    void leaving.change(typed("Fix these."));
+    void leaving.change(typed("Fix", "Old."));
+    void leaving.change(typed("Fix these.", "Fix"));
     leaving.leave();
-    await change(reviews, host, { writer: "other", write: 2, changes: [typed(now)] });
+    await change(reviews, host, { writer: "other", write: 2, changes: [typed(now, "Old.")] });
 
     const next = reviewingThrough(
       "w",
@@ -96,6 +101,6 @@ test.each([
     next.resend();
     await settled();
 
-    expect(keptReview(host).message).toBe(keeps);
+    expect(keptReview(host)).toStrictEqual({ ...noReview, ...keeps });
   },
 );

@@ -7,9 +7,9 @@ interface Focusable {
   focus: () => void;
 }
 
-// A message for a pull request that isn't the review's, as the review lists it, by which it's for and what
-// it says.
-export type MessageKey = `message:${number}:${string}`;
+// A message that isn't the review's, as the review lists it, by what it says: one for another pull request,
+// by which that is, or one that came late.
+export type MessageKey = `message:${number}:${string}` | `late:${string}`;
 
 // Where focus is in a list: what the review says over its message, of whose links and buttons the last,
 // its message, its verdict, a comment, reply or message it lists, the button that asks to post it, or its

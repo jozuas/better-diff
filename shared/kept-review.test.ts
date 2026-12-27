@@ -1,10 +1,11 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
+import { asideMessage, lateMessage } from "../test/aside";
 import { commentBody, reviewComments } from "../test/comments";
 import { lastReviews } from "../test/review-parts";
 import { review as earlierSchema } from "../test/review-schema-75321cb";
-import { laterReview, reviewKey, unfinishedKey } from "../test/review-writes";
+import { besideKey, laterReview, reviewKey, unfinishedKey } from "../test/review-writes";
 import {
   isUnreadable,
   keeping,
@@ -18,6 +19,15 @@ import type { Kept } from "./kept-review";
 import { noReview } from "./review";
 import type { ReviewComment } from "./review";
 import { finishedOf } from "./unfinished";
+
+// The messages beside a review's own, each there once, where there are any.
+const besideMessages = fc.record(
+  {
+    aside: fc.uniqueArray(asideMessage, { selector: fc.stringify, minLength: 1, maxLength: 3 }),
+    late: fc.uniqueArray(lateMessage, { selector: fc.stringify, minLength: 1, maxLength: 3 }),
+  },
+  { requiredKeys: [], noNullPrototype: true },
+);
 
 const comment: ReviewComment = { path: "a.txt", side: "new", line: 3, id: 2, body: "Why?" };
 
@@ -52,10 +62,13 @@ test("a workspace whose metadata keeps a review has its comments pending, whatev
   ).toBe(2);
 });
 
-test("a review is read as it's kept, its unfinished comments among the others, unless either is another version's that can't be read", () => {
+test("a review is read as it's kept, its unfinished comments among the others, and the messages beside its own, unless any is another version's that can't be read", () => {
   fc.assert(
-    fc.property(reviewComments, commentBody, (comments, message) => {
-      const now: Kept = { review: { ...noReview, comments, message }, taken: [["a", 2]] };
+    fc.property(reviewComments, commentBody, besideMessages, (comments, message, beside) => {
+      const now: Kept = {
+        review: { ...noReview, comments, message, ...beside },
+        taken: [["a", 2]],
+      };
 
       expect(keptIn(keeping(now))).toStrictEqual(now);
       expect(pendingIn(keeping(now))).toBe(comments.length);
@@ -63,6 +76,7 @@ test("a review is read as it's kept, its unfinished comments among the others, u
   );
 
   expect(isUnreadable({ [unfinishedKey]: laterReview.review.comments })).toBe(true);
+  expect(isUnreadable({ [besideKey]: { late: ["Hm"] } })).toBe(true);
 });
 
 test("a version of the plugin that can't tell unfinished comments from the others reads only the others, and leaves them as they are as it changes the review", () => {
@@ -84,6 +98,42 @@ test("a version of the plugin that can't tell unfinished comments from the other
       });
     }),
   );
+});
+
+test("a version of the plugin that knows of no messages beside the review's leaves them as they are as it changes the review", () => {
+  const aside = [{ to: 12, text: "Hm" }];
+  const late = [{ text: "Thanks." }];
+  const metadata = keeping({ review: { ...noReview, message: "Fix.", aside, late }, taken: [] });
+  const { comments, marks } = earlierSchema.parse(metadata[reviewKey].review);
+
+  expect(
+    toldIn(
+      { ...metadata, [reviewKey]: { review: { comments, message: "", marks }, taken: [] } },
+      "a",
+    )?.review,
+  ).toStrictEqual({ ...noReview, aside, late });
+});
+
+test("the messages set aside in the review itself, as they once were, are read with those beside it, each once", () => {
+  const aside = [{ to: 12, text: "Hm" }];
+
+  const metadata = {
+    [reviewKey]: { review: { ...noReview, aside }, taken: [] },
+    [besideKey]: { aside: [...aside, { to: 13, text: "Fix." }] },
+  };
+
+  expect(toldIn({ [reviewKey]: metadata[reviewKey] }, "a")?.review).toStrictEqual({
+    ...noReview,
+    aside,
+  });
+  expect(toldIn(metadata, "a")?.review).toStrictEqual({
+    ...noReview,
+    aside: [...aside, { to: 13, text: "Fix." }],
+  });
+  expect(toldIn({ [besideKey]: { late: [{ text: "Hm" }] } }, "a")?.review).toStrictEqual({
+    ...noReview,
+    late: [{ text: "Hm" }],
+  });
 });
 
 const reviewed = { tree: "7777aaaa", sent: 1_700_000_000_000 };

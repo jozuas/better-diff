@@ -5,7 +5,7 @@ import { useContext } from "react";
 
 import type { ReviewComment } from "./comments";
 import { FontSizesContext, widthOf } from "./fonts";
-import { LeftBehindList } from "./left-behind-list";
+import { LateList, LeftBehindList } from "./left-behind-list";
 import type { ListFocus, ListPlace } from "./list-focus";
 import { ReviewReplies } from "./listed-replies";
 import type { PullThreads } from "./pull-context";
@@ -55,6 +55,7 @@ export function ReviewLists({
 
   return (
     <ScrollView style={styles.list}>
+      <LateList late={left.late} {...listed} />
       <ReviewFiles
         files={files}
         onShow={onShow}
@@ -65,7 +66,7 @@ export function ReviewLists({
         {...listed}
       />
       <ReviewReplies listed={replies} numbers={numbers} onShow={onShowThread} {...listed} />
-      <LeftBehindList groups={left} {...listed} />
+      <LeftBehindList groups={left.groups} {...listed} />
     </ScrollView>
   );
 }

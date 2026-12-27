@@ -4,6 +4,7 @@ import type { ThreadsRead } from "../shared/pull-threads";
 import type { Addressee } from "../shared/review";
 import { misaddressed } from "./addressee-said";
 import { commitsText } from "./committed-files";
+import { lateNote } from "./late";
 import type { PostableReview } from "./posting";
 import { uncommittedText, unpushedText } from "./pull-apart";
 import type { ListedThread } from "./pull-threads";
@@ -30,6 +31,8 @@ export interface PostFacts {
   listedFor: readonly string[];
   // What's not finished, and so not posted.
   unfinished: Unfinished;
+  // Whether the review lists a message that came late, which isn't posted either.
+  hasLate: boolean;
   // Where its threads are here.
   threads: readonly Pick<ListedThread, "thread" | "place" | "target" | "path">[];
 }
@@ -90,6 +93,7 @@ export function postWarnings(facts: PostFacts): string[] {
     ),
     ...facts.listedFor.map((number) => `What's listed for #${number} isn't part of it`),
     ...unfinishedNote(facts.unfinished),
+    ...lateNote(facts.hasLate),
     ...staysSaid(facts.review.resolving),
   ];
 }

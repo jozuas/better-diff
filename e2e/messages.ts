@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, WebSocketRoute } from "@playwright/test";
 import { z } from "zod";
 
 import { pluginId } from "./paseo";
@@ -149,6 +149,43 @@ export async function loseChanges(page: Page): Promise<() => void> {
 
   return () => {
     losing = true;
+  };
+}
+
+// What cuts a page off from the daemon, and lets it connect again.
+interface Cutting {
+  cut: () => Promise<void>;
+  mend: () => void;
+}
+
+// Has the page's connection to the daemon close once it's cut, as where the host can't be reached any
+// more, and each it opens after that, until it's mended, as Paseo goes on trying. Before the page connects.
+export async function cutting(page: Page): Promise<Cutting> {
+  const open = new Set<WebSocketRoute>();
+  let isCut = false;
+
+  await page.routeWebSocket(/./u, (socket) => {
+    if (isCut) {
+      void socket.close();
+    } else {
+      socket.connectToServer();
+      open.add(socket);
+    }
+  });
+
+  return {
+    cut: async () => {
+      isCut = true;
+      await Promise.all(
+        [...open].map(async (socket) => {
+          await socket.close();
+        }),
+      );
+      open.clear();
+    },
+    mend: () => {
+      isCut = false;
+    },
   };
 }
 

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { added, changing, deleted, typed, viewOf } from "../test/answered-view";
+import { noReview } from "../shared/review";
+import { added, changing, comment, deleted, told, typed, viewOf } from "../test/answered-view";
 import { pageStorage } from "../test/page-storage";
 import { leftWrites } from "./left-writes";
 
@@ -17,7 +18,7 @@ test("as the page goes away, a view sends at once the write under way again, tog
 
   void review.change(added);
   void review.change(typed("F"));
-  void review.change(typed("Fix."));
+  void review.change(typed("Fix.", "F"));
   review.leave();
 
   expect(sent).toStrictEqual([
@@ -106,8 +107,6 @@ test("should the page stay, and the write under way can't be kept, it's tried ag
   expect(sent.slice(3)).toStrictEqual([[{ write: 3, changes: [deleted] }]]);
 });
 
-const leftFix = { kind: "message", text: "Fix.", said: "" };
-
 const edited = { kind: "edit", id: 2, body: "Why not?" } as const;
 
 test("a view sends what the workspace's views left as their pages went away before its own writes, and has it left no more once it's kept", async () => {
@@ -123,7 +122,7 @@ test("a view sends what the workspace's views left as their pages went away befo
 
   const left = [
     { write: 1, changes: [added] },
-    { write: 2, changes: [leftFix, edited] },
+    { write: 2, changes: [typed("Fix."), edited] },
   ];
 
   expect(sent).toStrictEqual([left]);
@@ -197,4 +196,53 @@ test("a view that goes away with all its writes kept leaves nothing, though it h
   review.leave();
 
   expect(leftWrites("w", storage).read()).toStrictEqual([]);
+});
+
+test("a view hears what it shows each time it's told of the workspace, with what it showed before, and the changes it hadn't been told of", async () => {
+  const { review, heard, keep } = viewOf();
+  const late = { ...noReview, message: "Hm", late: [{ text: "Fix." }] };
+
+  void review.change(added);
+  void review.change(typed("Fix."));
+  await keep();
+  review.told(told({ ...noReview, message: "Hm" }, 1));
+  await keep();
+  review.told(told(late, 2));
+  review.told();
+  review.told(told(noReview, 2));
+
+  expect(heard.mock.calls).toStrictEqual([
+    [
+      {
+        before: { ...noReview, comments: [comment], message: "Fix." },
+        now: late,
+        changes: [added, typed("Fix.")],
+      },
+    ],
+    [{ before: late, now: late, changes: [typed("Fix.")] }],
+    [{ before: late, now: noReview, changes: [] }],
+  ]);
+});
+
+test("a view hears of what the workspace's views left until it's told of it, once it's kept", async () => {
+  const storage = pageStorage();
+  const gone = viewOf(storage);
+  const { review, heard, keep } = viewOf(storage);
+
+  void gone.review.change(added);
+  void gone.review.change(typed("Fix."));
+  gone.review.leave();
+  review.told(told(noReview));
+  review.resend();
+  review.told(told(noReview));
+  await keep();
+  review.told(told({ ...noReview, message: "Fix." }));
+  review.told(told({ ...noReview, message: "Fix." }));
+
+  expect(heard.mock.calls.map(([{ changes }]) => changes)).toStrictEqual([
+    [],
+    [added, typed("Fix.")],
+    [added, typed("Fix.")],
+    [],
+  ]);
 });

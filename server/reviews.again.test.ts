@@ -2,6 +2,7 @@ import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
 
 import { noReview } from "../shared/review";
+import type { ReviewChange } from "../shared/review";
 import { reviewChange } from "../test/comments";
 import {
   added,
@@ -86,7 +87,7 @@ test("of the writes a view sends together, only those after the ones the workspa
   await changeAll(reviews, host, "a", [
     { write: 1, changes: [added] },
     { write: 2, changes: [typed("Fi")] },
-    { write: 3, changes: [typed("Fix.")] },
+    { write: 3, changes: [typed("Fix.", "Fi")] },
   ]);
 
   expect(host.writes()).toBe(3);
@@ -109,7 +110,7 @@ test("writes sent together that the workspace keeps already, each of them, aren'
   ];
 
   await changeAll(reviews, host, "a", writes);
-  await change(reviews, host, { writer: "b", write: 1, changes: [typed("")] });
+  await change(reviews, host, { writer: "b", write: 1, changes: [typed("", "Fix.")] });
   await changeAll(reviews, host, "a", writes);
 
   expect(host.writes()).toBe(2);
@@ -169,7 +170,7 @@ test("a write the host kept, though its answer was lost, isn't made again when i
   expect(keptReview(host)).toStrictEqual({ ...noReview, message: "From a." });
 
   host.lose(false);
-  await change(reviews, host, { writer: "b", write: 1, changes: [typed("From b.")] });
+  await change(reviews, host, { writer: "b", write: 1, changes: [typed("From b.", "From a.")] });
   await change(reviews, host, write);
 
   expect(keptOn(host)).toStrictEqual({
@@ -218,25 +219,30 @@ test("the server has the workspace keep one write at a time, and a write that fa
   });
 });
 
+// The message typed, as by a view from before a change said what it was typed over.
+function typing(text: string): ReviewChange[] {
+  return [{ kind: "message", text }];
+}
+
 test("a workspace keeps the numbers of the last writes of the sixteen views that wrote last, the latest last, and makes a write of a view before them again", async () => {
   const host = hostWith();
   const reviews = reviewsKept();
   const writers = Array.from({ length: 17 }, (_, at) => `view ${at}`);
 
   await inTurn(writers.slice(0, 16), async (writer) => {
-    await change(reviews, host, { writer, write: 1, changes: [typed(writer)] });
+    await change(reviews, host, { writer, write: 1, changes: typing(writer) });
   });
 
   expect(keptOn(host)?.taken).toStrictEqual(writers.slice(0, 16).map((writer) => [writer, 1]));
 
-  await change(reviews, host, { writer: "view 0", write: 2, changes: [typed("Again.")] });
+  await change(reviews, host, { writer: "view 0", write: 2, changes: typing("Again.") });
 
   expect(keptOn(host)?.taken).toStrictEqual([
     ...writers.slice(1, 16).map((writer) => [writer, 1]),
     ["view 0", 2],
   ]);
 
-  await change(reviews, host, { writer: "view 16", write: 1, changes: [typed("view 16")] });
+  await change(reviews, host, { writer: "view 16", write: 1, changes: typing("view 16") });
 
   expect(keptOn(host)?.taken).toStrictEqual([
     ...writers.slice(2, 16).map((writer) => [writer, 1]),
@@ -244,7 +250,7 @@ test("a workspace keeps the numbers of the last writes of the sixteen views that
     ["view 16", 1],
   ]);
 
-  await change(reviews, host, { writer: "view 1", write: 1, changes: [typed("view 1")] });
+  await change(reviews, host, { writer: "view 1", write: 1, changes: typing("view 1") });
 
   expect(keptReview(host).message).toBe("view 1");
 });

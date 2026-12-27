@@ -24,7 +24,7 @@ export type ToAsk = PostQuestion | Exclude<Askable, object>;
 // What it's posted from: what matters then that isn't of the pull request, nor posted.
 export type PostedFrom = Pick<
   PostFacts,
-  "apart" | "uncommitted" | "messageTo" | "listedFor" | "unfinished" | "threads"
+  "apart" | "uncommitted" | "messageTo" | "listedFor" | "unfinished" | "hasLate" | "threads"
 >;
 
 type Read = Extract<Whose, { read: unknown }>;

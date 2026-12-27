@@ -165,7 +165,7 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
   function discard(): void {
     if (!attempts.sending) {
       questions.ask(discardReview, () => {
-        onChange(...discarded(comments));
+        onChange(...discarded(comments, message));
         replies?.onDiscard();
         onClose();
       });
@@ -237,7 +237,7 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
             onMessage={(text) => {
               cancelPosting();
               sent.choice.close();
-              onChange(messageTyped(text, view.messageTo));
+              onChange(messageTyped(message, text, view.messageTo));
             }}
             onSubmit={submitHere}
             onList={() => {

@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import { threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
+import { lateItem } from "../test/review-parts";
 import { nothingLeft } from "./left-behind";
 import {
   barShows,
@@ -94,7 +95,7 @@ test("discarding the review asks once it's pressed, and says how much it deletes
   );
 });
 
-test("the bar under the diff shows while comments or replies are pending, or the branch has a pull request, though it can't be reviewed yet, or something was written for one, or for another, or a review sent can be restored, and else not", () => {
+test("the bar under the diff shows while comments or replies are pending, or the branch has a pull request, though it can't be reviewed yet, or something was written for one, or for another, or came late, or a review sent can be restored, and else not", () => {
   const nothing = {
     comments: [],
     replies: [],
@@ -119,7 +120,8 @@ test("the bar under the diff shows while comments or replies are pending, or the
       ...nothing,
       left: { ...nothingLeft, groups: [{ number: "12", heading: "", page: undefined, items: [] }] },
     }),
-  ]).toStrictEqual([true, true, true, true]);
+    barShows({ ...nothing, left: { ...nothingLeft, late: [lateItem("Hm")] } }),
+  ]).toStrictEqual([true, true, true, true, true]);
   expect(
     barShows({
       ...nothing,

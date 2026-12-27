@@ -21,7 +21,48 @@ import { useListedStyles } from "./listed-styles";
 import { deleteButton } from "./questions";
 import type { Questions } from "./questions";
 import { nameTip, shortcutText } from "./shortcuts";
+import { TextButton } from "./text-button";
 import { onMac, useInsetFocusRing } from "./web";
+
+interface ItemButtonProps {
+  face: ItemFace;
+  // How its key is written, if it has one.
+  shortcut?: string | undefined;
+  onPress: () => void;
+  theme: PluginTheme;
+}
+
+// One of the buttons but the one that deletes it: an icon, whose name shows with its key once the pointer
+// rests on it, or what it does in words.
+function ItemButton({ face, shortcut, onPress, theme }: ItemButtonProps): ReactElement {
+  const styles = useListedStyles(theme);
+
+  if (face.icon === undefined) {
+    return (
+      <View style={styles.button}>
+        <TextButton
+          label={face.does}
+          accessibilityLabel={face.label}
+          onPress={onPress}
+          look="bare"
+          disabled={false}
+          shortcut={shortcut}
+          theme={theme}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <IconButton
+      label={face.label}
+      icon={face.icon}
+      shortcut={nameTip(face.does, shortcut)}
+      onPress={onPress}
+      theme={theme}
+    />
+  );
+}
 
 interface ListedPendingProps extends Pick<ItemKeys, "order" | "onShow" | "onDiscard"> {
   place: CommentKey | MessageKey;
@@ -30,8 +71,10 @@ interface ListedPendingProps extends Pick<ItemKeys, "order" | "onShow" | "onDisc
   label: string;
   // What's said of it after what it's called.
   described: string | undefined;
-  // Its first button, which edits it, or, where it's only to be read, copies it, and the one that deletes it.
+  // Its first button, which edits it, or, where it's only to be read, copies it, one more where it has one,
+  // and the one that deletes it.
   first: ItemFace;
+  second?: (ItemFace & { onPress: () => void }) | undefined;
   face: IconFace;
   focus: ListFocus;
   questions: Questions;
@@ -55,6 +98,7 @@ export function ListedPending({
   label,
   described,
   first,
+  second,
   face,
   order,
   focus,
@@ -138,16 +182,15 @@ export function ListedPending({
       />
       <Description id={description}>{described}</Description>
       {children}
-      <IconButton
-        label={first.label}
-        icon={first.icon}
-        shortcut={nameTip(
-          first.does,
-          shortcutText(chordOf("reviewItem", "edit", onMac()), onMac()),
-        )}
+      <ItemButton
+        face={first}
+        shortcut={shortcutText(chordOf("reviewItem", "edit", onMac()), onMac())}
         onPress={onFirst}
         theme={theme}
       />
+      {second === undefined ? null : (
+        <ItemButton face={second} onPress={second.onPress} theme={theme} />
+      )}
       <DeleteButton
         button={button}
         face={face}

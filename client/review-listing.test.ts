@@ -3,8 +3,10 @@ import { expect, test } from "vitest";
 import { commentOn } from "../test/posting";
 import { pullThread } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
+import { lateItem } from "../test/review-parts";
 import type { CommentTarget, ReviewComment } from "./comments";
-import type { LeftGroup, LeftItem } from "./left-behind";
+import { nothingLeft } from "./left-behind";
+import type { LeftBehind, LeftGroup, LeftItem } from "./left-behind";
 import type { ListedThread } from "./pull-threads";
 import type { ListedFile } from "./review-list";
 import { reviewListing } from "./review-listing";
@@ -56,7 +58,7 @@ const pending = [
 ];
 
 test("the review lists the comments pending, and then the replies, in the order of the threads they're to, and last those whose thread is gone", () => {
-  const { places, replies } = reviewListing(files, pending, threads, []);
+  const { places, replies } = reviewListing(files, pending, threads, nothingLeft);
 
   expect(places).toStrictEqual([5, "reply:2", "reply:1", "reply:3", "reply:4"]);
   expect(replies.files.map(({ path }) => path)).toStrictEqual(["a.txt"]);
@@ -64,28 +66,53 @@ test("the review lists the comments pending, and then the replies, in the order 
 });
 
 test("the numbers of its lines are those its comments and replies show, where they're on any", () => {
-  expect(reviewListing(files, pending, threads, []).numbers).toStrictEqual(["3", "41", "7"]);
+  expect(reviewListing(files, pending, threads, nothingLeft).numbers).toStrictEqual([
+    "3",
+    "41",
+    "7",
+  ]);
 });
 
 test("what's being written comes first in its file, by the place of its box", () => {
   const written = [listed(comment), listed({ ...comment, id: unsavedId })];
 
-  const { files: its, places } = reviewListing([{ path: "a.txt", comments: written }], [], [], []);
+  const { files: its, places } = reviewListing(
+    [{ path: "a.txt", comments: written }],
+    [],
+    [],
+    nothingLeft,
+  );
 
   expect(places).toStrictEqual(["draft", 5]);
   expect(its[0]?.comments.map(({ comment: { id } }) => id)).toStrictEqual([unsavedId, 5]);
   expect(
-    reviewListing(files, [...pending, replyOf({ id: unsavedId, thread: "t3" })], threads, [])
-      .places,
+    reviewListing(
+      files,
+      [...pending, replyOf({ id: unsavedId, thread: "t3" })],
+      threads,
+      nothingLeft,
+    ).places,
   ).toStrictEqual([5, "draft", "reply:2", "reply:1", "reply:3", "reply:4"]);
 });
 
-test("what was written for another pull request comes last, in the order it's listed in", () => {
-  const { left, places } = reviewListing(files, [replyOf({ id: 1, thread: "gone" })], threads, [
-    leftGroup("12", ["reply:3", "message:12:Hm"]),
-    leftGroup("7", ["reply:2"]),
-  ]);
+test("the messages that came late come first, and what was written for another pull request last, each in the order it's listed in", () => {
+  const all: LeftBehind = {
+    ...nothingLeft,
+    groups: [leftGroup("12", ["reply:3", "message:12:Hm"]), leftGroup("7", ["reply:2"])],
+    replies: 2,
+    late: [lateItem("Fix."), lateItem("Hm")],
+  };
 
-  expect(left.map(({ number }) => number)).toStrictEqual(["12", "7"]);
-  expect(places).toStrictEqual([5, "reply:1", "reply:3", "message:12:Hm", "reply:2"]);
+  const { left, places } = reviewListing(files, [replyOf({ id: 1, thread: "gone" })], threads, all);
+
+  expect(left).toBe(all);
+  expect(places).toStrictEqual([
+    "late:Fix.",
+    "late:Hm",
+    5,
+    "reply:1",
+    "reply:3",
+    "message:12:Hm",
+    "reply:2",
+  ]);
 });

@@ -46,12 +46,17 @@ export interface Changing<Value, Change> {
   shownNext: (next: Value, shown: Value) => Value;
   // The changes not sent yet, once those are made after them, without any they take the place of.
   joined: (unsent: readonly Change[], made: readonly Change[]) => Change[];
-  // The change as the view leaves it, made of what was kept before it, as it may reach the server long
-  // after it was made.
-  leaving: (change: Change, before: Value) => Change;
 }
 
-export interface Keeping<Change> {
+// What a view shows once it's told of the workspace, with what it showed before, and the changes it
+// hadn't been told of by then: its own, and those that the workspace's views left, which it sent.
+export interface Heard<Value, Change> {
+  before: Value;
+  now: Value;
+  changes: readonly Change[];
+}
+
+export interface Keeping<Value, Change> {
   writer: string;
   // Sends writes to the server, which answers once the workspace keeps them.
   send: (sent: Sent<Change>) => Promise<void>;
@@ -59,6 +64,8 @@ export interface Keeping<Change> {
   failed: () => void;
   // The writes that the workspace's views left.
   left: LeftWrites<Change>;
+  // Hears what the view shows each time it's told of the workspace.
+  heard?: (heard: Heard<Value, Change>) => void;
 }
 
 // How many milliseconds after a write couldn't be kept it's tried again.
@@ -86,8 +93,8 @@ interface Written<Change> {
 // without saying so again, until it's kept, or at once with the next change, which says so again
 // where it fails.
 export function writing<Value, Change>(
-  { none, changedBy, read, shownNext, joined, leaving }: Changing<Value, Change>,
-  { writer, send, failed, left }: Keeping<Change>,
+  { none, changedBy, read, shownNext, joined }: Changing<Value, Change>,
+  { writer, send, failed, left, heard: hear }: Keeping<Value, Change>,
 ): Writing<Value, Change> {
   const listeners = new Set<() => void>();
   let heard = none;
@@ -97,15 +104,21 @@ export function writing<Value, Change>(
   // The changes made since the last write started, and what hears that they're kept.
   let unsent: Change[] = [];
   let unsentKept: (() => void)[] = [];
-  // What other views left that isn't kept yet.
+  // What other views left that isn't kept yet, and its changes, until the view's told of them.
   let resending: readonly Sent<Change>[] = [];
+  let resent: readonly Change[] = [];
   let written = 0;
   let sending = false;
   const retrying = debounced(retryAfter);
   let shown = none;
 
+  // The view's changes that it hasn't been told of yet, in the order made.
+  function untold(): Change[] {
+    return [...unseen.flatMap(({ changes }) => changes), ...unsent];
+  }
+
   function show(): void {
-    const next = changedBy(heard, [...unseen.flatMap(({ changes }) => changes), ...unsent]);
+    const next = changedBy(heard, untold());
 
     if (JSON.stringify(next) !== JSON.stringify(shown)) {
       shown = shownNext(next, shown);
@@ -141,22 +154,6 @@ export function writing<Value, Change>(
     return [...unkept];
   }
 
-  // The view's writes as it leaves them.
-  function writesLeft(): Sent<Change>["writes"] {
-    let before = heard;
-
-    return unseen.map(({ write, changes }) => ({
-      write,
-      changes: changes.map((change) => {
-        const asLeft = leaving(change, before);
-
-        before = changedBy(before, [change]);
-
-        return asLeft;
-      }),
-    }));
-  }
-
   async function sendLeft(): Promise<void> {
     await Promise.all(
       resending.map(async (sent) => {
@@ -167,8 +164,12 @@ export function writing<Value, Change>(
     resending = [];
   }
 
+  function sentOf(writes: readonly Written<Change>[]): Sent<Change> {
+    return { writer, writes: writes.map(({ write, changes }) => ({ write, changes })) };
+  }
+
   async function sendWrites(writes: readonly Written<Change>[]): Promise<void> {
-    await send({ writer, writes: writes.map(({ write, changes }) => ({ write, changes })) });
+    await send(sentOf(writes));
   }
 
   // Sends the writes without hearing whether they're kept, as the page goes away.
@@ -252,9 +253,18 @@ export function writing<Value, Change>(
     },
     told: (told) => {
       if (told !== undefined) {
+        const before = shown;
+        const changes = [...resent, ...untold()];
+
         heard = told.value;
         unseen = unseen.filter(({ write }) => write > told.taken);
         show();
+        hear?.({ before, now: shown, changes });
+
+        // Told of once they're kept, they're news no more.
+        if (resending.length === 0) {
+          resent = [];
+        }
       }
     },
     leave: () => {
@@ -262,11 +272,12 @@ export function writing<Value, Change>(
 
       if (unkept.length > 0) {
         void sendLeaving(unkept);
-        left.keep({ writer, writes: writesLeft() });
+        left.keep(sentOf(unkept));
       }
     },
     resend: () => {
       resending = left.read();
+      resent = resending.flatMap(({ writes }) => writes.flatMap(({ changes }) => changes));
       void sendNext(false);
     },
   };

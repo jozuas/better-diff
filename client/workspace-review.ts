@@ -1,9 +1,9 @@
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
-import type { AsideMessage } from "../shared/aside";
+import type { AsideMessage, LateMessage } from "../shared/aside";
 import type { Told } from "../shared/kept-review";
 import type { LastReviewed, LastReviews } from "../shared/last-reviewed";
-import { changedBy, noReview, reviewChange } from "../shared/review";
+import { bodyOf, changedBy, noReview, reviewChange } from "../shared/review";
 import type {
   Addressee,
   Mark,
@@ -15,7 +15,7 @@ import type {
 } from "../shared/review";
 import type { LeftWrites } from "./left-writes";
 import { newWriter, writing } from "./writing";
-import type { Changing, Writing } from "./writing";
+import type { Changing, Heard, Writing } from "./writing";
 
 // The review as a view shows it, with what changes it.
 export interface ReviewState {
@@ -32,6 +32,8 @@ export interface ReviewState {
   seen: readonly SeenThread[];
   // The messages set aside, each for a pull request.
   aside: readonly AsideMessage[];
+  // Those that came late, as another had been written in place of what each was typed over.
+  late: readonly LateMessage[];
   onChange: (...changes: ReviewChange[]) => void;
 }
 
@@ -52,31 +54,34 @@ function unlessChanged<Listed>(next: Listed[], shown: Listed[]): Listed[] {
   return JSON.stringify(next) === JSON.stringify(shown) ? shown : next;
 }
 
-// Whether the change is of the message as it's typed.
-function isTyped(change: ReviewChange): boolean {
-  return change.kind === "message" && change.said === undefined;
+// The kinds of changes that change the review's message, or one beside it.
+const ofMessages: ReadonlySet<ReviewChange["kind"]> = new Set([
+  "message",
+  "restore",
+  "setAside",
+  "takeBack",
+  "forget",
+  "useLate",
+  "deleteLate",
+]);
+
+// The changes not sent yet with the one made after them. A message typed on over what one of them typed
+// takes its place, as typed over what that was, unless another changed the messages since, or that emptied
+// it, as what's typed then may be for another.
+function withMade(unsent: readonly ReviewChange[], made: ReviewChange): ReviewChange[] {
+  const at = unsent.findLastIndex(({ kind }) => ofMessages.has(kind));
+  const before = unsent[at];
+
+  return made.kind === "message" &&
+    before?.kind === "message" &&
+    before.text === made.said &&
+    bodyOf(before.text) !== undefined &&
+    before.said !== undefined
+    ? [...unsent.toSpliced(at, 1), { ...made, said: before.said }]
+    : [...unsent, made];
 }
 
-// Whether the change sets the message aside, if it's for another pull request.
-function setsAside({ kind }: ReviewChange): boolean {
-  return kind === "setAside" || kind === "takeBack";
-}
-
-// The changes not sent yet but for the messages that those made after them take the place of: any typed
-// since one was last set aside, by either, where they type another.
-function notRetyped(
-  unsent: readonly ReviewChange[],
-  made: readonly ReviewChange[],
-): ReviewChange[] {
-  const from = made.some(isTyped) ? [...unsent, ...made].findLastIndex(setsAside) : unsent.length;
-
-  return unsent.filter(({ kind }, at) => kind !== "message" || at < from);
-}
-
-// How a review's changed. A message typed takes the place of those typed before that haven't been sent
-// yet, but for one set aside for it. One that reaches the server long after it was typed, as a view left it, is only while the
-// message is still what it was before, and never takes the place of one typed since, as on another
-// client.
+// How a review's changed.
 const changingReview: Changing<Review, ReviewChange> = {
   none: noReview,
   changedBy,
@@ -87,16 +92,23 @@ const changingReview: Changing<Review, ReviewChange> = {
     marks: unlessChanged(next.marks, shown.marks),
     ...(next.seen !== undefined && { seen: unlessChanged(next.seen, shown.seen ?? []) }),
   }),
-  joined: (unsent, made) => [...notRetyped(unsent, made), ...made],
-  leaving: (change, { message }) =>
-    change.kind === "message" ? { said: message, ...change } : change,
+  joined: (unsent, made) => {
+    let joined = [...unsent];
+
+    for (const change of made) {
+      joined = withMade(joined, change);
+    }
+
+    return joined;
+  },
 };
 
 // What a view sends its writes to the plugin's server with, and hears that a change couldn't be
-// kept with.
+// kept with, and what it shows as it's told of the workspace.
 export interface Sending {
   change: (input: RpcInput<typeof reviewChangeRpc>) => Promise<RpcOutput<typeof reviewChangeRpc>>;
   failed: () => void;
+  heard?: (heard: Heard<Review, ReviewChange>) => void;
 }
 
 // A view's review of the workspace, of a writer of its own, sending its
@@ -116,6 +128,9 @@ export function reviewingThrough(
       latest.current.failed();
     },
     left,
+    heard: (heard) => {
+      latest.current.heard?.(heard);
+    },
   });
 
   return {

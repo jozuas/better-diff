@@ -43,5 +43,5 @@ test("a message typed over what it said before that was posted is what's typed a
     typedOver("Hm", "H"),
     typedOver("Hm", "Hm, and", "Another"),
     typedOver("Another", "Another one"),
-  ]).toStrictEqual([", and", ", and more", "H", "Another", ""]);
+  ]).toStrictEqual([", and", ", and more", "H", "Another", "Another one"]);
 });

@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 
-import { discarded, saved } from "../client/comments";
+import { discarded, messageTyped, saved } from "../client/comments";
 import type { Reviewing } from "../client/workspace-review";
 import type { CommentTarget, ReviewChange } from "../shared/review";
 import { commentBody, commentTarget } from "./comments";
@@ -11,6 +11,8 @@ export type Action =
   | { kind: "edit"; at: number; body: string }
   | { kind: "delete"; at: number }
   | { kind: "type"; text: string }
+  | { kind: "useLate"; at: number }
+  | { kind: "deleteLate"; at: number }
   | { kind: "discard" };
 
 const body = commentBody.map((text) => `[${text}]`);
@@ -27,12 +29,16 @@ export const action: fc.Arbitrary<Action> = fc.oneof(
   fc.record({ kind: fc.constant("edit" as const), at: fc.nat(), body }, { noNullPrototype: true }),
   fc.record({ kind: fc.constant("delete" as const), at: fc.nat() }, { noNullPrototype: true }),
   fc.record({ kind: fc.constant("type" as const), text: commentBody }, { noNullPrototype: true }),
+  fc.record({ kind: fc.constant("useLate" as const), at: fc.nat() }, { noNullPrototype: true }),
+  fc.record({ kind: fc.constant("deleteLate" as const), at: fc.nat() }, { noNullPrototype: true }),
   fc.constant({ kind: "discard" as const }),
 );
 
+const { nobody } = { nobody: undefined };
+
 // The changes the action makes of the review as the view shows it.
 export function changesOf(review: Reviewing, done: Action): ReviewChange[] {
-  const { comments } = review.value();
+  const { comments, message, late = [] } = review.value();
 
   if (done.kind === "add") {
     const made = saved(
@@ -46,11 +52,17 @@ export function changesOf(review: Reviewing, done: Action): ReviewChange[] {
   }
 
   if (done.kind === "type") {
-    return [{ kind: "message", text: done.text }];
+    return [messageTyped(message, done.text, nobody)];
   }
 
   if (done.kind === "discard") {
-    return discarded(comments);
+    return discarded(comments, message);
+  }
+
+  if (done.kind === "useLate" || done.kind === "deleteLate") {
+    const beside = late[done.at % Math.max(1, late.length)];
+
+    return beside === undefined ? [] : [{ kind: done.kind, message: beside }];
   }
 
   const picked = comments[done.at % Math.max(1, comments.length)];

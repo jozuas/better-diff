@@ -1,9 +1,9 @@
 import * as fc from "fast-check";
 
 import type { Mark, Review } from "../shared/review";
-import { asideMessage } from "./aside";
+import { addressee, asideMessage } from "./aside";
 import { commentBody, mark, reviewComments } from "./comments";
-import { addressee, reviewedOn, reviewedWorktree } from "./review-parts";
+import { reviewedOn, reviewedWorktree } from "./review-parts";
 
 // A review with comments, of worktrees reviewed before, if any was.
 export const reviewBefore: fc.Arbitrary<Review> = fc.record(

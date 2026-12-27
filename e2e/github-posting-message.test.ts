@@ -6,7 +6,7 @@ import { expect, test } from "./fixtures";
 import type { App } from "./fixtures";
 import type { PullOnGitHub } from "./github";
 import { notice, postAs } from "./posting";
-import { comment, messageBox, openReview, pending } from "./review";
+import { comment, listedUnder, messageBox, openReview, pending } from "./review";
 
 const posted = "Please verify.";
 
@@ -82,6 +82,31 @@ test("what's typed after the message as the review's posted stays, in each windo
 
   await expect(messageBox(opened)).toHaveValue("Then merge it.");
   await expect(messageBox(theirs)).toHaveValue("Then merge it.");
+  await expectPosted(pull);
+});
+
+test("a message typed on without a pause as the review's posted says just what's typed after what was, once, in each window", async ({
+  app,
+  otherDevice,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await askAbout(repository, pullRequest);
+  const { release, opened, theirs } = await postHeld(page, app, pull, otherDevice);
+  const more = "Then merge it, once the tests have passed, and tell whoever is on call today.";
+
+  async function releaseAsTyped(): Promise<void> {
+    await expect(messageBox(theirs)).toHaveValue(/Then merge/u);
+    await release();
+  }
+
+  await page.keyboard.press("ControlOrMeta+End");
+  await Promise.all([page.keyboard.type(` ${more}`, { delay: 60 }), releaseAsTyped()]);
+
+  await expect(messageBox(opened)).toHaveValue(more);
+  await expect(messageBox(theirs)).toHaveValue(more);
+  await expect(listedUnder(opened, "Also written in another window")).toHaveCount(0);
   await expectPosted(pull);
 });
 

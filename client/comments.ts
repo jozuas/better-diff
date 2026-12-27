@@ -240,9 +240,13 @@ function addressed(messageTo: Addressee | undefined): { messageTo?: Addressee } 
   return messageTo === undefined ? {} : { messageTo };
 }
 
-// The review's message as it's typed, and whom it's for, once that's known.
-export function messageTyped(text: string, messageTo: Addressee | undefined): ReviewChange {
-  return { kind: "message", text, ...addressed(messageTo) };
+// The review's message as it's typed, over what it said, and whom it's for, once that's known.
+export function messageTyped(
+  said: string,
+  text: string,
+  messageTo: Addressee | undefined,
+): ReviewChange {
+  return { kind: "message", text, said, ...addressed(messageTo) };
 }
 
 // A review sent, or one comment of it by itself, which can be restored: the comments sent, and the review's
@@ -273,11 +277,11 @@ export function restored(
   };
 }
 
-// What discards the review: deletes the comments pending, and empties the message.
-export function discarded(comments: readonly ReviewComment[]): ReviewChange[] {
+// What discards the review as it shows: deletes the comments pending, and empties the message.
+export function discarded(comments: readonly ReviewComment[], message: string): ReviewChange[] {
   return [
     ...comments.map(({ id }): ReviewChange => ({ kind: "delete", id })),
-    { kind: "message", text: "" },
+    { kind: "message", text: "", said: message },
   ];
 }
 

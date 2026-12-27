@@ -38,6 +38,7 @@ function warnings({
     messageTo: none,
     listedFor: [],
     unfinished: noneUnfinished,
+    hasLate: false,
     threads: [],
     ...given,
   });
@@ -175,6 +176,13 @@ test("the question asked before a review's posted says what's still being writte
     "1 comment can't be posted and stays pending",
     "1 comment you haven't finished isn't part of it",
     "1 thread won't be resolved: grace has written since",
+  ]);
+});
+
+test("the question asked before a review's posted says that a message that came late isn't part of it", () => {
+  expect(warnings({ hasLate: true, unfinished: { ...noneUnfinished, replies: 1 } })).toStrictEqual([
+    "1 reply you haven't finished isn't part of it",
+    "What's also written in another window isn't part of it",
   ]);
 });
 

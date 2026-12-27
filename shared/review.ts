@@ -1,14 +1,26 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
-import { asideFor, asideMessage, asideWith, asideWithout, isLeftBehind } from "./aside";
-import type { AsideMessage } from "./aside";
+import { addressee, asideMessage, lateMessage } from "./aside";
 import { hash } from "./comparison";
 import { checkedOut } from "./kept-base";
 import { lastReviews, reviewedLastOn, reviewedNext, reviewedWorktree } from "./last-reviewed";
 import type { LastReviewed } from "./last-reviewed";
-import { afterPosted } from "./posted-message";
+import {
+  bodyOf,
+  forgetting,
+  saying,
+  settingAside,
+  takingBack,
+  typed,
+  withLate,
+  withoutLate,
+} from "./messages";
 import { asUnfinished, isUnfinished, unfinished } from "./unfinished";
+
+export type { Addressee } from "./aside";
+
+export { bodyOf } from "./messages";
 
 const side = z.enum(["old", "new"]);
 
@@ -80,11 +92,6 @@ export const marks = z.array(mark);
 // How many marks a workspace keeps, the latest.
 const marksKept = 500;
 
-// Whom the review's message is written to: an agent, or those on the pull request with the number.
-const addressee = z.union([z.literal("agent"), z.int().positive()]);
-
-export type Addressee = z.infer<typeof addressee>;
-
 // A thread of a pull request, by GitHub's ID, that the viewer's been on since it was resolved, or has
 // resolved here, and the ID of its last comment then, as one after it is news.
 const seenThread = z.object({ thread: z.string(), last: z.string() });
@@ -100,8 +107,8 @@ const seenKept = 200;
 // the files marked as reviewed, the latest last: none in what a workspace kept before files could be
 // marked. And the resolved threads the viewer's been on, the latest last, once there are any. And the
 // messages set aside for another, as each was for a pull request the branch didn't have any more, once
-// any is. And what the message last said that was posted, which it no longer says, as what's typed may
-// still be over that.
+// any is, and those that came late, once any does. And what the message last said that was posted, which
+// it no longer says, as what's typed may still be over that.
 export const review = z.object({
   comments: z.array(reviewComment),
   message: z.string(),
@@ -110,6 +117,7 @@ export const review = z.object({
   marks: marks.default([]),
   seen: z.array(seenThread).exactOptional(),
   aside: z.array(asideMessage).exactOptional(),
+  late: z.array(lateMessage).exactOptional(),
   posted: z.string().exactOptional(),
 });
 
@@ -117,14 +125,6 @@ export type Review = z.infer<typeof review>;
 
 // The review of a workspace that has none.
 export const noReview: Review = { comments: [], message: "", marks: [] };
-
-// What a comment written as the text says, without whitespace at either end, or undefined if it
-// says nothing, which isn't kept.
-export function bodyOf(text: string): string | undefined {
-  const body = text.trim();
-
-  return body === "" ? undefined : body;
-}
 
 // A change of a workspace's review, as one of its views makes it. Each says what it changes, rather
 // than what the whole review becomes, so that two views' changes at once both stand.
@@ -155,8 +155,9 @@ export const reviewChange = z.discriminatedUnion("kind", [
   // The worktree reviewed that's kept without a branch, if one is, kept by the one checked out, unless
   // the one kept by that was reviewed later.
   z.object({ kind: z.literal("branch"), branch: checkedOut }),
-  // The message as it's typed, and whom it's for, once that's known, or where the change says what it
-  // said, only while it still does.
+  // The message as it's typed, and whom it's for, once that's known, over what it said, or once it says
+  // something else, as what's been typed on another client since, beside it, as one that came late. An app
+  // from before a change said what it's typed over has it take the place of whatever's there.
   z.object({
     kind: z.literal("message"),
     text: z.string(),
@@ -179,6 +180,9 @@ export const reviewChange = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("takeBack"), to: asideMessage.shape.to }),
   // A message for a pull request deleted, set aside or not.
   z.object({ kind: z.literal("forget"), message: asideMessage }),
+  // One that came late the review's own, which takes its place among those that did, and one deleted.
+  z.object({ kind: z.literal("useLate"), message: lateMessage }),
+  z.object({ kind: z.literal("deleteLate"), message: lateMessage }),
   // Files marked as reviewed, as they are, and those at the paths unmarked, however they were.
   z.object({ kind: z.literal("mark"), marks }),
   z.object({ kind: z.literal("unmark"), paths: z.array(z.string()) }),
@@ -304,71 +308,6 @@ function remarked(
   };
 }
 
-// The review once its message says the text, for whom that's given, or else for whom it was, as long as
-// it says something.
-function saying(
-  { messageTo: before, ...current }: Review,
-  { text, messageTo: given }: { text: string; messageTo?: Addressee },
-): Review {
-  const wasFor = bodyOf(current.message) === undefined ? undefined : before;
-  const messageTo = bodyOf(text) === undefined ? undefined : (given ?? wasFor);
-  const now = { ...current, message: text };
-
-  return messageTo === undefined ? now : { ...now, messageTo };
-}
-
-// The review once its message is typed, or where that's told, only while it's still what it was typed over.
-// It is where that starts with what's been posted since, which neither says any more then.
-function typed(
-  current: Review,
-  { said: over, ...change }: Extract<ReviewChange, { kind: "message" }>,
-): Review {
-  const { message, posted } = current;
-
-  if (over === undefined || over === message) {
-    return saying(current, change);
-  }
-
-  return posted !== undefined && afterPosted(over, posted) === message
-    ? saying(current, { ...change, text: afterPosted(change.text, posted) ?? change.text })
-    : current;
-}
-
-// The review with its message set aside, if it's for the pull request with the number.
-function settingAside(current: Review, { to }: { to: number }): Review {
-  const { message: text, messageTo, aside = [] } = current;
-
-  return messageTo === to
-    ? { ...saying(current, { text: "" }), aside: asideWith(aside, { to, text }) }
-    : current;
-}
-
-// The review without the message among those set aside.
-function notAside({ aside: before = [], ...current }: Review, message: AsideMessage): Review {
-  const aside = asideWithout(before, message);
-
-  return aside.length === 0 ? current : { ...current, aside };
-}
-
-// The review with the message that was set aside for the pull request with the number as its own, unless it
-// has one, but for one for another pull request, which is set aside.
-function takingBack(current: Review, { to }: { to: number }): Review {
-  const { messageTo, aside = [] } = current;
-  const back = asideFor(aside, to);
-  const left = isLeftBehind(messageTo, to) ? settingAside(current, { to: messageTo }) : current;
-
-  return back === undefined || bodyOf(left.message) !== undefined
-    ? current
-    : saying(notAside(left, back), { text: back.text, messageTo: to });
-}
-
-// The review without the message, set aside or not.
-function forgetting(current: Review, { message }: { message: AsideMessage }): Review {
-  const isOwn = current.messageTo === message.to && current.message === message.text;
-
-  return notAside(isOwn ? saying(current, { text: "" }) : current, message);
-}
-
 // The review with the comments and the message of the one restored.
 function withRestored(
   current: Review,
@@ -430,6 +369,14 @@ function changed(current: Review, change: ReviewChange): Review {
 
   if (change.kind === "forget") {
     return forgetting(current, change);
+  }
+
+  if (change.kind === "useLate") {
+    return withLate(current, change);
+  }
+
+  if (change.kind === "deleteLate") {
+    return withoutLate(current, change);
   }
 
   return withRestored(current, change);

@@ -5,6 +5,7 @@ import { leftWrites } from "../client/left-writes";
 import type { PageStorage } from "../client/left-writes";
 import { reviewingThrough } from "../client/workspace-review";
 import type { Reviewing } from "../client/workspace-review";
+import type { Heard } from "../client/writing";
 import type { Told } from "../shared/kept-review";
 import type { Review, ReviewChange, ReviewComment } from "../shared/review";
 import { pageStorage } from "./page-storage";
@@ -13,8 +14,9 @@ export const comment: ReviewComment = { path: "a.txt", side: "new", line: 3, id:
 
 export const added: ReviewChange = { kind: "add", comment };
 
-export function typed(text: string): ReviewChange {
-  return { kind: "message", text };
+// The message typed over what it said.
+export function typed(text: string, said = ""): ReviewChange {
+  return { kind: "message", text, said };
 }
 
 export const deleted: ReviewChange = { kind: "delete", id: 2 };
@@ -30,6 +32,8 @@ interface AnsweredView {
   review: Reviewing;
   // The writes it sent, each time it sent some.
   sent: { write: number; changes: ReviewChange[] }[][];
+  // What it heard as it was told of the workspace.
+  heard: Mock<(heard: Heard<Review, ReviewChange>) => void>;
   // What it said of those that couldn't be kept.
   failed: Mock<() => void>;
   // Answers what was sent at the index, the last by default: kept, or not.
@@ -41,6 +45,7 @@ export function viewOf(storage: PageStorage = pageStorage()): AnsweredView {
   const answers: Answer[] = [];
   const sent: AnsweredView["sent"] = [];
   const failed = vi.fn<() => void>();
+  const heard = vi.fn<(heard: Heard<Review, ReviewChange>) => void>();
 
   const review = reviewingThrough(
     "w",
@@ -56,6 +61,7 @@ export function viewOf(storage: PageStorage = pageStorage()): AnsweredView {
           return {};
         },
         failed,
+        heard,
       },
     },
     leftWrites("w", storage),
@@ -65,6 +71,7 @@ export function viewOf(storage: PageStorage = pageStorage()): AnsweredView {
     review,
     sent,
     failed,
+    heard,
     keep: async (at = -1) => {
       answers.at(at)?.resolve();
       await vi.advanceTimersByTimeAsync(0);

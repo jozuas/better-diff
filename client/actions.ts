@@ -63,8 +63,9 @@ export const deleteReply: IconFace = {
 // The first button of what the review lists, and what Enter does with focus on it.
 export interface ItemFace {
   label: string;
-  icon: string;
-  does: "Edit" | "Copy";
+  // A Lucide icon's name, or none where the button says what it does instead, as no icon would.
+  icon: string | undefined;
+  does: "Edit" | "Copy" | "Use instead";
 }
 
 export function editFace(label: string): ItemFace {
@@ -72,8 +73,29 @@ export function editFace(label: string): ItemFace {
 }
 
 // The same, of a reply, or a message, for a pull request the branch doesn't have now, which is only read.
-export function copyFace(kind: "reply" | "message"): ItemFace {
+function copyFace(kind: "reply" | "message"): ItemFace {
   return { label: `Copy ${kind}`, icon: "Copy", does: "Copy" };
+}
+
+// The same, of a message that came late, which can take the place of the review's.
+const useFace: ItemFace = {
+  label: "Use instead",
+  icon: undefined,
+  does: "Use instead",
+};
+
+// The first buttons of one that isn't in the review: what has it be there, where it can, and what copies
+// it, with what each does.
+export function leftFaces(
+  kind: "reply" | "message",
+  onCopy: () => void,
+  onUse: (() => void) | undefined,
+): { first: ItemFace; onFirst: () => void; second?: ItemFace & { onPress: () => void } } {
+  const copies = copyFace(kind);
+
+  return onUse === undefined
+    ? { first: copies, onFirst: onCopy }
+    : { first: useFace, onFirst: onUse, second: { ...copies, onPress: onCopy } };
 }
 
 // What deletes it.

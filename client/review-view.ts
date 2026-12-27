@@ -8,6 +8,7 @@ import type { MessageText } from "./addressee-said";
 import { reviewPrompt } from "./comments";
 import { destinationsOf, destinationsTo, keptFor, startsTo, takenOutSaid } from "./destinations";
 import type { Destinations, Whose } from "./destinations";
+import { lateNote } from "./late";
 import { refusalIn, toAsk } from "./post-question";
 import type { PostedFrom, ToAsk } from "./post-question";
 import { noticesOf } from "./post-state";
@@ -158,7 +159,7 @@ export function reviewView({ unsaved, message, ...pending }: Given): ReviewView 
     unfinished: unfinishedOf(pending, unsaved),
   };
 
-  const { whose, state, trying, comments, replies, messageTo: given, unfinished } = shown;
+  const { whose, state, trying, comments, replies, messageTo: given, unfinished, hasLate } = shown;
   const pullRequest = pullOf(whose);
   const takesVerdict = whose.kind === "other";
   const verdict = takesVerdict ? trying.verdict : "COMMENT";
@@ -197,6 +198,7 @@ export function reviewView({ unsaved, message, ...pending }: Given): ReviewView 
       ...misaddressed(given, "agent"),
       ...repliesStay(replies.length, pullRequest),
       ...unfinishedNote(unfinished),
+      ...lateNote(hasLate),
     ],
   };
 }

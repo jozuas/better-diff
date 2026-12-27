@@ -4,17 +4,18 @@ import { useToast } from "@getpaseo/plugin/client/ui";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo } from "react";
 
-import type { AsideMessage } from "../shared/aside";
 import { isUnreadable, reviewsIn, sameReviews, toldIn } from "../shared/kept-review";
 import type { Metadata } from "../shared/kept-review";
 import { reviewChangeRpc } from "../shared/review";
-import type { Review, SeenThread } from "../shared/review";
+import type { Review, ReviewChange } from "../shared/review";
 import { KeptWrites } from "./kept-writes";
+import { lateSaid } from "./late";
 import { leftWrites } from "./left-writes";
 import { useLatest } from "./web";
 import { pageStorage } from "./window-events";
 import { reviewingThrough } from "./workspace-review";
 import type { ReviewKept, Reviewing } from "./workspace-review";
+import type { Heard } from "./writing";
 
 interface KeptReviewProps {
   workspace: string;
@@ -23,8 +24,13 @@ interface KeptReviewProps {
   children: (review: ReviewKept) => ReactNode;
 }
 
-const noneSeen: readonly SeenThread[] = [];
-const noneAside: readonly AsideMessage[] = [];
+// What a review that keeps none of them has.
+const none: Pick<ReviewKept, "messageTo" | "seen" | "aside" | "late"> = {
+  messageTo: undefined,
+  seen: [],
+  aside: [],
+  late: [],
+};
 
 const notSaved = "The review isn't saved on the workspace yet. Better Diff will keep trying.";
 
@@ -48,16 +54,7 @@ function ReviewShown({ shown, reviewed, onChange, children }: ReviewShownProps):
   );
 
   const state = useMemo(
-    (): ReviewKept => ({
-      comments: shown.comments,
-      message: shown.message,
-      messageTo: shown.messageTo,
-      reviewed,
-      marks: shown.marks,
-      seen: shown.seen ?? noneSeen,
-      aside: shown.aside ?? noneAside,
-      onChange: change,
-    }),
+    (): ReviewKept => ({ ...none, ...shown, reviewed, onChange: change }),
     [shown, reviewed, change],
   );
 
@@ -76,6 +73,11 @@ export function KeptReview({ workspace, tab, children }: KeptReviewProps): React
     change,
     failed: () => {
       toast.error(notSaved);
+    },
+    heard: (heard: Heard<Review, ReviewChange>) => {
+      for (const { said, options } of lateSaid(heard)) {
+        toast.show(said, options);
+      }
     },
     tab,
   });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { reviewsKept } from "../server/reviews";
+import { asideMessage, lateMessage } from "../shared/aside";
 import { changedBy, noReview, review } from "../shared/review";
 import type { Review, ReviewChange } from "../shared/review";
 import { reviewHost } from "./review-host";
@@ -8,13 +9,18 @@ import type { ReviewHost } from "./review-host";
 
 type Reviews = ReturnType<typeof reviewsKept>;
 
-// The keys of a workspace's metadata its review is kept under, and those of its comments that aren't
-// finished.
+// The keys of a workspace's metadata its review is kept under, those of its comments that aren't finished,
+// and the messages beside its own.
 export const reviewKey = "better-diff.review";
 export const unfinishedKey = "better-diff.unfinished";
+export const besideKey = "better-diff.messages";
 
 const kept = z.object({ review, taken: z.array(z.tuple([z.string(), z.number()])) });
 const keptUnfinished = review.shape.comments.default([]);
+
+const keptBeside = z
+  .object({ aside: z.array(asideMessage), late: z.array(lateMessage) })
+  .default({ aside: [], late: [] });
 
 // What a workspace keeps of a review with a comment on a line of a version this one doesn't know, as a
 // later version of the plugin could keep it.
@@ -34,8 +40,8 @@ export const comment = { path: "a.txt", side: "new", line: 3, id: 2, body: "Why?
 
 export const added: ReviewChange = { kind: "add", comment };
 
-export function typed(text: string): ReviewChange {
-  return { kind: "message", text };
+export function typed(text: string, said = ""): ReviewChange {
+  return { kind: "message", text, said };
 }
 
 // A host with the workspace, which keeps nothing yet.
@@ -52,14 +58,17 @@ export function keptOn(host: ReviewHost): z.infer<typeof kept> | undefined {
   return kept.optional().parse(host.metadata("w")?.[reviewKey]);
 }
 
-// The review the workspace keeps, with its unfinished comments, or none.
+// The review the workspace keeps, with its unfinished comments, and the messages beside its own, or none.
 export function keptReview(host: ReviewHost): Review {
   const now = keptOn(host)?.review ?? noReview;
   const unfinished = keptUnfinished.parse(host.metadata("w")?.[unfinishedKey]);
+  const { aside, late } = keptBeside.parse(host.metadata("w")?.[besideKey]);
 
   return {
     ...now,
     comments: [...now.comments, ...unfinished].toSorted((one, other) => one.id - other.id),
+    ...(aside.length > 0 && { aside }),
+    ...(late.length > 0 && { late }),
   };
 }
 

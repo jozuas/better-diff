@@ -60,14 +60,19 @@ test("an edit set aside has the comment say what's written so far, unfinished, u
   ]);
 });
 
-test("discarding the review deletes the comments pending and empties the message, but leaves a comment another client made meanwhile", () => {
+test("discarding the review deletes the comments pending and empties the message, but leaves a comment another client made meanwhile, and a message typed there", () => {
   fc.assert(
     fc.property(reviewComments, commentBody, (comments, message) => {
       const since = { ...comment, id: 99 };
 
-      expect(
-        changedBy({ ...noReview, comments: [...comments, since], message }, discarded(comments)),
-      ).toStrictEqual({ ...noReview, comments: [since] });
+      const kept = { ...noReview, comments: [...comments, since], message };
+      const typed = { ...kept, message: `${message}, and more` };
+
+      expect(changedBy(kept, discarded(comments, message))).toStrictEqual({
+        ...noReview,
+        comments: [since],
+      });
+      expect(changedBy(typed, discarded(comments, message)).message).toBe(typed.message);
     }),
   );
 });
