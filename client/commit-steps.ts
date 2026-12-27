@@ -18,7 +18,7 @@ type ReadPage = (section: CommitSection, page: number) => Promise<Page>;
 
 type Ends = Pick<RangeIn, "anchor" | "reached">;
 
-// The hash of the commit found, or none, or "unread" while commits that aren't read yet may tell.
+// The hashes of the commits found, whose first is the one stepped to, or none, or "unread" while commits that aren't read yet may tell.
 type Found = readonly string[] | "unread";
 
 // The most pages of a group's commits read to find what's beside the ones selected, as one without
@@ -47,7 +47,7 @@ function besideThem(
 // its oldest.
 function fromEnd(rows: readonly string[], more: boolean, step: CommitStep): Found {
   if (step === 1) {
-    return rows.slice(0, 1);
+    return rows;
   }
 
   return more ? "unread" : rows.slice(-1);

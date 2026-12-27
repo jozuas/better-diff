@@ -75,7 +75,13 @@ test("a comment or a reply that's listed has the key that moves into its diff on
   const hints = hintsIn.reviewItem(item, false);
   const discards = { keys: "Shift+Backspace", does: "Discard review", button: "review:discard" };
 
-  expect(said(hints)).not.toContain("→: Diff");
+  expect(said(hints)).toStrictEqual([
+    "Enter: Edit",
+    "Backspace: Delete",
+    "Ctrl+Enter: Approve\u2026",
+    "↓ ↑: Move",
+    "Shift+Backspace: Discard review",
+  ]);
   expect(hints).toStrictEqual(
     expect.arrayContaining([{ keys: "Backspace", does: "Delete", button: "delete it" }, discards]),
   );

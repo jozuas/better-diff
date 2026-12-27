@@ -1,6 +1,7 @@
 import type { Cursor, Kind } from "./line-cursor";
 import type { NumberedLine } from "./lines";
 import { numberIn } from "./numbering";
+import { sides } from "./side-by-side";
 import type { Side } from "./side-by-side";
 
 const names: Record<Kind, string> = {
@@ -16,8 +17,8 @@ export const noLines = "No lines selected";
 const said = 200;
 
 // The versions that number a line, the one of the side with focus first, or inline, the new one.
-function versionsFrom(side: Side | undefined): readonly [Side, Side] {
-  return side === "old" ? ["old", "new"] : ["new", "old"];
+function versionsFrom(side: Side | undefined): readonly Side[] {
+  return side === "old" ? sides : sides.toReversed();
 }
 
 // What the line's called: whether it's added or removed, and its number, in the version that has it.

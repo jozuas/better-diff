@@ -37,6 +37,7 @@ export function announcer(): Announcer {
       if (region !== undefined) {
         const [id, said] = region;
 
+        // Stryker disable next-line AssignmentOperator: counted down, each is apart from the others too.
         last += 1;
         regions.set(id, [...said, { id: last, text }].slice(-kept));
 
