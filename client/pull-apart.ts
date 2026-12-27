@@ -6,6 +6,8 @@ import { createContext } from "react";
 import type { BranchAt, PullApart, pullApartRpc } from "../shared/pull-apart";
 import type { ThreadsRead } from "../shared/pull-threads";
 import type { Committed } from "./committed-files";
+import { worktreeGroups } from "./groups";
+import type { WorktreeGroup } from "./groups";
 import { commitsOf } from "./refresh";
 
 // How far they're apart, if it's known, and the commits here that's by.
@@ -106,6 +108,22 @@ export function unpushedText(apart: PullApart | null | undefined): string | unde
   return apart.ahead === 1
     ? "1 commit isn't pushed yet"
     : `${apart.ahead} commits aren't pushed yet`;
+}
+
+// How many files here have changes that aren't committed, once they're listed.
+export function uncommittedFiles(
+  listed: Readonly<Record<WorktreeGroup, readonly string[]>> | undefined,
+): number {
+  return listed === undefined ? 0 : new Set(worktreeGroups.flatMap((group) => listed[group])).size;
+}
+
+// What's said of those, by how many there are, while there are some.
+export function uncommittedText(files: number): string | undefined {
+  if (files === 0) {
+    return undefined;
+  }
+
+  return files === 1 ? "1 file isn't committed" : `${files} files aren't committed`;
 }
 
 // What Commits says over its groups: which commits on GitHub aren't here, and while there are some,

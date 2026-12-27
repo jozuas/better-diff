@@ -21,6 +21,12 @@ export interface PostQuestion {
 
 export type ToAsk = PostQuestion | Exclude<Askable, object>;
 
+// What it's posted from: what matters then that isn't of the pull request, nor posted.
+export type PostedFrom = Pick<
+  PostFacts,
+  "apart" | "uncommitted" | "messageTo" | "unfinished" | "threads"
+>;
+
 type Read = Extract<Whose, { read: unknown }>;
 
 function isRead(whose: Whose): whose is Read {
@@ -42,17 +48,13 @@ export function refusalIn(whose: Whose, state: PostState, verdict: Verdict): Ref
 }
 
 // What asking to post the review with the verdict asks. What's `written` and not yet saved, as an edit of
-// one of its comments, isn't posted, so that as that starts, or ends, it's another question.
+// one of its comments, isn't posted, so that as that starts, or ends, it's another question. How many
+// files aren't committed is only something to know, which an agent at work changes: it's the same one.
 export function toAsk(
   whose: Whose,
   state: PostState,
   verdict: Verdict,
-  {
-    written,
-    ...facts
-  }: Pick<PostFacts, "apart" | "messageTo" | "unfinished" | "threads"> & {
-    written: string;
-  },
+  { written, ...facts }: PostedFrom & { written: string },
 ): ToAsk {
   if (
     whose.kind === "none" ||
@@ -71,12 +73,13 @@ export function toAsk(
   const { review } = state;
   const said = postQuestion(verdict, review, pullRequest, read.viewer);
   const { number } = pullRequest;
-  const warnings = postWarnings({ ...facts, read, verdict, review, number });
+  const all = { ...facts, read, verdict, review, number };
+  const matters = postWarnings({ ...all, uncommitted: 0 });
 
   return {
-    key: JSON.stringify([said, warnings, verdict, review, read.head, written]),
+    key: JSON.stringify([said, matters, verdict, review, read.head, written]),
     said,
-    warnings,
+    warnings: postWarnings(all),
     verdict,
     review,
   };

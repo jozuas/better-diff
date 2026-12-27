@@ -11,6 +11,8 @@ import {
   emptyText,
   isBehind,
   missingText,
+  uncommittedFiles,
+  uncommittedText,
   unpushedText,
 } from "./pull-apart";
 import { commitsOf } from "./refresh";
@@ -91,6 +93,20 @@ test("the panel says how many commits on GitHub aren't here, and how many here a
       "1 commit on GitHub isn't here yet \u00B7 2 commits aren't pushed yet",
     ],
   ]);
+});
+
+test("how many files aren't committed is said while any aren't, each once however many groups list it", () => {
+  const { unread } = { unread: undefined };
+  const none = { modified: [], untracked: [], staged: [], committed: ["a.txt"] };
+
+  expect(
+    [
+      unread,
+      none,
+      { ...none, modified: ["a.txt"], staged: ["a.txt"] },
+      { ...none, modified: ["a.txt"], untracked: ["b.txt"], staged: ["a.txt", "c.txt"] },
+    ].map((listed) => uncommittedText(uncommittedFiles(listed))),
+  ).toStrictEqual([undefined, undefined, "1 file isn't committed", "3 files aren't committed"]);
 });
 
 test("which commits aren't here is said shorter among other things, and shorter still at the end of a row", () => {

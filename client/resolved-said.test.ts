@@ -31,58 +31,73 @@ test("which threads won't be resolved is said by who has written in them since",
   ]);
 });
 
-// A thread with the ID, whose lines were changed by that.
-function changed(id: string, by: ThreadChange["by"]) {
+// A thread with the ID, on the line of the file, or on none there, which was changed by that.
+function changed(id: string, by: ThreadChange["by"], path = "src/a.ts", line?: number) {
   const change: ThreadChange = { how: "changed", by, instead: [], was: [] };
 
-  return { thread: pullThread({ id }), place: { kind: "lines" as const, on: [], change } };
+  return {
+    thread: pullThread({ id }),
+    place: { kind: "lines" as const, on: [], change },
+    path,
+    target: line === undefined ? undefined : { path, side: "new" as const, line },
+  };
 }
 
-test("which of the threads that are resolved are changed only here is said, and what to do first", () => {
+// What's said of the replies to the threads with the IDs, of those given.
+function onlyHere(threads: Parameters<typeof onlyHereSaid>[1], ...ids: string[]): string[] {
+  return onlyHereSaid(
+    ids.map((thread) => ({ thread })),
+    threads,
+  );
+}
+
+test("which of the threads that are answered are changed only here is said by where they are, and what to do first", () => {
+  const { thread, ...at } = changed("t4", null);
+
   const threads = [
-    changed("t1", "uncommitted"),
-    changed("t2", "unpushed"),
+    changed("t1", "uncommitted", "src/a.ts", 14),
+    changed("t2", "unpushed", "src/b.ts", 29),
     changed("t3", "unpulled"),
-    { thread: pullThread({ id: "t4" }), place: { kind: "lines" as const, on: [] } },
-    {
-      thread: pullThread({ id: "t5" }),
-      place: { kind: "nowhere" as const, why: "gone" as const, path: null },
-    },
-    { thread: pullThread({ id: "t6" }), place: undefined },
+    { ...at, thread },
+    { ...at, thread: pullThread({ id: "t5" }), place: { kind: "lines" as const, on: [] } },
+    { ...at, thread: pullThread({ id: "t6" }), place: undefined },
   ];
 
-  function said(...ids: string[]): string[] {
-    return onlyHereSaid(
-      ids.map((thread) => ({ thread, by: nobody })),
-      threads,
-    );
-  }
+  expect(onlyHere(threads, "t3", "t4", "t5", "t6", "t7")).toStrictEqual([]);
+  expect(onlyHere(threads, "t1")).toStrictEqual([
+    "a.ts:14 is changed only here: commit and push first",
+  ]);
+  expect(onlyHere(threads, "t2", "t4")).toStrictEqual(["b.ts:29 is changed only here: push first"]);
+  expect(onlyHere(threads, "t2", "t1", "t2")).toStrictEqual([
+    "a.ts:14 and b.ts:29 are changed only here: commit and push first",
+  ]);
+});
 
-  expect(said("t3", "t4", "t5", "t6", "t7")).toStrictEqual([]);
-  expect(said("t1")).toStrictEqual([
-    "1 thread you're resolving is changed only here: commit and push first",
+test("three threads that are changed only here are named, and of more, how many there are is said, and two on a line as one", () => {
+  const threads = [1, 1, 2, 3, 4].map((line, at) =>
+    changed(`t${at}`, "unpushed", "src/a.ts", line),
+  );
+
+  expect(onlyHere(threads, "t0", "t1")).toStrictEqual(["a.ts:1 is changed only here: push first"]);
+  expect(onlyHere(threads, "t0", "t1", "t2", "t3")).toStrictEqual([
+    "a.ts:1, a.ts:2 and a.ts:3 are changed only here: push first",
   ]);
-  expect(said("t2", "t4")).toStrictEqual([
-    "1 thread you're resolving is changed only here: push first",
+  expect(onlyHere(threads, "t0", "t1", "t2", "t3", "t4")).toStrictEqual([
+    "5 threads you're answering are changed only here: push first",
   ]);
-  expect(said("t2", "t1")).toStrictEqual([
-    "2 threads you're resolving are changed only here: commit and push first",
-  ]);
-  expect(onlyHereSaid([{ thread: "t1", by: "grace" }], threads)).toStrictEqual([]);
 });
 
 test("a thread whose file has changed only here since it was sent is said to be changed there, as one whose lines have", () => {
-  const { thread } = changed("t1", null);
-  const resolving = [{ thread: "t1", by: nobody }];
+  const { place: _, ...thread } = changed("t1", null, "a.txt");
 
   const places: ThreadPlace[] = [
     { kind: "lines", on: [], file: "uncommitted" },
     { kind: "nowhere", why: "file", path: "a.txt", file: "unpushed" },
   ];
 
-  expect(places.map((place) => onlyHereSaid(resolving, [{ thread, place }]))).toStrictEqual([
-    ["1 thread you're resolving is changed only here: commit and push first"],
-    ["1 thread you're resolving is changed only here: push first"],
+  expect(places.map((place) => onlyHere([{ ...thread, place }], "t1"))).toStrictEqual([
+    ["a.txt is changed only here: commit and push first"],
+    ["a.txt is changed only here: push first"],
   ]);
 });
 

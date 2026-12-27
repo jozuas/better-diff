@@ -6,7 +6,7 @@ import { isOnRemoved, notesOn } from "./review-list";
 import type { ListedComment } from "./review-list";
 import { goneFor, pendingSaid } from "./review-text";
 import { whereRead } from "./thread-listing";
-import { starterOf, startOf, threadStart } from "./thread-said";
+import { onlyHereMark, starterOf, startOf, threadStart } from "./thread-said";
 
 // What's said of something after where it is: how what it says starts, and what else there is to say of it.
 interface Said {
@@ -55,8 +55,16 @@ export function listedDescribed(
   });
 }
 
-// The same of a reply to the thread with the ID, of those listed: whose thread it's to, and where that
-// is, but of one to a thread that's gone, or while none are read, and what comes of that once it's posted.
+// Which thread a reply's to: who started it, where it is, and that it's changed only here, where it is.
+function repliedTo(listed: ListedThread): string {
+  const mark = onlyHereMark(listed.place);
+  const to = `To ${starterOf(listed.thread)}, ${whereRead(listed)}`;
+
+  return mark === undefined ? to : `${to}, ${mark}`;
+}
+
+// The same of a reply to the thread with the ID, of those listed: which that is, but of one to a thread
+// that's gone, or while none are read, and what comes of it once the reply's posted.
 export function replyDescribed(
   threads: { listed: readonly ListedThread[] } | undefined,
   thread: string,
@@ -64,7 +72,7 @@ export function replyDescribed(
 ): string | undefined {
   const to = threads?.listed.find((each) => each.thread.id === thread);
 
-  return described(to && `To ${starterOf(to.thread)}, ${whereRead(to)}`, said);
+  return described(to && repliedTo(to), said);
 }
 
 // That replies are pending to a thread, by how many, if any are.

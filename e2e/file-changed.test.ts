@@ -76,6 +76,6 @@ test("what's asked before a review's posted says that a thread it resolves is ch
   await postButton(opened).click();
 
   await expect(postQuestion(opened)).toHaveText(
-    `Post 1 reply to ${pull.repository} #12, and resolve 1 thread, as ${viewer}?1 thread you're resolving is changed only here: commit and push first`,
+    `Post 1 reply to ${pull.repository} #12, and resolve 1 thread, as ${viewer}?a.txt:3 is changed only here: commit and push first`,
   );
 });

@@ -86,6 +86,18 @@ test("a reply's described by who started the thread it's to, and where that is, 
   );
 });
 
+test("a reply's described by whether the thread it's to is changed only here too, as that's marked", () => {
+  const place = { kind: "nowhere" as const, why: "file" as const, path: null };
+  const threads = [{ ...place, file: "unpushed" as const }, place];
+
+  expect(
+    threads.map((each) => replyDescribed({ listed: [{ ...listed, place: each }] }, "limits")),
+  ).toStrictEqual([
+    "To bob, line 41 of src/rate-limiter.ts, File changed, not pushed",
+    "To bob, line 41 of src/rate-limiter.ts",
+  ]);
+});
+
 test("a reply to a thread that's gone, or while none are read, is described by how it starts alone", () => {
   const unread: undefined[] = [];
   const said = { body: "Bounded" };

@@ -77,11 +77,15 @@ export async function discussPull(repository: string, open: OpenPull): Promise<D
 
 // Has `fix-login`, checked out in the repository off its `main`, change the third line of `a.txt`, and
 // add one after it, with a pull request on the tests' GitHub that Bob has asked about, on its third
-// line.
-export async function askAbout(repository: string, open: OpenPull): Promise<PullOnGitHub> {
+// line, opened as given.
+export async function askAbout(
+  repository: string,
+  open: OpenPull,
+  opening?: Parameters<OpenPull>[0],
+): Promise<PullOnGitHub> {
   commitTwice(repository);
 
-  const pull = await open();
+  const pull = await open(opening);
 
   await pull.review({ author: "bob", threads: [{ path: "a.txt", line: 3, body: "Why loud?" }] });
 

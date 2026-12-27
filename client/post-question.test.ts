@@ -25,6 +25,7 @@ const stopped: PostState = { kind: "stopped", notice: { severity: "warning", sai
 const saved: Parameters<typeof toAsk>[3] = {
   written: "",
   apart: undefined,
+  uncommitted: 0,
   messageTo: undefined,
   unfinished: noneUnfinished,
   threads: [],
@@ -100,6 +101,20 @@ test("it's another question once anything that's posted, or that it says, or the
 
   expect(new Set(keys).size).toBe(keys.length);
   expect(keyOf(structuredClone(review))).toBe(keys[0]);
+});
+
+test("it's the same question while files are changed here, though it says how many aren't committed", () => {
+  const own: Whose = { kind: "own", pullRequest, read: threadsRead({ isOwn: true }) };
+
+  const [one, two] = [1, 2].map((uncommitted) =>
+    asked(toAsk(own, ready, "COMMENT", { ...saved, uncommitted })),
+  );
+
+  expect([one?.warnings, two?.warnings]).toStrictEqual([
+    ["1 file isn't committed"],
+    ["2 files aren't committed"],
+  ]);
+  expect(two?.key).toBe(one?.key);
 });
 
 test("nothing's asked of a review that can't be posted", () => {

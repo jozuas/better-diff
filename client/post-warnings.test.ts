@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import type { ThreadChange } from "../shared/pull-threads";
 import { postable } from "../test/posting";
 import { pullThread } from "../test/pull-threads";
+import { replyOf } from "../test/replies";
 import { noneUnfinished } from "../test/review-parts";
 import { postWarnings } from "./post-warnings";
 import type { PostFacts } from "./post-warnings";
@@ -15,17 +16,22 @@ function warnings({
   state = "open",
   left = [],
   resolving = [],
+  replies = [],
+  isOwn = false,
   ...given
 }: Partial<Omit<PostFacts, "read" | "review">> & {
   state?: PostFacts["read"]["state"];
   left?: PostFacts["review"]["left"];
   resolving?: PostFacts["review"]["resolving"];
+  replies?: PostFacts["review"]["replies"];
+  isOwn?: boolean;
 }): string[] {
   return postWarnings({
-    read: { state, head: "fe724fbd00aa" },
+    read: { state, head: "fe724fbd00aa", isOwn },
     verdict: "APPROVE",
-    review: postable({ left, resolving }),
+    review: postable({ left, resolving, replies }),
     apart: unknown,
+    uncommitted: 0,
     number: 12,
     messageTo: none,
     unfinished: noneUnfinished,
@@ -86,25 +92,55 @@ test("the question asked before a review's posted says first whom its message wa
   ]);
 });
 
-test("the question asked before a review's posted says which threads it resolves are changed only here, beside the commits that aren't pushed, and what's still being written before what stays unresolved", () => {
-  const resolving = [
-    { thread: "t1", by: undefined },
-    { thread: "t2", by: "grace" },
-  ];
+const change: ThreadChange = { how: "changed", by: "uncommitted", instead: [], was: [] };
 
-  const change: ThreadChange = { how: "changed", by: "uncommitted", instead: [], was: [] };
+const answered = {
+  replies: [replyOf({ thread: "t1" })],
+  threads: [
+    {
+      thread: pullThread({ id: "t1" }),
+      place: { kind: "lines" as const, on: [], change },
+      path: "a.txt",
+      target: { path: "a.txt", side: "new" as const, line: 3 },
+    },
+  ],
+};
 
+test("the question asked before a review of one's own pull request is posted says how many files aren't committed, and which threads it answers are changed only here, beside the commits that aren't pushed", () => {
   expect(
     warnings({
+      ...answered,
+      isOwn: true,
       apart: { behind: 0, ahead: 1 },
-      resolving,
+      uncommitted: 2,
       left: [1],
-      threads: [{ thread: pullThread(), place: { kind: "lines", on: [], change } }],
-      unfinished: { ...noneUnfinished, comments: 1 },
     }),
   ).toStrictEqual([
     "1 commit isn't pushed yet",
-    "1 thread you're resolving is changed only here: commit and push first",
+    "2 files aren't committed",
+    "a.txt:3 is changed only here: commit and push first",
+    "1 comment can't be posted and stays pending",
+  ]);
+  expect(warnings({ ...answered, isOwn: true })).toStrictEqual([
+    "a.txt:3 is changed only here: commit and push first",
+  ]);
+});
+
+test("the question asked before a review of someone else's pull request is posted says only which threads it resolves are changed only here, as the others aren't the viewer's to address", () => {
+  expect(warnings({ ...answered, uncommitted: 2 })).toStrictEqual([]);
+  expect(
+    warnings({ ...answered, uncommitted: 2, resolving: [{ thread: "t1", by: undefined }] }),
+  ).toStrictEqual(["a.txt:3 is changed only here: commit and push first"]);
+});
+
+test("the question asked before a review's posted says what's still being written before what stays unresolved", () => {
+  expect(
+    warnings({
+      resolving: [{ thread: "t2", by: "grace" }],
+      left: [1],
+      unfinished: { ...noneUnfinished, comments: 1 },
+    }),
+  ).toStrictEqual([
     "1 comment can't be posted and stays pending",
     "1 comment you haven't finished isn't part of it",
     "1 thread won't be resolved: grace has written since",

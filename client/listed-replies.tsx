@@ -17,7 +17,7 @@ import type { RepliesListed } from "./replies-listed";
 import { RepliesContext, replyKey } from "./replying";
 import type { Replies } from "./replying";
 import { lineSaid } from "./thread-listing";
-import { starterOf, startOf, threadStart } from "./thread-said";
+import { onlyHereMark, starterOf, startOf, threadStart } from "./thread-said";
 import { unsavedId } from "./unsaved";
 import { UnsavedRow } from "./unsaved-row";
 import type { GoingOn } from "./unsaved-row";
@@ -30,9 +30,10 @@ interface RepliedProps {
   theme: PluginTheme;
 }
 
-// Where the thread is that a reply's to, and how that starts.
+// Where the thread is that a reply's to, how that starts, and that it's changed only here, where it is.
 function Replied({ to, numbers, theme }: RepliedProps): ReactElement {
   const styles = useListedStyles(theme);
+  const mark = onlyHereMark(to.place);
 
   return (
     <View style={styles.line}>
@@ -42,6 +43,7 @@ function Replied({ to, numbers, theme }: RepliedProps): ReactElement {
       <Text numberOfLines={1} style={styles.start}>
         <Text style={styles.author}>{starterOf(to.thread)}</Text> {threadStart(to.thread)}
       </Text>
+      {mark === undefined ? null : <Text style={styles.quiet}>{mark}</Text>}
     </View>
   );
 }

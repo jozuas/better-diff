@@ -86,25 +86,42 @@ const changes = {
 // That commits of the pull request that aren't here change the lines a thread's on.
 const changedThere = "Changed on GitHub, not here yet";
 
-// That something's changed, but only here.
-function onlyHere(changed: string, by: FileChanged): string {
+// How the lines a thread was on have changed since, if they have.
+function changeOf(place: ThreadPlace | undefined): ThreadChange | undefined {
+  return place?.kind === "lines" ? place.change : undefined;
+}
+
+// How the thread's lines have been changed here, or its file has since an agent was sent it, where the
+// pull request doesn't have that: by what isn't committed yet, or isn't pushed.
+export function changedOnlyHere(place: ThreadPlace | undefined): FileChanged | undefined {
+  const change = changeOf(place);
+  const by = change === undefined ? place?.file : change.by;
+
+  return by === null || by === "unpulled" ? undefined : by;
+}
+
+// What a thread's marked as for that, if it is.
+export function onlyHereMark(place: ThreadPlace | undefined): string | undefined {
+  const by = changedOnlyHere(place);
+  const change = changeOf(place);
+
+  if (by === undefined) {
+    return undefined;
+  }
+
+  const changed = change === undefined ? "File changed" : changes[change.how].by;
+
   return `${changed}, not ${by === "uncommitted" ? "committed" : "pushed"}`;
 }
 
-// That the lines a thread was on have changed since, and that it's not committed yet, or not pushed,
-// where that's so, or that the pull request's own change of them isn't here yet.
+// That the lines a thread was on have changed since, or that the pull request's own change of them isn't
+// here yet.
 function changeSaid({ how, by, was }: ThreadChange): string {
-  const said = changes[how];
-
   if (by === "unpulled") {
     return changedThere;
   }
 
-  if (by === null) {
-    return was.length === 1 ? said.line : said.lines;
-  }
-
-  return onlyHere(said.by, by);
+  return was.length === 1 ? changes[how].line : changes[how].lines;
 }
 
 // What a thread's marked as, if anything: how its lines have changed here, or else how its file has
@@ -116,21 +133,22 @@ export function markOf(
   place: ThreadPlace | undefined,
   isBehind: boolean,
 ): string | undefined {
-  const isHere = place?.kind === "lines";
+  const onlyHere = onlyHereMark(place);
+  const change = changeOf(place);
 
-  if (isHere && place.change !== undefined) {
-    return changeSaid(place.change);
+  if (onlyHere !== undefined) {
+    return onlyHere;
   }
 
-  if (place?.file !== undefined) {
-    return onlyHere("File changed", place.file);
+  if (change !== undefined) {
+    return changeSaid(change);
   }
 
   if (!isGone(thread)) {
     return undefined;
   }
 
-  return isHere && isBehind ? changedThere : "Outdated";
+  return place?.kind === "lines" && isBehind ? changedThere : "Outdated";
 }
 
 // What a thread's called, by who started it.

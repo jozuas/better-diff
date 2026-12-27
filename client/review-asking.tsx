@@ -122,6 +122,8 @@ interface ReviewAskingProps extends PostingProps {
   posting: Posting;
   // What's being written that isn't part of the review, if anything.
   unsaved: Unsaved | undefined;
+  // How many files' changes here aren't committed.
+  uncommitted: number;
   // The review, as it shows, by what can be done with it now.
   children: (view: ReviewView, asking: PostAsking) => ReactNode;
 }

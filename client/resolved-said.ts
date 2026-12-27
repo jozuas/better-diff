@@ -1,10 +1,13 @@
 import type { NotResolved } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
+import type { Reply } from "../shared/replies";
 import { failureSaid } from "./pull-said";
 import type { ListedThread } from "./pull-threads";
 import { writtenSaid } from "./resolves";
 import type { ToResolve } from "./resolves";
-import { authorOf } from "./thread-said";
+import { listed } from "./review-text";
+import { whereSaid } from "./thread-listing";
+import { authorOf, changedOnlyHere } from "./thread-said";
 
 function threadsSaid(count: number): string {
   return `${count} ${count === 1 ? "thread" : "threads"}`;
@@ -28,39 +31,33 @@ export function staysSaid(resolving: readonly ToResolve[]): string[] {
   return byReason(reasons).map(([why, count]) => `${threadsSaid(count)} won't be resolved: ${why}`);
 }
 
-// How the thread's lines have been changed here, or its file has since an agent was sent it, where the
-// pull request doesn't have that: by what isn't committed yet, or isn't pushed.
-function changedHere(
-  thread: string,
-  threads: readonly Pick<ListedThread, "thread" | "place">[],
-): ("uncommitted" | "unpushed")[] {
-  const place = threads.find((each) => each.thread.id === thread)?.place;
-  const change = place?.kind === "lines" ? place.change : undefined;
-  const by = change === undefined ? place?.file : change.by;
+// How many threads that are changed only here are named, where there are more.
+const mostNamed = 3;
 
-  return by === "uncommitted" || by === "unpushed" ? [by] : [];
-}
-
-// How many of the threads that the replies are to resolve have been addressed only here, where nobody
-// else sees that, and what to do first for them to.
+// Which of the threads that are answered have been changed only here, where nobody else sees that, and
+// what to do first for them to.
 export function onlyHereSaid(
-  resolving: readonly ToResolve[],
-  threads: readonly Pick<ListedThread, "thread" | "place">[],
+  answered: readonly Pick<Reply, "thread">[],
+  threads: readonly Pick<ListedThread, "thread" | "place" | "target" | "path">[],
 ): string[] {
-  const changes = resolving.flatMap(({ thread, by }) =>
-    by === undefined ? changedHere(thread, threads) : [],
+  const changed = threads.filter(
+    ({ thread, place }) =>
+      changedOnlyHere(place) !== undefined && answered.some((each) => each.thread === thread.id),
   );
 
-  if (changes.length === 0) {
+  if (changed.length === 0) {
     return [];
   }
 
-  const are = changes.length === 1 ? "is" : "are";
-  const first = changes.includes("uncommitted") ? "commit and push" : "push";
+  const names = [...new Set(changed.map(whereSaid))];
 
-  return [
-    `${threadsSaid(changes.length)} you're resolving ${are} changed only here: ${first} first`,
-  ];
+  const said =
+    names.length > mostNamed ? `${threadsSaid(changed.length)} you're answering` : listed(names);
+
+  const isUncommitted = changed.some(({ place }) => changedOnlyHere(place) === "uncommitted");
+  const are = names.length === 1 ? "is" : "are";
+
+  return [`${said} ${are} changed only here: ${isUncommitted ? "commit and push" : "push"} first`];
 }
 
 function whyOf(why: NotResolved["why"], pullRequest: Pick<PullRequest, "number" | "host">): string {

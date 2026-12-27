@@ -32,6 +32,7 @@ function viewOf(given: Partial<Parameters<typeof reviewView>[0]> = {}): ReviewVi
     replies: [],
     written: "",
     apart: undefined,
+    uncommitted: 0,
     messageTo: undefined,
     unsaved: undefined,
     threads: [],
@@ -64,7 +65,10 @@ test("a review of the viewer's own pull request takes no verdict, and goes to an
     postSays: "Post to #12\u2026",
     message: { label: "Message for the agent", hint: reviewPrompt },
   });
-  expect(viewOf({ whose: own }).asks).toMatchObject({ verdict: "COMMENT" });
+  expect(viewOf({ whose: own, uncommitted: 1 }).asks).toMatchObject({
+    verdict: "COMMENT",
+    warnings: ["1 file isn't committed"],
+  });
   expect(viewOf({ whose: own, comments: [] })).toMatchObject({
     primary: "post",
     secondary: undefined,

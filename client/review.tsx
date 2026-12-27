@@ -20,6 +20,7 @@ import { KeyHintsContext } from "./hint-store";
 import { useFollowedBox, useSetAside } from "./lost-box";
 import { useVisits } from "./marked";
 import { changesOf, commentsByPath, rememberedIn, threadsByPath } from "./placing";
+import { uncommittedFiles } from "./pull-apart";
 import { PullReadContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import { holdsLinesOf, likelyFile } from "./pull-threads";
@@ -339,6 +340,7 @@ export function Reviewing({
               setRestorable(undefined);
             }}
             unsaved={unsaved}
+            uncommitted={uncommittedFiles(listed)}
             onGoOn={goOn}
             diffOf={diffOf}
             branch={branch}

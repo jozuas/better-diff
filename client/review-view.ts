@@ -7,10 +7,9 @@ import { reviewPrompt } from "./comments";
 import { destinationsOf, destinationsTo, startsTo } from "./destinations";
 import type { Destinations, Whose } from "./destinations";
 import { refusalIn, toAsk } from "./post-question";
-import type { ToAsk } from "./post-question";
+import type { PostedFrom, ToAsk } from "./post-question";
 import { noticesOf } from "./post-state";
 import type { PostState } from "./post-state";
-import type { PostFacts } from "./post-warnings";
 import type { Refusal } from "./posting";
 import { messageText, misaddressed, postingSaid, postLabel, refusalSaid } from "./posting-said";
 import type { MessageText } from "./posting-said";
@@ -62,7 +61,7 @@ interface Pending {
   replies: readonly Reply[];
 }
 
-interface Shown extends Pending, Pick<PostFacts, "apart" | "messageTo" | "unfinished" | "threads"> {
+interface Shown extends Pending, PostedFrom {
   whose: Whose;
   state: PostState;
   trying: Trying;

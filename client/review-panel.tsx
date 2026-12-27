@@ -34,6 +34,8 @@ type GivenProps = Omit<ReviewDialogProps, "listing" | "sent" | "posting" | "view
 export interface ReviewPanelProps extends GivenProps, Reviewed {
   // What's being written that isn't saved, if anything.
   unsaved: () => Unsaved | undefined;
+  // How many files' changes aren't committed.
+  uncommitted: number;
 }
 
 // What the review lists, with what's being written that isn't saved, if anything.

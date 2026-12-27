@@ -5,7 +5,7 @@ import type { Addressee } from "../shared/review";
 import { commitsText } from "./committed-files";
 import type { PostableReview } from "./posting";
 import { misaddressed } from "./posting-said";
-import { unpushedText } from "./pull-apart";
+import { uncommittedText, unpushedText } from "./pull-apart";
 import type { ListedThread } from "./pull-threads";
 import { onlyHereSaid, staysSaid } from "./resolved-said";
 import { unfinishedNote } from "./unfinished";
@@ -14,19 +14,21 @@ import type { Unfinished } from "./unfinished";
 // What the question asked before a review's posted warns of by: the pull request as last read, and the
 // review as it would be posted, with its verdict.
 export interface PostFacts {
-  read: Pick<ThreadsRead, "state" | "head">;
+  read: Pick<ThreadsRead, "state" | "head" | "isOwn">;
   verdict: Verdict;
   review: PostableReview;
   // How far the pull request's branch and HEAD, whose files are what's here to read, are apart, so far as
   // it's known.
   apart: PullApart | null | undefined;
+  // How many files' changes here aren't committed.
+  uncommitted: number;
   // Its number, and whom the message was written to, while it says something.
   number: number;
   messageTo: Addressee | undefined;
   // What's not finished, and so not posted.
   unfinished: Unfinished;
   // Where its threads are here.
-  threads: readonly Pick<ListedThread, "thread" | "place">[];
+  threads: readonly Pick<ListedThread, "thread" | "place" | "target" | "path">[];
 }
 
 const states: Record<ThreadsRead["state"], string[]> = {
@@ -52,6 +54,15 @@ function unpushed({ apart }: PostFacts): string[] {
   return said === undefined ? [] : [said];
 }
 
+// What's only here, where nobody else sees it: on the viewer's own pull request, how many files aren't
+// committed, and which of the threads they answer are changed, or on someone else's, of those they resolve.
+function onlyHere({ read: { isOwn }, uncommitted, review, threads }: PostFacts): string[] {
+  const files = isOwn ? uncommittedText(uncommitted) : undefined;
+  const answered = isOwn ? review.replies : review.resolving;
+
+  return [...(files === undefined ? [] : [files]), ...onlyHereSaid(answered, threads)];
+}
+
 function leftOut(left: number): string[] {
   if (left === 0) {
     return [];
@@ -72,7 +83,7 @@ export function postWarnings(facts: PostFacts): string[] {
     ...misaddressed(facts.messageTo, facts.number),
     ...pastRead(facts),
     ...unpushed(facts),
-    ...onlyHereSaid(facts.review.resolving, facts.threads),
+    ...onlyHere(facts),
     ...leftOut(facts.review.left.length),
     ...unfinishedNote(facts.unfinished),
     ...staysSaid(facts.review.resolving),
