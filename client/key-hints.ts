@@ -114,7 +114,7 @@ export function listOf(tab: SidebarTab | undefined): string {
 }
 
 // What a bar's keys move focus out to: what the sidebar's tab that shows lists, if it has tabs.
-interface BarKeys {
+export interface BarKeys {
   list: SidebarTab | undefined;
 }
 
@@ -157,12 +157,6 @@ export interface ThreadActions {
   isResolved: boolean;
 }
 
-// What a thread's keys act on under its line: whether it's folded, where it's resolved, as only a
-// resolved one can be, and which of the sidebar's tabs shows, if it has them.
-interface ThreadKeys extends ThreadActions, BarKeys {
-  folded: boolean;
-}
-
 // The keys that reply to a thread, and resolve or unresolve it, in the place, where they can be, and
 // that sends it to an agent.
 export function onThread(
@@ -175,18 +169,6 @@ export function onThread(
     ...(canResolve ? hinted(place, ["resolve"], isResolved ? "Unresolve" : "Resolve", mac) : []),
     ...hinted(place, ["send"], "Send to agent", mac),
   ];
-}
-
-// The key that unfolds a thread that's folded, or folds one that's unfolded, where it can be, or while
-// the sidebar lists it, moves back to its row there.
-function folding({ isResolved, folded, list }: ThreadKeys, mac: boolean): Hint[] {
-  const unfolds = isResolved && folded ? keyed("thread", ["unfold"], "Unfold", mac) : [];
-
-  if (list === "pull") {
-    return [...unfolds, ...keyed("thread", ["fold"], listOf(list), mac)];
-  }
-
-  return isResolved && !folded ? keyed("thread", ["fold"], "Fold", mac) : unfolds;
 }
 
 // The key that marks the file as reviewed, in the place, while it can be.
@@ -342,15 +324,6 @@ export const hintsIn = {
     ...keyed("reviewItem", ["down", "up"], "Move", mac),
     ...keyed("reviewItem", ["show"], "Diff", mac),
     ...(discardable ? keyed("review", ["submit"], "Post or send", mac) : []),
-  ],
-  // A thread of the pull request, under its line.
-  thread: (thread: ThreadKeys, mac: boolean): Hint[] => [
-    ...onThread("thread", thread, mac),
-    ...folding(thread, mac),
-    ...keyed("thread", ["onGitHub"], "GitHub", mac),
-    ...keyed("thread", ["nextThread", "previousThread"], "Move", mac),
-    ...keyed("thread", ["toLines"], "Lines", mac),
-    ...anywhere(mac),
   ],
   findBar: (mac: boolean): Hint[] => [
     ...keyed("find", ["next"], "Next", mac),

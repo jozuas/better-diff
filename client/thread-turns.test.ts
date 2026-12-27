@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import type { PullThread, ThreadComment } from "../shared/pull-threads";
 import { pullReview, pullReviews } from "../test/pull-reviews";
 import { pullThread, pullThreads, threadComment } from "../test/pull-threads";
-import { isHidden, isNew, isUnresolved, isWaiting, lastWordOf } from "./thread-turns";
+import { isHidden, isNew, isUnresolved, isWaiting, lastWordOf, newIn } from "./thread-turns";
 
 // The viewer, who isn't the pull request's author unless said otherwise.
 const viewer = "ada";
@@ -153,6 +153,16 @@ test("a thread's new once someone else has written in it since the viewer's last
   expect(isNew(thread, viewer)).toBe(false);
   expect(isNew(threadBy(["ada", "ada"]), viewer, 0)).toBe(false);
   expect(isNew(hiding(thread), viewer, 0)).toBe(false);
+});
+
+test("the new ones in a thread are those someone else has written since the viewer's last word, but for those GitHub hides", () => {
+  const thread = threadBy(["grace", "bob", "ada", "bob", "grace"]);
+  const { comments } = hiding(thread, 3);
+
+  expect(newIn({ ...thread, comments }, viewer, -1)).toStrictEqual(comments.slice(0, 2));
+  expect(newIn(thread, viewer, thread.comments[3]?.written)).toStrictEqual(
+    thread.comments.slice(4),
+  );
 });
 
 test("a thread the viewer resolved is new no more, and one someone else did still is", () => {

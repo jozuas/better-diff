@@ -72,6 +72,10 @@ export interface PullThreads extends Visiting {
   // The IDs of the resolved ones that are folded, and what folds one, or unfolds it.
   folded: ReadonlySet<string>;
   onFold: (thread: string, isFolded: boolean) => void;
+  // What's been unfolded of the long ones, by its ID, a comment or the thread, for those it leaves out, and
+  // what unfolds more.
+  unfolded: ReadonlySet<string>;
+  onUnfold: (ids: readonly string[]) => void;
   // Resolves one, which folds it, or unresolves it.
   onResolve: (thread: PullThread) => void;
   // Moves focus on, from the lines of a comment that had it as it went, to the thread in its place, if

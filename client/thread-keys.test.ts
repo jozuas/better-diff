@@ -35,6 +35,7 @@ function doneBy(command: CommandIn<"thread">, given: Partial<ThreadKeys> = {}, o
     onFold: (isFolded) => {
       did.push(["fold", isFolded]);
     },
+    onWhole: heard("whole"),
     onGitHub: heard("GitHub"),
     ...given,
   });
@@ -63,7 +64,7 @@ test("pressing Enter on a thread's button is the button's, rather than a reply, 
   expect(doneBy("resolve", {}, false)).toStrictEqual([["resolve"]]);
 });
 
-test("the arrows unfold a resolved thread that's folded, and fold one that isn't, and from any other, or one that's folded, the left one goes back to its lines", () => {
+test("the arrows unfold a resolved thread that's folded, and fold one that isn't, or from any other, or one that's folded, go back to its lines, and the right one shows all of one that isn't folded", () => {
   const folded = { isResolved: true, isFolded: true };
   const unfolded = { isResolved: true, isFolded: false };
 
@@ -72,10 +73,10 @@ test("the arrows unfold a resolved thread that's folded, and fold one that isn't
     [["lines"]],
   ]);
   expect([doneBy("unfold", unfolded), doneBy("fold", unfolded)]).toStrictEqual([
-    [],
+    [["whole"]],
     [["fold", true]],
   ]);
-  expect([doneBy("unfold"), doneBy("fold")]).toStrictEqual([[], [["lines"]]]);
+  expect([doneBy("unfold"), doneBy("fold")]).toStrictEqual([[["whole"]], [["lines"]]]);
 });
 
 test("the left arrow goes from a thread to its row, where the sidebar lists it, resolved or not", () => {

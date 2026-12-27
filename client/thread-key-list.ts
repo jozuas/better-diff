@@ -26,7 +26,11 @@ export const threadKeyLines: readonly KeyLine[] = [
   },
   { place: "thread", commands: ["resolve"], does: "Resolve the thread, or unresolve it" },
   { place: "thread", commands: ["send"], does: "Send the thread to an agent" },
-  { place: "thread", commands: ["unfold"], does: "Unfold a resolved thread" },
+  {
+    place: "thread",
+    commands: ["unfold"],
+    does: "Unfold a resolved thread, or show all of a long one",
+  },
   {
     place: "thread",
     commands: ["fold"],

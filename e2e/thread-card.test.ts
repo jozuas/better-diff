@@ -3,7 +3,8 @@ import type { Locator } from "@playwright/test";
 import type { ThreadComment } from "../shared/pull-threads";
 import { threadComment } from "../test/pull-threads";
 import { expect, test } from "./fixtures";
-import { openFile } from "./panel";
+import { hint } from "./keyboard";
+import { box, line, openFile } from "./panel";
 import { changeA, editor, pending, startComment } from "./review";
 import {
   answerGitHub,
@@ -34,6 +35,11 @@ function discussion(
   );
 }
 
+// The comments of the thread that show, of those that say which they are.
+function commentsIn(shown: Locator): Locator {
+  return shown.getByText(/^Comment \d+\.$/u);
+}
+
 // An element on the page, which the tests typecheck without the DOM library to describe.
 interface Styled {
   ownerDocument: { defaultView: { getComputedStyle: (element: Styled) => { color: string } } };
@@ -45,6 +51,15 @@ async function colorOf(shown: Locator): Promise<string> {
   );
 
   return color;
+}
+
+// How tall it is, for expect.poll.
+function heightOf(shown: Locator): () => Promise<number> {
+  return async () => {
+    const { height } = await box(shown);
+
+    return height;
+  };
 }
 
 test("the viewer's comments in a thread are marked as theirs, and no one else's", async ({
@@ -115,6 +130,105 @@ test("a pending comment, and a pending reply, show as Markdown, as they'll be re
   await expect(page.locator("strong", { hasText: "uppercase" })).toBeVisible();
   await expect(page.locator("code", { hasText: "heard" })).toBeVisible();
   await expect(threadOf(page, "grace")).toHaveCSS("border-left-width", "1px");
+});
+
+test("a thread with more than five comments shows its first and its last two, with how many are between, and how many of those are new, which shows them", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const comments = discussion(8, { 3: { author: "ada" } });
+
+  changeA(repository);
+  await answerGitHub(page, [
+    { thread: threadBy("grace", { comments }), place: onLine(2) },
+    {
+      thread: threadBy("linus", { comments: discussion(5, { 1: { author: "linus" } }) }),
+      place: onLine(4),
+    },
+  ]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+
+  const shown = threadOf(page, "grace");
+
+  await expect(commentsIn(shown)).toHaveText(["Comment 1.", "Comment 7.", "Comment 8."]);
+  await expect(commentsIn(threadOf(page, "linus"))).toHaveCount(5);
+
+  await buttonIn(shown, "Show 5 more comments, 3 new").click();
+
+  await expect(commentsIn(shown)).toHaveCount(8);
+  await expect(shown).toBeFocused();
+});
+
+test("with focus on a long thread, arrow right shows all of it, as the strip of keys says while there's more", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const long = Array.from({ length: 30 }, (_, at) => `Line ${at + 1}`).join("\n\n");
+
+  changeA(repository);
+  await answerGitHub(page, [
+    {
+      thread: threadBy("grace", { comments: discussion(7, { 6: { body: long, author: "ada" } }) }),
+      place: onLine(2),
+    },
+  ]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+
+  const shown = threadOf(page, "grace");
+
+  await expect(buttonIn(shown, "Show more")).toBeVisible();
+  await shown.focus();
+  await expect(hint(page, "→", "Show more")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+
+  await expect(commentsIn(shown)).toHaveCount(6);
+  await expect(buttonIn(shown, "Show more")).toHaveCount(0);
+  await expect(hint(page, "→", "Show more")).toHaveCount(0);
+  await expect(shown).toBeFocused();
+});
+
+test("a long comment is cut short, with Show more, which shows all of it, but not the last of those new to the viewer", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const long = Array.from({ length: 30 }, (_, at) => `Line ${at + 1}`).join("\n\n");
+
+  changeA(repository);
+  await answerGitHub(page, [
+    {
+      thread: threadBy("grace", {
+        comments: discussion(1, { 1: { body: long, written: Date.now() - 3 * hour } }),
+      }),
+      place: onLine(2),
+    },
+    {
+      thread: threadBy("linus", {
+        comments: discussion(2, { 1: { author: "ada" }, 2: { author: "linus", body: long } }),
+      }),
+      place: onLine(4),
+    },
+  ]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+
+  const cut = threadOf(page, "grace");
+  const whole = threadOf(page, "ada");
+  const { height } = await box(line(page, "BRAVO"));
+
+  await expect(buttonIn(cut, "Show more")).toBeVisible();
+  await expect(whole.getByText("Line 30", { exact: true })).toBeVisible();
+  await expect(buttonIn(whole, "Show more")).toHaveCount(0);
+  await expect.poll(heightOf(cut)).toBeLessThan(18 * height);
+
+  await buttonIn(cut, "Show more").click();
+
+  await expect(buttonIn(cut, "Show more")).toHaveCount(0);
+  await expect.poll(heightOf(cut)).toBeGreaterThan(30 * height);
 });
 
 test("what a comment has in a <details> is folded to its summary, which unfolds it, and a tag GitHub doesn't know shows as it's written", async ({

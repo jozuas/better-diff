@@ -63,6 +63,14 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     // Under its summary's text.
     inDetails: { paddingLeft: fonts.buttonIcon + 4 },
     you: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
+    cut: { overflow: "hidden" },
+    // Fades out what's cut short over it.
+    more: {
+      flexDirection: "row",
+      marginLeft: -bareRoom,
+      backgroundColor: theme.colors.surface1,
+      boxShadow: `0 -6px 6px ${theme.colors.surface1}`,
+    },
     hidden: { fontSize: fonts.commentText, color: theme.colors.foregroundMuted },
     // How a thread's lines have changed, in a pill.
     outdated: {

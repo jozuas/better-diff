@@ -53,6 +53,9 @@ interface PlacedThreadsProps {
   children: (threads: PullThreads) => ReactNode;
 }
 
+// What changes what shows of the threads.
+type Changes = Pick<PullThreads, "onFold" | "onUnfold" | "onResolve" | "onShow" | "onReach">;
+
 // Where each of the pull request's threads is here, by its ID, once it's known, following its lines as
 // the files change, by git, in the versions the review numbers lines in.
 function usePlaces({
@@ -105,6 +108,7 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
   const page = read?.url;
   const replied = useMemo(() => repliedTo(kept, page, replying), [kept, page, replying]);
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
   const [revealing, setRevealing] = useState<Revealing>();
   const threads = read?.threads;
@@ -128,7 +132,7 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
     hints.having({ threads: hasThreads });
   }, [hints, hasThreads]);
 
-  const changes = useMemo<Pick<PullThreads, "onFold" | "onResolve" | "onShow" | "onReach">>(() => {
+  const changes = useMemo<Changes>(() => {
     function onFold(thread: string, isFolded: boolean): void {
       setFolds((now) => new Map([...now, [thread, isFolded]]));
     }
@@ -147,6 +151,9 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
 
     return {
       onFold,
+      onUnfold: (ids) => {
+        setUnfolded((now) => new Set([...now, ...ids]));
+      },
       onResolve: ({ id, isResolved }) => {
         const of = latest.current.pullRequest;
 
@@ -172,10 +179,11 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
       listed,
       onLines: threadsOnLines(listed, new Set([...held, ...replied])),
       folded: foldedOf(listed, folds, replied),
+      unfolded,
       onGone,
       revealing,
     }),
-    [visits, changes, listed, held, replied, folds, onGone, revealing],
+    [visits, changes, listed, held, replied, folds, unfolded, onGone, revealing],
   );
 
   return <PullThreadsContext value={shown}>{children(shown)}</PullThreadsContext>;

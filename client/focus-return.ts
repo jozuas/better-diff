@@ -15,6 +15,7 @@ import { useLatest } from "./web";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 interface PageElement extends Contained {
+  closest?: (selectors: string) => PageElement | null;
   readonly isConnected?: boolean;
   focus?: (options: { preventScroll: boolean }) => void;
   getBoundingClientRect?: () => Rect;
@@ -33,6 +34,12 @@ export function focusedElement(): PageElement | null {
   const focused = Platform.OS === "web" ? document.activeElement : null;
 
   return focused === document.body ? null : focused;
+}
+
+// Moves focus to the comment or the thread that what has it is in, as what has it is about to go, without
+// scrolling to it.
+export function focusAround(): void {
+  focusedElement()?.closest?.("[data-visit]")?.focus?.({ preventScroll: true });
 }
 
 // Where the element with focus is on the page, if one has it.

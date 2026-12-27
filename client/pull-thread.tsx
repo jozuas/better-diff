@@ -1,8 +1,9 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { useContext, useId, useMemo, useRef } from "react";
+import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
 
+import type { PullThread } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import { deleteReply } from "./actions";
 import { useCommentStyles } from "./comment-styles";
@@ -11,7 +12,7 @@ import { KeyboardFocusContext } from "./focus";
 import { followLink } from "./follow-link";
 import { describedBy } from "./handed";
 import { ListShownContext } from "./hint-store";
-import { hintsIn } from "./key-hints";
+import { allOf, commentsShown, withOne } from "./long-threads";
 import { OriginalLines } from "./original-lines";
 import { PendingCard, RangeLabel } from "./pending-card";
 import { PendingReplies } from "./pending-replies";
@@ -25,7 +26,9 @@ import { SendsThreadsContext } from "./send-context";
 import { ThreadButtons } from "./thread-buttons";
 import type { ThreadButtonsProps } from "./thread-buttons";
 import { ThreadComments } from "./thread-comments";
+import type { Unfolding } from "./thread-comments";
 import { ThreadFold } from "./thread-fold";
+import { threadHints } from "./thread-hints";
 import { threadCommand } from "./thread-keys";
 import { ThreadLink } from "./thread-link";
 import { markOf, threadLabel } from "./thread-said";
@@ -129,7 +132,9 @@ interface UnfoldedProps
   extends
     RepliesShownProps,
     MarksProps,
-    Pick<ThreadButtonsProps, "onReply" | "onResolve" | "onSend" | "sentTo"> {}
+    Pick<ThreadButtonsProps, "onReply" | "onResolve" | "onSend" | "sentTo"> {
+  unfolding: Unfolding;
+}
 
 // All of the thread: the lines it was on, where the diff has others in their place, its comments, the
 // replies pending to it, and what replies to it and resolves it.
@@ -139,6 +144,7 @@ function Unfolded({
   onResolve,
   onSend,
   sentTo,
+  unfolding,
   ...shown
 }: UnfoldedProps): ReactElement {
   const {
@@ -150,7 +156,7 @@ function Unfolded({
   return (
     <>
       <OriginalLines lines={shown.on.original} theme={theme} />
-      <ThreadComments thread={thread} theme={theme}>
+      <ThreadComments thread={thread} unfolding={unfolding} theme={theme}>
         <Marks on={shown.on} link={link} theme={theme} />
       </ThreadComments>
       <RepliesShown {...shown} />
@@ -167,8 +173,27 @@ function Unfolded({
   );
 }
 
+interface UnfoldingNow {
+  unfolding: Unfolding;
+  hasMore: boolean;
+}
+
+// What a long thread has unfolded, and whether it leaves anything out, or cuts it short.
+function useUnfolding(thread: PullThread, { unfolded, onUnfold }: PullThreads): UnfoldingNow {
+  const [cut, setCut] = useState<ReadonlySet<string>>(new Set());
+
+  const onCut = useCallback((comment: string, isCut: boolean) => {
+    setCut((now) => withOne(now, comment, isCut));
+  }, []);
+
+  return {
+    unfolding: { unfolded, onUnfold, onCut },
+    hasMore: cut.size > 0 || commentsShown(thread, unfolded).between.length > 0,
+  };
+}
+
 // A thread of the pull request, under its line: with focus on it, keys reply to it, resolve it,
-// send it to an agent, fold it, open it on GitHub, and move focus to the threads after it and
+// send it to an agent, fold it, show all of it, open it on GitHub, and move focus to the threads after it and
 // before it, and back to its lines.
 function ShownThread(props: ShownProps): ReactElement {
   const { on, onLines, threads, replies, theme } = props;
@@ -180,6 +205,7 @@ function ShownThread(props: ShownProps): ReactElement {
   const { notes, onSend } = useContext(SendsThreadsContext);
   const { toListed } = useContext(KeyboardFocusContext);
   const list = useContext(ListShownContext);
+  const { unfolding, hasMore } = useUnfolding(thread, threads);
   const folded = showsFolded(threads.folded, thread.id, replies.replying);
 
   function toThread(): void {
@@ -230,13 +256,18 @@ function ShownThread(props: ShownProps): ReactElement {
           onResolve: resolve,
           onSend: send,
           onFold: fold,
+          onWhole: () => {
+            threads.onUnfold(allOf(thread));
+          },
           onGitHub: () => {
             followLink(link);
           },
         })
       }
       onGone={toLines}
-      hints={() => hintsIn.thread({ canReply, canResolve, isResolved, folded, list }, onMac())}
+      hints={() =>
+        threadHints({ canReply, canResolve, isResolved, folded, hasMore, list }, onMac())
+      }
       theme={theme}
     >
       <ThreadFold
@@ -260,6 +291,7 @@ function ShownThread(props: ShownProps): ReactElement {
           onResolve={resolve}
           onSend={send}
           sentTo={sentTo}
+          unfolding={unfolding}
           {...props}
         />
       )}

@@ -44,6 +44,8 @@ export interface ThreadKeys extends OnThread {
   // Moves focus to its row in the sidebar, and says whether that lists it.
   onRow: () => boolean;
   onFold: (isFolded: boolean) => void;
+  // Shows all of its comments, and all that they say.
+  onWhole: () => void;
 }
 
 const threadCommands: Record<CommandIn<"thread">, (keys: ThreadKeys) => void> = {
@@ -57,9 +59,11 @@ const threadCommands: Record<CommandIn<"thread">, (keys: ThreadKeys) => void> = 
   toLines: ({ onLines }) => {
     onLines();
   },
-  unfold: ({ isFolded, onFold }) => {
+  unfold: ({ isFolded, onFold, onWhole }) => {
     if (isFolded) {
       onFold(false);
+    } else {
+      onWhole();
     }
   },
   fold: ({ isResolved, isFolded, onRow, onFold, onLines }) => {

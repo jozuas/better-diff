@@ -65,15 +65,19 @@ export function lastWordOf({
   return words.length === 0 ? undefined : Math.max(...words.map(({ at }) => at));
 }
 
-// Whether someone else has written in the thread since the viewer's last word on the pull request, if
+// The comments someone else has written in the thread since the viewer's last word on the pull request, if
 // they've had one, and they haven't resolved it.
-export function isNew(
+export function newIn(
   thread: Pick<PullThread, "comments" | "isResolved" | "resolvedBy">,
   viewer: string,
   lastWord = Infinity,
-): boolean {
-  return (
-    !(thread.isResolved && thread.resolvedBy === viewer) &&
-    said(thread).some(({ author, written }) => author !== viewer && written > lastWord)
-  );
+): ThreadComment[] {
+  return thread.isResolved && thread.resolvedBy === viewer
+    ? []
+    : said(thread).filter(({ author, written }) => author !== viewer && written > lastWord);
+}
+
+// Whether there are any.
+export function isNew(...read: Parameters<typeof newIn>): boolean {
+  return newIn(...read).length > 0;
 }

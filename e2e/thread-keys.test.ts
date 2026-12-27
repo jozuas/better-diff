@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { threadComment } from "../test/pull-threads";
 import { writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { heading, hint, hunkBar, selectionOf, strip } from "./keyboard";
@@ -131,13 +132,17 @@ test("T shows a thread taller than the view from its top, under the bars", async
   page,
   repository,
 }) => {
+  // As many as show, each as long as shows whole.
+  const comments = Array.from({ length: 5 }, (_, at) =>
+    threadComment({
+      id: `c${at + 1}`,
+      author: "grace",
+      body: Array.from({ length: 10 }, () => "Why?").join("\n\n"),
+    }),
+  );
+
   changeAAndB(repository);
-  await answerGitHub(page, [
-    {
-      thread: threadBy("grace", { body: Array.from({ length: 60 }, () => "Why?").join("\n\n") }),
-      place: onSide("new", 5),
-    },
-  ]);
+  await answerGitHub(page, [{ thread: threadBy("grace", { comments }), place: onSide("new", 5) }]);
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (2)", "a.txt");
   await page.keyboard.press("t");
