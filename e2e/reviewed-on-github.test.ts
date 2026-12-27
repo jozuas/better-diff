@@ -179,7 +179,12 @@ test("the changes since go from whichever is later, threads sent to an agent or 
   await expect(sinceReviewBar(page)).toHaveText(/^Since the threads sent /u);
   await expect(changedBars(page)).toHaveText([/later\.txt/u]);
 
-  await pull.review({ author: viewer, state: "CHANGES_REQUESTED", body: "Say why" });
+  await pull.review({
+    author: viewer,
+    state: "CHANGES_REQUESTED",
+    body: "Say why",
+    submittedAt: new Date().toISOString(),
+  });
   await page.reload();
 
   await expect(sinceReviewRow(page)).toHaveText("Changes since last review2 files");

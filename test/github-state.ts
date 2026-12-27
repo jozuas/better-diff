@@ -82,6 +82,8 @@ export const newReview = z.object({
   body: z.string().default(""),
   // The pull request's last, unless it's given.
   commit: z.string().optional(),
+  // As GitHub dates it, unless it's given: long before anything a test does otherwise.
+  submittedAt: z.string().optional(),
   threads: z
     .array(
       draftThread.extend({

@@ -54,7 +54,7 @@ interface Started {
 export function startReview(
   next: Next,
   pull: Pull,
-  { author, state, body, commit = headOf(pull), threads, replies }: NewReview,
+  { author, state, body, commit = headOf(pull), submittedAt, threads, replies }: NewReview,
   isAnywhere: boolean,
 ): Started {
   if (!hasCommit(pull, commit)) {
@@ -72,7 +72,7 @@ export function startReview(
     body,
     commit,
     createdAt,
-    submittedAt: state === "PENDING" ? null : createdAt,
+    submittedAt: state === "PENDING" ? null : (submittedAt ?? createdAt),
   };
 
   const started = threads.map((draft) =>
