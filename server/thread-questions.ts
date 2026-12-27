@@ -299,12 +299,10 @@ query WrittenIn($thread: ID!, $page: Int!) {
       .transform(({ viewer, node: { isResolved, comments: last } }) => ({
         viewer: viewer.login,
         isResolved,
-        // Its last ones.
-        comments: last.nodes.map(({ id, author, isMinimized }) => ({
-          id,
-          author,
-          hidden: isMinimized ? "minimized" : null,
-        })),
+        // Its last ones, but for those hidden.
+        comments: last.nodes
+          .filter(({ isMinimized }) => !isMinimized)
+          .map(({ id, author }) => ({ id, author, hidden: null })),
       })),
   },
   isResolved: {

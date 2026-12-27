@@ -105,6 +105,7 @@ test("what's said of threads that weren't resolved is so for as long as any of t
   expect(isStill(of, now({ resolved: new Set(["t1", "t3"]) }))).toBe(true);
   expect(isStill(of, now({ comments: 1, resolved: new Set(unresolved) }))).toBe(false);
   expect(isStill({ ...of, left: 1 }, now({ resolved: new Set(["t1"]) }))).toBe(true);
+  expect(isStill({ ...of, left: 2 }, now({ resolved: new Set(unresolved) }))).toBe(false);
   expect(isStill({ ...of, left: 1 }, now({ comments: 1, resolved: new Set(unresolved) }))).toBe(
     true,
   );

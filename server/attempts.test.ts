@@ -191,4 +191,5 @@ test("what an earlier version of the plugin kept that an attempt posted resolved
   await expect(settled(host, 1, "one")).resolves.toStrictEqual(
     isSettled({ kind: "posted", ...summary, resolved: 0, unresolved: [] }),
   );
+  await expect(settled(host, 1, null)).resolves.toStrictEqual(isSettled(null));
 });

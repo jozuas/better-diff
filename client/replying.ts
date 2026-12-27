@@ -164,7 +164,6 @@ export function repliesOf(
   { replying, box, onStart, onEnd }: Writing,
 ): Replies {
   const page = pull?.url;
-  const replies = kept?.replies ?? [];
   const pending = repliesOn(kept, page);
 
   function threadOf(id: string): PullThread | undefined {
@@ -174,10 +173,10 @@ export function repliesOf(
   // Saves what's written, which resolves its thread where it's given the comments that has.
   function save(text: string, seen?: PullThread["comments"]): void {
     const change =
-      page === undefined || replying === undefined
+      kept === undefined || page === undefined || replying === undefined
         ? undefined
         : replySaved(
-            replies,
+            kept.replies,
             page,
             replying,
             text,
@@ -202,12 +201,16 @@ export function repliesOf(
     onEdit: ({ thread, id, body }, where) => {
       onStart({ thread, id, said: body, where });
     },
-    savesResolving: (thread) =>
-      isResolvable(threadOf(thread))
+    savesResolving: (id) => {
+      const thread = threadOf(id);
+      const seen = thread?.comments;
+
+      return isResolvable(thread)
         ? (text) => {
-            save(text, threadOf(thread)?.comments);
+            save(text, seen);
           }
-        : undefined,
+        : undefined;
+    },
     noteOf: (reply) => (pull === undefined ? undefined : resolvesNote(reply, pull)),
     onSave: (text) => {
       save(text);
