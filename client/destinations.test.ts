@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { pullRequest } from "../test/posting";
 import { threadsRead } from "../test/pull-threads";
-import { destinationsOf, destinationsTo, leavesSaid, startsTo, whoseOf } from "./destinations";
+import { destinationsOf, destinationsTo, startsTo, takenOutSaid, whoseOf } from "./destinations";
 import type { Whose } from "./destinations";
 
 const { read: unknown } = { read: undefined };
@@ -115,13 +115,10 @@ test("a message for a pull request never has the review go to an agent first, th
   ]);
 });
 
-test("comments sent to an agent are said to leave the review of someone else's pull request alone, by whether they're several", () => {
+test("comments sent to an agent are said to be taken out of the review of someone else's pull request, and of no other", () => {
   const other: Whose = { kind: "other", pullRequest, read: threadsRead() };
 
-  expect([1, 2].map((comments) => leavesSaid(comments, other))).toStrictEqual([
-    "It leaves your review of #12",
-    "They leave your review of #12",
-  ]);
+  expect(takenOutSaid(other)).toBe("Taken out of your review of #12");
 
   const whoseElse: Whose[] = [
     { kind: "unknown" },
@@ -130,5 +127,5 @@ test("comments sent to an agent are said to leave the review of someone else's p
     { kind: "own", pullRequest, read: threadsRead({ isOwn: true }) },
   ];
 
-  expect(whoseElse.map((whose) => leavesSaid(2, whose))).toStrictEqual(whoseElse.map(() => none));
+  expect(whoseElse.map((whose) => takenOutSaid(whose))).toStrictEqual(whoseElse.map(() => none));
 });

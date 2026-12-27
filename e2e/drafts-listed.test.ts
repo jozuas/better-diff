@@ -43,7 +43,7 @@ test("a comment that's still being written is listed first in its file, and goes
 
   await sendButton(opened).click();
   await expect(agentMenu(page)).toHaveAccessibleDescription(
-    "Send 1 comment to It leaves your review of #12 1 comment you haven't finished isn't part of it",
+    "Send 1 comment to Taken out of your review of #12 1 comment you haven't finished isn't part of it",
   );
   await page.keyboard.press("Escape");
   await expect(agentMenu(page)).toHaveCount(0);

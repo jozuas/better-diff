@@ -121,13 +121,13 @@ test("on someone else's pull request, the menus say over their agents that what'
   await sendAlone(pending(page, "Not needed")).click();
 
   await expect(page.getByText("Send a.txt:5 to", { exact: true })).toBeVisible();
-  await expect(page.getByText("It leaves your review of #12", { exact: true })).toBeVisible();
+  await expect(page.getByText("Taken out of your review of #12", { exact: true })).toBeVisible();
 
   await page.keyboard.press("Escape");
   await sendButton(await openReview(page, 2)).click();
 
   await expect(agentMenu(page)).toHaveAccessibleDescription(
-    "Send 2 comments to They leave your review of #12 With your message to #12",
+    "Send 2 comments to Taken out of your review of #12 With your message to #12",
   );
 
   await page.keyboard.press("Escape");

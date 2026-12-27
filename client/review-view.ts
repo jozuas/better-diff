@@ -4,7 +4,7 @@ import type { Reply } from "../shared/replies";
 import type { Addressee, ReviewComment } from "../shared/review";
 import { finishedOf } from "../shared/unfinished";
 import { reviewPrompt } from "./comments";
-import { destinationsOf, destinationsTo, keptFor, leavesSaid, startsTo } from "./destinations";
+import { destinationsOf, destinationsTo, keptFor, startsTo, takenOutSaid } from "./destinations";
 import type { Destinations, Whose } from "./destinations";
 import { refusalIn, toAsk } from "./post-question";
 import type { PostedFrom, ToAsk } from "./post-question";
@@ -104,13 +104,13 @@ function noticesNow({ whose, state, trying }: Shown): ReviewNotice[] {
   return noticesOf(state, last);
 }
 
-// How many comments go to an agent, and what they leave as they do, where they leave anything.
+// How many comments go to an agent, and what they're taken out of as they do, where they are of anything.
 function commentsLeave(comments: number, whose: Whose): string[] {
-  const leaves = leavesSaid(comments, whose);
+  const takenOut = takenOutSaid(whose);
 
-  return leaves === undefined || comments === 0
+  return takenOut === undefined || comments === 0
     ? []
-    : [`Send ${counted(comments, "comment", "comments").join("")} to`, leaves];
+    : [`Send ${counted(comments, "comment", "comments").join("")} to`, takenOut];
 }
 
 // That the replies pending aren't sent to an agent, but stay so for the pull request.

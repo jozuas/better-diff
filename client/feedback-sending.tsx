@@ -16,7 +16,7 @@ import { agentServer } from "./agent-server";
 import { branchInput } from "./branch-query";
 import type { ReviewComment, SentReview } from "./comments";
 import type { GivenBases } from "./comparison";
-import { leavesSaid, whoseOf } from "./destinations";
+import { takenOutSaid, whoseOf } from "./destinations";
 import { calledTo, changesAfter, feedbackTo } from "./feedback";
 import type { AgentServer, Destination, FeedbackServer } from "./feedback";
 import { focusAround, focusedRect, useFocusReturn } from "./focus-return";
@@ -282,7 +282,7 @@ export function CommentSending(props: CommentSendingProps): ReactElement | null 
     <SendMenu
       what={whereSaid({ target: comment, path: comment.path })}
       goesOn={undefined}
-      leaves={leavesSaid(1, whose)}
+      leaves={takenOutSaid(whose)}
       of={asked.of}
       at={asked.at}
       server={server}

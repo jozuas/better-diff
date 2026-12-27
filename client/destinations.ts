@@ -25,11 +25,11 @@ export function whoseOf({
     : { kind: read.isOwn ? "own" : "other", pullRequest, read };
 }
 
-// What comments sent to an agent leave, that many of them: the review they'd be posted to someone else's
-// pull request with. On the viewer's own, an agent's who they're for.
-export function leavesSaid(comments: number, whose: Whose): string | undefined {
+// What comments sent to an agent are taken out of: the review they'd be posted to someone else's pull
+// request with. On the viewer's own, an agent's who they're for.
+export function takenOutSaid(whose: Whose): string | undefined {
   return whose.kind === "other"
-    ? `${comments === 1 ? "It leaves" : "They leave"} your review of #${whose.pullRequest.number}`
+    ? `Taken out of your review of #${whose.pullRequest.number}`
     : undefined;
 }
 
