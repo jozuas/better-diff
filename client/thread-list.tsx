@@ -1,7 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { ExternalLink } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
-import { useContext, useMemo } from "react";
+import { memo, useContext, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { FontSizesContext } from "./fonts";
@@ -66,10 +66,7 @@ function Threads(props: ThreadListProps): ReactElement | null {
   );
 }
 
-// The branch's pull request, in the review after the comments pending, while it has one, with its
-// threads, what sends those that aren't resolved to an agent, and what keeps them from being read, or
-// read again, and what to do about it.
-export function ThreadList(props: ThreadListProps): ReactElement | null {
+function PullAndThreads(props: ThreadListProps): ReactElement | null {
   const { theme } = props;
   const pull = useContext(PullReadContext);
   const styles = useStyles(theme);
@@ -94,3 +91,9 @@ export function ThreadList(props: ThreadListProps): ReactElement | null {
     </View>
   );
 }
+
+// The branch's pull request, in the review after the comments pending, while it has one, with its
+// threads, what sends those that aren't resolved to an agent, and what keeps them from being read, or
+// read again, and what to do about it. Rendered again only as what it shows changes, and not as the
+// message is typed, since there can be hundreds of threads.
+export const ThreadList = memo(PullAndThreads);

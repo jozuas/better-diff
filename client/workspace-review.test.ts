@@ -288,6 +288,24 @@ test("the files marked as reviewed are the same list until they change, whatever
   expect(review.value().marks).toStrictEqual([]);
 });
 
+test("the comments pending are the same list until they change, though the message is typed, and told of", () => {
+  const { review } = viewOf();
+
+  review.told(told({ ...noReview, comments: [comment] }));
+
+  const shown = review.value().comments;
+
+  void review.change(typed("Fix."));
+  review.told(told({ ...noReview, comments: [structuredClone(comment)], message: "F" }));
+
+  expect(review.value()).toStrictEqual({ ...noReview, comments: [comment], message: "Fix." });
+  expect(review.value().comments).toBe(shown);
+
+  void review.change(deleted);
+
+  expect(review.value().comments).toStrictEqual([]);
+});
+
 test("a view sends its writes for its workspace, and says those that couldn't be kept couldn't, with the latest of what does each", async () => {
   const sending = {
     change: vi.fn<() => Promise<Record<string, never>>>(),

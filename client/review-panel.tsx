@@ -11,6 +11,7 @@ import { FeedbackSending } from "./feedback-sending";
 import type { Sending } from "./feedback-sending";
 import { useContextMenu, useKeyUp } from "./keyboard";
 import { listFocus } from "./list-focus";
+import type { ListingProps } from "./listed-reply";
 import { panelPosition } from "./menu";
 import type { Rect } from "./menu";
 import type { CommentedFile } from "./numbering";
@@ -32,6 +33,7 @@ import { SendFeedback } from "./send-feedback";
 import { ThreadList } from "./thread-list";
 import { listingShown } from "./thread-listing";
 import type { ListingShown } from "./thread-listing";
+import { useLatest } from "./web";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -96,14 +98,15 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending; posting: Postin
   const focus = useMemo(() => listFocus(), []);
   const armed = useDiscardArmed(questions);
   const replies = useContext(RepliesContext);
-  const files = reviewList(comments, props.diffOf, props.branch);
+  const { diffOf, branch } = props;
+  const files = useMemo(() => reviewList(comments, diffOf, branch), [comments, diffOf, branch]);
   const [showsResolved, setShowsResolved] = useState(false);
   const { listing, places } = useThreadListing(showsResolved);
 
-  const order = [
-    ...files.flatMap((file) => file.comments.map(({ comment }) => comment.id)),
-    ...places,
-  ];
+  const order = useMemo(
+    () => [...files.flatMap((file) => file.comments.map(({ comment }) => comment.id)), ...places],
+    [files, places],
+  );
 
   useContextMenu(backdrop, onClose);
   useReviewQuestions(dialog, questions);
@@ -117,6 +120,22 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending; posting: Postin
       });
     }
   }
+
+  const latest = useLatest({ discard, onClose, onShowThread: props.onShowThread });
+
+  // The same each time, so that the threads aren't rendered again for them.
+  const forThreads = useMemo<Pick<ListingProps, "onShow" | "onDiscard">>(
+    () => ({
+      onShow: (listed, reply) => {
+        latest.current.onClose();
+        latest.current.onShowThread(listed, reply);
+      },
+      onDiscard: () => {
+        latest.current.discard();
+      },
+    }),
+    [latest],
+  );
 
   return (
     <Modal transparent visible onRequestClose={onClose}>
@@ -161,12 +180,8 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending; posting: Postin
             order={order}
             focus={focus}
             questions={questions}
-            onShow={(listed, reply) => {
-              onClose();
-              props.onShowThread(listed, reply);
-            }}
-            onDiscard={discard}
             theme={theme}
+            {...forThreads}
           />
         </ScrollView>
         <PostNotice notice={posting.notice} theme={theme} />

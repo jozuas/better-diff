@@ -18,14 +18,16 @@ export interface ReviewState {
   onChange: (...changes: ReviewChange[]) => void;
 }
 
-// A view's review of the workspace, as the plugin's server has the workspace keep it, whose marks are
-// the same until they change.
+// A view's review of the workspace, as the plugin's server has the workspace keep it, whose comments
+// and marks are each the same until they change, so that what shows them isn't rendered again as the
+// message is typed.
 export interface Reviewing extends Omit<Writing<Review, ReviewChange>, "told"> {
   told: (told?: Told) => void;
 }
 
-function sameMarks(one: Review, other: Review): boolean {
-  return JSON.stringify(one.marks) === JSON.stringify(other.marks);
+// Those shown, where the next are the same.
+function unlessChanged<Listed>(next: Listed[], shown: Listed[]): Listed[] {
+  return JSON.stringify(next) === JSON.stringify(shown) ? shown : next;
 }
 
 // Whether the change is of the message as it's typed.
@@ -41,7 +43,11 @@ const changingReview: Changing<Review, ReviewChange> = {
   none: noReview,
   changedBy,
   read: (change) => reviewChange.parse(change),
-  shownNext: (next, shown) => (sameMarks(next, shown) ? { ...next, marks: shown.marks } : next),
+  shownNext: (next, shown) => ({
+    ...next,
+    comments: unlessChanged(next.comments, shown.comments),
+    marks: unlessChanged(next.marks, shown.marks),
+  }),
   joined: (unsent, made) => [
     ...unsent.filter((change) => change.kind !== "message" || !made.some(isTyped)),
     ...made,

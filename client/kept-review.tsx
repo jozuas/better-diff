@@ -35,20 +35,25 @@ interface ReviewShownProps extends Pick<KeptReviewProps, "children"> {
   onChange: Reviewing["change"];
 }
 
-// Shows the review, the same until it's another, so that what shows its comments isn't rendered again
-// for what changes nothing of them.
+// Shows the review, the same until it's another, and what changes it the same whatever it says, so that
+// what shows its comments isn't rendered again for what changes nothing of them.
 function ReviewShown({ shown, reviewed, onChange, children }: ReviewShownProps): ReactNode {
+  const change = useCallback<ReviewState["onChange"]>(
+    (...changes) => {
+      void onChange(...changes);
+    },
+    [onChange],
+  );
+
   const state = useMemo(
     (): ReviewState => ({
       comments: shown.comments,
       message: shown.message,
       reviewed,
       marks: shown.marks,
-      onChange: (...changes) => {
-        void onChange(...changes);
-      },
+      onChange: change,
     }),
-    [shown, reviewed, onChange],
+    [shown, reviewed, change],
   );
 
   return <>{children(state)}</>;
