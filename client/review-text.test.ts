@@ -259,6 +259,6 @@ test("a comment on what's in the place of its lines says that they've changed, o
   ]);
 });
 
-test("a comment nothing's in the place of the lines of says so, and what's left to do with it", () => {
-  expect(goneFor).toBe("No longer in its diffs: delete it, as it can't be sent");
+test("a comment nothing's in the place of the lines of says so, and that it can't be sent", () => {
+  expect(goneFor).toBe("No longer in its diffs, so it can't be sent");
 });

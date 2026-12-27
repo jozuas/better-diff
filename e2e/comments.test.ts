@@ -182,7 +182,7 @@ test("a comment being written whose file's gone is set aside in the review, unfi
   const opened = await openReview(page, 1);
 
   await expect(unfinished(opened, "Why two?")).toContainText("Unfinished");
-  await expect(opened).toContainText("No longer in its diffs: delete it, as it can't be sent");
+  await expect(opened).toContainText("No longer in its diffs, so it can't be sent");
   await page.keyboard.press("Escape");
   await expect(opened).toHaveCount(0);
 

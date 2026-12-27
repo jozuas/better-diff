@@ -185,7 +185,7 @@ test("a comment on a file of the uncommitted changes can't be pressed in the rev
   expect(runGit(repository, ["status", "--porcelain"])).toBe(" M a.txt\n");
 });
 
-test("comments on a file that's gone stay pending, listed as no longer in its diffs, with what's left to do with them, and aren't sent", async ({
+test("comments on a file that's gone stay pending, listed as no longer in its diffs, so that they can't be, and aren't sent", async ({
   agents,
   app,
   page,
@@ -209,7 +209,7 @@ test("comments on a file that's gone stay pending, listed as no longer in its di
   const opened = await openReview(page, 2);
 
   await expect(pending(opened, "Not needed")).toContainText(
-    "No longer in its diffs: delete it, as it can't be sent",
+    "No longer in its diffs, so it can't be sent",
   );
   await expect(opened.getByRole("button", { name: "Show line 2 of b.txt" })).toBeDisabled();
 

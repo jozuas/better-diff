@@ -21,9 +21,9 @@ export interface Note {
 }
 
 // What's said of a comment whose line none of its file's diffs has now, nor anything in its place, as it's
-// written, and of one pending, with what's left to do with it.
+// written, and of one pending, with what comes of that.
 export const goneSaid = "No longer in its diffs";
-export const goneFor = `${goneSaid}: delete it, as it can't be sent`;
+export const goneFor = `${goneSaid}, so it can't be sent`;
 
 // What's said of a comment on what's in the place of the lines it was made on.
 export function changeSaid({ how, isSeveral }: Pick<LineChange, "how" | "isSeveral">): string {

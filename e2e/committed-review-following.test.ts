@@ -1,5 +1,5 @@
-import { deleteFile, makeExecutable, writeFile } from "../test/repository";
-import { commitTwice, saying, showTab, uncommittedRow } from "./commits";
+import { deleteFile, makeExecutable, runGit, writeFile } from "../test/repository";
+import { branchOff, commitFile, commitTwice, saying, showTab, uncommittedRow } from "./commits";
 import { expect, test } from "./fixtures";
 import { fileBar, heading, modeBar, status } from "./keyboard";
 import { box, button, line } from "./panel";
@@ -24,6 +24,35 @@ const unchangedLines = ["kept", "alpha", "BRAVO", "charlie", "delta"].map((conte
   type: "context",
   content,
 }));
+
+test("a comment on a file only its branch has waits as another's checked out, listed as one that can't be sent, and is back under its line once its own is", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitFile(repository, "b.txt", "one\ntwo\nthree\n");
+  await app.openPanel();
+
+  await expect(fileBar(page, "COMMITTED b.txt")).toBeVisible();
+
+  await comment(page, "two", "Why two?");
+  runGit(repository, ["checkout", "--quiet", "main"]);
+
+  await expect(fileBar(page, "COMMITTED b.txt")).toHaveCount(0);
+
+  const opened = await openReview(page, 1);
+
+  await expect(pending(opened, "Why two?")).toContainText(
+    "No longer in its diffs, so it can't be sent",
+  );
+
+  await page.keyboard.press("Escape");
+  runGit(repository, ["checkout", "--quiet", "fix-login"]);
+
+  await expect(fileBar(page, "COMMITTED b.txt")).toBeVisible();
+  await expectBetween(page, "Why two?", "two", "three");
+});
 
 test("a comment on a committed line of a file whose uncommitted changes show none of its lines, as one moved without git, is listed and sent on its line as they have the file, and pressed in the review, shows under it in their diff, under its label", async ({
   agents,
