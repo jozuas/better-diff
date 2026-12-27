@@ -7,7 +7,7 @@ import { askAbout, discussPull, openDiscussed } from "./discussed";
 import { changesSettings, expect, test } from "./fixtures";
 import { withGh } from "./gh";
 import { heading } from "./keyboard";
-import { postButton } from "./posting";
+import { confirmButton, postButton } from "./posting";
 import { comment, openReview, pending } from "./review";
 import { buttonIn, pullTab, reply, showPull, standingAt, threadOf } from "./threads";
 
@@ -131,6 +131,7 @@ test("once Paseo can't ask for the pull request, as nobody's signed in to gh, it
     await expect(pending(opened, "And this?")).toBeVisible();
     await page.keyboard.press("Enter");
     await expect(opened).toContainText(/Post 1 comment and 1 reply to .* #\d+, as /u);
+    await expect(confirmButton(opened)).toBeEnabled();
     await page.keyboard.press("Enter");
     await expect(opened).toContainText("Nothing was posted. Sign in with");
     await expect(postButton(opened)).toBeVisible();

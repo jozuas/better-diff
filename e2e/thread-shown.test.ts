@@ -148,13 +148,18 @@ test("a thread whose line has changed here shows with the change, from its row a
   await agentItem(page, "Fixer").click();
   await expect(threadRow(page, "bob")).toContainText("Fixer");
   writeFile(repository, "a.txt", "kept\nalpha\nBravo, quietly\ncharlie\ndelta\n");
-  await showTab(page, "Commits");
-  await branch.click();
-  await expect(sinceReviewBar(page)).toHaveCount(0);
-  await showPull(page);
-  await threadRow(page, "bob").click();
 
-  await expect(sinceReviewBar(page)).toHaveText(/^Since the threads sent /u);
+  // Until what's changed since it was sent has been read, the uncommitted changes are what shows it.
+  await expect(async () => {
+    await showTab(page, "Commits");
+    await branch.click();
+    await expect(sinceReviewBar(page)).toHaveCount(0);
+    await showPull(page);
+    await threadRow(page, "bob").click();
+
+    await expect(sinceReviewBar(page)).toHaveText(/^Since the threads sent /u, { timeout: 1000 });
+  }).toPass();
+
   await expect(changedBars(page)).toHaveText([/a\.txt/u]);
   await expect(line(page, "Bravo, quietly")).toBeVisible();
   await expect(thread).toBeInViewport();
@@ -171,12 +176,12 @@ test("a thread whose line a commit here has changed shows with the change in all
   commitFile(repository, "a.txt", "kept\nalpha\nBravo\ncharlie\ndelta\n", "Quieten bravo");
   await openDiscussed(page, app, pull);
   await commitRow(page, "COMMITS (3)", "Shout bravo").click();
-  await expect(commitBar(page, shortOf(repository, "HEAD~1"))).toBeVisible();
+  await expect(commitBar(page, shortOf(repository, "HEAD~2"))).toBeVisible();
   await expect(line(page, "BRAVO")).toBeVisible();
   await page.keyboard.press("t");
 
   await expect(threadOf(page, "bob")).toBeFocused();
   await expect(line(page, "Bravo")).toBeVisible();
-  await expect(commitBar(page, shortOf(repository, "HEAD~1"))).toHaveCount(0);
+  await expect(commitBar(page, shortOf(repository, "HEAD~2"))).toHaveCount(0);
   await expect(committedBars(page)).toHaveText([/a\.txt/u]);
 });

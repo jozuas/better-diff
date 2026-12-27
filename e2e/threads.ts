@@ -2,6 +2,7 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import type { Locator, Page } from "@playwright/test";
 
 import type { GitHubFailure } from "../shared/github";
+import { pullApartRpc } from "../shared/pull-apart";
 import type { PullRequest } from "../shared/pull-request";
 import { pullThreadsRpc, resolveThreadRpc, threadPlacesRpc } from "../shared/pull-threads";
 import type { PullThread, ThreadComment, ThreadPlace, ThreadsRead } from "../shared/pull-threads";
@@ -85,8 +86,9 @@ function holding(): Holding {
 }
 
 // Has the page told that the branch has the pull request, the one above unless another's given, with
-// the threads, each placed here, as ada, who can resolve them, has them from GitHub, and that the
-// workspace keeps the replies written to them, though the page reloads. Before the page connects.
+// the threads, each placed here, as ada, who can resolve them, has them from GitHub, that all its
+// commits are here, and that the workspace keeps the replies written to them, though the page reloads.
+// Before the page connects.
 export async function answerGitHub(
   page: Page,
   placed: readonly Placed[],
@@ -121,6 +123,7 @@ export async function answerGitHub(
       github.failure ?? threadsRead({ ...github.read, threads: github.threads, url: pullPage })
     );
   });
+  await answerInPage(page, pullApartRpc, () => ({ apart: { behind: 0, ahead: 0 } }));
   await answerInPage(page, threadPlacesRpc, () => ({ places: [...github.places] }));
   await answerInPage(page, resolveThreadRpc, async (request): Promise<Resolved> => {
     const thread = github.threads.find(({ id }) => id === request.thread);
