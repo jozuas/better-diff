@@ -231,6 +231,7 @@ function ThreadRow({
 
   function resolve(): void {
     threads.onResolve(thread);
+    moving.focus.to(place);
   }
 
   function send(): void {
