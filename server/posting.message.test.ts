@@ -48,6 +48,34 @@ test.each(moments)(
   },
 );
 
+const lost = {
+  kind: "unsure",
+  failure: { kind: "unanswered", reason: "No answer" },
+} as const;
+
+test("what's typed after the message of a review that was posted, though GitHub didn't say so, is all that pends of it once that's settled", async () => {
+  const { came, world } = await goThrough(
+    posts("a", items),
+    pendingWorld(items),
+    {
+      to: "submit",
+      happens: [{ to: "submit", id: "review 1", verdict: "COMMENT", body: "message" }],
+      answer: { to: "submit", came: lost },
+    },
+    { to: "read", answer: { to: "read", came: lost.failure } },
+  );
+
+  expect(came).toMatchObject({ kind: "stopped", why: "unsettled" });
+
+  const settled = await goThrough(settles("b", 1, "a"), world, {
+    to: "keeps",
+    happens: [changesTo(items, "message\n\nAnd this")],
+  });
+
+  expect(settled.came).toMatchObject({ came: { kind: "posted", since: "added" } });
+  expect(pendingIn(settled.world)).toStrictEqual(["And this"]);
+});
+
 test("a message changed otherwise once the review's being posted is posted as it was, and pends as it's been changed", async () => {
   const { came, world } = await goThrough(posts("a", items), pendingWorld(items), {
     to: "mine",
