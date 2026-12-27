@@ -105,7 +105,8 @@ test("a note to an agent on a comment stays as its menu's closed, and focus goes
   await expect(button(page, "Review (1)")).toHaveCount(0);
 });
 
-test("on someone else's pull request, the menus say over their agents that what's sent to one leaves the review of it", async ({
+test("on someone else's pull request, the menus say over their agents that what's sent to one leaves the review of it, and the agent's told whose it is after the note", async ({
+  agents,
   app,
   page,
   repository,
@@ -114,6 +115,9 @@ test("on someone else's pull request, the menus say over their agents that what'
   await onPull(page);
   await app.openPanel();
   await reviewed(page);
+
+  const reviewer = await agents.start("Reviewer");
+
   await sendAlone(pending(page, "Not needed")).click();
 
   await expect(page.getByText("Send a.txt:5 to", { exact: true })).toBeVisible();
@@ -125,4 +129,20 @@ test("on someone else's pull request, the menus say over their agents that what'
   await expect(agentMenu(page)).toHaveAccessibleDescription(
     "Send 2 comments to They leave your review of #12 With your message to #12",
   );
+
+  await page.keyboard.press("Escape");
+  await expect(agentMenu(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await sendAlone(pending(page, "Not needed")).click();
+  await page.keyboard.type("Is it so?");
+  await page.keyboard.press("Enter");
+
+  await expect.poll(reviewer.sent).toMatchObject([
+    [
+      {
+        text: "Is it so?\n\nThis is about my review comment below, on someone else's pull request, #12. Change files only if I've asked you to.",
+      },
+      { comments: [{ body: "Not needed" }] },
+    ],
+  ]);
 });

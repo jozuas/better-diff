@@ -26,8 +26,8 @@ function sentThread(given: Partial<SentThread> = {}): SentThread {
   };
 }
 
-// The pull request, which grace reads.
-const pull = { number: 12, url, viewer: "grace" };
+// The pull request, which grace reads, and which is hers.
+const pull = { number: 12, url, viewer: "grace", isOwn: true };
 
 function promptOf(...threads: readonly SentThread[]): string {
   return threadsPrompt({ pull, threads, replies: [] });

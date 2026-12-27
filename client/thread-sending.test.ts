@@ -20,7 +20,7 @@ import {
   toSend,
 } from "./thread-sending";
 
-const pull = { number: 12, url: threadsRead().url, viewer: "ada" };
+const pull = { number: 12, url: threadsRead().url, viewer: "ada", isOwn: false };
 
 const comments = [threadComment(), threadComment({ id: "c2" })];
 
@@ -74,6 +74,9 @@ test("threads are sent of the branch's pull request, once it's read", () => {
   expect(toSend({ pullRequest, read }, threads, unsent)).toStrictEqual(all);
   expect(toSend({ pullRequest, read: missing }, threads, unsent)).toBeUndefined();
   expect(toSend({ pullRequest: missing, read }, threads, unsent)).toBeUndefined();
+  expect(
+    toSend({ pullRequest, read: threadsRead({ isOwn: true }) }, threads, unsent)?.pull,
+  ).toStrictEqual({ ...pull, isOwn: true });
 });
 
 test("threads are sent with the replies pending", () => {
@@ -173,7 +176,7 @@ test("threads sent to an agent that was sent nothing before are kept as such", a
   });
 });
 
-test("a note leads the threads, but for one that says nothing", async () => {
+test("threads are sent with a note, but for one that says nothing", async () => {
   const send = vi.fn<AgentServer["send"]>();
   const server = daemon({ send });
 
@@ -181,7 +184,7 @@ test("a note leads the threads, but for one that says nothing", async () => {
   await threadsTo(server, all, reviewer, { ...plain, note: " \n" });
 
   expect(send.mock.calls.map(([, prompt]) => prompt)).toStrictEqual([
-    `Keep the API.\n\n${threadsPrompt(all)}`,
+    threadsPrompt(all, "Keep the API."),
     threadsPrompt(all),
   ]);
 });

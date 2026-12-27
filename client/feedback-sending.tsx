@@ -27,6 +27,7 @@ import type { Attempts } from "./post-attempts";
 import { agentTold } from "./posting-told";
 import { PullReadContext } from "./pull-context";
 import type { ReviewKeys } from "./review-keys";
+import { askedOf } from "./review-prompt";
 import { cornerOf } from "./send-choice";
 import { SendsThreadsContext } from "./send-context";
 import { SendMenu } from "./send-menu";
@@ -122,15 +123,16 @@ function useSend(
 ): (agents: AgentServer, to: Destination, going: Going, onAllSent: () => void) => Promise<void> {
   const server = useReviewServer(review);
   const { startsAnew: starts, onReviewed } = useContext(SendsThreadsContext);
-  const latest = useLatest({ ...review, starts, onReviewed });
+  const whose = whoseOf(useContext(PullReadContext));
+  const latest = useLatest({ ...review, whose, starts, onReviewed });
 
   return async (agents, to, going, onAllSent) => {
     const { directory, onChange, starts: isAnew } = latest.current;
-    const { comments, asks, message, what } = going;
+    const { comments, message, what } = going;
 
     await latest.current.attempts.onSending(async () => {
       const told = await feedbackTo({ ...agents, ...server }, directory, comments, to, {
-        message: asks,
+        prompt: askedOf(going, latest.current.whose),
         starts: isAnew,
         what,
       });

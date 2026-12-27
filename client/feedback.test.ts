@@ -227,22 +227,15 @@ function bothDiffs(comments: readonly ReviewComment[]): string[] {
   ];
 }
 
-// A message, and what the agent's asked with it: what it says, without whitespace at either end,
-// or what Paseo's own diff asks where it says nothing.
-const messages = fc.constantFrom(
-  ["", "Please address this code review."],
-  [" \n\t", "Please address this code review."],
-  ["Fix these.", "Fix these."],
-  ["  Fix these,\r\nthen test é.\n", "Fix these,\r\nthen test é."],
-);
+const prompts = fc.constantFrom("Fix these.", "Fix these,\r\nthen test é.");
 
-test("comments are sent with the message, or what Paseo's own diff asks, on the lines their diffs have as read now, each of their files' diffs read once", async () => {
+test("comments are sent with what the agent's asked, on the lines their diffs have as read now, each of their files' diffs read once", async () => {
   await fc.assert(
     fc.asyncProperty(
       reviewComments,
       fc.func(fc.option(diffHunks, { nil: undefined })),
-      messages,
-      async (comments, diffs, [message, prompt]) => {
+      prompts,
+      async (comments, diffs, prompt) => {
         const asked = asking();
         const daemon = server({ pages: [], last: lastPageOf(), diffs }, asked);
 
@@ -251,7 +244,7 @@ test("comments are sent with the message, or what Paseo's own diff asks, on the 
           "/repository",
           comments,
           { agent: reviewer },
-          { message, starts: true, what: "review" },
+          { prompt, starts: true, what: "review" },
         );
 
         const review = reviewOf("/repository", comments, diffIn(diffs), null);
@@ -279,7 +272,7 @@ async function told(
     "/repository",
     comments,
     { agent: reviewer },
-    { message: "", starts: true, what },
+    { prompt: "Fix it.", starts: true, what },
   );
 
   return sent;

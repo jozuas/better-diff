@@ -91,7 +91,7 @@ test.each([
     });
 
     const told = await feedbackTo(daemon, "/repository", comments, to, {
-      message: "",
+      prompt: "Fix it.",
       starts: true,
       what: "review",
     });
@@ -120,7 +120,7 @@ test("where the branch can't be read, all the comments are sent as of the uncomm
       "/repository",
       comments,
       { agent },
-      { message: "", starts: true, what: "review" },
+      { prompt: "Fix it.", starts: true, what: "review" },
     ),
   ).resolves.toMatchObject({
     message: "Feedback sent to Reviewer.",

@@ -86,7 +86,13 @@ test("Enter pressed before the agents are listed sends the thread once they are,
 
   await expect(page.getByText("Thread sent to Reviewer.", { exact: true })).toBeVisible();
   expect(reviewer.sent()).toMatchObject([
-    [{ text: expect.stringMatching(/^Now\n\nPlease address/u) }],
+    [
+      {
+        text: expect.stringMatching(
+          /^Now\n\nThis is about the review thread below, on someone else's/u,
+        ),
+      },
+    ],
   ]);
 });
 
@@ -123,7 +129,7 @@ test("what's typed in the menu goes in its note, whichever keys the panel has fo
 
   await expect(page.getByText("Thread sent to Other.", { exact: true })).toBeVisible();
   expect(textSent(other)()).toContain(
-    JSON.stringify("gdont srcbh > quote\n?/\n\nPlease address this").slice(1, -1),
+    JSON.stringify("gdont srcbh > quote\n?/\n\nThis is about the").slice(1, -1),
   );
 });
 
@@ -342,7 +348,7 @@ test("Shift+G anywhere in the panel sends the unresolved threads, to a new agent
   await expect
     .poll(() => startedAgentsSent(repository))
     .toMatchObject([
-      [{ text: expect.stringMatching(/^G\n\nPlease address these 2 review threads/u) }],
+      [{ text: expect.stringMatching(/^G\n\nThis is about the 2 review threads below/u) }],
     ]);
   await expect(threadOf(page, "grace")).toContainText("Follow-up on #12 finished·Just now", {
     timeout: 15_000,

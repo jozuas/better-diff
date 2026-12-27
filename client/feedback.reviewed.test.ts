@@ -73,7 +73,7 @@ async function told(
   const to = { agent: reviewer };
 
   const said = await feedbackTo(daemon, "/repository", comments, to, {
-    message: "",
+    prompt: "Fix it.",
     starts,
     what: "review",
   });

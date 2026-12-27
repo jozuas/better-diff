@@ -79,7 +79,7 @@ test("an agent at work as it's sent the review, whatever the menu listed it as, 
         "/repository",
         [comment],
         { agent },
-        { message: "", starts: true, what: "review" },
+        { prompt: "Fix it.", starts: true, what: "review" },
       );
 
       expect(told).toMatchObject({ message, variant: "success", sent: [comment] });

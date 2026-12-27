@@ -3,13 +3,12 @@ import type { PluginCommandCapabilities } from "@getpaseo/plugin/client";
 
 import type { diffRpc } from "../shared/diff";
 import type { ReviewedWorktree } from "../shared/last-reviewed";
-import { bodyOf } from "../shared/review";
 import type { ReviewChange } from "../shared/review";
 import { agoLabel } from "./ago";
 import { reviewOf, reviewedDiffs } from "./attachment";
 import type { Reviewed, Unsent } from "./attachment";
 import type { Branch } from "./branch-review";
-import { recipientsOf, reviewPrompt, stateOf, templateOf } from "./comments";
+import { recipientsOf, stateOf, templateOf } from "./comments";
 import type {
   AgentNow,
   AgentState,
@@ -344,10 +343,10 @@ async function reviewedSince(
   return reviewed;
 }
 
-// What comments are sent with: what the user asks, and whether what changes from now on is what's
+// What comments are sent with: what the agent's asked, and whether what changes from now on is what's
 // changed since, as startsAnew says. And whether they're the review, or one of its comments by itself.
 interface AskedWith {
-  message: string;
+  prompt: string;
   starts: boolean;
   what: SentReview["what"];
 }
@@ -358,20 +357,17 @@ const called = {
   comment: { sent: "Comment", unsent: "the comment" },
 } as const;
 
-// Sends the comments to the agent, or a new one, asking it what the message says, or what Paseo's own
-// diff asks where it says nothing, and says what came of it: who they were sent or queued for, or
-// that nothing was, and how many weren't, and why. Where what changes from then on is what's changed
-// since, the worktree's kept before they're sent, so that what the agent then changes is among that,
-// and is the one reviewed only once they have been.
+// Sends the comments to the agent, or a new one, asking it that, and says what came of it: who they were
+// sent or queued for, or that nothing was, and how many weren't, and why. Where what changes from then
+// on is what's changed since, the worktree's kept before they're sent, so that what the agent then
+// changes is among that, and is the one reviewed only once they have been.
 export async function feedbackTo(
   server: FeedbackServer,
   directory: string,
   comments: readonly ReviewComment[],
   to: Destination,
-  { message, starts, what }: AskedWith,
+  { prompt, starts, what }: AskedWith,
 ): Promise<Told> {
-  const prompt = bodyOf(message) ?? reviewPrompt;
-
   try {
     const [{ attachments, sent, unsent }, worktree, versions] = await Promise.all([
       reviewNow(server, directory, comments),

@@ -46,7 +46,7 @@ export function toSend(
   return pullRequest === undefined || read === undefined || left.length === 0
     ? undefined
     : {
-        pull: { number: pullRequest.number, url: read.url, viewer: read.viewer },
+        pull: { number: pullRequest.number, url: read.url, viewer: read.viewer, isOwn: read.isOwn },
         threads: left,
         replies,
       };
