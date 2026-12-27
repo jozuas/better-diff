@@ -1,6 +1,6 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { memo, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
+import { Fragment, memo, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import { View } from "react-native";
 
@@ -19,16 +19,18 @@ import { FindContext } from "./find-store";
 import { Block } from "./line-block";
 import type { ChangedText, FoundText, IdOf, Selected } from "./line-block";
 import type { Cursor } from "./line-cursor";
-import { numberLines } from "./lines";
+import { lineKey, numberLines } from "./lines";
 import type { NumberedLine } from "./lines";
 import { markedLines } from "./marked-lines";
 import type { PointedHunk, PointedLine } from "./pointed";
 import { blocksOfRows, rendersBlock } from "./rendering";
 import type { LineWindow } from "./rendering";
+import type { FoldOver, RunLines } from "./runs";
 import { isSelected, lineId, unchangedLineId } from "./selection";
 import type { LineRange } from "./selection";
 import { rowsOf } from "./side-by-side";
 import type { Focus } from "./side-by-side";
+import { FoldBar } from "./unchanged-bar";
 
 type Hunk = RpcOutput<typeof diffRpc>["hunks"][number];
 
@@ -60,6 +62,8 @@ interface LinesProps {
   found: FoundText;
   // The index of the added line each paired removed line is paired with, by the removed line's.
   partners: ReadonlyMap<number, number>;
+  // What shows over some of its rows, by their index, in their order.
+  over: ReadonlyMap<number, ReactElement>;
   // The lines of the file's new version to render, of those the view renders a step at a time, or
   // undefined to render them all.
   window?: LineWindow | undefined;
@@ -73,7 +77,11 @@ interface LinesProps {
 // the pointer in only the blocks on screen, rather than in all of a file's lines.
 const rowsPerBlock = 100;
 
-// The lines in blocks, one under the other, or side by side.
+// Nothing over any row.
+const nothingOver: ReadonlyMap<number, ReactElement> = new Map();
+
+// The lines in blocks, one under the other, or side by side, with what shows over some of them between
+// blocks, which the one under it is told apart by, as lines show or go above both.
 function Lines({
   lines,
   idOf,
@@ -82,6 +90,7 @@ function Lines({
   changes,
   found,
   partners,
+  over,
   window,
   commenting,
   styles,
@@ -92,22 +101,26 @@ function Lines({
     [lines, partners, focus],
   );
 
-  return blocksOfRows(sideBySide?.rows.length ?? lines.length, rowsPerBlock).map((block) => (
-    <Block
-      key={block.start}
-      lines={lines}
-      sideBySide={sideBySide}
-      start={block.start}
-      end={block.end}
-      rendered={rendersBlock(window, lines, block)}
-      idOf={idOf}
-      selected={selected}
-      changes={changes}
-      found={found}
-      commenting={commenting}
-      styles={styles}
-      theme={theme}
-    />
+  const rows = sideBySide?.rows.length ?? lines.length;
+
+  return blocksOfRows(rows, rowsPerBlock, [...over.keys()]).map((block) => (
+    <Fragment key={over.get(block.start)?.key ?? block.start}>
+      {over.get(block.start)}
+      <Block
+        lines={lines}
+        sideBySide={sideBySide}
+        start={block.start}
+        end={block.end}
+        rendered={rendersBlock(window, lines, block)}
+        idOf={idOf}
+        selected={selected}
+        changes={changes}
+        found={found}
+        commenting={commenting}
+        styles={styles}
+        theme={theme}
+      />
+    </Fragment>
   ));
 }
 
@@ -190,6 +203,7 @@ function LinesOfHunk({
         changes={(line) => pairing.changes[line] ?? unchanged}
         found={(line) => found.get(line) ?? notFound}
         partners={pairing.partners}
+        over={nothingOver}
         commenting={commenting}
         styles={styles}
         theme={theme}
@@ -203,7 +217,10 @@ function LinesOfHunk({
 export const HunkLines = memo(LinesOfHunk);
 
 interface UnchangedLinesProps {
-  lines: NumberedLine[];
+  // What a run of unchanged lines shows.
+  run: RunLines;
+  // The path of their file.
+  path: string;
   // The id of the file's diff they're in, and the section of it they are.
   container: string;
   section: number;
@@ -213,19 +230,24 @@ interface UnchangedLinesProps {
   window?: LineWindow | undefined;
   // Undefined while they can't be commented on, as until it's known how the review numbers them.
   commenting: Commenting | undefined;
+  // Shows lines left out.
+  onUnfold: (fold: FoldOver) => void;
   style?: StyleProp<ViewStyle>;
   theme: PluginTheme;
 }
 
-// Lines of the file outside its hunks, if there are any, which can be commented on. A selection can
-// copy them, but leaves them out of the lines it selects.
+// Lines of the file outside its hunks, if any show, which can be commented on, and where others are left
+// out over them, a bar that shows those. A selection can copy them, but leaves them out of the lines it
+// selects.
 function LinesOutsideHunks({
-  lines,
+  run: { lines, over },
+  path,
   container,
   section,
   focus,
   window,
   commenting,
+  onUnfold,
   style,
   theme,
 }: UnchangedLinesProps): ReactElement | null {
@@ -243,6 +265,19 @@ function LinesOutsideHunks({
   const foundLines = useFoundLines(container, section);
   const found = useCallback((line: number) => foundLines.get(line) ?? notFound, [foundLines]);
 
+  const bars = new Map(
+    over.map((fold): [number, ReactElement] => [
+      fold.index,
+      <FoldBar
+        key={lineKey(fold.line)}
+        path={path}
+        fold={fold}
+        onUnfold={onUnfold}
+        theme={theme}
+      />,
+    ]),
+  );
+
   return lines.length === 0 ? null : (
     <View style={style}>
       <Lines
@@ -253,6 +288,7 @@ function LinesOutsideHunks({
         changes={changes}
         found={found}
         partners={unpaired}
+        over={bars}
         window={window}
         commenting={commenting}
         styles={styles}

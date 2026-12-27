@@ -45,6 +45,43 @@ test("rows are in blocks of rowsPerBlock, one after another from the first, the 
   );
 });
 
+// The numbers from `start` up to `end`.
+function upTo(start: number, end: number): number[] {
+  return Array.from({ length: end - start }, (_, at) => start + at);
+}
+
+// Rows in sections one after another, with something over each but the first, which can have none: the
+// sections' rows, and where each of the others starts.
+const sections = fc
+  .tuple(
+    fc.nat(3 * rowsPerBlock),
+    fc.array(fc.integer({ min: 1, max: 3 * rowsPerBlock }), { maxLength: 5 }),
+  )
+  .map(([first, others]) => {
+    const ends = [first, ...others].map((_, at) => first + sum(others.slice(0, at)));
+
+    return {
+      rows: ends.map((end, at) => upTo(ends[at - 1] ?? 0, end)),
+      starts: ends.slice(0, -1),
+    };
+  });
+
+test("with something over some rows, each of those starts a block, and the rows from one to the next are in blocks as they'd be on their own", () => {
+  fc.assert(
+    fc.property(sections, ({ rows, starts }) => {
+      const blocks = blocksOfRows(rows.flat().length, rowsPerBlock, starts);
+
+      expect(blocks.map(({ start, end }) => upTo(start, end))).toStrictEqual(
+        rows.flatMap((section) =>
+          blocksOfRows(section.length, rowsPerBlock).map(({ start, end }) =>
+            section.slice(start, end),
+          ),
+        ),
+      );
+    }),
+  );
+});
+
 // A window of a file's new version: `total` lines, a line around which the window is, and how many
 // lines it has, and how many more to widen it by.
 const windows = fc.record({

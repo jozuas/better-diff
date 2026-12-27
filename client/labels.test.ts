@@ -104,13 +104,12 @@ test.each([
   },
 );
 
-test("the middle of a hunk's bar shows how many unchanged lines are left out before it, which shows them, or while they're open, hides them, and nothing while there are none, or a comment keeps them shown", () => {
+test("the middle of a hunk's bar shows how many unchanged lines are left out before it, which shows them, or while they're open, hides them, and nothing while there are none", () => {
   expect(unchangedButton(27, "hidden")).toStrictEqual({
     label: "27 unchanged lines",
     hides: false,
   });
   expect(unchangedButton(1, "open")).toStrictEqual({ label: "Hide 1 unchanged line", hides: true });
-  expect(unchangedButton(27, "kept")).toBeUndefined();
   expect(unchangedButton(0, "hidden")).toBeUndefined();
   expect(unchangedButton(0, "open")).toBeUndefined();
 });

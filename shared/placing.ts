@@ -229,14 +229,18 @@ export interface LineChange extends Pick<ThreadChange, "how" | "was"> {
   isSeveral: boolean;
 }
 
+// How many lines a comment is on before the last of them, where its first is of the same version.
+export function linesBefore({ start, ...on }: CommentTarget): number {
+  return start !== undefined && versionOf(start) === versionOf(on) ? on.line - start.line : 0;
+}
+
 // The last of the lines a comment was on, as many as are kept with it, and whether each is still there.
 function linesThen(
-  { start, ...on }: CommentTarget,
+  target: CommentTarget,
   { text, before }: Anchor,
   { line, above }: Followed,
 ): LineChange["was"] {
-  const others = start && versionOf(start) === versionOf(on) ? on.line - start.line : 0;
-  const from = Math.max(0, before.length - others);
+  const from = Math.max(0, before.length - linesBefore(target));
 
   return [
     ...before.slice(from).map((each, at) => ({

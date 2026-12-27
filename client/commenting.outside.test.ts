@@ -45,18 +45,9 @@ function reviewShowing(
   };
 }
 
-// What says whether a line of the file's diff has comments under it, of the comments and the one
-// being written, as the review shows them under its lines.
-function commentedWith(
-  comments: readonly ReviewComment[],
-  written: Editing | undefined,
-): (line: NumberedLine) => boolean {
-  return linesCommented(reviewShowing(comments, [], written).commentsIn, file) ?? (() => false);
-}
-
 // Whether each of the lines has comments under it, as the review shows them under the file's lines.
 function commentedAmong(review: Review, lines: readonly NumberedLine[]): boolean[] {
-  return lines.map(linesCommented(review.commentsIn, file) ?? (() => false));
+  return lines.map(linesCommented(review.commentsIn, file)).map((on) => on > 0);
 }
 
 // No file, as while the lines of a diff can't be commented on.
@@ -82,12 +73,10 @@ const editing = fc.option(
 test("a line has comments under it while a comment's on it, on either side, or one's being written under it", () => {
   fc.assert(
     fc.property(diffHunks, reviewComments, editing, ({ numbered }, comments, written) => {
-      const commented = commentedWith(comments, written);
+      const lines = numbered.flat();
 
-      expect(numbered.flat().map(commented)).toStrictEqual(
-        numbered
-          .flat()
-          .map((line) => onFile(comments, written).some((target) => isOn(line, target))),
+      expect(commentedAmong(reviewShowing(comments, [], written), lines)).toStrictEqual(
+        lines.map((line) => onFile(comments, written).some((target) => isOn(line, target))),
       );
     }),
   );
@@ -103,8 +92,20 @@ test("a line of a file's diff has comments under it as the review shows them und
       );
     }),
   );
-  expect(linesCommented(undefined, file)).toBeUndefined();
-  expect(linesCommented(reviewShowing([], []).commentsIn, noFile())).toBeUndefined();
+});
+
+test("no line of a file's diff has comments under it while its lines can't be commented on, as until it's known how the review numbers them", () => {
+  fc.assert(
+    fc.property(diffHunks, reviewComments, ({ numbered }, comments) => {
+      const lines = numbered.flat();
+      const none = lines.map(() => 0);
+
+      expect(lines.map(linesCommented(undefined, file))).toStrictEqual(none);
+      expect(
+        lines.map(linesCommented(reviewShowing(comments, []).commentsIn, noFile())),
+      ).toStrictEqual(none);
+    }),
+  );
 });
 
 test("a file's diff has comments while the review has some on its file, or one being written on it, while its lines can be commented on", () => {

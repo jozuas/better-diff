@@ -64,7 +64,7 @@ export function showsLines({
 
 // What a hunk's bar says of the unchanged lines before the hunk: how many the diff leaves out, or
 // while they show, that it hides them.
-function unchangedLabel(count: number, shown: boolean): string {
+export function unchangedLabel(count: number, shown: boolean): string {
   const lines = count === 1 ? "1 unchanged line" : `${count} unchanged lines`;
 
   return shown ? `Hide ${lines}` : lines;
@@ -72,14 +72,12 @@ function unchangedLabel(count: number, shown: boolean): string {
 
 // What the middle of a hunk's bar shows of the `count` unchanged lines before the hunk: how many the
 // diff leaves out, which shows them, or while they're open, what hides them. Nothing while there
-// are none, or a comment on one of them keeps them shown.
+// are none.
 export function unchangedButton(
   count: number,
   shown: RunShown,
 ): { label: string; hides: boolean } | undefined {
-  if (count === 0 || shown === "kept") {
-    return undefined;
-  }
-
-  return { label: unchangedLabel(count, shown === "open"), hides: shown === "open" };
+  return count === 0
+    ? undefined
+    : { label: unchangedLabel(count, shown === "open"), hides: shown === "open" };
 }

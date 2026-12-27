@@ -2,9 +2,19 @@ import type { Locator, Page } from "@playwright/test";
 
 import { writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
+import type { App } from "./fixtures";
 import { hunkBar } from "./keyboard";
-import { changeLines, countAtEnd, endBar } from "./numbered";
-import { line, openFile } from "./panel";
+import {
+  changeLines,
+  countAtEnd,
+  countOn,
+  countOver,
+  counts,
+  endBar,
+  hideAtEnd,
+  hideOn,
+} from "./numbered";
+import { box, line, openFile } from "./panel";
 import {
   comment,
   editor,
@@ -115,7 +125,55 @@ test("the unchanged lines around a line commented on show, though they aren't as
   await expect(line(page, "a 96")).toBeHidden();
 });
 
-test("nothing hides a run of unchanged lines with a line commented on: its hunk's bar has nothing in its middle that does, and E doesn't", async ({
+// Changes line 100 and comments on line 50, of the 96 before the change's hunk, which it shows.
+async function commentOn50(app: App, page: Page, repository: string): Promise<void> {
+  changeLines(repository, [100]);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await countOn(page, 1, 96).click();
+  await comment(page, "a 50", "Update this too");
+}
+
+test("a comment on a line outside the hunks leaves the rest of its run shown once it's been, until the run's hidden, which leaves the line, with three either side, and what's left out over them, and under them, each shows where it's left out", async ({
+  app,
+  page,
+  repository,
+}) => {
+  await commentOn50(app, page, repository);
+
+  await expect(counts(page)).toHaveCount(1);
+
+  await hunkBar(page, "a.txt").hover();
+  await hideOn(page, 1, 89).click();
+
+  await expect(countOn(page, 1, 43)).toBeVisible();
+  await expect(counts(page)).toHaveCount(3);
+  await expect(line(page, "a 47")).toBeVisible();
+  await expect(line(page, "a 53")).toBeVisible();
+  await expectBetween(page, "Update this too", "a 50", "a 51");
+
+  await countOver(page, 47, 46).scrollIntoViewIfNeeded();
+
+  const before = await box(line(page, "a 50"));
+
+  await countOver(page, 47, 46).click();
+
+  await expect(line(page, "a 46")).toBeInViewport();
+  await expect(counts(page)).toHaveCount(2);
+
+  const after = await box(line(page, "a 50"));
+
+  expect(after.y).toBe(before.y);
+
+  await countOn(page, 1, 43).click();
+
+  await expect(line(page, "a 54")).toHaveCount(1);
+  await expect(line(page, "a 96")).toHaveCount(1);
+  await expect(counts(page)).toHaveCount(1);
+});
+
+test("showing only the hunks again leaves a line commented on outside them, with three either side, and nothing hides those: E does nothing once they're all that shows over a hunk", async ({
   app,
   page,
   repository,
@@ -142,11 +200,12 @@ test("nothing hides a run of unchanged lines with a line commented on: its hunk'
   await page.keyboard.press("Shift+E");
 
   await expect(line(page, "a 200")).toBeHidden();
-  await expect(line(page, "a 105")).toBeVisible();
   await expect(line(page, "a 104")).toBeVisible();
+  await expect(line(page, "a 105")).toBeVisible();
+  await expect(line(page, "a 106")).toBeVisible();
 });
 
-test("while a line after the last hunk is commented on, the lines there stay shown, and the diff has no bar at its end to hide them", async ({
+test("a line commented on after the last hunk shows with three either side once the lines there are hidden, by the bar at the diff's end or as only the hunks show, and stays in place as those after it show, or don't", async ({
   app,
   page,
   repository,
@@ -156,17 +215,32 @@ test("while a line after the last hunk is commented on, the lines there stay sho
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
   await countAtEnd(page, 97).click();
-  await comment(page, "a 105", "Keep this");
-
-  await expect(endBar(page)).toHaveCount(0);
-
+  await comment(page, "a 150", "Keep this");
   await line(page, "a 100 changed").hover();
   await page.getByRole("button", { name: "Show entire file", exact: true }).click();
   await expect(line(page, "a 50")).toBeVisible();
   await page.getByRole("button", { name: "Show only modified hunks", exact: true }).click();
 
   await expect(line(page, "a 50")).toBeHidden();
-  await expect(line(page, "a 200")).toBeVisible();
-  await expectBetween(page, "Keep this", "a 105", "a 106");
-  await expect(endBar(page)).toHaveCount(0);
+  await expect(countOver(page, 147, 43)).toBeVisible();
+  await expect(countAtEnd(page, 47)).toBeVisible();
+  await expectBetween(page, "Keep this", "a 150", "a 151");
+
+  await countAtEnd(page, 47).scrollIntoViewIfNeeded();
+
+  const before = await box(line(page, "a 150"));
+
+  await countAtEnd(page, 47).click();
+
+  await expect(line(page, "a 154")).toBeInViewport();
+
+  const after = await box(line(page, "a 150"));
+
+  expect(after.y).toBe(before.y);
+
+  await endBar(page).hover();
+  await hideAtEnd(page, 47).click();
+
+  await expect(line(page, "a 154")).toHaveCount(0);
+  await expect(line(page, "a 153")).toBeVisible();
 });

@@ -3,7 +3,8 @@ import { threadComment } from "../test/pull-threads";
 import { runGit, writeFile } from "../test/repository";
 import { commitTwice, comparisonBar, showTab } from "./commits";
 import { expect, test } from "./fixtures";
-import { changeLines } from "./numbered";
+import { hunkBar } from "./keyboard";
+import { changeLines, countAtEnd, countOn, countOver } from "./numbered";
 import { box, button, line, openFile } from "./panel";
 import { changeA, changeOnlyInIndex, comment, pending } from "./review";
 import {
@@ -234,6 +235,32 @@ test("an unchanged line outside the hunks shows for an unresolved thread on it, 
   await expectDown(line(page, "a 105"), threadOf(page, "grace"), line(page, "a 106"));
   await expect(line(page, "a 50")).toHaveCount(0);
   await expect(threadOf(page, "linus")).toHaveCount(0);
+});
+
+test("an unresolved thread on an unchanged line outside the hunks shows it with three either side, and leaves out the rest of its run, and T moves focus to it", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeLines(repository, [100]);
+  await answerGitHub(page, [
+    { thread: threadBy("grace"), place: onLine(50) },
+    { thread: threadBy("linus"), place: onLine(150) },
+  ]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+
+  await expectDown(line(page, "a 50"), threadOf(page, "grace"), line(page, "a 51"));
+  await expect(countOver(page, 47, 46)).toBeVisible();
+  await expect(countOn(page, 1, 43)).toBeVisible();
+  await expect(countOver(page, 147, 43)).toBeVisible();
+  await expect(countAtEnd(page, 47)).toBeVisible();
+
+  await hunkBar(page, "a.txt").focus();
+  await page.keyboard.press("t");
+
+  await expect(threadOf(page, "linus")).toBeFocused();
+  await expect(threadOf(page, "linus")).toBeInViewport();
 });
 
 test("a thread started on GitHub meanwhile shows within a minute, but isn't asked for while another tab shows", async ({

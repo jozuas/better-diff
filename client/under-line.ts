@@ -1,3 +1,4 @@
+import { linesBefore } from "../shared/placing";
 import type { PlaceBetween, PullThread, ThreadChange, ThreadPlace } from "../shared/pull-threads";
 import type { CommentTarget, Editing, NumberedFile, ReviewComment } from "./comments";
 import type { Between } from "./committed-files";
@@ -220,13 +221,15 @@ export function besideNew(old: Thread | undefined, beside?: Thread): Thread | un
   });
 }
 
-// Whether an unchanged line outside the hunks shows for what shows under it: a comment pending or
-// being written, or a thread that has it show.
-export function holdsLine(shown: Thread | undefined): boolean {
-  return (
-    shown !== undefined &&
-    (shown.comments.length > 0 ||
-      shown.editing !== undefined ||
-      shown.pullThreads.some(({ holdsLines }) => holdsLines))
-  );
+// How many unchanged lines outside the hunks show for what shows under one of them, up to that one: as
+// many as a comment pending or being written, or a thread that has its lines show, is on, the most of
+// them, or none, where nothing under it has any show.
+export function linesHeld(shown: Thread | undefined): number {
+  const held = shown && [
+    ...shown.comments,
+    ...(shown.editing === undefined ? [] : [shown.editing.target]),
+    ...shown.pullThreads.flatMap(({ target, holdsLines }) => (holdsLines ? [target] : [])),
+  ];
+
+  return Math.max(0, ...(held ?? []).map((target) => 1 + linesBefore(target)));
 }

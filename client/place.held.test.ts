@@ -113,6 +113,75 @@ test("once a place held is shown in the same place again, what the hold asks nex
   expect(done).toStrictEqual([offset]);
 });
 
+// Two lines added above the first, and those from the second hunk on, where the view has the second
+// start, left out of what the page shows until they're given back, as before they're laid out.
+function addedAbove(view: ReturnType<typeof heldIn>): () => void {
+  view.showing(["above", "again", "a", "b", "c", "d"], 3);
+
+  const under = view.page.rows.splice(-3);
+
+  return () => {
+    view.page.rows = [...view.page.rows, ...under];
+  };
+}
+
+test.each([undefined, "hunk 1"])(
+  "a place held that the view can't scroll as far as yet is where it was as soon as it can, and stays there as what's over it takes its own height, with focus in %s",
+  (focused) => {
+    const view = heldIn(["a", "b", "c", "d"], 1);
+    const { page, kept, settle, frame } = view;
+
+    page.focused = focused;
+    kept.moved();
+    kept.hold("view:0", "hunk 1");
+
+    const layOut = addedAbove(view);
+
+    settle();
+
+    expect(page.offsetOf("hunk 1")).toBe(0);
+
+    layOut();
+    frame();
+
+    expect(page.offsetOf("hunk 1")).toBe(-5);
+
+    page.rows = page.rows.with(1, { id: "view:0:0", height: 3 * lineHeight });
+    frame();
+
+    expect(page.offsetOf("hunk 1")).toBe(-5);
+  },
+);
+
+test("a place held that the view can't scroll as far as yet while an action runs is where it was once the diff shows something else again", () => {
+  const view = heldIn(["a", "b", "c", "d"], 1);
+  const { page, kept, settle, frame, showing } = view;
+
+  kept.hold("view:0", "hunk 1");
+
+  const layOut = addedAbove(view);
+
+  settle(true);
+  layOut();
+  frame();
+  kept.moved();
+  showing(["more", "above", "again", "a", "b", "c", "d"], 4);
+  settle(true);
+
+  expect(page.offsetOf("hunk 1")).toBe(-5);
+});
+
+test("a view that no longer has the element whose place is held stays as far down as it is", () => {
+  const { page, kept, render, showing } = heldIn(["a", "b", "c", "d"], 2);
+  const scrollTop = page.scrollTop();
+
+  kept.hold("view:0", "hunk 1");
+  showing(["a", "b", "c", "d"], -1);
+  render();
+
+  expect(page.scrollTop()).toBe(scrollTop);
+});
+
 test("scrolling the view before the diff shows something else leaves undone what a hold asks next", () => {
   const { page, kept, render, showing } = heldIn(["a", "b", "c", "d"], 2);
   const done: string[] = [];

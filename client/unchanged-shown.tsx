@@ -10,25 +10,27 @@ import type { NumberedFile } from "./comments";
 import { uncommittedSide } from "./groups";
 import type { OpenFile } from "./groups";
 import { aboveHunks, belowHunks, unchangedLines } from "./lines";
-import type { Above, Below, Unchanged } from "./lines";
+import type { Above, AtBar, Unchanged } from "./lines";
 import { commentableDiff, numberedWith, reviewedFile } from "./numbering";
 import type { CommentableDiff } from "./numbering";
 import { covers, widened, windowAround } from "./rendering";
 import type { LineWindow } from "./rendering";
 import { DiffedBetweenContext, ReviewContext } from "./review-context";
 import {
+  atBar,
+  atEnd,
   carriedOver,
   carriedTo,
   closedAbove,
-  commentedRuns,
   entireShown,
+  linesShown,
+  noneShown,
   openedAbove,
-  runShown,
+  runsShown,
   showsAny,
-  shownLines,
   toggledEntire,
 } from "./runs";
-import type { CarriedRuns, ShownRuns } from "./runs";
+import type { CarriedRuns, FoldOver, RunLines, ShownRuns, Stretch } from "./runs";
 import { SinceReviewContext } from "./since-review";
 
 type Diff = RpcOutput<typeof diffRpc>;
@@ -88,12 +90,12 @@ function useEntireDiff(diff: Diff, query: EntireQuery, wanted: boolean): Diff {
 // unchanged lines show, or `commented` asks for them, and what's shown of those runs, carried over to
 // its hunks each time they change, so that a run stays open above the hunk it was open above,
 // whichever of the diff and the entire file is read first after a change. And what shows the
-// entire file, or none of them, and shows or hides the run above the hunk at an index, or the one
-// after the last hunk, at the index after the hunks'.
+// entire file, or none of them, and shows lines of the run above the hunk at an index, or of the one
+// after the last hunk, at the index after the hunks', or hides that run.
 function useShownRuns(diff: Diff, query: EntireQuery, commented: boolean) {
   const [state, setState] = useState<CarriedRuns<Diff["hunks"]>>(() => ({
     hunks: diff.hunks,
-    shown: carriedTo({ entire: false, runs: [], after: false }, diff.hunks),
+    shown: carriedTo(noneShown, diff.hunks),
   }));
 
   const shownDiff = useEntireDiff(diff, query, showsAny(state.shown) || commented);
@@ -109,8 +111,8 @@ function useShownRuns(diff: Diff, query: EntireQuery, commented: boolean) {
     toggle: () => {
       setState((now) => ({ hunks: now.hunks, shown: toggledEntire(now.shown) }));
     },
-    open: (index: number) => {
-      setState((now) => ({ hunks: now.hunks, shown: openedAbove(now.shown, index) }));
+    open: (index: number, lines?: Stretch) => {
+      setState((now) => ({ hunks: now.hunks, shown: openedAbove(now.shown, index, lines) }));
     },
     close: (index: number) => {
       setState((now) => ({ hunks: now.hunks, shown: closedAbove(now.shown, index) }));
@@ -118,9 +120,9 @@ function useShownRuns(diff: Diff, query: EntireQuery, commented: boolean) {
   };
 }
 
-// The unchanged lines around the hunks until the diff with every line of the file is read, the same
-// each time, so the view holds a hunk's place until they show.
-const none: Unchanged = { before: [], after: [] };
+// What the runs of unchanged lines around the hunks show until the diff with every line of the file is
+// read, the same each time, so the view holds a hunk's place until they show.
+const none: RunLines[] = [];
 
 // What a file's diff shows of its unchanged lines, and what shows them.
 export interface UnchangedShown {
@@ -133,25 +135,27 @@ export interface UnchangedShown {
   // The lines it renders of the file's new version, and what renders them around a line first.
   window: LineWindow;
   showAround: (line: number) => void;
-  // The unchanged lines that show around the hunks, each hunk with what's above it, and what's
-  // below the last.
+  // The unchanged lines that show around the hunks, what each run of them shows, each hunk with what's
+  // above it, and what the bar at the diff's end is for.
   unchanged: Unchanged;
+  runs: readonly RunLines[];
   above: Above[];
-  below: Below;
-  // Shows the entire file, or only the hunks again, and the run above the hunk at the index, from
-  // around it, or the one after the last hunk, at the index after the hunks', from its start, and
-  // hides that run.
+  below: AtBar;
+  // Whether there are any unchanged lines that aren't kept shown.
+  hasUnchanged: boolean;
+  // Shows the entire file, or only the hunks again, and the lines the bar of the hunk at the index
+  // counts, from around it, or the bar at the diff's end, at the index after the hunks', from their
+  // start, and hides the run there, and shows lines left out over others.
   toggle: (hunk: number) => void;
   open: (hunk: number) => void;
   close: (hunk: number) => void;
+  unfold: (fold: FoldOver) => void;
 }
 
-// No runs of unchanged lines, the same each time.
-const noRuns: ReadonlySet<number> = new Set();
-
-// What says whether a line of the file's diff has comments under it, or one being written, while its
-// lines can be commented on, and it's known how the review numbers them. The same while what shows
-// under the lines is, though the review changes otherwise, as while it shows a comment.
+// What says how many lines of the file's diff show for what's under the last of them, as a comment, or
+// one being written, while its lines can be commented on, and it's known how the review numbers them.
+// The same while what shows under the lines is, though the review changes otherwise, as while it shows
+// a comment.
 function useCommentedLines(file: NumberedFile | undefined) {
   const commentsIn = useContext(ReviewContext)?.commentsIn;
 
@@ -172,10 +176,10 @@ function useNumbered(commented: CommentableDiff | undefined, diff: Diff): Number
 // The runs of unchanged lines around the diff's hunks that show, which the diff with every line of
 // the file is read for: none until asked for, then the run above a hunk once its bar asks, or the
 // one after the last once the bar at the diff's end does, until it asks to hide it, or the entire
-// file once the toggle does, and whatever's asked, those with a line
-// commented on. The diff's read for while a comment's on the file, or being written on it, so that
-// the hunks show from the read that the comments are placed on the lines of, which the review reads
-// too.
+// file once the toggle does, and whatever's asked, of each run the lines commented on, with a few
+// either side, over and under which bars ask for the others. The diff's read for while a comment's on
+// the file, or being written on it, so that the hunks show from the read that the comments are placed
+// on the lines of, which the review reads too.
 function useUnchangedShown(
   diff: Diff,
   query: EntireQuery,
@@ -188,38 +192,19 @@ function useUnchangedShown(
   const commentedLine = useCommentedLines(file);
   const whole = shownDiff !== diff;
   const [window, showAround] = useLineWindow(whole ? shownDiff.contents.length : undefined);
-  const all = useMemo(() => (whole ? unchangedLines(shownDiff) : none), [shownDiff, whole]);
+  const all = useMemo(() => (whole ? unchangedLines(shownDiff) : undefined), [shownDiff, whole]);
 
-  const kept = useMemo(
-    () => (commentedLine === undefined ? noRuns : commentedRuns(all, commentedLine)),
-    [all, commentedLine],
+  const lines = useMemo(
+    () => (all === undefined ? none : runsShown(all, runs.shown, commentedLine)),
+    [all, runs.shown, commentedLine],
   );
 
-  const shownAround = useMemo(
-    () => (whole ? shownLines(all, runs.shown, kept) : none),
-    [whole, all, runs.shown, kept],
-  );
-
-  const above = useMemo(
-    () =>
-      aboveHunks(shownDiff.hunks, (index) =>
-        whole ? runShown(runs.shown, index, kept) : "hidden",
-      ),
-    [shownDiff.hunks, whole, runs.shown, kept],
-  );
-
-  const below = useMemo(
-    () =>
-      belowHunks(
-        shownDiff.hunks,
-        shownDiff.newLines,
-        whole ? runShown(runs.shown, shownDiff.hunks.length, kept) : "hidden",
-      ),
-    [shownDiff.hunks, shownDiff.newLines, whole, runs.shown, kept],
-  );
+  const unchanged = useMemo(() => linesShown(lines), [lines]);
+  const above = useMemo(() => aboveHunks(shownDiff.hunks, lines.map(atBar)), [shownDiff, lines]);
+  const below = belowHunks(shownDiff.hunks, shownDiff.newLines, atEnd(lines));
 
   function showAroundHunk(hunk: number): void {
-    showAround(shownDiff.hunks[hunk]?.newStart ?? below.first);
+    showAround(shownDiff.hunks[hunk]?.newStart ?? shownDiff.newLines - below.unchanged + 1);
   }
 
   return {
@@ -228,18 +213,27 @@ function useUnchangedShown(
     shown: runs.shown,
     window,
     showAround,
-    unchanged: shownAround,
+    unchanged,
+    runs: lines,
     above,
     below,
+    hasUnchanged: [
+      ...[...above, below].map((bar) => bar.unchanged),
+      ...lines.flatMap(({ over }) => over.map(({ count }) => count)),
+    ].some((count) => count > 0),
     toggle: (hunk) => {
       runs.toggle();
       showAroundHunk(hunk);
     },
     open: (hunk) => {
-      runs.open(hunk);
+      runs.open(hunk, lines[hunk]?.last?.opens);
       showAroundHunk(hunk);
     },
     close: runs.close,
+    unfold: ({ run, line, opens }) => {
+      runs.open(run, opens);
+      showAround(line.newNumber ?? 1);
+    },
   };
 }
 

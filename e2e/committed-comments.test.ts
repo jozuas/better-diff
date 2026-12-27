@@ -11,8 +11,8 @@ import {
   uncommittedRow,
 } from "./commits";
 import { expect, test } from "./fixtures";
-import { fileBar, heading, hunkBar, status } from "./keyboard";
-import { countOn, writeChanged } from "./numbered";
+import { fileBar, heading, status } from "./keyboard";
+import { countOn, countOver, writeChanged } from "./numbered";
 import { box, button, line, openFile, row, selectLines } from "./panel";
 import {
   comment,
@@ -175,7 +175,7 @@ test("a line of a committed file the worktree has as a binary file since is comm
   expect(status(repository)).toBe(" M a.txt\nM  b.txt\n");
 });
 
-test("a run of unchanged lines with a line commented on shows in each diff that has it, committed or not, whether or not it's asked to", async ({
+test("an unchanged line commented on shows in each diff that has it, committed or not, whether or not it's asked to, with three either side of it", async ({
   app,
   page,
   repository,
@@ -205,9 +205,8 @@ test("a run of unchanged lines with a line commented on shows in each diff that 
 
   await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
   await expectBetween(page, "And this?", "a 50", "a 51");
-  await expect(
-    hunkBar(page, "a.txt").getByRole("button", { name: /unchanged lines?$/u }),
-  ).toHaveCount(0);
+  await expect(countOver(page, 47, 46)).toBeVisible();
+  await expect(countOn(page, 1, 43)).toBeVisible();
 });
 
 test("the bar over lines selected in a committed diff of HEAD's, and the lines' menu, have Comment before Copy, which starts a comment on the lines, from the first, a removed one, to the last", async ({

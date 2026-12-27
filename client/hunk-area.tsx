@@ -24,6 +24,7 @@ import { pointedLine } from "./pointed";
 import type { PointedHunk } from "./pointed";
 import type { LineWindow } from "./rendering";
 import { hunkMark } from "./reveal";
+import type { FoldOver, RunLines } from "./runs";
 import { fileId, hunkId, lineId, otherHunk, selectedInHunk } from "./selection";
 import type { LineRange } from "./selection";
 import type { Focus } from "./side-by-side";
@@ -97,8 +98,9 @@ function useUnchangedCommenting(
 }
 
 interface LinesBeforeProps {
-  // The file's lines before its first hunk, while they show.
-  lines: NumberedLine[];
+  // What shows of the file's lines before its first hunk, and what shows those left out.
+  run: RunLines;
+  onUnfold: (fold: FoldOver) => void;
   // The file, as opened from its group.
   open: OpenFile;
   // The file whose diff they're in, with how the review numbers its lines, or undefined while they
@@ -119,7 +121,8 @@ interface LinesBeforeProps {
 // The file's lines before its first hunk, whose menu starts a comment on the line right-clicked,
 // and which a selection reaching into the hunk shows the bar over the hunk's lines for.
 export function LinesBefore({
-  lines,
+  run,
+  onUnfold,
   open,
   file,
   view,
@@ -132,7 +135,7 @@ export function LinesBefore({
   theme,
 }: LinesBeforeProps): ReactElement {
   const passOn = usePassOn(view, fileIndex, requests);
-  const [commenting, commentOn] = useUnchangedCommenting(file, lines, requests, 0);
+  const [commenting, commentOn] = useUnchangedCommenting(file, run.lines, requests, 0);
 
   return (
     <LinesArea
@@ -144,12 +147,14 @@ export function LinesBefore({
       theme={theme}
     >
       <UnchangedLines
-        lines={lines}
+        run={run}
+        path={open.path}
         container={fileId(view, fileIndex)}
         section={beforeSection}
         focus={focus}
         window={window}
         commenting={commenting}
+        onUnfold={onUnfold}
         style={styles.spaced}
         theme={theme}
       />
@@ -177,8 +182,9 @@ interface HunkAreaProps {
   requests: BarRequests;
   // Undefined for an inline view.
   focus: Focus | undefined;
-  // The file's lines after the hunk, up to the next, while they show.
-  after: NumberedLine[];
+  // What shows of the file's lines after the hunk, up to the next, and what shows those left out.
+  after: RunLines;
+  onUnfold: (fold: FoldOver) => void;
   window: LineWindow;
   ceiling: () => number;
   // Scrolls the view to show the line with the id.
@@ -205,6 +211,7 @@ export function HunkArea({
   requests,
   focus,
   after,
+  onUnfold,
   window,
   ceiling,
   onReveal,
@@ -243,7 +250,12 @@ export function HunkArea({
     [requests, index],
   );
 
-  const [commentingAfter, commentAfter] = useUnchangedCommenting(file, after, requests, index);
+  const [commentingAfter, commentAfter] = useUnchangedCommenting(
+    file,
+    after.lines,
+    requests,
+    index,
+  );
 
   function commentOnHunk(clicked: boolean): CommentTarget | undefined {
     return startedOn(
@@ -287,12 +299,14 @@ export function HunkArea({
         theme={theme}
       />
       <UnchangedLines
-        lines={after}
+        run={after}
+        path={open.path}
         container={container}
         section={afterSection(index)}
         focus={focus}
         window={window}
         commenting={commentingAfter}
+        onUnfold={onUnfold}
         theme={theme}
       />
     </LinesArea>

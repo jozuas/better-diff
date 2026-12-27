@@ -11,7 +11,7 @@ import {
 } from "../test/pull-threads";
 import type { CommentTarget, Editing, ReviewComment } from "./comments";
 import { versionOf } from "./numbering";
-import { besideNew, holdsLine, startedAt, threadAt } from "./under-line";
+import { besideNew, linesHeld, startedAt, threadAt } from "./under-line";
 import type { Thread, ThreadOnLines } from "./under-line";
 
 // Whether the two are the same line of the same version of the same file.
@@ -130,15 +130,39 @@ test("an unchanged line shows for a comment pending on it, or being written, and
   const resolved = { ...onLines(pullThread({ id: "t2" }), target), holdsLines: false };
   const editing = { target, id: undefined, where: "line" } as const;
 
-  function holds(shown: Parameters<typeof underLines>[0]): boolean {
-    return holdsLine(threadAt(underLines(shown), [target]));
+  function held(shown: Parameters<typeof underLines>[0]): number {
+    return linesHeld(threadAt(underLines(shown), [target]));
   }
 
-  expect(holds({})).toBe(false);
-  expect(holds({ threads: [resolved] })).toBe(false);
-  expect(holds({ threads: [resolved, onLines(pullThread(), target)] })).toBe(true);
-  expect(holds({ comments: [{ ...target, id: 1, body: "" }] })).toBe(true);
-  expect(holds({ editing })).toBe(true);
+  expect(held({})).toBe(0);
+  expect(held({ threads: [resolved] })).toBe(0);
+  expect(held({ threads: [resolved, onLines(pullThread(), target)] })).toBe(1);
+  expect(held({ comments: [{ ...target, id: 1, body: "" }] })).toBe(1);
+  expect(held({ editing })).toBe(1);
+});
+
+// The lines from the one with the number, on the side, up to the ninth.
+function upToNine(line: number, side: "old" | "new" = "new"): CommentTarget {
+  return { ...target, line: 9, start: { side, line } };
+}
+
+test("as many unchanged lines show for what's under the last of them as the one of those on the most is on, but for one that starts in another version", () => {
+  const comments = [
+    { ...upToNine(8), id: 1, body: "" },
+    { ...upToNine(7), id: 2, body: "" },
+  ];
+
+  const threads = [onLines(pullThread(), upToNine(5))];
+  const editing = { target: upToNine(3), id: undefined, where: "line" } as const;
+
+  function held(shown: Parameters<typeof underLines>[0]): number {
+    return linesHeld(threadAt(underLines(shown), [upToNine(9)]));
+  }
+
+  expect(held({ comments })).toBe(3);
+  expect(held({ comments, threads })).toBe(5);
+  expect(held({ comments, threads, editing })).toBe(7);
+  expect(held({ comments: [{ ...upToNine(2, "old"), id: 1, body: "" }] })).toBe(1);
 });
 
 test("a thread started first shows first, though GitHub gives it after another", () => {

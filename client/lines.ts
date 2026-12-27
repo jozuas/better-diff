@@ -154,23 +154,27 @@ export function everyLine({
   return [before, ...after, ...hunks.map(numberLines)].flat();
 }
 
-// How a run of unchanged lines above a hunk, or after the last, shows: kept shown by a comment on
-// one of its lines, whatever's asked, open, as while the entire file shows, or hidden.
-export type RunShown = "kept" | "open" | "hidden";
+// How the unchanged lines a bar's for show: open, as while the entire file shows, or hidden.
+export type RunShown = "open" | "hidden";
 
-// What a hunk's bar shows of the file above the hunk: how many unchanged lines are there, after the
-// hunk before it, if any, how they show, and whether any of the file's lines are above it, shown or
-// not, which a line across the bar separates it from.
-export interface Above {
-  hunk: Hunk;
+// What a bar over a hunk, or at the end of a diff, is for: how many of the unchanged lines above it, and
+// how they show.
+export interface AtBar {
   unchanged: number;
   shown: RunShown;
+}
+
+// What a hunk's bar shows of the file above the hunk: the unchanged lines it's for, after the hunk
+// before it, if any, and whether any of the file's lines are above it, shown or not, which a line across
+// the bar separates it from.
+export interface Above extends AtBar {
+  hunk: Hunk;
   separates: boolean;
 }
 
-// Each of the hunks with what's above it, by how the run of unchanged lines above the hunk at an
-// index shows.
-export function aboveHunks(hunks: readonly Hunk[], shows: (index: number) => RunShown): Above[] {
+// Each of the hunks with what's above it, by what each one's bar is for, or until that's known, as until
+// the entire file's read, all of the unchanged lines there, which don't show.
+export function aboveHunks(hunks: readonly Hunk[], bars: readonly AtBar[]): Above[] {
   let end = 0;
 
   return hunks.map((hunk, index) => {
@@ -179,23 +183,23 @@ export function aboveHunks(hunks: readonly Hunk[], shows: (index: number) => Run
 
     end = span.end.new;
 
-    return { hunk, unchanged: gap, shown: shows(index), separates: index > 0 || gap > 0 };
+    return {
+      hunk,
+      unchanged: gap,
+      shown: "hidden",
+      ...bars[index],
+      separates: index > 0 || gap > 0,
+    };
   });
 }
 
-// What the bar at the end of a file's diff shows of the file after the last hunk: how many unchanged
-// lines are there, how they show, and the number of the first of them in the new version.
-export interface Below {
-  unchanged: number;
-  shown: RunShown;
-  first: number;
-}
-
-// What's below the last of the hunks, of a new version of `total` lines, by how the run of unchanged
-// lines there shows: no lines where there are no hunks, as a diff without any shows none.
-export function belowHunks(hunks: readonly Hunk[], total: number, shown: RunShown): Below {
+// What the bar at the end of a file's diff is for, of a new version of `total` lines, or until that's
+// known, all of the unchanged lines after the last hunk, which don't show, and none where there are no
+// hunks, as a diff without any shows none.
+export function belowHunks(hunks: readonly Hunk[], total: number, bar?: AtBar): AtBar {
   const last = hunks.at(-1);
-  const end = last === undefined ? total : spanOf(last).end.new;
 
-  return { unchanged: total - end, shown, first: end + 1 };
+  return (
+    bar ?? { unchanged: last === undefined ? 0 : total - spanOf(last).end.new, shown: "hidden" }
+  );
 }

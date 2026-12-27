@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { carriedOver, carriedTo, entireShown, openedAbove } from "./runs";
+import { carriedOver, carriedTo, entireShown, noneShown, openedAbove } from "./runs";
 
 const version = fc.string({ unit: "binary" });
 
@@ -48,7 +48,7 @@ const before = [
 
 const openAbove50 = {
   hunks: before,
-  shown: openedAbove(carriedTo({ entire: false, runs: [], after: false }, before), 1),
+  shown: openedAbove(carriedTo(noneShown, before), 1),
 };
 
 test("runs carried over to the hunks they were carried over to last stay as they are, so what's rendered with them isn't rendered again", () => {
@@ -65,5 +65,5 @@ test("runs carried over to the hunks of another read, with a hunk added above th
   const carried = carriedOver(openAbove50, after);
 
   expect(carried.hunks).toBe(after);
-  expect(carried.shown.runs.map((run) => run.open)).toStrictEqual([false, false, true]);
+  expect(carried.shown.runs.map((run) => run.open.length)).toStrictEqual([0, 0, 1]);
 });

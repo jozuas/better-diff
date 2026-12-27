@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { hunkLines } from "../test/hunk-lines";
 import { aboveHunks, belowHunks, lineKey, numberLines, unchangedLines } from "./lines";
-import type { NumberedLine, RunShown } from "./lines";
+import type { AtBar, NumberedLine } from "./lines";
 
 type Kind = "context" | "removed" | "added";
 
@@ -233,21 +233,23 @@ test("the unchanged lines are those of both versions before the first hunk and a
   );
 });
 
-// How each run of unchanged lines above a hunk shows, by the hunk's index, round the array.
-const runsShown = fc
-  .array(fc.constantFrom<RunShown>("kept", "open", "hidden"), { minLength: 1 })
-  .map((shown) => (index: number) => shown[index % shown.length] ?? "hidden");
+// What a bar's for, as what the runs of unchanged lines show says.
+const bar = fc.record<AtBar>({ unchanged: fc.nat(), shown: fc.constantFrom("open", "hidden") });
 
-test("a hunk's bar says how many unchanged lines are above it, between it and the hunk before it, or the start of the file, how they show, and separates it from any of the file's lines above it, shown or not", () => {
+test("a hunk's bar is for all the unchanged lines above it, between it and the hunk before it, or the start of the file, left out, until it's known what each is for, and separates it from any of the file's lines above it, shown or not", () => {
   fc.assert(
-    fc.property(fileInHunks, runsShown, ({ diff, found, above }, shows) => {
-      const gaps = [found.before, ...found.after].slice(0, diff.hunks.length);
+    fc.property(fileInHunks, fc.array(bar), ({ diff, found, above }, known) => {
+      const gaps = [found.before, ...found.after]
+        .slice(0, diff.hunks.length)
+        .map((lines): AtBar => ({ unchanged: lines.length, shown: "hidden" }));
 
-      expect(aboveHunks(diff.hunks, shows)).toStrictEqual(
-        gaps.map((lines, index) => ({
+      const bars = [...known.slice(0, gaps.length), ...gaps.slice(known.length)];
+
+      expect(aboveHunks(diff.hunks, known)).toStrictEqual(
+        bars.map(({ unchanged, shown }, index) => ({
           hunk: diff.hunks[index],
-          unchanged: lines.length,
-          shown: shows(index),
+          unchanged,
+          shown,
           separates: above[index],
         })),
       );
@@ -255,18 +257,15 @@ test("a hunk's bar says how many unchanged lines are above it, between it and th
   );
 });
 
-test("the bar at the end of a diff says how many unchanged lines are after its last hunk, which the new version has from the first of them on, and how they show, and none for a diff without hunks", () => {
+test("the bar at the end of a diff is for all the unchanged lines after its last hunk, left out, until it's known what it's for, and for none in a diff without hunks", () => {
   fc.assert(
-    fc.property(
-      fileInHunks,
-      fc.constantFrom<RunShown>("kept", "open", "hidden"),
-      ({ diff, versions, below }, shown) => {
-        const { first, ...end } = belowHunks(diff.hunks, diff.contents.length, shown);
-
-        expect(end).toStrictEqual({ unchanged: below.length, shown });
-        expect(versions.new.slice(first - 1)).toStrictEqual(below);
-      },
-    ),
+    fc.property(fileInHunks, bar, ({ diff, below }, known) => {
+      expect(belowHunks(diff.hunks, diff.contents.length)).toStrictEqual({
+        unchanged: below.length,
+        shown: "hidden",
+      });
+      expect(belowHunks(diff.hunks, diff.contents.length, known)).toBe(known);
+    }),
   );
 });
 

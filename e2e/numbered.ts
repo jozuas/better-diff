@@ -31,6 +31,22 @@ export function countOn(page: Page, hunk: number, count: number): Locator {
   });
 }
 
+// What hides the unchanged lines before a hunk again, on its bar.
+export function hideOn(page: Page, hunk: number, count: number): Locator {
+  return hunkBar(page, "a.txt", hunk).getByRole("button", {
+    name: `Hide ${String(count)} unchanged lines`,
+    exact: true,
+  });
+}
+
+// The count of the unchanged lines left out over the one with the number, which shows for what's on it,
+// or near it.
+export function countOver(page: Page, number: number, count: number): Locator {
+  return page
+    .getByRole("group", { name: `Before line ${String(number)} of a.txt`, exact: true })
+    .getByRole("button", { name: `${String(count)} unchanged lines`, exact: true });
+}
+
 // The bar at the end of the file's diff, after its last hunk.
 export function endBar(page: Page, path = "a.txt"): Locator {
   return page.getByRole("group", { name: `End of ${path}`, exact: true });

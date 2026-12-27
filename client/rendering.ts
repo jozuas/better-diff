@@ -57,12 +57,17 @@ export interface Block {
   end: number;
 }
 
-// The rows in blocks of `size` rows, the last with what's left.
-export function blocksOfRows(rows: number, size: number): Block[] {
-  return Array.from({ length: Math.ceil(rows / size) }, (_, index) => ({
-    start: index * size,
-    end: Math.min(rows, (index + 1) * size),
-  }));
+// The rows in blocks of `size` rows, the last with what's left, as is the last before each of the
+// `breaks`, the rows, in order, that something shows over.
+export function blocksOfRows(rows: number, size: number, breaks: readonly number[] = []): Block[] {
+  return [0, ...breaks].flatMap((first, at) => {
+    const last = breaks[at] ?? rows;
+
+    return Array.from({ length: Math.ceil((last - first) / size) }, (_, index) => ({
+      start: first + index * size,
+      end: Math.min(last, first + (index + 1) * size),
+    }));
+  });
 }
 
 // The lines of a file's new version that a view of the entire file renders, by their numbers, from

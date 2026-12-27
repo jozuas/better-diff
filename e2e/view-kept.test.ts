@@ -3,9 +3,12 @@ import type { Locator, Page } from "@playwright/test";
 import { worktreeFile, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { changeTwoTallHunks, hunkBar, writeLong } from "./keyboard";
+import { changeLines, countOn, counts } from "./numbered";
 import { box, button, line, openFile, scrollToTop, selectionBar, selectLines } from "./panel";
 import { editor, pending, startComment } from "./review";
-import { answerGitHub, buttonIn, onSide, replyEditor, threadBy, threadOf } from "./threads";
+import { answerGitHub, buttonIn, onLine, onSide, replyEditor, threadBy, threadOf } from "./threads";
+
+const minute = 60 * 1000;
 
 // The author's thread, several lines tall, on one of the lines the second hunk of changeTwoTallHunks
 // adds, "second <number>", or as many before the first of them.
@@ -88,6 +91,38 @@ test("the line at the view's top stays where it is as threads show above it once
 
   await expect(threadOf(page, "grace")).toHaveCount(1);
   expect(await topOf(line(page, "second 8"))).toBe(y);
+});
+
+test("unchanged lines the viewer has shown stay shown, and those in view where they are, as a thread shows among them, and as it's resolved on GitHub", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeLines(repository, [100]);
+  await page.clock.install();
+
+  const github = await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(50) }]);
+  const answer = github.holdRead();
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await countOn(page, 1, 96).click();
+  await scrollToTop(page, "a 60");
+
+  const y = await topOf(line(page, "a 60"));
+
+  answer();
+
+  await expect(threadOf(page, "grace")).toHaveCount(1);
+  expect(await topOf(line(page, "a 60"))).toBe(y);
+  await expect(counts(page)).toHaveCount(1);
+
+  github.threads = [threadBy("grace", { isResolved: true })];
+  await page.clock.fastForward(minute);
+
+  await expect(buttonIn(threadOf(page, "grace"), "Resolved")).toHaveCount(1);
+  expect(await topOf(line(page, "a 60"))).toBe(y);
+  await expect(counts(page)).toHaveCount(1);
 });
 
 test("what has focus in the diff stays where it is as threads show between it and the view's top", async ({

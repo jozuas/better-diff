@@ -15,7 +15,7 @@ import type { Review } from "./review-context";
 import type { LineRange } from "./selection";
 import { sides } from "./side-by-side";
 import type { Row, Side } from "./side-by-side";
-import { besideNew, holdsLine, numberKeys, shownIn, threadAt } from "./under-line";
+import { besideNew, linesHeld, numberKeys, shownIn, threadAt } from "./under-line";
 import type { FileComments, Thread } from "./under-line";
 
 // How lines can be commented on, as a hunk's can: the file whose diff they're in, with how the
@@ -287,20 +287,20 @@ export function subscribeTo(
   return commenting?.[to].subscribe ?? subscribeToNothing;
 }
 
-// What says whether a line of the file's diff shows though it's unchanged, for what shows under it, on
-// either side, as inline, of what the view's review shows under the file's lines, by what it shows
-// under each file's, while they can be commented on.
+// What says how many lines of the file's diff show though they're unchanged, for what shows under the
+// last of them, on either side, as inline, of what the view's review shows under the file's lines, by
+// what it shows under each file's: none while they can't be commented on.
 export function linesCommented(
   commentsIn: Review["commentsIn"] | undefined,
   file: NumberedFile | undefined,
-): ((line: NumberedLine) => boolean) | undefined {
+): (line: NumberedLine) => number {
   if (commentsIn === undefined || file === undefined) {
-    return undefined;
+    return () => 0;
   }
 
   const shown = shownIn(commentsIn(file.path), file);
 
-  return (line) => holdsLine(threadAt(shown, shownOn(file, line), numberKeys(line)));
+  return (line) => linesHeld(threadAt(shown, shownOn(file, line), numberKeys(line)));
 }
 
 // Whether something on the file of the diff has its unchanged lines show, as a comment of the view's

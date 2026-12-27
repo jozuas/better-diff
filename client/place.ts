@@ -344,15 +344,32 @@ export function keptPlace(page: ViewPage, schedule: Schedule, nextFrame: Schedul
     });
   }
 
+  // What the view shows once it shows a place held where it was, but for as many pixels as it couldn't
+  // scroll down, or up, to: what's at its top, to keep that many higher, as soon as it can.
+  function captureOff(missed: number): Anchor | undefined {
+    const now = capture();
+
+    return (
+      now && {
+        ...now,
+        offset: now.offset - missed,
+        inFocus: now.inFocus && { ...now.inFocus, offset: now.inFocus.offset - missed },
+        keeping: { id: idOf(now), frames: settlingFrames },
+      }
+    );
+  }
+
   function settleNow(): void {
     settling = false;
 
     const place = held;
     const moved = place !== undefined && files.get(place.container) !== place.file;
     let kept: Anchor | undefined;
+    let missed = 0;
 
     if (moved) {
       scrollTo(place.id, place.offset);
+      missed = (page.offsetOf(place.id) ?? place.offset) - place.offset;
       place.onShown?.();
     } else if (!busy && !wasBusy && anchor !== undefined && unscrolled(anchor)) {
       kept = keepAt(anchor, { id: idOf(anchor), frames: settlingFrames });
@@ -365,7 +382,7 @@ export function keptPlace(page: ViewPage, schedule: Schedule, nextFrame: Schedul
 
     wasBusy = busy;
     order = undefined;
-    anchor = kept ?? capture();
+    anchor = kept ?? (moved && !busy ? captureOff(missed) : capture());
     keepOn();
   }
 
