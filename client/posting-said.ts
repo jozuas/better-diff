@@ -193,23 +193,33 @@ const lineRefused = /\b(?:line|path) could not be resolved/iu;
 
 // Why the review wasn't posted, where GitHub refused it, by the reason that gives, and where that's a
 // comment's line, whose that is, which is known of one alone, or what to do about it.
-function refusedSaid(reason: string, comments: PostableReview["comments"]): string {
+function refusedSaid(reason: string, comments: PostableReview["comments"]): Told {
   if (!lineRefused.test(reason)) {
-    return `Nothing was posted, as GitHub refused the review: ${reason}`;
+    const said = "Nothing was posted, as GitHub refused the review";
+
+    return { severity: "error", said: `${said}.`, toast: `${said}: ${reason}`, reason };
   }
 
   const [only, ...others] = comments;
 
-  return only === undefined || others.length > 0
-    ? "GitHub refused the line of one of the comments, and doesn't say which. Nothing was posted: delete the one it may be, or send the review to an agent instead."
-    : `GitHub refused the comment's line, ${whereSaid({ target: only.comment, path: only.comment.path })}. Nothing was posted.`;
+  return same(
+    "error",
+    only === undefined || others.length > 0
+      ? "GitHub refused the line of one of the comments, and doesn't say which. Nothing was posted: delete the one it may be, or send the review to an agent instead."
+      : `GitHub refused the comment's line, ${whereSaid({ target: only.comment, path: only.comment.path })}. Nothing was posted.`,
+  );
 }
 
 // What to do for a review to be posted, where GitHub couldn't be asked to.
-const unasked: Record<"missing" | "signedOut", (to: string, host: string) => string> = {
+const unasked: Record<
+  "missing" | "signedOut" | "unauthorized",
+  (to: string, host: string) => string
+> = {
   missing: (to) => `Nothing was posted. Install GitHub's CLI, \`gh\`, to post to ${to}.`,
   signedOut: (to, host) =>
     `Nothing was posted. Sign in with \`gh auth login --hostname ${host}\` to post to ${to}.`,
+  unauthorized: (to) =>
+    `Nothing was posted. Authorize your sign-in to GitHub for this organization to post to ${to}.`,
 };
 
 // What stopped the review from being posted, but where an earlier one isn't settled, which the review says
@@ -246,12 +256,16 @@ export function toldOf(outcome: Outcome, posted: Posted): Told | undefined {
     return stoppedSaid(outcome, to);
   }
 
-  if (outcome.kind === "missing" || outcome.kind === "signedOut") {
-    return { ...same("error", unasked[outcome.kind](to, pullRequest.host)), isUntilRead: true };
+  if (!("reason" in outcome)) {
+    return {
+      ...same("error", unasked[outcome.kind](to, pullRequest.host)),
+      ...(outcome.kind === "unauthorized" && { url: outcome.url }),
+      isUntilRead: true,
+    };
   }
 
   return outcome.kind === "refused"
-    ? same("error", refusedSaid(outcome.reason, posted.review.comments))
+    ? refusedSaid(outcome.reason, posted.review.comments)
     : {
         ...same("error", `Nothing was posted: ${troubleSaid(outcome)}.`),
         reason: outcome.reason,

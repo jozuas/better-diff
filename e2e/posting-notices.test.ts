@@ -72,6 +72,38 @@ test("where GitHub refuses a comment's line, the review says which, or of severa
   await expect(pending(review(page), "Why uppercase?")).toBeVisible();
 });
 
+test("where an organization's single sign-on refuses the review, that says so, with the page that authorizes who's signed in, and where GitHub refuses it for something else, what GitHub says", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const url = "https://github.com/orgs/octo/sso?authorization_request=A1";
+
+  commitTwice(repository);
+
+  const pull = await onPull(page, { post: () => ({ kind: "unauthorized", url }) });
+
+  await app.openPanel();
+  await comment(page, "BRAVO", "Why uppercase?");
+
+  const opened = await openReview(page, 1);
+
+  await postAs(opened, "Comment", question);
+  await expect(
+    notice(
+      opened,
+      "Nothing was posted. Authorize your sign-in to GitHub for this organization to post to pull request #12.",
+    ).getByRole("link", { name: "Open on GitHub", exact: true }),
+  ).toHaveAttribute("href", url);
+
+  pull.change({ post: () => ({ kind: "refused", reason: "Validation failed" }) });
+  await postAs(opened, "Comment", question);
+  await expect(
+    opened.getByText("Nothing was posted, as GitHub refused the review.", { exact: true }),
+  ).toBeVisible();
+  await expect(opened.getByText("Validation failed", { exact: true })).toBeVisible();
+});
+
 test("where GitHub couldn't do what it was asked, the review says so in words, when to try again, and then what GitHub says", async ({
   app,
   page,

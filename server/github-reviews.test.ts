@@ -232,3 +232,23 @@ test("where the viewer's reviews can't be read says why, and not that there are 
     await expect(reviews.mine()).resolves.toStrictEqual(failure);
   });
 });
+
+test("what an organization's single sign-on refuses certainly isn't done", async () => {
+  await withPull(async ({ github, pend }) => {
+    const id = pend([]);
+    const url = "https://github.com/orgs/acme/sso";
+
+    github.fail({
+      of: "submitPullRequestReview",
+      answer: {
+        headers: { "content-type": "application/json", "x-github-sso": `required; url=${url}` },
+        body: '{"errors":[{"type":"FORBIDDEN","message":"Protected"}]}',
+      },
+    });
+
+    await expect(reviews.submit(id, "COMMENT", "")).resolves.toStrictEqual({
+      kind: "notDone",
+      failure: { kind: "unauthorized", url },
+    });
+  });
+});

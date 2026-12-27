@@ -90,10 +90,13 @@ test("nothing's posted while the pull request's commits aren't here, and why the
     retries: true,
   });
   expect(
-    stop({ places: null, read: threadsRead({ unfetched: "Could not resolve host" }) }).said,
-  ).toBe(
-    "Nothing can be posted until the commits of pull request #12 are here. They couldn't be fetched: Could not resolve host",
-  );
+    stop({ places: null, read: threadsRead({ unfetched: "Could not resolve host" }) }),
+  ).toStrictEqual({
+    severity: "warning",
+    said: "Nothing can be posted until the commits of pull request #12 are here. They couldn't be fetched.",
+    reason: "Could not resolve host",
+    retries: true,
+  });
 });
 
 const { places: unknown } = { places: undefined };
@@ -101,7 +104,8 @@ const { places: unknown } = { places: undefined };
 test("nothing's posted where it can't be found where the comments go, and it says why, with what tries again", () => {
   expect(stop({ places: unknown, unplaced: "Timed out" })).toStrictEqual({
     severity: "warning",
-    said: "Couldn't find where the comments go on pull request #12, so nothing can be posted: Timed out",
+    said: "Couldn't find where the comments go on pull request #12, so nothing can be posted.",
+    reason: "Timed out",
     retries: true,
   });
 });
@@ -113,7 +117,8 @@ test("while it isn't known yet where the comments go, or whether an earlier try 
   });
 });
 
-test("nothing's posted until the pull request's read, and where it couldn't be, it says why, with what tries again", () => {
+test("nothing's posted until the pull request's read, and where it couldn't be, it says why, with what tries again, and the page to go to, if there's one", () => {
+  const page = "https://github.com/orgs/acme/sso";
   const { failure: none } = { failure: undefined };
 
   expect(unreadState(pullRequest, none)).toStrictEqual({ kind: "finding" });
@@ -123,6 +128,12 @@ test("nothing's posted until the pull request's read, and where it couldn't be, 
       severity: "warning",
       said: "GitHub's CLI isn't installed, so nothing can be posted.",
       retries: true,
+    },
+  });
+  expect(unreadState(pullRequest, { kind: "unauthorized", url: page })).toMatchObject({
+    notice: {
+      said: "Your sign-in to GitHub needs to be authorized for this organization, so nothing can be posted.",
+      url: page,
     },
   });
 });

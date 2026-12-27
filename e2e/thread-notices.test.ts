@@ -80,6 +80,30 @@ test("where GitHub can't be asked, as gh isn't installed or signed in, or can't 
   await expect(buttonIn(pullIn(page), "#12 Fix the login")).toBeFocused();
 });
 
+test("where an organization's single sign-on has yet to let in who's signed in, the bar under the diff says so, and the Pull request tab, with the page that authorizes them", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const url = "https://github.com/orgs/octo/sso?authorization_request=A1";
+
+  changeA(repository);
+
+  const github = await answerGitHub(page, []);
+
+  github.failure = { kind: "unauthorized", url };
+  await app.openPanel();
+  await showPull(page);
+  await expectSaid(
+    page,
+    "Your sign-in to GitHub needs to be authorized for this organization",
+    /^Your sign-in to GitHub needs to be authorized for this organization.*single sign-on\. Authorize gh for it, then try again:Authorize on GitHubTry again$/u,
+  );
+  await expect(
+    pullIn(page).getByRole("link", { name: "Authorize on GitHub", exact: true }),
+  ).toHaveAttribute("href", url);
+});
+
 test("lines are commented on while GitHub can't be asked", async ({ app, page, repository }) => {
   changeA(repository);
 

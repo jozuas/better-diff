@@ -74,7 +74,7 @@ function notDone(answer: Exclude<Answer<never>, { kind: "answered" }>): NotDone 
     answer.kind === "refused"
       ? answer.errors.every(({ type }) => refusals.has(type)) &&
         nothing.safeParse(answer.data).success
-      : answer.kind === "missing" || answer.kind === "signedOut";
+      : ["missing", "signedOut", "unauthorized"].includes(answer.kind);
 
   return { kind: isCertain ? "notDone" : "unsure", failure: failureOf(answer) };
 }

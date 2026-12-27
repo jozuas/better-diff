@@ -37,10 +37,12 @@ function stopped(said: string, given: Partial<ReviewNotice> = {}): PostState {
   return { kind: "stopped", notice: { severity: "warning", said, ...given } };
 }
 
-function notHere(number: number, unfetched: string | null): string {
-  const said = `Nothing can be posted until the commits of pull request #${number} are here`;
+function notHere(number: number, unfetched: string | null): PostState {
+  const said = `Nothing can be posted until the commits of pull request #${number} are here.`;
 
-  return unfetched === null ? `${said}.` : `${said}. They couldn't be fetched: ${unfetched}`;
+  return unfetched === null
+    ? stopped(said, { retries: true })
+    : stopped(`${said} They couldn't be fetched.`, { reason: unfetched, retries: true });
 }
 
 // What keeps a review from being posted to the pull request until it's read: why it couldn't be, if it
@@ -49,6 +51,7 @@ export function unreadState(pullRequest: Named, failure: GitHubFailure | undefin
   return failure === undefined
     ? finding
     : stopped(`${failureSaid(pullRequest, failure).said}, so nothing can be posted.`, {
+        ...(failure.kind === "unauthorized" && { url: failure.url }),
         retries: true,
       });
 }
@@ -83,13 +86,13 @@ export function postStateOf(
   }
 
   if (places === null) {
-    return stopped(notHere(number, read.unfetched), { retries: true });
+    return notHere(number, read.unfetched);
   }
 
   if (unplaced !== undefined) {
     return stopped(
-      `Couldn't find where the comments go on pull request #${number}, so nothing can be posted: ${unplaced}`,
-      { retries: true },
+      `Couldn't find where the comments go on pull request #${number}, so nothing can be posted.`,
+      { reason: unplaced, retries: true },
     );
   }
 

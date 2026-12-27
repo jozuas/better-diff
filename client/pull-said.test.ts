@@ -32,7 +32,7 @@ test.each<[GitHubFailure, FailureSaid, string[]]>([
     {
       said: "GitHub's CLI isn't installed",
       advice: "Pull requests are read with `gh`. Install it where Paseo's daemon runs.",
-      page: "https://cli.github.com",
+      page: { name: "https://cli.github.com", url: "https://cli.github.com" },
     },
     ["retry"],
   ],
@@ -44,6 +44,15 @@ test.each<[GitHubFailure, FailureSaid, string[]]>([
       command: "gh auth login --hostname github.example.com",
     },
     ["copy", "retry"],
+  ],
+  [
+    { kind: "unauthorized", url: "https://github.com/orgs/acme/sso" },
+    {
+      said: "Your sign-in to GitHub needs to be authorized for this organization",
+      advice: "The organization uses single sign-on. Authorize `gh` for it, then try again:",
+      page: { name: "Authorize on GitHub", url: "https://github.com/orgs/acme/sso" },
+    },
+    ["retry"],
   ],
   [
     { kind: "refused", reason },

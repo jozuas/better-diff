@@ -23,6 +23,9 @@ export type Answer<T> =
   | { kind: "missing" }
   // gh isn't signed in to the host, or no longer: nothing was done.
   | { kind: "signedOut" }
+  // An organization's single sign-on has yet to let in who gh is signed in as, which the page at the URL has
+  // it do: nothing was done.
+  | { kind: "unauthorized"; url: string }
   // The host had an error of its own, or took too long, and what gh says of that. It may have done what it
   // was asked or not.
   | { kind: "failed"; reason: string }
@@ -45,9 +48,23 @@ interface Question<T> {
 
 // What `gh api --include` prints of an answer: a line with its status, its headers, a blank line and
 // its body.
-const printedAnswer = /HTTP\/[\d.]+ (?<status>\d{3})[^\n]*\n(?:[^\r\n]+\r\n)*\r\n(?<body>.*)/su;
+const printedAnswer =
+  /HTTP\/[\d.]+ (?<status>\d{3})[^\n]*\n(?<headers>(?:[^\r\n]+\r\n)*)\r\n(?<body>.*)/su;
 
-const printed = z.object({ status: z.string(), body: z.string() });
+const printed = z.object({ status: z.string(), headers: z.string(), body: z.string() });
+
+// The header GitHub gives with what it refuses for an organization's single sign-on, and in it, the page
+// that has that let in who's asking.
+const authorizing = /x-github-sso:.*url=(?<url>[^;\s]+)/iu;
+
+// That page, where it's one of GitHub's own, or of the host's.
+function pageToAuthorize(headers: string, host: string): string | undefined {
+  const url = authorizing.exec(headers)?.groups?.["url"];
+
+  return url !== undefined && ["github.com", host].some((its) => url.startsWith(`https://${its}/`))
+    ? url
+    : undefined;
+}
 
 // An answer's body: what it was asked for, and what went wrong with it, or in place of both, what
 // went wrong with the request, as where a token may not be used for it.
@@ -68,7 +85,19 @@ function bodyIn(answer: string): z.infer<typeof body> {
   }
 }
 
-function answerOf<T>(stdout: string, stderr: string, schema: z.ZodType<T>): Answer<T> {
+// What a refusal says, or nothing where the answer isn't one.
+function refusalIn(
+  status: string,
+  { errors, message }: z.infer<typeof body>,
+  stderr: string,
+): z.infer<typeof problem>[] {
+  return errors.length === 0 && status.startsWith("4") ? [{ message: message ?? stderr }] : errors;
+}
+
+function answerOf<T>(
+  { stdout, stderr }: Record<"stdout" | "stderr", string>,
+  { host, schema }: Pick<Question<T>, "host" | "schema">,
+): Answer<T> {
   const answer = printed.safeParse(printedAnswer.exec(stdout)?.groups).data;
 
   if (answer === undefined) {
@@ -83,14 +112,14 @@ function answerOf<T>(stdout: string, stderr: string, schema: z.ZodType<T>): Answ
     return { kind: "failed", reason: stderr };
   }
 
-  const { data, errors, message = stderr } = bodyIn(answer.body);
+  const said = bodyIn(answer.body);
+  const { data } = said;
+  const errors = refusalIn(answer.status, said, stderr);
 
   if (errors.length > 0) {
-    return { kind: "refused", errors, data };
-  }
+    const url = pageToAuthorize(answer.headers, host);
 
-  if (answer.status.startsWith("4")) {
-    return { kind: "refused", errors: [{ message }], data };
+    return url === undefined ? { kind: "refused", errors, data } : { kind: "unauthorized", url };
   }
 
   const read = schema.safeParse(data);
@@ -169,7 +198,7 @@ export async function ask<T>({
       once(child, "close"),
     ]);
 
-    return answerOf(stdout, stderr.trim(), schema);
+    return answerOf({ stdout, stderr: stderr.trim() }, { host, schema });
   } catch (error) {
     signal.throwIfAborted();
 

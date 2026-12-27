@@ -200,3 +200,51 @@ test.each<[string, Failing, object]>([
     await expect(askedWith(github, answer, viewerQuestion.schema)).resolves.toStrictEqual(came);
   });
 });
+
+const saml = "Resource protected by organization SAML enforcement.";
+const forbidden = { errors: [{ type: "FORBIDDEN", message: saml }] };
+
+// What GitHub answers for an organization's single sign-on, which the page has let in who's asking.
+function signOn(page: string, answer: Exclude<Failing, string>): Failing {
+  const header = `required; url=${page}; a=b`;
+
+  return { ...answer, headers: { "content-type": "application/json", "x-github-sso": header } };
+}
+
+test.each([
+  "https://github.com/orgs/acme/sso?authorization_request=A1",
+  `https://${viewerQuestion.host}/orgs/acme/sso`,
+])(
+  "where an organization's single sign-on refuses who's signed in, gives the page on GitHub, or on the host, that has it let them in, as %s",
+  async (page) => {
+    const inGraphQL = signOn(page, { body: JSON.stringify(forbidden) });
+    const inRest = signOn(page, { status: 403, body: JSON.stringify({ message: saml }) });
+    const came = { kind: "unauthorized", url: page };
+
+    await withGitHub(async (github) => {
+      await expect(askedWith(github, inGraphQL, viewerQuestion.schema)).resolves.toStrictEqual(
+        came,
+      );
+      await expect(askedWith(github, inRest, viewerQuestion.schema)).resolves.toStrictEqual(came);
+    });
+  },
+);
+
+test.each([
+  "http://github.com/orgs/acme/sso",
+  "https://github.com.example.com/orgs/acme/sso",
+  "https://example.com/https://github.com/orgs/acme/sso",
+])(
+  "gives no page elsewhere, or without TLS, as %s, but that it's refused, and why",
+  async (page) => {
+    const answer = signOn(page, { body: JSON.stringify(forbidden) });
+
+    await withGitHub(async (github) => {
+      await expect(askedWith(github, answer, viewerQuestion.schema)).resolves.toStrictEqual({
+        kind: "refused",
+        errors: forbidden.errors,
+        data: undefined,
+      });
+    });
+  },
+);

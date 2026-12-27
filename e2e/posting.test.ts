@@ -157,13 +157,15 @@ test("while the pull request's commits aren't here, nothing can be posted, and t
   repository,
 }) => {
   const said =
-    "Nothing can be posted until the commits of pull request #12 are here. They couldn't be fetched: Could not resolve host: github.com";
+    "Nothing can be posted until the commits of pull request #12 are here. They couldn't be fetched.";
+
+  const reason = "Could not resolve host: github.com";
 
   commitTwice(repository);
 
   const pull = await onPull(page, {
     placeOf: null,
-    read: threadsRead({ threads: [], unfetched: "Could not resolve host: github.com" }),
+    read: threadsRead({ threads: [], unfetched: reason }),
   });
 
   await app.openPanel();
@@ -172,6 +174,7 @@ test("while the pull request's commits aren't here, nothing can be posted, and t
   const opened = await openReview(page, 1);
 
   await expect(opened.getByText(said, { exact: true })).toBeVisible();
+  await expect(opened.getByText(reason, { exact: true })).toBeVisible();
   await expect(postButton(opened)).toBeDisabled();
 
   pull.change({ read: threadsRead({ threads: [] }), placeOf: () => onBravo });

@@ -67,12 +67,12 @@ export function troubleSaid({ kind }: Pick<Trouble, "kind">): string {
 }
 
 // What keeps the pull request from being read, and what to do about it: with a command to run, or a page
-// to go to, and why GitHub, or what asks it, says so, where it does.
+// to go to, by its name, and why GitHub, or what asks it, says so, where it does.
 export interface FailureSaid {
   said: string;
   advice: string;
   command?: string;
-  page?: string;
+  page?: { name: string; url: string };
   reason?: string;
 }
 
@@ -82,7 +82,7 @@ export function failureSaid({ number, host }: Named, failure: GitHubFailure): Fa
     return {
       said: "GitHub's CLI isn't installed",
       advice: "Pull requests are read with `gh`. Install it where Paseo's daemon runs.",
-      page: "https://cli.github.com",
+      page: { name: "https://cli.github.com", url: "https://cli.github.com" },
     };
   }
 
@@ -91,6 +91,14 @@ export function failureSaid({ number, host }: Named, failure: GitHubFailure): Fa
       said: `Signed out of ${host}`,
       advice: "Sign in with GitHub's CLI where Paseo's daemon runs:",
       command: `gh auth login --hostname ${host}`,
+    };
+  }
+
+  if (failure.kind === "unauthorized") {
+    return {
+      said: "Your sign-in to GitHub needs to be authorized for this organization",
+      advice: "The organization uses single sign-on. Authorize `gh` for it, then try again:",
+      page: { name: "Authorize on GitHub", url: failure.url },
     };
   }
 
@@ -129,9 +137,7 @@ function whySaid(pullRequest: Named, failure: GitHubFailure): string {
     return failure.reason;
   }
 
-  return failure.kind === "missing" || failure.kind === "signedOut"
-    ? failureSaid(pullRequest, failure).said
-    : troubleSaid(failure);
+  return "reason" in failure ? troubleSaid(failure) : failureSaid(pullRequest, failure).said;
 }
 
 // What a toast says once GitHub, or what asks it, refuses to resolve a thread of the pull request, or

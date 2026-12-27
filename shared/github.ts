@@ -7,6 +7,9 @@ export const gitHubFailure = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("missing") }),
   // `gh` isn't signed in to the pull request's host, or is no longer.
   z.object({ kind: z.literal("signedOut") }),
+  // An organization's single sign-on has yet to let in who `gh` is signed in as, which the page on GitHub at
+  // the URL has it do.
+  z.object({ kind: z.literal("unauthorized"), url: z.string() }),
   // GitHub refused, and why, as it says.
   z.object({ kind: z.literal("refused"), reason: z.string() }),
   // It refused for being asked too often, or posted to too fast, and how it says so.

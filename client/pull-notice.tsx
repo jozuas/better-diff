@@ -131,7 +131,7 @@ function Command({ command, place, moving, theme }: CommandProps): ReactElement 
 
 interface AdviceProps {
   command: string | undefined;
-  page: string | undefined;
+  page: FailureSaid["page"];
   moving: PullMoving;
   theme: PluginTheme;
 }
@@ -144,8 +144,8 @@ function Advice({ command, page, ...props }: AdviceProps): ReactElement {
     <>
       {command === undefined ? null : <Command command={command} place="notice:copy" {...props} />}
       {page === undefined ? null : (
-        <ExternalLink href={page} accessibilityLabel={page}>
-          <Text style={styles.page}>{page}</Text>
+        <ExternalLink href={page.url} accessibilityLabel={page.name}>
+          <Text style={styles.page}>{page.name}</Text>
         </ExternalLink>
       )}
     </>

@@ -119,23 +119,33 @@ test("where something stopped it, it says what, and what to do, with the page to
   });
 });
 
-test("where GitHub couldn't be asked, or refused, nothing was posted, and it says why, and what to do", () => {
+test("where GitHub couldn't be asked, or not as who's signed in, nothing was posted, and it says why, and what to do", () => {
   const failures: Outcome[] = [
     { kind: "missing" },
     { kind: "signedOut" },
-    { kind: "refused", reason: "Validation failed" },
+    { kind: "unauthorized", url },
   ];
 
   const said = [
     "Nothing was posted. Install GitHub's CLI, `gh`, to post to pull request #12.",
     "Nothing was posted. Sign in with `gh auth login --hostname github.com` to post to pull request #12.",
-    "Nothing was posted, as GitHub refused the review: Validation failed",
+    "Nothing was posted. Authorize your sign-in to GitHub for this organization to post to pull request #12.",
   ];
 
   const each = failures.map((failure) => told(failure));
 
   expect(each).toMatchObject(said.map((one) => ({ severity: "error", said: one, toast: one })));
-  expect(each.map((one) => one?.isUntilRead)).toStrictEqual([true, true, undefined]);
+  expect(each.map((one) => one?.isUntilRead)).toStrictEqual([true, true, true]);
+  expect(each.map((one) => one?.url)).toStrictEqual([undefined, undefined, url]);
+});
+
+test("where GitHub refused the review, it says so, and then what GitHub says, as a toast does in one", () => {
+  expect(told({ kind: "refused", reason: "Validation failed" })).toStrictEqual({
+    severity: "error",
+    said: "Nothing was posted, as GitHub refused the review.",
+    toast: "Nothing was posted, as GitHub refused the review: Validation failed",
+    reason: "Validation failed",
+  });
 });
 
 test("where GitHub couldn't do what it was asked, nothing was posted, and it says why, and when to try again, and then what GitHub says", () => {
@@ -170,8 +180,7 @@ test("where GitHub has no place for a comment's line, or its file, it says whose
   const several =
     "GitHub refused the line of one of the comments, and doesn't say which. Nothing was posted: delete the one it may be, or send the review to an agent instead.";
 
-  const other =
-    "Nothing was posted, as GitHub refused the review: The outline could not be resolved";
+  const other = "Nothing was posted, as GitHub refused the review.";
 
   expect([refused(0), refused(1), refused(2)]).toStrictEqual([
     [several, several, other],
