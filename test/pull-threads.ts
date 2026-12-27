@@ -44,18 +44,27 @@ export function pullThread(given: Partial<PullThread> = {}): PullThread {
   };
 }
 
-// A pull request of octo's, as read with a thread, by ada, whose own it isn't, but for what's given.
+// An open pull request of octo's, as read with a thread, and no review, by ada, whose own it isn't, but
+// for what's given.
 export function threadsRead(given: Partial<ThreadsRead> = {}): ThreadsRead {
   return {
     kind: "read",
     viewer: "ada",
     url: "https://github.com/octo/sample/pull/12",
+    title: "Fix the login",
+    author: "octo",
+    state: "open",
+    isDraft: false,
+    isLocked: false,
+    body: "",
+    opened: 0,
     head: "1111aaaa",
     base: "2222bbbb",
     isOwn: false,
     pending: null,
     unfetched: null,
     threads: [pullThread()],
+    reviews: [],
     ...given,
   };
 }

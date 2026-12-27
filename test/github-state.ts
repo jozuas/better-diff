@@ -23,7 +23,10 @@ export const newPull = z.object({
   repository: z.string().default("ada/app"),
   number: z.int().default(1),
   title: z.string().default("Fix the login"),
+  body: z.string().default(""),
   author: z.string().default("ada"),
+  // As `2026-01-01T00:00:00Z`: unless it's given, when GitHub makes it.
+  createdAt: z.string().optional(),
   // Where GitHub keeps the repository's own copy, which its branches are read from each time.
   directory: z.string(),
   base: z.string().default("main"),
@@ -36,6 +39,8 @@ export const newPull = z.object({
 export const pullChange = z.object({
   // Once it isn't open, its commits stay as they were.
   state: z.enum(["OPEN", "CLOSED", "MERGED"]).optional(),
+  title: z.string().optional(),
+  body: z.string().optional(),
   isDraft: z.boolean().optional(),
   isLocked: z.boolean().optional(),
   // What the viewer may do in the repository.
@@ -125,9 +130,10 @@ export interface Thread extends DraftThread {
   comments: Comment[];
 }
 
-export interface Pull extends Omit<z.output<typeof newPull>, "base" | "head"> {
+export interface Pull extends Omit<z.output<typeof newPull>, "base" | "createdAt" | "head"> {
   id: string;
   url: string;
+  createdAt: string;
   state: "OPEN" | "CLOSED" | "MERGED";
   isDraft: boolean;
   isLocked: boolean;

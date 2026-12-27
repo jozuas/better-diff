@@ -66,11 +66,40 @@ const thread = z.object({
 
 export type PullThread = z.infer<typeof thread>;
 
+const review = z.object({
+  // GitHub's.
+  id: z.string(),
+  // None for an account that's gone.
+  author: z.string().nullable(),
+  // One that approved, or requested changes, is dismissed once someone has taken that back on GitHub.
+  verdict: z.enum(["commented", "approved", "changesRequested", "dismissed"]),
+  // As Markdown: empty where it's only comments, as the review GitHub makes of a lone reply is.
+  body: z.string(),
+  // When it was submitted, in milliseconds since 1970.
+  submitted: z.int(),
+  url: z.string(),
+  // The commit it's of: none once GitHub no longer has it.
+  commit: hash.nullable(),
+});
+
+export type PullReview = z.infer<typeof review>;
+
 const threadsRead = z.object({
   kind: z.literal("read"),
   // Who `gh` is signed in as, who a review is posted as.
   viewer: z.string(),
   url: z.string(),
+  title: z.string(),
+  // Who opened it: none for an account that's gone.
+  author: z.string().nullable(),
+  state: z.enum(["open", "merged", "closed"]),
+  isDraft: z.boolean(),
+  // Whether its conversation is, so that GitHub takes no review of it.
+  isLocked: z.boolean(),
+  // Its description, as Markdown: empty where it has none.
+  body: z.string(),
+  // When it was opened, in milliseconds since 1970.
+  opened: z.int(),
   // The commits the pull request's branch is at, and its base was at, as GitHub has them.
   head: hash,
   base: hash,
@@ -81,6 +110,8 @@ const threadsRead = z.object({
   // Why those of the commits that aren't here couldn't be fetched: none where they all are here.
   unfetched: z.string().nullable(),
   threads: z.array(thread),
+  // Every review submitted, from the first, those of no more than comments too.
+  reviews: z.array(review),
 });
 
 export type ThreadsRead = z.infer<typeof threadsRead>;

@@ -138,7 +138,8 @@ export function viewOf(viewer: string): View {
       ),
 
     pull: (pull) => {
-      const { id, url, number, title, state, author, isDraft, isLocked, base, head } = pull;
+      const { id, url, number, title, body, state, author, createdAt } = pull;
+      const { isDraft, isLocked, base, head } = pull;
 
       return new Thing(
         "PullRequest",
@@ -147,9 +148,11 @@ export function viewOf(viewer: string): View {
           number,
           url,
           title,
+          body,
           state,
           isDraft,
-          author: userOf(author),
+          createdAt,
+          author: accountOf(pull, author),
           locked: isLocked,
           activeLockReason: null,
           viewerDidAuthor: author === viewer,

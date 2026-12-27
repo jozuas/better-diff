@@ -6,20 +6,12 @@ import type { ThreadComment } from "../shared/pull-threads";
 import { commit, hashOf } from "../test/commits";
 import { viewer } from "../test/github";
 import { withPull } from "../test/github-asking";
+import { gitHubText } from "../test/github-text";
 import { lines } from "../test/lines";
 import { runGit, timeout, writeFile } from "../test/repository";
 import { threadsRead } from "../test/threads-read";
 
 const people = fc.constantFrom("ada", "bob", viewer);
-
-// What gh gives as GitHub does, which control characters aren't.
-const text = fc.string({
-  unit: fc.oneof(
-    fc.constantFrom("\r", "\n", "\t", " ", "<", '"', "\\", "\u{2028}"),
-    fc.string({ unit: "grapheme", minLength: 1, maxLength: 1 }),
-  ),
-  minLength: 1,
-});
 
 // A line of a file, without a newline, or what has git take the file as binary.
 const lineText = fc.string({
@@ -47,7 +39,7 @@ interface Made {
 
 const comment: fc.Arbitrary<Made> = fc.record({
   author: people,
-  body: text,
+  body: gitHubText,
   hiding: fc.constantFrom(...hidings),
   isPending: fc.boolean(),
 });

@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import type { PullRequest } from "../shared/pull-request";
 import { commit, hashOf } from "../test/commits";
 import { viewer } from "../test/github";
+import type { TestGitHub } from "../test/github";
 import { withPull } from "../test/github-asking";
 import { lines } from "../test/lines";
 import { runGit, writeFile } from "../test/repository";
@@ -41,12 +42,20 @@ test.each([
       kind: "read",
       viewer,
       url,
+      title: "Fix the login",
+      author,
+      state: "open",
+      isDraft: false,
+      isLocked: false,
+      body: "",
+      opened: Date.parse("2026-01-01T00:00:01Z"),
       head: hashOf(repository, "HEAD"),
       base: hashOf(repository, "main"),
       isOwn,
       pending: null,
       unfetched: null,
       threads: [],
+      reviews: [],
     });
   }, author);
 });
@@ -177,17 +186,37 @@ test("no commits are fetched for threads on lines the pull request still has, bu
   });
 });
 
-test.each([
-  ["a later page of threads", "repository"],
-  ["the rest of a thread's comments", "node"],
-])("what comes before %s isn't shown where that can't be read", async (_, of) => {
-  await withPull(async ({ github, url }) => {
-    const { threads } = github.review(url, { author: "bob", threads: [on, on] });
+test.each<[string, string, (github: TestGitHub, url: string) => void]>([
+  [
+    "a later page of threads",
+    "repository",
+    (github, url) => {
+      github.review(url, { author: "bob", threads: [on, on] });
+    },
+  ],
+  [
+    "a later page of reviews",
+    "repository",
+    (github, url) => {
+      github.review(url, { author: "bob" });
+      github.review(url, { author: "ada" });
+    },
+  ],
+  [
+    "the rest of a thread's comments",
+    "node",
+    (github, url) => {
+      const { threads } = github.review(url, { author: "bob", threads: [on] });
 
-    github.review(url, {
-      author: "ada",
-      replies: [{ thread: String(threads[0]), body: "Because" }],
-    });
+      github.review(url, {
+        author: "ada",
+        replies: [{ thread: String(threads[0]), body: "Because" }],
+      });
+    },
+  ],
+])("what comes before %s isn't shown where that can't be read", async (_, of, discuss) => {
+  await withPull(async ({ github, url }) => {
+    discuss(github, url);
     github.before(2, () => {
       github.fail({ of, answer: { status: 502, headers: {} } });
     });

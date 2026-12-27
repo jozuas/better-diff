@@ -7,6 +7,7 @@ import type { Verdict } from "../shared/posting";
 import { hashOf } from "../test/commits";
 import { host, viewer } from "../test/github";
 import { withPull } from "../test/github-asking";
+import { gitHubText } from "../test/github-text";
 import { timeout } from "../test/repository";
 import { gitHubReviews } from "./github-reviews";
 
@@ -46,15 +47,6 @@ const places = fc.oneof(
     })),
 );
 
-// What gh gives as GitHub does, which control characters aren't.
-const text = fc.string({
-  unit: fc.oneof(
-    fc.constantFrom("\r", "\n", "\t", " ", "<", '"', "\\", "\u{2028}"),
-    fc.string({ unit: "grapheme", minLength: 1, maxLength: 1 }),
-  ),
-  minLength: 1,
-});
-
 test(
   "a review comes to GitHub as it's given, and back whole, as it's started, and by its ID, whatever it says, and however many of its comments are read at once",
   async () => {
@@ -63,8 +55,8 @@ test(
 
       await fc.assert(
         fc.asyncProperty(
-          text,
-          fc.array(fc.record({ on: places, body: text }), { maxLength: 4 }),
+          gitHubText,
+          fc.array(fc.record({ on: places, body: gitHubText }), { maxLength: 4 }),
           fc.integer({ min: 1, max: 3 }),
           async (body, given, page) => {
             github.clear(url);

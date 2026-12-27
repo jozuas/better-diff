@@ -4,7 +4,7 @@ import { answerOf, Thing } from "./github-answers";
 import type { Value } from "./github-answers";
 import { mutationsOf, nodesOf } from "./github-mutations";
 import { startReview } from "./github-reviews";
-import { newPull, newReview, pullChange, readBranches, Refusal } from "./github-state";
+import { newPull, newReview, pullChange, readBranches, Refusal, timeOf } from "./github-state";
 import type { Next, Pull } from "./github-state";
 import { wrongWith } from "./github-types";
 import { userOf, viewOf } from "./github-view";
@@ -215,16 +215,17 @@ export function gitHubModel(others: Others | undefined): Model {
     next,
 
     open: (opened) => {
-      const { base, head, ...pull } = newPull.parse(opened);
+      const number = next();
+      const { base, head, createdAt = timeOf(number), ...pull } = newPull.parse(opened);
       const url = `https://${pull.host}/${pull.repository}/pull/${pull.number}`;
-
-      const id = `PR_${next()}`;
+      const id = `PR_${number}`;
 
       const one: Pull = {
         ...pull,
         id,
         ids: [id],
         url,
+        createdAt,
         state: "OPEN",
         isDraft: false,
         isLocked: false,

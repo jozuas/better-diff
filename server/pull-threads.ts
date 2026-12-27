@@ -1,4 +1,5 @@
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
+import type { z } from "zod";
 
 import type { PullSide } from "../shared/github";
 import type { PullRequest } from "../shared/pull-request";
@@ -9,9 +10,10 @@ import type {
   ThreadPosition,
 } from "../shared/pull-threads";
 import { allFrom, dataOf, pullVariables, readOrFailure } from "./github";
+import type { Page } from "./github";
 import { attemptOf } from "./review-marker";
 import { questions } from "./thread-questions";
-import type { CommentRead, ThreadRead } from "./thread-questions";
+import type { CommentRead, LaterPage, ThreadRead } from "./thread-questions";
 import { untilUnchanged } from "./tries";
 
 type ReadThreads = (
@@ -103,39 +105,40 @@ function threadOf(read: ThreadRead, all: readonly CommentRead[]): PullThread[] {
   }));
 }
 
-// What reads the review threads of a pull request, all of them, and has the commits they're on
-// fetched. A thread comes in one answer, but for its later comments, so it's the lines of threads in
-// different answers that could be of different commits, where the pull request's branch or its base
-// moves in between: then they're all read again, a few times at most. GitHub's asked for as many
-// threads at once as given, and as many comments of each.
+// What reads a pull request, with its reviews and its review threads, all of them, and has the commits
+// the threads are on fetched. A thread comes in one answer, but for its later comments, so it's the
+// lines of threads in different answers that could be of different commits, where the pull request's
+// branch or its base moves in between: then it's all read again, a few times at most. GitHub's asked
+// for as many threads at once as given, as many comments of each, and as many reviews.
 export function pullThreadsRead(fetchCommits: FetchCommits, page = 50): ReadThreads {
   async function readAll(pullRequest: PullRequest) {
     const { host } = pullRequest;
-    const commits = new Set<string>();
+    const variables = { ...pullVariables(pullRequest), page };
+    const { threads, reviews, ...pull } = await dataOf({ host, ...questions.threads, variables });
+    const commits = new Set([`${pull.head} ${pull.base}`]);
 
-    async function pageFrom(after: string | null) {
-      const read = await dataOf({
-        host,
-        ...questions.threads,
-        variables: { ...pullVariables(pullRequest), page, after },
+    // The page, and those after it, but for what's after one read once a branch has moved.
+    async function allAfter<T>(
+      first: Page<T>,
+      later: { document: string; schema: z.ZodType<LaterPage<T>> },
+    ): Promise<T[]> {
+      const all = await allFrom(first, async (after) => {
+        const read = await dataOf({ host, ...later, variables: { ...variables, after } });
+
+        commits.add(`${read.head} ${read.base}`);
+
+        return commits.size > 1 ? { ...read, next: null } : read;
       });
 
-      commits.add(`${read.head} ${read.base}`);
-
-      return read;
+      return all;
     }
 
-    const { threads: first, ...pull } = await pageFrom(null);
+    const [allThreads, allReviews] = await Promise.all([
+      allAfter(threads, questions.laterThreads),
+      allAfter(reviews, questions.laterReviews),
+    ]);
 
-    const read = await allFrom(first, async (after) => {
-      const { threads } = await pageFrom(after);
-
-      return commits.size > 1 ? { ...threads, next: null } : threads;
-    });
-
-    const changed = commits.size > 1;
-
-    return { ...pull, read, changed };
+    return { ...pull, threads: allThreads, reviews: allReviews, changed: commits.size > 1 };
   }
 
   async function commentsOf(host: string, { id, comments }: ThreadRead): Promise<CommentRead[]> {
@@ -154,7 +157,7 @@ export function pullThreadsRead(fetchCommits: FetchCommits, page = 50): ReadThre
 
   return async ({ directory, pullRequest }) => {
     const answer = await readOrFailure(async () => {
-      const { read, changed, pending, ...pull } = await untilUnchanged(async () => {
+      const { threads, reviews, pending, changed, ...pull } = await untilUnchanged(async () => {
         const once = await readAll(pullRequest);
 
         return once;
@@ -167,15 +170,17 @@ export function pullThreadsRead(fetchCommits: FetchCommits, page = 50): ReadThre
         };
       }
 
-      const threads = await Promise.all(
-        read.map(async (one) => threadOf(one, await commentsOf(pullRequest.host, one))),
+      const whole = await Promise.all(
+        threads.map(async (one) => threadOf(one, await commentsOf(pullRequest.host, one))),
       );
 
       return {
         kind: "read" as const,
         ...pull,
         pending: pending.find(({ body }) => attemptOf(body) === undefined)?.url ?? null,
-        threads: threads.flat(),
+        threads: whole.flat(),
+        // One can be submitted long after it's started, and GitHub doesn't say which it orders them by.
+        reviews: reviews.toSorted((one, other) => one.submitted - other.submitted),
       };
     });
 

@@ -93,7 +93,9 @@ function hostRepository(
 interface Opening {
   number?: number;
   title?: string;
+  body?: string;
   author?: string;
+  createdAt?: string;
   // The local branch that the pull request is into, on GitHub by the same name.
   base?: string;
   // Whether the branch is a fork's, which is `origin` then, and the repository the pull request is in

@@ -80,6 +80,8 @@ type PullRequest {
   author: Actor
   baseRefName: String!
   baseRefOid: GitObjectID!
+  body: String!
+  createdAt: DateTime!
   headRefName: String!
   headRefOid: GitObjectID!
   headRepository: Repository

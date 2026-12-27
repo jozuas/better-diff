@@ -1,7 +1,9 @@
 import { z } from "zod";
 
 import { pullSide } from "../shared/github";
+import type { PullReview } from "../shared/pull-threads";
 import { pageInfo, pageOf } from "./github";
+import type { Page } from "./github";
 
 const account = z
   .object({ login: z.string() })
@@ -60,55 +62,139 @@ const thread = z.object({
 // A thread with the first page of its comments.
 export type ThreadRead = z.output<typeof thread>;
 
+const submittedState = z.enum(["COMMENTED", "APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
+
+const verdicts = {
+  COMMENTED: "commented",
+  APPROVED: "approved",
+  CHANGES_REQUESTED: "changesRequested",
+  DISMISSED: "dismissed",
+} as const;
+
+const review = z
+  .object({
+    id: z.string(),
+    author: account,
+    state: submittedState,
+    body: z.string(),
+    // Only one that's pending has none.
+    submittedAt: z.string(),
+    url: z.string(),
+    // None once GitHub no longer has it.
+    commit: z.object({ oid: z.string() }).nullable(),
+  })
+  .transform(({ state, submittedAt, commit, ...given }): PullReview => ({
+    ...given,
+    verdict: verdicts[state],
+    submitted: Date.parse(submittedAt),
+    commit: commit?.oid ?? null,
+  }));
+
+const pullStates = { OPEN: "open", MERGED: "merged", CLOSED: "closed" } as const;
+
 const commentsFragment = `
 fragment Comments on PullRequestReviewCommentConnection {
   nodes { id author { login } body createdAt url state isMinimized minimizedReason }
   ${pageInfo}
 }`;
 
-// What GitHub's asked of a pull request's threads, and to do with them, each with what its answer is read with.
+const threadsFragment = `
+fragment Threads on PullRequestReviewThreadConnection {
+  nodes {
+    id path subjectType diffSide startDiffSide
+    isOutdated isResolved resolvedBy { login }
+    viewerCanReply viewerCanResolve viewerCanUnresolve
+    start: comments(first: 1) {
+      nodes {
+        originalCommit { oid } line startLine originalLine originalStartLine diffHunk
+      }
+    }
+    comments(first: $page) { ...Comments }
+  }
+  ${pageInfo}
+}
+${commentsFragment}`;
+
+const reviewsFragment = `
+fragment Reviews on PullRequestReviewConnection {
+  nodes { id author { login } state body submittedAt url commit { oid } }
+  ${pageInfo}
+}`;
+
+const submitted = `states: [${submittedState.options.join(", ")}]`;
+
+// A page after the first of what a pull request has many of, with where its branches are by then.
+export interface LaterPage<T> extends Page<T> {
+  head: string;
+  base: string;
+}
+
+function laterPage<T>(node: z.ZodType<T>): z.ZodType<LaterPage<T>> {
+  return z
+    .object({
+      repository: z.object({
+        pullRequest: z.object({
+          headRefOid: z.string(),
+          baseRefOid: z.string(),
+          later: pageOf(node),
+        }),
+      }),
+    })
+    .transform(({ repository: { pullRequest } }) => ({
+      ...pullRequest.later,
+      head: pullRequest.headRefOid,
+      base: pullRequest.baseRefOid,
+    }));
+}
+
+// What GitHub's asked of a pull request, its threads and its reviews, and to do with the threads, each
+// with what its answer is read with.
 export const questions = {
   threads: {
     document: `
-query PullRequestThreads(
-  $owner: String!, $name: String!, $number: Int!, $page: Int!, $after: String
-) {
+query PullRequestThreads($owner: String!, $name: String!, $number: Int!, $page: Int!) {
   viewer { login }
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       url
+      title
+      author { login }
+      state
+      isDraft
+      locked
+      body
+      createdAt
       headRefOid
       baseRefOid
       viewerDidAuthor
-      reviews(first: 50, states: [PENDING]) { nodes { url body } }
-      reviewThreads(first: $page, after: $after) { nodes { ...Thread } ${pageInfo} }
+      pending: reviews(first: 50, states: [PENDING]) { nodes { url body } }
+      reviews(first: $page, ${submitted}) { ...Reviews }
+      reviewThreads(first: $page) { ...Threads }
     }
   }
 }
-fragment Thread on PullRequestReviewThread {
-  id path subjectType diffSide startDiffSide
-  isOutdated isResolved resolvedBy { login }
-  viewerCanReply viewerCanResolve viewerCanUnresolve
-  start: comments(first: 1) {
-    nodes {
-      originalCommit { oid } line startLine originalLine originalStartLine diffHunk
-    }
-  }
-  comments(first: $page) { ...Comments }
-}
-${commentsFragment}`,
+${reviewsFragment}
+${threadsFragment}`,
     schema: z
       .object({
         viewer: z.object({ login: z.string() }),
         repository: z.object({
           pullRequest: z.object({
             url: z.string(),
+            title: z.string(),
+            author: account,
+            state: z.enum(["OPEN", "MERGED", "CLOSED"]),
+            isDraft: z.boolean(),
+            locked: z.boolean(),
+            body: z.string(),
+            createdAt: z.string(),
             headRefOid: z.string(),
             baseRefOid: z.string(),
             viewerDidAuthor: z.boolean(),
-            reviews: z.object({
+            pending: z.object({
               nodes: z.array(z.object({ url: z.string(), body: z.string() })),
             }),
+            reviews: pageOf(review),
             reviewThreads: pageOf(thread),
           }),
         }),
@@ -116,12 +202,52 @@ ${commentsFragment}`,
       .transform(({ viewer, repository: { pullRequest } }) => ({
         viewer: viewer.login,
         url: pullRequest.url,
+        title: pullRequest.title,
+        author: pullRequest.author,
+        state: pullStates[pullRequest.state],
+        isDraft: pullRequest.isDraft,
+        isLocked: pullRequest.locked,
+        body: pullRequest.body,
+        opened: Date.parse(pullRequest.createdAt),
         head: pullRequest.headRefOid,
         base: pullRequest.baseRefOid,
         isOwn: pullRequest.viewerDidAuthor,
-        pending: pullRequest.reviews.nodes,
+        pending: pullRequest.pending.nodes,
+        reviews: pullRequest.reviews,
         threads: pullRequest.reviewThreads,
       })),
+  },
+  laterThreads: {
+    document: `
+query LaterThreads(
+  $owner: String!, $name: String!, $number: Int!, $page: Int!, $after: String!
+) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      headRefOid
+      baseRefOid
+      later: reviewThreads(first: $page, after: $after) { ...Threads }
+    }
+  }
+}
+${threadsFragment}`,
+    schema: laterPage(thread),
+  },
+  laterReviews: {
+    document: `
+query LaterReviews(
+  $owner: String!, $name: String!, $number: Int!, $page: Int!, $after: String!
+) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      headRefOid
+      baseRefOid
+      later: reviews(first: $page, after: $after, ${submitted}) { ...Reviews }
+    }
+  }
+}
+${reviewsFragment}`,
+    schema: laterPage(review),
   },
   comments: {
     document: `
