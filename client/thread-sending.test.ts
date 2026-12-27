@@ -8,7 +8,7 @@ import { listedThreads } from "./pull-threads";
 import { threadsPrompt } from "./thread-prompt";
 import { sentAlone, threadsTo, toSend, unresolvedThreads } from "./thread-sending";
 
-const pull = { number: 12, url: threadsRead().url };
+const pull = { number: 12, url: threadsRead().url, viewer: "ada" };
 
 const threads = listedThreads([pullThread(), pullThread({ id: "t3" })], new Map());
 

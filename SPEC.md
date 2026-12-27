@@ -587,7 +587,7 @@ Everyone sees a second review on GitHub, and is told of it, so none is ever post
 ### Sending threads to an agent
 
 - Send to agent, on a thread, or as an icon beside it in the review's list, sends it to an agent chosen as the review's is, from the same menu. Send unresolved to agent, over the review's list of threads, sends all those that are.
-- The agent is asked to address the threads, and gets, for each, its file and line as they are here, or that it has none and the lines GitHub shows with it, who wrote each comment, what it says, and its link. What others wrote is quoted, and the agent's told that it's quoted from the pull request, and isn't from the user.
+- The agent is asked to address the threads, and gets, for each, its file and line as they are here, or that it has none and the lines GitHub shows with it, who wrote each comment, what it says, and its link. What's on GitHub is quoted, and the agent's told that it's quoted from the pull request, and isn't from the user, but for the user's own comments, which are said to be, as "by me, "octocat"". It's asked not to reply to the threads or resolve them on GitHub, but to say for each what it changed, or why it changed nothing.
 - The threads stay as they are, on GitHub and here, and the comments pending too. It's no review of the worktree, so what's changed since the last review goes from where it did.
 
 ### Keyboard for pull requests

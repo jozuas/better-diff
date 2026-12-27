@@ -4,7 +4,7 @@ import type { AgentServer, Destination } from "./feedback";
 import type { PullRead, PullThreads } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
 import { threadsPrompt } from "./thread-prompt";
-import type { SentThread } from "./thread-prompt";
+import type { PullPage, SentThread } from "./thread-prompt";
 
 // The pull request's threads, in the order the review lists them, once they're read.
 type Listing = Pick<PullThreads, "listed"> | undefined;
@@ -17,12 +17,6 @@ export function unresolvedThreads(threads: Listing): ListedThread[] {
 // The one thread, with where it is here, as the review lists it.
 export function sentAlone(threads: Listing, { id }: Pick<PullThread, "id">): ListedThread[] {
   return threads?.listed.filter(({ thread }) => thread.id === id) ?? [];
-}
-
-// The pull request threads are of, by its number, and its page.
-interface PullPage {
-  number: number;
-  url: string;
 }
 
 // Threads of a pull request, to send to an agent.
@@ -38,7 +32,7 @@ export function toSend(
 ): ThreadsToSend | undefined {
   return pullRequest === undefined || read === undefined || threads.length === 0
     ? undefined
-    : { pull: { number: pullRequest.number, url: read.url }, threads };
+    : { pull: { number: pullRequest.number, url: read.url, viewer: read.viewer }, threads };
 }
 
 // What came of sending threads to an agent, as the panel says it.
