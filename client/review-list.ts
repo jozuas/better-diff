@@ -242,18 +242,26 @@ export function lineNote({ placed, text }: Pick<ListedComment, "placed" | "text"
     : { note: text, isText: true };
 }
 
+interface CommentNotes {
+  said: string;
+  // Whether it asks nothing of the viewer.
+  isQuiet: boolean;
+}
+
 // What there is to say of a comment under what it says, if anything: that the lines it was made on have
-// changed since, and of where it goes on the pull request, the viewer's own or not.
+// changed since, and of where it goes on the pull request, the viewer's own or not, which asks something
+// of them on another's alone.
 export function notesOn(
   { change }: Pick<ListedComment, "change">,
   at: CommentPlace | undefined,
   isOwn: boolean,
-): string | undefined {
-  const notes = [change && changeSaid(change), placeNote(at, isOwn)].filter(
-    (note) => note !== undefined,
-  );
+): CommentNotes | undefined {
+  const goes = placeNote(at, isOwn);
+  const notes = [change && changeSaid(change), goes].filter((note) => note !== undefined);
 
-  return notes.length === 0 ? undefined : notes.join(" \u00B7 ");
+  return notes.length === 0
+    ? undefined
+    : { said: notes.join(" \u00B7 "), isQuiet: isOwn || goes === undefined };
 }
 
 // What the sidebar says of a file's comments pending.

@@ -70,10 +70,10 @@ type NotesProps = Pick<CommentLinkProps, "listed" | "isQuiet" | "styles"> & {
 
 // What there is to say of a comment's lines, and of where it goes on the pull request, if anything.
 function Notes({ listed, at, isQuiet, styles }: NotesProps): ReactElement | null {
-  const note = notesOn(listed, at, isQuiet);
+  const notes = notesOn(listed, at, isQuiet);
 
-  return note === undefined ? null : (
-    <Text style={isQuiet ? styles.quiet : styles.note}>{note}</Text>
+  return notes === undefined ? null : (
+    <Text style={notes.isQuiet ? styles.quiet : styles.note}>{notes.said}</Text>
   );
 }
 

@@ -104,11 +104,23 @@ test("a comment says under what it says that its lines have changed since, and w
   const { nowhere } = { nowhere: undefined };
   const said = "Its line's changed since";
 
-  expect(notesOn({ change }, nowhere, false)).toBe(said);
-  expect(notesOn({ change }, unpushed, false)).toBe(`${said} \u00B7 Push its line to post it`);
-  expect(notesOn({ change: nowhere }, unpushed, false)).toBe("Push its line to post it");
-  expect(notesOn({ change: nowhere }, unpushed, true)).toBe(
+  expect(notesOn({ change }, nowhere, false)?.said).toBe(said);
+  expect(notesOn({ change }, unpushed, false)?.said).toBe(
+    `${said} \u00B7 Push its line to post it`,
+  );
+  expect(notesOn({ change: nowhere }, unpushed, false)?.said).toBe("Push its line to post it");
+  expect(notesOn({ change: nowhere }, unpushed, true)?.said).toBe(
     "Sent to an agent with your review. To post it, push its line",
   );
   expect(notesOn({ change: nowhere }, nowhere, false)).toBeUndefined();
+});
+
+test("what's said of a comment's line stands out where it's for the viewer to do something, as on another's pull request", () => {
+  const change: ListedComment["change"] = { how: "changed", isSeveral: false, was: [] };
+  const unpushed = { kind: "not", why: "unpushed" } as const;
+  const { nowhere } = { nowhere: undefined };
+
+  expect(notesOn({ change }, nowhere, false)?.isQuiet).toBe(true);
+  expect(notesOn({ change }, unpushed, false)?.isQuiet).toBe(false);
+  expect(notesOn({ change }, unpushed, true)?.isQuiet).toBe(true);
 });
