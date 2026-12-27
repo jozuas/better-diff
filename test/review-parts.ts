@@ -13,3 +13,6 @@ export const seenThread: fc.Arbitrary<SeenThread> = fc.record(
   { thread: fc.constantFrom("t1", "t2", "t3"), last: fc.constantFrom("c1", "c2") },
   { noNullPrototype: true },
 );
+
+// How many of a review's aren't finished, where all are.
+export const noneUnfinished = { comments: 0, replies: 0, edits: 0 };

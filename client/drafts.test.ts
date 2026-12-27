@@ -31,7 +31,7 @@ test("leaving an edit loses what's written of it only once it's no longer what w
   );
 });
 
-test("the button that saves a new comment or reply says what it is, and an edit's says Save", () => {
+test("the button that saves a new comment or reply, or finishes one, says what it is, and an edit's says Save", () => {
   const { saves: isAdded } = draftSaid(
     editorSaid.reply,
     { kept: undefined, text: "Done" },
@@ -43,7 +43,13 @@ test("the button that saves a new comment or reply says what it is, and an edit'
   expect(draftSaid(editorSaid.comment, { kept: undefined, text: "" }, false, none).saves).toBe(
     "Comment",
   );
-  expect(draftSaid(editorSaid.reply, { kept: "", text: "Done" }, true, none).saves).toBe("Save");
+  expect(
+    [true, false].map((isUnfinished) => {
+      const draft = { kept: "", isUnfinished, text: "Done" };
+
+      return draftSaid(editorSaid.reply, draft, true, none).saves;
+    }),
+  ).toStrictEqual(["Add reply", "Save"]);
 });
 
 const resolving = { command: "saveAndResolve", save: () => {} } as const;

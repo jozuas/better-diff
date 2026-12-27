@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import type { Verdict } from "../shared/posting";
 import { placedComments, postable, pullRequest } from "../test/posting";
 import { replyOf } from "../test/replies";
+import { noneUnfinished } from "../test/review-parts";
 import type { PostableReview } from "./posting";
 import {
   confirmLabel,
@@ -85,23 +86,18 @@ test("an approval alone asks for only that, though it leaves comments, or has a 
 });
 
 test("the review says why it can't be posted with a verdict: that it's locked, that none of its comments can be, or what it needs", () => {
-  const { unsaved: none } = { unsaved: undefined };
-
-  const unsaved = {
-    writing: { target: { path: "a.txt", side: "new", line: 1 }, id: undefined, where: "line" },
-    text: "Hm",
-  } as const;
+  const one = { ...noneUnfinished, comments: 1 };
 
   expect([
-    refusalSaid("locked", 2, unsaved),
-    refusalSaid("nothing", 0, none),
-    refusalSaid("nothing", 0, unsaved),
-    refusalSaid("nothing", 1, unsaved),
-    refusalSaid("nothing", 4, none),
+    refusalSaid("locked", 2, one),
+    refusalSaid("nothing", 0, noneUnfinished),
+    refusalSaid("nothing", 0, one),
+    refusalSaid("nothing", 1, one),
+    refusalSaid("nothing", 4, noneUnfinished),
   ]).toStrictEqual([
     "The conversation is locked",
     "Needs a comment or a message",
-    "Add the comment you're writing, or a message",
+    "Finish your comment, or add a message",
     "The comment can't be posted: it says why",
     "None of the 4 comments can be posted: each says why",
   ]);

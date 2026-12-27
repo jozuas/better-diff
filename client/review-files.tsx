@@ -4,6 +4,7 @@ import { useContext, useLayoutEffect, useRef } from "react";
 import { Text, View } from "react-native";
 
 import type { CommentPlace } from "../shared/posting";
+import { isUnfinished } from "../shared/unfinished";
 import { deleteComment } from "./actions";
 import { CommentEditor } from "./comment-editor";
 import type { DraftInput } from "./comment-editor";
@@ -22,6 +23,8 @@ import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
 import { fileOf, lineLabel, lineNote, lineTag, linkLabel, notesOn } from "./review-list";
 import type { ListedComment, ListedFile, ShownFile } from "./review-list";
+import { pendingMark } from "./unfinished";
+import { UnfinishedMark } from "./unfinished-mark";
 import { unsavedId } from "./unsaved";
 import { UnsavedRow } from "./unsaved-row";
 import type { GoingOn } from "./unsaved-row";
@@ -108,7 +111,8 @@ function CommentLink({
   onShow,
   canShow,
   styles,
-}: CommentLinkProps): ReactElement {
+  theme,
+}: CommentLinkProps & { theme: PluginTheme }): ReactElement {
   const { comment } = listed;
   const file = fileOf(listed);
 
@@ -127,6 +131,7 @@ function CommentLink({
       {({ hovered }) => (
         <View style={[styles.content, hovered && styles.hovered]}>
           <CommentSaid listed={listed} numbers={numbers} styles={styles} />
+          <UnfinishedMark pending={comment} theme={theme} />
           <Notes listed={listed} at={places?.get(comment.id)} isQuiet={isQuiet} styles={styles} />
         </View>
       )}
@@ -174,6 +179,7 @@ function ListedEditor({
         target={target}
         changed={<LinesChanged change={review.changes.written} quotes={quotesAll} theme={theme} />}
         kept={review.editing?.said}
+        isUnfinished={isUnfinished(comment)}
         onLeave={() => {
           focus.backTo(comment.id);
         }}
@@ -200,7 +206,7 @@ function ListedRow({
     <ListedPending
       place={comment.id}
       where="review"
-      label="Pending review comment"
+      label={`${pendingMark(comment)} review comment`}
       described={commentDescribed(listed.target)}
       edit="Edit review comment"
       face={deleteComment}
@@ -231,6 +237,7 @@ function ListedRow({
         onShow={onShow}
         canShow={canShow}
         styles={styles}
+        theme={theme}
       />
     </ListedPending>
   );

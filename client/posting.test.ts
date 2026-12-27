@@ -12,13 +12,14 @@ import type { Outcome, PostableReview } from "./posting";
 const read = threadsRead();
 const { url } = read;
 
-test("each comment is posted where it goes, or left, as one that nothing's known of is, and none is lost", () => {
+test("each comment that's finished is posted where it goes, or left, as one that nothing's known of is", () => {
   fc.assert(
-    fc.property(placedPending, (pending) => {
-      const comments = pending.map(({ comment }) => comment);
+    fc.property(placedPending, (all) => {
+      const pending = all.filter(({ comment }) => comment.unfinished === undefined);
+      const comments = all.map(({ comment }) => comment);
 
       expect(
-        postableOf({ comments, replies: [], message: "Hello" }, placesOf(pending), read),
+        postableOf({ comments, replies: [], message: "Hello" }, placesOf(all), read),
       ).toStrictEqual({
         comments: pending.flatMap(({ comment, posted }) =>
           posted.map((at) => ({ comment, place: at })),
@@ -32,9 +33,9 @@ test("each comment is posted where it goes, or left, as one that nothing's known
   );
 });
 
-test("only the replies to the pull request's own threads are posted with it", () => {
+test("only the replies to the pull request's own threads that are finished are posted with it", () => {
   const other = replyOf({ id: 2, pullRequest: "https://github.com/octo/sample/pull/13" });
-  const replies = [replyOf(), other, replyOf({ id: 3 })];
+  const replies = [replyOf(), other, replyOf({ id: 3 }), replyOf({ id: 4, unfinished: true })];
 
   expect(postableOf({ comments: [], replies, message: "" }, new Map(), read).replies).toStrictEqual(
     [replyOf(), replyOf({ id: 3 })],

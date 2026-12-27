@@ -5,6 +5,7 @@ import type { Metadata } from "./kept-review";
 import { takenOf, takenWrites, unmadeOf } from "./kept-writes";
 import { reply } from "./replies";
 import type { Reply, ReplyChange, replyChangeRpc } from "./replies";
+import { asUnfinished, isUnfinished } from "./unfinished";
 
 // The key of a workspace's metadata its replies are kept under, apart from its review's, as a version
 // of the plugin that knows of no replies keeps only what it knows of a review.
@@ -49,9 +50,11 @@ function byId(one: Reply, other: Reply): number {
 
 type Edit = Extract<ReplyChange, { kind: "edit" }>;
 
-// The reply once it's edited, which resolves its thread only where the edit says so.
-function edited({ id, pullRequest, thread }: Reply, { body, resolves }: Edit): Reply {
-  return { id, pullRequest, thread, body, ...(resolves && { resolves }) };
+// The reply once it's edited, which resolves its thread, and is unfinished, only where the edit says so.
+function edited({ id, pullRequest, thread }: Reply, { body, resolves, ...edit }: Edit): Reply {
+  const now = { id, pullRequest, thread, body, ...(resolves && { resolves }) };
+
+  return isUnfinished(edit) ? asUnfinished(now) : now;
 }
 
 // The replies once the change is made.

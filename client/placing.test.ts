@@ -16,7 +16,6 @@ import {
   keptPaths,
   threadsByPath,
   versionsByPath,
-  writtenNowhere,
 } from "./placing";
 
 type Diff = RpcOutput<typeof diffRpc>;
@@ -209,23 +208,6 @@ test("a comment being written on a line of the merge base shows under it until t
     )("a.txt").editing,
   ).toStrictEqual({ ...written, target: { ...onBase, line: 3 } });
   expect(writtenIn({ ...added, mergeBase: null }, written)("a.txt").editing).toBeUndefined();
-});
-
-const edit: Editing = { target, id: 1, where: "line" };
-
-test("what's being written under a line shows under none once its file's gone, a new comment or an edit of one saved", () => {
-  expect(writtenNowhere(editing, writtenIn(removed))).toBe("comment");
-  expect(writtenNowhere(edit, writtenIn(removed, edit))).toBe("edit");
-});
-
-test("what's being written under a line shows under none not while its line is in its file's versions, nor while they aren't known, nor while it's written in the review's list", () => {
-  const inList: Editing = { ...edit, where: "list" };
-
-  expect(writtenNowhere(editing, writtenIn(added))).toBeUndefined();
-  expect(writtenNowhere(edit, writtenIn(added, edit))).toBeUndefined();
-  expect(writtenNowhere(editing, shownIn([], editing, new Map()))).toBeUndefined();
-  expect(writtenNowhere(inList, writtenIn(removed, inList))).toBeUndefined();
-  expect(writtenNowhere(undefined, writtenIn(removed))).toBeUndefined();
 });
 
 test("what shows under a file's lines, and the comments pending on it, are the same each time they're asked for", () => {

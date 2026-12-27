@@ -14,7 +14,13 @@ const comment: Editing = {
   where: "line",
 };
 
-const replyEdit: Replying = { thread: "t1", id: 1, said: "Done.", where: "line" };
+const replyEdit: Replying = {
+  pullRequest: "https://github.com/octo/sample/pull/12",
+  thread: "t1",
+  id: 1,
+  said: "Done.",
+  where: "line",
+};
 
 // A view's drafts, with how many times what shows them heard that they changed.
 function heard(storage = pageStorage(), view = "one") {
@@ -77,7 +83,7 @@ test("an edit goes on as a new one once what it's of isn't pending", () => {
   const draft = writtenOf(replyEdit, "Half a thought");
 
   store.put(draft);
-  store.keepTo([], [replyOf()]);
+  store.keepTo([], [replyOf({ body: "Done." })]);
 
   expect(store.now()).toBe(draft);
 

@@ -1,4 +1,3 @@
-import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
 import {
   useCallback,
@@ -10,11 +9,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { Dimensions, StyleSheet, Text, View } from "react-native";
+import { Dimensions, StyleSheet, View } from "react-native";
 
 import type { SentReview } from "./comments";
-import { leavesSaid } from "./drafts";
-import { KeyboardFocusContext } from "./focus";
 import { useFocusReturn } from "./focus-return";
 import { FontSizesContext } from "./fonts";
 import { KeyHintsContext } from "./hint-store";
@@ -22,7 +19,6 @@ import { restMark } from "./key-events";
 import { useKeptSelection } from "./keyboard";
 import { chordOf } from "./keymap";
 import type { Rect } from "./menu";
-import type { WrittenNowhere } from "./placing";
 import { PostAttempts } from "./post-attempts";
 import type { Attempts } from "./post-attempts";
 import { PostingNote } from "./posting-note";
@@ -32,13 +28,7 @@ import { RestoreButton } from "./restore-button";
 import type { ReviewKeys } from "./review-keys";
 import { ReviewPanel } from "./review-panel";
 import type { ReviewPanelProps } from "./review-panel";
-import {
-  barShows,
-  isReviewing,
-  pendingCount,
-  reviewLabel,
-  writtenNowhereSaid,
-} from "./review-text";
+import { barShows, isReviewing, pendingCount, reviewLabel } from "./review-text";
 import { shortcutText } from "./shortcuts";
 import { StandingButton } from "./standing-button";
 import { TextButton } from "./text-button";
@@ -157,13 +147,6 @@ type ReviewBarProps = Omit<ButtonProps, "attempts"> & {
   onRestore: () => void;
   // Has nothing be restored any more, as a review's been posted.
   onPosted: () => void;
-  // What's being written under a line, if anything, while it shows under none, as while its line is
-  // changed, whether it's been asked whether to discard it, and what does, or asks.
-  writtenNowhere: WrittenNowhere | undefined;
-  asksDiscard: boolean;
-  onDiscardWritten: () => void;
-  // Whether it goes on where it's listed.
-  goesOn: boolean;
 };
 
 type BarProps = Omit<ReviewBarProps, "onPosted"> & {
@@ -172,109 +155,11 @@ type BarProps = Omit<ReviewBarProps, "onPosted"> & {
   attempts: Attempts;
 };
 
-interface NowhereNoteProps {
-  written: WrittenNowhere | undefined;
-  asks: boolean;
-  onDiscard: () => void;
-  // Whether it goes on where it's listed, and what goes on with it there.
-  goesOn: boolean;
-  onGoOn: () => void;
-  theme: PluginTheme;
-}
-
-// The button that discards what's being written, once it's asked, as Cancel does, where focus moves
-// as it's moved to what's being written.
-function DiscardWritten({
-  discard,
-  asks,
-  onDiscard,
-  theme,
-}: Omit<NowhereNoteProps, "written" | "goesOn" | "onGoOn"> & { discard: string }): ReactElement {
-  const focus = useContext(KeyboardFocusContext);
-  const button = useRef<View>(null);
-  const { label, name, look } = leavesSaid(asks, { label: discard, name: discard, look: "plain" });
-
-  useLayoutEffect(
-    () =>
-      focus.addComment("draft", {
-        focus: () => {
-          button.current?.focus();
-        },
-      }),
-    [focus],
-  );
-
-  return (
-    <TextButton
-      buttonRef={button}
-      label={label}
-      accessibilityLabel={name}
-      look={look}
-      confirms
-      disabled={false}
-      onPress={onDiscard}
-      theme={theme}
-    />
-  );
-}
-
-// While what's being written under a line shows under none, what says it's no longer in its diffs, what
-// goes on with it where it's listed, and what discards it: a new comment, or an edit of one saved, which
-// stays pending as it was saved.
-function NowhereNote({
-  written,
-  goesOn,
-  onGoOn,
-  ...discarding
-}: NowhereNoteProps): ReactElement | null {
-  const { theme } = discarding;
-  const fonts = useContext(FontSizesContext);
-
-  const style = useMemo(
-    () => ({ flexShrink: 1, fontSize: fonts.small, color: theme.colors.foregroundMuted }),
-    [theme, fonts],
-  );
-
-  if (written === undefined) {
-    return null;
-  }
-
-  const { note, show, discard } = writtenNowhereSaid(written);
-
-  return (
-    <>
-      <Text style={style}>{note}</Text>
-      {goesOn ? (
-        <TextButton
-          label={show}
-          accessibilityLabel={show}
-          look="plain"
-          disabled={false}
-          onPress={onGoOn}
-          theme={theme}
-        />
-      ) : null}
-      <DiscardWritten discard={discard} {...discarding} />
-    </>
-  );
-}
-
 // The bar's parts: at its left, what the pull request stands at, and that the review's being posted,
-// while it is, and at its right, while what's being written under a line shows under none, what says
-// so, and what discards it, what restores the review last sent, while it can be, and while there's a
+// while it is, and at its right, what restores the review last sent, while it can be, and while there's a
 // review, what opens it. Pressing the pointer on it leaves focus, and the lines selected, as they are
 // in the panel, for the review to give back.
-function Bar({
-  reviewable,
-  onPull,
-  restorable,
-  onRestore,
-  writtenNowhere,
-  asksDiscard,
-  onDiscardWritten,
-  goesOn,
-  ...props
-}: BarProps): ReactElement {
+function Bar({ reviewable, onPull, restorable, onRestore, ...props }: BarProps): ReactElement {
   const { comments, replies, theme } = props;
   const fonts = useContext(FontSizesContext);
   const id = useId();
@@ -308,14 +193,6 @@ function Bar({
         <StandingButton onPull={onPull} theme={theme} />
         <PostingNote attempts={props.attempts} theme={theme} />
       </View>
-      <NowhereNote
-        written={writtenNowhere}
-        asks={asksDiscard}
-        onDiscard={onDiscardWritten}
-        goesOn={goesOn}
-        onGoOn={props.onGoOn}
-        theme={theme}
-      />
       {restorable === undefined ? null : (
         <RestoreButton keys={props.keys} to={restorable.to} onRestore={onRestore} theme={theme} />
       )}
@@ -339,8 +216,7 @@ function useReviewHints(
 
 // While it has anything, as barShows has it, a bar under the diff that says what the branch's pull
 // request stands at, whose button, which says how many comments are pending, opens the review, as
-// GitHub's opens a review being written, whose other button restores the review sent, and which says
-// what's being written under a line is no longer in its diffs, beside what discards it. The review is
+// GitHub's opens a review being written, and whose other button restores the review sent. The review is
 // sent, or posted, once at a time, though it's closed and opened again while it is.
 export function ReviewBar({ onPosted, ...props }: ReviewBarProps): ReactElement {
   const pull = useContext(PullReadContext);

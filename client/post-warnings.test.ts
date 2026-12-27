@@ -3,12 +3,13 @@ import { expect, test } from "vitest";
 import type { ThreadChange } from "../shared/pull-threads";
 import { postable } from "../test/posting";
 import { pullThread } from "../test/pull-threads";
+import { noneUnfinished } from "../test/review-parts";
 import { postWarnings } from "./post-warnings";
 import type { PostFacts } from "./post-warnings";
 
 const { apart: unknown } = { apart: undefined };
 
-const { unsaved: none } = { unsaved: undefined };
+const { addressee: none } = { addressee: undefined };
 
 function warnings({
   state = "open",
@@ -27,7 +28,7 @@ function warnings({
     apart: unknown,
     number: 12,
     messageTo: none,
-    unsaved: none,
+    unfinished: noneUnfinished,
     threads: [],
     ...given,
   });
@@ -99,16 +100,13 @@ test("the question asked before a review's posted says which threads it resolves
       resolving,
       left: [1],
       threads: [{ thread: pullThread(), place: { kind: "lines", on: [], change } }],
-      unsaved: {
-        writing: { target: { path: "a.txt", side: "new", line: 1 }, id: undefined, where: "line" },
-        text: "Hm",
-      },
+      unfinished: { ...noneUnfinished, comments: 1 },
     }),
   ).toStrictEqual([
     "1 commit isn't pushed yet",
     "1 thread you're resolving is changed only here: commit and push first",
     "1 comment can't be posted and stays pending",
-    "1 comment you're still writing isn't part of it",
+    "1 comment you haven't finished isn't part of it",
     "1 thread won't be resolved: grace has written since",
   ]);
 });

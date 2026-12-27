@@ -17,8 +17,11 @@ const key = "better-diff.replies";
 
 const none: KeptReplies = { replies: [], taken: [] };
 
-// The reply as it says that instead, with nothing left of what it was to do.
-function saying({ resolves: _resolves, ...reply }: Reply, body: string): Reply {
+// The reply as it says that instead, with nothing left of what it was to do, or of whether it was finished.
+function saying(
+  { resolves: _resolves, unfinished: _unfinished, ...reply }: Reply,
+  body: string,
+): Reply {
   return { ...reply, body };
 }
 
@@ -36,9 +39,9 @@ function modelled(changes: readonly ReplyChange[]): Reply[] {
     } else if (change.kind === "add") {
       said.set(id, now ?? change.reply);
     } else if (now !== undefined && now.body === change.said) {
-      const { body, resolves } = change;
+      const { body, kind: _kind, said: _said, ...edited } = change;
 
-      said.set(id, resolves === undefined ? saying(now, body) : { ...now, body, resolves });
+      said.set(id, { ...saying(now, body), ...edited });
     }
   }
 

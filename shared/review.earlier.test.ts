@@ -6,11 +6,13 @@ import { reviewedWorktree } from "../test/review-parts";
 import { review as earlierSchema } from "../test/review-schema-75321cb";
 import { changedBy, review as reviewSchema } from "./review";
 import type { Review, ReviewChange, ReviewComment } from "./review";
+import { finishedOf } from "./unfinished";
 
-// A review a workspace keeps, with comments on lines of the merge base among its comments.
+// A review a workspace keeps, with comments on lines of the merge base among its comments, but for those
+// that aren't finished, which it keeps apart.
 const review = fc.record(
   {
-    comments: reviewComments,
+    comments: reviewComments.map(finishedOf),
     message: commentBody,
     reviewed: reviewedWorktree,
     marks: fc.array(mark, { maxLength: 3 }),

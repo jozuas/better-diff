@@ -7,7 +7,7 @@ import type { DraftPlace } from "./starting";
 // How many milliseconds the box of what's being written has to show again, once focus is lost as it
 // went, before that's given up: while nothing's known to show it, as what's changed may still be to be
 // read again, and once a diff does, or may, which is to be read.
-const whileUnknown = 1500;
+export const whileUnknown = 1500;
 const whileOpening = 5000;
 
 // How many a diff that's open has to show it, before its file's opened again as the branch's, as what's

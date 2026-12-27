@@ -50,7 +50,7 @@ export function toAsk(
   {
     written,
     ...facts
-  }: Pick<PostFacts, "apart" | "messageTo" | "unsaved" | "threads"> & {
+  }: Pick<PostFacts, "apart" | "messageTo" | "unfinished" | "threads"> & {
     written: string;
   },
 ): ToAsk {

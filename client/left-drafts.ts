@@ -23,6 +23,7 @@ const reply = z
   .object({
     id,
     where: z.enum(["line", "list", "review"]),
+    pullRequest: z.string(),
     thread: z.string(),
     said: z.string(),
   })

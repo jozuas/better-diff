@@ -5,6 +5,7 @@ import { isLockedOut } from "../shared/pull-threads";
 import type { ThreadsRead } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import { bodyOf } from "../shared/review";
+import { finishedOf } from "../shared/unfinished";
 import type { ReviewComment } from "./comments";
 import { toResolveBy } from "./resolves";
 import type { ToResolve } from "./resolves";
@@ -33,14 +34,15 @@ export interface Pending {
 }
 
 // What of what's pending can be posted to the pull request, as it was last read, by where its comments
-// go: a reply is to a thread of one pull request, and stays pending while the branch has another.
+// go, of those that are finished: a reply is to a thread of one pull request, and stays pending while the
+// branch has another.
 export function postableOf(
   { comments, replies, message }: Pending,
   places: ReadonlyMap<number, CommentPlace>,
   read: Pick<ThreadsRead, "url" | "threads" | "viewer">,
 ): PostableReview {
-  const placed = comments.map((comment) => ({ comment, at: places.get(comment.id) }));
-  const ofPull = replies.filter(({ pullRequest }) => pullRequest === read.url);
+  const placed = finishedOf(comments).map((comment) => ({ comment, at: places.get(comment.id) }));
+  const ofPull = finishedOf(replies).filter(({ pullRequest }) => pullRequest === read.url);
 
   return {
     comments: placed.flatMap(({ comment, at }) =>

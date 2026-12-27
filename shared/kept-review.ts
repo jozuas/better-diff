@@ -1,17 +1,22 @@
 import { z } from "zod";
 
 import { takenOf, takenWrites } from "./kept-writes";
-import { noReview, review } from "./review";
-import type { Review, ReviewedWorktree } from "./review";
+import { byId, noReview, review, reviewComment } from "./review";
+import type { Review, ReviewComment, ReviewedWorktree } from "./review";
+import { finishedOf, isUnfinished } from "./unfinished";
 
-// The key of a workspace's metadata its review is kept under.
+// The key of a workspace's metadata its review is kept under, and the one those of its comments are that
+// aren't finished, apart from it: a version of the plugin that can't tell them from the others leaves
+// them as they are, rather than send them.
 const key = "better-diff.review";
+const unfinishedKey = "better-diff.unfinished";
 
 // A workspace's review as its metadata keeps it, with the numbers of the writes made in it. A version
 // of the plugin leaves what it can't read as it is, but what it reads, it keeps without the fields it
 // doesn't know. So what an earlier version mustn't take for something else, as a line of another version
 // of a file, has to have a value that can't read, as a side of its own, rather than a field it'd drop.
 const kept = z.object({ review, taken: takenWrites });
+const keptUnfinished = z.array(reviewComment);
 
 export type Kept = z.infer<typeof kept>;
 
@@ -24,18 +29,30 @@ export type Metadata = Readonly<Record<string, z.core.util.JSONType>>;
 // metadata. One this version of the plugin can't read, as one a later version kept, is `unreadable`,
 // rather than none, as the next change would then be kept in place of it.
 export function keptIn(metadata: Metadata | undefined): Kept | "unreadable" {
-  const keeps = metadata?.[key];
+  const now = kept.safeParse(metadata?.[key] ?? nothingKept).data;
+  const unfinished = keptUnfinished.safeParse(metadata?.[unfinishedKey] ?? []).data;
 
-  if (keeps === undefined) {
-    return nothingKept;
+  if (now === undefined || unfinished === undefined) {
+    return "unreadable";
   }
 
-  return kept.safeParse(keeps).data ?? "unreadable";
+  const comments = [...now.review.comments, ...unfinished].toSorted(byId);
+
+  return { ...now, review: { ...now.review, comments } };
 }
 
-// What of a workspace's metadata keeps the review, as the workspace's metadata is set.
-export function keeping(now: Kept): Record<typeof key, Kept> {
-  return { [key]: now };
+// What of a workspace's metadata keeps the review, as the workspace's metadata is set: null for a key
+// that's to keep nothing.
+export function keeping({
+  review: now,
+  taken,
+}: Kept): Record<typeof key, Kept> & Record<typeof unfinishedKey, ReviewComment[] | null> {
+  const unfinished = now.comments.filter(isUnfinished);
+
+  return {
+    [key]: { review: { ...now, comments: finishedOf(now.comments) }, taken },
+    [unfinishedKey]: unfinished.length === 0 ? null : unfinished,
+  };
 }
 
 // Whether a workspace with the metadata keeps a review this version of the plugin can't read.

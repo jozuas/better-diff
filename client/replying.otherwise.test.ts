@@ -9,7 +9,7 @@ const { id: anew } = { id: undefined };
 
 // What's written to a thread, as it starts, or as an edit of the reply with the ID.
 function writing(thread: string, id: number | undefined = anew): Replying {
-  return { thread, id, said: "", where: "line" };
+  return { pullRequest: replyOf().pullRequest, thread, id, said: "", where: "line" };
 }
 
 // The threads there are: one that can be resolved, which has its first comment, and eve's after, and one

@@ -3,10 +3,7 @@ import type { CommentTarget, Editing, ReviewComment } from "./comments";
 import { losesWords } from "./drafts";
 import type { FileInto } from "./focus-into";
 import { isSameLine } from "./numbering";
-import { writtenNowhere } from "./placing";
-import type { WrittenNowhere } from "./placing";
 import type { ListedThread } from "./pull-threads";
-import { replyNowhere } from "./replying";
 import type { Replying } from "./replying";
 import type { Opens } from "./review-list";
 import type { FileComments, ThreadOnLines } from "./under-line";
@@ -79,26 +76,31 @@ export function isInItsBox(writing: BeingWritten | undefined, next: BeingWritten
   return writing !== undefined && isSameWritten(writing, next) && writing.where === next.where;
 }
 
-// The draft once the next is started: that, but where it would lose words, the one there is, as it
-// asks whether to discard them. The same one started again goes on with what's written of it, in
-// the box, and on the lines, it's started in now. And as there's no box to finish one in that shows
-// `nowhere`, as its line's gone, a new one goes on with its words.
-export function startedFrom(draft: HeldDraft, next: BeingWritten, nowhere: boolean): HeldDraft {
-  const { writing, text, losing } = draft;
-
-  if (losing === "same") {
-    return { writing: next, text: next.said ?? "", losing };
-  }
-
-  if (isSameWritten(writing, next)) {
-    return writtenOf(writing.said === undefined ? next : { ...next, said: writing.said }, text);
-  }
-
-  return nowhere && next.id === undefined ? writtenOf(next, text) : { ...draft, losing: "asked" };
+interface Started {
+  draft: HeldDraft;
+  aside: Held | undefined;
 }
 
-// What an edit is once what it's of is no longer pending: a new one in its place, under its line,
-// or to its thread, where that's written, as the review has no new one written in it.
+// The draft once the next is started, and the one there was, where that would lose words, to be set
+// aside. The same one started again goes on with what's written of it, in the box, and on the lines,
+// it's started in now.
+export function startedFrom(held: HeldDraft, next: BeingWritten): Started {
+  const { writing, text, losing } = held;
+
+  if (losing !== "same" && isSameWritten(writing, next)) {
+    const now = writing.said === undefined ? next : { ...next, said: writing.said };
+
+    return { draft: writtenOf(now, text), aside: undefined };
+  }
+
+  return {
+    draft: writtenOf(next, next.said ?? ""),
+    aside: losing === "same" ? undefined : held,
+  };
+}
+
+// What an edit is once what it's of is no longer pending as it was: a new one, under its line, or to its
+// thread, where that's written, as the review has no new one written in it.
 function anew(writing: BeingWritten): BeingWritten {
   if ("target" in writing) {
     return { target: writing.target, id: undefined, where: "line" };
@@ -110,8 +112,8 @@ function anew(writing: BeingWritten): BeingWritten {
 }
 
 // The draft while the comments and the replies are those pending: an edit of one that isn't any
-// more, as once it's sent, or deleted on another client, goes on as a new one, or where that loses
-// nothing, ends.
+// more, or says something else since, as once it's sent, or deleted or edited on another client, goes on
+// as a new one, or where that loses nothing, ends.
 export function stillWritten(
   draft: HeldDraft,
   { comments, replies }: { comments: readonly ReviewComment[]; replies: readonly Reply[] },
@@ -122,9 +124,9 @@ export function stillWritten(
     return draft;
   }
 
-  const pending: readonly { id: number }[] = "target" in writing ? comments : replies;
+  const pending: readonly { id: number; body: string }[] = "target" in writing ? comments : replies;
 
-  if (pending.some(({ id }) => id === writing.id)) {
+  if (pending.some(({ id, body }) => id === writing.id && body === writing.said)) {
     return draft;
   }
 
@@ -171,24 +173,9 @@ export function isStillRead(
         threads.some(({ thread, place }) => thread.id === writing.thread && place === undefined);
 }
 
-// What lists what's being written, where it can be written though no diff shows its line.
-export type DraftList = "review" | "pull";
-
-// What does, if anything: the review, for an edit of a comment, or for a reply, the pull request's
-// tab, while that lists its thread, by its ID. A new comment is listed by neither.
-export function draftList(
-  writing: BeingWritten,
-  isInTab: (thread: string) => boolean,
-): DraftList | undefined {
-  if ("target" in writing) {
-    return writing.id === undefined ? undefined : "review";
-  }
-
-  return isInTab(writing.thread) ? "pull" : undefined;
-}
-
-interface ShownUnder {
-  // Whether its box shows, or is to, once the diff that has its line now is read.
+// What shows what's being written, and tells whether it's known to.
+interface ShownBy {
+  // Whether its box shows.
   isShown: boolean;
   // Whether the files the groups list are known.
   isListed: boolean;
@@ -203,24 +190,28 @@ interface ShownUnder {
   isReading: (writing: BeingWritten) => boolean;
 }
 
-// What's being written, if anything, while no box shows it, as once its line is gone from its file, or
-// its thread is on none now, or gone, or, where there are words to lose, while none of the files listed
-// shows it: the bar under the diff says so, and asks whether to discard it, as its box can't. Not while
-// it's still being read whether one does.
-export function shownNowhere(
-  { writing, losing }: HeldDraft,
-  { isShown, isListed, commentsIn, onLines, isInTab, isReading, fileOf }: ShownUnder,
-): WrittenNowhere | undefined {
+// Whether nothing can show what's being written, as once its line is gone from its file, or its thread
+// from its line, or from the pull request's tab where it's written there, or none of the files listed
+// shows it. Not while it's still being read whether one does.
+export function isNowhere(
+  { writing }: HeldDraft,
+  { isShown, isListed, commentsIn, onLines, isInTab, isReading, fileOf }: ShownBy,
+): boolean {
   if (writing === undefined || isShown) {
-    return undefined;
+    return false;
   }
 
   const isKnown = isListed && !isReading(writing);
-  const isUnlisted = isKnown && losing !== "same" && fileOf(writing) === undefined;
-  const reply = isKnown ? replyIn(writing) : undefined;
+  const isUnlisted = isKnown && fileOf(writing) === undefined;
 
-  return (
-    writtenNowhere(commentIn(writing), isUnlisted ? undefined : commentsIn) ??
-    replyNowhere(reply, isUnlisted ? [] : onLines, isInTab)
-  );
+  if ("target" in writing) {
+    return (
+      writing.where === "line" &&
+      (isUnlisted || commentsIn(writing.target.path).editing === undefined)
+    );
+  }
+
+  const isOnLine = !isUnlisted && onLines.some(({ thread }) => thread.id === writing.thread);
+
+  return isKnown && !(writing.where === "line" ? isOnLine : isInTab(writing.thread));
 }

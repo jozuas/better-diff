@@ -3,8 +3,8 @@ import type { PullRequest } from "../shared/pull-request";
 import { isLockedOut } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import type { TextLook } from "./actions";
+import type { BeingWritten } from "./being-written";
 import type { ReviewComment, SentReview } from "./comments";
-import type { WrittenNowhere } from "./placing";
 import type { PullRead } from "./pull-context";
 
 // What's pending: comments, and replies to the pull request's threads.
@@ -37,8 +37,15 @@ export function pendingCount({ comments, replies }: PendingContents): number {
 }
 
 // That many of something, by what one and several are called: nothing of none.
-function counted(count: number, one: string, several: string): string[] {
+export function counted(count: number, one: string, several: string): string[] {
   return count === 0 ? [] : [`${count} ${count === 1 ? one : several}`];
+}
+
+// What there is, one after another, as "3 comments, 1 reply and the message": nothing of nothing.
+export function listed(parts: readonly string[]): string {
+  const last = parts.at(-1) ?? "";
+
+  return parts.length < 2 ? last : `${parts.slice(0, -1).join(", ")} and ${last}`;
 }
 
 // That many comments and replies.
@@ -56,13 +63,18 @@ export function reviewLabel(pending: number): string {
   return pending === 0 ? "Review" : `Review (${pending})`;
 }
 
-// What the review's headed with: which pull request it's of, if any, and what's pending.
+// What the review's headed with: which pull request it's of, if any, and how many comments, replies and
+// unfinished ones of either it has.
 export function reviewTitle(
-  { comments, replies }: PendingContents,
+  { comments, replies, unfinished }: { comments: number; replies: number; unfinished: number },
   pullRequest: Pick<PullRequest, "number"> | undefined,
 ): string {
   const title = pullRequest === undefined ? "REVIEW" : `REVIEW OF #${pullRequest.number}`;
-  const pending = pendingParts(comments.length, replies.length).join(", ");
+
+  const pending = [
+    ...pendingParts(comments, replies),
+    ...(unfinished === 0 ? [] : [`${unfinished} unfinished`]),
+  ].join(", ");
 
   return pending === "" ? title : `${title} · ${pending}`;
 }
@@ -76,56 +88,25 @@ export function isReviewing({
 }
 
 // What the bar under the diff has: what's pending, whether the branch has a pull request, and whether
-// that can be reviewed, the review last sent, while it can be restored, and what's being written under a
-// line while it shows under none, if anything.
+// that can be reviewed, and the review last sent, while it can be restored.
 export interface BarContents extends PendingContents {
   hasPull: boolean;
   reviewable: boolean;
   restorable: SentReview | undefined;
-  writtenNowhere: WrittenNowhere | undefined;
 }
 
 // Whether the bar under the diff has anything: while the branch has a pull request, or there's a review
-// to open, or a review sent can be restored, or what's being written under a line shows under none.
-export function barShows({ hasPull, restorable, writtenNowhere, ...review }: BarContents): boolean {
-  return hasPull || isReviewing(review) || restorable !== undefined || writtenNowhere !== undefined;
+// to open, or a review sent can be restored.
+export function barShows({ hasPull, restorable, ...review }: BarContents): boolean {
+  return hasPull || isReviewing(review) || restorable !== undefined;
 }
 
-// What the bar says while what's being written under a line shows under none, and what its buttons say:
-// the one that goes on with it where it's listed, where it is, and the one that leaves it, as Cancel
-// does. A new comment, which nothing lists, goes on once another line's commented on, and is discarded,
-// and an edit of one saved is, the comment staying pending as it was saved.
-interface NowhereSaid {
-  note: string;
-  show: string;
-  discard: string;
-}
+// What's said as what's being written is set aside, as nothing can show it any more.
+export function setAsideSaid(writing: BeingWritten): string {
+  const kind = "target" in writing ? "comment" : "reply";
+  const doing = writing.id === undefined ? "writing" : "editing";
 
-const nowhereSaid: Record<WrittenNowhere, NowhereSaid> = {
-  comment: {
-    note: "The comment being written is no longer in its diffs. Comment on another line to go on with it",
-    show: "Show comment",
-    discard: "Discard comment",
-  },
-  edit: {
-    note: "The comment being edited is no longer in its diffs",
-    show: "Show edit",
-    discard: "Discard edit",
-  },
-  reply: {
-    note: "The reply being written is no longer in its diffs",
-    show: "Show reply",
-    discard: "Discard reply",
-  },
-  replyEdit: {
-    note: "The reply being edited is no longer in its diffs",
-    show: "Show edit",
-    discard: "Discard edit",
-  },
-};
-
-export function writtenNowhereSaid(written: WrittenNowhere): NowhereSaid {
-  return nowhereSaid[written];
+  return `The ${kind} you were ${doing} is no longer in its diffs. It's in the review, unfinished.`;
 }
 
 // What a text box a comment or a reply is written in says: what it's called, what it shows while it's
@@ -180,6 +161,13 @@ export const editorSaid: Record<"comment" | "pullComment" | "theirComment" | "re
       ...posted,
     },
   };
+
+// What's read out as what's being written is set aside for another.
+export function keptSaid(writing: BeingWritten): string {
+  const { label } = editorSaid["target" in writing ? "comment" : "reply"];
+
+  return `${label} kept, unfinished`;
+}
 
 // Where the box says what's written goes, with what there is to say of where the comment does on the pull
 // request, if anything: that it's nowhere, as its line is gone, or else that nothing can be posted, as the

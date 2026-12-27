@@ -1,10 +1,12 @@
 // Stryker disable all: this module imports react-native, which Vitest can't load.
+import { useToast } from "@getpaseo/plugin/client/ui";
 import { useContext, useEffect, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 
+import type { Held } from "./being-written";
 import { BoxFocusContext, typedInto } from "./box-focus";
 import type { BoxFocus } from "./box-focus";
-import { lostFor } from "./box-followed";
+import { lostFor, whileUnknown } from "./box-followed";
 import type { Opens } from "./box-followed";
 import type { DraftStore } from "./draft-store";
 import type { Drafting } from "./drafting";
@@ -12,6 +14,7 @@ import type { FileInto } from "./focus-into";
 import type { Open } from "./groups";
 import { takesText } from "./key-events";
 import type { PageKeyboardEvent } from "./keyboard";
+import { setAsideSaid } from "./review-text";
 import type { DraftPlace } from "./starting";
 import { ignoreTypedOn } from "./typed-keys";
 import { useLatest } from "./web";
@@ -133,15 +136,14 @@ function useOpened(opens: Opens | undefined, onOpen: (file: FileInto) => void): 
 // While focus is lost from the box of what's being written, as that went from the page other than by the
 // person's own doing, as an agent commits its line: what's typed on goes into it, and the diff that shows
 // its line now opens, where the box takes focus back, or once that's given up, does nothing, until whoever
-// types it pauses. Whether the box shows, or is to, as it does then.
+// types it pauses.
 export function useFollowedBox(
   { drafts, draft }: Pick<Drafting, "drafts" | "draft">,
   place: Pick<DraftPlace, "fileOf" | "isReading" | "onOpen">,
   open: Open | undefined,
-): boolean {
+): void {
   const box = useContext(BoxFocusContext);
   const isLost = useSyncExternalStore(box.subscribe, box.isLost);
-  const isShown = useSyncExternalStore(box.subscribe, box.isShown);
   const lost = isLost ? lostFor(draft.writing, place, open) : undefined;
   const patience = lost?.patience;
 
@@ -155,6 +157,35 @@ export function useFollowedBox(
       }),
     [box, patience],
   );
+}
 
-  return isShown || isLost;
+// Once nothing's been able to show what's being written for a while, by whether its box shows, sets it
+// aside, and says so, or leaves it, where it says nothing.
+export function useSetAside(
+  drafts: DraftStore,
+  isNowhere: (isShown: boolean) => boolean,
+  onAside: (held: Held) => void,
+): void {
+  const box = useContext(BoxFocusContext);
+  const waits = isNowhere(useSyncExternalStore(box.subscribe, box.isShown));
+  const toast = useToast();
+
+  const latest = useLatest(() => {
+    const held = drafts.now();
+
+    drafts.end();
+
+    if (held.losing !== "same") {
+      onAside(held);
+      toast.show(setAsideSaid(held.writing));
+    }
+  });
+
+  useEffect(
+    () =>
+      after(waits ? whileUnknown : undefined, () => {
+        latest.current();
+      }),
+    [waits, latest],
+  );
 }

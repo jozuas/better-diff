@@ -156,6 +156,22 @@ test("an edit of a comment none pending has, or that says something else, change
   });
 });
 
+test("a comment edited is unfinished only where the edit is, whatever it was, and stays on its lines", () => {
+  fc.assert(
+    fc.property(oneOfSome, commentBody, ({ comments, each }, body) => {
+      const review = { ...noReview, comments };
+      const edit: ReviewChange = { kind: "edit", id: each.id, body, said: each.body };
+      const { unfinished: _unfinished, ...finished } = { ...each, body };
+
+      expect(changedBy(review, [edit]).comments).toContainEqual(finished);
+      expect(changedBy(review, [{ ...edit, unfinished: true }]).comments).toContainEqual({
+        ...finished,
+        unfinished: true,
+      });
+    }),
+  );
+});
+
 test("changes are made one after another, each on what those before it made", () => {
   fc.assert(
     fc.property(fc.array(reviewChange, { maxLength: 6 }), fc.nat(6), (changes, at) => {

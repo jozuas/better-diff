@@ -56,15 +56,23 @@ export const committedLines = [
   { oldLineNumber: null, newLineNumber: 5, type: "add", content: "delta" },
 ];
 
-// The pending comment that says each of the body's lines, under its line or in the review.
-export function pending(scope: Page | Locator, body: string): Locator {
-  let shown = scope.getByRole("group", { name: "Pending review comment", exact: true });
+// The comment of the name that says each of the body's lines, under its line or in the review.
+function saying(scope: Page | Locator, name: string, body: string): Locator {
+  let shown = scope.getByRole("group", { name, exact: true });
 
   for (const said of body.split("\n")) {
     shown = shown.filter({ hasText: said });
   }
 
   return shown;
+}
+
+export function pending(scope: Page | Locator, body: string): Locator {
+  return saying(scope, "Pending review comment", body);
+}
+
+export function unfinished(scope: Page | Locator, body: string): Locator {
+  return saying(scope, "Unfinished review comment", body);
 }
 
 // The lines something on others now says it was on.

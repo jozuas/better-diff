@@ -108,7 +108,7 @@ test("the review says why each verdict can't be chosen, and why it can't be post
     ].map((given) => viewOf({ state: nothing, trying: commenting, ...given }).refused),
   ).toStrictEqual([
     "Needs a comment or a message",
-    "Add the comment you're writing, or a message",
+    "Finish your comment, or add a message",
     "None of the 2 comments can be posted: each says why",
   ]);
 });
@@ -133,11 +133,11 @@ test("the review says what it needs before its first button does anything, where
     viewOf({ whose: without, messageTo: "agent" }).needs,
   ]).toStrictEqual([
     "Needs a comment or a message",
-    "Add the comment you're writing, or a message",
+    "Finish your comment, or add a message",
     undefined,
     undefined,
     "Comment on a line to send it to an agent",
-    "Add the comment you're writing to send it to an agent",
+    "Finish your comment to send it to an agent",
     undefined,
     undefined,
     "Your message is for #12, which this branch doesn't have now",
@@ -182,11 +182,36 @@ test("before it goes to an agent, the review says what the agent gets that's not
   expect(viewOf({ replies, messageTo: 12, unsaved: written }).agentNotes).toStrictEqual([
     "With your message to #12",
     "2 replies stay pending for #12",
-    "1 comment you're still writing isn't part of it",
+    "1 comment you haven't finished isn't part of it",
   ]);
   expect(viewOf({ whose: { kind: "none" }, replies, messageTo: "agent" }).agentNotes).toStrictEqual(
     [],
   );
+});
+
+test("a review goes without the comments and replies that aren't finished, which it says, and isn't sent to an agent with those alone", () => {
+  const unfinished = { id: 2, unfinished: true } as const;
+  const replies = [replyOf(), replyOf({ id: 2, unfinished: true })];
+  const some = viewOf({ comments: [{ id: 1 }, unfinished], replies, unsaved: written });
+  const alone = viewOf({ whose: own, state: nothing, comments: [unfinished] });
+
+  expect(some).toMatchObject({
+    title: "REVIEW OF #12 · 1 comment, 1 reply, 3 unfinished",
+    hasComments: true,
+    agentNotes: [
+      "1 reply stays pending for #12",
+      "2 comments and 1 reply you haven't finished aren't part of it",
+    ],
+  });
+  expect(some.asks).toMatchObject({
+    warnings: ["2 comments and 1 reply you haven't finished aren't part of it"],
+  });
+  expect(alone).toMatchObject({
+    title: "REVIEW OF #12 · 1 unfinished",
+    hasComments: false,
+    primary: "post",
+    needs: "Finish your comment, or add a message",
+  });
 });
 
 test("while the review's on its way, it says where to, and asks nothing", () => {
@@ -225,7 +250,8 @@ test("the review says what came of the last try, unless something keeps it from 
 test("what's being written in the review is told apart by what it's of", () => {
   const target = { path: "a.txt", side: "new", line: 1 } as const;
   const editing = { target, id: 1, where: "list" } as const;
-  const replying = { thread: "t1", id: 1, said: "", where: "list", keyed: false } as const;
+  const { pullRequest: page } = replyOf();
+  const replying = { pullRequest: page, thread: "t1", id: 1, said: "", where: "list" } as const;
   const { value: unwritten } = { value: undefined };
 
   const each = [

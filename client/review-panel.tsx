@@ -28,10 +28,7 @@ interface Reviewed {
   branch: Branch | null | undefined;
 }
 
-type GivenProps = Omit<
-  ReviewDialogProps,
-  "listing" | "unsaved" | "sent" | "posting" | "view" | "asking"
->;
+type GivenProps = Omit<ReviewDialogProps, "listing" | "sent" | "posting" | "view" | "asking">;
 
 export interface ReviewPanelProps extends GivenProps, Reviewed {
   // What's being written that isn't saved, if anything.
@@ -77,7 +74,6 @@ export function ReviewPanel({ unsaved: unsavedNow, ...props }: ReviewPanelProps)
                   sent={sent}
                   posting={posting}
                   listing={listing}
-                  unsaved={unsaved}
                   view={view}
                   asking={asking}
                 />

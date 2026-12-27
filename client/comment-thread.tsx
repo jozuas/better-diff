@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { useContext, useId, useLayoutEffect, useRef } from "react";
 import { View } from "react-native";
 
+import { isUnfinished } from "../shared/unfinished";
 import { CommentEditor } from "./comment-editor";
 import type { DraftInput } from "./comment-editor";
 import { useCommentStyles } from "./comment-styles";
@@ -21,14 +22,14 @@ import { LineAboveContext } from "./show-box";
 import type { Thread } from "./under-line";
 
 interface EditedCommentProps {
-  comment: number;
+  comment: ReviewComment;
   editing: Editing;
   quotes: Quotes;
   review: Review;
   theme: PluginTheme;
 }
 
-// Where the comment with the ID is edited, under its line, which keys that move focus to it move
+// Where the comment is edited, under its line, which keys that move focus to it move
 // focus into. Focus goes back to the comment once it's saved or left.
 function EditedComment({
   comment,
@@ -37,17 +38,18 @@ function EditedComment({
   review,
   theme,
 }: EditedCommentProps): ReactElement {
+  const { id } = comment;
   const input = useRef<DraftInput>(null);
   const focus = useContext(KeyboardFocusContext);
 
   useLayoutEffect(
     () =>
-      focus.addComment(comment, {
+      focus.addComment(id, {
         focus: () => {
           input.current?.focus();
         },
       }),
-    [focus, comment],
+    [focus, id],
   );
 
   return (
@@ -56,8 +58,9 @@ function EditedComment({
       target={editing.target}
       changed={<LinesChanged change={review.changes.written} quotes={quotes} theme={theme} />}
       kept={editing.said}
+      isUnfinished={isUnfinished(comment)}
       onLeave={() => {
-        focus.backToComment(comment);
+        focus.backToComment(id);
       }}
       inputRef={input}
       theme={theme}
@@ -81,7 +84,7 @@ interface ThreadCommentProps extends OnLines {
 function ThreadComment({ comment, editing, ...shown }: ThreadCommentProps): ReactElement {
   return editing?.id === comment.id ? (
     <EditedComment
-      comment={comment.id}
+      comment={comment}
       editing={editing}
       quotes={shown.quotes}
       review={shown.review}

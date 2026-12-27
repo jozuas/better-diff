@@ -21,3 +21,8 @@ export function savedIn(
 export function withoutId({ id: _id, ...comment }: ReviewComment): Omit<ReviewComment, "id"> {
   return comment;
 }
+
+// The comment once it's saved, as it's finished then, whether or not it was.
+export function finished({ unfinished: _unfinished, ...comment }: ReviewComment): ReviewComment {
+  return comment;
+}

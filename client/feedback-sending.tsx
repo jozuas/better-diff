@@ -8,6 +8,7 @@ import { diffRpc } from "../shared/diff";
 import type { Reply } from "../shared/replies";
 import type { Addressee, ReviewChange } from "../shared/review";
 import { keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
+import { finishedOf } from "../shared/unfinished";
 import { AgentChoosing } from "./agent-choosing";
 import type { AgentChoice } from "./agent-choosing";
 import { branchInput } from "./branch-query";
@@ -90,14 +91,15 @@ function useReviewServer({
 // Sends the review to the agent chosen, with the message, unless it's being sent already, while the
 // review says it's being sent, and says what came of it. The comments sent no longer pend, and once
 // some are, the message is empty again, unless it's changed since, and the review sent is kept. Once
-// they all are, the review closes.
+// all those finished are, the review closes.
 function useSend(review: SendingProps): (agents: AgentServer, to: Destination) => Promise<void> {
   const server = useReviewServer(review);
   const { startsAnew: starts } = useContext(SendsThreadsContext);
   const latest = useLatest({ ...review, starts });
 
   return async (agents, to) => {
-    const { comments, message, messageTo, directory, onChange, starts: isAnew } = latest.current;
+    const { message, messageTo, directory, onChange, starts: isAnew } = latest.current;
+    const comments = finishedOf(latest.current.comments);
 
     await latest.current.attempts.onSending(async () => {
       const told = await feedbackTo({ ...agents, ...server }, directory, comments, to, {
@@ -137,7 +139,7 @@ interface FeedbackSendingProps extends SendingProps {
 }
 
 // What sends the review to an agent, chosen from those in the workspace as they are once the menu
-// opens, while a comment's pending.
+// opens, while a comment that's finished is pending.
 export function FeedbackSending({ children, ...review }: FeedbackSendingProps): ReactElement {
   const { workspace, comments, attempts } = review;
   const send = useSend(review);
@@ -146,7 +148,7 @@ export function FeedbackSending({ children, ...review }: FeedbackSendingProps): 
   return (
     <AgentChoosing
       workspace={workspace}
-      disabled={attempts.sending || comments.length === 0}
+      disabled={attempts.sending || finishedOf(comments).length === 0}
       onNothing={(said) => {
         attempts.tell(agentTold({ message: said, variant: "warning" }));
       }}

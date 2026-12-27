@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { commentOn, place, placedComments, postable, pullRequest } from "../test/posting";
 import { threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
+import { noneUnfinished } from "../test/review-parts";
 import type { Whose } from "./destinations";
 import { questionOf, refusalIn, toAsk } from "./post-question";
 import type { PostQuestion, ToAsk } from "./post-question";
@@ -25,7 +26,7 @@ const saved: Parameters<typeof toAsk>[3] = {
   written: "",
   apart: undefined,
   messageTo: undefined,
-  unsaved: undefined,
+  unfinished: noneUnfinished,
   threads: [],
 };
 

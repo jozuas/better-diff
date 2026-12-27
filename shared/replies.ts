@@ -1,6 +1,8 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
+import { unfinished } from "./unfinished";
+
 const replyId = z.int().positive();
 
 // The comments of a thread as a reply to it was saved, by GitHub's IDs, where the thread's to be
@@ -15,6 +17,7 @@ export const reply = z.object({
   thread: z.string(),
   body: z.string(),
   resolves: seenComments.exactOptional(),
+  unfinished,
 });
 
 export type Reply = z.infer<typeof reply>;
@@ -23,14 +26,15 @@ export type Reply = z.infer<typeof reply>;
 export const replyChange = z.discriminatedUnion("kind", [
   // A reply made: pending after those made before it, unless one already has its id.
   z.object({ kind: z.literal("add"), reply }),
-  // What a reply edited says, and whether it resolves its thread from then on, but only while it says
-  // what it said as the edit started.
+  // What a reply edited says, and whether it resolves its thread from then on, and whether it's finished,
+  // but only while it says what it said as the edit started.
   z.object({
     kind: z.literal("edit"),
     id: replyId,
     body: z.string(),
     said: z.string(),
     resolves: seenComments.exactOptional(),
+    unfinished,
   }),
   z.object({ kind: z.literal("delete"), id: replyId }),
 ]);

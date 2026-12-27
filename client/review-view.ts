@@ -2,6 +2,7 @@ import type { Verdict } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import type { Reply } from "../shared/replies";
 import type { Addressee, ReviewComment } from "../shared/review";
+import { finishedOf } from "../shared/unfinished";
 import { reviewPrompt } from "./comments";
 import { destinationsOf, destinationsTo, startsTo } from "./destinations";
 import type { Destinations, Whose } from "./destinations";
@@ -23,7 +24,9 @@ import type { MessageText } from "./posting-said";
 import type { ReviewNotice } from "./posting-told";
 import type { Replies } from "./replying";
 import type { Review } from "./review-context";
-import { agentNeedsSaid, unsavedNote } from "./unsaved";
+import { reviewTitle } from "./review-text";
+import { agentNeedsSaid, unfinishedCount, unfinishedNote, unfinishedOf } from "./unfinished";
+import type { Unsaved } from "./unsaved";
 
 // The attempts to send the review, or to post it: whether one's being made, and whether it posts it, what
 // there is to say of the last, and the verdict to post it with, where it takes one.
@@ -37,6 +40,9 @@ export interface Trying {
 // What the review shows by whose pull request it's of, and what can be done with it now.
 export interface ReviewView extends Destinations {
   pullRequest: PullRequest | undefined;
+  // What it's headed with, and whether it has a comment that can be sent.
+  title: string;
+  hasComments: boolean;
   // Whether it takes a verdict, as one of someone else's pull request does, and the one it's posted with.
   takesVerdict: boolean;
   verdict: Verdict;
@@ -57,14 +63,22 @@ export interface ReviewView extends Destinations {
   agentNotes: string[];
 }
 
-interface Shown extends Pick<PostFacts, "apart" | "messageTo" | "unsaved" | "threads"> {
+interface Pending {
+  // Those pending.
+  comments: readonly Pick<ReviewComment, "id" | "unfinished">[];
+  replies: readonly Reply[];
+}
+
+interface Shown extends Pending, Pick<PostFacts, "apart" | "messageTo" | "unfinished" | "threads"> {
   whose: Whose;
   state: PostState;
   trying: Trying;
-  // Those pending.
-  comments: readonly Pick<ReviewComment, "id">[];
-  replies: readonly Reply[];
   written: string;
+}
+
+interface Given extends Omit<Shown, "unfinished"> {
+  // What's being written that isn't saved, if anything.
+  unsaved: Unsaved | undefined;
 }
 
 // What's being written in the review, or under a line, by what tells it apart from anything else that
@@ -108,23 +122,23 @@ function repliesStay(replies: number, pullRequest: PullRequest | undefined): str
 
 // Why the review can't be posted with the verdict, as it says it, if it can't.
 function refusedSaid(
-  { whose, state, comments, unsaved }: Shown,
+  { whose, state, comments, unfinished }: Shown,
   verdict: Verdict,
 ): string | undefined {
   const refusal = refusalIn(whose, state, verdict);
 
-  return refusal && refusalSaid(refusal, comments.length, unsaved);
+  return refusal && refusalSaid(refusal, comments.length, unfinished);
 }
 
 // What the review needs before it can go to the first of its destinations, but where its verdicts, or a
 // notice, say so.
 function needsNow(
-  { whose, state, comments, messageTo, unsaved }: Shown,
+  { whose, state, comments, messageTo, unfinished }: Shown,
   primary: Destinations["primary"],
   refused: string | undefined,
 ): string | undefined {
   if (primary === "agent") {
-    return comments.length === 0 ? agentNeedsSaid(unsaved) : undefined;
+    return comments.length === 0 ? agentNeedsSaid(unfinished) : undefined;
   }
 
   if (primary === "post") {
@@ -134,8 +148,15 @@ function needsNow(
   return whose.kind === "none" ? elsewhereSaid(messageTo) : undefined;
 }
 
-export function reviewView(shown: Shown): ReviewView {
-  const { whose, state, trying, comments, replies, messageTo: given, unsaved } = shown;
+export function reviewView({ unsaved, ...pending }: Given): ReviewView {
+  const shown: Shown = {
+    ...pending,
+    comments: finishedOf(pending.comments),
+    replies: finishedOf(pending.replies),
+    unfinished: unfinishedOf(pending, unsaved),
+  };
+
+  const { whose, state, trying, comments, replies, messageTo: given, unfinished } = shown;
   const pullRequest = pullOf(whose);
   const takesVerdict = whose.kind === "other";
   const verdict = takesVerdict ? trying.verdict : "COMMENT";
@@ -148,6 +169,15 @@ export function reviewView(shown: Shown): ReviewView {
   return {
     ...goes,
     pullRequest,
+    title: reviewTitle(
+      {
+        comments: comments.length,
+        replies: replies.length,
+        unfinished: unfinishedCount(unfinished),
+      },
+      pullRequest,
+    ),
+    hasComments,
     takesVerdict,
     verdict,
     asks: trying.sending ? "never" : toAsk(whose, state, verdict, shown),
@@ -162,7 +192,7 @@ export function reviewView(shown: Shown): ReviewView {
     agentNotes: [
       ...misaddressed(given, "agent"),
       ...repliesStay(replies.length, pullRequest),
-      ...unsavedNote(unsaved),
+      ...unfinishedNote(unfinished),
     ],
   };
 }

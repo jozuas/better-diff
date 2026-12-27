@@ -7,9 +7,18 @@ import { commitTwice } from "./commits";
 import { askAbout } from "./discussed";
 import { expect, test } from "./fixtures";
 import { button } from "./panel";
-import { onPull, postAs, verdictOption } from "./posting";
-import { comment, editor, messageBox, openReview, pending, review, startComment } from "./review";
-import { buttonIn, pendingReply, reply, replyEditor, threadOf } from "./threads";
+import { onPull, postAs } from "./posting";
+import {
+  comment,
+  editor,
+  messageBox,
+  openReview,
+  pending,
+  review,
+  startComment,
+  unfinished,
+} from "./review";
+import { buttonIn, pendingReply, reply, replyEditor, threadOf, unfinishedReply } from "./threads";
 
 const discard = "Discard draft?";
 const onBravo: ThreadPlace = { kind: "lines", on: [{ path: "a.txt", side: "new", line: 3 }] };
@@ -28,7 +37,7 @@ function repliesIn(opened: Locator): Locator {
   return opened.getByRole("list", { name: "Replies on a.txt", exact: true });
 }
 
-test("starting an edit in the review, with focus in its message or its verdict before, closes it for what's being written under its line, with focus there", async ({
+test("an edit started in the review sets aside what's being written under its line, with the review still open, and its message as it was", async ({
   app,
   page,
   repository,
@@ -45,23 +54,21 @@ test("starting an edit in the review, with focus in its message or its verdict b
   await messageBox(opened).fill("All in all");
   await buttonIn(pending(opened, "Not needed"), "Edit review comment").click();
 
-  await expect(opened).toHaveCount(0);
-  await expect(editor(page)).toBeFocused();
-  await expect(button(page, discard)).toBeVisible();
-
-  await page.keyboard.type(" more");
-  await openReview(page, 1);
+  await expect(editor(opened)).toBeFocused();
+  await expect(editor(opened)).toHaveValue("Not needed");
+  await expect(unfinished(opened, "Half a thought")).toBeVisible();
   await expect(messageBox(opened)).toHaveValue("All in all");
-  await verdictOption(opened, "Approve").click();
-  await expect(verdictOption(opened, "Approve")).toBeFocused();
-  await buttonIn(pending(opened, "Not needed"), "Edit review comment").click();
+  await expect(button(page, discard)).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
 
   await expect(opened).toHaveCount(0);
-  await expect(editor(page)).toBeFocused();
-  await expect(editor(page)).toHaveValue("Half a thought more");
+  await expect(editor(page)).toHaveCount(0);
+  await expect(unfinished(page, "Half a thought")).toBeVisible();
 });
 
-test("an edit of a reply left in the review as that closes goes on under its thread's line, once a comment's started", async ({
+test("an edit of a reply left in the review as that closes is set aside under its thread, once a comment's started", async ({
   app,
   page,
   repository,
@@ -81,9 +88,9 @@ test("an edit of a reply left in the review as that closes goes on under its thr
   await expect(replyEditor(page)).toHaveCount(0);
   await startComment(page, "delta");
 
-  await expect(replyEditor(threadOf(page, "grace"))).toBeFocused();
-  await expect(replyEditor(page)).toHaveValue("Renamed both");
-  await expect(editor(page)).toHaveCount(0);
+  await expect(editor(page)).toBeFocused();
+  await expect(unfinishedReply(threadOf(page, "grace"), "Renamed both")).toBeVisible();
+  await expect(pendingReply(page, "Renamed it")).toHaveCount(0);
 });
 
 test("a comment being written stays as the review's posted, and focus goes back to it", async ({

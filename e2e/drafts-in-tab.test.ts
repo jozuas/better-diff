@@ -1,4 +1,3 @@
-import { writeFile } from "../test/repository";
 import { sidebarTab } from "./commits";
 import { expect, test } from "./fixtures";
 import { button, openFile } from "./panel";
@@ -7,7 +6,6 @@ import {
   answerGitHub,
   buttonIn,
   listedThread,
-  onSide,
   pendingReply,
   pressOnRow,
   pullIn,
@@ -15,11 +13,10 @@ import {
   sectionOf,
   showPull,
   threadBy,
-  threadOf,
   threadRow,
+  unfinishedReply,
 } from "./threads";
 
-const discard = "Discard draft?";
 const gone = { kind: "nowhere", why: "gone", path: "a.txt" } as const;
 
 test("a reply written in its thread's row stays while another tab shows, and as its thread is resolved on GitHub, in a section that's collapsed, and one that's typed in then keeps focus", async ({
@@ -59,7 +56,7 @@ test("a reply written in its thread's row stays while another tab shows, and as 
   await expect(replyEditor(listedThread(page, "grace"))).toHaveValue("So it's heard");
 });
 
-test("starting a comment while a reply's written in its thread's row goes to that, showing the sidebar and the Pull request tab, where Escape discards it, with focus on the row", async ({
+test("starting a comment while a reply's written in its thread's row sets the reply aside there, unfinished, though another tab shows, or none", async ({
   app,
   page,
   repository,
@@ -70,44 +67,29 @@ test("starting a comment while a reply's written in its thread's row goes to tha
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
   await showPull(page);
   await pressOnRow(page, "grace", "Reply to thread");
-  await page.keyboard.type("So it's heard");
+  await page.keyboard.type("So it's");
   await sidebarTab(page, "Files").click();
   await button(page, "Hide sidebar").click();
   await startComment(page, "BRAVO");
 
-  await expect(replyEditor(pullIn(page))).toBeFocused();
-  await expect(replyEditor(page)).toHaveValue("So it's heard");
-  await expect(buttonIn(pullIn(page), discard)).toBeVisible();
-  await expect(editor(page)).toHaveCount(0);
+  await expect(editor(page)).toBeFocused();
+  await expect(button(page, "Review (1)")).toBeVisible();
 
-  await page.keyboard.press("Escape");
+  await button(page, "Show sidebar").click();
+  await showPull(page);
 
-  await expect(replyEditor(page)).toHaveCount(0);
-  await expect(threadRow(page, "grace")).toBeFocused();
-});
+  const aside = unfinishedReply(listedThread(page, "grace"), "So it's");
 
-test("a reply being written to a thread whose line is gone from the diffs goes on in the thread's row, once another comment's started", async ({
-  app,
-  page,
-  repository,
-}) => {
-  changeA(repository);
-
-  const github = await answerGitHub(page, [{ thread: threadBy("grace"), place: onSide("new", 3) }]);
-
-  await app.openPanel();
-  await openFile(page, "MODIFIED FILES (1)", "a.txt");
-  await buttonIn(threadOf(page, "grace"), "Reply to thread").click();
-  await replyEditor(page).fill("So it's heard");
-  github.places.set("grace", gone);
-  writeFile(repository, "a.txt", "kept\nalpha\nBravo\ncharlie\ndelta\n");
-  await expect(button(page, "Discard reply")).toBeVisible();
-  await startComment(page, "Bravo");
+  await expect(aside).toContainText("Unfinished");
+  await buttonIn(aside, "Edit reply").click();
 
   await expect(replyEditor(listedThread(page, "grace"))).toBeFocused();
-  await expect(replyEditor(page)).toHaveValue("So it's heard");
-  await expect(button(page, "Discard reply")).toHaveCount(0);
-  await expect(buttonIn(pullIn(page), discard)).toBeVisible();
+  await expect(buttonIn(pullIn(page), "Save reply")).toHaveText("Add reply");
+
+  await replyEditor(page).fill("So it's heard");
+  await page.keyboard.press("Enter");
+
+  await expect(pendingReply(listedThread(page, "grace"), "So it's heard")).toBeFocused();
 });
 
 test("a reply pending to a thread that's gone from GitHub is edited where the Pull request tab lists it", async ({

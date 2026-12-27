@@ -79,9 +79,10 @@ export function placedComment(
   comment: ReviewComment,
   versions: Versions | undefined,
 ): ReviewComment | undefined {
+  const { id, body, unfinished } = comment;
   const target = placedIn(comment, versions);
 
-  return target && { ...target, id: comment.id, body: comment.body };
+  return target && { ...target, id, body, ...(unfinished && { unfinished }) };
 }
 
 function editingOn(
@@ -102,23 +103,6 @@ function editingOn(
   }
 
   return target === editing.target ? editing : { ...editing, target };
-}
-
-// What's being written under a line while it shows under none: a new comment, or an edit of one
-// saved, which stays pending as it was saved.
-export type WrittenNowhere = "comment" | "edit" | "reply" | "replyEdit";
-
-// What's being written under a line, if anything, while it shows under none, as while its line is
-// changed or removed, by what shows under the lines of each file's diffs.
-export function writtenNowhere(
-  editing: Editing | undefined,
-  commentsIn: ((path: string) => Pick<FileComments, "editing">) | undefined,
-): WrittenNowhere | undefined {
-  if (editing?.where !== "line" || commentsIn?.(editing.target.path).editing !== undefined) {
-    return undefined;
-  }
-
-  return editing.id === undefined ? "comment" : "edit";
 }
 
 // The comments pending on each file, by its path, as Threads has them, as they're placed in the

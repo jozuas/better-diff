@@ -74,9 +74,12 @@ export function needsBranch({ base, start }: CommentTarget): boolean {
 // What a comment says: anything, newlines, `\r`, tabs and non-ASCII among it.
 export const commentBody = fc.string({ unit: "binary", maxLength: 10 });
 
+// What marks one that isn't finished, where it's generated.
+export const unfinished = fc.constant(true as const);
+
 const reviewComment: fc.Arbitrary<ReviewComment> = fc
   .record(
-    { ...targetParts, id: fc.integer({ min: 1, max: 20 }), body: commentBody },
+    { ...targetParts, id: fc.integer({ min: 1, max: 20 }), body: commentBody, unfinished },
     { requiredKeys: ["path", "side", "line", "id", "body"], noNullPrototype: true },
   )
   .filter(canBe);
@@ -105,7 +108,13 @@ export const addressee = fc.constantFrom<Addressee[]>("agent", 12, 13);
 export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
   reviewComment.map((comment): ReviewChange => ({ kind: "add", comment })),
   fc.record(
-    { kind: fc.constant("edit" as const), id: commentId, body: commentBody, said: commentBody },
+    {
+      kind: fc.constant("edit" as const),
+      id: commentId,
+      body: commentBody,
+      said: commentBody,
+      unfinished,
+    },
     { requiredKeys: ["kind", "id", "body"], noNullPrototype: true },
   ),
   fc.record({ kind: fc.constant("delete" as const), id: commentId }, { noNullPrototype: true }),
@@ -129,7 +138,7 @@ export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
   fc.record(
     {
       kind: fc.constant("restore" as const),
-      comments: fc.array(reviewComment, { maxLength: 3 }),
+      comments: fc.uniqueArray(reviewComment, { selector: ({ id }) => id, maxLength: 3 }),
       message: commentBody,
       messageTo: addressee,
     },

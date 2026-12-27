@@ -3,16 +3,15 @@ import { createContext } from "react";
 import type { PullThread, ThreadsRead } from "../shared/pull-threads";
 import type { Reply, ReplyChange } from "../shared/replies";
 import { bodyOf } from "../shared/review";
+import { asUnfinished } from "../shared/unfinished";
 import { idAfter } from "./comments";
 import type { DraftBox, SavesOtherwise } from "./drafts";
 import type { ListedKey } from "./focus-into";
-import type { WrittenNowhere } from "./placing";
 import { placeOf } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
 import { isResolvable, isToResolve, resolvesNote } from "./resolves";
 import type { Visitable } from "./review-keys";
 import type { Note } from "./review-text";
-import type { ThreadOnLines } from "./under-line";
 
 // The replies pending on the workspace, to threads of any of its pull requests, in the order they were
 // made, and what changes them.
@@ -24,10 +23,11 @@ export interface KeptReplies {
 // The panel's, and none outside it.
 export const KeptRepliesContext = createContext<KeptReplies | undefined>(undefined);
 
-// A reply being written to a thread, by its ID on GitHub: a new one, or an edit of the one with the id,
-// with what that said as it started, at the thread's end, under its line, or where the sidebar lists it,
-// or an edit where the review lists the reply.
+// A reply being written to a thread, by its ID on GitHub, of the pull request with the page: a new one,
+// or an edit of the one with the id, with what that said as it started, at the thread's end, under its
+// line, or where the sidebar lists it, or an edit where the review lists the reply.
 export interface Replying {
+  pullRequest: string;
   thread: string;
   id: number | undefined;
   said: string;
@@ -38,8 +38,8 @@ export interface Replying {
 }
 
 // The replies pending to the threads of the branch's pull request, and what writes them, one at a
-// time, and none while a comment's written, as a comment is. Starting or editing one while what's
-// being written would be lost goes to that instead.
+// time, and none while a comment's written, as a comment is. Starting or editing one sets aside what's
+// being written, where that would be lost.
 export interface Replies extends DraftBox {
   // Those to the thread, by its ID.
   to: (thread: string) => readonly Reply[];
@@ -121,16 +121,15 @@ export function showsFolded(
   return folded.has(thread) && writtenThere(replying, thread, "line") === undefined;
 }
 
-// What saves what's written as a reply on the page's pull request, if it says anything: a new one,
-// after all those pending on the workspace, or an edit, which `resolves` its thread, while it has just
-// the comments given, by their IDs, or doesn't.
+// What saves what's written as a reply, if it says anything: a new one, after all those pending on the
+// workspace, or an edit, which `resolves` its thread, while it has just the comments given, by their
+// IDs, or doesn't.
 function replySaved(
   replies: readonly Reply[],
-  page: string,
-  { thread, id, said }: Pick<Replying, "thread" | "id" | "said">,
+  { pullRequest, thread, id, said }: Replying,
   text: string,
   resolves: Reply["resolves"],
-): ReplyChange | undefined {
+): Extract<ReplyChange, { kind: "add" | "edit" }> | undefined {
   const body = bodyOf(text);
 
   if (body === undefined) {
@@ -140,8 +139,27 @@ function replySaved(
   const more = resolves === undefined ? {} : { resolves };
 
   return id === undefined
-    ? { kind: "add", reply: { id: idAfter(replies), pullRequest: page, thread, body, ...more } }
+    ? { kind: "add", reply: { id: idAfter(replies), pullRequest, thread, body, ...more } }
     : { kind: "edit", id, body, said, ...more };
+}
+
+// What sets aside what's written of a reply, as another comment or reply is started: the same as saving
+// it, but for it's not finished then. An edit resolves the thread if the reply did.
+export function replySetAside(
+  replies: readonly Reply[],
+  replying: Replying,
+  text: string,
+): ReplyChange[] {
+  const edited = replies.find(({ id }) => id === replying.id);
+  const change = replySaved(replies, replying, text, edited?.resolves);
+
+  if (change === undefined) {
+    return [];
+  }
+
+  return change.kind === "add"
+    ? [{ kind: "add", reply: asUnfinished(change.reply) }]
+    : [asUnfinished(change)];
 }
 
 // What the reply with the id takes focus as, and is shown as.
@@ -175,8 +193,8 @@ export function repliesOf(
   function save(text: string, resolves?: Reply["resolves"]): void {
     onEnd();
 
-    if (kept !== undefined && page !== undefined && replying !== undefined) {
-      const change = replySaved(kept.replies, page, replying, text, resolves);
+    if (kept !== undefined && replying !== undefined) {
+      const change = replySaved(kept.replies, replying, text, resolves);
 
       if (change !== undefined) {
         kept.onChange(change);
@@ -214,10 +232,12 @@ export function repliesOf(
     pending,
     replying,
     onReply: (thread, where, fromRow = false) => {
-      onStart({ thread, id: undefined, said: "", where, fromRow });
+      if (page !== undefined) {
+        onStart({ pullRequest: page, thread, id: undefined, said: "", where, fromRow });
+      }
     },
-    onEdit: ({ thread, id, body }, where) => {
-      onStart({ thread, id, said: body, where });
+    onEdit: ({ pullRequest, thread, id, body }, where) => {
+      onStart({ pullRequest, thread, id, said: body, where });
     },
     otherwise: savesOtherwise(),
     noteOf: (reply) => (pull === undefined ? undefined : resolvesNote(reply, pull)),
@@ -247,25 +267,4 @@ export function visitableReplies(
       at: placeOf(each),
     })),
   );
-}
-
-// What's being written to a thread, if anything, while it shows nowhere: under no line, as the thread's
-// on none now, or where the pull request's tab lists the thread, by its ID, as it doesn't any more.
-export function replyNowhere(
-  replying: Replying | undefined,
-  onLines: readonly ThreadOnLines[],
-  isInTab: (thread: string) => boolean,
-): WrittenNowhere | undefined {
-  if (replying === undefined) {
-    return undefined;
-  }
-
-  const { thread: to, id, where } = replying;
-  const shows = where === "line" ? onLines.some(({ thread }) => thread.id === to) : isInTab(to);
-
-  if (shows) {
-    return undefined;
-  }
-
-  return id === undefined ? "reply" : "replyEdit";
 }

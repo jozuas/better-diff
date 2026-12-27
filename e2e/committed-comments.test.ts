@@ -24,6 +24,7 @@ import {
   prompt,
   sendTo,
   startComment,
+  unfinished,
 } from "./review";
 
 // The button that starts a comment on the line the pointer is over.
@@ -49,7 +50,7 @@ test("an added or unchanged line of the branch's committed diff is commented on 
   expect(status(repository)).toBe("");
 });
 
-test("a comment being written on a committed file asks in its box alone, and is gone back to from another file, though the branch has no pull request and no comment is pending", async ({
+test("a comment being written on a committed file asks in its box alone, and is set aside for one on another file, though the branch has no pull request and no comment is pending", async ({
   app,
   page,
   repository,
@@ -69,8 +70,12 @@ test("a comment being written on a committed file asks in its box alone, and is 
   await startComment(page, "bee");
 
   await expect(editor(page)).toBeFocused();
-  await expect(editor(page)).toHaveValue("Half a thought");
-  await expect(line(page, "delta")).toBeVisible();
+  await expect(editor(page)).toHaveValue("");
+
+  await openFile(page, "COMMITTED FILES (2)", "a.txt");
+
+  await expect(unfinished(page, "Half a thought")).toBeVisible();
+  await expect(button(page, "Review (1)")).toBeVisible();
 });
 
 test("no line of a comparison whose head isn't the worktree has a comment button, though the head is at HEAD's commit, nor shows the comments pending, which its files' rows don't count", async ({

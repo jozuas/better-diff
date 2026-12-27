@@ -2,6 +2,7 @@ import type { PluginCommandCapabilities } from "@getpaseo/plugin/client";
 
 import { bodyOf } from "../shared/review";
 import type { Addressee, CommentTarget, ReviewChange, ReviewComment } from "../shared/review";
+import { asUnfinished } from "../shared/unfinished";
 import type { Between } from "./committed-files";
 import type { Keys } from "./keymap";
 import type { NumberedLine } from "./lines";
@@ -168,7 +169,7 @@ export function saved(
   { target, id, said }: Pick<Editing, "target" | "id" | "said">,
   text: string,
   pick: Picker = Math.random,
-): ReviewChange | undefined {
+): Extract<ReviewChange, { kind: "add" | "edit" }> | undefined {
   const body = bodyOf(text);
 
   if (body === undefined) {
@@ -180,6 +181,24 @@ export function saved(
   }
 
   return { kind: "add", comment: { ...target, id: idAfter(comments, pick), body } };
+}
+
+// What setting aside what's written changes, as another's started: the same as saving it, but for it's
+// not finished then.
+export function commentSetAside(
+  comments: readonly ReviewComment[],
+  editing: Pick<Editing, "target" | "id" | "said">,
+  text: string,
+): ReviewChange[] {
+  const change = saved(comments, editing, text);
+
+  if (change === undefined) {
+    return [];
+  }
+
+  return change.kind === "add"
+    ? [{ kind: "add", comment: asUnfinished(change.comment) }]
+    : [asUnfinished(change)];
 }
 
 // What the comments shown under the line, of the file's diff, are on, as the review numbers it: in

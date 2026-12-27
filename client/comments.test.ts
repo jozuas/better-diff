@@ -9,7 +9,7 @@ import {
   keptComment,
   reviewComments,
 } from "../test/comments";
-import { savedIn, withoutId } from "../test/saved";
+import { finished, savedIn, withoutId } from "../test/saved";
 import { rangeLabel, rangeNumbers, rangeOf, saved, targetOf } from "./comments";
 import type { CommentTarget, ReviewComment } from "./comments";
 import type { NumberedLine } from "./lines";
@@ -211,10 +211,10 @@ function picked(
     : { id: each.id, replaced: comments.toSpliced(index, 1, ...replaced(each)) };
 }
 
-test("editing a comment changes what it says, and nothing else of it or the others", () => {
+test("editing a comment changes what it says, and finishes it, but changes nothing else of it or the others", () => {
   fc.assert(
     fc.property(reviewComments, commentTarget, fc.nat(), kept, (comments, target, at, body) => {
-      const { id, replaced } = picked(comments, at, (each) => [{ ...each, body }]);
+      const { id, replaced } = picked(comments, at, (each) => [{ ...finished(each), body }]);
 
       expect(savedIn(comments, { target, id }, body)).toStrictEqual(replaced);
     }),
@@ -234,7 +234,7 @@ test("an edit is saved to a comment that still says what it said as the edit sta
       const edited = comments.toSpliced(index, 1, { ...each, body: `${each.body}${since}!` });
 
       expect(savedIn(comments, edit, body)).toStrictEqual(
-        comments.toSpliced(index, 1, { ...each, body }),
+        comments.toSpliced(index, 1, { ...finished(each), body }),
       );
       expect(savedIn(edited, edit, body)).toStrictEqual(edited);
       expect(savedIn(without(comments, each.id), edit, body)).toStrictEqual(

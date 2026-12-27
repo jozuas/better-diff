@@ -3,9 +3,8 @@ import { expect, test, vi } from "vitest";
 
 import { repliesChangedBy } from "../shared/kept-replies";
 import type { Reply, ReplyChange } from "../shared/replies";
-import { onLines, pullThread, threadComment, threadsRead } from "../test/pull-threads";
+import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
-import type { WrittenNowhere } from "./placing";
 import { listedThreads } from "./pull-threads";
 import {
   isReplying,
@@ -13,7 +12,7 @@ import {
   repliesOf,
   repliesOn,
   replyKey,
-  replyNowhere,
+  replySetAside,
   showsFolded,
   startedInRow,
   visitableReplies,
@@ -32,7 +31,13 @@ const read = threadsRead({
   ],
 });
 
-const replying: Replying = { thread: "t1", id: undefined, said: "", where: "line" };
+const replying: Replying = {
+  pullRequest: page,
+  thread: "t1",
+  id: undefined,
+  said: "",
+  where: "line",
+};
 
 // A view's replies on the page's pull request, of a workspace that has these, which it changes at
 // once, and what the view shows of them now, and the workspace has.
@@ -328,21 +333,32 @@ test("a thread is replied to while a reply's pending to it on its pull request, 
   expect(repliedTo(undefined, page, replying)).toStrictEqual(new Set(["t1"]));
 });
 
-test("a reply written under a line shows under none once its thread's on none, and one written in its thread's row shows there", () => {
-  const on = { path: "a.txt", side: "new", line: 1 } as const;
-  const shown = ["t1", "t3"].map((id) => onLines(pullThread({ id }), on));
+test("what's written of a reply as another's started stays pending to its thread, unfinished, after those pending, but not of one that says nothing", () => {
+  fc.assert(
+    fc.property(fc.string({ unit: "binary" }), (text) => {
+      const saved = [replyOf({ id: 3 })];
+      const after = repliesChangedBy(saved, replySetAside(saved, replying, `[${text}]\n`));
+      const { id, ...reply } = replyOf({ body: `[${text}]`, unfinished: true });
 
-  function nowhere(each: Partial<Replying>): WrittenNowhere | undefined {
-    return replyNowhere({ ...replying, ...each }, shown, (thread) => thread === "t2");
-  }
+      expect(after).toStrictEqual([...saved, { ...reply, id: after.at(-1)?.id }]);
+      expect(after.at(-1)?.id).not.toBe(id);
+    }),
+  );
+  expect(replySetAside([], replying, " \r\n")).toStrictEqual([]);
+});
 
-  expect([{}, { thread: "t2" }, { thread: "t2", id: 3 }].map(nowhere)).toStrictEqual([
-    undefined,
-    "reply",
-    "replyEdit",
-  ]);
-  expect(
-    [{ thread: "t2" }, {}, { id: 3 }].map((each) => nowhere({ ...each, where: "list" })),
-  ).toStrictEqual([undefined, "reply", "replyEdit"]);
-  expect(replyNowhere(undefined, [], () => false)).toBeUndefined();
+test("an edit of a reply set aside leaves the reply saying what's written so far, unfinished, and resolving its thread if it did", () => {
+  const resolving = replyOf({ id: 3, body: "Done.", resolves: ["c1"] });
+  const edit = { ...replying, id: 3, said: "Done." };
+  const changed = replySetAside([replyOf(), resolving], edit, "Done, bu");
+  const aside = { ...resolving, body: "Done, bu", unfinished: true } as const;
+
+  expect(repliesChangedBy([resolving], changed)).toStrictEqual([aside]);
+
+  const view = viewOf([aside]);
+
+  view.now().onEdit(aside, "line");
+  view.now().onSave("Done, but");
+
+  expect(view.kept()).toStrictEqual([{ ...resolving, body: "Done, but" }]);
 });

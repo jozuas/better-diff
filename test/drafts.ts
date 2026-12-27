@@ -13,6 +13,8 @@ const said = fc.oneof(fc.constantFrom("Done.", "Why?"), commentBody);
 
 const thread = fc.constantFrom("t1", "t2");
 
+const pullRequest = fc.constant("https://github.com/octo/sample/pull/12");
+
 // A new comment or reply being written.
 export const newWritten: fc.Arbitrary<BeingWritten> = fc.oneof(
   fc
@@ -21,7 +23,7 @@ export const newWritten: fc.Arbitrary<BeingWritten> = fc.oneof(
       Object.assign(started, { id: undefined, where: "line" } as const),
     ),
   fc
-    .record({ thread, where }, { noNullPrototype: true })
+    .record({ pullRequest, thread, where }, { noNullPrototype: true })
     .map((started): BeingWritten => Object.assign(started, { id: undefined, said: "" })),
 );
 
@@ -29,7 +31,7 @@ export const newWritten: fc.Arbitrary<BeingWritten> = fc.oneof(
 export const editWritten: fc.Arbitrary<BeingWritten> = fc.oneof(
   fc.record({ target: commentTarget, id, where, said }, { noNullPrototype: true }),
   fc.record(
-    { thread, id, where: fc.constantFrom("line", "list", "review"), said },
+    { pullRequest, thread, id, where: fc.constantFrom("line", "list", "review"), said },
     { noNullPrototype: true },
   ),
 );

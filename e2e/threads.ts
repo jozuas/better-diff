@@ -205,6 +205,12 @@ export function pendingReply(scope: Page | Locator, body: string): Locator {
   return scope.getByRole("group", { name: "Pending reply", exact: true }).filter({ hasText: body });
 }
 
+export function unfinishedReply(scope: Page | Locator, body: string): Locator {
+  return scope
+    .getByRole("group", { name: "Unfinished reply", exact: true })
+    .filter({ hasText: body });
+}
+
 // Replies to the thread under its line, and waits for the reply to show.
 export async function reply(page: Page, author: string, body: string): Promise<void> {
   await buttonIn(threadOf(page, author), "Reply to thread").click();

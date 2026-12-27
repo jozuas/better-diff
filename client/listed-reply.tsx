@@ -9,6 +9,7 @@ import { PendingReply } from "./pending-reply";
 import type { PullMoving } from "./pull-moving";
 import type { Questions } from "./questions";
 import type { Replies } from "./replying";
+import { pendingMark } from "./unfinished";
 
 interface ListedReplyProps extends Pick<ItemKeys, "order"> {
   reply: Reply;
@@ -32,7 +33,7 @@ export function ListedReply({ moving, theme, ...props }: ListedReplyProps): Reac
       theme={theme}
       {...props}
     >
-      <Text style={styles.pending}>Pending</Text>
+      <Text style={styles.pending}>{pendingMark(props.reply)}</Text>
     </PendingReply>
   );
 }

@@ -35,21 +35,21 @@ test("a comment that's still being written is listed first in its file, and goes
 
   const opened = await openReview(page, 1);
   const listed = opened.getByRole("list", { name: "Comments on a.txt", exact: true });
-  const unsaved = opened.getByRole("group", { name: "Not added yet", exact: true });
+  const unsaved = opened.getByRole("group", { name: "Unfinished", exact: true });
 
   await expect(listed.getByRole("listitem")).toHaveText([/Half a thought/u, /Why uppercase\?/u]);
   await expect(unsaved).toContainText("Half a thought");
 
   await sendButton(opened).click();
   await expect(agentMenu(page)).toHaveAccessibleDescription(
-    "1 comment you're still writing isn't part of it",
+    "1 comment you haven't finished isn't part of it",
   );
   await page.keyboard.press("Escape");
   await expect(agentMenu(page)).toHaveCount(0);
 
   await postButton(opened).click();
   await expect(postQuestion(opened)).toHaveText(
-    "Post 1 comment to octo/sample #12, as ada?1 comment you're still writing isn't part of it",
+    "Post 1 comment to octo/sample #12, as ada?1 comment you haven't finished isn't part of it",
   );
   await expect(confirmButton(opened)).toBeEnabled();
   await page.keyboard.press("Escape");
@@ -64,7 +64,7 @@ test("a comment that's still being written is listed first in its file, and goes
   expect(pull.posts).toStrictEqual([]);
 });
 
-test("with only a comment that's still being written, the review says to add it, and Enter on it there goes to its box", async ({
+test("with only a comment that's still being written, the review says to finish it, and Enter on it there goes to its box", async ({
   app,
   page,
   repository,
@@ -78,13 +78,13 @@ test("with only a comment that's still being written, the review says to add it,
   const opened = await openEmptyReview(page);
 
   await expect(
-    opened.getByText("Add the comment you're writing, or a message", { exact: true }),
+    opened.getByText("Finish your comment, or add a message", { exact: true }),
   ).toBeVisible();
   await expect(postButton(opened)).toBeDisabled();
   await expect(messageBox(opened)).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
-  await expect(opened.getByRole("group", { name: "Not added yet", exact: true })).toBeFocused();
+  await expect(opened.getByRole("group", { name: "Unfinished", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
 
   await expect(opened).toHaveCount(0);
@@ -113,10 +113,10 @@ test("a reply that's still being written is listed under its thread's file, with
   const listed = opened.getByRole("list", { name: "Replies on a.txt", exact: true });
 
   await expect(listed).toContainText("grace");
-  await expect(listed.getByRole("group", { name: "Not added yet", exact: true })).toContainText(
+  await expect(listed.getByRole("group", { name: "Unfinished", exact: true })).toContainText(
     "Half a thought",
   );
   await expect(
-    opened.getByText("Add the reply you're writing, or a message", { exact: true }),
+    opened.getByText("Finish your reply, or add a message", { exact: true }),
   ).toBeVisible();
 });

@@ -7,16 +7,12 @@ import type { Settled } from "./posting-queries";
 import type { ReviewNotice, Severity, Told } from "./posting-told";
 import { troubleSaid } from "./pull-said";
 import { unresolvedSaid, withThreads } from "./resolved-said";
+import { counted, listed } from "./review-text";
 import { whereSaid } from "./thread-listing";
-import { needsSaid } from "./unsaved";
-import type { Unsaved } from "./unsaved";
+import type { Unfinished } from "./unfinished";
+import { needsSaid } from "./unfinished";
 
 type Named = Pick<PullRequest, "number" | "host">;
-
-// How many there are of what, as "1 reply" or "3 replies": none of none.
-function counted(count: number, one: string, several: string): string[] {
-  return count === 0 ? [] : [`${count} ${count === 1 ? one : several}`];
-}
 
 // What a review has: how many comments and replies, and what its message is called, if it has one.
 interface Contents {
@@ -25,17 +21,13 @@ interface Contents {
   message: string | undefined;
 }
 
-// The same, as "3 comments, 1 reply and the message": nothing where it has none of them.
+// The same, one after another: nothing where it has none of them.
 function contentsOf({ comments, replies, message }: Contents): string {
-  const parts = [
+  return listed([
     ...counted(comments, "comment", "comments"),
     ...counted(replies, "reply", "replies"),
     ...(message === undefined ? [] : [message]),
-  ];
-
-  const last = parts.pop() ?? "";
-
-  return parts.length === 0 ? last : `${parts.join(", ")} and ${last}`;
+  ]);
 }
 
 // What follows a verdict, of what's posted with it.
@@ -84,18 +76,14 @@ export function verdictLabel(verdict: Verdict): string {
 }
 
 // What the review says of a verdict it can't be posted with, by how many comments it has, none of which
-// can be then, and by what's being written that isn't part of it, if anything is.
-export function refusalSaid(
-  refusal: Refusal,
-  comments: number,
-  unsaved: Unsaved | undefined,
-): string {
+// can be then, and by what isn't finished.
+export function refusalSaid(refusal: Refusal, comments: number, unfinished: Unfinished): string {
   if (refusal === "locked") {
     return "The conversation is locked";
   }
 
   if (comments === 0) {
-    return needsSaid(unsaved);
+    return needsSaid(unfinished);
   }
 
   return comments === 1

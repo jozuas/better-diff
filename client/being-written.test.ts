@@ -7,13 +7,11 @@ import { replyOf } from "../test/replies";
 import {
   commentIn,
   draftFile,
-  draftList,
   isInItsBox,
   isStillRead,
   leftOrAsked,
   nothingWritten,
   replyIn,
-  shownNowhere,
   startedFrom,
   stillWritten,
   writtenOf,
@@ -26,8 +24,9 @@ import type { Replying } from "./replying";
 const target: CommentTarget = { path: "a.txt", side: "new", line: 3 };
 const comment: Editing = { target, id: undefined, where: "line" };
 const edit: Editing = { target, id: 1, said: "Why?", where: "line" };
-const reply: Replying = { thread: "t1", id: undefined, said: "", where: "line" };
-const replyEdit: Replying = { thread: "t1", id: 1, said: "Done.", where: "line" };
+const { pullRequest } = replyOf();
+const reply: Replying = { pullRequest, thread: "t1", id: undefined, said: "", where: "line" };
+const replyEdit: Replying = { ...reply, id: 1, said: "Done." };
 const file: OpenFile = { group: "modified", path: "a.txt" };
 
 // The file whose diff shows the lines, which the third line of each is among.
@@ -35,72 +34,66 @@ function fileOf({ path, line }: CommentTarget): OpenFile | undefined {
   return line === 3 ? { ...file, path } : undefined;
 }
 
-function noFile(): undefined {}
-
-function isFirst(thread: string): boolean {
-  return thread === "t1";
-}
-
 function commentKept(id: number): ReviewComment {
-  return { ...target, id, body: "" };
+  return { ...target, id, body: "Why?" };
 }
 
-test("starting another never loses what's written of the draft, though that shows nowhere: it goes on, as the draft asks, or in what's started", () => {
+test("starting another keeps what's written of the one there is, where that would be lost, to be set aside, or it goes on in the same one", () => {
   fc.assert(
-    fc.property(losingDraft(), beingWritten, fc.boolean(), (draft, next, nowhere) => {
-      const { text } = startedFrom(draft, next, nowhere);
+    fc.property(losingDraft(), beingWritten, (held, next) => {
+      const { draft, aside } = startedFrom(held, next);
 
-      expect(text).toBe(draft.text);
+      expect([draft.text, aside?.text]).toContain(held.text);
+      expect(draft.writing?.where).toBe(next.where);
     }),
   );
 });
 
-test("starting another while leaving the draft loses no words leaves it", () => {
+test("starting another while leaving the one there is loses no words sets nothing aside", () => {
   fc.assert(
-    fc.property(keptDraft, beingWritten, fc.boolean(), (draft, next, nowhere) => {
-      const { writing, losing } = startedFrom(draft, next, nowhere);
+    fc.property(keptDraft, beingWritten, (held, next) => {
+      const { draft, aside } = startedFrom(held, next);
 
-      expect(writing).toBe(next);
-      expect(losing).toBe("same");
+      expect(aside).toBeUndefined();
+      expect([draft.writing, draft.losing]).toStrictEqual([next, "same"]);
     }),
   );
-
   expect(
-    [comment, reply, edit].map((next) => startedFrom(nothingWritten, next, false).text),
+    [comment, reply, edit].map((next) => startedFrom(nothingWritten, next).draft.text),
   ).toStrictEqual(["", "", "Why?"]);
 });
 
-test.each<[string, BeingWritten, BeingWritten, boolean]>([
-  ["a comment on another line", comment, { ...comment, target: { ...target, line: 4 } }, false],
+test.each<[string, BeingWritten, BeingWritten]>([
+  ["a comment on another line", comment, { ...comment, target: { ...target, line: 4 } }],
   [
     "a comment on the line in another version",
     comment,
     { ...comment, target: { ...target, side: "old" } },
-    false,
   ],
   [
     "a comment on the line of another file",
     comment,
     { ...comment, target: { ...target, path: "b.txt" } },
-    false,
   ],
-  ["an edit of a comment on the line", comment, edit, false],
-  ["a comment on the line of an edit", edit, comment, false],
-  ["an edit of another", edit, { ...edit, id: 2 }, true],
-  ["a reply", comment, reply, false],
-  ["a comment", reply, comment, false],
-  ["a reply to another thread", reply, { ...reply, thread: "t2" }, false],
-  ["an edit of a reply", reply, replyEdit, true],
-  ["an edit of a comment with the reply's ID", replyEdit, edit, true],
-  ["an edit of a reply with the comment's ID", edit, replyEdit, true],
-])(
-  "starting %s goes to the draft, which asks whether to discard it",
-  (_name, writing, next, nowhere) => {
-    const draft = writtenOf(writing, "Half a thought");
+  ["an edit of a comment on the line", comment, edit],
+  ["a comment on the line of an edit", edit, comment],
+  ["an edit of another", edit, { ...edit, id: 2 }],
+  ["a reply", comment, reply],
+  ["a comment", reply, comment],
+  ["a reply to another thread", reply, { ...reply, thread: "t2" }],
+  ["an edit of a reply", reply, replyEdit],
+  ["an edit of a comment with the reply's ID", replyEdit, edit],
+  ["an edit of a reply with the comment's ID", edit, replyEdit],
+])("starting %s starts that, and has what's written be set aside", (_name, writing, next) => {
+  const held = writtenOf(writing, "Half a thought");
 
-    expect(startedFrom(draft, next, nowhere)).toStrictEqual({ ...draft, losing: "asked" });
-  },
-);
+  for (const each of [held, leftOrAsked(held)]) {
+    const { draft, aside } = startedFrom(each, next);
+
+    expect(aside).toBe(each);
+    expect([draft.writing, draft.losing]).toStrictEqual([next, "same"]);
+  }
+});
 
 test.each<[string, BeingWritten, BeingWritten, BeingWritten]>([
   [
@@ -118,23 +111,12 @@ test.each<[string, BeingWritten, BeingWritten, BeingWritten]>([
   ["a reply in its thread's row", reply, { ...reply, where: "list" }, { ...reply, where: "list" }],
   ["an edit of a reply under its line", { ...replyEdit, where: "list" }, replyEdit, replyEdit],
 ])("starting %s again has the draft go on there, no longer asking", (_name, writing, next, now) => {
-  const draft = leftOrAsked(writtenOf(writing, "Half a thought"));
+  const held = leftOrAsked(writtenOf(writing, "Half a thought"));
 
-  expect(startedFrom(draft, next, false)).toStrictEqual({
-    writing: now,
-    text: "Half a thought",
-    losing: "changed",
+  expect(startedFrom(held, next)).toStrictEqual({
+    draft: { writing: now, text: "Half a thought", losing: "changed" },
+    aside: undefined,
   });
-});
-
-test("what's written of a draft that shows nowhere goes on in a new comment or reply, but in no edit", () => {
-  const draft = writtenOf({ ...edit, target: { ...target, line: 9 } }, "Half a thought");
-
-  for (const next of [comment, reply]) {
-    expect(startedFrom(draft, next, true)).toStrictEqual({ ...draft, writing: next });
-  }
-
-  expect(startedFrom(draft, { ...edit, id: 2 }, true)).toStrictEqual({ ...draft, losing: "asked" });
 });
 
 test("a draft is left once it's asked whether to discard what's written, where that loses words", () => {
@@ -154,15 +136,26 @@ test("two are written in the same box where they're of the same comment or reply
   expect(isInItsBox(undefined, comment)).toBe(false);
 });
 
-test("a draft goes on as it is while it's new, or what it's an edit of is pending", () => {
-  const comments = [1, 2, 3].map(commentKept);
-  const replies = [1, 2, 3].map((id) => replyOf({ id }));
-
+test("a draft goes on as it is while it's new, whatever's pending", () => {
   fc.assert(
-    fc.property(fc.oneof(losingDraft(), keptDraft), losingDraft(newWritten), (draft, started) => {
-      expect(stillWritten(draft, { comments, replies })).toBe(draft);
-      expect(stillWritten(started, { comments: [], replies: [] })).toBe(started);
+    fc.property(losingDraft(newWritten), (draft) => {
+      expect(stillWritten(draft, { comments: [], replies: [] })).toBe(draft);
     }),
+  );
+  expect(stillWritten(nothingWritten, { comments: [], replies: [] })).toBe(nothingWritten);
+});
+
+test("an edit of what another client has edited since goes on as a new one, so that neither takes the other's place", () => {
+  const since = {
+    comments: [{ ...commentKept(1), body: "How?" }],
+    replies: [replyOf({ id: 1, body: "Not yet." })],
+  };
+
+  expect(stillWritten(writtenOf(edit, "Half a thought"), since)).toStrictEqual(
+    writtenOf(comment, "Half a thought"),
+  );
+  expect(stillWritten(writtenOf(replyEdit, "Half a thought"), since)).toStrictEqual(
+    writtenOf(reply, "Half a thought"),
   );
 });
 
@@ -217,55 +210,6 @@ test("the file a draft shows in is its thread's, or the one that shows its lines
   expect(draftFile({ ...edit, target: { ...target, line: 4 } }, threads, fileOf)).toBeUndefined();
 });
 
-test("the review lists an edit of a comment, and the pull request's tab a reply to a thread it has, but neither lists a new comment", () => {
-  expect(
-    [comment, edit, { ...edit, where: "list" } as const, reply, replyEdit].map((writing) =>
-      draftList(writing, isFirst),
-    ),
-  ).toStrictEqual([undefined, "review", "review", "pull", "pull"]);
-  expect(draftList({ ...reply, thread: "t2" }, isFirst)).toBeUndefined();
-});
-
-test("a draft under a line shows nowhere while its line or its thread doesn't, or while no file listed shows it, where it has words to lose", () => {
-  const shown = {
-    isShown: false,
-    isListed: true,
-    commentsIn: () => ({ editing: comment }),
-    onLines: [onLines(pullThread(), target)],
-    isInTab: () => true,
-    isReading: () => false,
-    fileOf: () => file,
-  };
-
-  const gone = { ...shown, commentsIn: () => ({ editing: undefined }), onLines: [] };
-  const unlisted = { ...shown, fileOf: noFile };
-  const drafts = [comment, edit, reply, replyEdit].map((writing) => writtenOf(writing, "Half"));
-
-  const kinds = ["comment", "edit", "reply", "replyEdit"];
-  const none = [undefined, undefined, undefined, undefined];
-
-  expect(drafts.map((draft) => shownNowhere(draft, gone))).toStrictEqual(kinds);
-  expect(drafts.map((draft) => shownNowhere(draft, unlisted))).toStrictEqual(kinds);
-  expect(drafts.map((draft) => shownNowhere(leftOrAsked(draft), unlisted))).toStrictEqual(kinds);
-  expect(drafts.map((draft) => shownNowhere(leftOrAsked(draft), shown))).toStrictEqual(none);
-});
-
-test("a draft that asks right after it's started isn't said to show nowhere while the diffs that show it are still being read", () => {
-  const reading = {
-    isShown: false,
-    isListed: true,
-    commentsIn: () => ({ editing: comment }),
-    onLines: [onLines(pullThread(), target)],
-    isInTab: () => true,
-    isReading: () => true,
-    fileOf: noFile,
-  };
-
-  for (const writing of [comment, edit, reply, replyEdit]) {
-    expect(shownNowhere(leftOrAsked(writtenOf(writing, "Half")), reading)).toBeUndefined();
-  }
-});
-
 const threadPlaced = onLines(pullThread(), target);
 const threadUnplaced = { thread: pullThread(), place: undefined };
 
@@ -300,43 +244,7 @@ test("a reply isn't still being read for where another thread is", () => {
   );
 });
 
-test("a reply shows nowhere only once the pull request's threads are read", () => {
-  const read = {
-    isShown: false,
-    isListed: true,
-    commentsIn: () => ({ editing: undefined }),
-    onLines: [],
-    isInTab: () => false,
-    isReading: () => false,
-    fileOf: noFile,
-  };
-
-  const drafts = [reply, { ...replyEdit, where: "list" } as const, comment].map((writing) =>
-    writtenOf(writing, "Half"),
-  );
-
-  expect(drafts.map((draft) => shownNowhere(draft, read))).toStrictEqual([
-    "reply",
-    "replyEdit",
-    "comment",
-  ]);
-  expect(
-    drafts.map((draft) => shownNowhere(draft, { ...read, isReading: () => true })),
-  ).toStrictEqual([undefined, undefined, "comment"]);
-});
-
-test("while nothing's being written, neither a comment nor a reply is, and nothing shows nowhere", () => {
-  const gone = {
-    isShown: false,
-    isListed: true,
-    commentsIn: () => ({ editing: undefined }),
-    onLines: [],
-    isInTab: () => false,
-    isReading: (writing: BeingWritten) => isStillRead(writing, allRead),
-    fileOf: noFile,
-  };
-
-  expect(shownNowhere(nothingWritten, gone)).toBeUndefined();
+test("while nothing's being written, neither a comment nor a reply is", () => {
   expect([undefined, reply].map(commentIn)).toStrictEqual([undefined, undefined]);
   expect([undefined, comment].map(replyIn)).toStrictEqual([undefined, undefined]);
   expect([commentIn(edit), replyIn(replyEdit)]).toStrictEqual([edit, replyEdit]);

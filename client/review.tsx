@@ -3,11 +3,12 @@ import { useCallback, useContext, useLayoutEffect, useMemo, useState } from "rea
 import { View } from "react-native";
 
 import type { Addressee } from "../shared/review";
-import { commentIn, replyIn, shownNowhere } from "./being-written";
-import type { BeingWritten } from "./being-written";
+import { AnnouncerContext } from "./announcer";
+import { commentIn, isNowhere, replyIn } from "./being-written";
+import type { BeingWritten, Held } from "./being-written";
 import { BesideSidebar } from "./beside-sidebar";
 import type { CommentedRead } from "./commented-diffs";
-import { restored, saved } from "./comments";
+import { commentSetAside, restored, saved } from "./comments";
 import type { ReviewComment, SentReview } from "./comments";
 import type { GivenBases } from "./comparison";
 import { draftPlace } from "./draft-place";
@@ -16,15 +17,20 @@ import type { Drafting } from "./drafting";
 import { KeyboardFocusContext } from "./focus";
 import type { Open, OpenFile } from "./groups";
 import { KeyHintsContext } from "./hint-store";
-import { useFollowedBox } from "./lost-box";
+import { useFollowedBox, useSetAside } from "./lost-box";
 import { useVisits } from "./marked";
 import { changesOf, commentsByPath, rememberedIn, threadsByPath } from "./placing";
-import type { WrittenNowhere } from "./placing";
 import { PullReadContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import { holdsLinesOf, likelyFile } from "./pull-threads";
 import type { Questions } from "./questions";
-import { KeptRepliesContext, RepliesContext, repliesOf, visitableReplies } from "./replying";
+import {
+  KeptRepliesContext,
+  RepliesContext,
+  repliesOf,
+  replySetAside,
+  visitableReplies,
+} from "./replying";
 import type { Replies } from "./replying";
 import { ReviewBar } from "./review-bar";
 import { ReviewContext } from "./review-context";
@@ -33,9 +39,9 @@ import { visitable, visitsOf } from "./review-keys";
 import type { ReviewKeys } from "./review-keys";
 import { openFileOf, reviewList } from "./review-list";
 import type { Opens, ShownFile } from "./review-list";
+import { keptSaid } from "./review-text";
 import type { ThreadSendingProps } from "./send-threads";
 import { goingOn, starting } from "./starting";
-import type { DraftPlace } from "./starting";
 import type { FileComments } from "./under-line";
 import { unsavedOf } from "./unsaved";
 import { revealer, toWritten } from "./visiting";
@@ -83,73 +89,80 @@ interface WritingIn extends PlacedIn {
   threads: PullThreads;
   // What's being written on a line of the file at the path, as its diffs show it.
   commentsIn: (path: string) => Pick<FileComments, "editing">;
+  comments: readonly ReviewComment[];
+  onChange: ReviewProviderProps["onChange"];
 }
 
 interface Writing {
-  // Starts writing one, and says whether it did, rather than go back to what's being written.
-  start: (next: BeingWritten) => boolean;
+  // Starts writing one, setting aside what's being written, where that would be lost.
+  start: (next: BeingWritten) => void;
   // Goes on with what's being written, in its box.
   goOn: () => void;
   // The replies pending to the threads of the branch's pull request, with the one being written.
   replies: Replies;
-  // What's being written, if anything, while no box shows it, and whether one can, where it's listed.
-  nowhere: WrittenNowhere | undefined;
-  goesOn: boolean;
 }
 
-// What starts writing a comment or a reply in the view, one at a time, going back to what's being
-// written where that would be lost.
+// What starts writing a comment or a reply in the view, one at a time, and keeps what's written of
+// another that's set aside, as one pending that isn't finished.
 function useWriting(
   { drafts, draft, box }: Drafting,
-  { open, commentsIn, ...shown }: WritingIn,
+  { open, commentsIn, comments, onChange, ...shown }: WritingIn,
 ): Writing {
   const focus = useContext(KeyboardFocusContext);
   const pull = useContext(PullReadContext);
   const kept = useContext(KeptRepliesContext);
+  const { say } = useContext(AnnouncerContext);
   const place = draftPlace(shown, pull, kept);
-  const latest = useLatest(place);
 
-  const { start, goOn } = useMemo(() => {
-    function now(): DraftPlace {
-      return latest.current;
+  function setAside({ writing, text }: Held): void {
+    if ("target" in writing) {
+      onChange(...commentSetAside(comments, writing, text));
+    } else {
+      kept?.onChange(...replySetAside(kept.replies, writing, text));
     }
+  }
 
-    return { start: starting(focus, drafts, now), goOn: goingOn(focus, drafts, now) };
-  }, [focus, drafts, latest]);
+  const latest = useLatest({ place, setAside });
+
+  const { start, goOn } = useMemo(
+    () => ({
+      start: starting(focus, drafts, (held) => {
+        latest.current.setAside(held);
+        say(keptSaid(held.writing));
+      }),
+      goOn: goingOn(focus, drafts, () => latest.current.place),
+    }),
+    [focus, drafts, latest, say],
+  );
 
   const replying = replyIn(draft.writing);
 
   const replies = useMemo(
-    () =>
-      repliesOf(kept, pull.read, {
-        replying,
-        box,
-        onStart: (reply) => {
-          start(reply);
-        },
-        onEnd: drafts.end,
-      }),
+    () => repliesOf(kept, pull.read, { replying, box, onStart: start, onEnd: drafts.end }),
     [kept, pull.read, replying, drafts, box, start],
   );
 
-  const isShown = useFollowedBox({ drafts, draft }, place, open);
   const { onLines } = shown.threads;
-  const nowhere = shownNowhere(draft, { ...place, isShown, commentsIn, onLines });
-  const goesOn = draft.writing !== undefined && place.listOf(draft.writing) !== undefined;
 
-  return { start, goOn, replies, nowhere, goesOn };
+  useFollowedBox({ drafts, draft }, place, open);
+  useSetAside(
+    drafts,
+    (isShown) => isNowhere(draft, { ...place, isShown, commentsIn, onLines }),
+    setAside,
+  );
+
+  return { start, goOn, replies };
 }
 
 // Has the diffs in it comment on their lines, one comment being written at a time: starting another
-// leaves the one being written, but goes back to it instead where that would lose what's written. A
+// leaves the one being written, and where that would lose what's written, keeps it unfinished. A
 // comment's line is numbered as the review the agent reads numbers it, so it shows in whichever of its
 // file's diffs has it, and follows its line as the file changes, placed on it in the file's versions as
 // its diffs are read now. Under them, while comments are pending, a bar opens the review of them, which
 // sends them to an agent, and shows any of them in the diff that has its line, an uncommitted one, or
 // else the branch's committed one, where it stands out for a moment. Once a review's sent, until
 // another comment's started, the bar restores it, its comments pending again, as for sending it to
-// another agent. While the comment being written, or an edit of one saved, shows under no line, as its
-// line is changed, the bar says so, and discards it.
+// another agent.
 export function Reviewing({
   comments,
   onChange,
@@ -201,9 +214,11 @@ export function Reviewing({
     [diffOf, branch, listed],
   );
 
-  const { start, goOn, replies, nowhere, goesOn } = useWriting(drafting, {
+  const { start, goOn, replies } = useWriting(drafting, {
     open,
     threads,
+    comments,
+    onChange,
     listed,
     isReadingDiffs,
     commentsIn,
@@ -247,9 +262,8 @@ export function Reviewing({
       changes,
       revealing,
       onStart: (target, keyed = false) => {
-        if (start({ target, id: undefined, where: "line", keyed })) {
-          setRestorable(undefined);
-        }
+        start({ target, id: undefined, where: "line", keyed });
+        setRestorable(undefined);
       },
       // As it was made, though it's shown on other lines since.
       onEdit: ({ id }, where) => {
@@ -326,10 +340,6 @@ export function Reviewing({
             }}
             unsaved={unsaved}
             onGoOn={goOn}
-            writtenNowhere={nowhere}
-            goesOn={goesOn}
-            asksDiscard={box.asks}
-            onDiscardWritten={box.onCancel}
             diffOf={diffOf}
             branch={branch}
             onShow={(comment, shown) => {

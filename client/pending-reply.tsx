@@ -18,6 +18,8 @@ import { replyKey, writtenThere } from "./replying";
 import type { Replies } from "./replying";
 import type { Note } from "./review-text";
 import { startOf } from "./thread-said";
+import { pendingMark } from "./unfinished";
+import { UnfinishedMark } from "./unfinished-mark";
 
 interface PendingReplyProps extends Pick<ItemKeys, "order" | "onDiscard"> {
   reply: Reply;
@@ -65,7 +67,7 @@ function ReplyRow({
     <ListedPending
       place={replyKey(reply.id)}
       where={where}
-      label="Pending reply"
+      label={`${pendingMark(reply)} reply`}
       described={replyDescribed(threads, reply.thread, note)}
       edit="Edit reply"
       face={deleteReply}
@@ -92,6 +94,7 @@ function ReplyRow({
             <Text numberOfLines={3} style={styles.body}>
               {startOf(reply.body)}
             </Text>
+            {where === "review" ? <UnfinishedMark pending={reply} theme={theme} /> : null}
             <ReplyNote note={note} theme={theme} />
           </View>
         )}
@@ -111,7 +114,7 @@ export function PendingReply(props: PendingReplyProps): ReactElement {
       {replying?.id === reply.id ? (
         <View style={styles.editor}>
           <EditedReply
-            reply={reply.id}
+            reply={reply}
             replying={replying}
             replies={replies}
             focus={focus}

@@ -8,8 +8,8 @@ import { misaddressed } from "./posting-said";
 import { unpushedText } from "./pull-apart";
 import type { ListedThread } from "./pull-threads";
 import { onlyHereSaid, staysSaid } from "./resolved-said";
-import { unsavedNote } from "./unsaved";
-import type { Unsaved } from "./unsaved";
+import { unfinishedNote } from "./unfinished";
+import type { Unfinished } from "./unfinished";
 
 // What the question asked before a review's posted warns of by: the pull request as last read, and the
 // review as it would be posted, with its verdict.
@@ -23,8 +23,8 @@ export interface PostFacts {
   // Its number, and whom the message was written to, while it says something.
   number: number;
   messageTo: Addressee | undefined;
-  // What's being written that isn't saved, if anything.
-  unsaved: Unsaved | undefined;
+  // What's not finished, and so not posted.
+  unfinished: Unfinished;
   // Where its threads are here.
   threads: readonly Pick<ListedThread, "thread" | "place">[];
 }
@@ -74,7 +74,7 @@ export function postWarnings(facts: PostFacts): string[] {
     ...unpushed(facts),
     ...onlyHereSaid(facts.review.resolving, facts.threads),
     ...leftOut(facts.review.left.length),
-    ...unsavedNote(facts.unsaved),
+    ...unfinishedNote(facts.unfinished),
     ...staysSaid(facts.review.resolving),
   ];
 }

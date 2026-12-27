@@ -1,49 +1,84 @@
 import { expect, test } from "vitest";
 
 import { onLines, pullThread } from "../test/pull-threads";
-import { shownNowhere, writtenOf } from "./being-written";
+import { replyOf } from "../test/replies";
+import { isNowhere, nothingWritten, writtenOf } from "./being-written";
 import type { BeingWritten } from "./being-written";
+import type { FileInto } from "./focus-into";
 
 const target = { path: "a.txt", side: "new", line: 3 } as const;
 const comment = { target, id: undefined, where: "line" } as const;
 const edit = { target, id: 1, said: "Why?", where: "line" } as const;
-const reply = { thread: "t1", id: undefined, said: "", where: "line" } as const;
-const replyEdit = { thread: "t1", id: 1, said: "Done.", where: "line" } as const;
+const { pullRequest } = replyOf();
+const reply = { pullRequest, thread: "t1", id: undefined, said: "", where: "line" } as const;
+const replyEdit = { ...reply, id: 1, said: "Done." } as const;
 
-// What each writes over, or nothing.
-const written: [BeingWritten, string][] = [
-  [comment, ""],
-  [edit, "Why?"],
-  [reply, ""],
-  [replyEdit, "Done."],
+const underLines: BeingWritten[] = [comment, edit, reply, replyEdit];
+
+const inLists: BeingWritten[] = [
+  { ...edit, where: "list" },
+  { ...reply, where: "list" },
+  { ...replyEdit, where: "review" },
 ];
 
-function noFile(): undefined {}
+const file: FileInto = { group: "modified", path: "a.txt" };
 
-// Each is on its lines, but no file listed shows them.
-const unlisted = {
+type ShownBy = Parameters<typeof isNowhere>[1];
+
+// What shows each once its box does, but none does yet, as its file isn't open.
+const shown: ShownBy = {
   isShown: false,
   isListed: true,
   commentsIn: () => ({ editing: comment }),
   onLines: [onLines(pullThread(), target)],
-  isInTab: () => true,
+  isInTab: (thread) => thread === "t1",
   isReading: () => false,
-  fileOf: noFile,
+  fileOf: () => file,
 };
 
-test("a draft shows while its box does, or is to, though its lines are gone", () => {
-  const shown = { ...unlisted, isShown: true, commentsIn: () => ({ editing: undefined }) };
-  const drafts = written.map(([writing]) => shownNowhere(writtenOf(writing, "Half"), shown));
+function noFile(): undefined {}
 
-  expect(drafts).toStrictEqual([undefined, undefined, undefined, undefined]);
+// Whether nothing can show each.
+function nowhere(each: readonly BeingWritten[], given: Partial<ShownBy>): boolean[] {
+  return each.map((writing) =>
+    isNowhere(writtenOf(writing, "Half a thought"), { ...shown, ...given }),
+  );
+}
+
+test("what's being written can show while its lines are in a file that's listed, or where it's written lists it", () => {
+  expect(nowhere([...underLines, ...inLists], {})).not.toContain(true);
+  expect(
+    nowhere(inLists, { commentsIn: () => ({ editing: undefined }), onLines: [] }),
+  ).toStrictEqual([false, false, false]);
+  expect(isNowhere(nothingWritten, { ...shown, fileOf: noFile })).toBe(false);
 });
 
-test("a draft on lines no file listed shows may show while those aren't known, or while it has no words to lose", () => {
-  const unknown = written.map(([writing]) =>
-    shownNowhere(writtenOf(writing, "Half"), { ...unlisted, isListed: false }),
-  );
+test("nothing can show what's being written under a line once that's gone from its file, or its thread's on none, or no file that's listed has it", () => {
+  const all = [true, true, true, true];
 
-  const unsaid = written.map(([writing, said]) => shownNowhere(writtenOf(writing, said), unlisted));
+  expect(
+    nowhere(underLines, { commentsIn: () => ({ editing: undefined }), onLines: [] }),
+  ).toStrictEqual(all);
+  expect(nowhere(underLines, { fileOf: noFile })).toStrictEqual(all);
+  expect(nowhere([reply], { onLines: [onLines(pullThread({ id: "t2" }), target)] })).toStrictEqual([
+    true,
+  ]);
+});
 
-  expect([...unknown, ...unsaid].filter((nowhere) => nowhere !== undefined)).toStrictEqual([]);
+test("nothing can show a reply written in the pull request's tab once that doesn't list its thread", () => {
+  expect(nowhere(inLists, { isInTab: () => false })).toStrictEqual([false, true, true]);
+});
+
+test("while its box shows, it does, though its lines are gone", () => {
+  const gone = { commentsIn: () => ({ editing: undefined }), onLines: [], isInTab: () => false };
+
+  expect(nowhere([...underLines, ...inLists], { ...gone, isShown: true })).not.toContain(true);
+});
+
+test("it may show while it's still being read which file does, or what the groups list isn't known", () => {
+  const unread = { onLines: [], isInTab: () => false, fileOf: noFile };
+  const each = [...underLines, ...inLists];
+
+  expect(nowhere(each, { ...unread, isReading: () => true })).not.toContain(true);
+  expect(nowhere(each, { ...unread, isListed: false })).not.toContain(true);
 });

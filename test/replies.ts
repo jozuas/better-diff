@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 
 import type { Reply, ReplyChange } from "../shared/replies";
-import { commentBody } from "./comments";
+import { commentBody, unfinished } from "./comments";
 
 const page = "https://github.com/octo/sample/pull/12";
 
@@ -25,6 +25,7 @@ const reply: fc.Arbitrary<Reply> = fc.record(
     thread: fc.constantFrom("t1", "t2"),
     body,
     resolves,
+    unfinished,
   },
   { noNullPrototype: true, requiredKeys: ["id", "pullRequest", "thread", "body"] },
 );
@@ -33,7 +34,7 @@ const reply: fc.Arbitrary<Reply> = fc.record(
 export const replyChange: fc.Arbitrary<ReplyChange> = fc.oneof(
   fc.record({ kind: fc.constant("add" as const), reply }, { noNullPrototype: true }),
   fc.record(
-    { kind: fc.constant("edit" as const), id, body, said: body, resolves },
+    { kind: fc.constant("edit" as const), id, body, said: body, resolves, unfinished },
     { noNullPrototype: true, requiredKeys: ["kind", "id", "body", "said"] },
   ),
   fc.record({ kind: fc.constant("delete" as const), id }, { noNullPrototype: true }),

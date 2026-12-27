@@ -12,6 +12,7 @@ import {
   prompt,
   sendTo,
   startComment,
+  unfinished,
 } from "./review";
 import { expectDown } from "./threads";
 
@@ -162,7 +163,7 @@ test("what's written of a comment stays as its file changes, under its line, whi
   expect(under.y).toBeLessThan(charlie.y);
 });
 
-test("while a comment being written shows nowhere, as its file's gone, the bar under the diff says it's no longer in its diffs, beside Discard comment, which leaves it once it's asked", async ({
+test("a comment being written whose file's gone is set aside in the review, unfinished, as a toast says, and shows under its line once that's back", async ({
   app,
   page,
   repository,
@@ -174,41 +175,30 @@ test("while a comment being written shows nowhere, as its file's gone, the bar u
   await openFile(page, "UNTRACKED FILES (1)", "b.txt");
   await startComment(page, "two");
   await editor(page).fill("Why two?");
-
-  const note = page.getByText(
-    "The comment being written is no longer in its diffs. Comment on another line to go on with it",
-    { exact: true },
-  );
-
-  await expect(note).toBeHidden();
-
   deleteFile(repository, "b.txt");
 
-  await expect(note).toBeVisible();
+  await expect(
+    page.getByText(
+      "The comment you were writing is no longer in its diffs. It's in the review, unfinished.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+
+  const opened = await openReview(page, 1);
+
+  await expect(unfinished(opened, "Why two?")).toContainText("Unfinished");
+  await expect(opened).toContainText("No longer in its diffs: delete it, as it can't be sent");
+  await page.keyboard.press("Escape");
+  await expect(opened).toHaveCount(0);
 
   writeFile(repository, "b.txt", "one\ntwo\n");
   await openFile(page, "UNTRACKED FILES (1)", "b.txt");
 
-  await expect(editor(page)).toHaveValue("Why two?");
-  await expect(note).toBeHidden();
-
-  deleteFile(repository, "b.txt");
-
-  await expect(note).toBeVisible();
-  await button(page, "Discard comment").click();
-  await button(page, "Discard draft?").click();
-  await expect(note).toBeHidden();
-  await expect(button(page, "Discard comment")).toBeHidden();
-
-  writeFile(repository, "b.txt", "one\ntwo\n");
-  await openFile(page, "UNTRACKED FILES (1)", "b.txt");
-
-  await expect(line(page, "two")).toBeVisible();
-  await expect(editor(page)).toBeHidden();
-  await expect(pending(page, "Why two?")).toBeHidden();
+  await expectDown(line(page, "two"), unfinished(page, "Why two?"));
+  await expect(editor(page)).toHaveCount(0);
 });
 
-test("while an edit of a comment saved shows nowhere, as its file's gone, the bar under the diff says the comment being edited is no longer in its diffs, beside Discard edit, which leaves the comment as it was saved, still pending, once it's asked", async ({
+test("an edit of a comment whose file's gone is set aside with what's written of it, while one that says what the comment does leaves it pending", async ({
   app,
   page,
   repository,
@@ -219,30 +209,33 @@ test("while an edit of a comment saved shows nowhere, as its file's gone, the ba
   await app.openPanel();
   await openFile(page, "UNTRACKED FILES (1)", "b.txt");
   await comment(page, "two", "Why two?");
-
   await pending(page, "Why two?").getByRole("button", { name: "Edit review comment" }).click();
-
-  await editor(page).fill("Three would do.");
-
-  const note = page.getByText("The comment being edited is no longer in its diffs", {
-    exact: true,
-  });
-
+  await expect(editor(page)).toBeVisible();
   deleteFile(repository, "b.txt");
-
-  await expect(note).toBeVisible();
-  await expect(button(page, "Discard comment")).toBeHidden();
-  await button(page, "Discard edit").click();
-  await button(page, "Discard draft?").click();
-  await expect(note).toBeHidden();
-  await expect(button(page, "Review (1)")).toBeVisible();
-
+  await expect(editor(page)).toHaveCount(0);
+  // For longer than its line can take to come back.
+  await page.waitForTimeout(2500);
   writeFile(repository, "b.txt", "one\ntwo\n");
   await openFile(page, "UNTRACKED FILES (1)", "b.txt");
 
   await expect(pending(page, "Why two?")).toBeVisible();
-  await expect(pending(page, "Three would do.")).toBeHidden();
-  await expect(editor(page)).toBeHidden();
+  await expect(editor(page)).toHaveCount(0);
+
+  await pending(page, "Why two?").getByRole("button", { name: "Edit review comment" }).click();
+  await editor(page).fill("Three would do.");
+  deleteFile(repository, "b.txt");
+
+  await expect(
+    page.getByText(
+      "The comment you were editing is no longer in its diffs. It's in the review, unfinished.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+
+  const opened = await openReview(page, 1);
+
+  await expect(unfinished(opened, "Three would do.")).toBeVisible();
+  await expect(pending(opened, "Why two?")).toHaveCount(0);
 });
 
 test("each file's row in the sidebar says how many comments are pending on the file, in MODIFIED and STAGED alike for a partly staged file", async ({

@@ -12,6 +12,7 @@ import { PlaceNotesContext } from "./place-notes";
 import { PullThreadsContext } from "./pull-context";
 import type { Quotes } from "./quoted-lines";
 import type { Review } from "./review-context";
+import { pendingMark } from "./unfinished";
 
 interface PendingCommentProps {
   comment: ReviewComment;
@@ -45,7 +46,8 @@ export function PendingComment({
   return (
     <PendingCard
       shown={comment.id}
-      label="Pending review comment"
+      mark={pendingMark(comment)}
+      kind="review comment"
       target={comment}
       on={linesOn?.(comment)}
       changed={
@@ -58,7 +60,6 @@ export function PendingComment({
       body={comment.body}
       described={commentDescribed(comment, note)}
       note={note}
-      edit="Edit review comment"
       face={deleteComment}
       review={review}
       onLines={toLines}

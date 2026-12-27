@@ -208,7 +208,7 @@ test.each<["list" | "line", string[]]>([
   "a collapsed section shows the thread a reply's being written to in its row, though not under its line: in the %s",
   (where, shown) => {
     const threads = listedThreads([unresolved, resolved], new Map());
-    const replying = { thread: resolved.id, id: undefined, said: "", where };
+    const replying = { ...replyOf(), thread: resolved.id, id: undefined, said: "", where };
 
     expect(
       threadsShown(threads, true, { to: () => [], replying }).map(({ thread }) => thread.id),

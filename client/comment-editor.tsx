@@ -55,8 +55,9 @@ export interface CommentEditorProps {
   described?: string | undefined;
   // That those lines have changed since it was started, or made, where they have.
   changed?: ReactNode;
-  // What it said as it was kept, of one that's edited rather than new.
+  // What it said as it was kept, of one that's edited rather than new, and whether that isn't finished.
   kept?: string | undefined;
+  isUnfinished?: boolean;
   // What it's called, and its buttons, of what isn't a comment.
   said?: EditorSaid;
   // How else a reply can be saved.
@@ -194,6 +195,7 @@ export function CommentEditor({
   described,
   changed,
   kept,
+  isUnfinished,
   said: given,
   otherwise: another,
   onLeave,
@@ -211,7 +213,7 @@ export function CommentEditor({
   const on = useId();
   const { say } = useContext(AnnouncerContext);
   const saveable = bodyOf(text) !== undefined;
-  const draft = { kept, text };
+  const draft = { kept, isUnfinished, text };
   const { saves, otherwise, leaves } = draftSaid(said, draft, asks, another);
 
   function leave(): void {

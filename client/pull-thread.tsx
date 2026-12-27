@@ -41,6 +41,7 @@ import { threadName } from "./thread-listing";
 import { markOf } from "./thread-said";
 import type { ThreadOnLines } from "./under-line";
 import { UnderLineBox } from "./under-line-box";
+import { pendingMark } from "./unfinished";
 import { onMac } from "./web";
 import { WithFolds } from "./with-folds";
 import type { FoldedTexts } from "./with-folds";
@@ -99,11 +100,11 @@ function RepliesShown({
         <PendingCard
           key={reply.id}
           shown={replyKey(reply.id)}
-          label="Pending reply"
+          mark={pendingMark(reply)}
+          kind="reply"
           body={reply.body}
           described={replyDescribed(threads, thread.id, replies.noteOf(reply))}
           note={replies.noteOf(reply)}
-          edit="Edit reply"
           face={deleteReply}
           review={review}
           onLines={() => {

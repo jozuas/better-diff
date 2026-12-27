@@ -1,7 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement, ReactNode } from "react";
 import { useContext, useId, useLayoutEffect, useRef } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 
 import { useBarFocus } from "./bar-focus";
 import { SubmitHintsContext } from "./hint-store";
@@ -12,12 +12,13 @@ import { useCommands } from "./keyboard";
 import { itemCommand } from "./list-focus";
 import type { ItemKeys, ListFocus } from "./list-focus";
 import { useListedStyles } from "./listed-styles";
+import { unfinishedMark } from "./unfinished";
+import { UnfinishedMark } from "./unfinished-mark";
 import { onMac, useInsetFocusRing } from "./web";
 
-// What goes on with what's being written, in its box, and what the review marks it with until it's saved.
+// What goes on with what's being written, in its box.
 export interface GoingOn {
   onGoOn: () => void;
-  mark: string;
 }
 
 interface UnsavedRowProps extends GoingOn, Pick<ItemKeys, "order" | "onDiscard"> {
@@ -31,7 +32,6 @@ interface UnsavedRowProps extends GoingOn, Pick<ItemKeys, "order" | "onDiscard">
 // keys, go on with it in its box.
 export function UnsavedRow({
   onGoOn,
-  mark,
   order,
   onDiscard,
   focus,
@@ -73,7 +73,7 @@ export function UnsavedRow({
       nativeID={id}
       tabIndex={0}
       role="group"
-      accessibilityLabel={mark}
+      accessibilityLabel={unfinishedMark}
       style={styles.row}
       {...handlers}
     >
@@ -87,7 +87,7 @@ export function UnsavedRow({
         {({ hovered }) => (
           <View style={[styles.content, hovered && styles.hovered]}>
             {children}
-            <Text style={styles.pending}>{mark}</Text>
+            <UnfinishedMark theme={theme} />
           </View>
         )}
       </Hoverable>

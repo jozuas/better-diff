@@ -7,7 +7,8 @@ import { expect, test } from "./fixtures";
 import { button } from "./panel";
 import { onPull, postAs } from "./posting";
 import type { OnPull } from "./posting";
-import { comment, openReview, review, saveWithEnter, sendTo } from "./review";
+import { comment, editor, openReview, review, saveWithEnter, sendTo } from "./review";
+import { unfinishedReply } from "./threads";
 
 const onBravo: ThreadPlace = { kind: "lines", on: [{ path: "a.txt", side: "new", line: 3 }] };
 
@@ -88,7 +89,7 @@ test("the review lists a reply under its thread's file, with who started the thr
   await expect(pendingReply(page)).toContainText("Renamed both");
 });
 
-test("an edit of a reply written in the review stays there as another's started in it, which it asks about, and once Paseo reloads", async ({
+test("an edit of a reply written in the review is set aside there as another's started in it, and stays so once Paseo reloads", async ({
   app,
   page,
   repository,
@@ -105,13 +106,14 @@ test("an edit of a reply written in the review stays there as another's started 
   await replyBox(opened).fill("Renamed both");
   await opened.getByRole("button", { name: "Edit review comment", exact: true }).click();
 
-  await expect(replyBox(opened)).toBeFocused();
-  await expect(opened.getByRole("button", { name: "Discard draft?", exact: true })).toBeVisible();
+  await expect(editor(opened)).toBeFocused();
+  await expect(unfinishedReply(opened, "Renamed both")).toBeVisible();
 
   await page.reload();
   await openReview(page, 2);
 
-  await expect(replyBox(opened)).toHaveValue("Renamed both");
+  await expect(unfinishedReply(opened, "Renamed both")).toBeVisible();
+  await expect(editor(opened)).toHaveCount(0);
 });
 
 test("a reply isn't sent to an agent with the review, and stays pending", async ({

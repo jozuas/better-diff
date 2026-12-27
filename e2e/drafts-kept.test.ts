@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { deleteFile, writeFile } from "../test/repository";
+import { writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { heading, hunkBar } from "./keyboard";
 import { button, line, openFile } from "./panel";
@@ -13,10 +13,20 @@ import {
   openReview,
   pending,
   review,
+  saveWithEnter,
   sendTo,
   startComment,
+  unfinished,
 } from "./review";
-import { answerGitHub, buttonIn, onLine, replyEditor, threadBy, threadOf } from "./threads";
+import {
+  answerGitHub,
+  buttonIn,
+  onLine,
+  replyEditor,
+  threadBy,
+  threadOf,
+  unfinishedReply,
+} from "./threads";
 
 const discard = "Discard draft?";
 
@@ -26,7 +36,7 @@ async function selectFirst(page: Page, path: string): Promise<void> {
   await page.keyboard.press("ArrowRight");
 }
 
-test("starting another comment, a reply or an edit goes to what's being written instead, in its file, which asks whether to discard it", async ({
+test("starting a reply sets the comment being written aside, unfinished, under its line, and opens the reply's box at once, and starting another comment sets the reply aside", async ({
   app,
   page,
   repository,
@@ -35,35 +45,66 @@ test("starting another comment, a reply or an edit goes to what's being written 
   await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(1) }]);
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (2)", "a.txt");
-  await comment(page, "delta", "Not needed");
   await startComment(page, "BRAVO");
   await editor(page).fill("Half a thought");
 
   await buttonIn(threadOf(page, "grace"), "Reply to thread").click();
 
-  await expect(editor(page)).toBeFocused();
-  await expect(button(page, discard)).toBeVisible();
-  await expect(replyEditor(page)).toHaveCount(0);
-
-  await page.keyboard.type(" more");
+  await expect(replyEditor(page)).toBeFocused();
+  await expect(editor(page)).toHaveCount(0);
   await expect(button(page, discard)).toHaveCount(0);
-  await buttonIn(pending(page, "Not needed"), "Edit review comment").click();
+  await expect(unfinished(page, "Half a thought")).toContainText("Unfinished");
+  await expect(button(page, "Review (1)")).toBeVisible();
 
-  await expect(editor(page)).toHaveValue("Half a thought more");
-  await expect(editor(page)).toBeFocused();
-
+  await page.keyboard.type("So it's");
   await openFile(page, "MODIFIED FILES (2)", "b.txt");
   await selectFirst(page, "b.txt");
   await page.keyboard.press("m");
 
-  await expect(editor(page)).toHaveValue("Half a thought more");
   await expect(editor(page)).toBeFocused();
-  await expect(line(page, "BRAVO")).toBeVisible();
-  await expect(button(page, discard)).toBeVisible();
+  await expect(editor(page)).toHaveValue("");
+  await expect(line(page, "TWO")).toBeVisible();
+  await expect(button(page, "Review (2)")).toBeVisible();
 
-  await page.keyboard.press("Escape");
+  await openFile(page, "MODIFIED FILES (2)", "a.txt");
 
-  await expect(editor(page)).toHaveCount(0);
+  await expect(unfinishedReply(threadOf(page, "grace"), "So it's")).toContainText("Unfinished");
+});
+
+test("a comment set aside is finished by saving it in its box, and an edit set aside keeps what was written so far, unfinished, in the comment's place", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await startComment(page, "BRAVO");
+  await editor(page).fill("Half a thought");
+  await startComment(page, "delta");
+  await page.keyboard.type("Not needed");
+  await buttonIn(unfinished(page, "Half a thought"), "Edit review comment").click();
+
+  await expect(editor(page)).toBeFocused();
+  await expect(editor(page)).toHaveValue("Half a thought");
+  await expect(button(page, "Save review comment")).toHaveText("Add comment");
+  await expect(unfinished(page, "Not needed")).toBeVisible();
+
+  await page.keyboard.press("End");
+  await page.keyboard.type(", whole");
+  await saveWithEnter(page);
+
+  await expect(pending(page, "Half a thought, whole")).toBeVisible();
+
+  await buttonIn(pending(page, "Half a thought, whole"), "Edit review comment").click();
+  await editor(page).fill("Half a thought, or");
+  await startComment(page, "charlie");
+
+  await expect(editor(page)).toHaveValue("");
+  await expect(unfinished(page, "Half a thought, or")).toBeVisible();
+  await expect(pending(page, "")).toHaveCount(0);
+  await expect(button(page, "Review (2)")).toBeVisible();
 });
 
 test("starting another comment where nothing's written yet leaves that, and one on the same line again keeps what's written", async ({
@@ -91,7 +132,7 @@ test("starting another comment where nothing's written yet leaves that, and one 
   await expect(button(page, discard)).toHaveCount(0);
 });
 
-test("an edit goes on in the review with what's written of it under its line, and starting another in the review closes it, and goes to what's being written", async ({
+test("an edit goes on in the review with what's written of it under its line, and another started in the review sets it aside there", async ({
   app,
   page,
   repository,
@@ -107,82 +148,19 @@ test("an edit goes on in the review with what's written of it under its line, an
 
   const opened = await openReview(page, 2);
 
-  await buttonIn(pending(opened, "Not needed"), "Edit review comment").click();
-
-  await expect(review(page)).toHaveCount(0);
-  await expect(editor(page)).toHaveValue("Keep it");
-  await expect(editor(page)).toBeFocused();
-  await expect(button(page, discard)).toBeVisible();
-
-  await openReview(page, 2);
   await buttonIn(pending(opened, "Why uppercase?"), "Edit review comment").click();
 
   await expect(editor(opened)).toHaveValue("Keep it");
   await expect(editor(opened)).toBeFocused();
-  await expect(button(page, discard)).toHaveCount(0);
 
   await page.keyboard.type(" lowercase");
   await buttonIn(pending(opened, "Not needed"), "Edit review comment").click();
 
-  await expect(editor(opened)).toHaveValue("Keep it lowercase");
+  await expect(editor(opened)).toHaveValue("Not needed");
   await expect(editor(opened)).toBeFocused();
-  await expect(buttonIn(opened, discard)).toBeVisible();
-});
-
-test("while a comment being written shows nowhere, a new one goes on with what's written of it, while an edit of another goes to Discard comment in the bar under the diff, which asks", async ({
-  app,
-  page,
-  repository,
-}) => {
-  changeA(repository);
-  writeFile(repository, "b.txt", "one\ntwo\n");
-
-  await app.openPanel();
-  await openFile(page, "MODIFIED FILES (1)", "a.txt");
-  await comment(page, "delta", "Not needed");
-  await openFile(page, "UNTRACKED FILES (1)", "b.txt");
-  await startComment(page, "two");
-  await editor(page).fill("Why two?");
-  deleteFile(repository, "b.txt");
-  await expect(button(page, "Discard comment")).toBeVisible();
-  await buttonIn(pending(page, "Not needed"), "Edit review comment").click();
-
-  await expect(button(page, discard)).toBeFocused();
-  await expect(editor(page)).toHaveCount(0);
-
-  await startComment(page, "BRAVO");
-
-  await expect(editor(page)).toHaveValue("Why two?");
-  await expect(editor(page)).toBeFocused();
-  await expect(button(page, "Discard comment")).toHaveCount(0);
+  await expect(unfinished(opened, "Keep it lowercase")).toBeVisible();
+  await expect(pending(opened, "Why uppercase?")).toHaveCount(0);
   await expect(button(page, discard)).toHaveCount(0);
-});
-
-test("an edit of a comment whose file is gone goes on in the review, once another comment's started", async ({
-  app,
-  page,
-  repository,
-}) => {
-  changeA(repository);
-  writeFile(repository, "b.txt", "one\ntwo\n");
-
-  await app.openPanel();
-  await openFile(page, "UNTRACKED FILES (1)", "b.txt");
-  await comment(page, "two", "Why two?");
-  await buttonIn(pending(page, "Why two?"), "Edit review comment").click();
-  await editor(page).fill("Three would do.");
-  deleteFile(repository, "b.txt");
-  await expect(button(page, "Discard edit")).toBeVisible();
-  await startComment(page, "delta");
-
-  await expect(editor(review(page))).toBeFocused();
-  await expect(editor(page)).toHaveValue("Three would do.");
-  await expect(buttonIn(review(page), discard)).toBeVisible();
-
-  await page.keyboard.press("Shift+End");
-  await page.keyboard.press("Enter");
-
-  await expect(pending(review(page), "Three would do.")).toBeVisible();
 });
 
 test("an edit of a comment that's sent meanwhile, or deleted on another client, goes on as a new comment on its line", async ({

@@ -8,10 +8,13 @@ import type { ReviewHost } from "./review-host";
 
 type Reviews = ReturnType<typeof reviewsKept>;
 
-// The key of a workspace's metadata its review is kept under.
+// The keys of a workspace's metadata its review is kept under, and those of its comments that aren't
+// finished.
 export const reviewKey = "better-diff.review";
+export const unfinishedKey = "better-diff.unfinished";
 
 const kept = z.object({ review, taken: z.array(z.tuple([z.string(), z.number()])) });
+const keptUnfinished = review.shape.comments.default([]);
 
 // What a workspace keeps of a review with a comment on a line of a version this one doesn't know, as a
 // later version of the plugin could keep it.
@@ -49,9 +52,15 @@ export function keptOn(host: ReviewHost): z.infer<typeof kept> | undefined {
   return kept.optional().parse(host.metadata("w")?.[reviewKey]);
 }
 
-// The review the workspace keeps, or none.
+// The review the workspace keeps, with its unfinished comments, or none.
 export function keptReview(host: ReviewHost): Review {
-  return keptOn(host)?.review ?? noReview;
+  const now = keptOn(host)?.review ?? noReview;
+  const unfinished = keptUnfinished.parse(host.metadata("w")?.[unfinishedKey]);
+
+  return {
+    ...now,
+    comments: [...now.comments, ...unfinished].toSorted((one, other) => one.id - other.id),
+  };
 }
 
 // One of a view's writes, as it sends it to the server.

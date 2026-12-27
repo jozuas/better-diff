@@ -3,9 +3,18 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { hunkBar } from "./keyboard";
 import { openFile } from "./panel";
-import { changeA, editor, pending, review, saveWithEnter } from "./review";
+import {
+  changeA,
+  editor,
+  pending,
+  review,
+  saveWithEnter,
+  startComment,
+  unfinished,
+} from "./review";
 import {
   answerGitHub,
+  buttonIn,
   onLine,
   pendingReply,
   pullTab,
@@ -125,4 +134,29 @@ test("a screen reader reads out that a reply's saved, and says of it whose threa
   await pullTab(page).click();
 
   await expect(threadRow(page, "grace")).toHaveAccessibleDescription("1 reply pending");
+});
+
+test("a screen reader reads out that a comment half written is kept, as a reply's started, and of the thread that its reply's pending, once that's kept so too", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(2) }]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await startComment(page, "BRAVO");
+  await page.keyboard.type("Half a thought");
+  await buttonIn(threadOf(page, "grace"), "Reply to thread").click();
+
+  await expect(readOut(page, "Review comment kept, unfinished")).toBeAttached();
+  await expect(unfinished(page, "Half a thought")).toHaveAccessibleDescription(
+    "On line 3 of a.txt",
+  );
+
+  await page.keyboard.type("So it's");
+  await startComment(page, "delta");
+
+  await expect(readOut(page, "Reply kept, unfinished")).toBeAttached();
+  await expect(threadOf(page, "grace")).toHaveAccessibleDescription("1 reply pending");
 });

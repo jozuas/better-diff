@@ -1,11 +1,23 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
+import { commentBody, reviewComments } from "../test/comments";
 import { reviewedWorktree } from "../test/review-parts";
-import { laterReview, reviewKey } from "../test/review-writes";
-import { isUnreadable, pendingIn, reviewedIn, sameReviewed, toldIn } from "./kept-review";
+import { review as earlierSchema } from "../test/review-schema-75321cb";
+import { laterReview, reviewKey, unfinishedKey } from "../test/review-writes";
+import {
+  isUnreadable,
+  keeping,
+  keptIn,
+  pendingIn,
+  reviewedIn,
+  sameReviewed,
+  toldIn,
+} from "./kept-review";
+import type { Kept } from "./kept-review";
 import { noReview } from "./review";
 import type { ReviewComment } from "./review";
+import { finishedOf } from "./unfinished";
 
 const comment: ReviewComment = { path: "a.txt", side: "new", line: 3, id: 2, body: "Why?" };
 
@@ -38,6 +50,40 @@ test("a workspace whose metadata keeps a review has its comments pending, whatev
       other: { kept: true },
     }),
   ).toBe(2);
+});
+
+test("a review is read as it's kept, its unfinished comments among the others, unless either is another version's that can't be read", () => {
+  fc.assert(
+    fc.property(reviewComments, commentBody, (comments, message) => {
+      const now: Kept = { review: { ...noReview, comments, message }, taken: [["a", 2]] };
+
+      expect(keptIn(keeping(now))).toStrictEqual(now);
+      expect(pendingIn(keeping(now))).toBe(comments.length);
+    }),
+  );
+
+  expect(isUnreadable({ [unfinishedKey]: laterReview.review.comments })).toBe(true);
+});
+
+test("a version of the plugin that can't tell unfinished comments from the others reads only the others, and leaves them as they are as it changes the review", () => {
+  fc.assert(
+    fc.property(reviewComments, commentBody, (comments, message) => {
+      const metadata = keeping({ review: { ...noReview, comments }, taken: [] });
+      const { comments: read, marks } = earlierSchema.parse(metadata[reviewKey].review);
+
+      const changed = {
+        ...metadata,
+        [reviewKey]: { review: { comments: [], message, marks }, taken: [] },
+      };
+
+      expect(read.map(({ id }) => id)).toStrictEqual(finishedOf(comments).map(({ id }) => id));
+      expect(toldIn(changed, "a")?.review).toStrictEqual({
+        ...noReview,
+        comments: comments.filter(({ unfinished }) => unfinished === true),
+        message,
+      });
+    }),
+  );
 });
 
 const reviewed = { tree: "7777aaaa", sent: 1_700_000_000_000 };

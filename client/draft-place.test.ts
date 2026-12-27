@@ -10,7 +10,15 @@ import type { ListedThread } from "./pull-threads";
 
 const target = { path: "a.txt", side: "new", line: 3 } as const;
 const comment: BeingWritten = { target, id: undefined, where: "line" };
-const reply: BeingWritten = { thread: "t1", id: undefined, said: "", where: "line" };
+
+const reply: BeingWritten = {
+  pullRequest: "https://github.com/octo/sample/pull/12",
+  thread: "t1",
+  id: undefined,
+  said: "",
+  where: "line",
+};
+
 const commented: FileInto = { group: "modified", path: "a.txt" };
 const replied: FileInto = { group: "committed", path: "b.txt" };
 
@@ -42,7 +50,7 @@ function placedIn(given: Partial<PlacedIn> = {}): PlacedIn {
     isReadingDiffs: false,
     fileOf: () => commented,
     onOpen: vi.fn<PlacedIn["onOpen"]>(),
-    keys: { open: vi.fn<PlacedIn["keys"]["open"]>(), close: vi.fn<PlacedIn["keys"]["close"]>() },
+    keys: { close: vi.fn<PlacedIn["keys"]["close"]>() },
     onPull: vi.fn<PlacedIn["onPull"]>(),
     ...given,
   };
@@ -54,15 +62,12 @@ test("a comment shows in the file whose diff has its line, and a reply in its th
   expect([comment, reply].map(fileOf)).toStrictEqual([commented, replied]);
 });
 
-test("the review lists an edit of a comment, and the pull request's tab a reply to a thread, or one kept to a thread that's gone", () => {
-  const edit: BeingWritten = { ...comment, id: 1 };
+test("the pull request's tab lists a thread it has, and one that's gone while a reply's kept to it", () => {
   const listed = draftPlace(placedIn(), read, noneKept);
   const gone = draftPlace(placedIn({ threads: { listed: [] } }), read, noneKept);
   const kept = { replies: [replyOf({ thread: "t1", pullRequest: read.read.url })] };
   const stray = draftPlace(placedIn({ threads: { listed: [] } }), read, kept);
 
-  expect([comment, edit, reply].map(listed.listOf)).toStrictEqual([undefined, "review", "pull"]);
-  expect([gone, stray].map(({ listOf }) => listOf(reply))).toStrictEqual([undefined, "pull"]);
   expect([listed, gone, stray].map(({ isInTab }) => isInTab("t1"))).toStrictEqual([
     true,
     false,

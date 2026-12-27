@@ -12,12 +12,13 @@ import {
   goneFor,
   goneSaid,
   isDiscardable,
+  keptSaid,
   pendingCount,
   pendingSaid,
   reviewLabel,
   reviewTitle,
   savedSaid,
-  writtenNowhereSaid,
+  setAsideSaid,
 } from "./review-text";
 
 const pendingOne = { path: "a.txt", side: "new", line: 1, id: 1, body: "Why?" } as const;
@@ -26,21 +27,25 @@ test("the button that opens the review says how many are pending, if any is", ()
   expect([reviewLabel(3), reviewLabel(0)]).toStrictEqual(["Review (3)", "Review"]);
 });
 
-test("the review's headed with the pull request it's of, if any, and what's pending", () => {
+test("the review's headed with the pull request it's of, if any, and how many it has of what", () => {
   const { pullRequest: none } = { pullRequest: undefined };
-  const nothing = { comments: [], replies: [] };
-  const two = { comments: [pendingOne, pendingOne], replies: [replyOf()] };
+  const nothing = { comments: 0, replies: 0, unfinished: 0 };
+  const two = { comments: 2, replies: 1, unfinished: 0 };
 
   expect([
     reviewTitle(nothing, none),
     reviewTitle(nothing, { number: 12 }),
     reviewTitle(two, none),
     reviewTitle(two, { number: 12 }),
+    reviewTitle({ ...two, unfinished: 2 }, none),
+    reviewTitle({ ...nothing, unfinished: 1 }, none),
   ]).toStrictEqual([
     "REVIEW",
     "REVIEW OF #12",
     "REVIEW · 2 comments, 1 reply",
     "REVIEW OF #12 · 2 comments, 1 reply",
+    "REVIEW · 2 comments, 1 reply, 2 unfinished",
+    "REVIEW · 1 unfinished",
   ]);
 });
 
@@ -86,14 +91,13 @@ test("discarding the review asks once it's pressed, and says how much it deletes
   );
 });
 
-test("the bar under the diff shows while comments or replies are pending, or the branch has a pull request, though it can't be reviewed yet, or a review sent can be restored, or what's being written under a line shows under none, and else not", () => {
+test("the bar under the diff shows while comments or replies are pending, or the branch has a pull request, though it can't be reviewed yet, or a review sent can be restored, and else not", () => {
   const nothing = {
     comments: [],
     replies: [],
     hasPull: false,
     reviewable: false,
     restorable: undefined,
-    writtenNowhere: undefined,
   };
 
   expect(barShows(nothing)).toBe(false);
@@ -111,30 +115,32 @@ test("the bar under the diff shows while comments or replies are pending, or the
       restorable: { to: "Reviewer", comments: [], message: "", messageTo: undefined },
     }),
   ).toBe(true);
-  expect(barShows({ ...nothing, writtenNowhere: "comment" })).toBe(true);
 });
 
-test("while what's being written under a line shows under none, the bar says whether it's a new comment or reply or an edit of one saved, and what shows it and what leaves it say which it is", () => {
-  expect(writtenNowhereSaid("comment")).toStrictEqual({
-    note: "The comment being written is no longer in its diffs. Comment on another line to go on with it",
-    show: "Show comment",
-    discard: "Discard comment",
-  });
-  expect(writtenNowhereSaid("edit")).toStrictEqual({
-    note: "The comment being edited is no longer in its diffs",
-    show: "Show edit",
-    discard: "Discard edit",
-  });
-  expect(writtenNowhereSaid("reply")).toStrictEqual({
-    note: "The reply being written is no longer in its diffs",
-    show: "Show reply",
-    discard: "Discard reply",
-  });
-  expect(writtenNowhereSaid("replyEdit")).toStrictEqual({
-    note: "The reply being edited is no longer in its diffs",
-    show: "Show edit",
-    discard: "Discard edit",
-  });
+test("what's being written that's set aside is said to be kept, and where nothing can show it any more, to be in the review, as what it is", () => {
+  const target = { path: "a.txt", side: "new", line: 3 } as const;
+  const comment = { target, id: undefined, where: "line" } as const;
+
+  const reply = {
+    pullRequest: "https://github.com/octo/sample/pull/12",
+    thread: "t1",
+    id: undefined,
+    said: "",
+    where: "line",
+  } as const;
+
+  expect([comment, reply].map(keptSaid)).toStrictEqual([
+    "Review comment kept, unfinished",
+    "Reply kept, unfinished",
+  ]);
+  expect(
+    [comment, { ...comment, id: 1 }, reply, { ...reply, id: 1 }].map(setAsideSaid),
+  ).toStrictEqual([
+    "The comment you were writing is no longer in its diffs. It's in the review, unfinished.",
+    "The comment you were editing is no longer in its diffs. It's in the review, unfinished.",
+    "The reply you were writing is no longer in its diffs. It's in the review, unfinished.",
+    "The reply you were editing is no longer in its diffs. It's in the review, unfinished.",
+  ]);
 });
 
 test("where a comment or a reply is written says which it is, as its buttons do, and where it goes, where there's a pull request", () => {

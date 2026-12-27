@@ -2,6 +2,7 @@ import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
 import { hash } from "./comparison";
+import { asUnfinished, isUnfinished, unfinished } from "./unfinished";
 
 const side = z.enum(["old", "new"]);
 
@@ -54,7 +55,7 @@ const commentId = z.int().positive();
 
 // A review comment that's pending: kept until it's sent to an agent, and edited or deleted until
 // then. Its id tells it apart from the others pending.
-export const reviewComment = commentTarget.extend({ id: commentId, body: z.string() });
+export const reviewComment = commentTarget.extend({ id: commentId, body: z.string(), unfinished });
 
 export type ReviewComment = z.infer<typeof reviewComment>;
 
@@ -131,13 +132,14 @@ export function bodyOf(text: string): string | undefined {
 export const reviewChange = z.discriminatedUnion("kind", [
   // A comment made: pending after those made before it, unless one already has its id.
   z.object({ kind: z.literal("add"), comment: reviewComment }),
-  // What a comment edited says, but where the edit says what the comment said as it started, only
-  // while it still does: not once another view has edited or deleted it.
+  // What a comment edited says, and whether it's finished then, but where the edit says what the comment
+  // said as it started, only while it still does: not once another view has edited or deleted it.
   z.object({
     kind: z.literal("edit"),
     id: commentId,
     body: z.string(),
     said: z.string().exactOptional(),
+    unfinished,
   }),
   z.object({ kind: z.literal("delete"), id: commentId }),
   // Comments sent to an agent, which no longer pend, but for those changed since, and the worktree
@@ -175,7 +177,8 @@ export const reviewChange = z.discriminatedUnion("kind", [
 
 export type ReviewChange = z.infer<typeof reviewChange>;
 
-function byId(comment: ReviewComment, other: ReviewComment): number {
+// The order a review has its comments in: that of their ids.
+export function byId(comment: ReviewComment, other: ReviewComment): number {
   return comment.id - other.id;
 }
 
@@ -218,13 +221,17 @@ function restored(
 
 function edited(
   comments: readonly ReviewComment[],
-  { id, body, said: before }: Extract<ReviewChange, { kind: "edit" }>,
+  { id, body, said: before, ...change }: Extract<ReviewChange, { kind: "edit" }>,
 ): ReviewComment[] {
-  return comments.map((comment) =>
-    comment.id === id && (before === undefined || comment.body === before)
-      ? { ...comment, body }
-      : comment,
-  );
+  return comments.map((comment) => {
+    if (comment.id !== id || (before !== undefined && comment.body !== before)) {
+      return comment;
+    }
+
+    const { unfinished: _unfinished, ...finished } = { ...comment, body };
+
+    return isUnfinished(change) ? asUnfinished(finished) : finished;
+  });
 }
 
 // The comments with the one made after them, in the order of their ids, unless one has its id.

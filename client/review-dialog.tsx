@@ -30,10 +30,8 @@ import { Notices } from "./review-notices";
 import type { Posting, PostingProps } from "./review-posting";
 import { useReviewStyles } from "./review-styles";
 import { canPress, orderOf, submitHints, submitReview, writingHints } from "./review-submits";
-import { isDiscardable, reviewTitle } from "./review-text";
+import { isDiscardable } from "./review-text";
 import type { ReviewView } from "./review-view";
-import { unsavedMark } from "./unsaved";
-import type { Unsaved } from "./unsaved";
 import { VerdictChoice } from "./verdict-choice";
 import { onMac } from "./web";
 
@@ -59,10 +57,8 @@ export interface ReviewDialogProps extends PostingProps, Showing {
   anchor: Rect;
   top: number;
   onClose: () => void;
-  // What it lists, and what's being written that isn't saved, if anything, and what goes on with that, in
-  // its box.
+  // What it lists, and what goes on with what's being written that isn't saved, in its box.
   listing: ReviewListing;
-  unsaved: Unsaved | undefined;
   onGoOn: () => void;
   // What sends it, and what posts it, with what it shows by what can be done with it now, and what asks
   // first.
@@ -198,7 +194,7 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
           style={[styles.panel, panelPosition(anchor, window, 560, top)]}
         >
           <Announcements />
-          <Text style={styles.title}>{reviewTitle(props, view.pullRequest)}</Text>
+          <Text style={styles.title}>{view.title}</Text>
           <Notices
             notices={view.notices}
             last={attempts.last}
@@ -255,7 +251,6 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
             }}
             canShow={props.canShow}
             onGoOn={props.onGoOn}
-            mark={unsavedMark(props.unsaved)}
             onShowThread={showThread}
             onDiscard={discard}
             places={posting.places}
@@ -267,7 +262,7 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
             secondary={view.secondary}
             sent={{ ...sent, onChoose: submitting.chooseAgent }}
             notes={view.agentNotes}
-            hasComments={comments.length > 0}
+            hasComments={view.hasComments}
             needs={view.needs}
             post={{
               label: view.postSays,

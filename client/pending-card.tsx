@@ -44,7 +44,9 @@ export function RangeLabel({ target, theme }: RangeLabelProps): ReactElement | n
 interface PendingCardProps {
   // What it takes focus as, and is shown as.
   shown: CommentKey;
-  label: string;
+  // Whether it's finished, as it's marked, and what it is.
+  mark: string;
+  kind: "review comment" | "reply";
   // The lines it's on, where it has lines of its own, as a reply hasn't.
   target?: CommentTarget;
   on?: LinesOn | undefined;
@@ -55,8 +57,7 @@ interface PendingCardProps {
   described: string | undefined;
   // What there is to say of what comes of it, if anything.
   note: Note | undefined;
-  // What its buttons are called.
-  edit: string;
+  // What the button that deletes it is called.
   face: IconFace;
   review: Pick<Review, "questions" | "onStep" | "onVisit" | "revealing">;
   onLines: () => void;
@@ -70,19 +71,19 @@ interface PendingCardProps {
   theme: PluginTheme;
 }
 
-// What's not yet sent, a comment or a reply, marked as pending, with buttons that edit it, and delete
+// What's not yet sent, a comment or a reply, marked as pending, or unfinished, with buttons that edit it, and delete
 // it once confirmed. With focus on it, keys do as they do, and move focus to the comments after it and
 // before it, and back to its lines.
 export function PendingCard({
   shown,
-  label,
+  mark,
+  kind,
   target,
   on,
   changed,
   body,
   described,
   note,
-  edit,
   face,
   review,
   onLines,
@@ -100,7 +101,7 @@ export function PendingCard({
   return (
     <UnderLineBox
       shown={shown}
-      label={label}
+      label={`${mark} ${kind}`}
       describedBy={description}
       box={box}
       visits={review}
@@ -127,10 +128,10 @@ export function PendingCard({
       <View style={styles.header}>
         <RangeLabel target={target} theme={theme} />
         <Text selectable={false} style={styles.pending}>
-          Pending
+          {mark}
         </Text>
         <IconButton
-          label={edit}
+          label={`Edit ${kind}`}
           icon="Pencil"
           shortcut={nameTip("Edit", shortcutText(chordOf("comment", "edit", onMac()), onMac()))}
           onPress={onEdit}

@@ -1,4 +1,4 @@
-import { draftFile, draftList, isStillRead } from "./being-written";
+import { draftFile, isStillRead } from "./being-written";
 import type { CommentTarget } from "./comments";
 import type { FileInto } from "./focus-into";
 import type { PullRead, PullThreads } from "./pull-context";
@@ -36,10 +36,6 @@ export function draftPlace(
 ): Placed {
   const isReadingThreads = pull.pullRequest !== undefined && isReading(pull);
 
-  function inTab(thread: string): boolean {
-    return isInTab(thread, threads.listed, repliesOn(kept, pull.read?.url));
-  }
-
   return {
     fileOf: (writing) => draftFile(writing, threads.listed, fileOf),
     isReading: (writing) =>
@@ -49,11 +45,10 @@ export function draftPlace(
         isReadingDiffs,
         listed,
       }),
-    listOf: (writing) => draftList(writing, inTab),
     onOpen,
     keys,
     onPull,
     isListed: listed !== undefined,
-    isInTab: inTab,
+    isInTab: (thread) => isInTab(thread, threads.listed, repliesOn(kept, pull.read?.url)),
   };
 }

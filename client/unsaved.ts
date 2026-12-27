@@ -14,42 +14,6 @@ export function unsavedOf({ writing, losing }: HeldDraft, text: string): Unsaved
   return losing === "same" ? undefined : { writing, text };
 }
 
-function kindOf({ writing }: Unsaved): "comment" | "reply" | "edit" {
-  if (writing.id !== undefined) {
-    return "edit";
-  }
-
-  return "target" in writing ? "comment" : "reply";
-}
-
-// What the review marks it with, where it lists it.
-export function unsavedMark(unsaved: Unsaved | undefined): string {
-  return unsaved?.writing.id === undefined ? "Not added yet" : "Not saved yet";
-}
-
-// What's said of it as the review goes without it.
-export function unsavedNote(unsaved: Unsaved | undefined): string[] {
-  return unsaved === undefined
-    ? []
-    : [`1 ${kindOf(unsaved)} you're still writing isn't part of it`];
-}
-
-// What a review with nothing to post needs, which saving what's being written gives it, if it's new.
-export function needsSaid(unsaved: Unsaved | undefined): string {
-  const kind = unsaved === undefined ? "edit" : kindOf(unsaved);
-
-  return kind === "edit"
-    ? "Needs a comment or a message"
-    : `Add the ${kind} you're writing, or a message`;
-}
-
-// What a review that's first for an agent needs, with no comment to send it one.
-export function agentNeedsSaid(unsaved: Unsaved | undefined): string {
-  return unsaved !== undefined && kindOf(unsaved) === "comment"
-    ? "Add the comment you're writing to send it to an agent"
-    : "Comment on a line to send it to an agent";
-}
-
 // The ID it's listed by among those pending, which none of those has.
 export const unsavedId = 0;
 
@@ -83,7 +47,7 @@ export function unsavedReply(unsaved: Unsaved | undefined): Reply[] {
     return [];
   }
 
-  const { thread, where } = unsaved.writing;
+  const { pullRequest, thread, where } = unsaved.writing;
 
-  return where === "review" ? [] : [{ id: unsavedId, pullRequest: "", thread, body: unsaved.text }];
+  return where === "review" ? [] : [{ id: unsavedId, pullRequest, thread, body: unsaved.text }];
 }

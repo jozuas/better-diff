@@ -6,14 +6,17 @@ import {
   answerGitHub,
   buttonIn,
   expectDown,
+  listedThread,
   onLine,
   onSide,
   pendingReply,
   pullPage,
   reply,
   replyEditor,
+  showPull,
   threadBy,
   threadOf,
+  unfinishedReply,
 } from "./threads";
 import { metadataSetter } from "./workspace-metadata";
 
@@ -88,7 +91,7 @@ test("Cancel leaves a reply being written, and one being edited as it was, once 
   await expect(button(page, "Review (1)")).toBeVisible();
 });
 
-test("a reply being written is kept while another file shows, and one to a thread whose line is gone from the diffs can be discarded", async ({
+test("a reply being written is kept while another file shows, and once its thread's line is gone from the diffs, set aside in the thread's row, unfinished", async ({
   app,
   page,
   repository,
@@ -112,15 +115,14 @@ test("a reply being written is kept while another file shows, and one to a threa
   writeFile(repository, "a.txt", "kept\nalpha\nBravo\ncharlie\ndelta\n");
 
   await expect(
-    page.getByText("The reply being written is no longer in its diffs", { exact: true }),
+    page.getByText(
+      "The reply you were writing is no longer in its diffs. It's in the review, unfinished.",
+      { exact: true },
+    ),
   ).toBeVisible();
-
-  await button(page, "Discard reply").click();
-  await button(page, "Discard draft?").click();
-
-  await expect(
-    page.getByText("The reply being written is no longer in its diffs", { exact: true }),
-  ).toHaveCount(0);
+  await expect(button(page, "Review (1)")).toBeVisible();
+  await showPull(page);
+  await expect(unfinishedReply(listedThread(page, "grace"), "So it's heard")).toBeVisible();
 });
 
 test("Discard review deletes the replies pending too, and says how many as it asks for confirmation", async ({

@@ -7,9 +7,11 @@ import type { CommandIn, Keys } from "./keymap";
 import type { EditorSaid } from "./review-text";
 
 // What's being written of a comment or a reply: what it said as it was kept, where it's one that's
-// edited rather than new, and what's written of it now.
+// edited rather than new, and whether that isn't finished, so that saving it adds it to the review, as it
+// does a new one, and what's written of it now.
 export interface Draft {
   kept: string | undefined;
+  isUnfinished?: boolean | undefined;
   text: string;
 }
 
@@ -56,7 +58,7 @@ interface LeavesSaid {
 }
 
 // What the button that leaves a draft says, as given, but once it asks whether to discard it.
-export function leavesSaid(asks: boolean, said: LeavesSaid): LeavesSaid {
+function leavesSaid(asks: boolean, said: LeavesSaid): LeavesSaid {
   const discard = "Discard draft?";
 
   return asks ? { label: discard, name: discard, look: "armed" } : said;
@@ -106,11 +108,11 @@ const otherwiseSaid: Record<SavesOtherwise["command"], (isNew: boolean) => strin
 
 export function draftSaid(
   said: EditorSaid,
-  { kept }: Draft,
+  { kept, isUnfinished }: Draft,
   asks: boolean,
   otherwise: SavesOtherwise | undefined,
 ): DraftSaid {
-  const isNew = kept === undefined;
+  const isNew = kept === undefined || isUnfinished === true;
 
   return {
     saves: isNew ? said.button : "Save",

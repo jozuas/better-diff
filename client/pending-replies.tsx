@@ -4,6 +4,7 @@ import { useContext, useId, useLayoutEffect, useRef } from "react";
 import { View } from "react-native";
 
 import type { Reply } from "../shared/replies";
+import { isUnfinished } from "../shared/unfinished";
 import { ownFocus } from "./bar-focus";
 import { CommentEditor } from "./comment-editor";
 import type { DraftInput } from "./comment-editor";
@@ -30,11 +31,11 @@ interface EditorProps {
 }
 
 interface EditedReplyProps extends EditorProps {
-  reply: number;
+  reply: Reply;
   replying: Replying;
 }
 
-// Where the reply with the ID is edited, in its place, which keys that move focus to it move focus
+// Where the reply is edited, in its place, which keys that move focus to it move focus
 // into. Focus goes back to the reply once it's saved or left.
 export function EditedReply({
   reply,
@@ -43,28 +44,30 @@ export function EditedReply({
   focus,
   theme,
 }: EditedReplyProps): ReactElement {
+  const key = replyKey(reply.id);
   const input = useRef<DraftInput>(null);
   const threads = useContext(PullThreadsContext);
 
   useLayoutEffect(
     () =>
-      focus.add(replyKey(reply), {
+      focus.add(key, {
         focus: () => {
           input.current?.focus();
         },
       }),
-    [focus, reply],
+    [focus, key],
   );
 
   return (
     <CommentEditor
       review={replies}
       kept={replying.said}
+      isUnfinished={isUnfinished(reply)}
       said={editorSaid.reply}
       described={replyDescribed(threads, replying.thread)}
       otherwise={replies.otherwise}
       onLeave={() => {
-        focus.backTo(replyKey(reply));
+        focus.backTo(key);
       }}
       inputRef={input}
       theme={theme}
@@ -153,7 +156,7 @@ export function PendingReplies({
         replying?.id === reply.id ? (
           <EditedReply
             key={reply.id}
-            reply={reply.id}
+            reply={reply}
             replying={replying}
             replies={replies}
             {...editor}
