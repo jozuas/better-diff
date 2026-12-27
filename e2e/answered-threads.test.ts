@@ -3,10 +3,11 @@ import type { Page } from "@playwright/test";
 import { threadComment } from "../test/pull-threads";
 import { expect, test } from "./fixtures";
 import { openA, send, threads } from "./handed";
-import { fileBar } from "./keyboard";
+import { button } from "./panel";
 import { changeA } from "./review";
 import {
   answerGitHub,
+  answerThreads,
   buttonIn,
   listedThread,
   pendingReply,
@@ -22,11 +23,11 @@ import {
   unfinishedReply,
 } from "./threads";
 
-// Moves focus from a thread, or a reply to it, to its file's bar, as while it's on one that's unresolved, the
-// bar under the diff says which of them that is.
+// Moves focus from a thread to its file in the sidebar, as while it's on one that's unresolved, the bar
+// under the diff says which of them that is.
 async function leaveThread(page: Page): Promise<void> {
-  await page.keyboard.press("Alt+ArrowUp");
-  await expect(fileBar(page, "MODIFIED a.txt")).toBeFocused();
+  await page.keyboard.press("f");
+  await expect(button(page, "a.txt")).toBeFocused();
 }
 
 test("on the viewer's own pull request, a thread they've answered in a reply that's pending no longer waits for them, nor goes to an agent with the rest, until someone else has written since", async ({
@@ -37,7 +38,7 @@ test("on the viewer's own pull request, a thread they've answered in a reply tha
 }) => {
   changeA(repository);
 
-  const github = await answerGitHub(page, threads());
+  const github = await answerThreads(page, threads());
 
   github.read = { isOwn: true };
   await openA(page, app);
@@ -64,6 +65,7 @@ test("on the viewer's own pull request, a thread they've answered in a reply tha
   ];
   await page.reload();
 
+  await expect(pendingReply(listedThread(page, "grace"), "It's done")).toBeVisible();
   await expect(standingAt(page, "#12, 2 waiting for you")).toBeVisible();
   await expect(buttonIn(pullIn(page), "Send 2 to agent")).toBeVisible();
 });

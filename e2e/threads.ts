@@ -35,7 +35,7 @@ interface Placed {
 }
 
 // GitHub as the page has it, and what a test changes of it, and sees was asked of it.
-interface GitHubInPage {
+export interface ThreadsInPage {
   // Has Paseo give the pull request from now on, or none, which the page asks it for each ten seconds.
   give: (pullRequest: PullRequest | null) => void;
   // The pull request's threads, as they're next read, and what else is.
@@ -54,6 +54,9 @@ interface GitHubInPage {
   asked: RpcInput<typeof resolveThreadRpc>[];
   // How many times its threads were read.
   reads: () => number;
+}
+
+interface GitHubInPage extends ThreadsInPage {
   // The changes of the replies the workspace was to keep.
   replies: ReplyChange[];
 }
@@ -86,20 +89,20 @@ function holding(): Holding {
 }
 
 // Has the page told that the branch has the pull request, the one above unless another's given, with
-// the threads, each placed here, as ada, who can resolve them, has them from GitHub, that all its
-// commits are here, and that the workspace keeps the replies written to them, though the page reloads.
-// Before the page connects.
-export async function answerGitHub(
+// the threads, each placed here, as ada, who can resolve them, has them from GitHub, and that all its
+// commits are here, though the page reloads. Its workspace keeps the replies written to them. Before the
+// page connects.
+export async function answerThreads(
   page: Page,
   placed: readonly Placed[],
   pull: PullRequest = pullRequest,
-): Promise<GitHubInPage> {
+): Promise<ThreadsInPage> {
   const answer = await answerPullRequest(page, { read: true, pullRequest: pull });
   const resolves = holding();
   const read = holding();
   let reads = 0;
 
-  const github: GitHubInPage = {
+  const github: ThreadsInPage = {
     give: (given) => {
       answer({ read: true, pullRequest: given });
     },
@@ -112,7 +115,6 @@ export async function answerGitHub(
     holdRead: read.hold,
     asked: [],
     reads: () => reads,
-    replies: [],
   };
 
   await answerInPage(page, pullThreadsRpc, async () => {
@@ -143,13 +145,26 @@ export async function answerGitHub(
 
     return { kind: "done" };
   });
+
+  return github;
+}
+
+// Has the page told the same, and that the workspace keeps the replies, which a test sees in its place, so
+// they're gone once the page reloads.
+export async function answerGitHub(
+  page: Page,
+  placed: readonly Placed[],
+  pull?: PullRequest,
+): Promise<GitHubInPage> {
+  const replies: ReplyChange[] = [];
+
   await answerInPage(page, replyChangeRpc, ({ writes }) => {
-    github.replies.push(...writes.flatMap(({ changes }) => changes));
+    replies.push(...writes.flatMap(({ changes }) => changes));
 
     return {};
   });
 
-  return github;
+  return Object.assign(await answerThreads(page, placed, pull), { replies });
 }
 
 // A thread of one comment by the author, which says what's given, or else "Why <author>?", so that

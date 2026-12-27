@@ -1,10 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 
+import type { PullRequest } from "../shared/pull-request";
 import { expect, test } from "./fixtures";
-import type { App } from "./fixtures";
 import { clipboardOf, openFile } from "./panel";
 import {
   agentMenu,
+  answerWith,
   changeA,
   confirmDelete,
   listedUnder,
@@ -15,6 +16,7 @@ import {
 } from "./review";
 import {
   answerGitHub,
+  answerThreads,
   onLine,
   pendingReply,
   pullRequest,
@@ -23,12 +25,20 @@ import {
   threadBy,
   threadOf,
 } from "./threads";
+import type { ThreadsInPage } from "./threads";
 
 const gone = "For #12, which this branch doesn't have now";
 
 // What the review lists under the heading, a reply or a message.
 function left(opened: Locator, kind: "Reply" | "Message", heading = gone): Locator {
   return listedUnder(opened, heading).getByRole("group", { name: `${kind} for #12`, exact: true });
+}
+
+// Has Paseo give the pull request from now on, or none, and the page's ten seconds until it asks for it
+// next be over.
+async function give(page: Page, github: ThreadsInPage, pull: PullRequest | null): Promise<void> {
+  github.give(pull);
+  await page.clock.fastForward(10_000);
 }
 
 // Writes a reply to a thread of the branch's pull request, once the panel's open, and a message for it.
@@ -54,16 +64,17 @@ test("what's written for a pull request the branch doesn't have any more is list
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   changeA(repository);
+  await page.clock.install();
 
-  const github = await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(2) }]);
+  const github = await answerThreads(page, [{ thread: threadBy("grace"), place: onLine(2) }]);
 
   await app.openPanel();
   await agents.start("Reviewer");
 
   const opened = await write(page);
 
-  github.give(null);
-  await expect(pullTab(page)).toHaveCount(0, { timeout: 15_000 });
+  await give(page, github, null);
+  await expect(pullTab(page)).toHaveCount(0);
   await openReview(page, 1);
 
   await expect(left(opened, "Reply")).toContainText("So it's heard");
@@ -86,7 +97,7 @@ test("what's written for a pull request the branch doesn't have any more is list
 
   await page.keyboard.press("Backspace");
   await expect(confirmDelete(left(opened, "Message"))).toBeVisible();
-  await page.keyboard.press("Backspace");
+  await answerWith(page, "Backspace");
   await expect(left(opened, "Message")).toHaveCount(0);
   await expect(left(opened, "Reply")).toBeFocused();
   await expect(messageBox(opened)).toHaveValue("Please look");
@@ -97,57 +108,36 @@ test("what's written for a pull request the branch doesn't have any more is list
   await expect(left(review(page), "Message")).toHaveCount(0);
 });
 
-// Opens the panel on the branch's pull request, writes a reply and a message for it, and has the branch
-// have it no more, as the page finds once it's loaded again, with the review open.
-async function leaveBehind(page: Page, app: App) {
+test("what's written for a pull request is where it was once the branch has that again, though the message only where another hasn't been written since", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await page.clock.install();
+
   const github = await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(2) }]);
 
   await app.openPanel();
 
   const opened = await write(page);
 
-  github.give(null);
-  await page.reload();
+  await give(page, github, null);
+  await expect(pullTab(page)).toHaveCount(0);
+  await give(page, github, pullRequest);
+  await expect(pendingReply(threadOf(page, "grace"), "So it's heard")).toBeVisible();
   await openReview(page, 1);
-  await expect(left(opened, "Reply")).toContainText("So it's heard");
-  await expect(left(opened, "Message")).toContainText("but for this");
-
-  return { github, opened };
-}
-
-test("what's written for a pull request is where it was once the branch has that again", async ({
-  app,
-  page,
-  repository,
-}) => {
-  changeA(repository);
-
-  const { github, opened } = await leaveBehind(page, app);
-
-  github.give(pullRequest);
-
-  await expect(messageBox(opened)).toHaveValue("Good,\n\nbut for this", { timeout: 15_000 });
-  await expect(left(opened, "Message")).toHaveCount(0);
+  await expect(messageBox(opened)).toHaveValue("Good,\n\nbut for this");
   await expect(left(opened, "Reply")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(pendingReply(threadOf(page, "grace"), "So it's heard")).toBeVisible();
-});
 
-test("a message left behind stays listed once the branch has its pull request again, where another's been written since", async ({
-  app,
-  page,
-  repository,
-}) => {
-  changeA(repository);
-
-  const { github, opened } = await leaveBehind(page, app);
-
+  await give(page, github, null);
+  await expect(pullTab(page)).toHaveCount(0);
+  await openReview(page, 1);
   await messageBox(opened).fill("Please look");
-  github.give(pullRequest);
+  await give(page, github, pullRequest);
 
-  await expect(left(opened, "Message", "For #12")).toContainText("but for this", {
-    timeout: 15_000,
-  });
+  await expect(left(opened, "Message", "For #12")).toContainText("but for this");
   await expect(messageBox(opened)).toHaveValue("Please look");
   await expect(left(opened, "Reply")).toHaveCount(0);
 });
