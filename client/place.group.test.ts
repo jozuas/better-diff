@@ -218,6 +218,7 @@ function underOverview(height: number) {
     page,
     file,
     kept: view.kept,
+    render: view.render,
     readAgain: () => {
       page.rows = [{ id: "over", height }, ...page.rows.slice(1)];
       view.render();
@@ -263,7 +264,7 @@ test("in a group's view with what's over the diffs at its top, the line that has
 });
 
 test("in a group's view with a line at its top, that stays in place, whatever has focus under it, as lines are added between the two", () => {
-  const { page, file, kept } = underOverview(300);
+  const { page, file, kept, render } = underOverview(300);
   const changed = fileOf("view:0", "a.txt", ["a", "b", "x", "y", "c"]);
 
   scrollToLine(page, file, "b", 5);
@@ -271,7 +272,7 @@ test("in a group's view with a line at its top, that stays in place, whatever ha
   kept.moved();
   page.rows = [{ id: "over", height: 300 }, ...rowsOf(changed, "start:0"), { height: 1000 }];
   kept.show("view:0", changed);
-  kept.settle(false);
+  render();
 
   expect(offsetOfLine(page, changed, "b")).toBe(-5);
 });

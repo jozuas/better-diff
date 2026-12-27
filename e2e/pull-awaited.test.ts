@@ -14,7 +14,7 @@ import { openPullOf, paragraphs, pullBar } from "./pull-overview";
 import { pullIn } from "./threads";
 
 // Opens the panel on a branch with the author's pull request, and more changed than shows at once, whose
-// reading waits until what it gives is released.
+// reading waits until what it gives is released, and waits until the panel has focus.
 async function openAwaited(
   page: Page,
   app: App,
@@ -33,7 +33,7 @@ async function openAwaited(
   const read = await hold(page, requestOf("pull-request.threads"));
 
   await app.openPanel(pull.found);
-  await expect(saying(page, "Reading #12…")).toBeVisible();
+  await expect(headingOf(page, "COMMITTED FILES")).toBeFocused();
 
   return read;
 }
@@ -47,6 +47,7 @@ test("while someone else's pull request is read, focus is on the heading of the 
   const read = await openAwaited(page, app, repository, pullRequest);
 
   await expect(headingOf(page, "COMMITTED FILES")).toBeFocused();
+  await expect(saying(page, "Reading #12…").first()).toBeVisible();
   await expect(committedBars(page)).toHaveCount(0);
 
   read.release();
@@ -137,8 +138,6 @@ test("once a panel opened on the viewer's own pull request has read it, focus go
   repository,
 }) => {
   const read = await openAwaited(page, app, repository, pullRequest, viewer);
-
-  await expect(headingOf(page, "COMMITTED FILES")).toBeFocused();
 
   read.release();
 

@@ -166,13 +166,17 @@ test("a tab that's opened something is started, though what it opened stays open
   });
 });
 
-test("a tab that waits to know whose pull request it is awaits the branch's files, but not where it changes none", () => {
+test("a tab that waits to know whose pull request it is awaits the branch's files, but not until they're listed, nor where it changes none", () => {
   const empty = readCompared({
     changes: { modified: [], untracked: [], staged: [], head: "aaaa1111" },
     files: readOf([]),
   });
 
   expect(openingOf(true, unread, empty, commits)).toStrictEqual({ ...waiting, awaits: undefined });
+  expect(openingOf(true, unread, undefined, commits)).toStrictEqual({
+    ...waiting,
+    awaits: undefined,
+  });
 });
 
 test("a tab someone has opened something in hasn't landed there, whatever's listed since", () => {
