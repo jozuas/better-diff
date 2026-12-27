@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures";
 import { agentItem, changeA } from "./review";
 import {
   answerGitHub,
+  leaveList,
   listedThread,
   noteField,
   onLine,
@@ -31,6 +32,7 @@ async function sendOn(page: Page, thread: string, agent: string, note: string): 
   await noteField(page).fill(note);
   await agentItem(page, agent).click();
   await expect(threadRow(page, thread)).toBeFocused();
+  await leaveList(page);
   await page.keyboard.press("Alt+ArrowUp");
 }
 
@@ -62,6 +64,7 @@ test("on the viewer's own pull request, the threads an agent has are in a sectio
   await expect(section(page, "WAITING FOR YOU (2)")).toContainText("With Reviewer");
   await expect(threadRow(page, "grace")).toBeFocused();
 
+  await leaveList(page);
   await page.keyboard.press("Alt+ArrowUp");
 
   await expect(standingAt(page, "#12, 1 waiting for you, 1 with an agent")).toBeVisible();

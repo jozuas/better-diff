@@ -109,11 +109,12 @@ test("nothing's kept while focus is on no thread, or one that isn't there, or be
   expect(seenOn("answered", all, [])).toStrictEqual({ thread: "answered", last: "c2" });
 });
 
-test("a thread with focus stays new until focus leaves it, where it was as focus came to it, though the viewer's on it, and no other does", () => {
+test("a thread that's held as new stays new, though the viewer's been on it, and no other does", () => {
   const held = { id: "silent", section: "resolved" as const, isNew: true };
+  const other = { id: "answered", section: "resolved" as const, isNew: false };
 
-  expect(newsShown(all, seenAll, held)).toStrictEqual(new Set(["silent", "waiting"]));
-  expect(newsShown(all, seenAll, { ...held, isNew: false })).toStrictEqual(new Set(["waiting"]));
+  expect(newsShown(all, seenAll, [other, held])).toStrictEqual(new Set(["silent", "waiting"]));
+  expect(newsShown(all, seenAll, [{ ...held, isNew: false }])).toStrictEqual(new Set(["waiting"]));
   expect(newsShown(all, seenAll)).toStrictEqual(new Set(["waiting"]));
 });
 

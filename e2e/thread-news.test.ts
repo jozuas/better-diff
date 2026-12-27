@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures";
 import { changeA } from "./review";
 import {
   answerGitHub,
+  leaveList,
   onLine,
   sectionOf,
   showPull,
@@ -66,6 +67,7 @@ test("a thread of the viewer's that someone else resolved without a reply says s
     /Why ada\?, new, Resolved by grace, no reply$/u,
   );
 
+  await leaveList(page);
   await page.keyboard.press("ArrowDown");
 
   await expect(threadRow(page, "ada")).toHaveAccessibleName(

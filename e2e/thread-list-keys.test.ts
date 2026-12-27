@@ -6,6 +6,7 @@ import { changeA, changeAAndB, saveWithEnter } from "./review";
 import {
   answerGitHub,
   buttonIn,
+  leaveList,
   listedThread,
   onLine,
   onSide,
@@ -237,6 +238,7 @@ test("D resolves a thread on its row, which stays where it is, marked Resolved, 
   await app.openPanel();
   await showPull(page);
   await threadRow(page, "grace").click();
+  await leaveList(page);
   await page.keyboard.press("d");
 
   await expect(threadRow(page, "grace")).toContainText("Resolved");

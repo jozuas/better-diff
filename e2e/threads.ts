@@ -268,6 +268,11 @@ export async function pressOnRow(page: Page, author: string, name: string): Prom
   await buttonIn(listedThread(page, author), name).click();
 }
 
+// Takes the pointer off what that lists, which stays where it is as long as it's there.
+export async function leaveList(page: Page): Promise<void> {
+  await page.mouse.move(0, 0);
+}
+
 // What the bar under the diff says the pull request stands at, whole.
 export function standingAt(page: Page, said: string): Locator {
   return page.getByRole("button", { name: said, exact: true });

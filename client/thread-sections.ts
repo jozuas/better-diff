@@ -37,7 +37,7 @@ export function sectionHeading(section: PullSection, count: number, fresh = 0): 
 }
 
 // The section a thread's in, by whose turn it is.
-function sectionOf(thread: ListedThread["thread"], turns: Turns): ThreadSection {
+export function sectionOf(thread: ListedThread["thread"], turns: Turns): ThreadSection {
   if (isHidden(thread)) {
     return "hidden";
   }
@@ -51,44 +51,20 @@ function sectionOf(thread: ListedThread["thread"], turns: Turns): ThreadSection 
   return thread.isResolved ? "resolved" : "unresolved";
 }
 
-// A thread kept in the section it was in as focus came to it, by its ID, until focus leaves it: in none
-// where it wasn't listed then. And whether there was something new in it then.
+// A thread kept in the section it was in as focus came to it, by its ID: in none where it wasn't listed
+// then. And whether there was something new in it then.
 export interface HeldThread {
   id: string;
   section: ThreadSection | undefined;
   isNew: boolean;
 }
 
-// The thread to hold while the one with the ID has focus, if one does, given the one held before, and
-// those there's something new in, by their IDs: the same while it's still that one.
-export function heldOf(
-  held: HeldThread | undefined,
-  focused: string | undefined,
-  listed: readonly ListedThread[],
-  news: ReadonlySet<string>,
-  turns?: Turns,
-): HeldThread | undefined {
-  if (held?.id === focused) {
-    return held;
-  }
-
-  const thread = listed.find((each) => each.thread.id === focused)?.thread;
-
-  return focused === undefined
-    ? undefined
-    : {
-        id: focused,
-        section: thread === undefined || turns === undefined ? undefined : sectionOf(thread, turns),
-        isNew: news.has(focused),
-      };
-}
-
-// The threads each section lists, in their order, but for one that's held where it was: none while
+// The threads each section lists, in their order, but for those held where they were: none while
 // nobody's known to read them.
 export function threadsBySection(
   listed: readonly ListedThread[],
   turns?: Turns,
-  held?: HeldThread,
+  held: readonly HeldThread[] = [],
 ): Record<ThreadSection, ListedThread[]> {
   const sections: Record<ThreadSection, ListedThread[]> = {
     waiting: [],
@@ -104,9 +80,9 @@ export function threadsBySection(
 
   for (const each of listed) {
     const { thread } = each;
-    const kept = held?.id === thread.id ? held.section : undefined;
+    const kept = held.find(({ id }) => id === thread.id);
 
-    sections[kept ?? sectionOf(thread, turns)].push(each);
+    sections[kept?.section ?? sectionOf(thread, turns)].push(each);
   }
 
   return sections;

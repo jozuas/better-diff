@@ -41,16 +41,18 @@ export function newsOf(read: Read | undefined, seen: readonly SeenThread[]): Rea
   return new Set(news.map(({ id }) => id));
 }
 
-// The same, while focus is on the thread held, which stays new until focus leaves it, where it was as
-// focus came to it.
+// The same, while threads are held, which stay new until they're let go, where they were as focus came to
+// them.
 export function newsShown(
   read: Read | undefined,
   seen: readonly SeenThread[],
-  held?: HeldThread,
+  held: readonly HeldThread[] = [],
 ): ReadonlySet<string> {
+  const stillNew = new Set(held.flatMap((each) => (each.isNew ? [each.id] : [])));
+
   return newsOf(
     read,
-    held?.isNew === true ? seen.filter(({ thread }) => thread !== held.id) : seen,
+    seen.filter(({ thread }) => !stillNew.has(thread)),
   );
 }
 

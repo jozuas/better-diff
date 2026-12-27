@@ -11,7 +11,6 @@ import type { ThreadSection } from "./groups";
 import type { ListPlace } from "./list-focus";
 import { listedThreads } from "./pull-threads";
 import {
-  heldOf,
   isInTab,
   pullPlaces,
   reachedAt,
@@ -44,8 +43,6 @@ function repliesTo(replies: readonly Reply[]) {
 }
 
 const asAda = { viewer: "ada", isOwn: false, notes: new Map() };
-
-const none: ReadonlySet<string> = new Set();
 
 // A thread of each section, as ada reads them, who wrote in the one that waits for her.
 const waiting = pullThread({
@@ -128,63 +125,20 @@ test("no thread's listed while nobody's known to read them", () => {
   });
 });
 
-test("a thread with focus stays in the section it was in as focus came to it, though it's resolved there, until focus leaves it", () => {
-  function sectionsWith(isResolved: boolean, held: ReturnType<typeof heldOf>): ThreadSection[] {
-    const now = threadsBySection(
-      listedThreads([{ ...waiting, isResolved, resolvedBy: "ada" }, unresolved], new Map()),
-      asAda,
-      held,
-    );
+test("a thread that's held is in the section it was in then, whatever's come of it, or in its own where it was in none", () => {
+  const threads = listedThreads([waiting, unresolved, resolved], new Map());
 
-    return threadSections.filter((section) =>
-      now[section].some(({ thread }) => thread.id === waiting.id),
-    );
-  }
+  const held = [
+    { id: resolved.id, section: "waiting" as const, isNew: false },
+    { id: unresolved.id, section: undefined, isNew: false },
+    { id: "gone", section: "waiting" as const, isNew: true },
+  ];
 
-  const before = listedThreads([waiting, unresolved], new Map());
-  const after = listedThreads([{ ...waiting, isResolved: true, resolvedBy: "ada" }], new Map());
-  const held = heldOf(undefined, waiting.id, before, none, asAda);
-
-  expect([held, heldOf(held, waiting.id, after, none, asAda)]).toStrictEqual([
-    { id: waiting.id, section: "waiting", isNew: false },
-    held,
-  ]);
-  expect([sectionsWith(false, held), sectionsWith(true, held)]).toStrictEqual([
-    ["waiting"],
-    ["waiting"],
-  ]);
-
-  const left = heldOf(held, undefined, after, none, asAda);
-
-  expect(left).toBeUndefined();
-  expect(sectionsWith(true, left)).toStrictEqual(["resolved"]);
-  expect(sectionsWith(true, heldOf(held, unresolved.id, before, none, asAda))).toStrictEqual([
-    "resolved",
-  ]);
-});
-
-test("a thread that isn't listed as focus comes to it, or while nobody's known to read it, is held in no section, and shows in its own once it is", () => {
-  const threads = listedThreads([waiting], new Map());
-
-  expect(heldOf(undefined, "gone", threads, none, asAda)).toStrictEqual({
-    id: "gone",
-    section: undefined,
-    isNew: false,
+  expect(threadsBySection(threads, asAda, held)).toStrictEqual({
+    ...threadsBySection(threads, asAda),
+    waiting: [threads[0], threads[2]],
+    resolved: [],
   });
-
-  const unread = heldOf(undefined, waiting.id, threads, none);
-
-  expect(unread).toStrictEqual({ id: waiting.id, section: undefined, isNew: false });
-  expect(threadsBySection(threads, asAda, unread).waiting).toStrictEqual(threads);
-});
-
-test("a thread's held with whether there was something new in it as focus came to it", () => {
-  const threads = listedThreads([waiting, unresolved], new Map());
-  const held = heldOf(undefined, waiting.id, threads, new Set([waiting.id]), asAda);
-
-  expect(held?.isNew).toBe(true);
-  expect(heldOf(held, waiting.id, threads, none, asAda)?.isNew).toBe(true);
-  expect(heldOf(held, unresolved.id, threads, new Set([waiting.id]), asAda)?.isNew).toBe(false);
 });
 
 test("a collapsed section shows only the threads a reply's pending to, so that no words of the viewer's are out of sight", () => {

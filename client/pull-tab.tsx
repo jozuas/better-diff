@@ -15,7 +15,8 @@ import { Text, View } from "react-native";
 import type { PullRequest } from "../shared/pull-request";
 import type { PullReview } from "../shared/pull-threads";
 import type { SeenThread } from "../shared/review";
-import { restingView, useKeyUp } from "./keyboard";
+import { heldOf } from "./held-threads";
+import { restingView, useKeyUp, useListener, useSelecting } from "./keyboard";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
 import type { PullRead, PullThreads } from "./pull-context";
 import type { PullFocus } from "./pull-focus";
@@ -36,11 +37,14 @@ import { reviewersOf } from "./reviewers";
 import { SendsThreadsContext } from "./send-context";
 import { ThreadFocusContext } from "./thread-focus";
 import { newsOf, newsShown } from "./thread-news";
-import { heldOf, pullPlaces, reachedAt, straysOf, threadsBySection } from "./thread-sections";
+import { pullPlaces, reachedAt, straysOf, threadsBySection } from "./thread-sections";
 import type { HeldThread, PullListed, PullPlace } from "./thread-sections";
 import { useLatest } from "./web";
 import { turnsOf } from "./whose-turn";
 import type { Turns } from "./whose-turn";
+
+// This plugin typechecks without the DOM library. Declare only what this module uses.
+declare const CSS: { escape: (identifier: string) => string };
 
 interface PullTabProps extends Collapsing, Folding {
   pullRequest: PullRequest;
@@ -60,17 +64,55 @@ interface ShownProps extends PullTabProps {
   replies: Replies;
 }
 
-// The thread that has focus, in the section it was in as focus came to it, so that it's listed there
-// until focus leaves it, given those there's something new in.
+// Whether what the element with the id lists is to stay where it is, so that a press lands on what it was
+// aimed at: with focus in it, while the pointer's over it, or pressed since it was.
+function useStaying(id: string): boolean {
+  const [isIn, setIsIn] = useState(false);
+  const [isOver, setIsOver] = useState(false);
+  const [isPressed, setIsPressed] = useState(false);
+
+  useListener(id, "focusin", () => {
+    setIsIn(true);
+  });
+  useListener(id, "focusout", ({ relatedTarget }) => {
+    // Focus that's gone to nothing, as with the field it was in, hasn't gone elsewhere yet.
+    if (relatedTarget !== null) {
+      setIsIn(relatedTarget.closest?.(`#${CSS.escape(id)}`) !== null);
+    }
+  });
+  useListener(id, "pointerenter", () => {
+    setIsOver(true);
+  });
+  useListener(id, "pointerleave", () => {
+    setIsOver(false);
+  });
+  useSelecting(
+    id,
+    () => {
+      setIsPressed(true);
+    },
+    () => {
+      setIsPressed(false);
+    },
+  );
+
+  return isIn && (isOver || isPressed);
+}
+
+// The thread that has focus, and those that had it since the tab with the id is to keep what it lists
+// where it is, each in the section it was in as focus came to it, so that they're listed there until then,
+// given those there's something new in.
 function useHeld(
+  tab: string,
   { listed }: PullThreads,
   news: ReadonlySet<string>,
   turns: Turns | undefined,
-): HeldThread | undefined {
-  const focused = useContext(ThreadFocusContext);
-  const id = useSyncExternalStore(focused.subscribe, focused.state);
-  const [held, setHeld] = useState<HeldThread>();
-  const now = heldOf(held, id, listed, news, turns);
+): readonly HeldThread[] {
+  const { subscribe, state } = useContext(ThreadFocusContext);
+  const focused = useSyncExternalStore(subscribe, state);
+  const stays = useStaying(tab);
+  const [held, setHeld] = useState<readonly HeldThread[]>([]);
+  const now = heldOf(held, { focused, stays }, listed, news, turns);
 
   if (now !== held) {
     setHeld(now);
@@ -79,8 +121,10 @@ function useHeld(
   return now;
 }
 
-// What the tab lists, and the reviews among it, and which threads there's something new in, by their IDs.
+// What the tab with the id lists, and the reviews among it, and which threads there's something new in, by
+// their IDs.
 function useListed(
+  tab: string,
   shown: ShownProps,
   failure: FailureSaid | undefined,
 ): { reviews: PullReview[]; news: ReadonlySet<string>; listed: PullListed } {
@@ -91,7 +135,7 @@ function useListed(
   const { notes } = useContext(SendsThreadsContext);
   const turns = useMemo(() => read && turnsOf(read, notes), [read, notes]);
   const news = useMemo(() => newsOf(read, seen), [read, seen]);
-  const held = useHeld(threads, news, turns);
+  const held = useHeld(tab, threads, news, turns);
 
   return useMemo(() => {
     const reviews = reviewersOf(read?.reviews ?? []);
@@ -177,7 +221,7 @@ function Shown(props: ShownProps): ReactElement {
     [pullRequest, failure],
   );
 
-  const { reviews, news, listed } = useListed(props, wrong);
+  const { reviews, news, listed } = useListed(id, props, wrong);
   const order = useMemo(() => pullPlaces(listed, collapsed, replies), [listed, collapsed, replies]);
 
   useLayoutEffect(() => {

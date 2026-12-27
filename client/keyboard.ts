@@ -80,6 +80,8 @@ interface PageEvents {
   keydown: PageKeyboardEvent;
   keyup: PageKeyboardEvent;
   pointerdown: PagePointerEvent;
+  pointerenter: PagePointerEvent;
+  pointerleave: PagePointerEvent;
 }
 
 interface PageElement {
