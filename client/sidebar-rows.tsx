@@ -29,7 +29,7 @@ import type { HeadingKeys, RowKeys } from "./sidebar-keys";
 import type { SidebarStop } from "./sidebar-stops";
 import type { SidebarStyles as Styles } from "./sidebar-styles";
 import type { Selected } from "./tab-state";
-import { onMac, pointUnder } from "./web";
+import { onMac, pointUnder, useInsetFocusRing } from "./web";
 
 // Whether the pointer is over a row or focus is in it, which reveals its buttons, and what hears
 // each, for each of the row's pressables. The pointer leaves one before it enters the next, and a
@@ -137,6 +137,7 @@ function RowOfFile({
     }
   });
 
+  useInsetFocusRing(button);
   useContextMenu(id, (point) => {
     onMenu(file, point);
   });
@@ -248,6 +249,7 @@ export function GroupHeading({
   const { revealed, focused, reveal } = useReveal();
   const look = lookOf(open, true, revealed);
   const id = useId();
+  const button = useId();
   const focus = useContext(KeyboardFocusContext);
 
   const buttonRef = useRef<View>(null);
@@ -269,6 +271,7 @@ export function GroupHeading({
     }
   });
 
+  useInsetFocusRing(button);
   useCommands(id, "heading", (command, _own, repeat) =>
     onHeadingKey(
       command,
@@ -304,6 +307,7 @@ export function GroupHeading({
         </Hoverable>
         <Pressable
           ref={buttonRef}
+          nativeID={button}
           tabIndex={-1}
           accessibilityRole="button"
           accessibilityLabel={headingLabel(heading, reviewed)}

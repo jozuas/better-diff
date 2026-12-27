@@ -55,7 +55,10 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     label: { flexShrink: 1, fontSize: fonts.text, color: theme.colors.foreground },
     // The icon's colour too.
     disabled: { color: theme.colors.foregroundMuted },
+    // On one line, which a long name is cut short for.
     detail: {
+      flexShrink: 0,
+      maxWidth: "70%",
       marginLeft: "auto",
       paddingLeft: 12,
       fontSize: fonts.small,

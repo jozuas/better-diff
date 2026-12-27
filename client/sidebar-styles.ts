@@ -17,7 +17,6 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
         flexDirection: "row",
         alignItems: "center",
         minHeight: fonts.row,
-        paddingRight: 12,
         cursor: "auto",
       },
       // In the gutter left of the heading, which lines the heading up with the files under it.
@@ -35,9 +34,12 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       hoveredTriangle: { borderLeftColor: theme.colors.foreground },
       turned: { transform: [{ rotate: "90deg" }] },
       // As tall as its row, so a press anywhere beside the triangle opens the group, rather than
-      // only one on the heading's text.
+      // only one on the heading's text. Its focus ring is inside it, with room for that before its text.
       headingButton: {
         flex: 1,
+        marginLeft: -4,
+        paddingLeft: 4,
+        paddingRight: 12,
         flexDirection: "row",
         alignItems: "center",
         alignSelf: "stretch",

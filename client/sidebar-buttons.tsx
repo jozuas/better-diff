@@ -28,16 +28,17 @@ function useStyles(theme: PluginTheme) {
   return useMemo(
     () =>
       StyleSheet.create({
-        // Over the end of the row, taking no room from what it shows.
+        // Over the end of the row, taking no room from what it shows, within its focus ring.
         buttons: {
           position: "absolute",
-          top: 0,
-          bottom: 0,
-          right: 0,
+          top: 2,
+          bottom: 2,
+          right: 2,
           flexDirection: "row",
           alignItems: "center",
           gap: 2,
-          paddingHorizontal: 6,
+          paddingLeft: 6,
+          paddingRight: 4,
         },
         icon: {
           width: fonts.button,

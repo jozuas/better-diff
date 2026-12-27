@@ -124,7 +124,7 @@ test("who reviewed is said by what they did, those who request changes first, an
   expect(said()).toBe("None yet");
 });
 
-test("reviewers who did the same are named together, the viewer first, as you, and then the latest, at most three", () => {
+test("reviewers who did the same are named together, the viewer first, as You, and then the latest, at most three", () => {
   expect([
     allGave("approved", "ada"),
     allGave("approved", "bob", "grace"),
@@ -132,11 +132,11 @@ test("reviewers who did the same are named together, the viewer first, as you, a
     allGave("approved", "bob", "ada", "grace", "dan"),
     allGave("approved", "ada", ...Array.from({ length: 19 }, (_, at) => `reviewer-${at}`)),
   ]).toStrictEqual([
-    "you approved 10h ago",
+    "You approved 10h ago",
     "grace and bob approved",
-    "you, grace and bob approved",
-    "you, dan and 2 more approved",
-    "you, reviewer-18 and 18 more approved",
+    "You, grace and bob approved",
+    "You, dan and 2 more approved",
+    "You, reviewer-18 and 18 more approved",
   ]);
 });
 
@@ -150,9 +150,9 @@ test("reviews that were dismissed are said to be, whosever they are, but not whe
     allGave("dismissed", "grace"),
     allGave("dismissed", "ada", "grace", "bob"),
   ]).toStrictEqual([
-    "your review was dismissed",
+    "Your review was dismissed",
     "grace's review was dismissed",
-    "reviews by you, bob and grace were dismissed",
+    "Reviews by you, bob and grace were dismissed",
   ]);
 });
 

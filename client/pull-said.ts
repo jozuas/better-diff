@@ -37,11 +37,24 @@ export function pullNamed(
 }
 
 // What went wrong where GitHub couldn't do what it was asked, though it might once it's asked again, and
-// when to.
+// when to, and when it's asked for the pull request again.
 const troubles = {
-  limited: { said: "GitHub is limiting how often you can ask", again: "Try again later" },
-  failed: { said: "GitHub had an error", again: "Try again later" },
-  unanswered: { said: "GitHub couldn't be reached", again: "Try again" },
+  limited: {
+    said: "GitHub is limiting how often you can ask",
+    again: "Try again later",
+    // GitHub says itself for how long, which can be longer than a minute.
+    advice: "It's read again once GitHub allows that.",
+  },
+  failed: {
+    said: "GitHub had an error",
+    again: "Try again later",
+    advice: "It's tried again every minute.",
+  },
+  unanswered: {
+    said: "GitHub couldn't be reached",
+    again: "Try again",
+    advice: "It's tried again every minute.",
+  },
 } as const;
 
 type Trouble = Extract<GitHubFailure, { kind: keyof typeof troubles }>;
@@ -89,7 +102,7 @@ export function failureSaid({ number, host }: Named, failure: GitHubFailure): Fa
       }
     : {
         said: troubles[failure.kind].said,
-        advice: "It's tried again every minute.",
+        advice: troubles[failure.kind].advice,
         reason: failure.reason,
       };
 }

@@ -22,7 +22,7 @@ import { withShift } from "./shift";
 import { moreCommits } from "./sidebar-stops";
 import type { ChangesStop } from "./sidebar-stops";
 import type { SidebarStyles } from "./sidebar-styles";
-import { onMac } from "./web";
+import { onMac, useInsetFocusRing } from "./web";
 
 // What a row of Commits hears keys with: a commit's, the one that lists more, or a row of the
 // worktree's changes.
@@ -39,8 +39,12 @@ export type OnCommitPress = (group: CommitGroup, hash: string, shift: boolean) =
 function useRowFocus() {
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const button = useId();
+
+  useInsetFocusRing(button);
 
   return {
+    button,
     focused,
     revealed: focused || hovered,
     handlers: {
@@ -106,7 +110,7 @@ function RowOfCommit({
   commitStyles,
 }: CommitRowProps): ReactElement {
   const stop = useMemo(() => ({ group, path: commit.hash }), [group, commit.hash]);
-  const { focused, revealed, handlers } = useRowFocus();
+  const { button, focused, revealed, handlers } = useRowFocus();
   const look = lookOf(selected, true, revealed);
   const id = useId();
   const focus = useContext(KeyboardFocusContext);
@@ -131,6 +135,7 @@ function RowOfCommit({
       <Hinted focused={focused} hints={() => hintsIn.commit({ ranged, others }, onMac())} />
       <Pressable
         ref={buttonRef}
+        nativeID={button}
         tabIndex={-1}
         accessibilityRole="button"
         accessibilityLabel={commitLabel(commit)}
@@ -189,7 +194,7 @@ export function MoreRow({
   commitStyles,
 }: MoreRowProps): ReactElement {
   const stop = useMemo(() => ({ group, path: moreCommits }), [group]);
-  const { focused, revealed, handlers } = useRowFocus();
+  const { button, focused, revealed, handlers } = useRowFocus();
   const id = useId();
   const focus = useContext(KeyboardFocusContext);
   const buttonRef = useRef<View>(null);
@@ -211,6 +216,7 @@ export function MoreRow({
       <Hinted focused={focused} hints={() => hintsIn.moreCommits(onMac())} />
       <Pressable
         ref={buttonRef}
+        nativeID={button}
         tabIndex={-1}
         accessibilityRole="button"
         accessibilityLabel="Show more commits"
@@ -255,7 +261,7 @@ export function ChangesRow({
   styles,
   commitStyles,
 }: ChangesRowProps): ReactElement {
-  const { focused, revealed, handlers } = useRowFocus();
+  const { button, focused, revealed, handlers } = useRowFocus();
   const look = lookOf(selected, true, revealed);
   const id = useId();
   const focus = useContext(KeyboardFocusContext);
@@ -278,6 +284,7 @@ export function ChangesRow({
       <Hinted focused={focused} hints={() => hintsIn.uncommitted(onMac())} />
       <Pressable
         ref={buttonRef}
+        nativeID={button}
         tabIndex={-1}
         accessibilityRole="button"
         accessibilityLabel={changesLabel(text)}

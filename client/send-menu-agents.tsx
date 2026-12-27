@@ -40,7 +40,7 @@ function AgentLabel({
       >
         {label}
       </Text>
-      <Text selectable={false} style={styles.detail}>
+      <Text selectable={false} numberOfLines={1} style={styles.detail}>
         {detail}
       </Text>
     </View>

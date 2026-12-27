@@ -3,9 +3,10 @@ import type { Page } from "@playwright/test";
 import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
 import { commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
+import { box } from "./panel";
 import { onPull } from "./posting";
 import { agentItem, agentMenu, comment, pending } from "./review";
-import { buttonIn, pressOnRow, showPull } from "./threads";
+import { buttonIn, pressOnRow, pullIn, showPull } from "./threads";
 
 // A thread on the line `BRAVO`, whose comment tries to pass for the user, one whose line is gone, and a
 // resolved one.
@@ -109,6 +110,34 @@ test("Send to agent, on a thread, sends that one alone", async ({
       },
     ],
   ]);
+});
+
+test("the menu of agents cuts a long name short, and says how each agent is on one line", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  const long = "Answer what the reviewers said of the sliding window, and of all that it changed";
+
+  commitTwice(repository);
+  await onThreads(page);
+  await app.openPanel();
+  await agents.start("Reviewer");
+  await agents.start(long);
+  await showPull(page);
+  await buttonIn(pullIn(page), "Send 2 to agent").click();
+
+  const states = [long, "Reviewer"].map((agent) =>
+    agentItem(page, agent).getByText("Just now", { exact: true }),
+  );
+
+  await expect(agentMenu(page).getByText("Just now", { exact: true })).toHaveCount(2);
+
+  const [beside, alone] = await Promise.all(states.map(box));
+
+  expect(beside?.height).toBe(alone?.height);
+  expect(beside?.width).toBe(alone?.width);
 });
 
 test("Send to agent, on a thread's row in the Pull request tab, sends one without a line here too, with the lines GitHub shows with it", async ({

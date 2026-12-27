@@ -95,29 +95,33 @@ function counted({ author, reviews }: Pick<ThreadsRead, "author" | "reviews">): 
   return standing(reviews.filter((review) => review.author !== author));
 }
 
-// That the reviewers, by their names, did the same, and where one did, when, as of `now`: but of one
-// whose review was dismissed, only that it was, as GitHub doesn't say when.
+// The reviewers, by their names, with the viewer as `you`, in the words given.
+function namesOf(reviews: readonly PullReview[], viewer: string, you: "You" | "you"): string {
+  return named(reviews.map(({ author }) => (author === viewer ? you : authorOf({ author }))));
+}
+
+// That the reviewers did the same, and where one did, when, as of `now`: but of one whose review was
+// dismissed, only that it was, as GitHub doesn't say when.
 function didSame(
-  [first, ...others]: readonly [PullReview, ...PullReview[]],
-  names: string,
+  reviews: readonly [PullReview, ...PullReview[]],
   viewer: string,
   now: number,
 ): string {
-  const { said } = verdictSaid(first, viewer);
+  const [first, ...others] = reviews;
+  const { who, said } = verdictSaid(first, viewer);
 
-  if (first.verdict !== "dismissed") {
-    return `${names} ${said}${others.length === 0 ? ` ${agoWithin(now - first.submitted)}` : ""}`;
+  if (first.verdict === "dismissed") {
+    return others.length === 0
+      ? `${who} ${said}`
+      : `Reviews by ${namesOf(reviews, viewer, "you")} were dismissed`;
   }
 
-  if (others.length > 0) {
-    return `reviews by ${names} were dismissed`;
-  }
-
-  return `${first.author === viewer ? "your" : `${names}'s`} ${said}`;
+  return others.length === 0
+    ? `${who} ${said} ${agoWithin(now - first.submitted)}`
+    : `${namesOf(reviews, viewer, "You")} ${said}`;
 }
 
-// What those of the reviewers who gave the verdict did, with the viewer first, as `you`. Nothing where
-// none did.
+// What those of the reviewers who gave the verdict did, with the viewer first. Nothing where none did.
 function gave(
   reviews: readonly PullReview[],
   verdict: Verdict,
@@ -131,15 +135,7 @@ function gave(
     ...same.filter(({ author }) => author !== viewer),
   ];
 
-  if (first === undefined) {
-    return [];
-  }
-
-  const names = named(
-    [first, ...others].map(({ author }) => (author === viewer ? "you" : authorOf({ author }))),
-  );
-
-  return [didSame([first, ...others], names, viewer, now)];
+  return first === undefined ? [] : [didSame([first, ...others], viewer, now)];
 }
 
 // Who reviewed it and how, by what they did, changes requested first, and how long ago that is as of

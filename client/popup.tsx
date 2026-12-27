@@ -45,7 +45,9 @@ function useStyles(theme: PluginTheme) {
         // The SVG would shrink with the label, where it's cut short. A View doesn't.
         iconBox: { width: fonts.fileIcon, height: fonts.fileIcon },
         label: { flexShrink: 1, fontSize: fonts.text },
+        // On one line, which a long label is cut short for.
         detail: {
+          flexShrink: 0,
           marginLeft: "auto",
           paddingLeft: 12,
           fontSize: fonts.small,
@@ -192,7 +194,7 @@ function Item({
             {label}
           </Text>
           {detail === undefined ? null : (
-            <Text selectable={false} style={styles.detail}>
+            <Text selectable={false} numberOfLines={1} style={styles.detail}>
               {detail}
             </Text>
           )}

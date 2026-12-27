@@ -62,6 +62,32 @@ test("a file's actions show while focus is in its row", async ({ app, page, repo
   await expect(button(page, "Discard b.txt")).toHaveCSS("opacity", "1");
 });
 
+test("the focus ring of a file's row is inside the row, where nothing beside the row covers it, and its actions are inside the ring", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeTwo(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (2)", "a.txt");
+
+  const opens = row(page, "MODIFIED FILES (2)", "a.txt").getByRole("button", {
+    name: "a.txt",
+    exact: true,
+  });
+
+  await expect(opens).toBeFocused();
+  await expect(opens).toHaveCSS("outline-offset", "-2px");
+
+  const { x, y, width, height } = await box(opens);
+  const last = await box(button(page, "Stage a.txt"));
+
+  expect(last.y).toBeGreaterThanOrEqual(y + 2);
+  expect(last.y + last.height).toBeLessThanOrEqual(y + height - 2);
+  expect(last.x + last.width).toBeLessThanOrEqual(x + width - 2);
+});
+
 test("staging a file from its row stages all its changes, and leaves the open file open", async ({
   app,
   page,

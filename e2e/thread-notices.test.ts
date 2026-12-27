@@ -58,7 +58,7 @@ test("where GitHub can't be asked, as gh isn't installed or signed in, or can't 
   await expectSaid(
     page,
     "GitHub is limiting how often you can ask",
-    /^GitHub is limiting how often you can ask.*tried again every minute\.API rate limit exceededTry again$/u,
+    /^GitHub is limiting how often you can ask.*read again once GitHub allows that\.API rate limit exceededTry again$/u,
   );
 
   github.failure = { kind: "signedOut" };

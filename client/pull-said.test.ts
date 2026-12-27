@@ -58,7 +58,7 @@ test.each<[GitHubFailure, FailureSaid, string[]]>([
     { kind: "limited", reason },
     {
       said: "GitHub is limiting how often you can ask",
-      advice: "It's tried again every minute.",
+      advice: "It's read again once GitHub allows that.",
       reason,
     },
     ["retry"],
