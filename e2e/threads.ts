@@ -237,7 +237,7 @@ export async function reply(page: Page, author: string, body: string): Promise<v
   await buttonIn(threadOf(page, author), "Reply to thread").click();
   await replyEditor(page).fill(body);
   await buttonIn(threadOf(page, author), "Save reply").click();
-  await expect(pendingReply(page, body)).toBeVisible();
+  await expect(pendingReply(threadOf(page, author), body)).toBeVisible();
 }
 
 // The field over the menu of agents threads are sent from, for a note to the one they're sent to.
@@ -266,6 +266,11 @@ export async function showPull(page: Page): Promise<Locator> {
 // The heading of one of its sections, as "RESOLVED (1)", which collapses that, or expands it.
 export function sectionOf(page: Page, heading: string): Locator {
   return pullIn(page).getByRole("button", { name: heading, exact: true });
+}
+
+// What the section with the heading lists.
+export function listUnder(page: Page, heading: string): Locator {
+  return pullIn(page).getByRole("list", { name: heading, exact: true });
 }
 
 // The author's thread as it's listed there, with its buttons and the replies pending to it.

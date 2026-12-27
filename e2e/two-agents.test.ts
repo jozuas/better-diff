@@ -4,6 +4,7 @@ import { agentItem, changeA } from "./review";
 import {
   answerGitHub,
   leaveList,
+  listUnder,
   pressOnRow,
   pullIn,
   sectionOf,
@@ -52,7 +53,7 @@ test("a thread sent to another agent while one has it says so before it's sent, 
   await leaveList(page);
   await page.keyboard.press("Alt+ArrowUp");
 
-  await expect(sectionOf(page, "WITH AGENTS (1)")).toContainText("Why grace?");
+  await expect(listUnder(page, "WITH AGENTS (1)")).toContainText("Why grace?");
   await expect(standingAt(page, "#12, 1 waiting for you, 1 with an agent")).toBeVisible();
 
   first.finish();

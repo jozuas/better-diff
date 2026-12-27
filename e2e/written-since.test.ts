@@ -6,6 +6,7 @@ import { changeA } from "./review";
 import {
   answerGitHub,
   buttonIn,
+  listUnder,
   pullIn,
   sectionOf,
   showPull,
@@ -48,7 +49,7 @@ test("a thread someone else writes in while an agent has it waits for the viewer
 
   await writeInGraces(page, github);
 
-  await expect(sectionOf(page, "WAITING FOR YOU (2)")).toContainText("With Reviewer");
+  await expect(listUnder(page, "WAITING FOR YOU (2)")).toContainText("With Reviewer");
   await expect(standingAt(page, "#12, 2 waiting for you")).toBeVisible();
   await expect(buttonIn(pullIn(page), "Send 1 to agent")).toBeVisible();
 
@@ -73,6 +74,7 @@ test("an agent that failed at a thread is still said to have in its row, and in 
   await openA(page, app);
   await agents.start("Reviewer");
   await send(page, "grace", "Reviewer", "Fail");
+  await showPull(page);
   await expect(standingAt(page, "#12, Reviewer failed, 2 waiting for you")).toBeVisible({
     timeout: 15_000,
   });

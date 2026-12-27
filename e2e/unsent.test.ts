@@ -39,7 +39,7 @@ test("a thread that couldn't be sent says why, under its line and on its row, on
   await expect(toast(page, thread)).toBeVisible();
   await expect(toast(page, thread)).toHaveCount(0, { timeout: 10_000 });
   await expect(threadOf(page, "grace")).toContainText(thread);
-  await expect(threadOf(page, "grace")).toHaveAccessibleDescription(thread);
+  await expect(threadOf(page, "grace")).toHaveAccessibleDescription(`“Why grace?” ${thread}`);
   await expect(threadOf(page, "linus")).not.toContainText(thread);
 
   await showPull(page);

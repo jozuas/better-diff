@@ -5,12 +5,12 @@ import { agentItem, changeA } from "./review";
 import {
   answerGitHub,
   leaveList,
+  listUnder,
   listedThread,
   noteField,
   onLine,
   onSide,
   pressOnRow,
-  pullIn,
   pullTab,
   showPull,
   standingAt,
@@ -36,10 +36,6 @@ async function sendOn(page: Page, thread: string, agent: string, note: string): 
   await page.keyboard.press("Alt+ArrowUp");
 }
 
-function section(page: Page, heading: string): Locator {
-  return pullIn(page).getByRole("list", { name: heading, exact: true });
-}
-
 test("on the viewer's own pull request, the threads an agent has are in a section of their own, once focus leaves them, and aren't counted as waiting for the viewer, until it's finished with them", async ({
   agents,
   app,
@@ -61,20 +57,20 @@ test("on the viewer's own pull request, the threads an agent has are in a sectio
   await noteField(page).fill("Work");
   await agentItem(page, "Reviewer").click();
 
-  await expect(section(page, "WAITING FOR YOU (2)")).toContainText("With Reviewer");
+  await expect(listUnder(page, "WAITING FOR YOU (2)")).toContainText("With Reviewer");
   await expect(threadRow(page, "grace")).toBeFocused();
 
   await leaveList(page);
   await page.keyboard.press("Alt+ArrowUp");
 
   await expect(standingAt(page, "#12, 1 waiting for you, 1 with an agent")).toBeVisible();
-  await expect(section(page, "WITH AGENTS (1)")).toContainText("Why grace?");
-  await expect(section(page, "WAITING FOR YOU (1)")).toContainText("Why linus?");
+  await expect(listUnder(page, "WITH AGENTS (1)")).toContainText("Why grace?");
+  await expect(listUnder(page, "WAITING FOR YOU (1)")).toContainText("Why linus?");
   await expect(pullTab(page)).toHaveAccessibleName("Pull request #12, 1 waiting for you");
 
   reviewer.finish();
 
-  await expect(section(page, "WAITING FOR YOU (2)")).toContainText("Reviewer finished", {
+  await expect(listUnder(page, "WAITING FOR YOU (2)")).toContainText("Reviewer finished", {
     timeout: 15_000,
   });
   await expect(standingAt(page, "#12, 2 waiting for you")).toBeVisible();
