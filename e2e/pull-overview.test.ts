@@ -57,8 +57,9 @@ test("a tab opened on a branch with someone else's pull request, and nothing unc
   );
   await expect(bar.getByText("So that a burst can't get through.")).toBeVisible();
   await expect(bar.getByRole("link", { name: "A graph", exact: true })).toBeVisible();
+  await expect(reviewBy(page, "grace")).toHaveAccessibleDescription("It misses the edge.");
   await expect(reviewBy(page, "grace")).toContainText(
-    /^grace requested changes.*It misses the edge\./u,
+    /grace requested changes.*It misses the edge\./u,
   );
   await expect(reviewBy(page, "bob")).toHaveCount(0);
   await expect(committedBars(page)).toHaveText([/a\.txt/u, /b\.txt/u]);
