@@ -4,7 +4,15 @@ import { fileBar, hint, hunkBar } from "./keyboard";
 import { openFile } from "./panel";
 import { openOverview, openPullOf, pullBar, reviewBy } from "./pull-overview";
 import { changeA } from "./review";
-import { answerGitHub, onLine, threadBy, threadOf } from "./threads";
+import {
+  answerGitHub,
+  listedThread,
+  onLine,
+  showPull,
+  threadBy,
+  threadOf,
+  threadRow,
+} from "./threads";
 
 test("with focus on a thread, arrow right unfolds all its comments have in a <details>, in one another too, and arrow left folds it back before it goes back to its lines", async ({
   app,
@@ -39,6 +47,43 @@ test("with focus on a thread, arrow right unfolds all its comments have in a <de
   await page.keyboard.press("ArrowLeft");
 
   await expect(hunkBar(page, "a.txt")).toBeFocused();
+});
+
+test("arrow right on the row of a thread no diff shows unfolds it, and then what its comments have in a <details>, and arrow left folds them the other way round", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const body = "Slow.\n\n<details><summary>The trace</summary>\n\nIt hangs here.\n\n</details>";
+  const place = { kind: "nowhere", why: "gone", path: "a.txt" } as const;
+
+  changeA(repository);
+  await answerGitHub(page, [{ thread: threadBy("linus", { body }), place }]);
+  await app.openPanel();
+  await showPull(page);
+
+  const row = threadRow(page, "linus");
+  const folded = listedThread(page, "linus").getByText("It hangs here.", { exact: true });
+
+  await row.focus();
+  await page.keyboard.press("ArrowRight");
+
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  await expect(folded).toHaveCount(0);
+
+  await page.keyboard.press("ArrowRight");
+
+  await expect(folded).toBeVisible();
+
+  await page.keyboard.press("ArrowLeft");
+
+  await expect(folded).toHaveCount(0);
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+
+  await page.keyboard.press("ArrowLeft");
+
+  await expect(row).toHaveAttribute("aria-expanded", "false");
+  await expect(row).toBeFocused();
 });
 
 test("E in the overview unfolds what the description has in a <details>, or a review does, and folds it back", async ({
