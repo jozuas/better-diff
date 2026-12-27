@@ -2,7 +2,18 @@ import { expect, test } from "vitest";
 
 import type { GitHubFailure } from "../shared/github";
 import { threadsRead } from "../test/pull-threads";
-import { isReviewable, pullNotice, pullTitle, resolveRefused } from "./pull-said";
+import {
+  asOfSaid,
+  failureSaid,
+  isReading,
+  isReviewable,
+  noticeButtons,
+  pullNamed,
+  pullTitle,
+  readingSaid,
+  resolveRefused,
+} from "./pull-said";
+import type { FailureSaid } from "./pull-said";
 
 const pullRequest = {
   number: 12,
@@ -13,35 +24,84 @@ const pullRequest = {
   isGitHub: true,
 };
 
-test.each<[GitHubFailure, string]>([
-  [{ kind: "missing" }, "Install GitHub's CLI, `gh`, to review pull request #12"],
+const reason = "Offline";
+
+test.each<[GitHubFailure, FailureSaid, string[]]>([
+  [
+    { kind: "missing" },
+    {
+      said: "GitHub's CLI isn't installed",
+      advice: "Pull requests are read with `gh`. Install it where Paseo's daemon runs.",
+      page: "https://cli.github.com",
+    },
+    ["retry"],
+  ],
   [
     { kind: "signedOut" },
-    "Sign in with `gh auth login --hostname github.example.com` to review pull request #12",
+    {
+      said: "Signed out of github.example.com",
+      advice: "Sign in with GitHub's CLI where Paseo's daemon runs:",
+      command: "gh auth login --hostname github.example.com",
+    },
+    ["copy", "retry"],
   ],
   [
-    { kind: "refused", reason: "Not Found" },
-    "GitHub doesn't let you review pull request #12: Not Found",
+    { kind: "refused", reason },
+    {
+      said: "GitHub doesn't show you #12",
+      advice: "Check that who `gh` is signed in as can see it.",
+      reason,
+    },
+    ["retry"],
   ],
-  [{ kind: "unanswered", reason: "Offline" }, "Couldn't read pull request #12: Offline"],
+  [
+    { kind: "unanswered", reason },
+    { said: "GitHub couldn't be reached", advice: "It's tried again every minute.", reason },
+    ["retry"],
+  ],
 ])(
-  "where the pull request can't be read, as %o, the review says what to do about it, or why, and that the threads read before may be out of date",
-  (failure, said) => {
-    expect(pullNotice({ pullRequest, read: undefined, failure })).toBe(said);
-    expect(pullNotice({ pullRequest, read: threadsRead(), failure })).toBe(
-      `These may be out of date. ${said}`,
-    );
+  "where the pull request can't be read, as %o, it's said why in the plugin's words, with what to do about it, and to try again",
+  (failure, said, buttons) => {
+    expect(failureSaid(pullRequest, failure)).toStrictEqual(said);
+    expect(noticeButtons(said)).toStrictEqual(buttons);
   },
 );
 
-test("the review names the pull request, and says nothing more of one that's read, or of none", () => {
-  const { failure } = { failure: undefined };
+test("nothing's to be tried again of a pull request that was read", () => {
+  expect(noticeButtons()).toStrictEqual([]);
+});
 
+test("a pull request is named by its number, and by its title once it's read", () => {
   expect(pullTitle(pullRequest)).toBe("Pull request #12");
-  expect(pullNotice({ pullRequest, read: threadsRead(), failure })).toBeUndefined();
-  expect(
-    pullNotice({ pullRequest: undefined, read: undefined, failure: { kind: "missing" } }),
-  ).toBeUndefined();
+  expect(pullNamed(pullRequest)).toStrictEqual({
+    number: "#12",
+    title: "",
+    whole: "#12",
+  });
+  expect(pullNamed(pullRequest, { title: "Count requests" })).toStrictEqual({
+    number: "#12",
+    title: "Count requests",
+    whole: "#12 Count requests",
+  });
+});
+
+test("a pull request is being read until it's first read, or it's known why it can't be", () => {
+  const unread = { read: undefined, failure: undefined };
+
+  expect(readingSaid(pullRequest)).toBe("Reading #12…");
+  expect([
+    isReading(unread),
+    isReading({ ...unread, read: threadsRead() }),
+    isReading({ ...unread, failure: { kind: "missing" } }),
+  ]).toStrictEqual([true, false, false]);
+});
+
+test("what was read before is as of its time, and on another day, of its date too", () => {
+  const asked = Date.UTC(2026, 9, 7, 14, 32);
+  const day = 24 * 60 * 60 * 1000;
+
+  expect(asOfSaid(asked, asked + 60_000, "en-GB", "UTC")).toBe("As of 14:32");
+  expect(asOfSaid(asked, asked + day, "en-GB", "UTC")).toBe("As of 7 Oct 2026, 14:32");
 });
 
 test("there's a review to open for a pull request that's read, or that couldn't be, and for no other", () => {
@@ -61,6 +121,6 @@ test("a thread GitHub doesn't resolve, or unresolve, is said to show as it did, 
     "The thread wasn't resolved: The conversation is locked",
   );
   expect(resolveRefused({ pullRequest, isResolved: false }, { kind: "missing" })).toBe(
-    "The thread is still resolved. Install GitHub's CLI, `gh`, to review pull request #12",
+    "The thread is still resolved: GitHub's CLI isn't installed",
   );
 });

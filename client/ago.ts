@@ -20,3 +20,10 @@ export function agoLabel(elapsed: number): string {
 
   return unit === undefined ? "Just now" : `${String(Math.floor(elapsed / unit[0]))}${unit[1]} ago`;
 }
+
+// The same within a sentence.
+export function agoWithin(elapsed: number): string {
+  const told = agoLabel(elapsed);
+
+  return `${told.slice(0, 1).toLowerCase()}${told.slice(1)}`;
+}

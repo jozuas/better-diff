@@ -3,7 +3,7 @@ import type { CommentTarget } from "./comments";
 import { versionOf } from "./numbering";
 import type { ListedThread } from "./pull-threads";
 
-// A thread as the review lists it, as far as an agent's told of it.
+// A thread as it's listed, as far as an agent's told of it.
 export type SentThread = Pick<ListedThread, "thread" | "path" | "place" | "target">;
 
 // The character as the escapes of its code units, as JSON writes one.

@@ -18,6 +18,7 @@ const anywhere = [
   "Ctrl+F: Find",
   "F: Files",
   "C: Commits",
+  "P: Pull request",
   "S: Sidebar",
   "B: Base",
   "H: Head",
@@ -47,17 +48,23 @@ test("where a comment's written, the keys save it, start a new line and leave it
   ]);
 });
 
-test("a comment the review lists has the keys that edit it, delete it and discard the review, and then those that move focus on from it", () => {
-  expect(said(hintsIn.reviewItem(false))).toStrictEqual([
+test("a comment the review lists has the keys that edit it, delete it and discard the review, and then those that move focus on from it, and a reply the sidebar lists, the same but for discarding the review", () => {
+  expect(said(hintsIn.reviewItem({ discardable: true }, false))).toStrictEqual([
     "Enter: Edit",
     "Backspace: Delete",
     "Shift+Backspace: Discard review",
     "↓ ↑: Move",
     "→: Diff",
   ]);
+  expect(said(hintsIn.reviewItem({ discardable: false }, false))).toStrictEqual([
+    "Enter: Edit",
+    "Backspace: Delete",
+    "↓ ↑: Move",
+    "→: Diff",
+  ]);
 });
 
-test("the keys of the comments, the threads and the review say what the panel has to have for them, and no others do", () => {
+test("the keys of the comments, the threads, the review and the pull request say what the panel has to have for them, and no others do", () => {
   const nowhere = hintsIn.nowhere({ list: "files", hidden: false }, false);
 
   expect(nowhere.map(({ does, needs }) => [does, needs]).slice(1, 6)).toStrictEqual([
@@ -67,11 +74,18 @@ test("the keys of the comments, the threads and the review say what the panel ha
     ["Review", "review"],
     ["Filter", undefined],
   ]);
-  expect(nowhere.filter(({ needs }) => needs !== undefined)).toHaveLength(4);
+  expect(nowhere.find(({ needs }) => needs === "pull")?.does).toBe("Pull request");
+  expect(nowhere.filter(({ needs }) => needs !== undefined)).toHaveLength(5);
 });
 
 // An unresolved thread, which the viewer can reply to and resolve.
-const unresolved = { canReply: true, canResolve: true, isResolved: false, folded: false };
+const unresolved = {
+  canReply: true,
+  canResolve: true,
+  isResolved: false,
+  folded: false,
+  list: "files",
+} as const;
 
 test("a thread has the keys that reply to it, resolve it, send it to an agent and open it on GitHub, and then those that move focus on from it, and back to its lines", () => {
   expect(said(hintsIn.thread(unresolved, false))).toStrictEqual([
@@ -104,6 +118,25 @@ test("a resolved thread has the key that unresolves it, and that unfolds it, or 
   ]);
 });
 
+test("while the sidebar lists a thread, it has the key that moves back to its row there, whether it's resolved or not, and that unfolds it, but none that folds it", () => {
+  const listed = { ...unresolved, list: "pull" } as const;
+  const resolved = { ...listed, isResolved: true };
+
+  expect(said(hintsIn.thread(listed, false)).slice(3, 5)).toStrictEqual([
+    "←: Pull request",
+    "O: GitHub",
+  ]);
+  expect(said(hintsIn.thread(resolved, false)).slice(3, 5)).toStrictEqual([
+    "←: Pull request",
+    "O: GitHub",
+  ]);
+  expect(said(hintsIn.thread({ ...resolved, folded: true }, false)).slice(3, 6)).toStrictEqual([
+    "→: Unfold",
+    "←: Pull request",
+    "O: GitHub",
+  ]);
+});
+
 test("a thread has no key that replies to it, nor one that resolves it, where GitHub doesn't let the viewer", () => {
   const locked = { ...unresolved, canReply: false, canResolve: false };
 
@@ -112,28 +145,6 @@ test("a thread has no key that replies to it, nor one that resolves it, where Gi
     "O: GitHub",
     "↓ ↑: Move",
   ]);
-  expect(said(hintsIn.threadItem({ ...locked, shown: true }, false))).toStrictEqual([
-    "G: Send to agent",
-    "O: GitHub",
-    "↓ ↑: Move",
-    "→: Diff",
-  ]);
-});
-
-test("a thread the review lists has the keys that reply to it, resolve it, send it to an agent and open it on GitHub, and then those that move focus on from it, and into its diff where one shows it", () => {
-  const { folded: _, ...listed } = unresolved;
-
-  expect(said(hintsIn.threadItem({ ...listed, shown: true }, false))).toStrictEqual([
-    "Enter: Reply",
-    "D: Resolve",
-    "G: Send to agent",
-    "O: GitHub",
-    "↓ ↑: Move",
-    "→: Diff",
-  ]);
-  expect(
-    said(hintsIn.threadItem({ ...listed, isResolved: true, shown: false }, false)),
-  ).toStrictEqual(["Enter: Reply", "D: Unresolve", "G: Send to agent", "O: GitHub", "↓ ↑: Move"]);
 });
 
 test("the note to an agent has the keys that send it, move to another agent, start a new line and close the menu", () => {

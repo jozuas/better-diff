@@ -8,11 +8,13 @@ import { FontSizesContext } from "./fonts";
 import { Hoverable, TintLayer } from "./hoverable";
 import { restMark } from "./key-events";
 import { chordOf } from "./keymap";
-import { tabDot, tabLabel, tabNames, tabTip } from "./selecting";
-import { ShortcutTip } from "./shortcut-tip";
+import { PullReadContext, PullThreadsContext } from "./pull-context";
+import { ShortcutTip, WholeTip } from "./shortcut-tip";
 import { nameTip, shortcutText } from "./shortcuts";
 import type { SidebarButton } from "./sidebar-look";
 import type { SidebarTab } from "./tab-state";
+import { pullCounted, tabsSaid, tabTip } from "./tabs-said";
+import type { PullCounted, TabSaid } from "./tabs-said";
 import { onMac } from "./web";
 
 function useStyles(theme: PluginTheme) {
@@ -31,7 +33,7 @@ function useStyles(theme: PluginTheme) {
           borderBottomWidth: 1,
           borderBottomColor: theme.colors.border,
         },
-        tabs: { flexShrink: 1, minWidth: 0, flexDirection: "row" },
+        tabs: { position: "static", flexShrink: 1, minWidth: 0, flexDirection: "row" },
         // Its button with room either side as wide as above and below it, and a line after it, as
         // each tab has.
         cell: {
@@ -57,14 +59,17 @@ function useStyles(theme: PluginTheme) {
           borderRadius: 6,
           overflow: "hidden",
         },
-        // Over the line under the bar, so the one that shows has none under it.
+        // Over the line under the bar, so the one that shows has none under it. Those that don't show
+        // give way to it where there's no room for all, and it to the pull request's.
         tab: {
-          flexShrink: 1,
-          minWidth: 0,
+          flexShrink: 4,
+          minWidth: 16,
           marginBottom: -1,
           borderRightWidth: 1,
           borderRightColor: theme.colors.border,
         },
+        // Its tip is under the bar, rather than itself.
+        pull: { position: "static", flexShrink: 0 },
         tabFace: {
           flex: 1,
           flexDirection: "row",
@@ -72,10 +77,23 @@ function useStyles(theme: PluginTheme) {
           gap: 6,
           paddingHorizontal: 12,
         },
+        // Closer together where there are three, which the sidebar then has room for as it's first shown.
+        close: { gap: 5, paddingHorizontal: 6 },
         // As what it lists is.
-        shown: { backgroundColor: theme.colors.surface0 },
+        shown: { flexShrink: 1, backgroundColor: theme.colors.surface0 },
         name: { fontSize: fonts.text, fontWeight: "600", color: theme.colors.foregroundMuted },
         shownName: { color: theme.colors.foreground },
+        // As how many files a commit changes is, on a fill that marks it out from the tab's.
+        count: {
+          flexShrink: 0,
+          paddingHorizontal: 5,
+          borderRadius: 3,
+          fontSize: fonts.small,
+          fontVariant: ["tabular-nums"],
+          color: theme.colors.foregroundMuted,
+          backgroundColor: theme.colors.surface0,
+        },
+        shownCount: { backgroundColor: theme.colors.surface2 },
         dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.colors.accent },
         // From the tab's left edge, as the tabs are at the sidebar's left, which would cut off a
         // tip that showed from the tab's right.
@@ -88,62 +106,95 @@ function useStyles(theme: PluginTheme) {
 type Styles = ReturnType<typeof useStyles>;
 
 interface TabNameProps {
-  name: string;
+  said: TabSaid;
   shown: boolean;
-  dot: boolean;
   styles: Styles;
 }
 
-// A tab's name, brighter while it shows, and the dot after it, while it has one.
-function TabName({ name, shown, dot, styles }: TabNameProps): ReactElement {
+// The number after a tab's name, if it has one.
+function Count({ said: { count }, shown, styles }: TabNameProps): ReactElement | null {
+  return count === undefined ? null : (
+    <Text selectable={false} style={[styles.count, shown && styles.shownCount]}>
+      {count}
+    </Text>
+  );
+}
+
+// A tab's name, brighter while it shows, and the dot after it, and the number, while it has either.
+function TabName({ said, shown, styles }: TabNameProps): ReactElement {
   return (
     <>
       <Text selectable={false} numberOfLines={1} style={[styles.name, shown && styles.shownName]}>
-        {name}
+        {said.name}
       </Text>
-      {dot ? <View style={styles.dot} /> : null}
+      {said.dot ? <View style={styles.dot} /> : null}
+      <Count said={said} shown={shown} styles={styles} />
     </>
   );
 }
 
+interface TabTipProps {
+  said: TabSaid;
+  shown: boolean;
+  // Whether the pointer is over the tab, and not pressing it.
+  resting: boolean;
+  styles: Styles;
+  theme: PluginTheme;
+}
+
+// The key that shows a tab, and what else it tells, under the tab, or for the pull request's, which
+// tells more than there's room for beside the tabs before it, as wide as the bar where it takes that.
+function TabTip({ said: { tab, told }, shown, resting, styles, theme }: TabTipProps): ReactElement {
+  const tip = tabTip(shortcutText(chordOf("panel", tab, onMac()), onMac()), told, shown);
+
+  return tab === "pull" ? (
+    <WholeTip text={tip} detail={undefined} resting={resting} theme={theme} />
+  ) : (
+    <ShortcutTip shortcut={tip} resting={resting} style={styles.tip} theme={theme} />
+  );
+}
+
 interface TabProps {
-  tab: SidebarTab;
+  said: TabSaid;
   // What moves focus to it, while it shows.
   tabRef: RefObject<View | null> | undefined;
   shown: boolean;
-  // Whether a dot follows its name.
-  dot: boolean;
+  // What it's like around its name, but for how it usually is.
+  face: Styles["close"] | undefined;
   onShow: () => void;
   styles: Styles;
   theme: PluginTheme;
 }
 
 // One of the tabs, named, which shows what it lists, and unless it shows, tinted while the pointer
-// is over it, with the key that shows it, and what its dot tells, once the pointer rests on it.
-function Tab({ tab, tabRef, shown, dot, onShow, styles, theme }: TabProps): ReactElement {
+// is over it, with the key that shows it, and what else it tells, once the pointer rests on it.
+function Tab({ said, tabRef, shown, face, onShow, styles, theme }: TabProps): ReactElement {
   return (
     <Hoverable
       ref={tabRef}
       dataSet={restMark}
       accessibilityRole="tab"
-      accessibilityLabel={tabLabel(tab, dot)}
+      accessibilityLabel={said.label}
       aria-selected={shown}
-      style={[styles.tab, shown && styles.shown]}
+      style={[styles.tab, shown && styles.shown, said.tab === "pull" && styles.pull]}
       onPress={onShow}
     >
       {({ hovered, pressed }) => (
-        <View style={styles.tabFace}>
-          {shown ? null : (
-            <TintLayer color={theme.colors.foreground} hovered={hovered} pressed={pressed} />
-          )}
-          <TabName name={tabNames[tab]} shown={shown} dot={dot} styles={styles} />
-          <ShortcutTip
-            shortcut={tabTip(shortcutText(chordOf("panel", tab, onMac()), onMac()), dot, shown)}
+        <>
+          <View style={[styles.tabFace, face]}>
+            {shown ? null : (
+              <TintLayer color={theme.colors.foreground} hovered={hovered} pressed={pressed} />
+            )}
+            <TabName said={said} shown={shown} styles={styles} />
+          </View>
+          <TabTip
+            said={said}
+            shown={shown}
             resting={hovered && !pressed}
-            style={styles.tip}
+            styles={styles}
             theme={theme}
           />
-        </View>
+        </>
       )}
     </Hoverable>
   );
@@ -199,34 +250,76 @@ function Toggle({ button, buttonRef, onToggle, styles, theme }: ToggleProps): Re
   );
 }
 
-interface SidebarTabsProps {
-  // Whether the sidebar is hidden, and its button over the diff.
-  hidden: boolean;
-  // The one that shows, while the sidebar shows and has them, and what shows the other.
-  tab: SidebarTab | undefined;
+interface ShownTabs {
   // What moves focus to the one that shows, where keys reach the panel as they do with focus
   // nowhere in it that they act on.
   shownRef: RefObject<View | null>;
+  // Shows another.
   onTab: (tab: SidebarTab) => void;
   // Whether there are uncommitted changes that Files doesn't list, as while something else is
   // selected in Commits.
   unlisted: boolean;
+  theme: PluginTheme;
+}
+
+interface TabsProps extends ShownTabs {
+  tab: SidebarTab;
+  styles: Styles;
+}
+
+// The branch's pull request on GitHub, which one of the tabs is for, if it has one.
+function usePullCounted(): PullCounted | undefined {
+  const { pullRequest } = useContext(PullReadContext);
+
+  return pullCounted(pullRequest, useContext(PullThreadsContext));
+}
+
+// The sidebar's tabs, beside one another.
+function Tabs({ tab, shownRef, onTab, unlisted, styles, theme }: TabsProps): ReactElement {
+  const pull = usePullCounted();
+
+  return (
+    <View accessibilityRole="tablist" accessibilityLabel="Sidebar" style={styles.tabs}>
+      {tabsSaid(tab, unlisted, pull).map((said) => (
+        <Tab
+          key={said.tab}
+          said={said}
+          tabRef={said.tab === tab ? shownRef : undefined}
+          shown={said.tab === tab}
+          face={pull === undefined ? undefined : styles.close}
+          onShow={() => {
+            onTab(said.tab);
+          }}
+          styles={styles}
+          theme={theme}
+        />
+      ))}
+    </View>
+  );
+}
+
+interface SidebarTabsProps extends ShownTabs {
+  // Whether the sidebar is hidden, and its button over the diff.
+  hidden: boolean;
+  // The one that shows, while the sidebar shows and has them.
+  tab: SidebarTab | undefined;
   // The button that hides the sidebar, or shows it again, what moves focus to it, and what hides
   // the sidebar or shows it.
   button: SidebarButton;
   buttonRef: RefObject<View | null>;
   onToggle: () => void;
-  theme: PluginTheme;
 }
 
 // The bar at the sidebar's top, as tall as a file's bar in the diff beside it, and filled as it is,
 // with a line under it: the button that hides the sidebar, or shows it again, with a line after it,
-// and while the sidebar shows and has them, its tabs, Commits and then Files, as an editor's tabs
-// are, each as wide as its name, with a line after it. The one that shows is in the sidebar's own
-// background, with no line under it, so it's open to what it lists. While Files shows and there are
-// uncommitted changes it doesn't list, Commits has a dot after its name, in the accent colour, so
-// that work an agent goes on with isn't missed while what's committed is read. While the sidebar is
-// hidden, the bar is the button alone, over the one at the diff's top, which shows through it.
+// and while the sidebar shows and has them, its tabs, Commits, Files, and while the branch has one, its
+// pull request's, by its number, with how many of its threads are unresolved after that, as an
+// editor's tabs are, each as wide as its name, with a line after it. The one that shows is in the
+// sidebar's own background, with no line under it, so it's open to what it lists. While another shows
+// and there are uncommitted changes Files doesn't list, Commits has a dot after its name, in the accent
+// colour, so that work an agent goes on with isn't missed while what's committed is read. While the
+// sidebar is hidden, the bar is the button alone, over the one at the diff's top, which shows through
+// it.
 export function SidebarTabs({
   hidden,
   tab,
@@ -253,22 +346,14 @@ export function SidebarTabs({
         />
       </View>
       {tab === undefined ? null : (
-        <View accessibilityRole="tablist" accessibilityLabel="Sidebar" style={styles.tabs}>
-          {(["commits", "files"] as const).map((each) => (
-            <Tab
-              key={each}
-              tab={each}
-              tabRef={each === tab ? shownRef : undefined}
-              shown={each === tab}
-              dot={tabDot(each, tab, unlisted)}
-              onShow={() => {
-                onTab(each);
-              }}
-              styles={styles}
-              theme={theme}
-            />
-          ))}
-        </View>
+        <Tabs
+          tab={tab}
+          shownRef={shownRef}
+          onTab={onTab}
+          unlisted={unlisted}
+          styles={styles}
+          theme={theme}
+        />
       )}
     </View>
   );

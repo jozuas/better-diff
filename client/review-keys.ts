@@ -70,8 +70,8 @@ export function reviewKeys(): ReviewKeys {
   };
 }
 
-// What the review lists that keys visit, each where a diff shows it: a comment pending, a reply, or a
-// thread, the file whose diff does, of those the groups list, if one does, and where it is there.
+// What's listed that keys visit, each where a diff shows it: a comment pending, a reply, or a thread,
+// the file whose diff does, of those the groups list, if one does, and where it is there.
 export interface Visitable {
   key: CommentKey;
   file: OpenFile | undefined;

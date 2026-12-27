@@ -8,9 +8,8 @@ import { nestRepository, submodule } from "../test/submodules";
 import { commitFile, gitLines, showTab, uncommittedRow } from "./commits";
 import { discussPull, openDiscussed, threadSaying } from "./discussed";
 import { expect, test } from "./fixtures";
-import { button, line, openFile } from "./panel";
-import { review } from "./review";
-import { buttonIn, expectDown, pullIn, threadOf } from "./threads";
+import { line, openFile } from "./panel";
+import { buttonIn, expectDown, showPull, threadOf } from "./threads";
 
 // What git shows of the repository and its submodule that a fetch can change: their branches, remote
 // branches and tags, and where each has been.
@@ -25,7 +24,7 @@ function lastFetched(repository: string): string {
   return readFileSync(join(repository, ".git", "FETCH_HEAD"), "utf8");
 }
 
-test("each of a pull request's threads shows under the line GitHub has it on, on either side, or in the review, with why it's on none", async ({
+test("each of a pull request's threads shows under the line GitHub has it on, on either side, or in the Pull request tab, with why it's on none", async ({
   app,
   page,
   pullRequest,
@@ -64,12 +63,13 @@ test("each of a pull request's threads shows under the line GitHub has it on, on
   );
   await expect(page.getByText("Buy now")).toHaveCount(0);
 
-  await button(page, "Review").click();
+  const listed = await showPull(page);
+  const gone = listed.getByRole("listitem").filter({ hasText: "Not needed" });
 
-  const listed = pullIn(review(page));
+  await gone.getByRole("button", { name: /Not needed/u }).click();
 
-  await expect(threadSaying(listed, "bob", "Not needed")).toContainText("Line changed");
-  await expect(threadSaying(listed, "grace", "Rename this")).toContainText("On the file");
+  await expect(gone).toContainText(/Line changed.*Not needed/su);
+  await expect(listed.getByRole("button", { name: /Rename this/u })).toContainText("On the file");
 });
 
 test("a thread made on a commit someone else has pushed over since is found, once that's fetched, which git shows nothing of", async ({

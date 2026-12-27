@@ -3,7 +3,7 @@ import { z } from "zod";
 import { pickable } from "../shared/comparison";
 import type { Pickable } from "../shared/comparison";
 import type { PagesAsked } from "./commit-lists";
-import type { CommitGroup, GroupName, SectionName } from "./groups";
+import type { CommitGroup, GroupName, PullSection, SectionName } from "./groups";
 import { defaultWidth } from "./resize";
 
 const group = z.enum([
@@ -15,7 +15,15 @@ const group = z.enum([
 
 const commitGroup = z.enum(["commits", "newOnBase"]) satisfies z.ZodType<CommitGroup>;
 
-const section = z.union([group, commitGroup]) satisfies z.ZodType<SectionName>;
+const pullSection = z.enum([
+  "reviews",
+  "waiting",
+  "unresolved",
+  "resolved",
+  "hidden",
+]) satisfies z.ZodType<PullSection>;
+
+const section = z.union([group, commitGroup, pullSection]) satisfies z.ZodType<SectionName>;
 
 // A file opened from its group, files selected in it, or the group.
 const open = z.union([
@@ -62,7 +70,7 @@ const pages = z.object({
 export type Pages = z.infer<typeof pages>;
 
 // Which of the sidebar's tabs shows.
-const sidebarTab = z.enum(["files", "commits"]);
+const sidebarTab = z.enum(["files", "commits", "pull"]);
 
 export type SidebarTab = z.infer<typeof sidebarTab>;
 
@@ -94,8 +102,8 @@ export type TabState = z.infer<typeof tabState>;
 export const startingTab: TabState = tabState.parse({ fileListWidth: defaultWidth });
 
 // The sections that start collapsed: what's new on the base isn't about the branch, and can be
-// long.
-const startCollapsed: readonly SectionName[] = ["newOnBase"];
+// long, and the threads that are resolved, or hidden on GitHub, need nothing done.
+const startCollapsed: readonly SectionName[] = ["newOnBase", "resolved", "hidden"];
 
 // The sections collapsed in a tab, from what it kept: those it kept collapsed, and of those that
 // start collapsed, the ones it didn't keep expanded.

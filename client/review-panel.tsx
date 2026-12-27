@@ -1,7 +1,7 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
-import { useContext, useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useId, useMemo, useSyncExternalStore } from "react";
 import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import type { diffRpc } from "../shared/diff";
@@ -11,14 +11,11 @@ import { FeedbackSending } from "./feedback-sending";
 import type { Sending } from "./feedback-sending";
 import { useContextMenu, useKeyUp } from "./keyboard";
 import { listFocus } from "./list-focus";
-import type { ListingProps } from "./listed-reply";
 import { panelPosition } from "./menu";
 import type { Rect } from "./menu";
 import type { CommentedFile } from "./numbering";
 import { PostNotice } from "./post-notice";
 import { messageText } from "./posting-said";
-import { PullThreadsContext } from "./pull-context";
-import type { PullThreads } from "./pull-context";
 import type { Questions } from "./questions";
 import { RepliesContext } from "./replying";
 import { DiscardReview, MessageBox } from "./review-controls";
@@ -30,10 +27,6 @@ import type { Posting, PostingProps } from "./review-posting";
 import { useReviewStyles } from "./review-styles";
 import { isDiscardable, pendingCount, reviewTitle } from "./review-text";
 import { SendFeedback } from "./send-feedback";
-import { ThreadList } from "./thread-list";
-import { listingShown } from "./thread-listing";
-import type { ListingShown } from "./thread-listing";
-import { useLatest } from "./web";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -45,8 +38,6 @@ export interface ReviewPanelProps extends PostingProps {
   // Opens the file's diff, and shows the comment in it, and whether it can open it.
   onShow: (comment: ReviewComment, file: ShownFile) => void;
   canShow: (file: ShownFile) => boolean;
-  // Opens a file whose diff has a thread's line, and shows the thread in it, or a reply to it.
-  onShowThread: PullThreads["onShow"];
   theme: PluginTheme;
 }
 
@@ -75,17 +66,6 @@ function useReviewQuestions(id: string, { cancel }: Questions): void {
   );
 }
 
-// What the review lists of the pull request, and where in it.
-function useThreadListing(showsResolved: boolean): ListingShown {
-  const threads = useContext(PullThreadsContext);
-  const replies = useContext(RepliesContext);
-
-  return useMemo(
-    () => listingShown(threads, replies, showsResolved),
-    [threads, replies, showsResolved],
-  );
-}
-
 // The review, with what sends it, and what posts it.
 function ReviewDialog(props: ReviewPanelProps & { sent: Sending; posting: Posting }): ReactElement {
   const { anchor, onClose, comments, onChange, sent, posting, theme } = props;
@@ -100,12 +80,10 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending; posting: Postin
   const replies = useContext(RepliesContext);
   const { diffOf, branch } = props;
   const files = useMemo(() => reviewList(comments, diffOf, branch), [comments, diffOf, branch]);
-  const [showsResolved, setShowsResolved] = useState(false);
-  const { listing, places } = useThreadListing(showsResolved);
 
   const order = useMemo(
-    () => [...files.flatMap((file) => file.comments.map(({ comment }) => comment.id)), ...places],
-    [files, places],
+    () => files.flatMap((file) => file.comments.map(({ comment }) => comment.id)),
+    [files],
   );
 
   useContextMenu(backdrop, onClose);
@@ -120,22 +98,6 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending; posting: Postin
       });
     }
   }
-
-  const latest = useLatest({ discard, onClose, onShowThread: props.onShowThread });
-
-  // The same each time, so that the threads aren't rendered again for them.
-  const forThreads = useMemo<Pick<ListingProps, "onShow" | "onDiscard">>(
-    () => ({
-      onShow: (listed, reply) => {
-        latest.current.onClose();
-        latest.current.onShowThread(listed, reply);
-      },
-      onDiscard: () => {
-        latest.current.discard();
-      },
-    }),
-    [latest],
-  );
 
   return (
     <Modal transparent visible onRequestClose={onClose}>
@@ -172,16 +134,6 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending; posting: Postin
             canShow={props.canShow}
             places={posting.places}
             theme={theme}
-          />
-          <ThreadList
-            listing={listing}
-            showsResolved={showsResolved}
-            onShowResolved={setShowsResolved}
-            order={order}
-            focus={focus}
-            questions={questions}
-            theme={theme}
-            {...forThreads}
           />
         </ScrollView>
         <PostNotice notice={posting.notice} theme={theme} />

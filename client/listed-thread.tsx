@@ -1,119 +1,49 @@
+import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { useContext, useId, useLayoutEffect, useRef } from "react";
-import { Text, View } from "react-native";
+import { memo, useContext, useId, useSyncExternalStore } from "react";
+import { View } from "react-native";
 
-import { useBarFocus } from "./bar-focus";
 import type { CommentKey } from "./focus-into";
 import { followLink } from "./follow-link";
-import { Hoverable } from "./hoverable";
+import { describedBy } from "./handed";
 import { IconButton } from "./icon-button";
-import { hintsIn } from "./key-hints";
-import { Hinted } from "./key-strip";
-import { useCommands } from "./keyboard";
 import { chordOf } from "./keymap";
+import type { ListPlace } from "./list-focus";
 import { ListedReply } from "./listed-reply";
-import type { ListingProps } from "./listed-reply";
-import { paseoMonospace, useListedStyles } from "./listed-styles";
+import { placeMark } from "./marked";
 import { PendingReplies } from "./pending-replies";
-import { threadKey } from "./pull-threads";
-import type { ListedThread } from "./pull-threads";
+import type { PullThreads } from "./pull-context";
+import { pullHintsIn } from "./pull-hints";
+import type { PullMoving } from "./pull-moving";
+import type { Folding } from "./pull-reviews";
+import { PullRow } from "./pull-row";
+import { usePullStyles } from "./pull-styles";
+import { placeOf, threadKey } from "./pull-threads";
+import type { Questions } from "./questions";
 import { replyKey } from "./replying";
-import { HandedTo, SendListedThread } from "./send-buttons";
+import type { Replies } from "./replying";
+import { SendListedThread } from "./send-buttons";
 import { SendsThreadsContext } from "./send-context";
 import { shortcutText } from "./shortcuts";
-import { ThreadComments } from "./thread-comments";
+import { ThreadFocusContext } from "./thread-focus";
 import { threadItemCommand } from "./thread-keys";
 import { ThreadLink } from "./thread-link";
-import { afterResolved, isWhole, lineSaid, showLabel, whereSaid } from "./thread-listing";
-import {
-  markOf,
-  resolveIcon,
-  resolveLabel,
-  starterOf,
-  threadLabel,
-  threadStart,
-} from "./thread-said";
-import { onMac, useInsetFocusRing } from "./web";
+import { rowLabel, unfoldedIn } from "./thread-listing";
+import { resolveIcon, resolveLabel, threadLabel } from "./thread-said";
+import { ThreadStart, Where, WholeThread } from "./thread-start";
+import type { ThreadProps } from "./thread-start";
+import { onMac } from "./web";
 
-interface ListedThreadProps extends ListingProps {
-  listed: ListedThread;
+// What lists the pull request's threads in its tab.
+export interface ListingProps {
+  threads: Pick<PullThreads, "onShow" | "onReach" | "onResolve">;
+  replies: Replies;
+  questions: Questions;
+  moving: PullMoving;
+  theme: PluginTheme;
 }
 
-interface ThreadProps extends Pick<ListedThreadProps, "listed" | "theme"> {
-  // The ID of what's said of the agent it was sent to.
-  sentTo: string;
-}
-
-interface ShownThreadProps extends ThreadProps {
-  // Shows it in its diff, where one can.
-  onShowThread: (() => void) | undefined;
-}
-
-// Where a thread is: its line's number and text, or why it has none here, and how its lines have
-// changed since, where they have.
-function Where({ listed, theme }: Pick<ListedThreadProps, "listed" | "theme">): ReactElement {
-  const styles = useListedStyles(theme);
-  const mark = markOf(listed.thread, listed.place);
-
-  return (
-    <View dataSet={paseoMonospace} style={styles.line}>
-      <Text style={styles.number}>{lineSaid(listed)}</Text>
-      <Text numberOfLines={1} style={styles.code}>
-        {whereSaid(listed)}
-      </Text>
-      {mark === undefined ? null : <Text style={styles.number}>{mark}</Text>}
-    </View>
-  );
-}
-
-// Where a thread is, and how it starts, which shows it in its diff, where one can.
-function ThreadStart({ listed, sentTo, onShowThread, theme }: ShownThreadProps): ReactElement {
-  const { thread } = listed;
-  const styles = useListedStyles(theme);
-
-  return (
-    <Hoverable
-      accessibilityRole="button"
-      accessibilityLabel={showLabel(listed)}
-      disabled={onShowThread === undefined}
-      style={styles.link}
-      onPress={onShowThread}
-    >
-      {({ hovered }) => (
-        <View style={[styles.content, hovered && styles.hovered]}>
-          <Where listed={listed} theme={theme} />
-          <Text numberOfLines={2} style={styles.body}>
-            <Text style={styles.author}>{starterOf(thread)}</Text> {threadStart(thread)}
-          </Text>
-          <HandedTo id={sentTo} thread={thread} theme={theme} />
-        </View>
-      )}
-    </Hoverable>
-  );
-}
-
-// All of a thread no diff here shows: where it is, the lines GitHub shows with it, and its comments.
-function WholeThread({ listed, sentTo, theme }: ThreadProps): ReactElement {
-  const { thread } = listed;
-  const styles = useListedStyles(theme);
-
-  return (
-    <View style={styles.whole}>
-      <Where listed={listed} theme={theme} />
-      {thread.hunk === "" ? null : (
-        <View dataSet={paseoMonospace}>
-          <Text selectable style={styles.hunk}>
-            {thread.hunk}
-          </Text>
-        </View>
-      )}
-      <ThreadComments thread={thread} theme={theme} />
-      <HandedTo id={sentTo} thread={thread} theme={theme} />
-    </View>
-  );
-}
-
-interface ThreadButtonsProps extends Pick<ListedThreadProps, "listed" | "theme"> {
+interface ThreadButtonsProps extends Pick<ThreadProps, "listed" | "theme"> {
   // The ID of what the link to the thread is in.
   link: string;
   onReply: () => void;
@@ -131,10 +61,8 @@ function ThreadButtons({
   onSend,
   theme,
 }: ThreadButtonsProps): ReactElement {
-  const styles = useListedStyles(theme);
-
   return (
-    <View style={styles.buttons}>
+    <>
       {thread.canReply ? (
         <IconButton
           label="Reply to thread"
@@ -154,149 +82,173 @@ function ThreadButtons({
         />
       ) : null}
       <SendListedThread onSend={onSend} theme={theme} />
-      <ThreadLink id={link} thread={thread} theme={theme} />
-    </View>
+      <ThreadLink id={link} thread={thread} bare theme={theme} />
+    </>
   );
 }
 
-interface RowProps extends ListedThreadProps {
-  onShowThread: (() => void) | undefined;
+interface ListedThreadProps extends ThreadProps, ListingProps {
+  // Whether all of it shows in its row, where no diff shows it.
+  isUnfolded: boolean;
+  onFold: Folding["onFold"];
+  // The places keys move focus through, among them the replies pending to it.
+  order: readonly ListPlace[];
 }
 
-// A thread the review lists. With focus on it, keys reply to it, there in the list, resolve it,
-// send it to an agent, open it on GitHub, show it in its diff, and move focus to what's listed
-// after it and before it, and as they resolve it, on to what takes its place.
-function ThreadRow({ listed, onShowThread, ...props }: RowProps): ReactElement {
-  const { thread } = listed;
-  const { canReply, canResolve, isResolved } = thread;
-  const { order, focus, replies, theme } = props;
-  const styles = useListedStyles(theme);
-  const place = threadKey(thread);
-  const id = useId();
-  const link = useId();
-  const element = useRef<View>(null);
-  const { focused, handlers } = useBarFocus(id);
-  const sentTo = useId();
-  const { notes, onSend } = useContext(SendsThreadsContext);
+// The replies pending to a thread, under its row, and one being written there.
+function RepliesPending({
+  listed,
+  threads,
+  replies,
+  questions,
+  moving,
+  order,
+  theme,
+}: ListedThreadProps): ReactElement {
+  const styles = usePullStyles(theme);
+  const { thread, file } = listed;
 
-  useLayoutEffect(
-    () =>
-      focus.add(place, {
-        focus: () => {
-          element.current?.focus();
-        },
-      }),
-    [focus, place],
-  );
-
-  function resolve(): void {
-    focus.to(afterResolved(order, thread.id, replies.to));
-    props.threads.onResolve(thread);
-  }
-
-  function reply(): void {
-    replies.onReply(thread.id, "list");
-  }
-
-  function send(): void {
-    element.current?.focus();
-    onSend(thread);
-  }
-
-  useInsetFocusRing(id);
-  useCommands(id, "threadItem", (command, own) =>
-    threadItemCommand(command, own, {
-      place,
-      order,
-      focus,
-      canReply,
-      canResolve,
-      onShow: onShowThread,
-      onReply: reply,
-      onResolve: resolve,
-      onSend: send,
-      onGitHub: () => {
-        followLink(link);
-      },
-    }),
-  );
-
-  return (
-    <View
-      ref={element}
-      nativeID={id}
-      tabIndex={-1}
-      role="group"
-      accessibilityLabel={threadLabel(thread)}
-      aria-describedby={notes.has(thread.id) ? sentTo : undefined}
-      style={styles.row}
-      {...handlers}
-    >
-      <Hinted
-        focused={focused}
-        hints={() =>
-          hintsIn.threadItem(
-            { canReply, canResolve, isResolved, shown: onShowThread !== undefined },
-            onMac(),
-          )
-        }
-      />
-      {isWhole(listed) ? (
-        <WholeThread listed={listed} sentTo={sentTo} theme={theme} />
-      ) : (
-        <ThreadStart listed={listed} sentTo={sentTo} onShowThread={onShowThread} theme={theme} />
-      )}
-      <ThreadButtons
-        listed={listed}
-        link={link}
-        onReply={reply}
-        onResolve={resolve}
-        onSend={send}
-        theme={theme}
-      />
-    </View>
-  );
-}
-
-// A thread the review lists, and under it, the replies pending to it, and one being written there.
-export function ListedThreadItem(props: ListedThreadProps): ReactElement {
-  const { listed, replies, focus, onShow, theme } = props;
-  const { file, thread } = listed;
-  const styles = useListedStyles(theme);
-
-  // Shows the thread, or the reply, in its diff, where one can.
-  function showing(reply?: CommentKey): (() => void) | undefined {
+  // Shows the reply in the thread's diff, where one can.
+  function showing(reply: CommentKey): (() => void) | undefined {
     return file === undefined
       ? undefined
       : () => {
-          onShow(listed, reply);
+          threads.onShow(listed, reply);
         };
   }
 
   return (
-    <View>
-      <ThreadRow {...props} onShowThread={showing()} />
-      <View style={styles.replies}>
-        <PendingReplies
-          thread={thread.id}
-          where="list"
-          replies={replies}
-          focus={focus}
-          onThread={() => {
-            focus.to(threadKey(thread));
-          }}
-          theme={theme}
-        >
-          {(reply) => (
-            <ListedReply
-              key={reply.id}
-              reply={reply}
-              onShowReply={showing(replyKey(reply.id))}
-              {...props}
-            />
-          )}
-        </PendingReplies>
-      </View>
+    <View style={styles.replies}>
+      <PendingReplies
+        thread={thread.id}
+        where="list"
+        replies={replies}
+        focus={moving.focus}
+        onThread={() => {
+          moving.focus.to(threadKey(thread));
+        }}
+        theme={theme}
+      >
+        {(reply) => (
+          <ListedReply
+            key={reply.id}
+            reply={reply}
+            onShowReply={showing(replyKey(reply.id))}
+            order={order}
+            replies={replies}
+            questions={questions}
+            moving={moving}
+            theme={theme}
+          />
+        )}
+      </PendingReplies>
     </View>
   );
 }
+
+// A thread the pull request's tab lists: where it is, how it starts, and the last answer to it, and under
+// it, the replies pending to it. Pressed, it shows in its diff, or where none shows it, unfolds. With
+// focus on it, keys reply to it there, resolve it, which leaves it where it's listed until focus leaves
+// it, send it to an agent, open it on GitHub, move focus into it in its diff, or unfold it, and move
+// focus on through the tab.
+function ThreadRow(props: ListedThreadProps): ReactElement {
+  const { listed, section, isNew, onFold, threads, replies, moving, theme } = props;
+  const { thread, file } = listed;
+  const { canReply, canResolve, isResolved } = thread;
+  const link = useId();
+  const place = threadKey(thread);
+  const focused = useContext(ThreadFocusContext);
+  const current = useSyncExternalStore(focused.subscribe, () => focused.state() === thread.id);
+  const sentTo = useId();
+  const { notes, onSend } = useContext(SendsThreadsContext);
+  const unfolded = unfoldedIn(listed, props.isUnfolded);
+
+  function reply(): void {
+    if (file === undefined) {
+      onFold(place, false);
+      replies.onReply(thread.id, "list");
+    } else {
+      threads.onReach(listed);
+      replies.onReply(thread.id, "line", true);
+    }
+  }
+
+  function resolve(): void {
+    threads.onResolve(thread);
+  }
+
+  function send(): void {
+    moving.focus.to(place);
+    onSend(thread);
+  }
+
+  return (
+    <PullRow
+      label={threadLabel(thread)}
+      says={rowLabel(listed, section, isNew)}
+      place={place}
+      keys="threadItem"
+      onCommand={(command, own) =>
+        threadItemCommand(command, own, {
+          ...moving.movesFrom(place),
+          canReply,
+          canResolve,
+          onReply: reply,
+          onResolve: resolve,
+          onSend: send,
+          onGitHub: () => {
+            followLink(link);
+          },
+          onShow: () => {
+            if (unfolded === undefined) {
+              threads.onShow(listed);
+            } else {
+              onFold(place, false);
+            }
+          },
+          onFold: () => {
+            onFold(place, true);
+          },
+        })
+      }
+      hints={() => pullHintsIn.thread({ canReply, canResolve, isResolved, unfolded }, onMac())}
+      focus={moving.focus}
+      current={current}
+      unfolded={unfolded}
+      onPress={() => {
+        if (unfolded === undefined) {
+          threads.onReach(listed);
+        } else {
+          onFold(place, unfolded);
+        }
+      }}
+      marks={placeMark(placeOf(listed), place)}
+      describedBy={describedBy(notes, thread, sentTo)}
+      buttons={
+        <ThreadButtons
+          listed={listed}
+          link={link}
+          onReply={reply}
+          onResolve={resolve}
+          onSend={send}
+          theme={theme}
+        />
+      }
+      under={
+        <>
+          {unfolded === true ? <WholeThread listed={listed} sentTo={sentTo} theme={theme} /> : null}
+          <RepliesPending {...props} />
+        </>
+      }
+      theme={theme}
+    >
+      <Where listed={listed} section={section} theme={theme} />
+      {unfolded === true ? null : (
+        <ThreadStart listed={listed} isNew={isNew} sentTo={sentTo} theme={theme} />
+      )}
+    </PullRow>
+  );
+}
+
+// Rendered again only once what it's rendered with changes, as there can be hundreds of threads.
+export const ListedThreadItem = memo(ThreadRow);

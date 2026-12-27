@@ -1,17 +1,18 @@
 import type { CommentKey } from "./focus-into";
 import type { CommandIn } from "./keymap";
+import type { PullPlace } from "./thread-sections";
 
 // What keys move focus to.
 interface Focusable {
   focus: () => void;
 }
 
-// Where focus is in the review: its message, a comment, thread or reply it lists, or what shows the
-// threads that are resolved.
-export type ListPlace = "message" | "resolved" | CommentKey;
+// Where focus is in a list: the review's message, a comment or reply it lists, or a place of the pull
+// request's tab.
+export type ListPlace = "message" | CommentKey | PullPlace;
 
-// Where keys move focus to in the review: its message, and what it lists, as they're added until the
-// functions adding them return are called.
+// Where keys move focus to in the review, its message and what it lists, or in the pull request's tab,
+// as they're added until the functions adding them return are called.
 export interface ListFocus {
   add: (place: ListPlace, item: Focusable) => () => void;
   // Moves focus to the place, if it shows.
@@ -57,8 +58,8 @@ export function afterDeleted(order: readonly ListPlace[], place: ListPlace): Lis
   return order[at + 1] ?? order[at - 1] ?? "message";
 }
 
-// Where a comment, a reply or a thread is in the review, which keys move focus through.
-export interface ItemMoves {
+// Where a comment is in the review, or a reply in the pull request's tab, which keys move focus through.
+interface ItemMoves {
   place: ListPlace;
   // The places in the review after its message, in its order.
   order: readonly ListPlace[];
@@ -67,7 +68,7 @@ export interface ItemMoves {
 
 // Moves focus to the place in the review after the one given, 1, or before it, -1, of those after its
 // message, in their order: from the first back to the message, and from the last nowhere.
-export function moveIn({ place, order, focus }: ItemMoves, by: 1 | -1): void {
+function moveIn({ place, order, focus }: ItemMoves, by: 1 | -1): void {
   const at = order.indexOf(place);
 
   focus.to(by === 1 ? (order[at + 1] ?? place) : (order[at - 1] ?? "message"));
@@ -80,8 +81,8 @@ export interface ItemKeys extends ItemMoves {
   onEdit: () => void;
   // Deletes it, once confirmed.
   onDelete: () => void;
-  // Discards the review, once confirmed.
-  onDiscard: () => void;
+  // Discards the review, once confirmed, where it's listed in that.
+  onDiscard: (() => void) | undefined;
 }
 
 const itemCommands: Record<CommandIn<"reviewItem">, (keys: ItemKeys) => void> = {
@@ -101,7 +102,7 @@ const itemCommands: Record<CommandIn<"reviewItem">, (keys: ItemKeys) => void> = 
     onDelete();
   },
   discardReview: ({ onDiscard }) => {
-    onDiscard();
+    onDiscard?.();
   },
 };
 

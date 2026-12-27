@@ -9,6 +9,7 @@ import { branchQuery } from "./branch-query";
 import { reviewBaseOf } from "./branch-review";
 import type { GivenBases } from "./comparison";
 import { KeyboardFocusContext } from "./focus";
+import type { CommentKey } from "./focus-into";
 import { useTakenPlace } from "./focus-return";
 import type { OpenFile } from "./groups";
 import { KeyHintsContext } from "./hint-store";
@@ -24,7 +25,7 @@ import {
   threadsOnLines,
   visitableThreads,
 } from "./pull-threads";
-import type { InCommits } from "./pull-threads";
+import type { InCommits, ListedThread } from "./pull-threads";
 import { KeptRepliesContext, repliesOn } from "./replying";
 import type { ReviewKeys } from "./review-keys";
 import type { Opens } from "./review-list";
@@ -45,7 +46,7 @@ interface PlacedThreadsProps {
   onOpen: (file: OpenFile) => void;
   // What keys anywhere in the panel move through the threads with.
   keys: Pick<ReviewKeys, "addThreadSteps">;
-  // The diffs they show in, and the review.
+  // The sidebar and the diffs they show in, and the review.
   children: (threads: PullThreads) => ReactNode;
 }
 
@@ -100,8 +101,8 @@ function useReplied(): ReadonlySet<string> {
 }
 
 // The pull request's threads where they are here, for the diffs in it to show under their lines, and
-// the review to list. A resolved one is folded until it's unfolded, but while a reply is pending to
-// it, and has the unchanged lines it's on show only then, or once the review's shown it there, or it's
+// the sidebar to list. A resolved one is folded until it's unfolded, but while a reply is pending to
+// it, and has the unchanged lines it's on show only then, or once the sidebar's shown it there, or it's
 // been resolved here, so that it can be unresolved.
 export function PlacedThreads({ children, ...props }: PlacedThreadsProps): ReactElement {
   const { keys, listed: opens, onOpen } = props;
@@ -134,13 +135,21 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
     hints.having({ threads: hasThreads });
   }, [hints, hasThreads]);
 
-  const changes = useMemo<Pick<PullThreads, "onFold" | "onResolve" | "onShow">>(() => {
+  const changes = useMemo<Pick<PullThreads, "onFold" | "onResolve" | "onShow" | "onReach">>(() => {
     function onFold(thread: string, isFolded: boolean): void {
       setFolds((now) => new Map([...now, [thread, isFolded]]));
     }
 
     function hold(thread: string): void {
       setHeld((now) => new Set([...now, thread]));
+    }
+
+    function show({ thread, file }: ListedThread, reply: CommentKey, focuses: boolean): void {
+      if (file !== undefined) {
+        hold(thread.id);
+        onFold(thread.id, false);
+        reveal(reply, file, latest.current.onOpen, focuses);
+      }
     }
 
     return {
@@ -154,12 +163,11 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
           void latest.current.onResolve({ pullRequest: of, thread: id, isResolved: !isResolved });
         }
       },
-      onShow: ({ thread, file }, reply = threadKey(thread)) => {
-        if (file !== undefined) {
-          hold(thread.id);
-          onFold(thread.id, false);
-          reveal(reply, file, latest.current.onOpen);
-        }
+      onShow: (each, reply = threadKey(each.thread)) => {
+        show(each, reply, true);
+      },
+      onReach: (each, reply = threadKey(each.thread)) => {
+        show(each, reply, false);
       },
     };
   }, [reveal, latest]);

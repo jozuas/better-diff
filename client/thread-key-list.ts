@@ -1,6 +1,6 @@
 import type { KeyLine } from "./key-list";
 
-// What the keys for a pull request's threads do, as Better Diff's page in Paseo's settings lists
+// What the keys for a pull request and its threads do, as Better Diff's page in Paseo's settings lists
 // them.
 export const threadKeyLines: readonly KeyLine[] = [
   {
@@ -25,16 +25,46 @@ export const threadKeyLines: readonly KeyLine[] = [
   {
     place: "thread",
     commands: ["fold"],
-    does: "Fold a resolved thread, or move back to a folded or unresolved one's lines",
+    does: "Move back to the thread in the sidebar, while that lists it, or else fold a resolved one, or move back to a folded or unresolved one's lines",
   },
   { place: "thread", commands: ["toLines"], does: "Move back to the thread's lines" },
   { place: "thread", commands: ["onGitHub"], does: "Open the thread on GitHub" },
   {
+    place: "pullItem",
+    commands: ["down", "up"],
+    does: "In the pull request's tab, move to the next thing listed, or the one before, showing a thread in the diff",
+  },
+  {
+    place: "pullItem",
+    commands: ["groupDown", "groupUp"],
+    does: "Move to the next section's heading, or the one before",
+  },
+  {
+    place: "pullItem",
+    commands: ["unfold", "fold"],
+    does: "Expand a section, or a review, or collapse it",
+  },
+  {
+    place: "pullItem",
+    commands: ["onGitHub"],
+    does: "Open the pull request, or the review, on GitHub",
+  },
+  {
     place: "threadItem",
     commands: ["down", "up"],
-    does: "Move to the next thing the review lists, or the one before",
+    does: "Move from a listed thread to the next, or the one before, showing it in the diff",
   },
-  { place: "threadItem", commands: ["show"], does: "Show the listed thread in its diff" },
+  {
+    place: "threadItem",
+    commands: ["groupDown", "groupUp"],
+    does: "Move from a listed thread to the next section's heading, or the one before",
+  },
+  {
+    place: "threadItem",
+    commands: ["show"],
+    does: "Move into the listed thread in the diff, or unfold it, where no diff shows it",
+  },
+  { place: "threadItem", commands: ["fold"], does: "Fold the listed thread" },
   { place: "threadItem", commands: ["reply"], does: "Reply to the listed thread" },
   {
     place: "threadItem",

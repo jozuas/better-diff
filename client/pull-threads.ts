@@ -2,12 +2,13 @@ import type { PlaceBetween, PullThread, ThreadPlace } from "../shared/pull-threa
 import type { CommentTarget } from "./comments";
 import type { Between } from "./committed-files";
 import type { FilePlace } from "./file-place";
-import type { CommentKey, FileInto } from "./focus-into";
+import type { FileInto, ListedKey } from "./focus-into";
 import type { GroupName } from "./groups";
 import { versionOf } from "./numbering";
 import type { Version } from "./numbering";
 import type { Visitable } from "./review-keys";
 import type { Opens } from "./review-list";
+import { isUnresolved } from "./thread-turns";
 import { startedAt } from "./under-line";
 import type { LinesPlace, ThreadOnLines } from "./under-line";
 
@@ -18,7 +19,7 @@ export interface InCommits {
   places: ReadonlyMap<string, PlaceBetween>;
 }
 
-// A thread of the pull request, as the review lists it: the path of its file here, or where that
+// A thread of the pull request, as the sidebar lists it: the path of its file here, or where that
 // isn't here, on GitHub, where it's placed here, once it is, and in the diffs of the commits selected,
 // if they have its line, the lines it's listed at, if it's on any, and the file whose diff shows it,
 // as what's selected in Commits has a group list it, if one does.
@@ -32,7 +33,7 @@ export interface ListedThread {
 }
 
 // What the thread takes focus as, and is shown as.
-export function threadKey({ id }: Pick<PullThread, "id">): CommentKey {
+export function threadKey({ id }: Pick<PullThread, "id">): ListedKey {
   return `thread:${id}`;
 }
 
@@ -147,10 +148,10 @@ export function placeOf(listed: ListedThread): FilePlace {
   return { path: listed.file?.path ?? listed.path, line: lineOf(listed) };
 }
 
-// The pull request's threads, as the review lists them, by where each is here, by its ID, and the
+// The pull request's threads, as the sidebar lists them, by where each is here, by its ID, and the
 // files the groups list, once they are, and where it is in the commits selected in Commits, if any
-// are: those that aren't resolved first, then the others, each by file, by its path, and in the order
-// of the file's lines, those on none last, and on one line in the order they were started.
+// are: by file, by its path, and in the order of the file's lines, those on none last, and on one line
+// in the order they were started.
 export function listedThreads(
   threads: readonly PullThread[],
   places: ReadonlyMap<string, ThreadPlace>,
@@ -161,7 +162,6 @@ export function listedThreads(
     .map((thread) => listedAt(thread, places.get(thread.id), opens, commits))
     .toSorted(
       (one, other) =>
-        Number(one.thread.isResolved) - Number(other.thread.isResolved) ||
         byText(one.path, other.path) ||
         lineOf(one) - lineOf(other) ||
         (one.target?.line ?? 0) - (other.target?.line ?? 0) ||
@@ -174,18 +174,18 @@ export function hasVisits(visits: readonly Visitable[]): boolean {
   return visits.some(({ file }) => file !== undefined);
 }
 
-// How many of the threads aren't resolved.
-export function unresolvedOf(listed: readonly ListedThread[]): number {
-  return listed.filter(({ thread }) => !thread.isResolved).length;
+// Those of the threads that are still to be resolved.
+export function unresolvedOf(listed: readonly ListedThread[]): ListedThread[] {
+  return listed.filter(({ thread }) => isUnresolved(thread));
 }
 
-// The threads that keys visit, those that aren't resolved, each where a diff shows it.
+// The same, as keys visit them, each where a diff shows it.
 export function visitableThreads(listed: readonly ListedThread[]): Visitable[] {
-  return listed.flatMap((each) =>
-    each.thread.isResolved
-      ? []
-      : [{ key: threadKey(each.thread), file: each.file, at: placeOf(each) }],
-  );
+  return unresolvedOf(listed).map((each) => ({
+    key: threadKey(each.thread),
+    file: each.file,
+    at: placeOf(each),
+  }));
 }
 
 // The IDs of the threads that are folded: the resolved ones, but for those a reply is pending to, or

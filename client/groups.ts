@@ -17,8 +17,15 @@ export type GroupName = WorktreeGroup | "committed";
 // and those the base has that the head hasn't.
 export type CommitGroup = "commits" | "newOnBase";
 
+// The sections of the pull request's threads: those that wait for the viewer, the others that aren't
+// resolved, those that are, and those GitHub hides all of.
+export type ThreadSection = "waiting" | "unresolved" | "resolved" | "hidden";
+
+// Those of the pull request: its reviews, and those of its threads.
+export type PullSection = "reviews" | ThreadSection;
+
 // What the sidebar has a heading for, which collapses it.
-export type SectionName = GroupName | CommitGroup;
+export type SectionName = GroupName | CommitGroup | PullSection;
 
 // The files each group lists: the worktree's, as changes.list lists them, and the committed ones,
 // where a comparison has some.

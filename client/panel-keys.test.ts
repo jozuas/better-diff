@@ -103,6 +103,20 @@ test("the keys F and C anywhere in the panel show Files and Commits, with focus 
   expect(done).toStrictEqual(["show files", "open in files", "show commits", "open in commits"]);
 });
 
+test("the key P anywhere in the panel shows the pull request, with focus where it last was there, and without a pull request, does nothing, and the page hears it", () => {
+  const shown = targets(false);
+  const without = targets(false, true, false);
+
+  expect([panelCommand("pull", shown.targets), shown.done]).toStrictEqual([
+    true,
+    ["show pull", "open in pull"],
+  ]);
+  expect([panelCommand("pull", without.targets), without.done]).toStrictEqual([
+    false,
+    ["show pull"],
+  ]);
+});
+
 test("without the sidebar's tabs, F moves focus to what's open, and C does nothing, and the page hears it", () => {
   const { done, targets: panel } = targets(false, true, false);
 

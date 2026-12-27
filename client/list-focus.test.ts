@@ -53,12 +53,12 @@ test("once an edit of a comment in the review ends, focus moves back to the comm
   expect(done).toStrictEqual(["one", "one"]);
 });
 
-// The places of what a review lists, in its order: comments and replies by their IDs, in no order of
-// theirs, threads, and what shows the resolved ones.
+// The places of what's listed, in its order: comments and replies by their IDs, in no order of theirs,
+// threads, and a section's heading.
 const listed = fc.uniqueArray(
   fc.oneof(
     fc.integer({ min: 1, max: 50 }),
-    fc.constantFrom<ListPlace>("thread:1", "thread:2", "reply:1", "resolved"),
+    fc.constantFrom<ListPlace>("thread:1", "thread:2", "reply:1", "heading:resolved"),
   ),
   { minLength: 1, maxLength: 6 },
 );
@@ -121,7 +121,7 @@ function walked(
   return [...reached, ...walked(order, reached[0], command, times - 1)];
 }
 
-test("in the review's list, the arrow down moves focus to each comment and thread in turn, staying in the last, and the arrow up back to the first, and on to the message", () => {
+test("in the review's list, the arrow down moves focus to each comment in turn, staying in the last, and the arrow up back to the first, and on to the message", () => {
   fc.assert(
     fc.property(listed, (order) => {
       expect(walked(order, order[0], "down")).toStrictEqual([
@@ -157,6 +157,13 @@ test("pressing Enter on one of a listed comment's buttons presses the button, ra
   expect(done).toStrictEqual([]);
   expect(itemCommand("down", false, keys)).toBe(true);
   expect(done).toStrictEqual([2]);
+});
+
+test("the key that discards the review does nothing with focus on a reply the sidebar lists, which has no review to discard", () => {
+  const { done, keys } = keysOf("reply:1", ["reply:1"]);
+
+  expect(itemCommand("discardReview", true, { ...keys, onDiscard: undefined })).toBe(true);
+  expect(done).toStrictEqual([]);
 });
 
 test("the key that shows a listed comment in its diff does nothing where none can show it", () => {

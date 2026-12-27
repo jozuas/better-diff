@@ -9,8 +9,9 @@ import type { Level } from "./shortcuts";
 import type { SidebarTab } from "./tab-state";
 
 // What some keys act on, which the panel has or not: comments pending, threads of the pull request
-// that aren't resolved, with a line here, or wherever they are, and a review, of either.
-export type Needed = "comments" | "threads" | "unresolved" | "review";
+// that aren't resolved, with a line here, or wherever they are, a review, of either, and a pull
+// request.
+export type Needed = "comments" | "threads" | "unresolved" | "review" | "pull";
 
 // Keys, as they're written, and what they do there, in a word or two.
 export interface Hint {
@@ -24,7 +25,12 @@ type Actions = readonly Pick<Action, "operation" | "label">[];
 
 // One hint, of what the first key of each of the commands does in the place, if any has a key
 // there.
-function hinted(place: Place, commands: readonly Command[], does: string, mac: boolean): Hint[] {
+export function hinted(
+  place: Place,
+  commands: readonly Command[],
+  does: string,
+  mac: boolean,
+): Hint[] {
   const keys = commands
     .flatMap((command) => chordsOf(place, command, mac).slice(0, 1))
     .map((chord) => chordText(chord, mac));
@@ -76,7 +82,7 @@ function needing(needs: Needed, command: CommandIn<"panel">, does: string, mac: 
 // comments pending and the pull request's threads, send those to an agent, and open the review of
 // them, those that filter and find, those that show the sidebar's tabs, and hide the sidebar, and
 // then those that pick what's compared.
-function anywhere(mac: boolean): Hint[] {
+export function anywhere(mac: boolean): Hint[] {
   return [
     ...needing("comments", "nextComment", "Comments", mac),
     ...needing("threads", "nextThread", "Threads", mac),
@@ -86,6 +92,7 @@ function anywhere(mac: boolean): Hint[] {
     ...keyed("panel", ["find"], "Find", mac),
     ...keyed("panel", ["files"], "Files", mac),
     ...keyed("panel", ["commits"], "Commits", mac),
+    ...needing("pull", "pull", "Pull request", mac),
     ...keyed("panel", ["sidebar"], "Sidebar", mac),
     ...keyed("panel", ["base"], "Base", mac),
     ...keyed("panel", ["head"], "Head", mac),
@@ -93,10 +100,16 @@ function anywhere(mac: boolean): Hint[] {
   ];
 }
 
+const lists: Record<SidebarTab, string> = {
+  files: "File list",
+  commits: "Commit list",
+  pull: "Pull request",
+};
+
 // What a key that moves focus to the sidebar is said to move it to, by which of its tabs shows, if
 // it has them: what the tab lists, and without tabs the files, as all it lists then.
 function listOf(tab: SidebarTab | undefined): string {
-  return tab === "commits" ? "Commit list" : "File list";
+  return tab === undefined ? lists.files : lists[tab];
 }
 
 // What a bar's keys move focus out to: what the sidebar's tab that shows lists, if it has tabs.
@@ -137,26 +150,21 @@ interface HunkKeys extends BarKeys, MarkKeys, LineKeys {
 }
 
 // What a thread's keys do, as GitHub lets the viewer: reply to it, and resolve it, or unresolve it.
-interface ThreadActions {
+export interface ThreadActions {
   canReply: boolean;
   canResolve: boolean;
   isResolved: boolean;
 }
 
 // What a thread's keys act on under its line: whether it's folded, where it's resolved, as only a
-// resolved one can be.
-interface ThreadKeys extends ThreadActions {
+// resolved one can be, and which of the sidebar's tabs shows, if it has them.
+interface ThreadKeys extends ThreadActions, BarKeys {
   folded: boolean;
-}
-
-// What a listed thread's keys act on: whether a diff shows it.
-interface ThreadItemKeys extends ThreadActions {
-  shown: boolean;
 }
 
 // The keys that reply to a thread, and resolve or unresolve it, in the place, where they can be, and
 // that sends it to an agent.
-function onThread(
+export function onThread(
   place: "thread" | "threadItem",
   { canReply, canResolve, isResolved }: ThreadActions,
   mac: boolean,
@@ -168,15 +176,16 @@ function onThread(
   ];
 }
 
-// The key that unfolds a thread that's folded, or folds one that's unfolded, where it can be.
-function folding({ isResolved, folded }: ThreadKeys, mac: boolean): Hint[] {
-  if (!isResolved) {
-    return [];
+// The key that unfolds a thread that's folded, or folds one that's unfolded, where it can be, or while
+// the sidebar lists it, moves back to its row there.
+function folding({ isResolved, folded, list }: ThreadKeys, mac: boolean): Hint[] {
+  const unfolds = isResolved && folded ? keyed("thread", ["unfold"], "Unfold", mac) : [];
+
+  if (list === "pull") {
+    return [...unfolds, ...keyed("thread", ["fold"], listOf(list), mac)];
   }
 
-  return folded
-    ? keyed("thread", ["unfold"], "Unfold", mac)
-    : keyed("thread", ["fold"], "Fold", mac);
+  return isResolved && !folded ? keyed("thread", ["fold"], "Fold", mac) : unfolds;
 }
 
 // The key that marks the file as reviewed, in the place, while it can be.
@@ -322,11 +331,11 @@ export const hintsIn = {
     { keys: chordText({ key: "Enter", shift: true }, mac), does: "New line" },
     { keys: chordText({ key: "Escape" }, mac), does: asks ? "Discard draft" : "Cancel" },
   ],
-  // A comment the review lists.
-  reviewItem: (mac: boolean): Hint[] => [
+  // A comment the review lists, or a reply that's listed, where the review can be discarded or not.
+  reviewItem: ({ discardable }: { discardable: boolean }, mac: boolean): Hint[] => [
     ...keyed("reviewItem", ["edit"], "Edit", mac),
     ...keyed("reviewItem", ["delete"], "Delete", mac),
-    ...keyed("reviewItem", ["discardReview"], "Discard review", mac),
+    ...(discardable ? keyed("reviewItem", ["discardReview"], "Discard review", mac) : []),
     ...keyed("reviewItem", ["down", "up"], "Move", mac),
     ...keyed("reviewItem", ["show"], "Diff", mac),
   ],
@@ -338,13 +347,6 @@ export const hintsIn = {
     ...keyed("thread", ["nextThread", "previousThread"], "Move", mac),
     ...keyed("thread", ["toLines"], "Lines", mac),
     ...anywhere(mac),
-  ],
-  // A thread the review lists, which a diff shows or not.
-  threadItem: ({ shown, ...thread }: ThreadItemKeys, mac: boolean): Hint[] => [
-    ...onThread("threadItem", thread, mac),
-    ...keyed("threadItem", ["onGitHub"], "GitHub", mac),
-    ...keyed("threadItem", ["down", "up"], "Move", mac),
-    ...(shown ? keyed("threadItem", ["show"], "Diff", mac) : []),
   ],
   // The note threads are sent to an agent with, over the agents to choose from.
   sendNote: (mac: boolean): Hint[] => [

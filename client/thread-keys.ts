@@ -1,6 +1,4 @@
 import type { CommandIn } from "./keymap";
-import { moveIn } from "./list-focus";
-import type { ItemMoves } from "./list-focus";
 
 // What keys do with focus on a thread of the pull request, wherever it shows.
 interface OnThread {
@@ -43,6 +41,8 @@ export interface ThreadKeys extends OnThread {
   onStep: (by: 1 | -1) => boolean;
   // Moves focus back to the lines it's on, selected.
   onLines: () => void;
+  // Moves focus to its row in the sidebar, and says whether that lists it.
+  onRow: () => boolean;
   onFold: (isFolded: boolean) => void;
 }
 
@@ -62,7 +62,11 @@ const threadCommands: Record<CommandIn<"thread">, (keys: ThreadKeys) => void> = 
       onFold(false);
     }
   },
-  fold: ({ isResolved, isFolded, onFold, onLines }) => {
+  fold: ({ isResolved, isFolded, onRow, onFold, onLines }) => {
+    if (onRow()) {
+      return;
+    }
+
     if (isResolved && !isFolded) {
       onFold(true);
     } else {
@@ -87,26 +91,48 @@ export function threadCommand(
   return true;
 }
 
-// What they do with focus on one the review lists.
-export interface ThreadItemKeys extends OnThread, ItemMoves {
-  // Shows it in its diff, where one can.
-  onShow: (() => void) | undefined;
+// What moves focus through what the sidebar lists of the pull request.
+interface PullMoves {
+  // To what's after it, 1, or before it, -1, and to the section's heading there.
+  onStep: (by: 1 | -1) => void;
+  onSection: (by: 1 | -1) => void;
+}
+
+const pullMoves: Record<"down" | "up" | "groupDown" | "groupUp", (keys: PullMoves) => void> = {
+  down: ({ onStep }) => {
+    onStep(1);
+  },
+  up: ({ onStep }) => {
+    onStep(-1);
+  },
+  groupDown: ({ onSection }) => {
+    onSection(1);
+  },
+  groupUp: ({ onSection }) => {
+    onSection(-1);
+  },
+};
+
+// What keys do with focus on a thread the sidebar lists.
+export interface ThreadItemKeys extends OnThread, PullMoves {
+  // Moves focus to it in the diff that shows it, or where none does, unfolds it there.
+  onShow: () => void;
+  onFold: () => void;
 }
 
 const threadItemCommands: Record<CommandIn<"threadItem">, (keys: ThreadItemKeys) => void> = {
   ...onThread,
-  down: (keys) => {
-    moveIn(keys, 1);
-  },
-  up: (keys) => {
-    moveIn(keys, -1);
-  },
+  ...pullMoves,
   show: ({ onShow }) => {
-    onShow?.();
+    onShow();
+  },
+  fold: ({ onFold }) => {
+    onFold();
   },
 };
 
-// The same, of a thread the review lists.
+// Does what the command does with focus on a thread the sidebar lists, or on one of its buttons, which
+// Enter presses, and says whether it's the thread's to do.
 export function threadItemCommand(
   command: CommandIn<"threadItem">,
   own: boolean,
@@ -121,20 +147,26 @@ export function threadItemCommand(
   return true;
 }
 
-// What they do with focus on what shows the resolved threads there, which Enter presses.
-export function resolvedCommand(
-  command: CommandIn<"threadItem">,
-  keys: ItemMoves & { onShow: () => void },
-): boolean {
-  if (command === "down" || command === "up") {
-    moveIn(keys, command === "down" ? 1 : -1);
+// What they do with focus on what else it lists: a section's heading, a review, or what's at its top.
+export interface PullItemKeys extends PullMoves {
+  // Folds it, or unfolds it, and opens it on GitHub, where it does either.
+  onFold?: (isFolded: boolean) => void;
+  onGitHub?: () => void;
+}
 
-    return true;
-  }
+const pullItemCommands: Record<CommandIn<"pullItem">, (keys: PullItemKeys) => void> = {
+  ...pullMoves,
+  unfold: ({ onFold }) => {
+    onFold?.(false);
+  },
+  fold: ({ onFold }) => {
+    onFold?.(true);
+  },
+  onGitHub: ({ onGitHub }) => {
+    onGitHub?.();
+  },
+};
 
-  if (command === "show") {
-    keys.onShow();
-  }
-
-  return command === "show";
+export function pullItemCommand(command: CommandIn<"pullItem">, keys: PullItemKeys): void {
+  pullItemCommands[command](keys);
 }

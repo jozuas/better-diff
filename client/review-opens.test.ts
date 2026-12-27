@@ -61,7 +61,7 @@ test("a comment pressed in the review opens nothing until the uncommitted change
   expect(reviewOpens(readCompared(), undefined, ["c"])).toBeUndefined();
 });
 
-// What's selected in Commits as a comment or a thread pressed in the review opens a file.
+// What's selected in Commits as a comment pressed in the review, or a thread in the sidebar, opens a file.
 function nowOf(given: Parameters<typeof readCompared>[0]) {
   return reviewOpens(readCompared(given), listed, ["c"])?.now;
 }

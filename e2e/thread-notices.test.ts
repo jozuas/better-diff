@@ -1,32 +1,79 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { button, openFile } from "./panel";
-import { changeA, comment, review } from "./review";
+import { button, clipboardOf, openFile } from "./panel";
+import { changeA, comment, pending } from "./review";
 import {
   answerGitHub,
   buttonIn,
+  listedThread,
   onLine,
   pendingReply,
+  pressOnRow,
   pullIn,
   pullRequest,
+  pullTab,
   reply,
+  showPull,
+  standingAt,
   threadBy,
   threadOf,
 } from "./threads";
 
-// Expects the review to say that where the threads would be, once Paseo reloads.
-async function expectSaid(page: Page, says: string): Promise<void> {
+// Expects the tab's notice to say that, and the bar under the diff, once Paseo reloads.
+async function expectSaid(page: Page, standing: string, says: RegExp): Promise<void> {
   await page.reload();
-  await button(page, "Review").click();
-  await expect(pullIn(review(page))).toHaveText(`Pull request #12${says}`);
+  await expect(standingAt(page, `#12, ${standing}`)).toBeVisible();
+  await expect(pullIn(page).getByRole("status")).toHaveText(says);
 }
 
-test("where GitHub can't be asked, as gh isn't installed or signed in, or can't be reached, the review says so where the threads would be, and what to do about it, and lines are commented on as without a pull request", async ({
+test("where GitHub can't be asked, as gh isn't installed or signed in, or can't be reached, the bar under the diff says so, and the Pull request tab what to do about it, and lines are commented on as without a pull request", async ({
   app,
+  context,
   page,
   repository,
 }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  changeA(repository);
+
+  const github = await answerGitHub(page, []);
+
+  github.failure = { kind: "missing" };
+  await app.openPanel();
+  await showPull(page);
+  await expectSaid(
+    page,
+    "GitHub's CLI isn't installed",
+    /^GitHub's CLI isn't installed.*Install it.*https:\/\/cli\.github\.comTry again$/u,
+  );
+
+  github.failure = { kind: "unanswered", reason: "Could not resolve host" };
+  await expectSaid(
+    page,
+    "GitHub couldn't be reached",
+    /^GitHub couldn't be reached.*Could not resolve hostTry again$/u,
+  );
+
+  github.failure = { kind: "signedOut" };
+  await expectSaid(
+    page,
+    "Signed out of github.com",
+    /^Signed out of github\.com.*gh auth login --hostname github\.comCopyTry again$/u,
+  );
+  await buttonIn(pullIn(page), "Copy command").click();
+
+  await expect.poll(clipboardOf(page)).toBe("gh auth login --hostname github.com");
+
+  github.failure = undefined;
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+
+  await expect(standingAt(page, "#12")).toBeVisible();
+  await expect(pullIn(page)).toContainText("No review threads yet");
+  await expect(buttonIn(pullIn(page), "#12 Fix the login")).toBeFocused();
+});
+
+test("lines are commented on while GitHub can't be asked", async ({ app, page, repository }) => {
   changeA(repository);
 
   const github = await answerGitHub(page, []);
@@ -34,24 +81,13 @@ test("where GitHub can't be asked, as gh isn't installed or signed in, or can't 
   github.failure = { kind: "missing" };
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
-  await expectSaid(page, "Install GitHub's CLI, `gh`, to review pull request #12");
-
-  github.failure = { kind: "signedOut" };
-  await expectSaid(
-    page,
-    "Sign in with `gh auth login --hostname github.com` to review pull request #12",
-  );
-
-  github.failure = { kind: "unanswered", reason: "Could not resolve host" };
-  await expectSaid(page, "Couldn't read pull request #12: Could not resolve host");
-
-  await page.keyboard.press("Escape");
   await comment(page, "BRAVO", "Why uppercase?");
 
+  await expect(pending(page, "Why uppercase?")).toBeVisible();
   await expect(button(page, "Review (1)")).toBeVisible();
 });
 
-test("threads read before still show once GitHub can't be reached, and the review says they may be out of date, and why, until it can", async ({
+test("threads read before still show once GitHub can't be reached, and the Pull request tab says why, and when they were read, until it can", async ({
   app,
   page,
   repository,
@@ -60,8 +96,6 @@ test("threads read before still show once GitHub can't be reached, and the revie
 
   const github = await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(2) }]);
   const offline = { kind: "unanswered", reason: "Could not resolve host" } as const;
-
-  const notice = "These may be out of date. Couldn't read pull request #12: Could not resolve host";
 
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
@@ -76,19 +110,19 @@ test("threads read before still show once GitHub can't be reached, and the revie
     page.getByText("The thread wasn't resolved: Could not resolve host", { exact: true }),
   ).toBeVisible();
 
-  await button(page, "Review").click();
+  const listed = await showPull(page);
 
-  const listed = pullIn(review(page));
-
-  await expect(listed.getByText(notice, { exact: true })).toBeVisible();
-  await expect(threadOf(listed, "grace")).toBeVisible();
+  await expect(listed.getByRole("status")).toHaveText(
+    /^GitHub couldn't be reached.*Could not resolve hostTry againAs of \d{1,2}:\d\d/u,
+  );
+  await expect(listedThread(page, "grace")).toBeVisible();
 
   github.failure = undefined;
   github.refusal = undefined;
-  await buttonIn(threadOf(listed, "grace"), "Resolve thread").click();
+  await pressOnRow(page, "grace", "Resolve thread");
 
-  await expect(buttonIn(listed, "1 resolved")).toBeVisible();
-  await expect(listed.getByText(notice, { exact: true })).toHaveCount(0);
+  await expect(buttonIn(listedThread(page, "grace"), "Unresolve thread")).toBeVisible();
+  await expect(listed.getByRole("status")).toHaveCount(0);
 });
 
 test("nothing of the pull request shows once Paseo no longer gives it, as once gh is signed out, and what's pending shows again with it", async ({
@@ -108,6 +142,7 @@ test("nothing of the pull request shows once Paseo no longer gives it, as once g
   github.give(null);
 
   await expect(threadOf(page, "grace")).toHaveCount(0, { timeout: 15_000 });
+  await expect(pullTab(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Review(?: \(|$)/u })).toHaveCount(0);
 
   github.give(pullRequest);

@@ -85,7 +85,7 @@ test("deleting a pending comment or reply asks as deleting a file does", () => {
   expect(deleteReply).toStrictEqual({ ...deleteComment, label: "Delete reply" });
 });
 
-test("each comment and each reply has a button of its own that deletes it, under its line and in the review", () => {
+test("each comment and each reply has a button of its own that deletes it, under its line and where it's listed", () => {
   fc.assert(
     fc.property(fc.uniqueArray(fc.nat()), (ids) => {
       const buttons = ids

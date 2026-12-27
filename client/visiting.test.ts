@@ -201,3 +201,34 @@ test("focus moves to a new comment once it's saved, unless its key started it, a
 
   expect(backToComment.mock.calls).toStrictEqual([[7]]);
 });
+
+test("focus stays where it is once another's shown that leaves it there, before it could move to the first", () => {
+  const { done, focus, onOpen } = noted();
+  const reveal = revealer(focus, () => {});
+
+  reveal(1, first, onOpen);
+  reveal("thread:1", second, onOpen, false);
+  vi.runAllTimers();
+
+  expect(done).toStrictEqual([
+    ["open", first],
+    ["open", second],
+  ]);
+});
+
+test("a thread the sidebar reaches shows in its diff, standing out for a moment, with focus left where it is", () => {
+  const { done, focus, onOpen } = noted();
+
+  const reveal = revealer(focus, (revealing) => {
+    done.push(["revealing", revealing?.key]);
+  });
+
+  reveal("thread:1", first, onOpen, false);
+  vi.runAllTimers();
+
+  expect(done).toStrictEqual([
+    ["open", first],
+    ["revealing", "thread:1"],
+    ["revealing", undefined],
+  ]);
+});

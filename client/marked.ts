@@ -2,7 +2,7 @@
 import { useContext, useMemo } from "react";
 import { Platform } from "react-native";
 
-import type { FocusedAt } from "./file-place";
+import type { FilePlace, FocusedAt } from "./file-place";
 import { KeyboardFocusContext } from "./focus";
 import type { CommentKey } from "./focus-into";
 import { visiting } from "./visiting";
@@ -32,6 +32,13 @@ export function lineMark(place: number): Record<"place", string> {
 // What marks a comment, a reply or a thread under its line.
 export function visitMark(key: CommentKey): Record<"visit", string> {
   return { visit: String(key) };
+}
+
+export type PlaceMark = Record<"file" | "place" | "visit", string>;
+
+// What marks what's listed elsewhere of what shows at the place, and has the key: a thread's row.
+export function placeMark({ path, line }: FilePlace, key: CommentKey): PlaceMark {
+  return { ...fileMark(path), ...lineMark(line), ...visitMark(key) };
 }
 
 // The keys of what the element's in under a line, from the innermost.

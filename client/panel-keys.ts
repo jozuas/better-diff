@@ -25,7 +25,8 @@ export interface CompareTargets {
 
 // The sidebar and its tabs, as keys anywhere in the panel act on them: shows one, and the sidebar
 // where it's hidden, and says whether it could, as Commits can't while the sidebar has no tabs, and
-// lists what Files does; and hides the sidebar, or shows it again.
+// lists what Files does, nor the pull request's while there's none; and hides the sidebar, or shows it
+// again.
 export interface SidebarTargets {
   show: (tab: SidebarTab) => boolean;
   toggle: () => void;
@@ -52,9 +53,9 @@ function stepWhileOpen(find: FindTargets, by: 1 | -1): boolean {
 }
 
 // Shows the sidebar's tab, with focus in what's open there, once it shows, where the sidebar has
-// it.
-function showing(tab: SidebarTab) {
-  return ({ focus, sidebar }: PanelTargets): boolean => {
+// it, as its key does.
+export function showing(tab: SidebarTab) {
+  return ({ focus, sidebar }: Pick<PanelTargets, "focus" | "sidebar">): boolean => {
     const shown = sidebar.show(tab);
 
     if (shown) {
@@ -81,11 +82,11 @@ function picking(picked: Picking) {
 
 // What each command does with focus anywhere in the panel, and whether it did something: `/` shows
 // Files and moves focus to the filter, F and C show Files and Commits, with focus in what's open or
-// selected there, S hides the sidebar or shows it again, ⌘F opens the find bar, ⌘G and ⇧⌘G move
-// from match to match while it's open, B and H open the base's picker and the head's, showing
-// Commits, which has the bar they open under, R swaps the two, A opens the review, N and ⇧N move
-// from comment to comment pending, T and ⇧T from thread to unresolved thread, and ⇧G asks which agent
-// to send those to.
+// selected there, P shows the pull request, with focus where it last was there, S hides the sidebar
+// or shows it again, ⌘F opens the find bar, ⌘G and ⇧⌘G move from match to match while it's open, B
+// and H open the base's picker and the head's, showing Commits, which has the bar they open under, R
+// swaps the two, A opens the review, N and ⇧N move from comment to comment pending, T and ⇧T from
+// thread to unresolved thread, and ⇧G asks which agent to send those to.
 const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boolean> = {
   filter: ({ focus, sidebar }) => {
     sidebar.show("files");
@@ -95,6 +96,7 @@ const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boole
   },
   files: showing("files"),
   commits: showing("commits"),
+  pull: showing("pull"),
   sidebar: ({ sidebar }) => {
     sidebar.toggle();
 

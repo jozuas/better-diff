@@ -125,8 +125,8 @@ function Detail({ detail, style }: DetailProps): ReactElement | null {
 }
 
 interface WholeTipProps extends Omit<ShortcutTipProps, "shortcut"> {
-  // What the button says, whole, with its shortcut.
-  text: string;
+  // What the button says, whole, with its shortcut, if there's something to show.
+  text: string | undefined;
   detail: string | undefined;
 }
 
@@ -144,7 +144,7 @@ export function WholeTip({
   const styles = useStyles(theme);
   const shown = useAfterDelay(resting);
 
-  return shown ? (
+  return shown && text !== undefined ? (
     <View role="tooltip" pointerEvents="none" style={[styles.tip, styles.whole, style]}>
       <Text selectable={false} style={styles.text}>
         {text}

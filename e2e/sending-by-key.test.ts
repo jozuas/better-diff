@@ -4,9 +4,19 @@ import { startedAgentsSent } from "./agents";
 import type { Agents } from "./agents";
 import { expect, test } from "./fixtures";
 import { hint, hunkBar } from "./keyboard";
-import { box, button, openFile } from "./panel";
-import { agentItem, agentMenu, changeA, review, saveWithEnter } from "./review";
-import { answerGitHub, noteField, onLine, onSide, threadBy, threadOf } from "./threads";
+import { box, openFile } from "./panel";
+import { agentItem, agentMenu, changeA, saveWithEnter } from "./review";
+import {
+  answerGitHub,
+  listedThread,
+  noteField,
+  onLine,
+  onSide,
+  showPull,
+  threadBy,
+  threadOf,
+  threadRow,
+} from "./threads";
 
 // Has a.txt changed, with a thread by grace and one by linus on its lines, and focus on the first.
 async function onThread(page: Page, app: { openPanel: () => Promise<void> }): Promise<void> {
@@ -232,7 +242,7 @@ test("a thread the agent refuses says why, and its note is there to send again",
   await expect(noteField(page)).toHaveValue("Keep the API");
 });
 
-test("in the review's list, G on a thread sends it, with focus back on its row", async ({
+test("in the Pull request tab, G on a thread's row sends it, with focus back on the row, and Shift+G sends the unresolved ones", async ({
   agents,
   app,
   page,
@@ -243,19 +253,30 @@ test("in the review's list, G on a thread sends it, with focus back on its row",
 
   const reviewer = await agents.start("Reviewer");
 
-  await button(page, "Review").click();
+  await showPull(page);
 
-  const listed = threadOf(review(page), "linus");
+  const row = threadRow(page, "linus");
 
-  await listed.focus();
+  await row.click();
+  await expect(hint(page, "G", "Send to agent")).toBeVisible();
+  await expect(hint(page, "Shift\\+G|⇧G", "Send threads")).toBeVisible();
   await page.keyboard.press("g");
   await expect(noteField(page)).toBeFocused();
   await page.keyboard.press("Enter");
 
   await expect(page.getByText("Thread sent to Reviewer.", { exact: true })).toBeVisible();
-  await expect(listed).toBeFocused();
-  await expect(listed).toContainText(/(?:With Reviewer|Reviewer finished)/u);
+  await expect(row).toBeFocused();
+  await expect(listedThread(page, "linus")).toContainText(/(?:With Reviewer|Reviewer finished)/u);
   expect(textSent(reviewer)()).toContain("Why linus?");
+
+  await page.keyboard.press("Shift+G");
+  await expect(noteField(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect.poll(reviewer.sent).toHaveLength(2);
+  await expect(row).toBeFocused();
+  expect(JSON.stringify(reviewer.sent()[1])).toContain("Why grace?");
+  expect(JSON.stringify(reviewer.sent()[1])).not.toContain("Why linus?");
 });
 
 test("Shift+G anywhere in the panel sends the unresolved threads, to a new agent too, and types a G in a text field", async ({

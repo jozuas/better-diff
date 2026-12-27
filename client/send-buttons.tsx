@@ -34,7 +34,7 @@ export function SendThread({ onSend, theme }: SendButtonProps): ReactElement {
   );
 }
 
-// The same as an icon, among those of the thread where the review lists it.
+// The same as an icon, among those of the thread's row in the sidebar.
 export function SendListedThread({ onSend, theme }: SendButtonProps): ReactElement {
   return (
     <IconButton

@@ -1,0 +1,220 @@
+import type { PluginTheme } from "@getpaseo/plugin";
+import { copyText, ExternalLink, useToast } from "@getpaseo/plugin/client/ui";
+import { useMutation } from "@tanstack/react-query";
+import type { ReactElement } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { Text, View } from "react-native";
+
+import { TintLayer } from "./hoverable";
+import { useCommands } from "./keyboard";
+import { paseoMonospace } from "./listed-styles";
+import { notice } from "./notice";
+import { pullHintsIn } from "./pull-hints";
+import { PullItem } from "./pull-item";
+import type { PullMoving } from "./pull-moving";
+import { asOfSaid } from "./pull-said";
+import type { FailureSaid } from "./pull-said";
+import { usePullStyles } from "./pull-styles";
+import { pullItemCommand } from "./thread-keys";
+import type { PullPlace } from "./thread-sections";
+import { Told } from "./told";
+import { onMac } from "./web";
+
+interface NoticeButtonProps {
+  place: PullPlace;
+  // What it says, and what it's called.
+  label: string;
+  name: string;
+  disabled?: boolean;
+  onPress: () => void;
+  moving: PullMoving;
+  theme: PluginTheme;
+}
+
+// A button of the notice, which keys move focus to as to the rest of what's listed.
+function NoticeButton({
+  place,
+  label,
+  name,
+  disabled = false,
+  onPress,
+  moving: { focus, movesFrom },
+  theme,
+}: NoticeButtonProps): ReactElement {
+  const styles = usePullStyles(theme);
+  const id = useId();
+
+  useCommands(id, "pullItem", (command) => {
+    pullItemCommand(command, movesFrom(place));
+
+    return true;
+  });
+
+  return (
+    <PullItem
+      id={id}
+      place={place}
+      focus={focus}
+      label={name}
+      hints={() => pullHintsIn.item({ enter: name, onGitHub: false }, onMac())}
+      accessibilityState={{ disabled }}
+      style={styles.noticeButton}
+      onPress={() => {
+        if (!disabled) {
+          onPress();
+        }
+      }}
+    >
+      {({ hovered, pressed }) => (
+        <View style={[styles.noticeFace, disabled && styles.disabled]}>
+          <TintLayer color={theme.colors.foreground} hovered={hovered} pressed={pressed} filled />
+          <Text selectable={false} style={styles.noticeLabel}>
+            {label}
+          </Text>
+        </View>
+      )}
+    </PullItem>
+  );
+}
+
+interface CommandProps {
+  command: string;
+  moving: PullMoving;
+  theme: PluginTheme;
+}
+
+// A command to run, with what copies it, and then, for a moment, says it has.
+function Command({ command, moving, theme }: CommandProps): ReactElement {
+  const styles = usePullStyles(theme);
+  const toast = useToast();
+  const [copied, setCopied] = useState<string>();
+  const copiedNotice = useMemo(() => notice(setCopied), []);
+
+  useEffect(() => copiedNotice.dispose, [copiedNotice]);
+
+  const copy = useMutation({
+    mutationFn: copyText,
+    onSuccess: () => {
+      copiedNotice.show(command);
+    },
+    onError: (error) => {
+      toast.error(error.message);
+    },
+  });
+
+  return (
+    <View style={styles.command}>
+      <View dataSet={paseoMonospace} style={styles.commandText}>
+        <Text selectable style={styles.commandFace}>
+          {command}
+        </Text>
+      </View>
+      <NoticeButton
+        place="notice:copy"
+        label={copied === command ? "Copied" : "Copy"}
+        name="Copy command"
+        onPress={() => {
+          copy.mutate(command);
+        }}
+        moving={moving}
+        theme={theme}
+      />
+    </View>
+  );
+}
+
+interface AdviceProps {
+  command: string | undefined;
+  page: string | undefined;
+  moving: PullMoving;
+  theme: PluginTheme;
+}
+
+// What to do about it: a command to run, or a page to go to.
+function Advice({ command, page, ...props }: AdviceProps): ReactElement {
+  const styles = usePullStyles(props.theme);
+
+  return (
+    <>
+      {command === undefined ? null : <Command command={command} {...props} />}
+      {page === undefined ? null : (
+        <ExternalLink href={page} accessibilityLabel={page}>
+          <Text style={styles.page}>{page}</Text>
+        </ExternalLink>
+      )}
+    </>
+  );
+}
+
+interface AsOfProps {
+  asked: number;
+  theme: PluginTheme;
+}
+
+// When what shows of the pull request was read.
+function AsOf({ asked, theme }: AsOfProps): ReactElement {
+  return <Told say={(now) => asOfSaid(asked, now)} theme={theme} />;
+}
+
+interface RetryProps {
+  onRetry: () => Promise<void>;
+  moving: PullMoving;
+  theme: PluginTheme;
+}
+
+// Has the pull request read again at once.
+function Retry({ onRetry, ...props }: RetryProps): ReactElement {
+  const { mutate, isPending } = useMutation({ mutationFn: onRetry });
+
+  return (
+    <NoticeButton
+      place="notice:retry"
+      label={isPending ? "Trying…" : "Try again"}
+      name="Try again"
+      disabled={isPending}
+      onPress={() => {
+        mutate();
+      }}
+      {...props}
+    />
+  );
+}
+
+interface PullNoticeProps extends RetryProps {
+  failure: FailureSaid;
+  // When what shows under it was asked for, in milliseconds since 1970, if anything does.
+  asOf: number | undefined;
+}
+
+// What keeps the pull request from being read, and what to do about it, over what was read of it before,
+// with when that was, and what has it read again at once.
+export function PullNotice({
+  failure: { said, advice, command, page, reason },
+  asOf,
+  onRetry,
+  moving,
+  theme,
+}: PullNoticeProps): ReactElement {
+  const styles = usePullStyles(theme);
+
+  return (
+    <View role="status" style={styles.notice}>
+      <Text selectable style={styles.noticeSaid}>
+        {said}
+      </Text>
+      <Text selectable style={styles.advice}>
+        {advice}
+      </Text>
+      <Advice command={command} page={page} moving={moving} theme={theme} />
+      {reason === undefined ? null : (
+        <Text selectable style={styles.muted}>
+          {reason}
+        </Text>
+      )}
+      <View style={styles.retry}>
+        <Retry onRetry={onRetry} moving={moving} theme={theme} />
+        {asOf === undefined ? null : <AsOf asked={asOf} theme={theme} />}
+      </View>
+    </View>
+  );
+}

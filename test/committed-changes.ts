@@ -30,6 +30,11 @@ export const sectionNames: readonly SectionName[] = [
   "committed",
   "commits",
   "newOnBase",
+  "reviews",
+  "waiting",
+  "unresolved",
+  "resolved",
+  "hidden",
 ];
 
 // The sections collapsed, of all those the sidebar has a heading for.

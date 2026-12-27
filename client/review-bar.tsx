@@ -24,10 +24,10 @@ import {
   isReviewing,
   pendingCount,
   reviewLabel,
-  unresolvedLabel,
   writtenNowhereSaid,
 } from "./review-text";
 import { shortcutText } from "./shortcuts";
+import { StandingButton } from "./standing-button";
 import { TextButton } from "./text-button";
 import { onMac } from "./web";
 
@@ -48,13 +48,15 @@ function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
   const button = useRef<View>(null);
   const [anchor, setAnchor] = useState<Rect>();
   const { keep, leave } = useFocusReturn(anchor !== undefined, panel);
+  const { onOpened } = useContext(PullReadContext);
 
   const open = useCallback(() => {
     keep();
+    onOpened();
     button.current?.measureInWindow((x, y, width, height) => {
       setAnchor({ x, y, width, height });
     });
-  }, [keep, setAnchor]);
+  }, [keep, onOpened, setAnchor]);
 
   useLayoutEffect(() => keys.addOpener(open), [keys, open]);
 
@@ -82,10 +84,6 @@ function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
             leave();
             props.onShow(comment, file);
           }}
-          onShowThread={(thread, reply) => {
-            leave();
-            props.onShowThread(thread, reply);
-          }}
         />
       )}
     </>
@@ -93,8 +91,8 @@ function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
 }
 
 type ReviewBarProps = Omit<ButtonProps, "attempts"> & {
-  // How many of the pull request's threads aren't resolved.
-  unresolved: number;
+  // Shows the pull request in the sidebar.
+  onPull: () => void;
   // The review last sent, while it can be restored, and what restores it.
   restorable: SentReview | undefined;
   onRestore: () => void;
@@ -123,7 +121,7 @@ function NowhereNote({ written, onDiscard, theme }: NowhereNoteProps): ReactElem
   const fonts = useContext(FontSizesContext);
 
   const style = useMemo(
-    () => ({ flex: 1, fontSize: fonts.small, color: theme.colors.foregroundMuted }),
+    () => ({ flexShrink: 1, fontSize: fonts.small, color: theme.colors.foregroundMuted }),
     [theme, fonts],
   );
 
@@ -148,32 +146,13 @@ function NowhereNote({ written, onDiscard, theme }: NowhereNoteProps): ReactElem
   );
 }
 
-interface UnresolvedProps {
-  count: number;
-  theme: PluginTheme;
-}
-
-// How many of the pull request's threads are unresolved, while any is.
-function Unresolved({ count, theme }: UnresolvedProps): ReactElement | null {
-  const fonts = useContext(FontSizesContext);
-
-  const style = useMemo(
-    () => ({ fontSize: fonts.small, color: theme.colors.foregroundMuted }),
-    [theme, fonts],
-  );
-
-  const label = unresolvedLabel(count);
-
-  return label === undefined ? null : <Text style={style}>{label}</Text>;
-}
-
-// The bar's buttons: while what's being written under a line shows under none, what says so, and
-// what discards it, what restores the review last sent, while it can be, and while there's a review,
-// what opens it, and how many of the pull request's threads are unresolved. Pressing the pointer on it
+// The bar's parts: at its left, what the pull request stands at, and at its right, while what's being
+// written under a line shows under none, what says so, and what discards it, what restores the review
+// last sent, while it can be, and while there's a review, what opens it. Pressing the pointer on it
 // leaves focus, and the lines selected, as they are in the panel, for the review to give back.
 function Bar({
   reviewable,
-  unresolved,
+  onPull,
   restorable,
   onRestore,
   writtenNowhere,
@@ -181,6 +160,7 @@ function Bar({
   ...props
 }: BarProps): ReactElement {
   const { comments, replies, theme } = props;
+  const fonts = useContext(FontSizesContext);
   const id = useId();
 
   useKeptSelection(id, props.panel);
@@ -188,23 +168,29 @@ function Bar({
   const styles = useMemo(
     () =>
       StyleSheet.create({
+        // As tall whatever it says, so that the diff stays where it is.
         bar: {
           flexDirection: "row",
-          justifyContent: "flex-end",
           alignItems: "center",
           gap: 6,
-          paddingHorizontal: 12,
+          minHeight: fonts.button + 13,
+          paddingLeft: 6,
+          paddingRight: 12,
           paddingVertical: 6,
           borderTopWidth: 1,
           borderColor: theme.colors.border,
           backgroundColor: theme.colors.surface1,
         },
+        standing: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" },
       }),
-    [theme],
+    [theme, fonts],
   );
 
   return (
     <View nativeID={id} style={styles.bar}>
+      <View style={styles.standing}>
+        <StandingButton onPull={onPull} theme={theme} />
+      </View>
       <NowhereNote written={writtenNowhere} onDiscard={onDiscardWritten} theme={theme} />
       {restorable === undefined ? null : (
         <TextButton
@@ -218,7 +204,6 @@ function Bar({
         />
       )}
       {isReviewing({ comments, replies, reviewable }) ? <ReviewButton {...props} /> : null}
-      <Unresolved count={unresolved} theme={theme} />
     </View>
   );
 }
@@ -235,19 +220,22 @@ function useReviewHints(props: Pick<BarProps, "comments" | "replies" | "reviewab
   }, [hints, pending, review]);
 }
 
-// While it has anything, as barShows has it, a bar under the diff whose button, which says how many
-// comments are pending, opens the review, as GitHub's opens a review being written, whose other
-// button restores the review sent, and which says what's being written under a line is no
-// longer in its diffs, beside what discards it. The review is sent, or posted, once at a time, though
-// it's closed and opened again while it is.
+// While it has anything, as barShows has it, a bar under the diff that says what the branch's pull
+// request stands at, whose button, which says how many comments are pending, opens the review, as
+// GitHub's opens a review being written, whose other button restores the review sent, and which says
+// what's being written under a line is no longer in its diffs, beside what discards it. The review is
+// sent, or posted, once at a time, though it's closed and opened again while it is.
 export function ReviewBar(props: ReviewBarProps): ReactElement {
-  const bar = { ...props, reviewable: isReviewable(useContext(PullReadContext)) };
+  const pull = useContext(PullReadContext);
+
+  const bar = { ...props, reviewable: isReviewable(pull) };
+  const shows = barShows({ ...bar, hasPull: pull.pullRequest !== undefined });
 
   useReviewHints(bar);
 
   return (
     <PostAttempts workspace={props.workspace}>
-      {(attempts) => (barShows(bar) ? <Bar {...bar} attempts={attempts} /> : null)}
+      {(attempts) => (shows ? <Bar {...bar} attempts={attempts} /> : null)}
     </PostAttempts>
   );
 }

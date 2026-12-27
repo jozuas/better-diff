@@ -70,10 +70,12 @@ test.each([
   },
 );
 
-test("a list of commits fit to what it lists leaves the diff half the panel at least, and is never wider than what it lists takes", () => {
+test("a list of commits, or a pull request, fit to what it lists leaves the diff half the panel at least, and is never wider than what it lists takes", () => {
+  const prose = fc.constantFrom("commits" as const, "pull" as const);
+
   fc.assert(
-    fc.property(fc.nat(4000), fc.nat(4000), (fitting, panel) => {
-      const wanted = fittedWidth(fitting, panel, "commits");
+    fc.property(fc.nat(4000), fc.nat(4000), prose, (fitting, panel, tab) => {
+      const wanted = fittedWidth(fitting, panel, tab);
 
       expect(wanted).toBeLessThanOrEqual(fitting);
       expect(panel - wanted).toBeGreaterThanOrEqual(panel / 2);

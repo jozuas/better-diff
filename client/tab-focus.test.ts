@@ -33,6 +33,9 @@ function recorded() {
       toOpen: (orLanding) => {
         done.push(`open in ${tab ?? "the sidebar"}${orLanding ? "" : ", if anything is"}`);
       },
+      toListed: (key) => {
+        done.push(`listed ${key}`);
+      },
       toButton: () => {
         done.push("button");
       },
@@ -49,6 +52,7 @@ test.each<[SidebarTab | undefined, SidebarTab | undefined, string]>([
   ["files", undefined, "open in files"],
   ["files", "files", "open in files"],
   ["commits", "commits", "open in commits"],
+  ["pull", "pull", "open in pull"],
   [undefined, "files", "open in the sidebar"],
 ])(
   "with %s showing, focus moves at once to what's open in %s, giving up moving it into the diff",
@@ -254,6 +258,7 @@ test.each<[string, SidebarTab | undefined, unknown[]]>([
   ["the file's row in Files", "files", [{ row: file }]],
   ["the file's row in a sidebar without tabs", undefined, [{ row: file }]],
   ["what's selected in Commits", "commits", ["abandon", "open in commits"]],
+  ["where it last was in the pull request", "pull", ["abandon", "open in pull"]],
 ])("← from a file's bar moves focus back to %s", (_, shown, moved) => {
   const { done, focus, show } = recorded();
 
@@ -267,6 +272,7 @@ test.each<[string, SidebarTab | undefined, unknown[]]>([
   ["the file's row in Files", "files", [{ row: file }]],
   ["the file's row in a sidebar without tabs", undefined, [{ row: file }]],
   ["what's selected in Commits", "commits", ["abandon", "open in commits"]],
+  ["where it last was in the pull request", "pull", ["abandon", "open in pull"]],
 ])(
   "← from a file's bar while the sidebar is hidden shows it, and once it shows, moves focus back to %s",
   (_, shown, moved) => {
@@ -329,3 +335,35 @@ test("with nothing to take focus in a sidebar without tabs, it lands in the filt
 
   expect(landed(none)).toStrictEqual([{ stop: { group: "modified", path: "a.txt" } }, "filter"]);
 });
+
+test("← in a thread in the diff moves focus to its row in the sidebar while that lists threads, showing the sidebar first while it's hidden", () => {
+  const { done, focus, show } = recorded();
+
+  show("pull");
+
+  expect(focus.toListed("thread:t1")).toBe(true);
+  expect(done).toStrictEqual(["abandon", "listed thread:t1"]);
+
+  show("pull", true);
+
+  expect(focus.toListed("thread:t2")).toBe(true);
+  expect(done.slice(2)).toStrictEqual(["show the sidebar"]);
+
+  show("pull");
+
+  expect(done.slice(3)).toStrictEqual(["abandon", "listed thread:t2"]);
+});
+
+test.each<[SidebarTab | undefined]>([["files"], ["commits"], [undefined]])(
+  "with %s showing, the sidebar has no row of a thread for focus to move to",
+  (tab) => {
+    const { done, focus, show } = recorded();
+
+    expect(focus.toListed("thread:t1")).toBe(false);
+
+    show(tab);
+
+    expect(focus.toListed("thread:t1")).toBe(false);
+    expect(done).toStrictEqual([]);
+  },
+);

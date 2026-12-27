@@ -1,0 +1,189 @@
+import type { PluginTheme } from "@getpaseo/plugin";
+import type { ReactElement, ReactNode } from "react";
+import { useMemo } from "react";
+import { Text, View } from "react-native";
+
+import type { PullReview, ThreadsRead } from "../shared/pull-threads";
+import type { PullSection, SectionName } from "./groups";
+import type { ListPlace } from "./list-focus";
+import { ListedReply } from "./listed-reply";
+import { ListedThreadItem } from "./listed-thread";
+import type { ListingProps } from "./listed-thread";
+import type { PullThreads } from "./pull-context";
+import { PullHeading } from "./pull-heading";
+import type { PullMoving } from "./pull-moving";
+import { ReviewRow } from "./pull-reviews";
+import type { Folding } from "./pull-reviews";
+import { usePullStyles } from "./pull-styles";
+import { threadKey, unresolvedOf } from "./pull-threads";
+import { SendUnresolved } from "./send-buttons";
+import { sectionHeading, threadSections, threadsShown } from "./thread-sections";
+import type { PullListed } from "./thread-sections";
+import { isNew, lastWordOf } from "./thread-turns";
+
+// Which sections are collapsed, and what collapses one, or expands it.
+export interface Collapsing {
+  collapsed: readonly SectionName[];
+  onToggle: (section: SectionName) => void;
+}
+
+interface SectionProps extends Collapsing {
+  section: PullSection;
+  count: number;
+  moving: PullMoving;
+  theme: PluginTheme;
+  children: ReactNode;
+}
+
+// What a section lists, under its heading, while it lists anything.
+function Section({
+  section,
+  count,
+  collapsed,
+  onToggle,
+  moving,
+  theme,
+  children,
+}: SectionProps): ReactElement | null {
+  return count === 0 ? null : (
+    <>
+      <PullHeading
+        section={section}
+        count={count}
+        expanded={!collapsed.includes(section)}
+        onToggle={() => {
+          onToggle(section);
+        }}
+        moving={moving}
+        theme={theme}
+      />
+      <View role="list" accessibilityLabel={sectionHeading(section, count)}>
+        {children}
+      </View>
+    </>
+  );
+}
+
+// What the tab calls the replies to threads the pull request no longer has.
+const gone = "Its thread is gone";
+
+type StraysProps = Omit<ListingProps, "threads"> & {
+  strays: PullListed["strays"];
+  order: readonly ListPlace[];
+};
+
+// The replies pending to threads the pull request no longer has, which can still be edited and
+// deleted.
+function Strays({ strays, theme, ...props }: StraysProps): ReactElement | null {
+  const styles = usePullStyles(theme);
+
+  return strays.length === 0 ? null : (
+    <View role="list" accessibilityLabel={gone}>
+      <Text style={styles.instead}>{gone}</Text>
+      <View style={styles.replies}>
+        {strays.map((reply) => (
+          <ListedReply
+            key={reply.id}
+            reply={reply}
+            onShowReply={undefined}
+            theme={theme}
+            {...props}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+interface ReviewsProps extends Collapsing, Folding {
+  reviews: readonly PullReview[];
+  viewer: string;
+  moving: PullMoving;
+  theme: PluginTheme;
+}
+
+// The reviewers' reviews, one each.
+function Reviews({ reviews, viewer, unfolded, onFold, ...section }: ReviewsProps): ReactElement {
+  const { collapsed, moving, theme } = section;
+
+  return (
+    <Section section="reviews" count={reviews.length} {...section}>
+      {collapsed.includes("reviews")
+        ? null
+        : reviews.map((review) => (
+            <ReviewRow
+              key={review.id}
+              review={review}
+              viewer={viewer}
+              unfolded={unfolded}
+              onFold={onFold}
+              moving={moving}
+              theme={theme}
+            />
+          ))}
+    </Section>
+  );
+}
+
+interface PullSectionsProps extends Omit<ListingProps, "threads">, Collapsing, Folding {
+  threads: PullThreads;
+  read: ThreadsRead;
+  listed: PullListed;
+  // The reviews to list, a reviewer's each.
+  reviews: readonly PullReview[];
+  // The places keys move focus through, as they show.
+  order: readonly ListPlace[];
+}
+
+// The reviews of the pull request, and its threads, by whose turn each is, with what sends those that
+// aren't resolved to an agent.
+export function PullSections({
+  threads: { listed: all, onShow, onReach, onResolve },
+  read,
+  reviews,
+  listed: { sections, strays },
+  collapsed,
+  onToggle,
+  unfolded,
+  onFold,
+  order,
+  ...listing
+}: PullSectionsProps): ReactElement {
+  const { moving, theme, replies } = listing;
+  const styles = usePullStyles(theme);
+  const { viewer } = read;
+  const lastWord = useMemo(() => lastWordOf(read), [read]);
+  const shared = { collapsed, onToggle, moving, theme };
+
+  const threads = useMemo(() => ({ onShow, onReach, onResolve }), [onShow, onReach, onResolve]);
+
+  return (
+    <>
+      <Reviews reviews={reviews} viewer={viewer} unfolded={unfolded} onFold={onFold} {...shared} />
+      {all.length === 0 ? <Text style={styles.instead}>No review threads yet</Text> : null}
+      {unresolvedOf(all).length === 0 ? null : (
+        <View style={styles.actions}>
+          <SendUnresolved theme={theme} />
+        </View>
+      )}
+      {threadSections.map((section) => (
+        <Section key={section} section={section} count={sections[section].length} {...shared}>
+          {threadsShown(sections[section], collapsed.includes(section), replies.to).map((each) => (
+            <ListedThreadItem
+              key={each.thread.id}
+              listed={each}
+              section={section}
+              isNew={isNew(each.thread, viewer, lastWord)}
+              isUnfolded={unfolded.has(threadKey(each.thread))}
+              onFold={onFold}
+              threads={threads}
+              order={order}
+              {...listing}
+            />
+          ))}
+        </Section>
+      ))}
+      <Strays strays={strays} order={order} {...listing} />
+    </>
+  );
+}

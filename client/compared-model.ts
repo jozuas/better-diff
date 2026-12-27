@@ -297,28 +297,30 @@ export function placeholderOf(compared?: Compared): string {
   return compared === undefined ? "" : placeholder(listable(compared), !otherHead(compared));
 }
 
-// The sidebar as keys show it: what shows one of its tabs, whether it's hidden, and what hides it or
-// shows it.
+// The sidebar as keys show it: what shows one of its tabs, whether the branch has a pull request, which
+// one is of, whether it's hidden, and what hides it or shows it.
 interface SidebarShowing {
   onTab: (tab: SidebarTab) => void;
+  hasPull: boolean;
   hidden: boolean;
   onHidden: (hidden: boolean) => void;
 }
 
-// What keys show the sidebar's tabs with, of what the tab compares: either tab, while the sidebar
+// What keys show the sidebar's tabs with, of what the tab compares: each it has, while the sidebar
 // has them, which `onTab` shows, and without them, Files only, as it then lists what Files does,
 // showing the sidebar too where it's hidden, as what they show is in it; and what hides the
 // sidebar, or shows it again.
 export function tabTargets(
   compared: Compared | undefined,
-  { onTab, hidden, onHidden }: SidebarShowing,
+  { onTab, hidden, onHidden, hasPull }: SidebarShowing,
 ): SidebarTargets {
   return {
     show: (tab) => {
       const tabbed = hasTabs(compared?.comparison);
-      const shown = tabbed || tab === "files";
+      const has = tabbed && (tab !== "pull" || hasPull);
+      const shown = has || tab === "files";
 
-      if (tabbed) {
+      if (has) {
         onTab(tab);
       }
 
@@ -349,9 +351,18 @@ export function committedIn(compared: Compared | undefined): Committed | undefin
   return compared?.committed;
 }
 
-// Which of the sidebar's tabs shows, of the one the tab keeps showing, while it has them.
-export function tabShown(compared: Compared | undefined, tab: SidebarTab): SidebarTab | undefined {
-  return hasTabs(compared?.comparison) ? tab : undefined;
+// Which of the sidebar's tabs shows, of the one the tab keeps showing, while it has them: Files in place
+// of the pull request's, where the branch has none.
+export function tabShown(
+  compared: Compared | undefined,
+  tab: SidebarTab,
+  hasPull: boolean,
+): SidebarTab | undefined {
+  if (!hasTabs(compared?.comparison)) {
+    return undefined;
+  }
+
+  return tab === "pull" && !hasPull ? "files" : tab;
 }
 
 // How many files the uncommitted changes change, while Commits has their row: while the head is

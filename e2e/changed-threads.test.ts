@@ -13,9 +13,8 @@ import {
 import { askAbout, openDiscussed } from "./discussed";
 import { expect, test } from "./fixtures";
 import { heading } from "./keyboard";
-import { button, line, openFile } from "./panel";
-import { review } from "./review";
-import { buttonIn, expectDown, pullIn, threadOf } from "./threads";
+import { line, openFile } from "./panel";
+import { expectDown, showPull, threadOf, threadRow } from "./threads";
 
 // The lines the thread says it was on.
 function originalIn(thread: Locator): Locator {
@@ -87,12 +86,13 @@ test("a thread on a line that's removed, with nothing in its place, shows under 
   await expect(thread).toContainText("Removed, not pushed");
   await expect(originalIn(thread)).toHaveText("BRAVO");
 
-  await button(page, "Review").click();
+  await showPull(page);
 
-  await expect(threadOf(pullIn(review(page)), "bob")).toContainText("Removed, not pushed");
+  await expect(threadRow(page, "bob")).toContainText("Removed, not pushed");
+  await expect(threadRow(page, "bob")).toHaveAccessibleName(/, Removed, not pushed$/u);
 });
 
-test("T, and pressing a thread in the review, stay in what's selected in Commits where it shows the thread, and else select what does", async ({
+test("T, and pressing a thread in the Pull request tab, stay in what's selected in Commits where it shows the thread, and else select what does", async ({
   app,
   page,
   pullRequest,
@@ -110,12 +110,17 @@ test("T, and pressing a thread in the review, stay in what's selected in Commits
   await expect(thread).toBeFocused();
   await expect(committedBars(page)).toHaveText([/a\.txt/u, /b\.txt/u]);
 
-  await button(page, "Review").click();
-  await buttonIn(review(page), "Show thread on line 3 of a.txt").click();
+  await showPull(page);
+  await threadRow(page, "bob").click();
+
+  await expect(committedBars(page)).toHaveText([/a\.txt/u]);
+  await expect(thread).toBeInViewport();
+
+  await page.keyboard.press("ArrowRight");
 
   await expect(thread).toBeFocused();
-  await expect(committedBars(page)).toHaveText([/a\.txt/u]);
 
+  await showTab(page, "Commits");
   await commitRow(page, "COMMITS (3)", "Shout bravo").click();
   await expect(commitBar(page, shortOf(repository, "HEAD~2"))).toBeVisible();
   await page.keyboard.press("t");

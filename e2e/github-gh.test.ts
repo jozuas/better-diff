@@ -3,12 +3,12 @@ import type { Page } from "@playwright/test";
 import { host } from "../test/github";
 import { runGit } from "../test/repository";
 import { branchOff, commitFile, comparisonBar, showTab } from "./commits";
-import { discussPull, openDiscussed, threadSaying } from "./discussed";
+import { discussPull, openDiscussed } from "./discussed";
 import { changesSettings, expect, test } from "./fixtures";
 import { withGh } from "./gh";
 import { button } from "./panel";
 import { comment, pending, review } from "./review";
-import { buttonIn, pullIn, threadOf } from "./threads";
+import { buttonIn, pullTab, showPull, threadOf } from "./threads";
 
 // For a daemon whose gh no other test has meanwhile.
 changesSettings();
@@ -72,7 +72,7 @@ test("a branch is compared as one without a pull request once the host has no gh
   });
 });
 
-test("the review says what to do about gh once nobody's signed in to it, and once the host has none, while Paseo still gives the pull request, whose threads still show", async ({
+test("the Pull request tab says what to do about gh once nobody's signed in to it, and once the host has none, while Paseo still gives the pull request, whose threads still show", async ({
   app,
   daemon,
   page,
@@ -80,16 +80,17 @@ test("the review says what to do about gh once nobody's signed in to it, and onc
   repository,
 }) => {
   const { pull } = await discussPull(repository, pullRequest);
-  const listed = pullIn(review(page));
-  // As it's written, which the review lists on one line.
-  const bobs = threadSaying(listed, "bob", "Why **this**?");
 
   await app.openPanel(pull.found);
-  await showTab(page, "Commits");
-  await button(page, "Review").click();
+
+  const listed = await showPull(page);
+  const notice = listed.getByRole("status");
+
+  const bobs = listed.getByRole("listitem").filter({ hasText: "Why this?" });
 
   // GitHub's read again once it's asked to resolve a thread, whatever it answers.
   async function resolve(): Promise<void> {
+    await bobs.hover();
     await buttonIn(bobs, "Resolve thread").click();
   }
 
@@ -97,22 +98,14 @@ test("the review says what to do about gh once nobody's signed in to it, and onc
     gh.signOut();
     await resolve();
 
-    await expect(
-      listed.getByText(
-        `These may be out of date. Sign in with \`gh auth login --hostname ${host}\` to review pull request #12`,
-        { exact: true },
-      ),
-    ).toBeVisible();
+    await expect(notice).toHaveText(
+      new RegExp(`^Signed out of ${host}.*gh auth login --hostname ${host}Copy.*As of `, "u"),
+    );
 
     gh.uninstall();
-    await resolve();
+    await buttonIn(notice, "Try again").click();
 
-    await expect(
-      listed.getByText(
-        "These may be out of date. Install GitHub's CLI, `gh`, to review pull request #12",
-        { exact: true },
-      ),
-    ).toBeVisible();
+    await expect(notice).toHaveText(/^GitHub's CLI isn't installed.*As of /u);
     await expect(bobs).toBeVisible();
   });
 });
@@ -141,6 +134,6 @@ test("once Paseo no longer gives the pull request, as nobody's signed in to gh, 
     await button(page, "Review (1)").click();
 
     await expect(pending(review(page), "And this?")).toBeVisible();
-    await expect(pullIn(review(page))).toHaveCount(0);
+    await expect(pullTab(page)).toHaveCount(0);
   });
 });

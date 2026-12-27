@@ -36,12 +36,6 @@ export function reviewTitle(pending: number): string {
   return pending === 0 ? "REVIEW" : `REVIEW · ${pending} PENDING`;
 }
 
-// What the bar says of the pull request's threads: how many are unresolved, or nothing where none
-// is.
-export function unresolvedLabel(unresolved: number): string | undefined {
-  return unresolved === 0 ? undefined : `${unresolved} unresolved`;
-}
-
 // Whether there's a review to open: something pending, or a pull request that can be reviewed.
 export function isReviewing({
   reviewable,
@@ -50,19 +44,20 @@ export function isReviewing({
   return pendingCount(pending) > 0 || reviewable;
 }
 
-// What the bar under the diff has: what's pending, whether the branch has a pull request that
-// can be reviewed, the review last sent, while it can be restored, and what's being written under a
+// What the bar under the diff has: what's pending, whether the branch has a pull request, and whether
+// that can be reviewed, the review last sent, while it can be restored, and what's being written under a
 // line while it shows under none, if anything.
 export interface BarContents extends PendingContents {
+  hasPull: boolean;
   reviewable: boolean;
   restorable: SentReview | undefined;
   writtenNowhere: WrittenNowhere | undefined;
 }
 
-// Whether the bar under the diff has anything: while there's a review to open, or a review sent can
-// be restored, or what's being written under a line shows under none.
-export function barShows({ restorable, writtenNowhere, ...review }: BarContents): boolean {
-  return isReviewing(review) || restorable !== undefined || writtenNowhere !== undefined;
+// Whether the bar under the diff has anything: while the branch has a pull request, or there's a review
+// to open, or a review sent can be restored, or what's being written under a line shows under none.
+export function barShows({ hasPull, restorable, writtenNowhere, ...review }: BarContents): boolean {
+  return hasPull || isReviewing(review) || restorable !== undefined || writtenNowhere !== undefined;
 }
 
 // What the bar says while what's being written under a line shows under none, and what the button

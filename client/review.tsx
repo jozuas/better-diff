@@ -2,13 +2,14 @@ import type { RpcOutput } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 
 import { branchReviewRpc } from "../shared/branch-review";
 import { diffRpc } from "../shared/diff";
 import { bothDiffs } from "./attachment";
+import { BesideSidebar } from "./beside-sidebar";
 import { branchQuery } from "./branch-query";
 import { restored, saved } from "./comments";
 import type { Editing, ReviewComment, SentReview } from "./comments";
@@ -18,7 +19,6 @@ import type { OpenFile } from "./groups";
 import { useVisits } from "./marked";
 import { fileKey } from "./numbering";
 import type { CommentedFile } from "./numbering";
-import { PlacedThreads } from "./placed-threads";
 import {
   commentedPaths,
   commentsByPath,
@@ -29,7 +29,7 @@ import {
 } from "./placing";
 import { PullReadContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
-import { holdsLinesOf, unresolvedOf } from "./pull-threads";
+import { holdsLinesOf } from "./pull-threads";
 import type { Questions } from "./questions";
 import {
   KeptRepliesContext,
@@ -46,7 +46,6 @@ import { visitable } from "./review-keys";
 import type { ReviewKeys } from "./review-keys";
 import { openFileOf, reviewList } from "./review-list";
 import type { Opens, ShownFile } from "./review-list";
-import { ThreadSending } from "./send-threads";
 import type { ThreadSendingProps } from "./send-threads";
 import { revealer, toWritten } from "./visiting";
 import type { Revealing } from "./visiting";
@@ -140,7 +139,7 @@ function useReplies(
   );
 }
 
-interface ReviewProviderProps extends Omit<ThreadSendingProps, "threads" | "keys"> {
+export interface ReviewProviderProps extends Omit<ThreadSendingProps, "threads" | "keys"> {
   // Those pending, and what they're to be sent with.
   comments: readonly ReviewComment[];
   message: string;
@@ -156,6 +155,11 @@ interface ReviewProviderProps extends Omit<ThreadSendingProps, "threads" | "keys
   hideWhitespace: boolean;
   // What the default base, which the branch is reviewed against, is worked out by.
   given: GivenBases;
+  // What lists the changes, and the pull request, beside the diffs, and whether it's hidden.
+  sidebar: ReactNode;
+  sidebarHidden: boolean;
+  // Shows the pull request there, and moves focus to it.
+  onPull: () => void;
 }
 
 interface ReviewingProps extends ReviewProviderProps {
@@ -173,7 +177,7 @@ interface ReviewingProps extends ReviewProviderProps {
 // it, its comments pending again, as for sending it to another agent. While the comment being
 // written, or an edit of one saved, shows under no line, as its line is changed, the bar says so,
 // and discards it.
-function Reviewing({
+export function Reviewing({
   comments,
   onChange,
   listed,
@@ -181,6 +185,8 @@ function Reviewing({
   questions,
   keys,
   threads,
+  sidebar,
+  sidebarHidden,
   children,
   ...bar
 }: ReviewingProps): ReactElement {
@@ -301,55 +307,43 @@ function Reviewing({
   return (
     <ReviewContext value={review}>
       <RepliesContext value={replies}>
-        <View style={{ flex: 1 }}>{children}</View>
-        <ReviewBar
-          comments={comments}
-          replies={replies.pending}
-          onChange={onChange}
-          unresolved={unresolvedOf(threads.listed)}
-          restorable={restorable}
-          onRestore={() => {
-            if (restorable !== undefined) {
-              onChange(restored(comments, restorable));
-              setRestorable(undefined);
+        {sidebar}
+        <BesideSidebar hidden={sidebarHidden}>
+          <View style={{ flex: 1 }}>{children}</View>
+          <ReviewBar
+            comments={comments}
+            replies={replies.pending}
+            onChange={onChange}
+            restorable={restorable}
+            onRestore={() => {
+              if (restorable !== undefined) {
+                onChange(restored(comments, restorable));
+                setRestorable(undefined);
+              }
+            }}
+            onSent={setRestorable}
+            writtenNowhere={
+              writtenNowhere(editing, commentsIn) ?? replyNowhere(replying, pullThreads)
             }
-          }}
-          onSent={setRestorable}
-          writtenNowhere={
-            writtenNowhere(editing, commentsIn) ?? replyNowhere(replying, pullThreads)
-          }
-          onDiscardWritten={() => {
-            setWriting(nothingWritten);
-          }}
-          diffOf={diffOf}
-          branch={branch}
-          onShow={(comment, shown) => {
-            const file = listedFile(shown);
+            onDiscardWritten={() => {
+              setWriting(nothingWritten);
+            }}
+            diffOf={diffOf}
+            branch={branch}
+            onShow={(comment, shown) => {
+              const file = listedFile(shown);
 
-            if (file !== undefined) {
-              reveal(comment.id, file, onOpen);
-            }
-          }}
-          canShow={(file) => listedFile(file) !== undefined}
-          onShowThread={threads.onShow}
-          questions={questions}
-          keys={keys}
-          {...bar}
-        />
+              if (file !== undefined) {
+                reveal(comment.id, file, onOpen);
+              }
+            }}
+            canShow={(file) => listedFile(file) !== undefined}
+            questions={questions}
+            keys={keys}
+            {...bar}
+          />
+        </BesideSidebar>
       </RepliesContext>
     </ReviewContext>
-  );
-}
-
-// The review, with the pull request's threads where they are here, and what sends them to an agent.
-export function ReviewProvider(props: ReviewProviderProps): ReactElement {
-  return (
-    <PlacedThreads {...props}>
-      {(threads) => (
-        <ThreadSending {...props} threads={threads}>
-          <Reviewing {...props} threads={threads} />
-        </ThreadSending>
-      )}
-    </PlacedThreads>
   );
 }

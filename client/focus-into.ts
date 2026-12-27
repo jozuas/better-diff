@@ -17,7 +17,10 @@ export interface Into {
 
 // What a diff shows under its lines that takes focus, and the review lists: a comment pending, by its
 // ID, a thread of the pull request, by its ID on GitHub, or a reply pending to one, by its own.
-export type CommentKey = number | `thread:${string}` | `reply:${number}`;
+export type CommentKey = number | ListedKey;
+
+// The same, of a thread or a reply, which the pull request's tab lists too.
+export type ListedKey = `thread:${string}` | `reply:${number}`;
 
 // A file to open where what's selected in Commits has its group list it, for a committed file, which
 // several of those can: without that, wherever its group lists it.

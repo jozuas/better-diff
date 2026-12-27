@@ -13,10 +13,10 @@ import { treeReviewed } from "./since-review";
 import { threadsPrompt } from "./thread-prompt";
 import type { PullPage, SentThread } from "./thread-prompt";
 
-// The pull request's threads, in the order the review lists them, once they're read.
+// The pull request's threads, in the order they're listed, once they're read.
 type Listing = Pick<PullThreads, "listed"> | undefined;
 
-// The one thread, with where it is here, as the review lists it.
+// The one thread, with where it is here, as it's listed.
 export function sentAlone(threads: Listing, { id }: Pick<PullThread, "id">): ListedThread[] {
   return threads?.listed.filter(({ thread }) => thread.id === id) ?? [];
 }

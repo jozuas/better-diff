@@ -1,0 +1,207 @@
+import { threadComment } from "../test/pull-threads";
+import { expect, test } from "./fixtures";
+import { hint, strip } from "./keyboard";
+import { line } from "./panel";
+import { changeA, changeAAndB } from "./review";
+import {
+  answerGitHub,
+  buttonIn,
+  listedThread,
+  onLine,
+  onSide,
+  pendingReply,
+  pullIn,
+  pullTab,
+  replyEditor,
+  sectionOf,
+  showPull,
+  threadBy,
+  threadOf,
+  threadRow,
+} from "./threads";
+
+const gone = { kind: "nowhere", why: "gone", path: "a.txt" } as const;
+
+test("the arrows move focus through what the Pull request tab lists, each thread reached showing in its diff, and arrow right goes into it there, and arrow left back to its row", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeAAndB(repository);
+  await answerGitHub(page, [
+    { thread: threadBy("grace"), place: onLine(2) },
+    { thread: threadBy("linus"), place: onSide("new", 2, "b.txt") },
+    { thread: threadBy("ken", { isResolved: true }), place: onLine(1, "b.txt") },
+  ]);
+  await app.openPanel();
+  await expect(pullTab(page)).toBeVisible();
+  await page.keyboard.press("p");
+  await expect(buttonIn(pullIn(page), "#12 Fix the login")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+
+  await expect(threadRow(page, "grace")).toBeFocused();
+  await expect(threadOf(page, "grace")).toBeInViewport();
+
+  await page.keyboard.press("ArrowDown");
+
+  await expect(threadRow(page, "linus")).toBeFocused();
+  await expect(threadOf(page, "linus")).toBeInViewport();
+  await expect(line(page, "TWO")).toBeVisible();
+  await expect(strip(page)).toHaveText(
+    /^(?:↩|Enter) ReplyD Resolve→ DiffO GitHub↓ ↑ Move(?:⌥|Alt\+)↓ (?:⌥|Alt\+)↑ Section/u,
+  );
+
+  await page.keyboard.press("ArrowRight");
+
+  await expect(threadOf(page, "linus")).toBeFocused();
+
+  await page.keyboard.press("ArrowLeft");
+
+  await expect(threadRow(page, "linus")).toBeFocused();
+
+  await page.keyboard.press("Alt+ArrowDown");
+
+  await expect(sectionOf(page, "RESOLVED (1)")).toBeFocused();
+  await expect(hint(page, "→", "Expand")).toBeVisible();
+
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+
+  await expect(threadRow(page, "ken")).toBeFocused();
+  await expect(buttonIn(threadOf(page, "ken"), "Resolved")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+
+  await page.keyboard.press("Alt+ArrowUp");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Alt+ArrowUp");
+  await page.keyboard.press("ArrowUp");
+
+  await expect(buttonIn(pullIn(page), "#12 Fix the login")).toBeFocused();
+  await expect(threadRow(page, "ken")).toHaveCount(0);
+});
+
+test("Enter on a thread's row replies under its line, or in the row where no diff shows it, with focus back where it was once that's saved, and arrow right unfolds such a one, and arrow left folds it", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, [
+    { thread: threadBy("grace"), place: onLine(2) },
+    { thread: threadBy("linus"), place: gone },
+  ]);
+  await app.openPanel();
+  await showPull(page);
+  await page.keyboard.press("p");
+  await page.keyboard.press("Alt+ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(replyEditor(threadOf(page, "grace"))).toBeFocused();
+  await page.keyboard.type("So it's heard");
+  await page.keyboard.press("Enter");
+
+  await expect(threadRow(page, "grace")).toBeFocused();
+
+  await page.keyboard.press("ArrowDown");
+
+  await expect(pendingReply(listedThread(page, "grace"), "So it's heard")).toBeFocused();
+
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+
+  await expect(threadRow(page, "linus")).toBeFocused();
+  await expect(threadRow(page, "linus")).toHaveAttribute("aria-expanded", "true");
+
+  await page.keyboard.press("ArrowLeft");
+
+  await expect(threadRow(page, "linus")).toHaveAttribute("aria-expanded", "false");
+
+  await page.keyboard.press("Enter");
+  await expect(replyEditor(listedThread(page, "linus"))).toBeFocused();
+  await page.keyboard.type("Gone since");
+  await page.keyboard.press("Enter");
+
+  await expect(threadRow(page, "linus")).toBeFocused();
+  await expect(pendingReply(listedThread(page, "linus"), "Gone since")).toBeVisible();
+});
+
+test("D resolves a thread on its row, which stays where it is, marked Resolved, with focus on it, so that D again undoes it, and moves to its section once focus leaves it", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  const github = await answerGitHub(page, [
+    { thread: threadBy("grace"), place: onLine(2) },
+    { thread: threadBy("linus"), place: onLine(4) },
+  ]);
+
+  await app.openPanel();
+  await showPull(page);
+  await threadRow(page, "grace").click();
+  await page.keyboard.press("d");
+
+  await expect(threadRow(page, "grace")).toContainText("Resolved");
+  await expect(threadRow(page, "grace")).toBeFocused();
+  await expect(sectionOf(page, "UNRESOLVED (2)")).toBeVisible();
+
+  await page.keyboard.press("d");
+
+  await expect(threadRow(page, "grace")).not.toContainText("Resolved");
+  await expect
+    .poll(() => github.asked)
+    .toMatchObject([{ isResolved: true }, { isResolved: false }]);
+
+  await page.keyboard.press("d");
+  await expect(threadRow(page, "grace")).toContainText("Resolved");
+  await page.keyboard.press("ArrowDown");
+
+  await expect(threadRow(page, "linus")).toBeFocused();
+  await expect(sectionOf(page, "UNRESOLVED (1)")).toBeVisible();
+  await expect(sectionOf(page, "RESOLVED (1)")).toBeVisible();
+  await expect(threadRow(page, "grace")).toHaveCount(0);
+});
+
+test("a thread's row keeps focus as it's answered and resolved on GitHub, and once it's deleted there, focus moves to what takes its place", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await page.clock.install();
+
+  const github = await answerGitHub(page, [
+    { thread: threadBy("grace"), place: onLine(2) },
+    { thread: threadBy("linus"), place: onLine(4) },
+  ]);
+
+  await app.openPanel();
+  await showPull(page);
+  await threadRow(page, "grace").click();
+
+  github.threads = [
+    threadBy("grace", {
+      isResolved: true,
+      resolvedBy: "octo",
+      comments: [
+        threadComment({ author: "grace" }),
+        threadComment({ id: "c2", author: "ken", body: "Done" }),
+      ],
+    }),
+    threadBy("linus"),
+  ];
+  await page.clock.fastForward(60_000);
+
+  await expect(threadRow(page, "grace")).toContainText(/Resolved.*ken Done/su);
+  await expect(threadRow(page, "grace")).toBeFocused();
+
+  github.threads = [threadBy("linus")];
+  await page.clock.fastForward(60_000);
+
+  await expect(threadRow(page, "grace")).toHaveCount(0);
+  await expect(threadRow(page, "linus")).toBeFocused();
+});

@@ -4,8 +4,20 @@ import { writeFile } from "../test/repository";
 import { showTab } from "./commits";
 import { expect, test } from "./fixtures";
 import { button, openFile } from "./panel";
-import { agentItem, changeA, review } from "./review";
-import { answerGitHub, buttonIn, noteField, onLine, onSide, threadBy, threadOf } from "./threads";
+import { agentItem, changeA } from "./review";
+import {
+  answerGitHub,
+  buttonIn,
+  noteField,
+  onLine,
+  onSide,
+  pressOnRow,
+  pullIn,
+  showPull,
+  threadBy,
+  threadOf,
+  threadRow,
+} from "./threads";
 
 // A thread by grace, and one by linus.
 function threads() {
@@ -70,11 +82,11 @@ test("a thread says it's queued for the agent it was sent to, then with it, and 
 
   await reviewer.work();
   await page.reload();
-  await button(page, "Review").click();
+  await showPull(page);
 
-  await expect(threadOf(review(page), "grace")).toContainText("Reviewer finished");
-  await expect(threadOf(review(page), "grace")).toHaveAccessibleDescription(/^Reviewer finished/u);
-  await expect(threadOf(review(page), "linus")).toHaveAccessibleDescription("");
+  await expect(threadRow(page, "grace")).toContainText("Reviewer finished");
+  await expect(threadRow(page, "grace")).toHaveAccessibleDescription(/^Reviewer finished/u);
+  await expect(threadRow(page, "linus")).toHaveAccessibleDescription("");
 });
 
 test("a thread says it's with the agent while that's at work on it, though Paseo reloads, and that it failed at it once it has", async ({
@@ -102,8 +114,8 @@ test("a thread says it's with the agent while that's at work on it, though Paseo
   await send(page, "linus", "Reviewer", "Fail");
 
   await expect(threadOf(page, "linus")).toContainText("Reviewer failed", { timeout: 15_000 });
-  await button(page, "Review").click();
-  await expect(buttonIn(review(page), "Send 1 to agent")).toBeVisible();
+  await showPull(page);
+  await expect(buttonIn(pullIn(page), "Send 1 to agent")).toBeVisible();
 });
 
 test("a thread queued behind a turn that's stopped says the agent hasn't started it, and is sent again with the others", async ({
@@ -125,8 +137,8 @@ test("a thread queued behind a turn that's stopped says the agent hasn't started
   await expect(threadOf(page, "grace")).toContainText("Not started by Reviewer", {
     timeout: 15_000,
   });
-  await button(page, "Review").click();
-  await expect(buttonIn(review(page), "Send 2 to agent")).toBeVisible();
+  await showPull(page);
+  await expect(buttonIn(pullIn(page), "Send 2 to agent")).toBeVisible();
 });
 
 test("a thread's resolving, or a comment on it since, takes away which agent it was sent to", async ({
@@ -162,7 +174,7 @@ test("a thread's resolving, or a comment on it since, takes away which agent it 
   await expect(threadOf(page, "linus")).not.toContainText("Reviewer");
 });
 
-test("the button over the review's threads sends those no agent has had, and says how many, and once there's none, all again", async ({
+test("the button over the threads in the Pull request tab sends those no agent has had, and says how many, and once there's none, all again", async ({
   agents,
   app,
   page,
@@ -174,22 +186,22 @@ test("the button over the review's threads sends those no agent has had, and say
 
   const reviewer = await agents.start("Reviewer");
 
-  await button(page, "Review").click();
-  await expect(buttonIn(review(page), "Send 2 to agent")).toBeVisible();
-  await buttonIn(threadOf(review(page), "grace"), "Send to agent").click();
+  await showPull(page);
+  await expect(buttonIn(pullIn(page), "Send 2 to agent")).toBeVisible();
+  await pressOnRow(page, "grace", "Send to agent");
   await agentItem(page, "Reviewer").click();
 
-  await buttonIn(review(page), "Send 1 to agent").click();
+  await buttonIn(pullIn(page), "Send 1 to agent").click();
   await agentItem(page, "Reviewer").click();
   await expect.poll(reviewer.sent).toHaveLength(2);
   expect(JSON.stringify(reviewer.sent()[1])).not.toContain("Why grace?");
 
-  await buttonIn(review(page), "Send all again").click();
+  await buttonIn(pullIn(page), "Send all again").click();
   await expect(noteField(page)).toBeFocused();
   await page.keyboard.press("Enter");
 
   await expect(page.getByText("2 threads sent to Reviewer.", { exact: true })).toBeVisible();
-  await expect(buttonIn(review(page), "Send all again")).toBeFocused();
+  await expect(buttonIn(pullIn(page), "Send all again")).toBeFocused();
 });
 
 test("once threads are sent, what's changed since is told from then, but while an agent has some, from when they were sent", async ({
@@ -218,25 +230,24 @@ test("once threads are sent, what's changed since is told from then, but while a
   await expect(button(page, "SINCE LAST SENT (1)")).toBeVisible();
 
   await openFile(page, "SINCE LAST SENT (1)", "new.txt");
-  await button(page, "Review").click();
-  await buttonIn(review(page), "Send 1 to agent").click();
+  await showPull(page);
+  await buttonIn(pullIn(page), "Send 1 to agent").click();
   await agentItem(page, "Reviewer").click();
   await expect(
     page.getByText("Thread queued for Reviewer until its turn ends.").last(),
   ).toBeVisible();
-  await page.keyboard.press("Escape");
   await showTab(page, "Commits");
 
   await expect(sinceSentRow(page)).toHaveText(/1 file$/u);
 
   reviewer.finish();
-  await button(page, "Review").click();
-  await expect(threadOf(review(page), "linus")).toContainText("Reviewer finished", {
+  await showPull(page);
+  await expect(threadRow(page, "linus")).toContainText("Reviewer finished", {
     timeout: 30_000,
   });
-  await buttonIn(review(page), "Send all again").click();
+  await buttonIn(pullIn(page), "Send all again").click();
   await agentItem(page, "Reviewer").click();
-  await page.keyboard.press("Escape");
+  await showTab(page, "Commits");
 
   await expect(sinceSentRow(page, true)).toBeVisible();
 });

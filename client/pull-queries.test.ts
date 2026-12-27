@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ThreadPlace, ThreadsRead } from "../shared/pull-threads";
 import { mergeBase } from "../test/merge-base";
 import { pullThread, threadsRead } from "../test/pull-threads";
-import { inCommitsQuery, onGitHub, placesQuery, threadsQuery } from "./pull-queries";
+import { inCommitsQuery, onGitHub, placesQuery, rereads, threadsQuery } from "./pull-queries";
 
 const directory = "/repository";
 
@@ -264,4 +264,16 @@ test("a pull request of another host's than GitHub is reviewed as none is", () =
   expect(onGitHub(pullRequest)).toBe(pullRequest);
   expect(onGitHub({ ...pullRequest, host: "gitlab.com", isGitHub: false })).toBeUndefined();
   expect(onGitHub(null)).toBeUndefined();
+});
+
+test("the threads are read again as what shows them opens, but for within five seconds of when they last were, and until they first are, as they're being read then", () => {
+  const readAt = 60_000;
+
+  expect([0, 4999, 5000, 90_000].map((after) => rereads(readAt, readAt + after))).toStrictEqual([
+    false,
+    false,
+    true,
+    true,
+  ]);
+  expect(rereads(0, 90_000)).toBe(false);
 });

@@ -1,7 +1,16 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement, RefObject } from "react";
-import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { View } from "react-native";
 
 import type { changesRpc } from "../shared/changes";
@@ -15,6 +24,12 @@ import type { Open, OpenFile, SectionName, SidebarGroup } from "./groups";
 import type { ListedPages } from "./listed-commits";
 import { toOpenFile } from "./panel-keys";
 import type { KeptBase, Picking } from "./picker";
+import { PullReadContext } from "./pull-context";
+import { pullFocus } from "./pull-focus";
+import type { PullFocus } from "./pull-focus";
+import type { Folding } from "./pull-reviews";
+import { PullTab } from "./pull-tab";
+import { threadKey } from "./pull-threads";
 import { fileListWidth, fittedWidth } from "./resize";
 import { uncommittedUnlisted } from "./selecting";
 import { Separator } from "./separator";
@@ -24,6 +39,8 @@ import { selectedStop } from "./sidebar-stops";
 import { SidebarTabs } from "./sidebar-tabs";
 import { landingIn } from "./tab-focus";
 import type { Selected, SidebarTab } from "./tab-state";
+import { ThreadFocusContext } from "./thread-focus";
+import type { PullPlace } from "./thread-sections";
 import { fittingWidth, useLatest } from "./web";
 
 type Listed = RpcOutput<typeof changesRpc>;
@@ -119,6 +136,8 @@ interface SidebarFocus {
   selected: Selected | undefined;
   tab: SidebarTab | undefined;
   tabRef: RefObject<View | null>;
+  // Where focus moves in the pull request's.
+  pull: PullFocus;
   hidden: boolean;
   buttonRef: RefObject<View | null>;
   onShow: () => void;
@@ -126,13 +145,14 @@ interface SidebarFocus {
 
 // Has keys move focus into the sidebar as it shows its tab: in Files, to the open file's row or the
 // open group's heading, or with nothing open, where focus lands without them, the tab itself, or
-// without tabs the filter, or nowhere, and in Commits, to the row or heading of what's selected;
-// and while it's hidden, to its button, or show it. Has keys in the view of a file open the file
+// without tabs the filter, or nowhere, in Commits, to the row or heading of what's selected, and in
+// the pull request's, to where it last was; and while it's hidden, to its button, or show it. Has keys in the view of a file open the file
 // the sidebar lists after it or before it, whether it shows or not. Used where it's rendered, so
 // that what it lists takes focus by the time its tab shows.
 function useSidebarFocus({
   tab,
   tabRef,
+  pull,
   hidden,
   buttonRef,
   onShow,
@@ -141,33 +161,40 @@ function useSidebarFocus({
   const focus = useContext(KeyboardFocusContext);
   const latest = useLatest({ ...listed, onShow });
 
-  useLayoutEffect(
-    () =>
-      focus.addSidebar({
-        tab,
-        hidden,
-        toOpen: (orLanding) => {
-          const { open, selected } = latest.current;
+  useLayoutEffect(() => {
+    const enter: Record<SidebarTab, (orLanding: boolean) => void> = {
+      commits: () => {
+        const { selected } = latest.current;
 
-          const landing = landingIn(tab, focus, () => {
-            tabRef.current?.focus();
-          });
+        if (selected !== undefined) {
+          focus.toStop(selectedStop(selected));
+        }
+      },
+      files: (orLanding) => {
+        const landing = landingIn(tab, focus, () => {
+          tabRef.current?.focus();
+        });
 
-          if (tab !== "commits") {
-            toOpenFile(open, landing, orLanding);
-          } else if (selected !== undefined) {
-            focus.toStop(selectedStop(selected));
-          }
-        },
-        toButton: () => {
-          buttonRef.current?.focus();
-        },
-        show: () => {
-          latest.current.onShow();
-        },
-      }),
-    [focus, tab, tabRef, hidden, buttonRef, latest],
-  );
+        toOpenFile(latest.current.open, landing, orLanding);
+      },
+      pull: pull.toLast,
+    };
+
+    return focus.addSidebar({
+      tab,
+      hidden,
+      toOpen: (orLanding) => {
+        enter[tab ?? "files"](orLanding);
+      },
+      toListed: pull.toNearest,
+      toButton: () => {
+        buttonRef.current?.focus();
+      },
+      show: () => {
+        latest.current.onShow();
+      },
+    });
+  }, [focus, tab, tabRef, pull, hidden, buttonRef, latest]);
 
   useLayoutEffect(
     () =>
@@ -182,16 +209,82 @@ function useSidebarFocus({
   );
 }
 
+interface PullShown extends Folding {
+  focus: PullFocus;
+}
+
+// Where focus moves in the pull request's tab, and what's unfolded there, which outlive it, as another
+// tab shows in its place. A thread focused in the diff is where focus last was there too.
+function usePullTab(): PullShown {
+  const focus = useMemo(() => pullFocus(), []);
+  const [unfolded, setUnfolded] = useState<ReadonlySet<PullPlace>>(new Set());
+  const threads = useContext(ThreadFocusContext);
+
+  useEffect(
+    () =>
+      threads.subscribe(() => {
+        const id = threads.state();
+
+        if (id !== undefined) {
+          focus.reached(threadKey({ id }));
+        }
+      }),
+    [threads, focus],
+  );
+
+  const onFold = useCallback((place: PullPlace, isFolded: boolean) => {
+    setUnfolded((now) =>
+      isFolded ? new Set([...now].filter((each) => each !== place)) : new Set([...now, place]),
+    );
+  }, []);
+
+  return { focus, unfolded, onFold };
+}
+
+interface ShownProps extends SidebarProps {
+  groups: SidebarGroup[];
+  tab: SidebarTab | undefined;
+  tabRef: RefObject<View | null>;
+  uncommitted: number | undefined;
+  pull: PullShown;
+}
+
+// What the sidebar's tab that shows has: the pull request, or what's listed of the changes.
+function Shown({ pull, tab, ...props }: ShownProps): ReactElement {
+  const { compared, collapsed, onToggle, onSelect, controls, theme } = props;
+
+  const { pullRequest } = useContext(PullReadContext);
+
+  return tab === "pull" && pullRequest !== undefined ? (
+    <PullTab
+      pullRequest={pullRequest}
+      {...pull}
+      collapsed={collapsed}
+      onToggle={onToggle}
+      onOverview={() => {
+        onSelect("commits");
+      }}
+      questions={controls}
+      theme={theme}
+    />
+  ) : (
+    <SidebarList {...props} tab={tab} sinceReview={sinceReviewListed(compared)} />
+  );
+}
+
 // The bar at the sidebar's top, with its button and its tabs, and under it, the changed files, once
-// they're listed, beside the separator that resizes their list; or while the sidebar is hidden, only
-// its button, over the diff's top left corner, and the diff has all of the panel.
+// they're listed, or what else its tab that shows has, beside the separator that resizes it; or while
+// the sidebar is hidden, only its button, over the diff's top left corner, and the diff has all of the
+// panel.
 export function Sidebar(props: SidebarProps): ReactElement {
   const { compared, selected, sidebarTab, onSidebarTab, sidebarHidden, onSidebarHidden } = props;
   const { open, onOpen, filter, collapsed, width: kept, onWidth, panelWidth, theme } = props;
   const fileList = useId();
   const shownTab = useRef<View>(null);
   const button = useRef<View>(null);
-  const tab = tabShown(compared, sidebarTab);
+  const hasPull = useContext(PullReadContext).pullRequest !== undefined;
+  const tab = tabShown(compared, sidebarTab, hasPull);
+  const pull = usePullTab();
   const uncommitted = uncommittedListed(compared);
   const groups = groupsOf(compared, filter, open);
 
@@ -212,6 +305,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
     selected,
     tab,
     tabRef: shownTab,
+    pull: pull.focus,
     hidden: sidebarHidden,
     buttonRef: button,
     onShow: () => {
@@ -236,13 +330,13 @@ export function Sidebar(props: SidebarProps): ReactElement {
           theme={theme}
         />
         {look.listed ? (
-          <SidebarList
+          <Shown
             {...props}
             groups={groups}
             tab={tab}
             tabRef={shownTab}
             uncommitted={uncommitted}
-            sinceReview={sinceReviewListed(compared)}
+            pull={pull}
           />
         ) : null}
       </View>

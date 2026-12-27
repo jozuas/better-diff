@@ -1,169 +1,56 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import type { Reply } from "../shared/replies";
-import { pullThread, pullThreads, threadComment } from "../test/pull-threads";
-import { replyOf } from "../test/replies";
-import type { ListPlace } from "./list-focus";
-import { listedThreads } from "./pull-threads";
+import { pullThread, threadComment } from "../test/pull-threads";
 import type { ListedThread } from "./pull-threads";
-import { replyKey } from "./replying";
 import {
-  afterResolved,
-  isWhole,
-  lineSaid,
-  listingShown,
-  resolvedLabel,
-  showLabel,
+  hunkEnd,
+  marksOf,
+  repliesSaid,
+  rowLabel,
+  rowTint,
+  unfoldedIn,
+  wholeWhere,
   whereSaid,
 } from "./thread-listing";
-import type { FileThreads } from "./thread-listing";
+import { markOf } from "./thread-said";
 
-const line = { path: "a.txt", side: "new", line: 3 } as const;
+const target = { path: "src/a.txt", side: "new", line: 3 } as const;
+const lineRange = { ...target, start: { side: "new", line: 1 } } as const;
 
-// Those of the replies that are to the thread.
-function repliesTo(pending: readonly Reply[]) {
-  return (thread: string) => pending.filter((reply) => reply.thread === thread);
-}
-
-// What the review lists of the threads and the replies.
-function listingOf(listed: readonly ListedThread[], pending: readonly Reply[] = []) {
-  return listingShown({ listed }, { pending, to: repliesTo(pending) }, false).listing;
-}
-
-// Threads, as the review lists them, and replies pending, each with an ID of its own, to those or to
-// one that's gone.
-const shown = fc.record({
-  threads: pullThreads,
-  replied: fc.array(fc.constantFrom("t1", "t2", "t3", "gone"), { maxLength: 6 }),
-  showsResolved: fc.boolean(),
-});
-
-function threadsOf(files: readonly FileThreads[]): ListedThread[] {
-  return files.flatMap(({ threads }) => threads);
-}
-
-test("the review lists each thread once, under its file, the resolved ones apart, and each reply once, after its thread, or apart where that's gone", () => {
-  fc.assert(
-    fc.property(shown, ({ threads, replied }) => {
-      const pending = replied.map((thread, at) => replyOf({ id: at + 1, thread }));
-      const listed = listedThreads(threads, new Map());
-      const { unresolved, resolved, resolvedCount, strays } = listingOf(listed, pending);
-      const files = [...unresolved, ...resolved];
-
-      expect(threadsOf(files)).toStrictEqual(listed);
-      expect(threadsOf(resolved)).toStrictEqual(listed.slice(listed.length - resolvedCount));
-      expect(threadsOf(unresolved).every(({ thread }) => !thread.isResolved)).toBe(true);
-      expect(files.every(({ path, threads: its }) => its.every((each) => each.path === path))).toBe(
-        true,
-      );
-      expect(strays.length + threads.flatMap(({ id }) => repliesTo(pending)(id)).length).toBe(
-        pending.length,
-      );
-    }),
-  );
-});
-
-test("a file's threads are under it once among the unresolved ones, and once among the resolved ones", () => {
-  fc.assert(
-    fc.property(pullThreads, (threads) => {
-      const { unresolved, resolved } = listingOf(listedThreads(threads, new Map()));
-
-      for (const files of [unresolved, resolved]) {
-        expect(new Set(files.map(({ path }) => path)).size).toBe(files.length);
-      }
-    }),
-  );
-});
-
-// Two replies pending to the first of three threads, one to the second, and one to one that's gone.
-function withReplies() {
-  const pending = [
-    replyOf({ id: 1, thread: "t1" }),
-    replyOf({ id: 2, thread: "t2" }),
-    replyOf({ id: 3, thread: "t1" }),
-    replyOf({ id: 4, thread: "gone" }),
-  ];
-
-  return { pending, to: repliesTo(pending) };
-}
-
-test("keys go through all that the review lists of the pull request, each thread before its replies, and the resolved ones after what shows them, once they show", () => {
-  const { places } = listingShown(
-    {
-      listed: listedThreads(
-        [
-          pullThread({ id: "t1" }),
-          pullThread({ id: "t2", isResolved: true }),
-          pullThread({ id: "t3", comments: [threadComment({ written: 1 })] }),
-        ],
-        new Map(),
-      ),
-    },
-    withReplies(),
-    true,
-  );
-
-  expect(places).toStrictEqual([
-    "thread:t1",
-    "reply:1",
-    "reply:3",
-    "thread:t3",
-    "reply:4",
-    "resolved",
-    "thread:t2",
-    "reply:2",
-  ]);
-});
-
-test("keys go through no resolved threads until they show, nor to what shows them where there are none, and there's nothing outside the panel", () => {
-  const listed = listedThreads(
-    [pullThread(), pullThread({ id: "t2", isResolved: true })],
-    new Map(),
-  );
-
-  expect(listingShown({ listed }, withReplies(), false).places).toStrictEqual([
-    "thread:t1",
-    "reply:1",
-    "reply:3",
-    "reply:4",
-    "resolved",
-  ]);
-  expect(listingShown({ listed: listed.slice(0, 1) }, undefined, true).places).toStrictEqual([
-    "thread:t1",
-  ]);
-  expect(listingShown(undefined, undefined, true)).toStrictEqual({
-    listing: { unresolved: [], resolved: [], resolvedCount: 0, strays: [] },
-    places: [],
-  });
-});
-
-test("as a thread's resolved from the review, focus moves to what's after it, but for its own replies, or else before it", () => {
-  const { to } = withReplies();
-  const order: ListPlace[] = [7, "thread:t1", replyKey(1), replyKey(3), "thread:t3", "resolved"];
-
-  expect(afterResolved(order, "t1", to)).toBe("thread:t3");
-  expect(afterResolved(order.slice(0, 4), "t1", to)).toBe(7);
-  expect(afterResolved(order.slice(1, 4), "t1", to)).toBe("message");
-});
-
-// The thread of a.txt as the review lists it, at the lines, or on none here, for why.
-function listedAt(
-  target: ListedThread["target"],
-  why: Extract<ListedThread["place"], { kind: "nowhere" }>["why"] = "gone",
-): ListedThread {
-  const { position } = pullThread();
-
+// A thread of src/a.txt, on the line, or lines, or until it's known where it is, on none.
+function listedAt(at: ListedThread["target"], given: Partial<ListedThread> = {}): ListedThread {
   return {
-    thread: pullThread({ position: { ...position, text: "const a = 1;" } }),
+    thread: pullThread(),
+    path: "src/a.txt",
+    place: at === undefined ? undefined : { kind: "lines", on: [at] },
     inCommits: undefined,
-    path: "a.txt",
-    place:
-      target === undefined ? { kind: "nowhere", why, path: null } : { kind: "lines", on: [target] },
-    target,
+    target: at,
     file: undefined,
+    ...given,
   };
 }
+
+const unplaced = listedAt(target, { place: undefined });
+
+function nowhere(why: Extract<ListedThread["place"], { kind: "nowhere" }>["why"]): ListedThread {
+  return listedAt(undefined, { place: { kind: "nowhere", why, path: null } });
+}
+
+test("a row says its thread's file by name, and its line, or lines, where it's on any, and whole, the file's path", () => {
+  const said = [target, lineRange, undefined].map((at) => {
+    const listed = listedAt(at);
+
+    return [whereSaid(listed), wholeWhere(listed)];
+  });
+
+  expect(said).toStrictEqual([
+    ["a.txt:3", "src/a.txt:3"],
+    ["a.txt:1\u20133", "src/a.txt:1\u20133"],
+    ["a.txt", "src/a.txt"],
+  ]);
+  expect(whereSaid({ path: "a.txt", target: undefined })).toBe("a.txt");
+});
 
 test.each([
   ["file", "On the file"],
@@ -172,38 +59,133 @@ test.each([
   ["missing", "Its commit couldn't be fetched"],
   ["unread", "Its file couldn't be read"],
 ] as const)("a thread without a line here, as for %s, says why", (why, said) => {
-  const listed = listedAt(undefined, why);
-
-  expect([whereSaid(listed), lineSaid(listed)]).toStrictEqual([said, ""]);
+  expect(marksOf(nowhere(why), "unresolved")).toStrictEqual([said]);
 });
 
-test("a thread says its line's number here, and its text, where GitHub gives it, or the numbers of its lines", () => {
-  const listed = listedAt(line);
-  const { place } = listed;
+test("a thread says whether it's resolved where the others of its section aren't as it is", () => {
+  const resolved = listedAt(target, { thread: pullThread({ isResolved: true }) });
+  const open = listedAt(target);
+  const sections = ["waiting", "unresolved", "resolved"] as const;
 
-  expect([whereSaid(listed), lineSaid(listed)]).toStrictEqual(["const a = 1;", "3"]);
-  expect(showLabel(listed)).toBe("Show thread on line 3 of a.txt");
-  expect(showLabel(listedAt({ ...line, start: { side: "new", line: 1 } }))).toBe(
-    "Show thread on lines 1\u20133 of a.txt",
+  expect(sections.map((section) => marksOf(resolved, section))).toStrictEqual([
+    ["Resolved"],
+    ["Resolved"],
+    [],
+  ]);
+  expect(sections.map((section) => marksOf(open, section))).toStrictEqual([[], [], ["Unresolved"]]);
+});
+
+test("a thread the pull request has moved on from says it's outdated, after what else it says", () => {
+  const { position } = pullThread();
+
+  const gone = pullThread({
+    isResolved: true,
+    isOutdated: true,
+    position: { ...position, now: null },
+  });
+
+  expect(marksOf({ thread: gone, place: nowhere("gone").place }, "waiting")).toStrictEqual([
+    "Resolved",
+    "Its line is gone",
+    "Outdated",
+  ]);
+});
+
+test("a thread whose lines have changed since says so in its row as it does under them, and beside that it's resolved", () => {
+  const place: ListedThread["place"] = {
+    kind: "lines",
+    on: [],
+    change: {
+      how: "changed",
+      by: "uncommitted",
+      was: [{ text: "const a = 1;", isKept: false }],
+      instead: [],
+    },
+  };
+
+  const thread = pullThread();
+
+  expect(markOf(thread, place)).toBe("Changed, not committed");
+  expect(marksOf({ thread, place }, "unresolved")).toStrictEqual(["Changed, not committed"]);
+  expect(marksOf({ thread: pullThread({ isResolved: true }), place }, "waiting")).toStrictEqual([
+    "Resolved",
+    "Changed, not committed",
+  ]);
+});
+
+test("a thread with answers says who wrote the last, how it starts, and how many comments there are", () => {
+  const thread = pullThread({
+    comments: [threadComment(), threadComment({ author: "grace", body: "Good **catch**" })],
+  });
+
+  expect(repliesSaid(thread)).toStrictEqual({
+    author: "grace",
+    start: "Good catch",
+    count: "2 comments",
+  });
+  expect(repliesSaid(pullThread({ comments: [threadComment()] }))).toBeUndefined();
+});
+
+test("a row's read aloud as all that it shows, with its file's whole path", () => {
+  const thread = pullThread({
+    isResolved: true,
+    comments: [
+      threadComment({ author: "grace", body: "Use `SCAN`" }),
+      threadComment({ author: "ada" }),
+    ],
+  });
+
+  expect(rowLabel(listedAt(target, { thread }), "waiting", true)).toBe(
+    "grace on line 3 of src/a.txt: Use SCAN, 2 comments, the last by ada, new, Resolved",
   );
-  expect(whereSaid({ thread: pullThread(), place })).toBe("");
+
+  const one = pullThread({ comments: [threadComment({ author: "grace", body: "Why?" })] });
+
+  expect(rowLabel(listedAt(lineRange, { thread: one }), "unresolved", false)).toBe(
+    "grace on lines 1\u20133 of src/a.txt: Why?",
+  );
+  expect(rowLabel(listedAt(undefined, { thread: one }), "unresolved", false)).toBe(
+    "grace on src/a.txt: Why?",
+  );
 });
 
-test("a thread says its text on GitHub alone until it's known where it is here", () => {
-  const { thread, path } = listedAt(line);
-
-  expect(whereSaid({ thread, place: undefined })).toBe("const a = 1;");
-  expect(showLabel({ target: undefined, path })).toBe("Show thread on a.txt");
+test("a row's tinted while it's the current one, whether or not the pointer's over it, and more faintly while it's only that", () => {
+  expect([
+    rowTint(true, true),
+    rowTint(true, false),
+    rowTint(false, true),
+    rowTint(false, false),
+  ]).toStrictEqual(["current", "current", "hovered", "plain"]);
 });
 
-test("the review shows all of a thread that no diff here shows, but how it starts until it's known where it is", () => {
-  const listed = listedAt(line);
+test("a thread unfolds in its row where no diff shows it, once that's known", () => {
+  const shown = { group: "modified", path: "src/a.txt" } as const;
 
-  expect(isWhole(listed)).toBe(true);
-  expect(isWhole({ ...listed, file: { group: "modified", path: "a.txt" } })).toBe(false);
-  expect(isWhole({ ...listed, place: undefined })).toBe(false);
+  expect([true, false].map((isUnfolded) => unfoldedIn(nowhere("file"), isUnfolded))).toStrictEqual([
+    true,
+    false,
+  ]);
+  expect(unfoldedIn(listedAt(target, { file: shown }), true)).toBeUndefined();
+  expect(unfoldedIn(unplaced, true)).toBeUndefined();
 });
 
-test("what shows the resolved threads says how many there are", () => {
-  expect(resolvedLabel(3)).toBe("3 resolved");
+test("of the lines GitHub shows with a thread, its last four show, the one it's on being the last, and never the hunk's header", () => {
+  const hunk = fc.array(fc.constantFrom(" a", "+b", "-c", "+@@ d @@", " "), {
+    minLength: 1,
+    maxLength: 8,
+  });
+
+  fc.assert(
+    fc.property(
+      hunk,
+      fc.constantFrom("", "@@ -1,8 +1,8 @@\n", "@@ -1 +1 @@ read()\n"),
+      (shown, header) => {
+        const ending = hunkEnd(`${header}${shown.join("\n")}`).split("\n");
+
+        expect(ending).toHaveLength(Math.min(4, shown.length));
+        expect(shown.slice(-ending.length)).toStrictEqual(ending);
+      },
+    ),
+  );
+  expect(hunkEnd("@@ -1 +1 @@")).toBe("");
 });

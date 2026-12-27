@@ -5,7 +5,9 @@ import type { ThreadChange, ThreadPlace } from "../shared/pull-threads";
 import { pullThread, threadComment } from "../test/pull-threads";
 import {
   authorOf,
+  commentStart,
   hiddenSaid,
+  lastReply,
   markOf,
   pageOf,
   resolvedSaid,
@@ -99,8 +101,8 @@ test("a thread's page is its first comment's", () => {
 });
 
 test("the start of a thread is the words its first comment starts with, on one line, or that it's hidden, and why", () => {
-  const word = fc.string({ unit: fc.constantFrom("a", "é", "`", "*"), minLength: 1, maxLength: 8 });
-  const space = fc.constantFrom(" ", "\n", "\r\n", "\t", "\n\n    ");
+  const word = fc.string({ unit: fc.constantFrom("a", "é", "7"), minLength: 1, maxLength: 8 });
+  const space = fc.constantFrom(" ", "\n", "\r\n", "\t", "\n\n");
 
   fc.assert(
     fc.property(fc.array(fc.tuple(space, word), { maxLength: 8 }), space, (words, end) => {
@@ -115,6 +117,27 @@ test("the start of a thread is the words its first comment starts with, on one l
     hiddenSaid("spam"),
   );
   expect(hiddenSaid("spam")).toBe("Hidden as spam");
+});
+
+test("the start of a comment is what it says as text, without Markdown's marks", () => {
+  expect(
+    commentStart(threadComment({ body: "Use **`SCAN`**, or [a set](https://redis.io)" })),
+  ).toBe("Use SCAN, or a set");
+  expect(commentStart(threadComment({ hidden: "spam" }))).toBe("Hidden as spam");
+});
+
+test("the last answer to a thread is its last comment after the first that GitHub shows, or where it hides them all, the last", () => {
+  const first = threadComment();
+  const said = threadComment({ id: "c2" });
+  const spam = threadComment({ hidden: "spam" });
+  const hidden = threadComment({ id: "c3", hidden: "spam" });
+
+  expect(lastReply({ comments: [first, said] })).toBe(said);
+  expect(lastReply({ comments: [first, said, hidden] })).toBe(said);
+  expect(
+    [[], [spam], [spam, spam]].map((before) => lastReply({ comments: [first, ...before, hidden] })),
+  ).toStrictEqual([hidden, hidden, hidden]);
+  expect(lastReply({ comments: [first] })).toBeUndefined();
 });
 
 test("the start of a thread leaves out what no line has room for", () => {

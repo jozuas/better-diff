@@ -131,7 +131,7 @@ export function useFocusReturn(open: boolean, panel: string): FocusReturn {
 }
 
 // What has focus that has moved from the comment, as it went, to the lines it was on, move on to the
-// thread the review lists in its place, if it was posted, once a diff shows it, unless focus, or
+// thread the sidebar lists in its place, if it was posted, once a diff shows it, unless focus, or
 // what's selected, has moved on by then.
 export function useTakenPlace(listed: readonly ListedThread[]): (comment: ReviewComment) => void {
   const focus = useContext(KeyboardFocusContext);

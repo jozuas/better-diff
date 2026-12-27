@@ -3,7 +3,7 @@ import { createContext } from "react";
 import type { Reply, ReplyChange } from "../shared/replies";
 import { bodyOf } from "../shared/review";
 import { idAfter } from "./comments";
-import type { CommentKey } from "./focus-into";
+import type { ListedKey } from "./focus-into";
 import type { WrittenNowhere } from "./placing";
 import { placeOf } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
@@ -21,12 +21,15 @@ export interface KeptReplies {
 export const KeptRepliesContext = createContext<KeptReplies | undefined>(undefined);
 
 // A reply being written to a thread, by its ID on GitHub: a new one, or an edit of the one with the id,
-// with what that said as it started, at the thread's end, under its line, or in the review's list.
+// with what that said as it started, at the thread's end, under its line, or where the sidebar lists it.
 export interface Replying {
   thread: string;
   id: number | undefined;
   said: string;
   where: "line" | "list";
+  // Whether it was started with focus on the thread's row in the sidebar, which focus goes back to once
+  // it's saved or left.
+  fromRow?: boolean;
 }
 
 // The replies pending to the threads of the branch's pull request, and what writes them, one at a time,
@@ -39,7 +42,7 @@ export interface Replies {
   // The one being written, if any.
   replying: Replying | undefined;
   // Starts a new one, but where that's being written there already.
-  onReply: (thread: string, where: Replying["where"]) => void;
+  onReply: (thread: string, where: Replying["where"], fromRow?: boolean) => void;
   onEdit: (reply: Reply, where: Replying["where"]) => void;
   // What's written of it, kept apart from where it's written, which goes while its thread shows
   // nowhere, and comes back with it.
@@ -61,14 +64,19 @@ export function repliesOn(replies: readonly Reply[], page: string | undefined): 
   return replies.filter(({ pullRequest }) => pullRequest === page);
 }
 
-// What's being written there to the thread with the ID, if anything: under its line, or in the
-// review's list.
+// What's being written there to the thread with the ID, if anything: under its line, or where the
+// sidebar lists it.
 export function writtenThere(
   replying: Replying | undefined,
   thread: string,
   where: Replying["where"],
 ): Replying | undefined {
   return replying?.thread === thread && replying.where === where ? replying : undefined;
+}
+
+// Whether what's being written was started with focus on its thread's row in the sidebar.
+export function startedInRow(replying: Replying | undefined): boolean {
+  return replying?.fromRow === true;
 }
 
 // Whether a new reply to the thread with the ID is being written there.
@@ -112,7 +120,7 @@ function replySaved(
 }
 
 // What the reply with the id takes focus as, and is shown as.
-export function replyKey(id: number): CommentKey {
+export function replyKey(id: number): ListedKey {
   return `reply:${id}`;
 }
 
@@ -143,9 +151,9 @@ export function repliesOf(
     to: (thread) => pending.filter((reply) => reply.thread === thread),
     pending,
     replying,
-    onReply: (thread, where) => {
+    onReply: (thread, where, fromRow = false) => {
       if (!isReplying(replying, thread, where)) {
-        start({ thread, id: undefined, said: "", where });
+        start({ thread, id: undefined, said: "", where, fromRow });
       }
     },
     onEdit: ({ thread, id, body }, where) => {
@@ -179,7 +187,7 @@ export function repliesOf(
   };
 }
 
-// The replies pending to the threads the review lists, as keys visit them, each in the diff that shows
+// The replies pending to the threads as they're listed, as keys visit them, each in the diff that shows
 // its thread, if one does, and it isn't folded there.
 export function visitableReplies(
   listed: readonly ListedThread[],

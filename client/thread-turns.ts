@@ -1,0 +1,79 @@
+import type { PullReview, PullThread, ThreadComment, ThreadsRead } from "../shared/pull-threads";
+
+type Commented = Pick<PullThread, "comments">;
+
+// Who reads the pull request, as GitHub knows them, and whether it's their own.
+export type Reader = Pick<ThreadsRead, "viewer" | "isOwn">;
+
+// The comments of a thread that GitHub doesn't hide.
+function said({ comments }: Commented): ThreadComment[] {
+  return comments.filter(({ hidden }) => hidden === null);
+}
+
+// Whether GitHub hides all that a thread says.
+export function isHidden(thread: Commented): boolean {
+  return said(thread).length === 0;
+}
+
+// Whether a thread counts as one still to resolve, as one GitHub hides all of doesn't.
+export function isUnresolved(thread: Pick<PullThread, "comments" | "isResolved">): boolean {
+  return !thread.isResolved && !isHidden(thread);
+}
+
+// Whether a thread waits for the reader: someone else has the last word in it, and it's on their own
+// pull request, or they've written in it. Of one that's resolved, only where that's likely to have been
+// written since, as GitHub doesn't say when it was resolved: not by who resolved it, nor where that was
+// the reader, and after something of the reader's, or on their own pull request, of someone else's.
+export function isWaiting(
+  thread: Pick<PullThread, "comments" | "isResolved" | "resolvedBy">,
+  { viewer, isOwn }: Reader,
+): boolean {
+  const last = said(thread).at(-1);
+
+  if (last === undefined || last.author === viewer) {
+    return false;
+  }
+
+  const { comments, isResolved, resolvedBy } = thread;
+  const hasWritten = comments.some(({ author }) => author === viewer);
+
+  if (!isResolved) {
+    return isOwn || hasWritten;
+  }
+
+  return (
+    resolvedBy !== viewer &&
+    resolvedBy !== last.author &&
+    (hasWritten || (isOwn && comments.some(({ author }) => author !== last.author)))
+  );
+}
+
+// When the viewer last wrote on the pull request, in a review of theirs or a thread, in milliseconds
+// since 1970, if they have.
+export function lastWordOf({
+  viewer,
+  threads,
+  reviews,
+}: Pick<ThreadsRead, "viewer" | "threads" | "reviews">): number | undefined {
+  const words = [
+    ...reviews.map(({ author, submitted }: PullReview) => ({ author, at: submitted })),
+    ...threads.flatMap(({ comments }) =>
+      comments.map(({ author, written }) => ({ author, at: written })),
+    ),
+  ].filter(({ author }) => author === viewer);
+
+  return words.length === 0 ? undefined : Math.max(...words.map(({ at }) => at));
+}
+
+// Whether someone else has written in the thread since the viewer's last word on the pull request, if
+// they've had one, and they haven't resolved it.
+export function isNew(
+  thread: Pick<PullThread, "comments" | "isResolved" | "resolvedBy">,
+  viewer: string,
+  lastWord = Infinity,
+): boolean {
+  return (
+    !(thread.isResolved && thread.resolvedBy === viewer) &&
+    said(thread).some(({ author, written }) => author !== viewer && written > lastWord)
+  );
+}

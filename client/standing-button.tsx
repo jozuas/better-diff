@@ -1,0 +1,123 @@
+import type { PluginTheme } from "@getpaseo/plugin";
+import type { ReactElement } from "react";
+import { Fragment, useContext, useMemo, useSyncExternalStore } from "react";
+import { StyleSheet, Text, View } from "react-native";
+
+import { Ago } from "./ago-label";
+import { FontSizesContext } from "./fonts";
+import { Hoverable, TintLayer } from "./hoverable";
+import { restMark } from "./key-events";
+import { chordOf } from "./keymap";
+import { PullReadContext, PullThreadsContext } from "./pull-context";
+import { standingLabel, standingOf } from "./pull-standing";
+import type { StandingPart } from "./pull-standing";
+import { ShortcutTip } from "./shortcut-tip";
+import { shortcutText } from "./shortcuts";
+import { ThreadFocusContext } from "./thread-focus";
+import { onMac } from "./web";
+
+function useStyles(theme: PluginTheme) {
+  const fonts = useContext(FontSizesContext);
+
+  return useMemo(
+    () =>
+      StyleSheet.create({
+        button: { flexShrink: 1, minWidth: 0, borderRadius: 6 },
+        face: {
+          height: fonts.button,
+          justifyContent: "center",
+          paddingHorizontal: 6,
+          borderRadius: 6,
+          overflow: "hidden",
+        },
+        parts: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
+        warning: { color: theme.colors.statusWarning },
+        // From its left edge, which is by the diff's.
+        tip: {
+          top: "auto",
+          bottom: "100%",
+          left: 0,
+          right: "auto",
+          marginTop: 0,
+          marginBottom: 4,
+        },
+      }),
+    [theme, fonts],
+  );
+}
+
+interface PartProps {
+  part: StandingPart;
+  theme: PluginTheme;
+}
+
+function Part({ part: { said, since, isWarning }, theme }: PartProps): ReactElement {
+  const styles = useStyles(theme);
+
+  return (
+    <>
+      <Text style={isWarning && styles.warning}>{said}</Text>
+      {since === undefined ? null : (
+        <>
+          {" · "}
+          <Ago since={since} isWithin theme={theme} />
+        </>
+      )}
+    </>
+  );
+}
+
+// What the branch's pull request stands at now, in parts.
+function useStanding(): StandingPart[] {
+  const pull = useContext(PullReadContext);
+  const threads = useContext(PullThreadsContext);
+  const focused = useContext(ThreadFocusContext);
+  const thread = useSyncExternalStore(focused.subscribe, focused.state);
+
+  return standingOf(pull, threads?.listed ?? [], thread);
+}
+
+interface StandingButtonProps {
+  // Shows the pull request in the sidebar.
+  onPull: () => void;
+  theme: PluginTheme;
+}
+
+// What the branch's pull request stands at, while it has one, which shows it in the sidebar once
+// pressed, as its key does.
+export function StandingButton({ onPull, theme }: StandingButtonProps): ReactElement | null {
+  const styles = useStyles(theme);
+  const parts = useStanding();
+
+  return parts.length === 0 ? null : (
+    <Hoverable
+      accessibilityRole="button"
+      accessibilityLabel={standingLabel(parts)}
+      dataSet={restMark}
+      style={styles.button}
+      onPress={onPull}
+    >
+      {({ hovered, pressed }) => (
+        <>
+          <View style={styles.face}>
+            <TintLayer color={theme.colors.foreground} hovered={hovered} pressed={pressed} />
+            <Text selectable={false} numberOfLines={1} style={styles.parts}>
+              {parts.map((part, at) => (
+                <Fragment key={part.said}>
+                  {at === 0 ? null : " · "}
+                  <Part part={part} theme={theme} />
+                </Fragment>
+              ))}
+            </Text>
+          </View>
+          <ShortcutTip
+            shortcut={shortcutText(chordOf("panel", "pull", onMac()), onMac())}
+            resting={hovered && !pressed}
+            style={styles.tip}
+            theme={theme}
+          />
+        </>
+      )}
+    </Hoverable>
+  );
+}

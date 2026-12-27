@@ -1,123 +1,7 @@
-import type { Reply } from "../shared/replies";
 import { rangeNumbers } from "./comments";
-import { afterDeleted } from "./list-focus";
-import type { ListPlace } from "./list-focus";
-import { threadKey } from "./pull-threads";
+import type { ThreadSection } from "./groups";
 import type { ListedThread } from "./pull-threads";
-import { replyKey } from "./replying";
-import type { Replies } from "./replying";
-
-// The threads the review lists of a file, by its path.
-export interface FileThreads {
-  path: string;
-  threads: ListedThread[];
-}
-
-// What the review lists of the pull request: the threads that aren't resolved, by file, those that
-// are, and how many, and the replies pending to threads it no longer has, as one deleted on GitHub.
-export interface ThreadListing {
-  unresolved: FileThreads[];
-  resolved: FileThreads[];
-  resolvedCount: number;
-  strays: readonly Reply[];
-}
-
-// The threads by the file each is of, in their order, which has those of a file after one another.
-function byFile(listed: readonly ListedThread[]): FileThreads[] {
-  const files: FileThreads[] = [];
-
-  for (const thread of listed) {
-    const last = files.at(-1);
-
-    if (last?.path === thread.path) {
-      last.threads.push(thread);
-    } else {
-      files.push({ path: thread.path, threads: [thread] });
-    }
-  }
-
-  return files;
-}
-
-// What the review lists of the threads, as they're listed, and of the replies pending.
-function threadListing(listed: readonly ListedThread[], pending: readonly Reply[]): ThreadListing {
-  const resolved = listed.filter(({ thread }) => thread.isResolved);
-  const ids = new Set(listed.map(({ thread }) => thread.id));
-
-  return {
-    unresolved: byFile(listed.filter(({ thread }) => !thread.isResolved)),
-    resolved: byFile(resolved),
-    resolvedCount: resolved.length,
-    strays: pending.filter(({ thread }) => !ids.has(thread)),
-  };
-}
-
-// The places in the review of the files' threads, each before the replies pending to it.
-function placesOf(files: readonly FileThreads[], to: Replies["to"]): ListPlace[] {
-  const places: ListPlace[] = [];
-
-  for (const { thread } of files.flatMap(({ threads }) => threads)) {
-    places.push(threadKey(thread), ...to(thread.id).map(({ id }) => replyKey(id)));
-  }
-
-  return places;
-}
-
-// The places in the review of all that it lists of the pull request, in its order: the resolved
-// threads after what shows them, once they show.
-function threadPlaces(
-  { unresolved, resolved, resolvedCount, strays }: ThreadListing,
-  to: Replies["to"],
-  showsResolved: boolean,
-): ListPlace[] {
-  return [
-    ...placesOf(unresolved, to),
-    ...strays.map(({ id }) => replyKey(id)),
-    ...(resolvedCount === 0 ? [] : ["resolved" as const]),
-    ...(showsResolved ? placesOf(resolved, to) : []),
-  ];
-}
-
-function none(): [] {
-  return [];
-}
-
-// What the review lists of the pull request, and where in it.
-export interface ListingShown {
-  listing: ThreadListing;
-  places: ListPlace[];
-}
-
-// The same, of the threads and the replies pending as the panel has them, which is nothing outside it.
-export function listingShown(
-  threads: { listed: readonly ListedThread[] } | undefined,
-  replies: Pick<Replies, "pending" | "to"> | undefined,
-  showsResolved: boolean,
-): ListingShown {
-  const listing = threadListing(threads?.listed ?? [], replies?.pending ?? []);
-
-  return { listing, places: threadPlaces(listing, replies?.to ?? none, showsResolved) };
-}
-
-// Where focus moves in the review, which has those places after its message, as the thread's resolved
-// or unresolved there, which takes it, with the replies pending to it, to the others that are.
-export function afterResolved(
-  order: readonly ListPlace[],
-  thread: string,
-  to: Replies["to"],
-): ListPlace {
-  const its = new Set<ListPlace>(to(thread).map(({ id }) => replyKey(id)));
-
-  return afterDeleted(
-    order.filter((place) => !its.has(place)),
-    threadKey({ id: thread }),
-  );
-}
-
-// What shows the resolved threads says.
-export function resolvedLabel(count: number): string {
-  return `${count} resolved`;
-}
+import { authorOf, commentStart, lastReply, markOf, starterOf, threadStart } from "./thread-said";
 
 // Why a thread shows under no line here.
 const unplaced = {
@@ -128,32 +12,110 @@ const unplaced = {
   unread: "Its file couldn't be read",
 } as const;
 
-// What the review says of where a thread is, before how it starts: the text of its line, where GitHub
-// gives it, or why it's on none here.
-export function whereSaid({ thread, place }: Pick<ListedThread, "thread" | "place">): string {
-  return place?.kind === "nowhere" ? unplaced[place.why] : (thread.position.text ?? "");
+// The number of a thread's line, or the numbers of its lines, or until it's placed, and where it's on
+// none, none.
+function lineSaid({ target }: Pick<ListedThread, "target">): string | undefined {
+  return target === undefined ? undefined : (rangeNumbers(target) ?? String(target.line));
 }
 
-// The number of a thread's line, or the numbers of its lines, as the review has them, or until it's
-// placed, and where it's on none, none.
-export function lineSaid({ target }: Pick<ListedThread, "target">): string {
-  return target === undefined ? "" : (rangeNumbers(target) ?? String(target.line));
+// Where a thread is: its file's name, and its line, or lines, once they're known, where it's on any.
+export function whereSaid(listed: Pick<ListedThread, "target" | "path">): string {
+  const name = listed.path.slice(listed.path.lastIndexOf("/") + 1);
+  const line = lineSaid(listed);
+
+  return line === undefined ? name : `${name}:${line}`;
 }
 
-// What the button that shows a thread in its diff is called: by its line, or its lines, once it's known
-// where they are.
-export function showLabel({ target, path }: Pick<ListedThread, "target" | "path">): string {
-  if (target === undefined) {
-    return `Show thread on ${path}`;
+// The same, whole.
+export function wholeWhere(listed: Pick<ListedThread, "target" | "path">): string {
+  const line = lineSaid(listed);
+
+  return line === undefined ? listed.path : `${listed.path}:${line}`;
+}
+
+// What a thread's row is marked with, in the section it's in: that it's resolved, or no longer is, where
+// that section's threads aren't, or are, why it's on no line here, and what the thread's marked as there:
+// how its lines have changed, or that it's on none of the pull request's any more.
+export function marksOf(
+  { thread, place }: Pick<ListedThread, "thread" | "place">,
+  section: ThreadSection,
+): string[] {
+  const { isResolved } = thread;
+  const inPlace = isResolved === (section === "resolved");
+  const mark = markOf(thread, place);
+
+  return [
+    ...(inPlace ? [] : [isResolved ? "Resolved" : "Unresolved"]),
+    ...(place?.kind === "nowhere" ? [unplaced[place.why]] : []),
+    ...(mark === undefined ? [] : [mark]),
+  ];
+}
+
+function countSaid(comments: number): string {
+  return `${comments} comments`;
+}
+
+// What there is to say of the answers to a thread, if there are any: who wrote the last, what it says,
+// and how many comments there are.
+export function repliesSaid(
+  thread: ListedThread["thread"],
+): { author: string; start: string; count: string } | undefined {
+  const last = lastReply(thread);
+
+  return last === undefined
+    ? undefined
+    : {
+        author: authorOf(last),
+        start: commentStart(last),
+        count: countSaid(thread.comments.length),
+      };
+}
+
+// All that a thread's row says, as it's read aloud.
+export function rowLabel(
+  listed: Pick<ListedThread, "thread" | "target" | "path" | "place">,
+  section: ThreadSection,
+  isNew: boolean,
+): string {
+  const { thread, target, path } = listed;
+  const line = lineSaid(listed);
+  const where = `${target?.start === undefined ? "line" : "lines"} ${line} of ${path}`;
+  const replies = repliesSaid(thread);
+
+  return [
+    `${starterOf(thread)} on ${line === undefined ? path : where}: ${threadStart(thread)}`,
+    ...(replies === undefined ? [] : [`${replies.count}, the last by ${replies.author}`]),
+    ...(isNew ? ["new"] : []),
+    ...marksOf(listed, section),
+  ].join(", ");
+}
+
+// What a row of the pull request's tab is tinted as.
+export function rowTint(current: boolean, hovered: boolean): "current" | "hovered" | "plain" {
+  if (current) {
+    return "current";
   }
 
-  const named = target.start === undefined ? "line" : "lines";
-
-  return `Show thread on ${named} ${lineSaid({ target })} of ${path}`;
+  return hovered ? "hovered" : "plain";
 }
 
-// Whether the review shows all of a thread, rather than how it starts: once it's known that no diff
-// here shows it.
-export function isWhole({ place, file }: Pick<ListedThread, "place" | "file">): boolean {
-  return place !== undefined && file === undefined;
+// Whether a thread's unfolded in its row, given whether it's to be, where it unfolds there, rather than
+// showing in a diff: once it's known that none here shows it.
+export function unfoldedIn(
+  { place, file }: Pick<ListedThread, "place" | "file">,
+  isUnfolded: boolean,
+): boolean | undefined {
+  return place !== undefined && file === undefined ? isUnfolded : undefined;
+}
+
+// How many of the lines GitHub shows with a thread are worth showing: the one it's on, and those before
+// it.
+const hunkLines = 4;
+
+export function hunkEnd(hunk: string): string {
+  return hunk
+    .split("\n")
+    .filter((line) => !line.startsWith("@@"))
+    .slice(-hunkLines)
+    .join("\n");
 }

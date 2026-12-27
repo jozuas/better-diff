@@ -1,9 +1,8 @@
 import { expect, test } from "vitest";
 
 import type { CommandIn } from "./keymap";
-import type { ListPlace } from "./list-focus";
-import { resolvedCommand, threadCommand, threadItemCommand } from "./thread-keys";
-import type { ThreadKeys } from "./thread-keys";
+import { pullItemCommand, threadCommand, threadItemCommand } from "./thread-keys";
+import type { PullItemKeys, ThreadItemKeys, ThreadKeys } from "./thread-keys";
 
 type Did = [string, ...(number | boolean | string)[]][];
 
@@ -29,6 +28,7 @@ function doneBy(command: CommandIn<"thread">, given: Partial<ThreadKeys> = {}, o
       return true;
     },
     onLines: heard("lines"),
+    onRow: () => false,
     onReply: heard("reply"),
     onResolve: heard("resolve"),
     onSend: heard("send"),
@@ -78,73 +78,120 @@ test("the arrows unfold a resolved thread that's folded, and fold one that isn't
   expect([doneBy("unfold"), doneBy("fold")]).toStrictEqual([[], [["lines"]]]);
 });
 
-const order: ListPlace[] = [7, "thread:t1", "resolved", "thread:t2"];
-
-// The same, of a thread the review lists, at the place, or of what shows the resolved ones.
-function doneInReview(
-  command: CommandIn<"threadItem">,
-  { place = "thread:t1", shown = true, canReply = true, own = true } = {},
-): Did {
+test("the left arrow goes from a thread to its row, where the sidebar lists it, resolved or not", () => {
   const did: Did = [];
 
-  function heard(name: string) {
-    return () => {
-      did.push([name]);
-    };
-  }
+  const listed: Partial<ThreadKeys> = {
+    onRow: () => {
+      did.push(["row"]);
 
-  const moves = {
-    order,
-    focus: {
-      to: (to: ListPlace) => {
-        did.push(["to", String(to)]);
-      },
+      return true;
     },
   };
 
-  const its =
-    place === "resolved"
-      ? resolvedCommand(command, { ...moves, place, onShow: heard("show") })
-      : threadItemCommand(command, own, {
-          ...moves,
-          place: "thread:t1",
-          canReply,
-          canResolve: true,
-          onShow: shown ? heard("show") : undefined,
-          onReply: heard("reply"),
-          onResolve: heard("resolve"),
-          onSend: heard("send"),
-          onGitHub: heard("GitHub"),
-        });
+  expect([doneBy("fold", listed), doneBy("fold", { ...listed, isResolved: true })]).toStrictEqual([
+    [],
+    [],
+  ]);
+  expect(did).toStrictEqual([["row"], ["row"]]);
+});
+
+// What notes what each key did, and what they all move focus with.
+function noted() {
+  const did: Did = [];
+
+  return {
+    did,
+    heard: (name: string) => () => {
+      did.push([name]);
+    },
+    moves: {
+      onStep: (by: number) => {
+        did.push(["step", by]);
+      },
+      onSection: (by: number) => {
+        did.push(["section", by]);
+      },
+    },
+  };
+}
+
+// The same, of a thread the sidebar lists.
+function doneInRow(
+  command: CommandIn<"threadItem">,
+  given: Partial<ThreadItemKeys> = {},
+  own = true,
+): Did {
+  const { did, heard, moves } = noted();
+
+  const its = threadItemCommand(command, own, {
+    ...moves,
+    canReply: true,
+    canResolve: true,
+    onShow: heard("show"),
+    onFold: heard("fold"),
+    onReply: heard("reply"),
+    onResolve: heard("resolve"),
+    onSend: heard("send"),
+    onGitHub: heard("GitHub"),
+    ...given,
+  });
 
   return its ? did : [...did, ["not its own"]];
 }
 
-test("with focus on a thread the review lists, keys move to what's listed after it and before it, show it in its diff, where one can, and do as they do under its line", () => {
-  expect(doneInReview("down")).toStrictEqual([["to", "resolved"]]);
-  expect(doneInReview("up")).toStrictEqual([["to", "7"]]);
-  expect([doneInReview("show"), doneInReview("show", { shown: false })]).toStrictEqual([
-    [["show"]],
-    [],
-  ]);
+const moving = [
+  ["down", ["step", 1]],
+  ["up", ["step", -1]],
+  ["groupDown", ["section", 1]],
+  ["groupUp", ["section", -1]],
+] as const;
+
+test("with focus on a thread the sidebar lists, keys move through what it lists, go into the thread, fold it, and do as they do under its line", () => {
+  for (const [command, done] of moving) {
+    expect(doneInRow(command)).toStrictEqual([done]);
+  }
+
+  expect([doneInRow("show"), doneInRow("fold")]).toStrictEqual([[["show"]], [["fold"]]]);
   expect(
-    (["reply", "resolve", "send", "onGitHub"] as const).map((command) => doneInReview(command)),
+    (["reply", "resolve", "send", "onGitHub"] as const).map((command) => doneInRow(command)),
   ).toStrictEqual([[["reply"]], [["resolve"]], [["send"]], [["GitHub"]]]);
   expect([
-    doneInReview("reply", { canReply: false }),
-    doneInReview("reply", { own: false }),
-    doneInReview("resolve", { own: false }),
-  ]).toStrictEqual([[], [["not its own"]], [["resolve"]]]);
+    doneInRow("reply", { canReply: false }),
+    doneInRow("resolve", { canResolve: false }),
+    doneInRow("reply", {}, false),
+    doneInRow("resolve", {}, false),
+  ]).toStrictEqual([[], [], [["not its own"]], [["resolve"]]]);
 });
 
-test("with focus on what shows the resolved threads, keys move on from it, and show them, and Enter presses it", () => {
-  const place = "resolved";
+// The same, of what else it lists.
+function doneOn(command: CommandIn<"pullItem">, foldsAndOpens: boolean): Did {
+  const { did, heard, moves } = noted();
 
-  expect(doneInReview("down", { place })).toStrictEqual([["to", "thread:t2"]]);
-  expect(doneInReview("up", { place })).toStrictEqual([["to", "thread:t1"]]);
-  expect(doneInReview("show", { place })).toStrictEqual([["show"]]);
-  expect(doneInReview("reply", { place })).toStrictEqual([["not its own"]]);
-  expect(
-    (["onGitHub", "send"] as const).map((command) => doneInReview(command, { place })),
-  ).toStrictEqual([[["not its own"]], [["not its own"]]]);
+  const its: PullItemKeys = {
+    ...moves,
+    onGitHub: heard("GitHub"),
+    onFold: (isFolded) => {
+      did.push(["fold", isFolded]);
+    },
+  };
+
+  pullItemCommand(command, foldsAndOpens ? its : moves);
+
+  return did;
+}
+
+test("with focus on what else the sidebar lists of the pull request, keys move on from it, and fold it or open it on GitHub where that can be done", () => {
+  for (const [command, done] of moving) {
+    expect(doneOn(command, false)).toStrictEqual([done]);
+  }
+
+  const others = ["unfold", "fold", "onGitHub"] as const;
+
+  expect(others.map((command) => doneOn(command, true))).toStrictEqual([
+    [["fold", false]],
+    [["fold", true]],
+    [["GitHub"]],
+  ]);
+  expect(others.map((command) => doneOn(command, false))).toStrictEqual([[], [], []]);
 });

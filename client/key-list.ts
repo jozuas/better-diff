@@ -38,6 +38,11 @@ export const keyList: readonly KeySection[] = [
         commands: ["commits"],
         does: "Show Commits, and move to what's selected there",
       },
+      {
+        place: "panel",
+        commands: ["pull"],
+        does: "Show the branch's pull request, and move to where you last were in it",
+      },
       { place: "panel", commands: ["sidebar"], does: "Hide the sidebar, or show it again" },
       {
         place: "panel",
@@ -55,7 +60,7 @@ export const keyList: readonly KeySection[] = [
       {
         place: "nowhere",
         commands: ["open"],
-        does: "Move to the open file, or to what's selected in Commits while it shows, or while the sidebar is hidden, into the diff, with focus on nothing else in the panel",
+        does: "Move to the open file, or to what's selected in Commits, or where you last were in the pull request, while either shows, or while the sidebar is hidden, into the diff, with focus on nothing else in the panel",
       },
       {
         place: "question",
@@ -228,7 +233,7 @@ export const keyList: readonly KeySection[] = [
     lines: reviewKeyLines,
   },
   {
-    title: "Keys for a pull request's threads",
+    title: "Keys for a pull request and its threads",
     info: "In the note threads are sent with, Enter sends them to the agent highlighted, Shift+Enter starts a new line, and Escape closes the menu",
     lines: threadKeyLines,
   },

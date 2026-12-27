@@ -136,11 +136,21 @@ const bindings = [
   { place: "reviewItem", command: "discardReview", chords: [shiftBackspace] },
   { place: "threadItem", command: "down", chords: [down] },
   { place: "threadItem", command: "up", chords: [up] },
+  { place: "threadItem", command: "groupDown", chords: [altDown] },
+  { place: "threadItem", command: "groupUp", chords: [altUp] },
   { place: "threadItem", command: "show", chords: [right] },
+  { place: "threadItem", command: "fold", chords: [left] },
   { place: "threadItem", command: "reply", chords: [enter] },
   { place: "threadItem", command: "resolve", chords: [resolve] },
   { place: "threadItem", command: "send", chords: [send] },
   { place: "threadItem", command: "onGitHub", chords: [onGitHub] },
+  { place: "pullItem", command: "down", chords: [down] },
+  { place: "pullItem", command: "up", chords: [up] },
+  { place: "pullItem", command: "groupDown", chords: [altDown] },
+  { place: "pullItem", command: "groupUp", chords: [altUp] },
+  { place: "pullItem", command: "unfold", chords: [right] },
+  { place: "pullItem", command: "fold", chords: [left] },
+  { place: "pullItem", command: "onGitHub", chords: [onGitHub] },
   { place: "menu", command: "down", chords: [down] },
   { place: "menu", command: "up", chords: [up] },
   { place: "sendNote", command: "down", chords: [down] },
@@ -148,6 +158,7 @@ const bindings = [
   { place: "panel", command: "filter", chords: [{ key: "/" }] },
   { place: "panel", command: "files", chords: [{ key: "f" }] },
   { place: "panel", command: "commits", chords: [{ key: "c" }] },
+  { place: "panel", command: "pull", chords: [{ key: "p" }] },
   { place: "panel", command: "sidebar", chords: [{ key: "s" }] },
   { place: "panel", command: "find", chords: [find] },
   { place: "panel", command: "findNext", chords: [findNext, f3] },
@@ -182,12 +193,13 @@ const bindings = [
 
 type Binding = (typeof bindings)[number];
 
-// Where focus is: a file's row, a commit's or a group's heading in the sidebar, the filter, a bar
-// in the diff, or a hunk's selected lines, a comment pending on some of them, or a thread of the
-// pull request's, the review's message, a comment or a thread it lists, a file's menu, the note
-// threads are sent to an agent with, a picker of the base or the head, the find bar, or anywhere in
-// the panel, nowhere in it that keys act on, as on the panel itself after a click on empty space in
-// it, and anywhere in it while a button asks its question, before anything in it hears the key.
+// Where focus is: a file's row, a commit's or a group's heading in the sidebar, the filter, a bar in
+// the diff, or a hunk's selected lines, a comment pending on some of them, or a thread of the pull
+// request's, the review's message, a comment or a reply that's listed, a thread the sidebar lists, or
+// what else it does of the pull request, a file's menu, the note threads are sent to an agent with, a
+// picker of the base or the head, the find bar, or anywhere in the panel, nowhere in it that keys act
+// on, as on the panel itself after a click on empty space in it, and anywhere in it while a button asks
+// its question, before anything in it hears the key.
 export type Place = Binding["place"];
 
 export type Command = Binding["command"];

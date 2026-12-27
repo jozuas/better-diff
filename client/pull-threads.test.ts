@@ -69,16 +69,10 @@ const placed = pullThreads.chain((threads) =>
 
 type Listed = ReturnType<typeof listedThreads>;
 
-// What a thread is listed by, before those it's listed before: whether it's resolved, its path, and
-// its line, or that it has none, and when it was started.
+// What a thread is listed by, before those it's listed before: its path, and its line, or that it has
+// none, and when it was started.
 function rankOf({ thread, path: on, target: at }: Listed[number]) {
-  return [
-    thread.isResolved ? 1 : 0,
-    on,
-    at === undefined ? 1 : 0,
-    at?.line ?? 0,
-    thread.comments[0]?.written ?? 0,
-  ];
+  return [on, at === undefined ? 1 : 0, at?.line ?? 0, thread.comments[0]?.written ?? 0];
 }
 
 // Whether the one rank comes no later than the other, by the first part they differ in.
@@ -97,7 +91,7 @@ function outOfTurn(listed: Listed): Listed {
   });
 }
 
-test("the review lists every thread once, those that aren't resolved first, each by its file, by path, and by its line, those on none after them, and on one line, in the order they were started", () => {
+test("every thread's listed once, by its file, by path, and by its line, those on none after them, and on one line, in the order they were started", () => {
   fc.assert(
     fc.property(placed, ({ threads, places }) => {
       const listed = listedThreads(threads, places, files);
@@ -110,7 +104,7 @@ test("the review lists every thread once, those that aren't resolved first, each
   );
 });
 
-// The thread as the review lists it, placed on the lines, or as given.
+// The thread as it's listed, placed on the lines, or as given.
 function listedOn(on: ThreadPlace | CommentTarget[], opens: Opens | undefined = files) {
   const at: ThreadPlace = Array.isArray(on) ? { kind: "lines", on } : on;
 
@@ -272,9 +266,18 @@ test("keys visit the threads that aren't resolved, each by its ID on GitHub, whe
     },
   ]);
   expect(threadKey({ id: "t1" })).toBe("thread:t1");
-  expect(unresolvedOf(listed)).toBe(2);
+  expect(unresolvedOf(listed).map(({ thread }) => thread.id)).toStrictEqual(["t1", "t2"]);
   expect(hasVisits(visitableThreads(listed))).toBe(true);
   expect(hasVisits(visitableThreads(listed.slice(1)))).toBe(false);
+});
+
+test("a thread GitHub hides all of isn't one that's still to resolve, nor that keys visit", () => {
+  const listed = listedThreads(
+    [pullThread({ comments: [threadComment({ hidden: "spam" })] })],
+    new Map(),
+  );
+
+  expect([unresolvedOf(listed), visitableThreads(listed)]).toStrictEqual([[], []]);
 });
 
 test("a resolved thread is folded, but while a reply's pending to it, unless it was folded or unfolded by hand, and one that isn't resolved never is", () => {

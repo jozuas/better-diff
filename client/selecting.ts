@@ -3,43 +3,7 @@ import { headOf } from "./comparison";
 import type { Comparison } from "./comparison";
 import { worktreeGroups } from "./groups";
 import type { Changes, GroupName, WorktreeGroup } from "./groups";
-import type { Narrowed, RangeIn, Selected, SelectedIn, SidebarTab } from "./tab-state";
-
-// What each of the sidebar's tabs is called.
-export const tabNames: Record<SidebarTab, string> = { files: "Files", commits: "Commits" };
-
-// What the sidebar's tab is called, with what its dot tells, while it has one: that there are
-// uncommitted changes Files doesn't list.
-export function tabLabel(tab: SidebarTab, dot: boolean): string {
-  return dot ? `${tabNames[tab]}, uncommitted changes` : tabNames[tab];
-}
-
-// Whether the sidebar's tab has a dot after its name, of the two, while the other shows: Commits,
-// while Files shows and there are uncommitted changes it doesn't list, which Commits has the row
-// of. Not while Commits shows itself, as the row is there to see.
-export function tabDot(tab: SidebarTab, shown: SidebarTab, unlisted: boolean): boolean {
-  return tab === "commits" && shown === "files" && unlisted;
-}
-
-// What shows under the sidebar's tab once the pointer rests on it: the key that shows it, if it
-// has one, and what its dot tells, while it has one. Nothing under the tab that shows, where the
-// pointer rests once a press has shown it, so its key doesn't cover what it lists, as the base's
-// name in Commits.
-export function tabTip(
-  shortcut: string | undefined,
-  dot: boolean,
-  shown: boolean,
-): string | undefined {
-  if (shown) {
-    return undefined;
-  }
-
-  if (!dot) {
-    return shortcut;
-  }
-
-  return shortcut === undefined ? "Uncommitted changes" : `${shortcut} \u00B7 Uncommitted changes`;
-}
+import type { Narrowed, RangeIn, Selected, SelectedIn } from "./tab-state";
 
 // The worktree's uncommitted changes, as listed, with the commit HEAD was at then, if it had one.
 export type Uncommitted = Pick<Changes, WorktreeGroup> & { head: string | null };

@@ -46,6 +46,15 @@ export function onGitHub(pullRequest: PullRequest | null | undefined): PullReque
 // How many milliseconds apart GitHub is asked for the threads while the panel shows.
 const askedEvery = 60_000;
 
+// How many milliseconds after they were read they're read again as what shows them opens.
+const freshFor = 5000;
+
+// Whether threads read then, in milliseconds since 1970, or none yet, at 0, are read again as what shows
+// them opens: not until they're first read, as they're being read already.
+export function rereads(readAt: number, now: number): boolean {
+  return readAt > 0 && now - readAt >= freshFor;
+}
+
 // The query of a pull request's threads, as TanStack Query takes it.
 interface ThreadsQuery {
   queryKey: (string | number | null)[];

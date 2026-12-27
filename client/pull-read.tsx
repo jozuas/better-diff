@@ -8,7 +8,7 @@ import { View } from "react-native";
 import type { PullRequest } from "../shared/pull-request";
 import { pullThreadsRpc, resolveThreadRpc } from "../shared/pull-threads";
 import { PullReadContext, pullRead } from "./pull-context";
-import { onGitHub, threadsQuery } from "./pull-queries";
+import { onGitHub, rereads, threadsQuery } from "./pull-queries";
 import { resolveRefused } from "./pull-said";
 import { resolving } from "./resolving";
 import type { Resolving } from "./resolving";
@@ -51,8 +51,8 @@ function useResolving(refresh: () => Promise<void>): Resolving {
 }
 
 // The pull request's threads, where it's one of GitHub's, as that has them, read as the panel in it
-// opens, and each minute while it shows, and not while Paseo hides its tab, with those resolved since
-// as they'll be read.
+// opens, and each minute while it shows, and not while Paseo hides its tab, and as what shows them opens,
+// with those resolved since as they'll be read.
 export function PullRequestRead({
   directory,
   pullRequest: asked,
@@ -61,18 +61,29 @@ export function PullRequestRead({
   const pullRequest = onGitHub(asked);
   const askThreads = useRpc(pullThreadsRpc);
   const [shows, setShows] = useState(false);
-  const { data, refetch } = useQuery(threadsQuery(directory, pullRequest, shows, askThreads));
+
+  const { data, dataUpdatedAt, refetch } = useQuery(
+    threadsQuery(directory, pullRequest, shows, askThreads),
+  );
+
+  const answered = useLatest(dataUpdatedAt);
 
   const onRefresh = useCallback(async () => {
     await refetch();
   }, [refetch]);
 
+  const onOpened = useCallback(() => {
+    if (rereads(answered.current, Date.now())) {
+      void refetch({ cancelRefetch: false });
+    }
+  }, [answered, refetch]);
+
   const { resolve, subscribe, state } = useResolving(onRefresh);
   const resolved = useSyncExternalStore(subscribe, state);
 
   const read = useMemo(
-    () => pullRead(pullRequest, data, resolved, { onRefresh, onResolve: resolve }),
-    [pullRequest, data, resolved, onRefresh, resolve],
+    () => pullRead(pullRequest, data, resolved, { onRefresh, onOpened, onResolve: resolve }),
+    [pullRequest, data, resolved, onRefresh, onOpened, resolve],
   );
 
   return (

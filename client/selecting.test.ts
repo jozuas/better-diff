@@ -12,13 +12,10 @@ import {
   hasTabs,
   narrowedOf,
   sameSelected,
-  tabDot,
-  tabTip,
   seenAgain,
   seenOf,
   selectedOf,
   sinceReviewText,
-  tabLabel,
   uncommittedCount,
   uncommittedText,
   uncommittedUnlisted,
@@ -83,46 +80,6 @@ test.each<[number | undefined, Selected | undefined, boolean]>([
   "with uncommitted changes to %j files, and %j selected, Files doesn't list some of them: %s",
   (count, shown, unlisted) => {
     expect(uncommittedUnlisted(count, shown)).toBe(unlisted);
-  },
-);
-
-test.each([
-  ["files", false, "Files"],
-  ["commits", false, "Commits"],
-  ["commits", true, "Commits, uncommitted changes"],
-] as const)("the %s tab, with a dot: %s, is called %s", (tab, dot, label) => {
-  expect(tabLabel(tab, dot)).toBe(label);
-});
-
-test.each([
-  ["commits", "files", true, true],
-  ["commits", "commits", true, false],
-  ["commits", "files", false, false],
-  ["files", "files", true, false],
-  ["files", "commits", true, false],
-] as const)(
-  "the %s tab, while %s shows, and Files doesn't list some uncommitted changes: %s, has a dot: %s",
-  (tab, shown, unlisted, dot) => {
-    expect(tabDot(tab, shown, unlisted)).toBe(dot);
-  },
-);
-
-test.each([
-  ["C", false, "C"],
-  [undefined, false, undefined],
-  ["C", true, "C · Uncommitted changes"],
-  [undefined, true, "Uncommitted changes"],
-])(
-  "a tab that doesn't show, shown by %j, with a dot: %s, has %j show once the pointer rests on it",
-  (key, dot, tip) => {
-    expect(tabTip(key, dot, false)).toBe(tip);
-  },
-);
-
-test.each([false, true])(
-  "the tab that shows has nothing show once the pointer rests on it, with a dot: %s, so its key doesn't cover what it lists",
-  (dot) => {
-    expect(tabTip("C", dot, true)).toBeUndefined();
   },
 );
 

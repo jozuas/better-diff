@@ -18,10 +18,14 @@ export interface PullRead {
   pullRequest: PullRequest | undefined;
   // It and its threads, as last read, though they couldn't be read since: undefined until they are.
   read: ThreadsRead | undefined;
+  // When GitHub was asked for that, in milliseconds since 1970.
+  asOf: number | undefined;
   // Why they couldn't be read the last time they were asked for, if they couldn't.
   failure: GitHubFailure | undefined;
   // Reads them again, as once something's posted, and resolves once they have been, or couldn't be.
   onRefresh: () => Promise<void>;
+  // Reads them again as what shows them opens, unless they've just been read.
+  onOpened: () => void;
   // Resolves one of its threads, or unresolves it, which shows at once.
   onResolve: Resolving["resolve"];
 }
@@ -32,13 +36,14 @@ export function pullRead(
   pullRequest: PullRequest | undefined,
   known: ThreadsKnown | undefined,
   asked: AskedOf,
-  changes: Pick<PullRead, "onRefresh" | "onResolve">,
+  changes: Pick<PullRead, "onRefresh" | "onOpened" | "onResolve">,
 ): PullRead {
   const read = known?.read;
 
   return {
     pullRequest,
     read: read === undefined ? undefined : asAsked(read.threads, read.asked, asked),
+    asOf: read?.asked,
     failure: known?.failure,
     ...changes,
   };
@@ -49,13 +54,14 @@ export const PullReadContext = createContext(
   // Stryker disable next-line ObjectLiteral: what resolves threads shows in the panel, which gives its own.
   pullRead(undefined, undefined, new Map(), {
     onRefresh: async () => {},
+    onOpened: () => {},
     onResolve: async () => {},
   }),
 );
 
 // The pull request's threads where they are here, and what the view does with them.
 export interface PullThreads extends Visiting {
-  // In the order the review lists them.
+  // By file, and by line.
   listed: readonly ListedThread[];
   // On each of the lines they show under.
   onLines: readonly ThreadOnLines[];
@@ -68,10 +74,11 @@ export interface PullThreads extends Visiting {
   // it was posted, once that shows.
   onGone: (comment: ReviewComment) => void;
   // The one to show, or the reply pending to one, if any, and what shows one in the diff that has its
-  // line, if one does, or a reply to it, by its key.
+  // line, if one does, or a reply to it, by its key, moving focus to it, or leaving that where it is.
   revealing: Revealing | undefined;
   onShow: (listed: ListedThread, reply?: CommentKey) => void;
+  onReach: (listed: ListedThread, reply?: CommentKey) => void;
 }
 
-// The panel's, around its diffs and its review: undefined outside it.
+// The panel's, around its sidebar, its diffs and its review: undefined outside it.
 export const PullThreadsContext = createContext<PullThreads | undefined>(undefined);

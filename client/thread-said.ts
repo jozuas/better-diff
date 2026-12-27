@@ -1,4 +1,5 @@
 import type { PullThread, ThreadChange, ThreadComment, ThreadPlace } from "../shared/pull-threads";
+import { plainText } from "./plain-text";
 
 // Who GitHub says wrote what an account that's gone did.
 const gone = "ghost";
@@ -20,18 +21,29 @@ export function resolvedSaid({ resolvedBy }: Pick<PullThread, "resolvedBy">): st
 // How much of what a comment says is worth showing on one line.
 const startShown = 200;
 
-// The start of what a comment says, on one line, or of one hidden on GitHub, that it is.
-function startOf({ body, hidden }: Pick<ThreadComment, "body" | "hidden">): string {
-  return hidden === null
-    ? body.trim().slice(0, startShown).replaceAll(/\s+/gu, " ")
-    : hiddenSaid(hidden);
+// The start of what's written as Markdown, on one line, without its marks.
+export function startOf(body: string): string {
+  return plainText(body).slice(0, startShown);
+}
+
+// The start of what a comment says, or of one hidden on GitHub, that it is.
+export function commentStart({ body, hidden }: Pick<ThreadComment, "body" | "hidden">): string {
+  return hidden === null ? startOf(body) : hiddenSaid(hidden);
 }
 
 type Commented = Pick<PullThread, "comments">;
 
 // The start of what a thread's first comment says.
 export function threadStart({ comments: [first] }: Commented): string {
-  return first === undefined ? "" : startOf(first);
+  return first === undefined ? "" : commentStart(first);
+}
+
+// The last comment of a thread after its first that says something, or that GitHub hides, where it hides
+// them all: none where there's only the first.
+export function lastReply({ comments }: Commented): ThreadComment | undefined {
+  const replies = comments.slice(1);
+
+  return replies.findLast(({ hidden }) => hidden === null) ?? replies.at(-1);
 }
 
 // Who started a thread.

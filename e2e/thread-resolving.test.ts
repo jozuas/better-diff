@@ -1,7 +1,16 @@
 import { expect, test } from "./fixtures";
 import { openFile } from "./panel";
 import { changeA } from "./review";
-import { answerGitHub, buttonIn, onLine, onSide, pullRequest, threadBy, threadOf } from "./threads";
+import {
+  answerGitHub,
+  buttonIn,
+  onLine,
+  onSide,
+  pullRequest,
+  standingAt,
+  threadBy,
+  threadOf,
+} from "./threads";
 
 test("Resolve folds a thread at once, before GitHub answers, and Unresolve undoes it, neither with a question", async ({
   app,
@@ -22,7 +31,7 @@ test("Resolve folds a thread at once, before GitHub answers, and Unresolve undoe
   await buttonIn(shown, "Resolve thread").click();
 
   await expect(shown).toHaveText(/^Resolved by ada\s*grace Why grace\?GitHub$/u);
-  await expect(page.getByText("1 unresolved", { exact: true })).toHaveCount(0);
+  await expect(standingAt(page, "#12, 1 thread resolved")).toBeVisible();
 
   answer();
   await buttonIn(shown, "Resolved by ada").click();
@@ -55,7 +64,7 @@ test("a thread GitHub doesn't resolve shows as it did, and says why", async ({
     page.getByText("The thread wasn't resolved: Resource not accessible", { exact: true }),
   ).toBeVisible();
   await expect(buttonIn(threadOf(page, "grace"), "Resolve thread")).toBeVisible();
-  await expect(page.getByText("1 unresolved", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 of 1 unresolved", { exact: true })).toBeVisible();
 });
 
 test("a thread that GitHub doesn't let the viewer reply to, or resolve, has no button for it", async ({

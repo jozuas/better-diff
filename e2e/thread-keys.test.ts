@@ -4,7 +4,7 @@ import { writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { heading, hint, hunkBar, selectionOf, strip } from "./keyboard";
 import { box, button, openFile, selectLines } from "./panel";
-import { changeA, changeAAndB, messageBox, review, saveWithEnter } from "./review";
+import { changeA, changeAAndB, saveWithEnter } from "./review";
 import {
   answerGitHub,
   buttonIn,
@@ -16,6 +16,7 @@ import {
   replyEditor,
   threadBy,
   threadOf,
+  threadRow,
 } from "./threads";
 
 // Until the page has shown enough frames for the lines around what it scrolled to to be laid out.
@@ -252,7 +253,7 @@ test("with focus on a thread, D resolves it, arrow right unfolds it and arrow le
   await expect(hunkBar(page, "a.txt")).toBeFocused();
 });
 
-test("O opens the thread with focus on GitHub, under its line and in the review", async ({
+test("O opens the thread with focus on GitHub, under its line and in the Pull request tab", async ({
   app,
   page,
   repository,
@@ -272,57 +273,10 @@ test("O opens the thread with focus on GitHub, under its line and in the review"
 
   expect(await openedBy(page, pressO)).toBe(`${pullPage}#discussion_grace`);
 
-  await page.keyboard.press("a");
-  await expect(messageBox(review(page))).toBeFocused();
+  await page.keyboard.press("p");
+  await page.keyboard.press("Alt+ArrowDown");
   await page.keyboard.press("ArrowDown");
-  await expect(threadOf(review(page), "grace")).toBeFocused();
+  await expect(threadRow(page, "grace")).toBeFocused();
 
   expect(await openedBy(page, pressO)).toBe(`${pullPage}#discussion_grace`);
-});
-
-test("in the review, the arrows move through the threads and the replies to them, Enter replies, D resolves, with focus on what takes the thread's place, and arrow right shows the resolved ones, or one in its diff", async ({
-  app,
-  page,
-  repository,
-}) => {
-  changeA(repository);
-  await answerGitHub(page, [
-    { thread: threadBy("grace"), place: onLine(2) },
-    { thread: threadBy("linus"), place: onSide("new", 3) },
-  ]);
-  await app.openPanel();
-  await openFile(page, "MODIFIED FILES (1)", "a.txt");
-  await hunkBar(page, "a.txt").focus();
-  await page.keyboard.press("a");
-
-  const opened = review(page);
-
-  await expect(messageBox(opened)).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-
-  await expect(threadOf(opened, "grace")).toBeFocused();
-
-  await page.keyboard.press("Enter");
-  await expect(replyEditor(opened)).toBeFocused();
-  await page.keyboard.type("So it's heard");
-  await page.keyboard.press("Enter");
-  await expect(threadOf(opened, "grace")).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-
-  await expect(pendingReply(opened, "So it's heard")).toBeFocused();
-
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("d");
-
-  await expect(threadOf(opened, "linus")).toBeFocused();
-
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowDown");
-
-  await expect(threadOf(opened, "grace")).toBeFocused();
-
-  await page.keyboard.press("ArrowRight");
-
-  await expect(opened).toHaveCount(0);
 });

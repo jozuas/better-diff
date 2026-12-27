@@ -12,9 +12,9 @@ const pullRequest = {
   isGitHub: true,
 };
 
-const changes = { onRefresh: async () => {}, onResolve: async () => {} };
+const changes = { onRefresh: async () => {}, onOpened: () => {}, onResolve: async () => {} };
 
-test("a pull request is known by what asking for it answered, and until it's answered, by itself alone", () => {
+test("a pull request is known by what asking for it answered, as of when it was asked for, and until it's answered, by itself alone", () => {
   const { known } = { known: undefined };
   const threads = threadsRead();
   const failure = { kind: "missing" } as const;
@@ -22,18 +22,20 @@ test("a pull request is known by what asking for it answered, and until it's ans
   expect(pullRead(pullRequest, known, new Map(), changes)).toStrictEqual({
     pullRequest,
     read: undefined,
+    asOf: undefined,
     failure: undefined,
     ...changes,
   });
   expect(pullRead(pullRequest, { read: undefined, failure }, new Map(), changes)).toStrictEqual({
     pullRequest,
     read: undefined,
+    asOf: undefined,
     failure,
     ...changes,
   });
   expect(
-    pullRead(pullRequest, { read: { threads, asked: 0 }, failure }, new Map(), changes),
-  ).toStrictEqual({ pullRequest, read: threads, failure, ...changes });
+    pullRead(pullRequest, { read: { threads, asked: 7 }, failure }, new Map(), changes),
+  ).toStrictEqual({ pullRequest, read: threads, asOf: 7, failure, ...changes });
 });
 
 test("a thread resolved since it was read is resolved in what's known", () => {

@@ -6,7 +6,7 @@ import { handedChangedBy } from "../shared/kept-handed";
 import { agentNow, handedOne } from "../test/handed";
 import { pullThread, threadComment } from "../test/pull-threads";
 import type { AgentNow } from "./comments";
-import { agentsRead, agentsToRead, handedOf } from "./handed";
+import { agentsRead, agentsToRead, describedBy, handedOf } from "./handed";
 import type { AgentsNow } from "./handed";
 import { listedThreads } from "./pull-threads";
 
@@ -246,10 +246,26 @@ test("once every unresolved thread is with an agent, sending them sends them all
   expect(known(kept).all).toStrictEqual({ threads: [first, second], label: "Send all again" });
 });
 
-test("there's none to send once they're all resolved", () => {
-  const given = { listed: listed.slice(2), kept: [], agents: unread, sending: none };
+test("there's none to send once they're all resolved, or GitHub hides all that they say", () => {
+  const hidden = pullThread({ id: "t4", comments: [threadComment({ hidden: "spam" })] });
+
+  const given = {
+    listed: [...listed.slice(2), ...listedThreads([hidden], new Map())],
+    kept: [],
+    agents: unread,
+    sending: none,
+  };
 
   expect(handedOf(given).all.threads).toStrictEqual([]);
+});
+
+test("a thread's described by what's said of the agent it was last sent to, while there's something to say", () => {
+  const { notes } = knownOf();
+
+  expect(["t1", "t2"].map((id) => describedBy(notes, { id }, "note"))).toStrictEqual([
+    "note",
+    undefined,
+  ]);
 });
 
 test("an agent has threads while one's with it, or queued for it", () => {

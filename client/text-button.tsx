@@ -23,8 +23,9 @@ function useStyles(theme: PluginTheme) {
 
     return {
       ...StyleSheet.create({
-        // Rounded as its box is, for its focus ring.
-        button: { borderRadius: 6 },
+        // Rounded as its box is, for its focus ring. No wider than what it's in, where its label is cut
+        // short at its end.
+        button: { maxWidth: "100%", borderRadius: 6 },
         box: {
           height: fonts.button,
           justifyContent: "center",
@@ -103,7 +104,7 @@ export function TextButton({
                 pressed={pressed}
                 filled={look === "plain"}
               />
-              <Text selectable={false} style={[styles.text, { color }]}>
+              <Text selectable={false} numberOfLines={1} style={[styles.text, { color }]}>
                 {label}
               </Text>
             </View>

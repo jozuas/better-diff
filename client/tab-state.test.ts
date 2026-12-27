@@ -10,7 +10,7 @@ import {
 import { keptOf, shownIn, startingTab, tabState } from "./tab-state";
 import type { Shown, TabState } from "./tab-state";
 
-const sidebarTab = fc.constantFrom("files" as const, "commits" as const);
+const sidebarTab = fc.constantFrom("files" as const, "commits" as const, "pull" as const);
 
 // What's picked as either of the two: the worktree, the default base, a branch, by its full name,
 // or a commit, by its hash.
@@ -160,11 +160,11 @@ test.each<[string, object]>([
   expect(tabState.safeParse({ fileListWidth: 280, ...state }).success).toBe(false);
 });
 
-test("a tab starts showing nothing open, what's new on the base collapsed, no filter, the default base and the worktree, nothing selected in Commits until it starts with something, and Files, in a sidebar that shows", () => {
+test("a tab starts showing nothing open, what's new on the base collapsed, and the threads that are resolved, or hidden, no filter, the default base and the worktree, nothing selected in Commits until it starts with something, and Files, in a sidebar that shows", () => {
   expect(shownIn(startingTab)).toStrictEqual({
     fileListWidth: 280,
     open: undefined,
-    collapsed: ["newOnBase"],
+    collapsed: ["newOnBase", "resolved", "hidden"],
     filter: "",
     base: "default",
     head: "worktree",
@@ -199,32 +199,45 @@ test("a tab keeps what it shows of whatever it kept, and shows that again", () =
   );
 });
 
-test("what's new on the base is collapsed until it's expanded, which the tab keeps, and other sections are expanded until they're collapsed", () => {
-  const expanded = keptOf({ ...shownIn(startingTab), collapsed: ["staged"] });
-  const collapsed = keptOf({ ...shownIn(startingTab), collapsed: ["staged", "newOnBase"] });
+test("what's new on the base is collapsed until it's expanded, which the tab keeps, as threads that are resolved, or hidden, are, and other sections are expanded until they're collapsed", () => {
+  const starting = shownIn(startingTab);
+  const expanded = keptOf({ ...starting, collapsed: ["staged", "resolved", "hidden"] });
+  const collapsed = keptOf({ ...starting, collapsed: ["staged", ...starting.collapsed] });
 
   expect([expanded.collapsed, expanded.expanded]).toStrictEqual([["staged"], ["newOnBase"]]);
   expect([collapsed.collapsed, collapsed.expanded]).toStrictEqual([["staged"], []]);
-  expect(shownIn(expanded).collapsed).toStrictEqual(["staged"]);
-  expect(shownIn(collapsed).collapsed.toSorted()).toStrictEqual(["newOnBase", "staged"]);
+  expect(shownIn(expanded).collapsed.toSorted()).toStrictEqual(["hidden", "resolved", "staged"]);
+  expect(shownIn(collapsed).collapsed.toSorted()).toStrictEqual([
+    "hidden",
+    "newOnBase",
+    "resolved",
+    "staged",
+  ]);
+  expect(keptOf({ ...starting, collapsed: [] }).expanded.toSorted()).toStrictEqual([
+    "hidden",
+    "newOnBase",
+    "resolved",
+  ]);
 });
 
 test("a tab that kept what's new on the base among the sections collapsed shows it collapsed once, or expanded if it kept it so", () => {
   expect(shownIn({ ...startingTab, collapsed: ["newOnBase", "commits"] }).collapsed).toStrictEqual([
     "commits",
     "newOnBase",
+    "resolved",
+    "hidden",
   ]);
   expect(
     shownIn({ ...startingTab, collapsed: ["newOnBase"], expanded: ["newOnBase", "staged"] })
       .collapsed,
-  ).toStrictEqual([]);
+  ).toStrictEqual(["resolved", "hidden"]);
 });
 
 test("a tab keeps what's open, what's selected in Commits, which of the sidebar's tabs shows, the base and the head picked, the pages of commits asked for, and the sidebar hidden, and shows them again", () => {
   const tab: Shown = {
     fileListWidth: 320,
     open: { group: "committed", path: "a" },
-    collapsed: ["newOnBase"],
+    collapsed: ["newOnBase", "resolved", "hidden"],
     filter: "src",
     base: "refs/remotes/origin/main",
     head: "a1b2c3d",

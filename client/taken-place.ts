@@ -15,11 +15,11 @@ interface Gone {
 export interface TakenPlace {
   // Waits for a thread in the place of the comment, rather than of the last one.
   await: (gone: Gone) => void;
-  // Hears the threads the review lists, each time they're others.
+  // Hears the threads the sidebar lists, each time they're others.
   list: (listed: readonly ListedThread[]) => void;
 }
 
-// The thread in the comment's place, of those the review lists: one it didn't list as the comment
+// The thread in the comment's place, of those the sidebar lists: one it didn't list as the comment
 // went, by the IDs of those it did, on its file, that starts with what it said.
 function inPlaceOf(
   { path, body }: Gone["comment"],
@@ -32,8 +32,8 @@ function inPlaceOf(
   );
 }
 
-// Moves focus with `move` to the thread in the place of the last comment gone, once the review lists
-// it, unless focus has moved on by then.
+// Moves focus with `move` to the thread in the place of the last comment gone, once the sidebar
+// lists it, unless focus has moved on by then.
 export function takenPlace(move: (thread: CommentKey) => void): TakenPlace {
   let now: ReadonlySet<string> = new Set();
   let waiting: (Gone & { before: ReadonlySet<string> }) | undefined;

@@ -13,6 +13,7 @@ import {
   replyKey,
   replyNowhere,
   showsFolded,
+  startedInRow,
   visitableReplies,
   writtenThere,
 } from "./replying";
@@ -149,7 +150,7 @@ test("one reply is written at a time, starting with nothing, or with what the re
   view.now().onReply("t1", "list");
   view.now().onWrite("Because");
 
-  expect(view.now().replying).toStrictEqual({ ...replying, where: "list" });
+  expect(view.now().replying).toStrictEqual({ ...replying, where: "list", fromRow: false });
 
   view.now().onEdit(replyOf({ id: 3, body: "Done." }), "line");
 
@@ -174,11 +175,32 @@ test("replying again where a reply's being written keeps what's written of it", 
   view.now().onWrite("Because");
   view.now().onReply("t1", "line");
 
-  expect([view.now().replying, view.now().written()]).toStrictEqual([replying, "Because"]);
+  expect([view.now().replying, view.now().written()]).toStrictEqual([
+    { ...replying, fromRow: false },
+    "Because",
+  ]);
 
   view.now().onReply("t1", "list");
 
   expect(view.now().written()).toBe("");
+});
+
+test("a reply started with focus on its thread's row in the sidebar is one focus goes back to the row from, and no other is", () => {
+  const view = viewOf([replyOf()]);
+
+  expect(startedInRow(view.now().replying)).toBe(false);
+
+  view.now().onReply("t1", "line");
+
+  expect(startedInRow(view.now().replying)).toBe(false);
+
+  view.now().onReply("t2", "line", true);
+
+  expect(startedInRow(view.now().replying)).toBe(true);
+
+  view.now().onEdit(replyOf(), "line");
+
+  expect(startedInRow(view.now().replying)).toBe(false);
 });
 
 test("an edit says what the reply said as it started, so that one changed meanwhile elsewhere stays as it is", () => {
@@ -274,7 +296,7 @@ test("keys visit the replies in the order their threads are listed, each where i
   expect(replyKey(4)).toBe("reply:4");
 });
 
-test("a reply written under a line shows under none once its thread's on none, and one written in the review shows there", () => {
+test("a reply written under a line shows under none once its thread's on none, and one written in its thread's row shows there", () => {
   const on = { path: "a.txt", side: "new", line: 1 } as const;
   const shown = ["t1", "t3"].map((id) => onLines(pullThread({ id }), on));
 

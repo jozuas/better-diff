@@ -4,7 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import type { GitHubFailure } from "../shared/github";
 import type { PullRequest } from "../shared/pull-request";
 import { pullThreadsRpc, resolveThreadRpc, threadPlacesRpc } from "../shared/pull-threads";
-import type { PullThread, ThreadComment, ThreadPlace } from "../shared/pull-threads";
+import type { PullThread, ThreadComment, ThreadPlace, ThreadsRead } from "../shared/pull-threads";
 import { replyChangeRpc } from "../shared/replies";
 import type { ReplyChange } from "../shared/replies";
 import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
@@ -37,16 +37,18 @@ interface Placed {
 interface GitHubInPage {
   // Has Paseo give the pull request from now on, or none, which the page asks it for each ten seconds.
   give: (pullRequest: PullRequest | null) => void;
-  // The pull request's threads, as they're next read.
+  // The pull request's threads, as they're next read, and what else is.
   threads: PullThread[];
+  read: Partial<ThreadsRead>;
   // Where its threads are here, by their IDs, as they're next asked for.
   places: Map<string, ThreadPlace>;
   // Why GitHub can't be read from now on, and why it doesn't resolve threads, while either's so.
   failure: GitHubFailure | undefined;
   refusal: GitHubFailure | undefined;
-  // From the function's call on, has GitHub not answer what resolves threads, until what it gives is
-  // called.
+  // From the function's call on, has GitHub not answer what resolves threads, or what reads them, until
+  // what it gives is called.
   hold: () => () => void;
+  holdRead: () => () => void;
   // What it was asked to resolve, or unresolve.
   asked: RpcInput<typeof resolveThreadRpc>[];
   // How many times its threads were read.
@@ -55,26 +57,19 @@ interface GitHubInPage {
   replies: ReplyChange[];
 }
 
-// Has the page told that the branch has the pull request, the one above unless another's given, with
-// the threads, each placed here, as ada, who can resolve them, has them from GitHub, and that the
-// workspace keeps the replies written to them, though the page reloads. Before the page connects.
-export async function answerGitHub(
-  page: Page,
-  placed: readonly Placed[],
-  pull: PullRequest = pullRequest,
-): Promise<GitHubInPage> {
-  const answer = await answerPullRequest(page, { read: true, pullRequest: pull });
-  let answering = Promise.resolve();
-  let reads = 0;
+// What answers wait for, and what has them wait from now on, until what that gives is called.
+interface Holding {
+  held: () => Promise<void>;
+  hold: () => () => void;
+}
 
-  const github: GitHubInPage = {
-    give: (given) => {
-      answer({ read: true, pullRequest: given });
+function holding(): Holding {
+  let answering = Promise.resolve();
+
+  return {
+    held: async () => {
+      await answering;
     },
-    threads: placed.map(({ thread }) => thread),
-    places: new Map(placed.map(({ thread, place }) => [thread.id, place])),
-    failure: undefined,
-    refusal: undefined,
     hold: () => {
       let release: (() => void) | undefined;
 
@@ -86,22 +81,52 @@ export async function answerGitHub(
         release?.();
       };
     },
+  };
+}
+
+// Has the page told that the branch has the pull request, the one above unless another's given, with
+// the threads, each placed here, as ada, who can resolve them, has them from GitHub, and that the
+// workspace keeps the replies written to them, though the page reloads. Before the page connects.
+export async function answerGitHub(
+  page: Page,
+  placed: readonly Placed[],
+  pull: PullRequest = pullRequest,
+): Promise<GitHubInPage> {
+  const answer = await answerPullRequest(page, { read: true, pullRequest: pull });
+  const resolves = holding();
+  const read = holding();
+  let reads = 0;
+
+  const github: GitHubInPage = {
+    give: (given) => {
+      answer({ read: true, pullRequest: given });
+    },
+    threads: placed.map(({ thread }) => thread),
+    read: {},
+    places: new Map(placed.map(({ thread, place }) => [thread.id, place])),
+    failure: undefined,
+    refusal: undefined,
+    hold: resolves.hold,
+    holdRead: read.hold,
     asked: [],
     reads: () => reads,
     replies: [],
   };
 
-  await answerInPage(page, pullThreadsRpc, () => {
+  await answerInPage(page, pullThreadsRpc, async () => {
     reads += 1;
+    await read.held();
 
-    return github.failure ?? threadsRead({ threads: github.threads, url: pullPage });
+    return (
+      github.failure ?? threadsRead({ ...github.read, threads: github.threads, url: pullPage })
+    );
   });
   await answerInPage(page, threadPlacesRpc, () => ({ places: [...github.places] }));
   await answerInPage(page, resolveThreadRpc, async (request): Promise<Resolved> => {
     const thread = github.threads.find(({ id }) => id === request.thread);
 
     github.asked.push(request);
-    await answering;
+    await resolves.held();
 
     if (thread === undefined || github.refusal !== undefined) {
       return github.refusal ?? { kind: "refused", reason: "There's no such thread" };
@@ -155,7 +180,7 @@ export function onSide(side: "old" | "new", line: number, path = "a.txt"): Threa
   return { kind: "lines", on: [{ path, side, line }] };
 }
 
-// The author's thread, under its line or in the review's list.
+// The author's thread, under its line.
 export function threadOf(scope: Page | Locator, author: string): Locator {
   return scope.getByRole("group", { name: `Review thread by ${author}`, exact: true });
 }
@@ -187,9 +212,50 @@ export function noteField(page: Page): Locator {
   return page.getByRole("textbox", { name: "Note to the agent", exact: true });
 }
 
-// The pull request's part of the review.
-export function pullIn(opened: Locator): Locator {
-  return opened.getByRole("group", { name: "Pull request #12", exact: true });
+// The sidebar's tab for the pull request, however many of its threads are unresolved.
+export function pullTab(page: Page): Locator {
+  return page.getByRole("tab", { name: /^Pull request #/u });
+}
+
+// What that lists of the pull request.
+export function pullIn(page: Page): Locator {
+  return page.getByRole("group", { name: "Pull request #12", exact: true });
+}
+
+// Shows it. Gives what it lists.
+export async function showPull(page: Page): Promise<Locator> {
+  await pullTab(page).click();
+  await expect(pullIn(page)).toBeVisible();
+
+  return pullIn(page);
+}
+
+// The heading of one of its sections, as "RESOLVED (1)", which collapses that, or expands it.
+export function sectionOf(page: Page, heading: string): Locator {
+  return pullIn(page).getByRole("button", { name: heading, exact: true });
+}
+
+// The author's thread as it's listed there, with its buttons and the replies pending to it.
+export function listedThread(page: Page, author: string): Locator {
+  return pullIn(page).getByRole("listitem", { name: `Review thread by ${author}`, exact: true });
+}
+
+// Its row, which takes focus.
+export function threadRow(page: Page, author: string): Locator {
+  return listedThread(page, author).getByRole("button", {
+    name: new RegExp(`^${author} on `, "u"),
+  });
+}
+
+// Presses one of the buttons its row has while the pointer's over it.
+export async function pressOnRow(page: Page, author: string, name: string): Promise<void> {
+  await threadRow(page, author).hover();
+  await buttonIn(listedThread(page, author), name).click();
+}
+
+// What the bar under the diff says the pull request stands at, whole.
+export function standingAt(page: Page, said: string): Locator {
+  return page.getByRole("button", { name: said, exact: true });
 }
 
 // The page of GitHub's, of the pull request's, that what's done opens in a tab of its own, which is

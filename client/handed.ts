@@ -5,6 +5,7 @@ import { handedChangedBy } from "../shared/kept-handed";
 import type { PullThread } from "../shared/pull-threads";
 import type { AgentNow } from "./comments";
 import { heardAt, isAtWork } from "./feedback";
+import { unresolvedOf } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
 
 // The threads the workspace's agents were sent, each as it last was, and what changes them.
@@ -96,6 +97,16 @@ function sentOf({ thread }: ListedThread, kept: readonly HandedThread[]): Handed
   return thread.isResolved
     ? undefined
     : kept.find((each) => each.thread === thread.id && each.last === lastOf(thread));
+}
+
+// What a thread's described by, by its ID, that of what's said of the agent it was last sent to: nothing,
+// where nothing's said of that.
+export function describedBy(
+  notes: ReadonlyMap<string, HandedNote>,
+  { id }: Pick<PullThread, "id">,
+  note: string,
+): string | undefined {
+  return notes.has(id) ? note : undefined;
 }
 
 function noteOf(sent: HandedThread, agent: AgentNow | null | undefined): HandedNote {
@@ -238,7 +249,7 @@ function sendAllOf(
   listed: readonly ListedThread[],
   notes: ReadonlyMap<string, HandedNote>,
 ): SendAll {
-  const unresolved = listed.filter(({ thread }) => !thread.isResolved);
+  const unresolved = unresolvedOf(listed);
   const left = unresolved.filter(({ thread }) => !settled.has(notes.get(thread.id)?.standing));
 
   return left.length === 0

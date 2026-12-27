@@ -279,7 +279,7 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
   return (
     <SendsThreadsContext value={sends}>
       <View
-        style={{ flex: 1 }}
+        style={{ flex: 1, flexDirection: "row" }}
         onLayout={({ nativeEvent: { layout } }) => {
           setShows(isShown(layout));
         }}

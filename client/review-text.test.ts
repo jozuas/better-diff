@@ -11,7 +11,6 @@ import {
   reviewLabel,
   reviewTitle,
   sendLabel,
-  unresolvedLabel,
   writtenNowhereSaid,
 } from "./review-text";
 
@@ -39,10 +38,6 @@ test("replies are pending beside the comments, and each are counted by what they
   expect(pendingSaid(0, 0)).toBe("");
 });
 
-test("the bar says how many of the pull request's threads are unresolved, and nothing once none is", () => {
-  expect([0, 1, 4].map(unresolvedLabel)).toStrictEqual([undefined, "1 unresolved", "4 unresolved"]);
-});
-
 test("the review can be discarded while comments or replies are pending, or its message says something", () => {
   const nothing = { comments: [], replies: [] };
 
@@ -65,10 +60,11 @@ test("discarding the review asks once it's pressed, and says how much it deletes
   );
 });
 
-test("the bar under the diff shows while comments or replies are pending, or the branch has a pull request to review, or a review sent can be restored, or what's being written under a line shows under none, and else not", () => {
+test("the bar under the diff shows while comments or replies are pending, or the branch has a pull request, though it can't be reviewed yet, or a review sent can be restored, or what's being written under a line shows under none, and else not", () => {
   const nothing = {
     comments: [],
     replies: [],
+    hasPull: false,
     reviewable: false,
     restorable: undefined,
     writtenNowhere: undefined,
@@ -79,7 +75,10 @@ test("the bar under the diff shows while comments or replies are pending, or the
     barShows({ ...nothing, comments: [pendingOne] }),
     barShows({ ...nothing, replies: [replyOf()] }),
   ]).toStrictEqual([true, true]);
-  expect(barShows({ ...nothing, reviewable: true })).toBe(true);
+  expect([
+    barShows({ ...nothing, hasPull: true }),
+    barShows({ ...nothing, reviewable: true }),
+  ]).toStrictEqual([true, true]);
   expect(barShows({ ...nothing, restorable: { comments: [], message: "" } })).toBe(true);
   expect(barShows({ ...nothing, writtenNowhere: "comment" })).toBe(true);
 });

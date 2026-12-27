@@ -43,7 +43,7 @@ const files: Opens = {
 
 const uncommitted = { group: "modified", path: "a.txt" };
 
-// The threads, by their IDs, as the review lists them, with where each is.
+// The threads, by their IDs, as the sidebar lists them, with where each is.
 function listedAt(places: Record<string, ThreadPlace>, opens = files, commits?: InCommits) {
   return listedThreads(
     Object.keys(places).map((id) => pullThread({ id })),

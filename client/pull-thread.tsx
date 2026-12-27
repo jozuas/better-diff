@@ -10,6 +10,8 @@ import { useCommentStyles } from "./comment-styles";
 import type { CommentTarget } from "./comments";
 import { KeyboardFocusContext } from "./focus";
 import { followLink } from "./follow-link";
+import { describedBy } from "./handed";
+import { ListShownContext } from "./hint-store";
 import { hintsIn } from "./key-hints";
 import { chordOf } from "./keymap";
 import { OriginalLines } from "./original-lines";
@@ -18,7 +20,7 @@ import { PendingReplies } from "./pending-replies";
 import { PullThreadsContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import { threadKey } from "./pull-threads";
-import { isReplying, RepliesContext, replyKey, showsFolded } from "./replying";
+import { isReplying, RepliesContext, replyKey, showsFolded, startedInRow } from "./replying";
 import type { Replies } from "./replying";
 import type { Review } from "./review-context";
 import { HandedTo, SendThread } from "./send-buttons";
@@ -234,6 +236,8 @@ function ShownThread(props: ShownProps): ReactElement {
   const link = useId();
   const sentTo = useId();
   const { notes, onSend } = useContext(SendsThreadsContext);
+  const { toListed } = useContext(KeyboardFocusContext);
+  const list = useContext(ListShownContext);
   const folded = showsFolded(threads.folded, thread.id, replies.replying);
 
   function toThread(): void {
@@ -267,7 +271,7 @@ function ShownThread(props: ShownProps): ReactElement {
     <UnderLineBox
       shown={threadKey(thread)}
       label={threadLabel(thread)}
-      describedBy={notes.has(thread.id) ? sentTo : undefined}
+      describedBy={describedBy(notes, thread, sentTo)}
       box={box}
       visits={threads}
       place="thread"
@@ -279,6 +283,7 @@ function ShownThread(props: ShownProps): ReactElement {
           isFolded: folded,
           onStep: threads.onStep,
           onLines: toLines,
+          onRow: () => toListed(threadKey(thread)),
           onReply: reply,
           onResolve: resolve,
           onSend: send,
@@ -289,7 +294,7 @@ function ShownThread(props: ShownProps): ReactElement {
         })
       }
       onGone={toLines}
-      hints={() => hintsIn.thread({ canReply, canResolve, isResolved, folded }, onMac())}
+      hints={() => hintsIn.thread({ canReply, canResolve, isResolved, folded, list }, onMac())}
       theme={theme}
     >
       <ThreadFold
@@ -304,7 +309,11 @@ function ShownThread(props: ShownProps): ReactElement {
       {folded ? null : (
         <Unfolded
           link={link}
-          onThread={toThread}
+          onThread={() => {
+            if (!startedInRow(replies.replying) || !toListed(threadKey(thread))) {
+              toThread();
+            }
+          }}
           onReply={reply}
           onResolve={resolve}
           onSend={send}

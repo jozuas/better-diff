@@ -36,8 +36,8 @@ interface ListedPendingProps extends Pick<ItemKeys, "order" | "onShow" | "onDisc
   theme: PluginTheme;
 }
 
-// What's not yet sent that the review lists, a comment or a reply, with buttons that edit it, there in
-// the list, and delete it once confirmed. With focus on it, keys do as they do, show it in its diff,
+// What's not yet sent as it's listed, a comment in the review, or a reply under its thread's row, with
+// buttons that edit it, there in the list, and delete it once confirmed. With focus on it, keys do as they do, show it in its diff,
 // discard the review, and move focus to what's listed after it and before it, and as they delete it,
 // on to what takes its place.
 export function ListedPending({
@@ -99,7 +99,10 @@ export function ListedPending({
       style={styles.row}
       {...handlers}
     >
-      <Hinted focused={focused} hints={() => hintsIn.reviewItem(onMac())} />
+      <Hinted
+        focused={focused}
+        hints={() => hintsIn.reviewItem({ discardable: onDiscard !== undefined }, onMac())}
+      />
       {children}
       <IconButton
         label={edit}

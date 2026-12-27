@@ -17,6 +17,7 @@ import {
   uncommittedListed,
 } from "./compared-model";
 import type { Compared } from "./compared-model";
+import type { SidebarTab } from "./tab-state";
 
 const nothing = { modified: [], untracked: [], staged: [] };
 const onlyUntracked = { modified: [], untracked: ["u"], staged: [] };
@@ -91,7 +92,21 @@ test.each([
   ["not where the comparison can't be read", failed, undefined],
   ["not until what's compared is read", undefined, undefined],
 ] as const)("the sidebar has its tabs %s", (_, compared, shown) => {
-  expect(tabShown(compared, "commits")).toBe(shown);
+  expect(tabShown(compared, "commits", false)).toBe(shown);
+});
+
+test("the sidebar shows the pull request's tab while the branch has one, and once it hasn't, Files, and the others whether it has or not", () => {
+  const compared = readCompared();
+
+  expect([tabShown(compared, "pull", true), tabShown(compared, "pull", false)]).toStrictEqual([
+    "pull",
+    "files",
+  ]);
+  expect([tabShown(compared, "commits", true), tabShown(compared, "files", true)]).toStrictEqual([
+    "commits",
+    "files",
+  ]);
+  expect(tabShown(failed, "pull", true)).toBeUndefined();
 });
 
 test.each([
@@ -163,15 +178,18 @@ test("the view says there are no changes with another head that has none, though
   expect(placeholderOf(compared)).toBe("No changes");
 });
 
+const tabs: SidebarTab[] = ["commits", "files", "pull"];
+
 // What keys did to the sidebar, hidden or not, in order, with the targets they act on, of what's
 // compared.
-function sidebarTargets(compared: Compared | undefined, hidden: boolean) {
+function sidebarTargets(compared: Compared | undefined, hidden: boolean, hasPull = true) {
   const done: string[] = [];
 
   const targets = tabTargets(compared, {
     onTab: (tab) => {
       done.push(`show ${tab}`);
     },
+    hasPull,
     hidden,
     onHidden: (hiding) => {
       done.push(hiding ? "hide the sidebar" : "show the sidebar");
@@ -182,30 +200,46 @@ function sidebarTargets(compared: Compared | undefined, hidden: boolean) {
 }
 
 test.each([false, true])(
-  "a key shows either of the sidebar's tabs while it has them, and the sidebar with it, hidden or not (hidden: %s)",
+  "a key shows each of the sidebar's tabs while it has them, and the sidebar with it, hidden or not (hidden: %s)",
   (hidden) => {
     const { done, targets } = sidebarTargets(readCompared(), hidden);
 
-    expect([targets.show("commits"), targets.show("files")]).toStrictEqual([true, true]);
+    expect(tabs.map(targets.show)).toStrictEqual([true, true, true]);
     expect(done).toStrictEqual([
       "show commits",
       "show the sidebar",
       "show files",
       "show the sidebar",
+      "show pull",
+      "show the sidebar",
     ]);
   },
 );
+
+test("the key P does nothing while the branch has no pull request, and those of the other tabs show them", () => {
+  const { done, targets } = sidebarTargets(readCompared(), true, false);
+
+  expect(targets.show("pull")).toBe(false);
+  expect(done).toStrictEqual([]);
+  expect(["commits" as const, "files" as const].map(targets.show)).toStrictEqual([true, true]);
+  expect(done).toStrictEqual([
+    "show commits",
+    "show the sidebar",
+    "show files",
+    "show the sidebar",
+  ]);
+});
 
 test.each([
   ["while HEAD has no commit", withoutCommit],
   ["where the comparison can't be read", failed],
   ["until what's compared is read", undefined],
 ] as const)(
-  "without the sidebar's tabs, %s, a key shows Files, as all it lists, with the sidebar, and not Commits, which leaves the sidebar as it is",
+  "without the sidebar's tabs, %s, a key shows Files, as all it lists, with the sidebar, and neither Commits nor the pull request, which leave the sidebar as it is",
   (_, compared) => {
     const { done, targets } = sidebarTargets(compared, true);
 
-    expect([targets.show("files"), targets.show("commits")]).toStrictEqual([true, false]);
+    expect(tabs.map(targets.show)).toStrictEqual([false, true, false]);
     expect(done).toStrictEqual(["show the sidebar"]);
   },
 );

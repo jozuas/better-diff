@@ -13,23 +13,13 @@ import { committedFilesRpc } from "../shared/comparison";
 import { applyFileRpc, applyGroupRpc, applyLinesRpc, applyModeRpc, diffRpc } from "../shared/diff";
 import type { Controls } from "./actions";
 import type { Server, Where } from "./apply";
-import { BesideSidebar } from "./beside-sidebar";
 import { committedFilesQuery } from "./committed-files";
-import {
-  committedIn,
-  comparisonIn,
-  listingIn,
-  placeholderOf,
-  tabShown,
-  tabTargets,
-} from "./compared-model";
+import { committedIn, comparisonIn, listingIn, tabShown, tabTargets } from "./compared-model";
 import type { Compared } from "./compared-model";
 import { compareTargets } from "./comparison";
 import { confirmation } from "./confirmation";
 import { applyAndTell, controlsStore, runBusy } from "./controls";
 import type { Layout } from "./diff-style";
-import { DiffView } from "./diff-view";
-import { DiffWithFind } from "./find-bar";
 import { usePanelFind } from "./find-page";
 import { KeyboardFocusContext, keyboardFocus } from "./focus";
 import { useFocusFallback } from "./focus-fallback";
@@ -39,18 +29,20 @@ import { ListShownContext } from "./hint-store";
 import type { KeptPanelState } from "./kept-panel";
 import { WithKeyStrip } from "./key-strip";
 import { useFocusOnOpen, usePanelKeys } from "./keyboard";
+import { OpenDiffs } from "./open-diffs";
+import { showing } from "./panel-keys";
 import { PullReadContext } from "./pull-context";
 import { askWith } from "./questions";
 import { readAt, refreshOf } from "./refresh";
 import { requests } from "./requests";
-import { ReviewProvider } from "./review";
 import { reviewKeys } from "./review-keys";
 import { pendingCounts } from "./review-list";
 import { branchBetween, pendingShown, reviewOpens } from "./review-opens";
+import { ReviewProvider } from "./review-provider";
 import { ReviewedFiles } from "./reviewed-files";
 import type { MarkedRead } from "./reviewed-query";
 import { whileShown } from "./shown";
-import { ShownDiffsContext, shownFileKey } from "./shown-diffs";
+import { shownFileKey } from "./shown-diffs";
 import { Sidebar } from "./sidebar";
 import { clearSelection } from "./text-selection";
 import { RefreshOnChanges } from "./watching";
@@ -239,6 +231,15 @@ export function ChangesView({
 
   const controls = useControls(where, (file) => shownDiffs.get(shownFileKey(file)), refreshNow);
 
+  const hasPull = useContext(PullReadContext).pullRequest !== undefined;
+
+  const tabs = tabTargets(compared, {
+    onTab: sidebar.onSidebarTab,
+    hasPull,
+    hidden: sidebar.sidebarHidden,
+    onHidden: sidebar.onSidebarHidden,
+  });
+
   const id = useId();
   const findBar = usePanelFind(id);
 
@@ -248,11 +249,7 @@ export function ChangesView({
     controls,
     findBar.keys,
     compareTargets(comparisonIn(compared), sidebar.onPicking, sidebar.onPick),
-    tabTargets(compared, {
-      onTab: sidebar.onSidebarTab,
-      hidden: sidebar.sidebarHidden,
-      onHidden: sidebar.onSidebarHidden,
-    }),
+    tabs,
     reviewing,
   );
   useFocusFallback(id, focus, controls);
@@ -290,7 +287,7 @@ export function ChangesView({
         commits={{ from: readAt(comparison), refresh: refreshCommits }}
       />
       <KeyboardFocusContext value={focus}>
-        <ListShownContext value={tabShown(compared, sidebar.sidebarTab)}>
+        <ListShownContext value={tabShown(compared, sidebar.sidebarTab, hasPull)}>
           <ReviewedFiles
             {...where}
             review={review}
@@ -301,51 +298,49 @@ export function ChangesView({
             refresh={refreshNow}
           >
             <WithKeyStrip panel={id} sidebarHidden={sidebar.sidebarHidden} theme={theme}>
-              <Sidebar
-                {...sidebar}
+              <ReviewProvider
                 directory={directory}
-                changes={changes}
-                compared={compared}
-                commits={commitsShown}
-                controls={controls}
-                refresh={refreshNow}
-                panelWidth={panelWidth}
-                pending={pendingShown(compared, pending)}
+                workspace={workspace}
+                {...review}
+                listed={opens}
+                onOpen={sidebar.onShowFile}
+                questions={controls}
+                keys={reviewing}
+                panel={id}
+                hideWhitespace={hideWhitespace}
+                given={given}
+                sidebar={
+                  <Sidebar
+                    {...sidebar}
+                    directory={directory}
+                    changes={changes}
+                    compared={compared}
+                    commits={commitsShown}
+                    controls={controls}
+                    refresh={refreshNow}
+                    panelWidth={panelWidth}
+                    pending={pendingShown(compared, pending)}
+                    theme={theme}
+                  />
+                }
+                sidebarHidden={sidebar.sidebarHidden}
+                onPull={() => {
+                  showing("pull")({ focus, sidebar: tabs });
+                }}
                 theme={theme}
-              />
-              <BesideSidebar hidden={sidebar.sidebarHidden}>
-                <ReviewProvider
-                  directory={directory}
-                  workspace={workspace}
-                  {...review}
-                  listed={opens}
-                  onOpen={sidebar.onShowFile}
-                  questions={controls}
-                  keys={reviewing}
-                  panel={id}
-                  hideWhitespace={hideWhitespace}
-                  given={given}
+              >
+                <OpenDiffs
+                  sidebar={sidebar}
+                  compared={compared}
+                  layout={layout}
+                  next={next}
+                  {...where}
+                  panelFind={findBar}
+                  shownDiffs={shownDiffs}
+                  controls={controls}
                   theme={theme}
-                >
-                  <DiffWithFind panelFind={findBar} theme={theme}>
-                    <ShownDiffsContext value={shownDiffs}>
-                      <DiffView
-                        open={sidebar.open}
-                        selected={sidebar.selected}
-                        placeholder={placeholderOf(compared)}
-                        committed={committedIn(compared)}
-                        layout={layout}
-                        directory={directory}
-                        next={next}
-                        filter={sidebar.filter}
-                        hideWhitespace={hideWhitespace}
-                        controls={controls}
-                        theme={theme}
-                      />
-                    </ShownDiffsContext>
-                  </DiffWithFind>
-                </ReviewProvider>
-              </BesideSidebar>
+                />
+              </ReviewProvider>
             </WithKeyStrip>
           </ReviewedFiles>
         </ListShownContext>

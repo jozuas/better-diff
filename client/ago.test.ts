@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { agoLabel } from "./ago";
+import { agoLabel, agoWithin } from "./ago";
 
 test("how long ago something was is said in whole minutes, hours, days, months or years, and as just now under a minute", () => {
   const minute = 60 * 1000;
@@ -28,4 +28,8 @@ test("how long ago something was is said in whole minutes, hours, days, months o
   ];
 
   expect(said.map(([elapsed]) => agoLabel(elapsed))).toStrictEqual(said.map(([, label]) => label));
+});
+
+test("within a sentence, how long ago something was is said as part of it", () => {
+  expect([0, 60_000].map((elapsed) => agoWithin(elapsed))).toStrictEqual(["just now", "1m ago"]);
 });

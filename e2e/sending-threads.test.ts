@@ -3,10 +3,9 @@ import type { Page } from "@playwright/test";
 import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
 import { commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
-import { button } from "./panel";
 import { onPull } from "./posting";
-import { agentItem, agentMenu, comment, openReview, pending, review } from "./review";
-import { buttonIn, threadOf } from "./threads";
+import { agentItem, agentMenu, comment, pending } from "./review";
+import { buttonIn, pressOnRow, showPull } from "./threads";
 
 // A thread on the line `BRAVO`, whose comment tries to pass for the user, one whose line is gone, and a
 // resolved one.
@@ -42,7 +41,7 @@ async function onThreads(page: Page): Promise<void> {
   });
 }
 
-test("Send 2 to agent, over the review's threads, sends both that aren't resolved to the agent chosen, with where each is, and what's on GitHub quoted, the user's own comments as theirs, and leaves the comments pending", async ({
+test("Send 2 to agent, over the threads in the Pull request tab, sends both that aren't resolved to the agent chosen, with where each is, and what's on GitHub quoted, the user's own comments as theirs, and leaves the comments pending", async ({
   agents,
   app,
   page,
@@ -54,9 +53,9 @@ test("Send 2 to agent, over the review's threads, sends both that aren't resolve
   await comment(page, "BRAVO", "Mine");
 
   const reviewer = await agents.start("Reviewer");
-  const opened = await openReview(page, 1);
+  const listed = await showPull(page);
 
-  await buttonIn(opened, "Send 2 to agent").click();
+  await buttonIn(listed, "Send 2 to agent").click();
   await expect(agentMenu(page).getByRole("menuitem")).toHaveText([/^Reviewer/u, /^New agent/u]);
   await agentItem(page, "Reviewer").click();
 
@@ -83,7 +82,7 @@ test("Send 2 to agent, over the review's threads, sends both that aren't resolve
       },
     ],
   ]);
-  await expect(pending(opened, "Mine")).toBeVisible();
+  await expect(pending(page, "Mine")).toBeVisible();
 });
 
 test("Send to agent, on a thread, sends that one alone", async ({
@@ -112,7 +111,7 @@ test("Send to agent, on a thread, sends that one alone", async ({
   ]);
 });
 
-test("Send to agent, on a thread in the review, sends one without a line here too, with the lines GitHub shows with it", async ({
+test("Send to agent, on a thread's row in the Pull request tab, sends one without a line here too, with the lines GitHub shows with it", async ({
   agents,
   app,
   page,
@@ -124,8 +123,8 @@ test("Send to agent, on a thread in the review, sends one without a line here to
 
   const reviewer = await agents.start("Reviewer");
 
-  await button(page, "Review").click();
-  await buttonIn(threadOf(review(page), "grace"), "Send to agent").click();
+  await showPull(page);
+  await pressOnRow(page, "grace", "Send to agent");
   await agentItem(page, "Reviewer").click();
 
   await expect(page.getByText("Thread sent to Reviewer.", { exact: true })).toBeVisible();

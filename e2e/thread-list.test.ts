@@ -1,73 +1,139 @@
+import { threadComment } from "../test/pull-threads";
 import { writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { changeLines } from "./numbered";
-import { button, line, openFile } from "./panel";
-import { changeA, changeAAndB, comment, openReview, review } from "./review";
+import { line, openFile } from "./panel";
+import { changeA, changeAAndB } from "./review";
 import {
   answerGitHub,
   buttonIn,
+  listedThread,
   onLine,
   onSide,
   openedBy,
   pendingReply,
+  pressOnRow,
   pullIn,
   pullPage,
+  reply,
   replyEditor,
+  sectionOf,
+  showPull,
   threadBy,
   threadOf,
+  threadRow,
 } from "./threads";
 
 const { position } = threadBy("grace");
 
 const nowhere = { ...position, now: null };
 
-test("the review lists the pull request's threads after the comments pending, by file and line, the unresolved ones first, and the others once how many they are is pressed, with a link to it", async ({
+// A thread someone starts, and another answers.
+function answered(author: string, by: string, isResolved = false) {
+  return threadBy(author, {
+    isResolved,
+    resolvedBy: isResolved ? "octo" : null,
+    comments: [
+      threadComment({ author, body: `Why ${author}?` }),
+      threadComment({ id: "c2", author: "ada", written: 1 }),
+      threadComment({ id: "c3", author: by, body: `So says ${by}`, written: 2 }),
+    ],
+  });
+}
+
+test("the Pull request tab lists the threads by whose turn it is, in sections, by file and line in each, the resolved and hidden ones collapsed until pressed", async ({
   app,
   page,
   repository,
 }) => {
   changeAAndB(repository);
   await answerGitHub(page, [
-    { thread: threadBy("ada", { isResolved: true, resolvedBy: "ada" }), place: onLine(1) },
+    { thread: answered("ken", "grace"), place: onSide("new", 5) },
+    { thread: answered("bob", "bob", true), place: onLine(4) },
+    { thread: threadBy("dennis", { isResolved: true, resolvedBy: "ada" }), place: onLine(1) },
     { thread: threadBy("linus"), place: onSide("new", 2, "b.txt") },
-    {
-      thread: threadBy("grace", { position: { ...position, text: "BRAVO" } }),
-      place: onSide("new", 3),
-    },
+    { thread: threadBy("barbara"), place: { kind: "nowhere", why: "gone", path: "a.txt" } },
     { thread: threadBy("alan"), place: onLine(2) },
+    {
+      thread: threadBy("mallory", {
+        comments: [threadComment({ author: "mallory", hidden: "spam" })],
+      }),
+      place: onLine(2),
+    },
   ]);
   await app.openPanel();
-  await openFile(page, "MODIFIED FILES (2)", "a.txt");
-  await comment(page, "delta", "Not needed");
 
-  await expect(page.getByText("3 unresolved", { exact: true })).toBeVisible();
+  const listed = await showPull(page);
+  const rows = listed.getByRole("listitem");
 
-  const opened = await openReview(page, 1);
-  const listed = pullIn(opened);
-  const threads = listed.getByRole("group", { name: /^Review thread by /u });
-
-  await expect(opened.getByRole("group", { name: /^(?:Pending|Pull) /u })).toContainText([
-    "Not needed",
-    "Pull request #12",
+  await expect(page.getByRole("tab", { name: "Pull request #12, 4 unresolved" })).toBeVisible();
+  await expect(rows).toHaveText([
+    /^a\.txt:4\s*Resolved\s*bob Why bob\?\s*↳ bob So says bob\s*3 comments/u,
+    /^a\.txt:5\s*ken Why ken\?\s*↳ grace So says grace\s*3 comments/u,
+    /^a\.txt:2\s*alan Why alan\?/u,
+    /^a\.txt\s*Its line is gone\s*barbara Why barbara\?/u,
+    /^b\.txt:2\s*linus Why linus\?/u,
   ]);
-  await expect(threads).toHaveText([
-    /^2\s*alan Why alan\?GitHub$/u,
-    /^3\s*BRAVO\s*grace Why grace\?GitHub$/u,
-    /^2\s*linus Why linus\?GitHub$/u,
-  ]);
-  await expect(listed.getByRole("list", { name: "b.txt" })).toContainText("linus");
+  await expect(listed.getByRole("list", { name: "WAITING FOR YOU (2)" })).toContainText("bob");
+  await expect(listed.getByRole("list", { name: "UNRESOLVED (3)" })).toContainText("linus");
 
-  await buttonIn(listed, "1 resolved").click();
+  await sectionOf(page, "RESOLVED (1)").click();
 
-  await expect(threads).toContainText(["alan", "grace", "linus", "Why ada?"]);
-  expect(
-    await openedBy(page, async () => {
-      await listed.getByRole("link", { name: "Pull request #12" }).click();
-    }),
-  ).toBe(pullPage);
+  await expect(rows.nth(5)).toContainText("Why dennis?");
+
+  await sectionOf(page, "HIDDEN (1)").click();
+
+  await expect(rows.nth(6)).toContainText("Hidden as spam");
+
+  await sectionOf(page, "UNRESOLVED (3)").click();
+
+  await expect(rows).toHaveCount(4);
 });
 
-test("a thread pressed in the review shows in its diff, a resolved one unfolded, and on an unchanged line outside the hunks too", async ({
+test("a thread's row says its comments as text rather than Markdown, has the whole path once the pointer rests on its file's name, and a dot while someone's written there since the viewer's last word", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const path = "src/server/http/middleware.txt";
+
+  changeA(repository);
+  writeFile(repository, path, "one\n");
+  await answerGitHub(page, [
+    {
+      thread: threadBy("grace", {
+        body: "Use **`SCAN`**, or [a set](https://redis.io)\n\n- or not",
+      }),
+      place: onSide("new", 1, path),
+    },
+    {
+      thread: threadBy("ada", {
+        comments: [threadComment({ author: "ada", written: 5 })],
+      }),
+      place: onSide("new", 1, path),
+    },
+    {
+      thread: threadBy("linus", {
+        comments: [threadComment({ author: "linus", body: "Since", written: 6 })],
+      }),
+      place: onSide("new", 1, path),
+    },
+  ]);
+  await app.openPanel();
+  await showPull(page);
+
+  await expect(threadRow(page, "grace")).toHaveText(
+    /^middleware\.txt:1\s*grace Use SCAN, or a set or not$/u,
+  );
+  await expect(threadRow(page, "grace")).toHaveAccessibleName(/a set or not$/u);
+  await expect(threadRow(page, "linus")).toHaveAccessibleName(/Since, new$/u);
+
+  await threadRow(page, "linus").getByText("middleware.txt:1", { exact: true }).hover();
+
+  await expect(page.getByRole("tooltip")).toHaveText(`${path}:1`);
+});
+
+test("a thread pressed in the Pull request tab shows in its diff, a resolved one unfolded, and on an unchanged line outside the hunks too, with the tab as it was", async ({
   app,
   page,
   repository,
@@ -80,16 +146,15 @@ test("a thread pressed in the review shows in its diff, a resolved one unfolded,
   ]);
   await app.openPanel();
   await openFile(page, "UNTRACKED FILES (1)", "b.txt");
-  await button(page, "Review").click();
-  await buttonIn(review(page), "Show thread on line 100 of a.txt").click();
+  await showPull(page);
+  await threadRow(page, "grace").click();
 
-  await expect(review(page)).toHaveCount(0);
   await expect(threadOf(page, "grace")).toBeInViewport();
+  await expect(threadRow(page, "grace")).toBeFocused();
   await expect(line(page, "a 50")).toHaveCount(0);
 
-  await button(page, "Review").click();
-  await buttonIn(review(page), "1 resolved").click();
-  await buttonIn(review(page), "Show thread on line 50 of a.txt").click();
+  await sectionOf(page, "RESOLVED (1)").click();
+  await threadRow(page, "linus").click();
 
   await expect(threadOf(page, "linus")).toBeInViewport();
   await expect(line(page, "a 50")).toBeVisible();
@@ -97,9 +162,10 @@ test("a thread pressed in the review shows in its diff, a resolved one unfolded,
     "aria-expanded",
     "true",
   );
+  await expect(pullIn(page)).toBeVisible();
 });
 
-test("a thread without a line here says why in the review, and shows the lines GitHub shows with it, and all it says", async ({
+test("a thread no diff here shows says why, and unfolds in its row, with the last four at most of the lines GitHub shows with it, and all it says", async ({
   app,
   page,
   repository,
@@ -107,7 +173,12 @@ test("a thread without a line here says why in the review, and shows the lines G
   changeA(repository);
   await answerGitHub(page, [
     {
-      thread: threadBy("ada", { position: nowhere, isOutdated: true }),
+      thread: threadBy("ada", {
+        position: nowhere,
+        isOutdated: true,
+        hunk: "@@ -1,5 +1,5 @@\n one\n two\n three\n-four\n+FOUR",
+        body: "Why **four**?",
+      }),
       place: { kind: "nowhere", why: "gone", path: "a.txt" },
     },
     {
@@ -118,41 +189,35 @@ test("a thread without a line here says why in the review, and shows the lines G
       thread: threadBy("grace", { position: { ...position, path: "c.txt" } }),
       place: { kind: "nowhere", why: "noFile", path: null },
     },
-    {
-      thread: threadBy("linus"),
-      place: { kind: "nowhere", why: "missing", path: "d.txt" },
-    },
+    { thread: threadBy("linus"), place: { kind: "nowhere", why: "missing", path: "d.txt" } },
     { thread: threadBy("dennis"), place: { kind: "nowhere", why: "unread", path: "e.txt" } },
   ]);
   await app.openPanel();
-  await button(page, "Review").click();
+  await showPull(page);
 
-  const listed = pullIn(review(page));
-  const hunk = String.raw`@@ -1 \+1 @@\s*-a\s*\+b`;
-
-  await expect(listed.getByRole("list")).toHaveText([
-    new RegExp(
-      String.raw`^a\.txt\s*Its line is gone\s*Outdated\s*${hunk}\s*ada.*Why ada\?GitHub$`,
-      "u",
-    ),
-    /^b\.txt\s*On the file\s*alan.*Why alan\?GitHub$/u,
-    new RegExp(
-      String.raw`^c\.txt\s*The file isn't here\s*${hunk}\s*grace.*Why grace\?GitHub$`,
-      "u",
-    ),
-    new RegExp(
-      String.raw`^d\.txt\s*Its commit couldn't be fetched\s*${hunk}\s*linus.*Why linus\?GitHub$`,
-      "u",
-    ),
-    new RegExp(
-      String.raw`^e\.txt\s*Its file couldn't be read\s*${hunk}\s*dennis.*Why dennis\?GitHub$`,
-      "u",
-    ),
+  await expect(pullIn(page).getByRole("listitem")).toHaveText([
+    /^a\.txt\s*Its line is gone\s*Outdated\s*ada Why four\?/u,
+    /^b\.txt\s*On the file\s*alan Why alan\?/u,
+    /^c\.txt\s*The file isn't here\s*grace Why grace\?/u,
+    /^d\.txt\s*Its commit couldn't be fetched\s*linus Why linus\?/u,
+    /^e\.txt\s*Its file couldn't be read\s*dennis Why dennis\?/u,
   ]);
-  await expect(listed.getByRole("button", { name: /^Show thread/u })).toHaveCount(0);
+
+  await threadRow(page, "ada").click();
+
+  await expect(threadRow(page, "ada")).toHaveAttribute("aria-expanded", "true");
+  await expect(listedThread(page, "ada")).toContainText(
+    / two\s* three\s*-four\s*\+FOUR\s*ada.*Why four\?/su,
+  );
+  await expect(listedThread(page, "ada")).not.toContainText(/@@| one/u);
+
+  await threadRow(page, "ada").click();
+
+  await expect(threadRow(page, "ada")).toHaveAttribute("aria-expanded", "false");
+  await expect(listedThread(page, "ada")).not.toContainText("+FOUR");
 });
 
-test("a thread is replied to and resolved in the review, whose replies show there after it, and in its diff", async ({
+test("the buttons a thread's row has while the pointer is over it reply under its line, or in the row where no diff shows it, resolve it, and open it on GitHub", async ({
   app,
   page,
   repository,
@@ -165,24 +230,70 @@ test("a thread is replied to and resolved in the review, whose replies show ther
   ]);
 
   await app.openPanel();
-  await openFile(page, "MODIFIED FILES (1)", "a.txt");
-  await button(page, "Review").click();
+  await showPull(page);
+  await pressOnRow(page, "grace", "Reply to thread");
+  await expect(replyEditor(threadOf(page, "grace"))).toBeFocused();
+  await replyEditor(page).fill("So it's heard");
+  await buttonIn(threadOf(page, "grace"), "Save reply").click();
 
-  const listed = pullIn(review(page));
+  await expect(pendingReply(threadOf(page, "grace"), "So it's heard")).toBeVisible();
+  await expect(pendingReply(listedThread(page, "grace"), "So it's heard")).toBeVisible();
 
-  await buttonIn(threadOf(listed, "grace"), "Reply to thread").click();
-  await replyEditor(listed).fill("So it's heard");
-  await buttonIn(listed, "Save reply").click();
+  await pressOnRow(page, "linus", "Reply to thread");
+  await replyEditor(listedThread(page, "linus")).fill("Gone");
+  await buttonIn(listedThread(page, "linus"), "Save reply").click();
 
-  await expect(pendingReply(listed, "So it's heard")).toBeVisible();
+  await expect(pendingReply(listedThread(page, "linus"), "Gone")).toBeVisible();
 
-  await buttonIn(threadOf(listed, "linus"), "Resolve thread").click();
+  await pressOnRow(page, "linus", "Resolve thread");
 
-  await expect(threadOf(listed, "linus")).toHaveCount(0);
-  await expect(buttonIn(listed, "1 resolved")).toBeVisible();
   await expect.poll(() => github.asked).toMatchObject([{ thread: "linus", isResolved: true }]);
+  expect(
+    await openedBy(page, async () => {
+      await threadRow(page, "grace").hover();
+      await listedThread(page, "grace")
+        .getByRole("link", { name: "Open thread on GitHub" })
+        .click();
+    }),
+  ).toBe(`${pullPage}#discussion_grace`);
+});
 
-  await buttonIn(pendingReply(listed, "So it's heard"), "Show reply").click();
+test("a reply pending to a thread is listed under its row, in a collapsed section too, and shows in its diff once pressed", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await page.clock.install();
 
-  await expect(pendingReply(threadOf(page, "grace"), "So it's heard")).toBeInViewport();
+  const github = await answerGitHub(page, [
+    { thread: threadBy("grace"), place: onLine(2) },
+    { thread: threadBy("linus", { isResolved: true }), place: onLine(4) },
+  ]);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await reply(page, "grace", "So it's heard");
+  await showPull(page);
+  await pressOnRow(page, "grace", "Resolve thread");
+  await line(page, "delta").click();
+
+  await expect(sectionOf(page, "RESOLVED (2)")).toHaveAttribute("aria-expanded", "false");
+  await expect(threadRow(page, "linus")).toHaveCount(0);
+
+  const listed = pendingReply(listedThread(page, "grace"), "So it's heard");
+
+  await expect(listed).toBeVisible();
+
+  await buttonIn(listed, "Show reply").click();
+
+  await expect(pendingReply(threadOf(page, "grace"), "So it's heard")).toBeFocused();
+
+  // As once it's deleted on GitHub.
+  github.threads = github.threads.filter(({ id }) => id !== "grace");
+  await page.clock.fastForward(60_000);
+
+  await expect(pullIn(page).getByRole("list", { name: "Its thread is gone" })).toContainText(
+    "So it's heard",
+  );
 });
