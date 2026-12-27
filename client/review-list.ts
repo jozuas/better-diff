@@ -4,11 +4,13 @@ import type { diffRpc } from "../shared/diff";
 import type { LineChange } from "../shared/placing";
 import type { CommentPlace } from "../shared/posting";
 import { placedByFile } from "./attachment";
-import type { PlacedComment, ShownIn, Unsent } from "./attachment";
+import type { PlacedComment, Sent, ShownIn, Unsent } from "./attachment";
 import type { Branch } from "./branch-review";
 import { rangeNumbers } from "./comments";
 import type { CommentTarget, ReviewComment } from "./comments";
 import type { Between } from "./committed-files";
+import { byPlace } from "./file-place";
+import type { FilePlace } from "./file-place";
 import type { GroupName, OpenFile } from "./groups";
 import type { NumberedLine } from "./lines";
 import { numberIn } from "./numbering";
@@ -33,9 +35,8 @@ function placedLine(placed: Placed): PlacedLine | undefined {
 
 // A comment the review lists, the lines it's on now, as its file's diffs place it, or where they
 // don't, as it was made, where its line is in them, what the first of its lines says there, and where
-// its line is among its file's lines in the worktree, and for one sent as of the branch, by its lines
-// where that left its base, or in HEAD, the base, by its name, and else null. And how the lines it was
-// made on have changed since, if they have.
+// its line is among its file's lines in the worktree, and for one sent as of the branch, the base, by
+// its name, and else null. And how the lines it was made on have changed since, if they have.
 export interface ListedComment {
   comment: ReviewComment;
   target: CommentTarget;
@@ -46,11 +47,21 @@ export interface ListedComment {
   change: LineChange | undefined;
 }
 
-// A file the review lists comments under: those sent as of the branch, or the others.
+// A file the review lists comments under.
 export interface ListedFile {
   path: string;
-  committed: boolean;
   comments: ListedComment[];
+}
+
+// A comment's lines as the diff that shows it numbers them, where it's sent of the branch, which numbers
+// them as HEAD does: as many lines on as that diff has the last of them.
+function numberedAsShown({ located: { target }, shownIn, order, base }: Sent): CommentTarget {
+  const by = base === null || shownIn.diff === "committed" ? 0 : order - target.line;
+  const { start, line } = target;
+
+  return start === undefined
+    ? { ...target, line: line + by }
+    : { ...target, line: line + by, start: { ...start, line: start.line + by } };
 }
 
 // What the review lists of a comment: where its line is in the diff that has it, or why it isn't
@@ -71,8 +82,9 @@ function listedOf({ comment, placement, change }: PlacedComment): ListedComment 
   }
 
   const { located, shownIn, order } = placement;
-  const { target, line, lines, from } = located;
+  const { line, lines, from } = located;
   const { text } = lines[from] ?? line;
+  const target = numberedAsShown(placement);
 
   return { comment, target, placed: { line, ...shownIn }, text, order, base, change };
 }
@@ -84,21 +96,28 @@ type DiffOf = (
   file: CommentedFile,
 ) => (Pick<Diff, "hunks" | "review" | "kind"> & Partial<Pick<Diff, "contents">>) | undefined;
 
+// Where the review lists a comment, by its line in the worktree: after all those of its file where none
+// of its diffs has that now.
+function placeIn({ comment: { path }, placed, order }: ListedComment): FilePlace {
+  return { path, line: placed === "gone" ? Number.MAX_SAFE_INTEGER : order };
+}
+
 // The comments pending, by the file each is on, with where each one's line is in the file's diffs,
-// as read now, if they are, in the order the review sends them: each file by path, and each file's
-// comments in the order of their lines in its unstaged diff and then its staged one, comments on one
-// line in the order they were made, and after them those on lines neither diff has, or whose diffs
-// aren't read, in the order they were made, and after all of those files, each again with those sent
-// as of the branch, as it's read now, if it is, in the order of their lines in its diff.
+// as read now, if they are, in the order someone reads them, which isn't the one the review sends them
+// in: each file once, by path, and its comments in the order of their lines in the worktree, whichever
+// diff has them and whatever they're sent as a review of, and after them those on lines none has.
 export function reviewList(
   comments: readonly ReviewComment[],
   diffOf: DiffOf,
   branch?: Branch | null,
 ): ListedFile[] {
-  return placedByFile(comments, diffOf, branch).map((file) => ({
-    path: file.path,
-    committed: file.base !== null,
-    comments: file.comments.map(listedOf),
+  const listed = placedByFile(comments, diffOf, branch)
+    .flatMap((file) => file.comments.map(listedOf))
+    .toSorted((one, other) => byPlace(placeIn(one), placeIn(other)));
+
+  return [...new Set(listed.map(({ comment }) => comment.path))].map((path) => ({
+    path,
+    comments: listed.filter(({ comment }) => comment.path === path),
   }));
 }
 
@@ -169,10 +188,10 @@ export function fileShowing(comment: ListedComment, listed: Opens): OpenFile | u
 
 // The number a comment's line is labelled with: its number in the diff that has it, on the comment's
 // side, or else the number the review has it at.
-function lineNumberOf({ target, placed }: ListedComment): number {
-  const shown = placedLine(placed);
+function lineNumberOf({ target, placed, base }: ListedComment): number {
+  const shown = base === null ? placedLine(placed) : undefined;
 
-  return (shown === undefined ? undefined : numberIn(shown.line, target.side)) ?? target.line;
+  return (shown && numberIn(shown.line, target.side)) ?? target.line;
 }
 
 // How many comments are pending on each file, by its path.

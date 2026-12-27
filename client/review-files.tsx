@@ -260,20 +260,15 @@ interface ReviewFilesProps extends Omit<CommentLinkProps, "listed" | "styles">, 
   theme: PluginTheme;
 }
 
-// The comments pending, under the file each is on, those sent as of the branch apart from its others.
+// The comments pending, under the file each is on.
 export function ReviewFiles({ files, theme, ...showing }: ReviewFilesProps): ReactElement | null {
   const review = useContext(ReviewContext);
   const styles = useListedStyles(theme);
 
   return review === undefined ? null : (
     <>
-      {files.map(({ path, committed, comments }) => (
-        <View
-          key={`${String(committed)} ${path}`}
-          role="list"
-          accessibilityLabel={path}
-          style={styles.file}
-        >
+      {files.map(({ path, comments }) => (
+        <View key={path} role="list" accessibilityLabel={path} style={styles.file}>
           <Text style={styles.path}>{path}</Text>
           {comments.map((listed) => (
             <ReviewedComment

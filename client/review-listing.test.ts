@@ -36,7 +36,7 @@ function listed(each: ReviewComment): ListedFile["comments"][number] {
   return { comment: each, target: each, placed: "gone", text: "", order: 3, base: null, change };
 }
 
-const files: ListedFile[] = [{ path: "a.txt", committed: false, comments: [listed(comment)] }];
+const files: ListedFile[] = [{ path: "a.txt", comments: [listed(comment)] }];
 
 const pending = [
   replyOf({ id: 1, thread: "t2" }),
@@ -60,11 +60,7 @@ test("the numbers of its lines are those its comments and replies show, where th
 test("what's being written comes first in its file, by the place of its box", () => {
   const written = [listed(comment), listed({ ...comment, id: unsavedId })];
 
-  const { files: its, places } = reviewListing(
-    [{ path: "a.txt", committed: false, comments: written }],
-    [],
-    [],
-  );
+  const { files: its, places } = reviewListing([{ path: "a.txt", comments: written }], [], []);
 
   expect(places).toStrictEqual(["draft", 5]);
   expect(its[0]?.comments.map(({ comment: { id } }) => id)).toStrictEqual([unsavedId, 5]);

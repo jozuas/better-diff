@@ -28,10 +28,16 @@ type Diffs = (path: string) => {
   read: { diff: Diff; numbered: NumberedLine[][] } | undefined;
 };
 
+// Each hunk has a line of the worktree, as git's have, which tells where the hunk is there.
 const fileDiffs = fc.func(
   fc.record({
     side: fc.constantFrom("unstaged", "staged"),
-    read: fc.option(diffHunks, { nil: undefined }),
+    read: fc.option(
+      diffHunks.filter(({ diff: { hunks } }) =>
+        hunks.every(({ lines }) => lines.some(({ kind }) => kind !== "removed")),
+      ),
+      { nil: undefined },
+    ),
   }),
 );
 
@@ -83,18 +89,20 @@ function expectedPlace(diffs: Diffs, comment: ReviewComment): ListedComment["pla
 }
 
 // Whether the file's comments are in the order of their lines in its diff, comments on one line in
-// the order they were made, and those whose lines it hasn't after them, in the order they were made.
+// the order they were made, and those whose lines it hasn't after them, in the order they were made,
+// those that aren't placed yet aside.
 function inOrder(
   diffs: Diffs,
   comments: readonly ReviewComment[],
   { comments: listed }: ListedFile,
 ): boolean {
-  const orders = listed.map(({ comment }) => {
-    const numbered = needsBranch(comment) ? [] : (numberedIn(diffs, comment.path) ?? []);
-    const place = placeIn(numbered, comment) ?? [Infinity, 0];
+  const orders = listed
+    .filter(({ placed }) => placed !== "unread")
+    .map(({ comment }) => {
+      const [hunk, at] = placeIn(numberedIn(diffs, comment.path) ?? [], comment) ?? [Infinity, 0];
 
-    return [...place, comments.indexOf(comment)];
-  });
+      return [hunk, at, comments.indexOf(comment)];
+    });
 
   return orders.every((order, at) => {
     const previous = orders[at - 1];
@@ -191,7 +199,7 @@ test("a file's comments in one of its diffs are listed in the order of its hunks
   ).toMatchObject([{ comments: [{ comment: onX }, { comment: onY }, { comment: onZ }] }]);
 });
 
-test("a file's comments are listed in the order of their lines in its unstaged diff and then its staged one", () => {
+test("a file's comments are listed in the order of their lines, whichever of its diffs has them", () => {
   // HEAD hasn't the file, the index has s, and the worktree s and then u.
   const diffs: Record<CommentedFile["diff"], Pick<Diff, "hunks">> = {
     staged: { hunks: [hunkOf(0, 1, ["s"])] },
@@ -217,12 +225,24 @@ test("a file's comments are listed in the order of their lines in its unstaged d
     {
       path: "a.txt",
       comments: [
-        { comment: onU, placed: { diff: "unstaged", line: { text: "u" } } },
         { comment: onS, placed: { diff: "staged", line: { text: "s" } } },
+        { comment: onU, placed: { diff: "unstaged", line: { text: "u" } } },
       ],
     },
   ]);
-  expect(files.flatMap(({ comments }) => comments.map(lineLabel))).toStrictEqual(["+2", "+1"]);
+  expect(files.flatMap(({ comments }) => comments.map(lineLabel))).toStrictEqual(["+1", "+2"]);
+});
+
+test("a file's comments are listed in the order of their lines as they were made on them while its diffs aren't read", () => {
+  const onLine = { path: "a.txt", side: "new", line: 3, id: 1, body: "" } as const;
+  const above = { ...onLine, line: 2, id: 2 };
+
+  const files = reviewList(
+    [onLine, above],
+    diffIn(() => ({ side: "unstaged", read: undefined })),
+  );
+
+  expect(files).toMatchObject([{ comments: [{ comment: above }, { comment: onLine }] }]);
 });
 
 test("a comment on several lines is shown by the first of them, and one whose line is gone by none", () => {

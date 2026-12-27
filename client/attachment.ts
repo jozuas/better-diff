@@ -50,7 +50,7 @@ export type ShownIn = { diff: CommentedFile["diff"] } | { diff: "committed"; fro
 // Where a pending comment's line is, which diff has it, where that comes among the file's lines in the
 // worktree, and what the review sends it of: of the uncommitted changes, where one of their diffs has
 // the line, or of the branch against the base, by its name, where the branch's has it.
-interface Sent {
+export interface Sent {
   located: Located;
   shownIn: ShownIn;
   order: number;
@@ -306,7 +306,7 @@ export interface Reviewed {
 // review of its uncommitted changes, or of its branch against its base, by the diffs of the files
 // they're on, as they are now, and the branch, each comment's lines placed on those their lines are in
 // its file's versions now: the comments on lines the diffs have, with the lines around them, in the
-// order the review lists them, and why each of the others isn't sent.
+// order placedByFile has them, and why each of the others isn't sent.
 export function reviewOf(
   directory: string,
   comments: readonly ReviewComment[],

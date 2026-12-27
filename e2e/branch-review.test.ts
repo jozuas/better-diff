@@ -152,7 +152,7 @@ test("without a base, a comment on a committed line is sent as one on a line the
   ]);
 });
 
-test("the review lists comments on lines the branch added after the others, under their files again, by their lines in HEAD, and among the others, while it's open, within a second or so of the base having the lines too", async ({
+test("the review lists each file once, with comments on lines the branch added among its others, marked as added until the base has the lines too, within a second or so", async ({
   app,
   page,
   repository,
@@ -175,10 +175,10 @@ test("the review lists comments on lines the branch added after the others, unde
 
   await expect(listed).toContainText([
     /^On line 1 of a\.txt\+1\s*first\s*uncommitted\s*Why first\?/u,
+    /^On line 4 of a\.txt\+4\s*BRAVO\s*Why uppercase\?/u,
     /^On line 1 of b\.txt\+1\s*one\s*uncommitted\s*Why one\?/u,
-    /^On line 3 of a\.txt\+3\s*BRAVO\s*Why uppercase\?/u,
   ]);
-  await expect(opened.getByText("a.txt", { exact: true })).toHaveCount(2);
+  await expect(opened.getByText("a.txt", { exact: true })).toHaveCount(1);
 
   runGit(repository, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
 
@@ -190,7 +190,7 @@ test("the review lists comments on lines the branch added after the others, unde
   await expect(opened.getByText("a.txt", { exact: true })).toHaveCount(1);
 });
 
-test("N goes on to comments on lines the branch added by their files' lines, as to any, and the arrow down in the review after the others, as it lists them, and deleting one there asks first", async ({
+test("N goes on to comments on lines the branch added by their files' lines, and so does the arrow down in the review, and deleting one there asks first", async ({
   app,
   page,
   repository,
@@ -237,7 +237,7 @@ test("N goes on to comments on lines the branch added by their files' lines, as 
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
 
-  await expect(pending(opened, "Why one?")).toBeFocused();
+  await expect(pending(opened, "Why first?")).toBeFocused();
 
   await page.keyboard.press("ArrowDown");
 

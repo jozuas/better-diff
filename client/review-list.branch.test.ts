@@ -41,44 +41,55 @@ const comments = [
   commentOn("a.txt", 5, 2),
 ];
 
-test("comments on lines the branch added are listed after the others, under their files again, by their lines in HEAD, and only the others are uncommitted, where their lines are changed", () => {
+test("comments on lines the branch added are listed among the others of their files, by their lines in the worktree, marked as added, and only the others are uncommitted, where their lines are changed", () => {
   const files = reviewList(comments, diffOf, branch);
 
   expect(
-    files.map(({ path, committed, comments: listed }) => [
+    files.map(({ path, comments: listed }) => [
       path,
-      committed,
       listed.map((each) => [lineLabel(each), lineTag(each), linkLabel(each)]),
     ]),
   ).toStrictEqual([
-    ["a.txt", false, [["2", undefined, "Show line 2 of a.txt"]]],
-    ["b.txt", false, [["+1", "uncommitted", "Show line 1 of b.txt"]]],
     [
       "a.txt",
-      true,
       [
-        ["+3", undefined, "Show line 3 of a.txt"],
-        ["4–5", undefined, "Show lines 4–5 of a.txt"],
+        ["2", undefined, "Show line 2 of a.txt"],
+        ["+4", undefined, "Show line 4 of a.txt"],
+        ["5–6", undefined, "Show lines 5–6 of a.txt"],
       ],
     ],
-    ["b.txt", true, [["+4", undefined, "Show line 4 of b.txt"]]],
+    [
+      "b.txt",
+      [
+        ["+1", "uncommitted", "Show line 1 of b.txt"],
+        ["+5", undefined, "Show line 5 of b.txt"],
+      ],
+    ],
   ]);
 });
 
-test("the review lists the comments in the order it sends them", () => {
+// The IDs of the comments, in their order.
+function idsOf(listed: readonly Pick<ReviewComment, "id">[]): number[] {
+  return listed.map(({ id }) => id);
+}
+
+test("the review lists each file's comments together, and sends those of the branch after the others", () => {
   const listed = reviewList(comments, diffOf, branch).flatMap((file) => file.comments);
 
-  expect(listed.map(({ comment }) => comment)).toStrictEqual(
-    reviewOf("/repository", comments, diffOf, branch).sent,
-  );
+  expect(idsOf(listed.map(({ comment }) => comment))).toStrictEqual([5, 3, 1, 4, 2]);
+  expect(idsOf(reviewOf("/repository", comments, diffOf, branch).sent)).toStrictEqual([
+    5, 4, 3, 1, 2,
+  ]);
 });
 
-test("without the branch, as while it isn't read, or without a base, comments on lines it added are listed among the others", () => {
+test("without the branch, as while it isn't read, or without a base, the review lists comments in the same order", () => {
   const files = reviewList(comments, diffOf);
 
-  expect(files.map(({ path, committed }) => [path, committed])).toStrictEqual([
-    ["a.txt", false],
-    ["b.txt", false],
+  const ids = files.map((file) => idsOf(file.comments.map(({ comment }) => comment)));
+
+  expect(ids).toStrictEqual([
+    [5, 3, 1],
+    [4, 2],
   ]);
   expect(reviewList(comments, diffOf, null)).toStrictEqual(files);
 });
