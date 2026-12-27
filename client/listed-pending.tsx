@@ -1,6 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement, ReactNode } from "react";
-import { useId, useLayoutEffect, useRef } from "react";
+import { useContext, useId, useLayoutEffect, useRef } from "react";
 import { View } from "react-native";
 
 import type { IconFace } from "./actions";
@@ -8,6 +8,7 @@ import { Description } from "./announcements";
 import { useBarFocus } from "./bar-focus";
 import { DeleteButton } from "./delete-button";
 import type { CommentKey } from "./focus-into";
+import { SubmitHintsContext } from "./hint-store";
 import { IconButton } from "./icon-button";
 import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
@@ -67,6 +68,7 @@ export function ListedPending({
   const description = useId();
   const element = useRef<View>(null);
   const { focused, handlers } = useBarFocus(id);
+  const submits = useContext(SubmitHintsContext);
   const button = deleteButton(where, place);
 
   useLayoutEffect(
@@ -101,7 +103,7 @@ export function ListedPending({
     <View
       ref={element}
       nativeID={id}
-      tabIndex={-1}
+      tabIndex={where === "review" ? 0 : -1}
       role="group"
       accessibilityLabel={label}
       aria-describedby={description}
@@ -112,7 +114,7 @@ export function ListedPending({
         focused={focused}
         hints={() =>
           hintsIn.reviewItem(
-            { button, shows: onShow !== undefined, discardable: onDiscard !== undefined },
+            { button, shows: onShow !== undefined, discardable: onDiscard !== undefined, submits },
             onMac(),
           )
         }

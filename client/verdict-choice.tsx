@@ -11,6 +11,7 @@ import { Hoverable } from "./hoverable";
 import type { Hint } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
+import type { CommandIn } from "./keymap";
 import type { ListFocus, ListPlace } from "./list-focus";
 import type { Refusal } from "./posting";
 import { verdictLabel } from "./posting-said";
@@ -68,8 +69,8 @@ interface VerdictChoiceProps {
   refusals: (verdict: Verdict) => Refusal | undefined;
   // The same of the one chosen, as it's said.
   refused: string | undefined;
-  // Presses the review's first button, or answers what it asks.
-  onSubmit: () => void;
+  // Presses the review's first button, or its second, or answers what it asks.
+  onSubmit: (command: CommandIn<"review">) => void;
   // The places in the review after its message, in their order, and what moves focus among them.
   order: readonly ListPlace[];
   focus: ListFocus;
@@ -173,11 +174,18 @@ export function VerdictChoice({
           onVerdict(next);
         }
       },
-      onSubmit,
+      onSubmit: () => {
+        onSubmit("submit");
+      },
       order,
       focus,
     }),
   );
+  useCommands(id, "review", (command) => {
+    onSubmit(command);
+
+    return true;
+  });
 
   return (
     <View style={styles.row}>

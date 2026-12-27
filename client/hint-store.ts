@@ -140,6 +140,9 @@ export function tabsToShow(
 // The panel's, which the places focus is in show their hints with.
 export const KeyHintsContext = createContext(keyHints());
 
+// The keys that press the review's buttons, from anywhere in it, and none outside it.
+export const SubmitHintsContext = createContext(none);
+
 // Whether the panel shows its strip of keys, as the settings say, and until they do, as they start.
 export const KeysShownContext = createContext(viewSettings.schema.parse({}).showKeys);
 

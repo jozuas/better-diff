@@ -33,6 +33,11 @@ export const reviewKeyLines: readonly KeyLine[] = [
   },
   { place: "review", commands: ["submit"], does: "Do the same from anywhere in the review" },
   {
+    place: "review",
+    commands: ["submitOther"],
+    does: "Press the review's second button, from anywhere in the review",
+  },
+  {
     place: "message",
     commands: ["intoList"],
     does: "Move from the end of the review's message to its verdict, or without one, to what it lists",
@@ -55,10 +60,15 @@ export const reviewKeyLines: readonly KeyLine[] = [
   {
     place: "reviewItem",
     commands: ["down", "up"],
-    does: "Move to the next comment or reply the review lists, or the one before, or from the first back to the verdict, or the message",
+    does: "Move to the next comment or reply the review lists, and from the last to the review's buttons, or to the one before, and from the first to the verdict, or the message",
   },
   { place: "reviewItem", commands: ["show"], does: "Show the listed comment in its diff" },
   { place: "reviewItem", commands: ["edit"], does: "Edit the listed comment there" },
   { place: "reviewItem", commands: ["delete"], does: "Delete the listed comment" },
   { place: "reviewItem", commands: ["discardReview"], does: "Discard the review" },
+  {
+    place: "footer",
+    commands: ["up"],
+    does: "Move from the review's buttons back to what it lists",
+  },
 ];

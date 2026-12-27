@@ -5,9 +5,8 @@ import { threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
 import { reviewPrompt } from "./comments";
 import type { Whose } from "./destinations";
-import type { PostQuestion } from "./post-question";
 import type { PostState } from "./post-state";
-import { orderOf, reviewView, submitHints, submitReview, writtenIn } from "./review-view";
+import { reviewView, writtenIn } from "./review-view";
 import type { ReviewView, Trying } from "./review-view";
 import type { Unsaved } from "./unsaved";
 
@@ -239,87 +238,4 @@ test("what's being written in the review is told apart by what it's of", () => {
 
   expect(new Set(each).size).toBe(each.length);
   expect(writtenIn({ editing: unwritten }, { replying: unwritten })).toBe(each[0]);
-});
-
-test("keys move through the verdict, where the review takes one, before what it lists", () => {
-  expect([orderOf(true, [1]), orderOf(false, [1])]).toStrictEqual([["verdict", 1], [1]]);
-});
-
-const { asks } = viewOf();
-
-const asked = asks === "never" || asks === "finding" ? undefined : asks;
-
-const { asked: unasked } = { asked: undefined };
-
-function submitted(view: ReviewView, question?: PostQuestion): string[] {
-  const done: string[] = [];
-
-  submitReview(view, question, {
-    onPost: () => {
-      done.push("post");
-    },
-    onAgent: () => {
-      done.push("agent");
-    },
-  });
-
-  return done;
-}
-
-test("pressing Enter does as the review's first button does, or answers what's asked, and does nothing until it's known which that is", () => {
-  expect(asked).toBeDefined();
-  expect([
-    submitted(viewOf()),
-    submitted(viewOf(), asked),
-    submitted(viewOf({ whose: own })),
-    submitted(viewOf({ whose: own }), asked),
-    submitted(viewOf({ whose: { kind: "none" } })),
-    submitted(viewOf({ whose: { kind: "unknown" } })),
-    submitted(viewOf({ whose: { kind: "none" }, messageTo: 12 })),
-    submitted(viewOf({ whose: { kind: "unread", pullRequest }, state: { kind: "finding" } })),
-  ]).toStrictEqual([["post"], ["post"], ["agent"], ["post"], ["agent"], [], [], ["post"]]);
-});
-
-// What the strip of keys says Enter does, and ↓.
-function hinted(
-  view: ReviewView,
-  given: Partial<Parameters<typeof submitHints>[2]> = {},
-  place: "message" | "verdict" = "message",
-): (string | undefined)[] {
-  const hints = submitHints(
-    place,
-    view,
-    { asked: unasked, isSendable: true, next: undefined, ...given },
-    false,
-  );
-
-  return ["Enter", "\u2193"].map((key) => hints.find(({ keys }) => keys === key)?.does);
-}
-
-test("the strip of keys says what Enter does there, while it does anything, and what's under it", () => {
-  const stopped: PostState = { kind: "stopped", notice: { severity: "warning", said: "No." } };
-
-  expect([
-    hinted(viewOf(), { next: "verdict" }),
-    hinted(viewOf(), { next: 1 }, "verdict"),
-    hinted(viewOf({ state: stopped })),
-    hinted(viewOf({ whose: own })),
-    hinted(viewOf({ whose: own }), { isSendable: false }),
-    hinted(viewOf({ whose: { kind: "unknown" } })),
-  ]).toStrictEqual([
-    ["Approve", "Verdict"],
-    ["Approve", "Comments"],
-    [undefined, undefined],
-    ["Send to agent", undefined],
-    [undefined, undefined],
-    [undefined, undefined],
-  ]);
-  expect(
-    submitHints("message", viewOf(), { asked, isSendable: true, next: 1 }, false).map(
-      ({ keys, does }) => [keys, does],
-    ),
-  ).toStrictEqual([
-    ["Enter", "Approve"],
-    ["Esc", "Cancel"],
-  ]);
 });

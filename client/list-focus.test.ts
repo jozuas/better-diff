@@ -183,14 +183,19 @@ function placeTaken(order: readonly ListPlace[], deleted: ListPlace): ListPlace 
   return left.at(Math.max(place, 0)) ?? "message";
 }
 
-test("as a comment is deleted from the review, focus moves to the one that takes its place, or once the last is, to the one that's then last, or with none left, to the message", () => {
+test("as a comment is deleted from the review, focus moves to the one that takes its place, or once the last is, to the one that's then last, or with none left, to the message, and never to the review's buttons", () => {
   const listedWithOne = listed.chain((order) =>
     fc.record({ order: fc.constant(order), deleted: fc.constantFrom(...order) }),
   );
 
   fc.assert(
     fc.property(listedWithOne, ({ order, deleted }) => {
-      expect(afterDeleted(order, deleted)).toBe(placeTaken(order, deleted));
+      const taken = placeTaken(order, deleted);
+
+      expect([
+        afterDeleted(order, deleted),
+        afterDeleted([...order, "footer"], deleted),
+      ]).toStrictEqual([taken, taken]);
     }),
   );
 });

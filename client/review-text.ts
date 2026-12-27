@@ -1,6 +1,7 @@
 import type { PullRequest } from "../shared/pull-request";
 import type { ThreadsRead } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
+import type { TextLook } from "./actions";
 import type { ReviewComment, SentReview } from "./comments";
 import type { WrittenNowhere } from "./placing";
 import type { PullRead } from "./pull-context";
@@ -176,17 +177,28 @@ export function commentSaid({
   return read?.isOwn === false ? editorSaid.theirComment : editorSaid.pullComment;
 }
 
-// What the button that discards the review says, or asks once it's pressed: where replies are pending,
-// with how many of each it deletes, as those show under the pull request's threads rather than among
-// the comments.
-export function discardLabel(armed: boolean, { comments, replies }: PendingContents): string {
+// What the button that discards the review says, and what the strip of keys says pressing it does, and
+// Escape.
+interface DiscardSaid {
+  label: string;
+  look: TextLook;
+  does: string;
+  leaves: string;
+}
+
+// The same as it is, or as it asks once it's pressed: where replies are pending, with how many of each it
+// deletes, as those show under the pull request's threads rather than among the comments.
+export function discardSaid(armed: boolean, { comments, replies }: PendingContents): DiscardSaid {
   if (!armed) {
-    return "Discard review";
+    return { label: "Discard review", look: "plain", does: "Discard review", leaves: "Close" };
   }
 
-  return replies.length === 0
-    ? "Confirm discard?"
-    : `Confirm: discard ${pendingSaid(comments.length, replies.length)}?`;
+  const label =
+    replies.length === 0
+      ? "Confirm discard?"
+      : `Confirm: discard ${pendingSaid(comments.length, replies.length)}?`;
+
+  return { label, look: "armed", does: "Discard", leaves: "Keep" };
 }
 
 // Whether there's anything to discard of the review: something pending, or a message typed.

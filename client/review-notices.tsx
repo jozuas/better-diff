@@ -12,6 +12,7 @@ import type { ReviewNotice, Severity } from "./posting-told";
 import { PullThreadsContext } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
 import { SaidText } from "./said-text";
+import { TabStop } from "./tab-stop";
 import { TextButton } from "./text-button";
 import { wholeWhere, whereSaid } from "./thread-listing";
 import { pageOf } from "./thread-said";
@@ -101,9 +102,11 @@ function Page({
   const styles = useStyles(theme);
 
   return url === undefined ? null : (
-    <ExternalLink href={url} accessibilityLabel="Open on GitHub">
-      <Text style={styles.link}>Open on GitHub</Text>
-    </ExternalLink>
+    <TabStop does="Open on GitHub">
+      <ExternalLink href={url} accessibilityLabel="Open on GitHub">
+        <Text style={styles.link}>Open on GitHub</Text>
+      </ExternalLink>
+    </TabStop>
   );
 }
 
@@ -124,23 +127,27 @@ function Unresolved({
   const where = <Text style={styles.link}>{whereSaid(listed)}</Text>;
 
   return listed.file === undefined ? (
-    <ExternalLink
-      href={pageOf(listed.thread)}
-      accessibilityLabel={`Open thread on ${wholeWhere(listed)} on GitHub`}
-    >
-      {where}
-    </ExternalLink>
+    <TabStop does="Open on GitHub">
+      <ExternalLink
+        href={pageOf(listed.thread)}
+        accessibilityLabel={`Open thread on ${wholeWhere(listed)} on GitHub`}
+      >
+        {where}
+      </ExternalLink>
+    </TabStop>
   ) : (
-    <Hoverable
-      accessibilityRole="button"
-      accessibilityLabel={`Show thread on ${wholeWhere(listed)}`}
-      style={styles.thread}
-      onPress={() => {
-        onShowThread(listed);
-      }}
-    >
-      {() => where}
-    </Hoverable>
+    <TabStop does="Show thread">
+      <Hoverable
+        accessibilityRole="button"
+        accessibilityLabel={`Show thread on ${wholeWhere(listed)}`}
+        style={styles.thread}
+        onPress={() => {
+          onShowThread(listed);
+        }}
+      >
+        {() => where}
+      </Hoverable>
+    </TabStop>
   );
 }
 
@@ -180,17 +187,21 @@ function NoticeButtons({ onRetry, onDismiss, theme }: NoticeButtonsProps): React
   return (
     <>
       {onRetry === undefined ? null : (
-        <TextButton
-          label="Try again"
-          accessibilityLabel="Try again"
-          look="plain"
-          disabled={false}
-          onPress={onRetry}
-          theme={theme}
-        />
+        <TabStop does="Try again">
+          <TextButton
+            label="Try again"
+            accessibilityLabel="Try again"
+            look="plain"
+            disabled={false}
+            onPress={onRetry}
+            theme={theme}
+          />
+        </TabStop>
       )}
       {onDismiss === undefined ? null : (
-        <IconButton label="Dismiss" icon="X" onPress={onDismiss} theme={theme} />
+        <TabStop does="Dismiss">
+          <IconButton label="Dismiss" icon="X" onPress={onDismiss} theme={theme} />
+        </TabStop>
       )}
     </>
   );

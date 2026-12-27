@@ -4,7 +4,7 @@ import { threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
 import {
   barShows,
-  discardLabel,
+  discardSaid,
   commentSaid,
   editorSaid,
   goesSaid,
@@ -64,12 +64,22 @@ test("the review can be discarded while comments or replies are pending, or its 
 test("discarding the review asks once it's pressed, and says how much it deletes where replies are pending", () => {
   const comments = [pendingOne];
 
-  expect(discardLabel(false, { comments, replies: [replyOf()] })).toBe("Discard review");
-  expect(discardLabel(true, { comments, replies: [] })).toBe("Confirm discard?");
-  expect(discardLabel(true, { comments, replies: [replyOf(), replyOf({ id: 2 })] })).toBe(
+  expect(discardSaid(false, { comments, replies: [replyOf()] })).toStrictEqual({
+    label: "Discard review",
+    look: "plain",
+    does: "Discard review",
+    leaves: "Close",
+  });
+  expect(discardSaid(true, { comments, replies: [] })).toStrictEqual({
+    label: "Confirm discard?",
+    look: "armed",
+    does: "Discard",
+    leaves: "Keep",
+  });
+  expect(discardSaid(true, { comments, replies: [replyOf(), replyOf({ id: 2 })] }).label).toBe(
     "Confirm: discard 1 comment and 2 replies?",
   );
-  expect(discardLabel(true, { comments: [], replies: [replyOf()] })).toBe(
+  expect(discardSaid(true, { comments: [], replies: [replyOf()] }).label).toBe(
     "Confirm: discard 1 reply?",
   );
 });

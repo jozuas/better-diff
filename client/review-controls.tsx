@@ -13,14 +13,16 @@ import { FontSizesContext } from "./fonts";
 import { caretAtEnd, handled, heard } from "./key-events";
 import type { Hint } from "./key-hints";
 import { Hinted } from "./key-strip";
-import { useKeys } from "./keyboard";
+import { useCommands, useKeys } from "./keyboard";
 import { chordOf } from "./keymap";
+import type { CommandIn } from "./keymap";
 import type { ListFocus } from "./list-focus";
 import type { MessageText } from "./posting-said";
 import { messageCommand } from "./review-commands";
-import { discardLabel } from "./review-text";
+import { discardSaid } from "./review-text";
 import type { PendingContents } from "./review-text";
 import { shortcutText } from "./shortcuts";
+import { TabStop } from "./tab-stop";
 import { TextButton } from "./text-button";
 import { onMac } from "./web";
 
@@ -63,8 +65,8 @@ function useStyles(theme: PluginTheme) {
 interface MessageBoxProps extends MessageText {
   message: string;
   onMessage: (text: string) => void;
-  // Presses the review's first button, or answers what it asks.
-  onSubmit: () => void;
+  // Presses the review's first button, or its second, or answers what it asks.
+  onSubmit: (command: CommandIn<"review">) => void;
   // Moves focus on to what's under it.
   onList: () => void;
   focus: Pick<ListFocus, "add">;
@@ -75,7 +77,8 @@ interface MessageBoxProps extends MessageText {
 // The review's message: what an agent's asked with it, which Paseo's own diff asks where it's left
 // empty, or the text it has on the pull request it's posted to, with focus, and the caret at its end,
 // once the review opens, unless it opens for what's being written in it. Enter presses the review's
-// first button, as Paseo's message box sends a message, and leaves focus here, and ↓ with the caret
+// first button, as Paseo's message box sends a message, and leaves focus here, as the keys that press
+// them from anywhere in it do, and ↓ with the caret
 // at its end moves focus on under it.
 export function MessageBox({
   message,
@@ -111,9 +114,20 @@ export function MessageBox({
     (event) =>
       !isComposing(event) &&
       handled(heard("message", event, onMac()), (command) =>
-        messageCommand(command, { isAtEnd: caretAtEnd(event.target), onSubmit, onList }),
+        messageCommand(command, {
+          isAtEnd: caretAtEnd(event.target),
+          onSubmit: () => {
+            onSubmit("submit");
+          },
+          onList,
+        }),
       ),
   );
+  useCommands(id, "review", (command) => {
+    onSubmit(command);
+
+    return true;
+  });
 
   return (
     <>
@@ -162,21 +176,23 @@ export function DiscardReview({
   disabled,
   theme,
 }: DiscardReviewProps): ReactElement {
-  const label = discardLabel(armed, pending);
+  const { label, look, does, leaves } = discardSaid(armed, pending);
 
   return (
     <>
       <Asked asks={armed} question={label} />
-      <TextButton
-        label={label}
-        accessibilityLabel={label}
-        look={armed ? "armed" : "plain"}
-        confirms
-        disabled={disabled}
-        onPress={onDiscard}
-        shortcut={shortcutText(chordOf("reviewItem", "discardReview", onMac()), onMac())}
-        theme={theme}
-      />
+      <TabStop does={does} leaves={leaves} movesUp>
+        <TextButton
+          label={label}
+          accessibilityLabel={label}
+          look={look}
+          confirms
+          disabled={disabled}
+          onPress={onDiscard}
+          shortcut={shortcutText(chordOf("reviewItem", "discardReview", onMac()), onMac())}
+          theme={theme}
+        />
+      </TabStop>
     </>
   );
 }

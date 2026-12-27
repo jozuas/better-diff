@@ -16,7 +16,8 @@ import { openCommand, panelCommand } from "./panel-keys";
 import type { CompareTargets, FindTargets, SidebarTargets } from "./panel-keys";
 import { markedHunk, pressedBar } from "./reveal";
 import type { ReviewTargets } from "./review-keys";
-import { useNoTabStops } from "./tab-stops";
+import { focusRound, useNoTabStops } from "./tab-stops";
+import { tabbedBy } from "./tabbing";
 import { commentsMarked, selectedNow } from "./text-selection";
 import { keepsFocus, onMac, useLatest } from "./web";
 
@@ -198,6 +199,20 @@ export function useCommands<In extends Place>(
       handled(heard(place, event, onMac()), (command) => listener(command, own, event.repeat)),
     capture,
   );
+}
+
+// Has Tab, and Shift+Tab, go round what they reach in the dialog with the id, rather than out of it, or to
+// the page-sized button behind it.
+export function useTabRound(id: string): void {
+  useKeys(id, (event) => {
+    const by = tabbedBy(event);
+
+    if (by !== undefined) {
+      focusRound(id, by);
+    }
+
+    return by !== undefined;
+  });
 }
 
 // Calls the latest listener with each key let go in the element with the id.

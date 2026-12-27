@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
 
 import { askedNow, askPressed, questionShown } from "./asking";
 import type { Asking } from "./asking";
@@ -7,6 +7,7 @@ import { questionOf } from "./post-question";
 import type { PostQuestion, ToAsk } from "./post-question";
 import { PullApartContext } from "./pull-apart";
 import { PullThreadsContext } from "./pull-context";
+import type { Questions } from "./questions";
 import { RepliesContext } from "./replying";
 import { ReviewContext } from "./review-context";
 import type { Posting, PostingProps } from "./review-posting";
@@ -19,7 +20,7 @@ import { useLatest } from "./web";
 // was there before it, as the second of two quick ones, doesn't.
 const readIn = 400;
 
-// What asks before the review's posted.
+// What asks before the review's posted, or something of it's deleted.
 export interface PostAsking {
   // The question that shows, if one does, and whether it can be answered yet.
   asked: PostQuestion | undefined;
@@ -30,11 +31,16 @@ export interface PostAsking {
   press: () => void;
   // Takes the question back, if one's asked, and says whether one was.
   cancel: () => boolean;
+  // Which button asks before it deletes something, if one does.
+  armed: string | undefined;
 }
 
 // Asks what's to be asked before the review's posted, until it's answered, which posts it, or taken
 // back, or it would be another question.
-function usePostAsking(toAsk: ToAsk, onPost: (question: PostQuestion) => void): PostAsking {
+function usePostAsking(
+  toAsk: ToAsk,
+  onPost: (question: PostQuestion) => void,
+): Omit<PostAsking, "armed"> {
   const [asking, setAsking] = useState<Asking>("nothing");
   const [readable, setReadable] = useState<string>();
   const now = askedNow(asking, toAsk);
@@ -86,6 +92,30 @@ function usePostAsking(toAsk: ToAsk, onPost: (question: PostQuestion) => void): 
   };
 }
 
+// Which button asks for confirmation now, before something's deleted, if one does, one question asked at a
+// time of those and the one asked before the review's posted, and closing the review takes it back.
+function useArmed(
+  { subscribe, state, cancel }: Questions,
+  cancelPosting: PostAsking["cancel"],
+): string | undefined {
+  const armed = useSyncExternalStore(subscribe, () => state().armed);
+
+  useEffect(() => {
+    if (armed !== undefined) {
+      cancelPosting();
+    }
+  }, [armed, cancelPosting]);
+
+  useEffect(
+    () => () => {
+      cancel();
+    },
+    [cancel],
+  );
+
+  return armed;
+}
+
 interface ReviewAskingProps extends PostingProps {
   posting: Posting;
   // What's being written that isn't part of the review, if anything.
@@ -109,5 +139,7 @@ export function ReviewAsking({ posting, children, ...props }: ReviewAskingProps)
     posting.onPost(verdict, review);
   });
 
-  return <>{children(view, asking)}</>;
+  const armed = useArmed(props.questions, asking.cancel);
+
+  return <>{children(view, { ...asking, armed })}</>;
 }

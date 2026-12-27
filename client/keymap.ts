@@ -64,8 +64,8 @@ const shiftF3 = { ...f3, shift: true } as const;
 
 // Every key the panel hears, by the place focus is in and the command it gives there. None takes
 // Cmd or Ctrl, which Paseo's own shortcuts take, but the find bar's ⌘F and ⌘G, or Ctrl+F
-// elsewhere, which Paseo leaves free and other apps find with, and ⌘↩, or Ctrl+Enter, in the review,
-// which is open over the rest of Paseo, and in a reply being written, as in its message box. None takes `?` either, which shows
+// elsewhere, which Paseo leaves free and other apps find with, and ⌘↩, or Ctrl+Enter, with Shift or
+// without, in the review, which is open over the rest of Paseo, and in a reply being written, as in its message box. None takes `?` either, which shows
 // Paseo's list of its shortcuts.
 const bindings = [
   { place: "row", command: "down", chords: [down] },
@@ -143,6 +143,8 @@ const bindings = [
   { place: "thread", command: "toLines", chords: [escape] },
   { place: "thread", command: "onGitHub", chords: [onGitHub] },
   { place: "review", command: "submit", chords: [primaryEnter] },
+  { place: "review", command: "submitOther", chords: [primaryShiftEnter] },
+  { place: "footer", command: "up", chords: [up] },
   { place: "message", command: "submit", chords: [enter] },
   { place: "message", command: "intoList", chords: [down] },
   { place: "reply", command: "saveAndResolve", chords: [primaryEnter] },

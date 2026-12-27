@@ -52,38 +52,46 @@ test("where a reply that can be saved another way is written, that one's key doe
   );
 });
 
-test("a comment the review lists has the keys that edit it, delete it and discard the review, those that move focus on from it, and the one that posts or sends the review, and a reply the sidebar lists, neither of those that act on the review", () => {
+const submits = [{ keys: "Ctrl+Enter", does: "Approve\u2026" }];
+
+test("a comment the review lists has the keys that edit it and delete it, those given that press the review's buttons, those that move focus on from it, and the one that discards the review, and a reply the sidebar lists, neither of those that act on the review", () => {
   const item = { button: "delete it", shows: true };
 
-  expect(said(hintsIn.reviewItem({ ...item, discardable: true }, false))).toStrictEqual([
+  expect(said(hintsIn.reviewItem({ ...item, discardable: true, submits }, false))).toStrictEqual([
     "Enter: Edit",
     "Backspace: Delete",
+    "Ctrl+Enter: Approve\u2026",
+    "↓ ↑: Move",
+    "→: Diff",
     "Shift+Backspace: Discard review",
-    "↓ ↑: Move",
-    "→: Diff",
-    "Ctrl+Enter: Post or send",
   ]);
-  expect(said(hintsIn.reviewItem({ ...item, discardable: false }, false))).toStrictEqual([
-    "Enter: Edit",
-    "Backspace: Delete",
-    "↓ ↑: Move",
-    "→: Diff",
-  ]);
+  expect(
+    said(hintsIn.reviewItem({ ...item, discardable: false, submits: [] }, false)),
+  ).toStrictEqual(["Enter: Edit", "Backspace: Delete", "↓ ↑: Move", "→: Diff"]);
 });
 
 test("a comment or a reply that's listed has the key that moves into its diff only while one shows it, and those that lose anything say which button they press", () => {
-  const hints = hintsIn.reviewItem({ button: "delete it", shows: false, discardable: true }, false);
+  const item = { button: "delete it", shows: false, discardable: true, submits };
+  const hints = hintsIn.reviewItem(item, false);
+  const discards = { keys: "Shift+Backspace", does: "Discard review", button: "review:discard" };
 
   expect(said(hints)).not.toContain("→: Diff");
   expect(hints).toStrictEqual(
-    expect.arrayContaining([
-      { keys: "Backspace", does: "Delete", button: "delete it" },
-      { keys: "Shift+Backspace", does: "Discard review", button: "review:discard" },
-    ]),
+    expect.arrayContaining([{ keys: "Backspace", does: "Delete", button: "delete it" }, discards]),
   );
+  expect(hintsIn.unsavedItem(submits, false)).toContainEqual(discards);
 });
 
-test("the keys of the comments, the threads, the review, what's compared and the sidebar's tabs say what the panel has to have for them, and no others do", () => {
+test("what's being written, as the review lists it, has the key that goes on with it, beside those that act on the review", () => {
+  expect(said(hintsIn.unsavedItem(submits, false))).toStrictEqual([
+    "Enter: Go on writing",
+    "Ctrl+Enter: Approve\u2026",
+    "↓ ↑: Move",
+    "Shift+Backspace: Discard review",
+  ]);
+});
+
+test("the keys of the comments, the threads, the review, the one sent, what's compared and the sidebar's tabs say what the panel has to have for them, and no others do", () => {
   const nowhere = hintsIn.nowhere({ list: "files", hidden: false }, false);
 
   expect(

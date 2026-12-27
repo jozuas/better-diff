@@ -1,8 +1,9 @@
 import type { ReactElement, Ref } from "react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { PressableProps } from "react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { TabStopsContext } from "./tab-stops";
 import { tintOf } from "./tint";
 
 // Whether the pointer is over a pressable, and whether it's pressed, by the pointer or the keyboard.
@@ -17,7 +18,7 @@ interface HoverableProps extends Omit<PressableProps, "children"> {
 }
 
 // A pressable whose content hears whether the pointer is over it, as well as whether it's pressed.
-// Tab doesn't reach it: keys of the panel's own do what it does.
+// Tab doesn't reach it, as keys of the panel's own do what it does, but where TabStopsContext has it.
 export function Hoverable({
   onHoverIn,
   onHoverOut,
@@ -25,10 +26,11 @@ export function Hoverable({
   ...props
 }: HoverableProps): ReactElement {
   const [hovered, setHovered] = useState(false);
+  const isStop = useContext(TabStopsContext);
 
   return (
     <Pressable
-      tabIndex={-1}
+      tabIndex={isStop ? 0 : -1}
       {...props}
       onHoverIn={(event) => {
         setHovered(true);

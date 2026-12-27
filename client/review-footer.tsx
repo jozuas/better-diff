@@ -1,21 +1,27 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import type { ReactElement, ReactNode, RefObject } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useContext, useId, useLayoutEffect, useMemo, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { unsendableSaid } from "./agent-items";
 import { AgentMenu } from "./agent-menu";
-import { useBarFocus } from "./bar-focus";
 import type { Destinations } from "./destinations";
 import type { Sending } from "./feedback-sending";
 import { FontSizesContext } from "./fonts";
-import { Hinted } from "./key-strip";
-import type { ListFocus } from "./list-focus";
+import { useCommands } from "./keyboard";
+import { chordOf } from "./keymap";
+import type { CommandIn } from "./keymap";
+import { moveIn } from "./list-focus";
+import type { ListFocus, ListPlace } from "./list-focus";
+import { PostAsked } from "./post-asked";
+import type { PostAskedProps } from "./post-asked";
 import type { PostQuestion } from "./post-question";
-import { confirmLabel } from "./posting-said";
-import { hintsInReview } from "./review-hints";
+import { sendLabel } from "./review-submits";
+import { shortcutText } from "./shortcuts";
+import { TabStop } from "./tab-stop";
+import { focusLastStop } from "./tab-stops";
 import { TextButton } from "./text-button";
-import { onMac, useLatest } from "./web";
+import { onMac } from "./web";
 
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
@@ -38,126 +44,47 @@ function useStyles(theme: PluginTheme) {
           gap: 6,
         },
         spacer: { flex: 1 },
-        asking: { gap: 8 },
-        // Focus stays on it only until it can be answered.
-        question: { gap: 2, outlineWidth: 0 },
         note: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
-        said: { fontSize: fonts.text, fontWeight: "600", color: theme.colors.foreground },
-        warning: { fontSize: fonts.small, color: theme.colors.foreground },
       }),
     [theme, fonts],
   );
 }
 
-interface QuestionProps {
-  question: PostQuestion;
-  // Whether it has shown for long enough to be read, before which nothing answers it.
-  isReadable: boolean;
-  // Whether it takes focus, as where the pointer pressed the button whose place it takes.
-  takesFocus: boolean;
-  onAnswer: () => void;
-  onCancel: () => void;
-  focus: ListFocus;
-  theme: PluginTheme;
+// How the button of one of the review's destinations looks, and how its key is written.
+interface Which {
+  look: "primary" | "plain";
+  shortcut: string | undefined;
 }
 
-// Moves focus to the element once it's to have it.
-function useFocusOnce(element: RefObject<View | null>, has: boolean): void {
-  useLayoutEffect(() => {
-    if (has) {
-      element.current?.focus();
-    }
-  }, [element, has]);
-}
+const looks: Record<CommandIn<"review">, Which["look"]> = {
+  submit: "primary",
+  submitOther: "plain",
+};
 
-// What's asked before the review's posted, in place of the footer's buttons, for as long as it takes.
-// Focus in it goes back to the button that asks as it goes.
-function Question({
-  question,
-  isReadable,
-  takesFocus,
-  onAnswer,
-  onCancel,
-  focus,
-  theme,
-}: QuestionProps): ReactElement {
-  const styles = useStyles(theme);
-  const id = useId();
-  const { focused, handlers } = useBarFocus(id);
-  const said = useRef<View>(null);
-  const confirm = useRef<View>(null);
-  const label = confirmLabel(question.verdict);
-  const latest = useLatest(focused);
-
-  useFocusOnce(said, takesFocus);
-  useFocusOnce(confirm, takesFocus && isReadable);
-
-  useLayoutEffect(
-    () => () => {
-      if (latest.current) {
-        focus.backTo("post");
-      }
-    },
-    [latest, focus],
-  );
-
-  return (
-    <View nativeID={id} style={styles.asking} {...handlers}>
-      <Hinted focused={focused} hints={() => hintsInReview.postQuestion(label, onMac())} />
-      <View ref={said} role="alert" tabIndex={-1} style={styles.question}>
-        <Text style={styles.said}>{question.said}</Text>
-        {question.warnings.map((warning) => (
-          <Text key={warning} style={styles.warning}>
-            {warning}
-          </Text>
-        ))}
-      </View>
-      <View style={styles.buttons}>
-        <TextButton
-          label="Cancel"
-          accessibilityLabel="Cancel posting"
-          look="plain"
-          disabled={false}
-          onPress={onCancel}
-          theme={theme}
-        />
-        <TextButton
-          buttonRef={confirm}
-          label={label}
-          accessibilityLabel={label}
-          look="primary"
-          disabled={!isReadable}
-          onPress={onAnswer}
-          theme={theme}
-        />
-      </View>
-    </View>
-  );
-}
-
-interface AgentButtonProps {
+interface AgentButtonProps extends Which {
   sent: Sending;
   // What's said in the menu of what the agent gets, and doesn't.
   notes: readonly string[];
-  look: "primary" | "plain";
   theme: PluginTheme;
 }
 
 // Asks which agent to send the review to, or whether to start a new one, from a menu of them.
-function AgentButton({ sent, notes, look, theme }: AgentButtonProps): ReactElement {
+function AgentButton({ sent, notes, theme, ...which }: AgentButtonProps): ReactElement {
   const { choice, button, onChoose, onSend } = sent;
 
   return (
     <>
-      <TextButton
-        buttonRef={button}
-        label={"Send to agent\u2026"}
-        accessibilityLabel={"Send to agent\u2026"}
-        look={look}
-        disabled={choice.unsendable}
-        onPress={onChoose}
-        theme={theme}
-      />
+      <TabStop does={sendLabel} movesUp>
+        <TextButton
+          buttonRef={button}
+          label={sendLabel}
+          accessibilityLabel={sendLabel}
+          disabled={choice.unsendable}
+          onPress={onChoose}
+          theme={theme}
+          {...which}
+        />
+      </TabStop>
       <AgentMenu
         shown={choice.shown}
         notes={notes}
@@ -169,9 +96,8 @@ function AgentButton({ sent, notes, look, theme }: AgentButtonProps): ReactEleme
   );
 }
 
-interface PostButtonProps {
+interface PostButtonProps extends Which {
   label: string;
-  look: "primary" | "plain";
   disabled: boolean;
   onPress: () => void;
   focus: ListFocus;
@@ -192,7 +118,11 @@ function PostButton({ label, focus, ...props }: PostButtonProps): ReactElement {
     [focus],
   );
 
-  return <TextButton buttonRef={button} label={label} accessibilityLabel={label} {...props} />;
+  return (
+    <TabStop does={label} movesUp>
+      <TextButton buttonRef={button} label={label} accessibilityLabel={label} {...props} />
+    </TabStop>
+  );
 }
 
 interface FooterNoteProps {
@@ -221,13 +151,33 @@ interface ReviewFooterProps extends Destinations {
   needs: string | undefined;
   post: Pick<PostButtonProps, "label" | "disabled" | "onPress">;
   // What's asked before it's posted, while it is.
-  question: Pick<QuestionProps, "isReadable" | "takesFocus" | "onAnswer" | "onCancel"> & {
-    asked: PostQuestion | undefined;
-  };
+  question: Omit<PostAskedProps, "question" | "theme"> & { asked: PostQuestion | undefined };
   // Whether what it's to ask is still being found out.
   isFinding: boolean;
+  // The places in the review after its message, in their order, of which this is one, while it has anything
+  // to press, and what moves focus among them.
+  order: readonly ListPlace[];
   focus: ListFocus;
   theme: PluginTheme;
+}
+
+// Has keys move focus to the last of the buttons in the review's footer, with the id, that can be pressed,
+// and back from any of them to what's over it.
+function useFooterKeys(id: string, order: readonly ListPlace[], focus: ListFocus): void {
+  useLayoutEffect(
+    () =>
+      focus.add("footer", {
+        focus: () => {
+          focusLastStop(id);
+        },
+      }),
+    [focus, id],
+  );
+  useCommands(id, "footer", () => {
+    moveIn({ place: "footer", order, focus }, -1);
+
+    return true;
+  });
 }
 
 // Where the review can go, what it does first last, and what it needs for that, or why it can't go to an
@@ -243,36 +193,45 @@ export function ReviewFooter({
   post,
   question: { asked, ...question },
   isFinding,
+  order,
   focus,
   theme,
 }: ReviewFooterProps): ReactElement {
   const styles = useStyles(theme);
+  const id = useId();
+
+  useFooterKeys(id, order, focus);
 
   if (asked !== undefined) {
     return (
-      <View style={styles.footer}>
-        <Question question={asked} {...question} focus={focus} theme={theme} />
+      <View nativeID={id} style={styles.footer}>
+        <PostAsked question={asked} {...question} theme={theme} />
       </View>
     );
   }
 
   function buttonOf(
     destination: Destinations["primary"],
-    look: "primary" | "plain",
+    command: CommandIn<"review">,
   ): ReactElement | null {
     if (destination === undefined) {
       return null;
     }
 
+    const which: Which = {
+      look: looks[command],
+      shortcut: shortcutText(chordOf("review", command, onMac()), onMac()),
+    };
+
     return destination === "agent" ? (
-      <AgentButton key="agent" sent={sent} notes={notes} look={look} theme={theme} />
+      <AgentButton key="agent" sent={sent} notes={notes} theme={theme} {...which} />
     ) : (
-      <PostButton key="post" {...post} look={look} focus={focus} theme={theme} />
+      <PostButton key="post" {...post} focus={focus} theme={theme} {...which} />
     );
   }
 
   return (
-    <View style={styles.footer}>
+    <View nativeID={id} style={styles.footer}>
       <FooterNote
         notes={[
           isFinding ? "Finding where your comments go\u2026" : undefined,
@@ -284,8 +243,8 @@ export function ReviewFooter({
       <View style={styles.buttons}>
         {children}
         <View style={styles.spacer} />
-        {buttonOf(secondary, "plain")}
-        {buttonOf(primary, "primary")}
+        {buttonOf(secondary, "submitOther")}
+        {buttonOf(primary, "submit")}
       </View>
     </View>
   );

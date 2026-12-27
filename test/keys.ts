@@ -97,6 +97,8 @@ export const keys: [Place, Chord, Command][] = [
   ["panel", { key: "t", shift: true }, "previousThread"],
   ["panel", { key: "g", shift: true }, "sendThreads"],
   ["review", { ...enter, primary: true }, "submit"],
+  ["review", { ...enter, primary: true, shift: true }, "submitOther"],
+  ["footer", up, "up"],
   ["message", enter, "submit"],
   ["reply", { ...enter, primary: true }, "saveAndResolve"],
   ["reply", { ...enter, primary: true, shift: true }, "saveUnresolving"],

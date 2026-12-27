@@ -230,6 +230,7 @@ function sentFrom(
   }
 
   const { reviewed: _reviewed, ...rest } = current;
+
   const left = {
     ...rest,
     comments: unsent(rest.comments, sent),

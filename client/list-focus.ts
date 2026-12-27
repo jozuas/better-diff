@@ -7,9 +7,10 @@ interface Focusable {
   focus: () => void;
 }
 
-// Where focus is in a list: the review's message, its verdict, a comment or reply it lists, or the button
-// that asks to post it, or a place of the pull request's tab.
-export type ListPlace = "message" | "verdict" | "post" | CommentKey | PullPlace;
+// Where focus is in a list: the review's message, its verdict, a comment or reply it lists, the button
+// that asks to post it, or its buttons, of which the last that can be pressed, or a place of the pull
+// request's tab.
+export type ListPlace = "message" | "verdict" | "post" | "footer" | CommentKey | PullPlace;
 
 // Where keys move focus to in the review, its message and what it lists, or in the pull request's tab,
 // as they're added until the functions adding them return are called.
@@ -51,11 +52,12 @@ export function listFocus(): ListFocus {
 
 // Where focus moves as what's at the place goes from the review, as a comment does once it's deleted,
 // which has those places after its message, in their order: to the one that takes its place, or once
-// it was the last, the one before it, or without any other, the message.
+// it was the last, the one before it, or without any other, the message, rather than its buttons.
 export function afterDeleted(order: readonly ListPlace[], place: ListPlace): ListPlace {
-  const at = order.indexOf(place);
+  const listed: ListPlace[] = order.filter((each) => each !== "footer");
+  const at = listed.indexOf(place);
 
-  return order[at + 1] ?? order[at - 1] ?? "message";
+  return listed[at + 1] ?? listed[at - 1] ?? "message";
 }
 
 // Where the verdict, a comment or a reply is in the review, or a reply in the pull request's tab, which

@@ -1,9 +1,10 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement, ReactNode } from "react";
-import { useId, useLayoutEffect, useRef } from "react";
+import { useContext, useId, useLayoutEffect, useRef } from "react";
 import { Text, View } from "react-native";
 
 import { useBarFocus } from "./bar-focus";
+import { SubmitHintsContext } from "./hint-store";
 import { Hoverable } from "./hoverable";
 import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
@@ -41,6 +42,7 @@ export function UnsavedRow({
   const id = useId();
   const element = useRef<View>(null);
   const { focused, handlers } = useBarFocus(id);
+  const submits = useContext(SubmitHintsContext);
 
   useLayoutEffect(
     () =>
@@ -69,13 +71,13 @@ export function UnsavedRow({
     <View
       ref={element}
       nativeID={id}
-      tabIndex={-1}
+      tabIndex={0}
       role="group"
       accessibilityLabel={mark}
       style={styles.row}
       {...handlers}
     >
-      <Hinted focused={focused} hints={() => hintsIn.unsavedItem(onMac())} />
+      <Hinted focused={focused} hints={() => hintsIn.unsavedItem(submits, onMac())} />
       <Hoverable
         accessibilityRole="button"
         accessibilityLabel="Go on writing"
