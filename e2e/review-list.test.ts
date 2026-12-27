@@ -88,7 +88,7 @@ test("the review lists a comment on a blank line as that", async ({ app, page, r
   await button(page, "Save review comment").click();
 
   await expect(pending(await openReview(page, 1), "Why the space?")).toHaveText(
-    /^\+2\s*Blank line\s*uncommitted\s*Why the space\?/u,
+    /^On line 2 of a\.txt\+2\s*Blank line\s*uncommitted\s*Why the space\?/u,
   );
 });
 

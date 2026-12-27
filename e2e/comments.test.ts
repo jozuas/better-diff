@@ -13,6 +13,7 @@ import {
   sendTo,
   startComment,
 } from "./review";
+import { expectDown } from "./threads";
 
 test("a line's comment is written under it, and is pending, edited and deleted until it's sent", async ({
   app,
@@ -129,7 +130,7 @@ test("a press in a comment's box stays in it, and a right click there opens the 
   await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
-test("what's written of a comment stays as its file changes, under its line, which it follows, and shows nowhere while its line is changed", async ({
+test("what's written of a comment stays as its file changes, under its line, which it follows, and under what's in its place while that's changed", async ({
   app,
   page,
   repository,
@@ -144,7 +145,8 @@ test("what's written of a comment stays as its file changes, under its line, whi
   writeFile(repository, "a.txt", "first\nkept\nalpha\nBravo\ncharlie\ndelta\n");
 
   await expect(line(page, "Bravo")).toBeVisible();
-  await expect(editor(page)).toBeHidden();
+  await expect(editor(page)).toHaveValue("Why uppercase?");
+  await expectDown(line(page, "Bravo"), editor(page), line(page, "charlie"));
 
   writeFile(repository, "a.txt", "first\nkept\nalpha\nBRAVO\ncharlie\ndelta\n");
 

@@ -131,5 +131,7 @@ test("a comment on a branch without a pull request says nothing of posting it", 
   await app.openPanel();
   await comment(page, "delta", "Not needed");
 
-  await expect(pending(page, "Not needed")).toHaveText(/^Pending\s*Not needed$/u);
+  await expect(pending(page, "Not needed")).toHaveText(
+    /^On line 5 of a\.txtPending\s*Not needed$/u,
+  );
 });

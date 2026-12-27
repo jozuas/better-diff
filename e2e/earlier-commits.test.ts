@@ -104,5 +104,5 @@ test("a line of a selected commit is commented on in the file HEAD has it in, th
   const opened = await openReview(page, 1);
 
   await expect(opened.getByRole("list")).toHaveAccessibleName("b.txt");
-  await expect(pending(opened, "Why uppercase?")).toContainText(/^\+3\s*BRAVO/u);
+  await expect(pending(opened, "Why uppercase?")).toContainText(/^On line 3 of b\.txt\+3\s*BRAVO/u);
 });

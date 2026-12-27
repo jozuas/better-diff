@@ -57,8 +57,10 @@ test("a line removed since the last review is commented on as HEAD's, where HEAD
 
   const opened = await openReview(page, 2);
 
-  await expect(pending(opened, "Why shout?")).toContainText(/^−1\s*alpha/u);
-  await expect(pending(opened, "Why remove this?")).toContainText(/^−1\s*kept\s*on origin\/main/u);
+  await expect(pending(opened, "Why shout?")).toContainText(/^On line 1 of a\.txt−1\s*alpha/u);
+  await expect(pending(opened, "Why remove this?")).toContainText(
+    /^On line 1 of a\.txt−1\s*kept\s*on origin\/main/u,
+  );
 
   const reviewer = await agents.start("Another");
 

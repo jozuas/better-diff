@@ -50,7 +50,7 @@ test("a comment on a committed line of a file whose uncommitted changes show non
   const opened = await openReview(page, 1);
 
   await expect(opened.getByRole("list")).toHaveAccessibleName("b.txt");
-  await expect(pending(opened, "Why uppercase?")).toContainText(/^3\s*BRAVO/u);
+  await expect(pending(opened, "Why uppercase?")).toContainText(/^On line 3 of b\.txt3\s*BRAVO/u);
 
   await opened.getByRole("button", { name: "Show line 3 of b.txt", exact: true }).click();
 
@@ -117,7 +117,7 @@ test("a comment on a committed line of a file whose uncommitted changes only cha
   const opened = await openReview(page, 1);
 
   await expect(opened.getByRole("list")).toHaveAccessibleName("a.txt");
-  await expect(pending(opened, "Why uppercase?")).toContainText(/^\+3\s*BRAVO/u);
+  await expect(pending(opened, "Why uppercase?")).toContainText(/^On line 3 of a\.txt\+3\s*BRAVO/u);
 
   await sendTo(page, opened, "Reviewer");
 
@@ -162,7 +162,7 @@ test("a comment shows under its committed line as the uncommitted changes change
 
   const opened = await openReview(page, 1);
 
-  await expect(pending(opened, "Why charlie?")).toContainText(/^5\s*charlie/u);
+  await expect(pending(opened, "Why charlie?")).toContainText(/^On line 5 of a\.txt5\s*charlie/u);
 
   await page.keyboard.press("Escape");
 
@@ -217,8 +217,8 @@ test("a comment on an unchanged line of a file whose uncommitted changes are dis
   const reviewer = await agents.start("Reviewer");
   const opened = await openReview(page, 2);
 
-  await expect(pending(opened, "Keep charlie")).toContainText(/^4\s*charlie/u);
-  await expect(pending(opened, "Why echo?")).toContainText(/^\+5\s*delta/u);
+  await expect(pending(opened, "Keep charlie")).toContainText(/^On line 4 of a\.txt4\s*charlie/u);
+  await expect(pending(opened, "Why echo?")).toContainText(/^On line 5 of a\.txt\+5\s*delta/u);
   await expect(pending(opened, "Why echo?")).toContainText("Its line's been removed since");
 
   await page.keyboard.press("Escape");
