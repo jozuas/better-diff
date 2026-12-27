@@ -1,4 +1,4 @@
-import { chmodSync, readdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -155,6 +155,77 @@ test("the worktrees of as many as four reviews sent at once are each one reviewe
 
     expect(sent).toStrictEqual(each(sent, true));
     await expect(stillKept(repository, trees)).resolves.toStrictEqual(each(trees, true));
+  });
+});
+
+// Starts keeping the worktree for a review, and gives that once git's writing it, with what lets git
+// finish. Others kept meanwhile don't wait for that.
+async function keepSlowly(
+  repository: string,
+): Promise<{ kept: Promise<string>; finish: () => void }> {
+  const waiting = join(repository, ".git", "waiting");
+
+  runGit(repository, [
+    "config",
+    "filter.slow.clean",
+    "touch .git/waiting; while [ -e .git/waiting ]; do sleep 0.01; done; cat",
+  ]);
+
+  const kept = keepToSend(repository);
+
+  await expect.poll(() => existsSync(waiting), { timeout: 5000 }).toBe(true);
+  runGit(repository, ["config", "filter.slow.clean", "cat"]);
+
+  return {
+    kept,
+    finish: () => {
+      rmSync(waiting);
+    },
+  };
+}
+
+test("a worktree that's still being written for a review stays as others are kept meanwhile, however many, and is then the latest of them", async () => {
+  await inRepository(async (repository) => {
+    writeFile(repository, ".gitattributes", "slow filter=slow\n");
+    commitAll(repository);
+    writeFile(repository, "slow", "slow\n");
+
+    const { kept, finish } = await keepSlowly(repository);
+
+    later(1);
+    await keepEach(repository, eighteen.slice(0, 6), keepToSend);
+    finish();
+
+    const tree = await kept;
+
+    await keepEach(repository, eighteen.slice(6, 9), keepToSend);
+
+    await expect(reviewSent(repository, tree)).resolves.toBe(true);
+    await expect(stillKept(repository, [tree])).resolves.toStrictEqual([true]);
+  });
+});
+
+test("one that a process left as it was still being written goes as others do once it's an hour old", async () => {
+  await inRepository(async (repository) => {
+    writeFile(repository, "a", "a\n");
+    commitAll(repository);
+
+    const anHourAgo = Date.now() - 60 * aMinute;
+    const [left, writing] = [`${anHourAgo}-abcdef`, `${anHourAgo + 1}-abcdef`];
+
+    for (const name of [left, writing]) {
+      mkdirSync(join(repository, ".git", "better-diff", "sending", name), { recursive: true });
+    }
+
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        await keepToSend(repository);
+      }),
+    );
+
+    expect(stores(repository, "sending")).not.toContain(left);
+    expect(stores(repository, "sending")).toContain(writing);
+    expect(stores(repository, "sending")).toHaveLength(5);
   });
 });
 

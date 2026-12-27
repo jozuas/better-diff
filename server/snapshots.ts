@@ -33,14 +33,24 @@ async function directoryOf(directory: string, kind: Kind): Promise<string> {
   return join(dirname(await indexOf(directory)), "better-diff", kind);
 }
 
+// Whether the object directory with the name is still being written for a review: its name starts with
+// when it was made, and has no tree yet. One an hour old was left by a process that was stopped. None of
+// the worktree as it is now is: as a time, the hours since 1970 their names start with are long ago.
+function isBeingWritten(name: string): boolean {
+  const [made, , written] = name.split("-");
+
+  return written === undefined && Date.now() - Number(made) < anHour;
+}
+
 // Removes all but the latest of the object directories in the one given, by their names, which
-// start with when each was made. One that can't be removed, as where another review sent at once
-// has removed it, keeps nothing from being kept.
+// start with when each was written, but for those that still are, as for other reviews sent at once.
+// One that can't be removed, as where another of those has removed it, keeps nothing from being kept.
 async function removeOld(stores: string, kind: Kind): Promise<void> {
   const names = await readdir(stores);
 
   await Promise.allSettled(
     names
+      .filter((name) => !isBeingWritten(name))
       .toSorted()
       .slice(0, -kept[kind])
       .map(async (name) => {
@@ -90,7 +100,7 @@ async function keepIn(
   const store = await mkdtemp(join(stores, `${Date.now()}-`));
   const tree = await writtenTo(store, write);
 
-  await rename(store, `${store}-${tree}`);
+  await rename(store, join(stores, `${Date.now()}-${basename(store)}-${tree}`));
   await removeOld(stores, kind);
 
   return tree;
