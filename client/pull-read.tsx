@@ -11,7 +11,7 @@ import type { PullRequest } from "../shared/pull-request";
 import { lastReadRpc, pullThreadsRpc, resolveThreadRpc } from "../shared/pull-threads";
 import { apartAfter } from "./after-pull";
 import { toastOptions } from "./posting-told";
-import { apartQuery, isUnfetched, PullApartContext, UnfetchedContext } from "./pull-apart";
+import { apartQuery, PullApartContext, UnfetchedContext, unfetchedOf } from "./pull-apart";
 import { PullReadContext, pullRead, PullReadingContext } from "./pull-context";
 import type { PullRead } from "./pull-context";
 import { headOf, onGitHub, rereads, threadsQuery } from "./pull-queries";
@@ -212,7 +212,7 @@ export function PullRequestRead({
       <PullReadContext value={read}>
         <PullReadingContext value={isFetching || isAsking}>
           <PullApartContext value={apart}>
-            <UnfetchedContext value={isUnfetched(apart, at, headOf(known))}>
+            <UnfetchedContext value={unfetchedOf(apart, at, headOf(known))}>
               {children}
             </UnfetchedContext>
           </PullApartContext>

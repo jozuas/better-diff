@@ -250,7 +250,7 @@ test("a branch that only tracks the remote's default branch, which it came off, 
 
     await expect(readApart({ directory: repository, head, base })).resolves.toStrictEqual({
       apart: { behind: 0, ahead: 3, rewritten: "here" },
-      at: { here: hashOf(repository, "work"), pushed: null },
+      at: { here: hashOf(repository, "work"), pushed: null, isOrigins: false },
     });
   });
 });

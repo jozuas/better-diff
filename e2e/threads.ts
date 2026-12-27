@@ -127,7 +127,7 @@ export async function answerThreads(
   });
   await answerInPage(page, pullApartRpc, () => ({
     apart: { behind: 0, ahead: 0 },
-    at: { here: null, pushed: null },
+    at: { here: null, pushed: null, isOrigins: false },
   }));
   await answerInPage(page, threadPlacesRpc, () => ({ places: [...github.places] }));
   await answerInPage(page, resolveThreadRpc, async (request): Promise<Resolved> => {

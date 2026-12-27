@@ -87,6 +87,36 @@ test("while Paseo has yet to fetch the commits that aren't here, and so has none
   await expect(buttonIn(listed, "Copy command")).toHaveCount(0);
 });
 
+test("where the commits that aren't here are on a remote that Paseo doesn't fetch by itself, as a fork's, the tab says that, and how to pull them", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await openPullOf(repository, pullRequest);
+  const url = runGit(repository, ["config", "remote.origin.url"]).trim();
+
+  runGit(repository, ["remote", "add", "casey", url]);
+  runGit(repository, ["fetch", "--quiet", "casey"]);
+  runGit(repository, ["branch", "--quiet", "--set-upstream-to=casey/fix-login"]);
+  pull.push((clone) => {
+    writeFile(clone, "c.txt", "c\n");
+  });
+  await openOverview(page, app, pull);
+
+  const listed = await showPull(page);
+  const notice = listed.getByRole("status");
+
+  await expect(notice).toContainText(
+    "1 commit on GitHub isn't herePaseo doesn't fetch it by itself. Pull with:git pull",
+  );
+
+  runGit(repository, ["pull", "--quiet"]);
+
+  await expect(notice).toHaveCount(0);
+  await expect(standingAt(page, "#12")).toBeVisible();
+});
+
 test("a thread whose lines commits that aren't here change says so, under them and in its row, and once they're here, that they've changed", async ({
   app,
   page,

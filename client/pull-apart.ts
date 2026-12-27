@@ -63,20 +63,25 @@ export function isBehind(apart: PullApart | null | undefined): boolean {
   return apart === null || (apart?.behind ?? 0) > 0;
 }
 
-// Whether git has yet to fetch commits on GitHub that aren't here, by where the pull request's branch was
-// last read to be there, and the remote's branch here is: until it has, Paseo has none to pull.
-export function isUnfetched(
-  apart: PullApart | null | undefined,
-  at: Pick<BranchAt, "pushed"> | undefined,
-  head: string | undefined,
-): boolean {
-  const pushed = at?.pushed ?? undefined;
+// Whether commits on GitHub that aren't here are for Paseo to fetch, as it does by itself, or by hand.
+export type Unfetched = "byPaseo" | "byHand";
 
-  return isBehind(apart) && pushed !== undefined && pushed !== head;
+// Which of those they are, while git has yet to fetch them, by where the pull request's branch was last
+// read to be there, and the remote's branch here is: until it has, Paseo has none to pull.
+export function unfetchedOf(
+  apart: PullApart | null | undefined,
+  at: Pick<BranchAt, "pushed" | "isOrigins"> | undefined,
+  head: string | undefined,
+): Unfetched | undefined {
+  if (!isBehind(apart) || !at || at.pushed === null || at.pushed === head) {
+    return undefined;
+  }
+
+  return at.isOrigins ? "byPaseo" : "byHand";
 }
 
 // The same, around all that the panel shows.
-export const UnfetchedContext = createContext(false);
+export const UnfetchedContext = createContext<Unfetched | undefined>(undefined);
 
 // Which commits aren't here, while there are some, as they're counted.
 function missing(apart: PullApart | null | undefined): string | undefined {
@@ -122,7 +127,7 @@ export function behindText(apart: PullApart | null | undefined): string | undefi
 // there's one: what `git pull` would do to commits rewritten is merge those they were before back in.
 export function apartNotice(
   apart: PullApart | null | undefined,
-  hasToFetch: boolean,
+  unfetched: Unfetched | undefined,
 ): { said: string; advice: string; command?: string } | undefined {
   const said = behindSaid(apart);
 
@@ -145,14 +150,20 @@ export function apartNotice(
   }
 
   const isOne = apart?.behind === 1;
+  const them = isOne ? "it" : "them";
 
-  return hasToFetch
-    ? {
-        said,
-        advice: `Paseo hasn't fetched ${isOne ? "it" : "them"} yet. Pull in Paseo once it has, or run:`,
-        command: "git pull",
-      }
-    : { said, advice: `Pull the branch to see what ${isOne ? "it changes" : "they change"}.` };
+  if (unfetched === undefined) {
+    return { said, advice: `Pull the branch to see what ${isOne ? "it changes" : "they change"}.` };
+  }
+
+  return {
+    said,
+    advice:
+      unfetched === "byPaseo"
+        ? `Paseo hasn't fetched ${them} yet. Pull in Paseo once it has, or run:`
+        : `Paseo doesn't fetch ${them} by itself. Pull with:`,
+    command: "git pull",
+  };
 }
 
 // What's said of the commits that aren't here at the end of a row that says what's changed here, which

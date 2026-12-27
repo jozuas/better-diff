@@ -81,7 +81,11 @@ export async function apartOf(
     hashOf(directory, base),
   ]);
 
-  const at = { here: here ?? null, pushed: pushed?.commit ?? null };
+  const at = {
+    here: here ?? null,
+    pushed: pushed?.commit ?? null,
+    isOrigins: pushed?.ref.startsWith("refs/remotes/origin/") === true,
+  };
 
   if (here === undefined || read === undefined) {
     return { apart: null, at, had: undefined };

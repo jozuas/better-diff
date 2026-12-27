@@ -11,10 +11,10 @@ import {
   behindText,
   emptyText,
   isBehind,
-  isUnfetched,
   missingText,
   uncommittedFiles,
   uncommittedText,
+  unfetchedOf,
   unpushedText,
 } from "./pull-apart";
 import { commitsOf } from "./refresh";
@@ -25,7 +25,7 @@ type Ask = Parameters<typeof apartQuery>[2];
 
 const twoAhead = {
   apart: { behind: 1, ahead: 2 },
-  at: { here: "4444dddd", pushed: null },
+  at: { here: "4444dddd", pushed: null, isOrigins: false },
 };
 
 async function answers(): ReturnType<Ask> {
@@ -111,51 +111,63 @@ test("how many files aren't committed is said while any aren't, each once howeve
   ).toStrictEqual([undefined, undefined, "1 file isn't committed", "3 files aren't committed"]);
 });
 
-test("commits that aren't here are yet to be fetched while the remote's branch here isn't where the pull request's is, if there's one", () => {
+test("commits that aren't here are yet to be fetched while the remote's branch here isn't where the pull request's is, if there's one, by Paseo where that's of origin", () => {
   const behind = { behind: 1, ahead: 0 };
   const same = { behind: 0, ahead: 0 };
+  const origins = { pushed: "4444dddd", isOrigins: true };
+  const forks = { pushed: "4444dddd", isOrigins: false };
+  const { unknown } = { unknown: undefined };
 
-  expect([
-    isUnfetched(behind, { pushed: "4444dddd" }, "1111aaaa"),
-    isUnfetched(null, { pushed: "4444dddd" }, "1111aaaa"),
-    isUnfetched(behind, { pushed: "1111aaaa" }, "1111aaaa"),
-    isUnfetched(behind, { pushed: null }, "1111aaaa"),
-    isUnfetched(behind, undefined, "1111aaaa"),
-    isUnfetched(same, { pushed: "4444dddd" }, "1111aaaa"),
-    isUnfetched(undefined, { pushed: "4444dddd" }, "1111aaaa"),
-  ]).toStrictEqual([true, true, false, false, false, false, false]);
+  expect(
+    [
+      origins,
+      forks,
+      { pushed: "1111aaaa", isOrigins: true },
+      { ...forks, pushed: null },
+      unknown,
+    ].map((at) => [behind, null, same, unknown].map((apart) => unfetchedOf(apart, at, "1111aaaa"))),
+  ).toStrictEqual([
+    ["byPaseo", "byPaseo", undefined, undefined],
+    ["byHand", "byHand", undefined, undefined],
+    [undefined, undefined, undefined, undefined],
+    [undefined, undefined, undefined, undefined],
+    [undefined, undefined, undefined, undefined],
+  ]);
 });
 
-test("what's said to be done about commits that aren't here is to pull, and until they're fetched, how that can be done", () => {
+const { fetched } = { fetched: undefined };
+
+test("what's said to be done about commits that aren't here is to pull, and until they're fetched, how that can be done, as Paseo fetches them by itself, or doesn't", () => {
   const one = { behind: 1, ahead: 0 };
   const two = { behind: 2, ahead: 0 };
 
-  expect([one, two, null].map((apart) => apartNotice(apart, false))).toStrictEqual([
-    {
-      said: "1 commit on GitHub isn't here",
-      advice: "Pull the branch to see what it changes.",
-    },
-    {
-      said: "2 commits on GitHub aren't here",
-      advice: "Pull the branch to see what they change.",
-    },
-    {
-      said: "Commits on GitHub aren't here",
-      advice: "Pull the branch to see what they change.",
-    },
-  ]);
-  expect([one, two, null].map((apart) => apartNotice(apart, true))).toStrictEqual(
-    [
-      ["1 commit on GitHub isn't here", "it"],
-      ["2 commits on GitHub aren't here", "them"],
-      ["Commits on GitHub aren't here", "them"],
-    ].map(([said, them]) => ({
-      said,
+  const said = [
+    ["1 commit on GitHub isn't here", "it", "it changes"],
+    ["2 commits on GitHub aren't here", "them", "they change"],
+    ["Commits on GitHub aren't here", "them", "they change"],
+  ].map(([each, them, theyChange]) => ({ each, them, theyChange }));
+
+  expect([one, two, null].map((apart) => apartNotice(apart, fetched))).toStrictEqual(
+    said.map(({ each, theyChange }) => ({
+      said: each,
+      advice: `Pull the branch to see what ${theyChange}.`,
+    })),
+  );
+  expect([one, two, null].map((apart) => apartNotice(apart, "byPaseo"))).toStrictEqual(
+    said.map(({ each, them }) => ({
+      said: each,
       advice: `Paseo hasn't fetched ${them} yet. Pull in Paseo once it has, or run:`,
       command: "git pull",
     })),
   );
-  expect(apartNotice({ behind: 0, ahead: 1 }, false)).toBeUndefined();
+  expect([one, two, null].map((apart) => apartNotice(apart, "byHand"))).toStrictEqual(
+    said.map(({ each, them }) => ({
+      said: each,
+      advice: `Paseo doesn't fetch ${them} by itself. Pull with:`,
+      command: "git pull",
+    })),
+  );
+  expect(apartNotice({ behind: 0, ahead: 1 }, fetched)).toBeUndefined();
 });
 
 const rewrittenHere = { behind: 0, ahead: 2, rewritten: "here" } as const;
@@ -175,12 +187,13 @@ test("what's said to be done about commits that were rewritten is never to merge
   };
 
   expect(
-    [true, false].map((hasToFetch) => [
-      apartNotice(rewrittenHere, hasToFetch),
-      apartNotice(rewrittenThere, hasToFetch),
-      apartNotice({ ...rewrittenThere, behind: 0 }, hasToFetch),
+    (["byPaseo", "byHand", fetched] as const).map((unfetched) => [
+      apartNotice(rewrittenHere, unfetched),
+      apartNotice(rewrittenThere, unfetched),
+      apartNotice({ ...rewrittenThere, behind: 0 }, unfetched),
     ]),
   ).toStrictEqual([
+    [push, takeOver, takeOver],
     [push, takeOver, takeOver],
     [push, takeOver, takeOver],
   ]);

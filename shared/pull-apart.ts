@@ -22,7 +22,12 @@ export type PullApart = z.infer<typeof pullApart>;
 
 // The commits HEAD is at, and the remote's branch that the one checked out is pushed to, as last fetched
 // or pushed: none where there's no such commit here.
-const branchAt = z.object({ here: hash.nullable(), pushed: hash.nullable() });
+const branchAt = z.object({
+  here: hash.nullable(),
+  pushed: hash.nullable(),
+  // Whether that remote is `origin`, the only one Paseo fetches from by itself.
+  isOrigins: z.boolean(),
+});
 
 export type BranchAt = z.infer<typeof branchAt>;
 

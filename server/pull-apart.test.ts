@@ -63,7 +63,7 @@ test(
 
           await expect(readOf(repository, "pull")).resolves.toStrictEqual({
             apart: { behind: there + merges, ahead: here },
-            at: { here: hashOf(repository, "here"), pushed: null },
+            at: { here: hashOf(repository, "here"), pushed: null, isOrigins: false },
           });
         });
       }),
@@ -91,6 +91,7 @@ test(
             at: {
               here: hashOf(repository, "here"),
               pushed: hashOf(repository, "refs/remotes/origin/here"),
+              isOrigins: true,
             },
           });
         });
@@ -114,7 +115,7 @@ test("the remote's branch doesn't count where the repository hasn't its commit, 
 
     await expect(readOf(repository, "main")).resolves.toStrictEqual({
       apart: { behind: 0, ahead: 1 },
-      at: { here, pushed: null },
+      at: { here, pushed: null, isOrigins: false },
     });
 
     remoteBranch(repository, "origin/here", here);
@@ -122,7 +123,28 @@ test("the remote's branch doesn't count where the repository hasn't its commit, 
 
     await expect(readOf(repository, "main")).resolves.toStrictEqual({
       apart: { behind: 0, ahead: 1 },
-      at: { here, pushed: null },
+      at: { here, pushed: null, isOrigins: false },
+    });
+  });
+});
+
+test("the remote's branch is told apart where it's another remote's than origin, as a fork's, which Paseo doesn't fetch by itself", async () => {
+  await inRepository(async (repository) => {
+    startOn(repository, "main");
+    commit(repository);
+    commitsOn(repository, "here", "main", 1);
+    pushedAt(repository, "here", "here");
+    remoteBranch(repository, "origin-2/here", "main");
+    runGit(repository, ["config", "remote.origin-2.url", "https://github.com/ada/sample.git"]);
+    runGit(repository, [
+      "config",
+      "remote.origin-2.fetch",
+      "+refs/heads/*:refs/remotes/origin-2/*",
+    ]);
+    runGit(repository, ["config", "branch.here.pushRemote", "origin-2"]);
+
+    await expect(readOf(repository, "here")).resolves.toMatchObject({
+      at: { pushed: hashOf(repository, "main"), isOrigins: false },
     });
   });
 });
@@ -139,12 +161,12 @@ test("how far they're apart isn't known while the pull request's commit isn't he
 
     await expect(readApart({ directory, head: gone, base })).resolves.toStrictEqual({
       apart: null,
-      at: { here: head, pushed: base },
+      at: { here: head, pushed: base, isOrigins: true },
     });
     startOn(repository, "empty");
     await expect(readApart({ directory, head, base })).resolves.toStrictEqual({
       apart: null,
-      at: { here: null, pushed: null },
+      at: { here: null, pushed: null, isOrigins: false },
     });
   });
 });
@@ -162,7 +184,7 @@ test("commits of the base's count too while it isn't here", async () => {
 
     await expect(readApart({ directory: repository, head, base: gone })).resolves.toStrictEqual({
       apart: { behind: 2, ahead: 1 },
-      at: { here, pushed: null },
+      at: { here, pushed: null, isOrigins: false },
     });
   });
 });

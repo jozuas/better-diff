@@ -3,7 +3,7 @@ import type { PullRequest } from "../shared/pull-request";
 
 // What a pull request read again as it changes is told by: the commits its branch is at here, and what
 // Paseo says has become of it, and what it's into.
-interface Told extends BranchAt {
+interface Told extends Pick<BranchAt, "here" | "pushed"> {
   state: PullRequest["state"];
   base: string | undefined;
 }
