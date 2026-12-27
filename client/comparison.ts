@@ -59,12 +59,15 @@ export function basesInput({ bases, pullRequest, pullAt }: GivenBases): BasesInp
 }
 
 // What tells apart what the default base is worked out by, for a query that reads it: where the pull
-// request is on GitHub only once it's merged, as until then that says nothing of the base, and moves as
-// people push.
-export function basesKey(given: GivenBases): string {
-  const { bases, pullRequest, pullCommits } = basesInput(given);
-
-  return JSON.stringify([bases, pullRequest, given.pullAt?.isMerged === true ? pullCommits : null]);
+// request's base is on GitHub, and its branch only once it's merged, as until then that says nothing of
+// the base, and moves as people push.
+export function basesKey({ bases, pullRequest, pullAt }: GivenBases): string {
+  return JSON.stringify([
+    bases,
+    pullRequest,
+    pullAt?.commits.base,
+    pullAt?.isMerged === true && pullAt.commits.head,
+  ]);
 }
 
 // The query of the comparison of what a tab picked, by what the default base is worked out by:

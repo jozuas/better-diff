@@ -173,10 +173,11 @@ async function hasMerged(
   return isMerged && common !== null && (await reaches(directory, pullHead, common));
 }
 
-// The base a pull request's into, as it was before that was merged, where it has its commits since, so
-// that what's compared with it is what the pull request changes still, as GitHub has it: at the commit
-// GitHub says it was at. As it is, where either isn't known here.
-async function beforeMerged(
+// The base a pull request's into, at the commit GitHub says it's at, so that what's compared with it is
+// what the pull request changes, as GitHub has it: where it hasn't been fetched since it was behind that,
+// and the head may have what it's had since, and where it has the pull request's commits, as once that's
+// merged, which GitHub says it was at before. As it is, where either's commit isn't known here.
+async function asOnGitHub(
   directory: string,
   base: Compared,
   head: string | null,
@@ -191,9 +192,12 @@ async function beforeMerged(
     return base;
   }
 
-  const isMerged = await hasMerged(directory, { base: base.commit, head }, pullHead);
+  const [isBehind, isMerged] = await Promise.all([
+    reaches(directory, pullBase, base.commit),
+    hasMerged(directory, { base: base.commit, head }, pullHead),
+  ]);
 
-  return isMerged ? { ...base, commit: pullBase } : base;
+  return isBehind || isMerged ? { ...base, commit: pullBase } : base;
 }
 
 // The remote branch the head is pushed to, as one of the two compared, if the repository has it, as
@@ -302,7 +306,7 @@ export async function readComparison({
   // Only what the pull request's own branch has done since is what that changes.
   const defaultBase =
     byDefault !== undefined && isPullBase && pullCommits !== null && pickedHead === "worktree"
-      ? await beforeMerged(directory, byDefault.base, worktree.commit, pullCommits)
+      ? await asOnGitHub(directory, byDefault.base, worktree.commit, pullCommits)
       : byDefault?.base;
 
   const usual = { worktree, defaultBase };

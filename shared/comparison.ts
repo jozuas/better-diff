@@ -70,8 +70,9 @@ export const comparisonRpc = defineRpc({
     // The default base: the first of those the repository has, other than the branch checked
     // out, of the one the workspace keeps for that branch, the base of that branch's pull request,
     // one with that base's name that isn't known to be it, the one Paseo keeps for the worktree, the
-    // remote's default branch, and `origin/main`, `origin/master`, `main` and `master`. Where it's what the pull request's into, and has the pull request's commits since that
-    // was merged, it's at the commit it was at on GitHub before.
+    // remote's default branch, and `origin/main`, `origin/master`, `main` and `master`. Where it's what
+    // the pull request's into, and it's behind where GitHub has that, or has the pull request's commits
+    // since that was merged, it's at the commit GitHub says it's at, or was before.
     defaultBase: compared.nullable(),
     // Which of those it is, the last four of them all as `usual`: none without a default base.
     defaultFrom: z.enum(["kept", "pullRequest", "namesake", "paseo", "remote", "usual"]).nullable(),
