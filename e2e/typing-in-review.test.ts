@@ -116,3 +116,31 @@ test("words typed in the menu of agents go into the review's message, and send i
   await expect(review(page)).toBeVisible();
   expect(reviewer.sent()).toStrictEqual([]);
 });
+
+test("what's typed on after Enter, while the menu of agents is still to open, goes into the review's message, and the menu doesn't open over it", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await onPull(page, { read: threadsRead({ threads: [], isOwn: true }) });
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+
+  const reviewer = await agents.start("Reviewer");
+  const opened = await openPosting(page);
+
+  await page.keyboard.type("Please\ndo so");
+  await page.waitForTimeout(1000);
+  await page.keyboard.type(" now");
+
+  await expect(agentMenu(page)).toHaveCount(0);
+  await expect(messageBox(opened)).toBeFocused();
+  await expect(messageBox(opened)).toHaveValue("Pleasedo so now");
+  expect(reviewer.sent()).toStrictEqual([]);
+
+  await page.keyboard.press("Enter");
+
+  await expect(agentItem(page, "Reviewer")).toBeFocused();
+});

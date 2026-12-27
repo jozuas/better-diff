@@ -230,6 +230,7 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
             message={message}
             onMessage={(text) => {
               cancelPosting();
+              sent.choice.close();
               onChange(messageTyped(text, view.messageTo));
             }}
             onSubmit={submitHere}

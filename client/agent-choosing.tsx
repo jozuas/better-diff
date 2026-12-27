@@ -10,6 +10,8 @@ import type { AgentsShown } from "./agent-items";
 import { agentServer } from "./agent-server";
 import { agentsIn, canSendTo } from "./feedback";
 import type { Agents, AgentServer } from "./feedback";
+import { opening, placeAbove } from "./opening";
+import type { Place } from "./opening";
 
 // What opens the menu of agents to send something to, and the menu while it's open.
 export interface AgentChoice {
@@ -19,7 +21,7 @@ export interface AgentChoice {
   shown: AgentsShown | undefined;
   // Whether it can't be opened: while what it's for can't be done, or there's no agent to choose.
   unsendable: boolean;
-  // Opens it above the button, unless it can't be.
+  // Opens it above the button, unless it can't be, or it's closed before the agents are listed.
   choose: (button: RefObject<View | null>) => Promise<void>;
   close: () => void;
 }
@@ -35,6 +37,12 @@ interface AgentChoosingProps {
   children: (choice: AgentChoice) => ReactNode;
 }
 
+// What the menu opens with: the agents, or why they couldn't be listed, and where it goes, if its button
+// shows.
+interface Read extends Pick<UseQueryResult<Agents>, "data" | "error"> {
+  place: Place | undefined;
+}
+
 // The menu of the workspace's agents, which can't be opened while there's none, and lists them again as it's opened, so that it says which are
 // at work now, and where there's nothing to choose then, says so instead.
 export function AgentChoosing({
@@ -46,6 +54,7 @@ export function AgentChoosing({
   const paseo = usePaseo();
   const server = useMemo(() => agentServer(paseo, workspace), [paseo, workspace]);
   const [shown, setShown] = useState<AgentsShown>();
+  const { open, giveUp } = useMemo(() => opening(), []);
 
   const agents = useQuery({
     queryKey: ["better-diff agents", workspace],
@@ -58,20 +67,21 @@ export function AgentChoosing({
 
   const unsendable = disabled || !canSendTo(agents.data);
 
-  // Opens the menu above the button, its right edge at the button's, with the agents as they are.
-  async function open(button: RefObject<View | null>): Promise<void> {
+  // Lists the agents as they are, and where the menu of them goes, its right edge at the button's.
+  async function read(button: RefObject<View | null>): Promise<Read> {
     const { data, error } = await agents.refetch();
+
+    return { data, error, place: await placeAbove(button.current) };
+  }
+
+  function show({ data, error, place }: Read): void {
     const nothing = nothingOffered(data, error);
 
     if (nothing !== undefined) {
       onNothing(nothing);
-
-      return;
+    } else if (place !== undefined) {
+      setShown({ ...place, agents: data });
     }
-
-    button.current?.measureInWindow((x, y, width) => {
-      setShown({ point: { x: x + width, y }, now: Date.now(), agents: data });
-    });
   }
 
   return (
@@ -83,10 +93,15 @@ export function AgentChoosing({
         unsendable,
         choose: async (button) => {
           if (!unsendable) {
-            await open(button);
+            await open(async () => {
+              const found = await read(button);
+
+              return found;
+            }, show);
           }
         },
         close: () => {
+          giveUp();
           setShown(undefined);
         },
       })}
