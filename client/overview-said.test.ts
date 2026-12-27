@@ -168,16 +168,20 @@ test("over a file of its own, a pull request says where it stands: what's become
     { reviews: [changes], state: "merged" as const },
     { reviews: [approval], state: "closed" as const },
     { author: "ada", isOwn: true, reviews: [] },
-  ].map((given) => lineSaid({ number: 12 }, threadsRead({ author: null, ...given })));
+  ].map((given) => {
+    const { name, rest } = lineSaid({ number: 12 }, threadsRead({ author: null, ...given }));
+
+    return `${name}|${rest}`;
+  });
 
   expect(lines).toStrictEqual([
-    "#12 Fix the login \u00B7 ghost \u00B7 Changes requested",
-    "#12 Fix the login \u00B7 ghost \u00B7 Approved",
-    "#12 Fix the login \u00B7 ghost \u00B7 Draft",
-    "#12 Fix the login \u00B7 ghost",
-    "#12 Fix the login \u00B7 ghost \u00B7 Merged",
-    "#12 Fix the login \u00B7 ghost \u00B7 Closed",
-    "#12 Fix the login \u00B7 you",
+    "#12 Fix the login| \u00B7 ghost \u00B7 Changes requested",
+    "#12 Fix the login| \u00B7 ghost \u00B7 Approved",
+    "#12 Fix the login| \u00B7 ghost \u00B7 Draft",
+    "#12 Fix the login| \u00B7 ghost",
+    "#12 Fix the login| \u00B7 ghost \u00B7 Merged",
+    "#12 Fix the login| \u00B7 ghost \u00B7 Closed",
+    "#12 Fix the login| \u00B7 you",
   ]);
 });
 

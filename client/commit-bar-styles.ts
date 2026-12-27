@@ -31,9 +31,18 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes, room: number) {
       color: theme.colors.foreground,
     },
     range: { fontSize: fonts.text, color: theme.colors.foreground },
-    oneLine: { flexDirection: "row", alignItems: "center", gap: 12 },
+    // With what's said at its end under the rest, once that has less room than most need.
+    oneLine: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      columnGap: 12,
+      rowGap: 2,
+    },
+    pull: { flexDirection: "row", flexGrow: 1, flexShrink: 1, flexBasis: 18 * fonts.text },
+    // What's cut short for what's whole beside it.
     cut: { flexShrink: 1 },
-    // Which commits aren't here, whole beside what's cut short for it.
+    whole: { flexShrink: 0, maxWidth: "100%" },
     behind: { flexShrink: 0, fontSize: fonts.small, color: theme.colors.statusWarning },
     warning: { color: theme.colors.statusWarning },
     // In place of a pull request's title, until it's read.

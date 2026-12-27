@@ -94,7 +94,12 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     },
     noticeLabel: { fontSize: fonts.small, color: theme.colors.foreground },
     disabled: { opacity: 0.5 },
-    page: { fontSize: fonts.small, color: theme.colors.accent },
+    // Not in the theme's accent, which some dark themes have too dark to read.
+    page: {
+      fontSize: fonts.small,
+      color: theme.colors.foreground,
+      textDecorationLine: "underline",
+    },
     // A row, of a thread or a review, from where the headings' text starts.
     row: { paddingLeft: 16, paddingRight: 12, paddingVertical: 6 },
     face: { gap: 2 },

@@ -213,8 +213,8 @@ function ReadingPull({ pullRequest, ...changed }: ReadingProps): ReactElement {
   );
 }
 
-// Which pull request it is on one line, over files opened on their own, cut short for what's said of
-// its commits that aren't here, while there are some.
+// Which pull request it is on one line, over files opened on their own, its title cut short for whose it
+// is, where it stands, and what's said of its commits that aren't here, while there are some.
 function OnOneLine({
   pullRequest,
   read,
@@ -222,6 +222,7 @@ function OnOneLine({
 }: Pick<OverviewProps, "pullRequest" | "read" | "theme">): ReactElement {
   const styles = useBarStyles(theme);
   const behind = behindSaid(useContext(PullApartContext));
+  const { name, rest } = lineSaid(pullRequest, read);
 
   return (
     <View
@@ -229,9 +230,14 @@ function OnOneLine({
       accessibilityLabel={overviewLabel(pullRequest)}
       style={[styles.bar, styles.oneLine]}
     >
-      <Text selectable numberOfLines={1} style={[styles.range, styles.cut]}>
-        {lineSaid(pullRequest, read)}
-      </Text>
+      <View style={styles.pull}>
+        <Text selectable numberOfLines={1} style={[styles.range, styles.cut]}>
+          {name}
+        </Text>
+        <Text selectable style={[styles.range, styles.whole]}>
+          {rest}
+        </Text>
+      </View>
       {behind === undefined ? null : <Text style={styles.behind}>{behind}</Text>}
     </View>
   );

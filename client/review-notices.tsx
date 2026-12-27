@@ -56,7 +56,12 @@ function useStyles(theme: PluginTheme) {
           rowGap: 4,
         },
         thread: { borderRadius: 4 },
-        link: { fontSize: fonts.small, color: theme.colors.accent },
+        // Not in the theme's accent, which some dark themes have too dark to read.
+        link: {
+          fontSize: fonts.small,
+          color: theme.colors.foreground,
+          textDecorationLine: "underline",
+        },
       }),
       icon: fonts.buttonIcon,
       faces: {

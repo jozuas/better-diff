@@ -64,10 +64,17 @@ const inComments = "[data-comment-text] .enrm-text";
 
 // Has Paseo's Markdown in what's so marked show in the size of comments, and its code in the diff's
 // size, as Paseo gives it sizes of its own, which its Markdown takes no others for: its headings a
-// little larger, and what it has under each other as close as comments are.
+// little larger, and what it has under each other as close as comments are. A word too long for a line
+// goes on on the next, but in a table, which scrolls instead.
 export function useCommentTextSize({ commentText, codeLine, code }: FontSizes): void {
   useStyleRule(`
-${inComments} { gap: 8px; font-size: ${commentText}px; line-height: ${codeLine}px; }
+${inComments} {
+  gap: 8px;
+  font-size: ${commentText}px;
+  line-height: ${codeLine}px;
+  overflow-wrap: anywhere;
+}
+${inComments} table { overflow-wrap: normal; }
 ${inComments} :is(p, ul, ol, table, blockquote, h1, h2, h3, h4, h5, h6) {
   margin-block: 0 !important;
   font-size: 1em !important;
