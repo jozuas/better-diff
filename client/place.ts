@@ -62,10 +62,12 @@ interface InFocus {
   // The same while that has it: its element, or for a text box, whatever element that is, as the box of
   // what's being written is another once its line is in another hunk.
   what: unknown;
-  // How far below the view's top its top is.
+  // How far below the view's top its top is, and its end.
   offset: number;
-  // Whether it shows, and is where the view scrolls it, rather than stuck at its top.
-  isPlaced: boolean;
+  end: number;
+  // Whether it shows where the view scrolls it, or stuck at its top, over what's scrolled there, or not
+  // at all.
+  shows: "placed" | "stuck" | "hidden";
 }
 
 // What takes a file's path for what's over a view's diffs, as no file has it.
@@ -152,6 +154,16 @@ function lastAt(
   return top;
 }
 
+// How far below the view's top what has focus is, or where that's stuck, what shows under it, or the
+// view's top itself where it doesn't show, or nothing has it.
+function focusedAt(inFocus: InFocus | undefined): number {
+  if (inFocus === undefined || inFocus.shows === "hidden") {
+    return 0;
+  }
+
+  return inFocus.shows === "stuck" ? inFocus.end : inFocus.offset;
+}
+
 // The marks of the files' lines and of their starts, by their elements' ids.
 function marksOf(
   files: Iterable<ShownFile>,
@@ -212,8 +224,8 @@ export function keptPlace(page: ViewPage, schedule: Schedule, nextFrame: Schedul
 
     const inFocus = page.inFocus();
     const top = lastAt(0, order, page.offsetOf);
-    const isOver = known.get(top)?.path === overDiffsPath && inFocus?.isPlaced === true;
-    const id = isOver ? lastAt(inFocus.offset, order, page.offsetOf) : top;
+    const isOver = known.get(top)?.path === overDiffsPath;
+    const id = isOver ? lastAt(focusedAt(inFocus), order, page.offsetOf) : top;
     const mark = known.get(id);
 
     return mark === undefined
@@ -271,7 +283,7 @@ export function keptPlace(page: ViewPage, schedule: Schedule, nextFrame: Schedul
     const now = page.inFocus();
     const hasMoved = now !== undefined && now.what !== inFocus?.what;
 
-    if (now !== undefined && inFocus?.isPlaced === true && !hasMoved) {
+    if (now !== undefined && inFocus?.shows === "placed" && !hasMoved) {
       page.scrollBy(now.offset - inFocus.offset);
     } else {
       scrollTo(id, offset);

@@ -20,8 +20,8 @@ export interface FakePage extends ViewPage {
   rows: Row[];
   // The id of the element that has focus, if one in the view does.
   focused: string | undefined;
-  // Whether that shows, and isn't stuck at the view's top.
-  isPlaced: boolean;
+  // How that shows, as the page's view tells it.
+  shows: NonNullable<ReturnType<ViewPage["inFocus"]>>["shows"];
 }
 
 function heightOf(rows: readonly Row[]): number {
@@ -36,7 +36,7 @@ export function fakePage(): FakePage {
   const page: FakePage = {
     rows: [],
     focused: undefined,
-    isPlaced: true,
+    shows: "placed",
     ids: () => page.rows.flatMap(({ id }) => (id === undefined ? [] : [id])),
     offsetOf: (id) => {
       const index = page.rows.findIndex((row) => id !== undefined && row.id === id);
@@ -54,10 +54,11 @@ export function fakePage(): FakePage {
     },
     inFocus: () => {
       const offset = page.offsetOf(page.focused);
+      const row = page.rows.find(({ id }) => id === page.focused);
 
-      return offset === undefined
+      return offset === undefined || row === undefined
         ? undefined
-        : { what: page.focused, offset, isPlaced: page.isPlaced };
+        : { what: page.focused, offset, end: offset + row.height, shows: page.shows };
     },
   };
 

@@ -52,11 +52,13 @@ function isStuck(element: PageElement, viewTop: number): boolean {
 function focusIn(view: PageElement, focused: PageElement): ReturnType<ViewPage["inFocus"]> {
   const { top, bottom } = focused.getBoundingClientRect();
   const shown = view.getBoundingClientRect();
+  const placed = isStuck(focused, shown.top) ? "stuck" : "placed";
 
   return {
     what: takesText(focused) ? "text" : focused,
     offset: top - shown.top,
-    isPlaced: bottom > shown.top && top < shown.bottom && !isStuck(focused, shown.top),
+    end: bottom - shown.top,
+    shows: bottom > shown.top && top < shown.bottom ? placed : "hidden",
   };
 }
 

@@ -263,23 +263,54 @@ test("in a group's view with what's over the diffs at its top, the line that has
   }
 });
 
+test("in a group's view, the diffs stay in place as what's over them is read again, while a bar of theirs that's stuck over them at the view's top has focus", () => {
+  for (const height of [200, 700]) {
+    for (const focused of ["file bar", "bar of a.txt"]) {
+      const { page, file, kept, readAgain } = underOverview(height);
+
+      page.rows[1] = { id: "file bar", height: barHeight };
+      page.focused = focused;
+      page.shows = "stuck";
+      scrollToElement(page, "file bar", 0);
+      kept.moved();
+      readAgain();
+
+      expect(offsetOfLine(page, file, "a")).toBe(2 * barHeight);
+    }
+  }
+});
+
+test("in a group's view, what's over the diffs stays in place as it's read again, while what has focus is out of sight", () => {
+  for (const height of [200, 700]) {
+    const { page, file, kept, readAgain } = underOverview(height);
+
+    page.focused = file.ids[2];
+    page.shows = "hidden";
+    scrollToElement(page, "over", 100);
+    kept.moved();
+    readAgain();
+
+    expect(page.offsetOf("over")).toBe(-100);
+  }
+});
+
 test.each([
-  ["what has focus under it stays in place", true, { box: 0, line: -2 * lineHeight }],
+  ["what has focus under it stays in place", "placed", { box: 0, line: -2 * lineHeight }],
   [
     "what has focus, stuck at the view's top, leaves it there",
-    false,
+    "stuck",
     { box: 2 * lineHeight, line: 0 },
   ],
-])(
+] as const)(
   "in a group's view with a line at its top, %s, as lines are added between the two",
-  (_, isPlaced, moved) => {
+  (_, shows, moved) => {
     const { page, file, kept, render } = underOverview(300);
     const changed = fileOf("view:0", "a.txt", ["a", "b", "x", "y", "c"]);
     const rest = [{ id: "box", height: 100 }, { height: 1000 }];
 
     page.rows = [{ id: "over", height: 300 }, ...rowsOf(file, "start:0"), ...rest];
     page.focused = "box";
-    page.isPlaced = isPlaced;
+    page.shows = shows;
     scrollToLine(page, file, "b", 5);
     kept.moved();
     page.rows = [{ id: "over", height: 300 }, ...rowsOf(changed, "start:0"), ...rest];
