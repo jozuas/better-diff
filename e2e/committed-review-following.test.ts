@@ -257,6 +257,11 @@ test("a comment on an unchanged line of a file whose uncommitted changes are dis
               lines: unchangedLines,
             },
           },
+        ],
+      },
+      {
+        mode: "base",
+        comments: [
           {
             filePath: "a.txt",
             side: "new",

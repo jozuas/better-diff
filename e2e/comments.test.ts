@@ -155,12 +155,7 @@ test("what's written of a comment stays as its file changes, under its line, whi
 
   await button(page, "Save review comment").click();
 
-  const under = await box(pending(page, "Why uppercase?"));
-  const bravo = await box(line(page, "BRAVO"));
-  const charlie = await box(line(page, "charlie"));
-
-  expect(under.y).toBeGreaterThan(bravo.y);
-  expect(under.y).toBeLessThan(charlie.y);
+  await expectDown(line(page, "BRAVO"), pending(page, "Why uppercase?"), line(page, "charlie"));
 });
 
 test("a comment being written whose file's gone is set aside in the review, unfinished, as a toast says, and shows under its line once that's back", async ({

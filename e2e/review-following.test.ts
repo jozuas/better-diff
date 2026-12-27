@@ -13,6 +13,7 @@ import {
   review,
   sendTo,
 } from "./review";
+import { expectDown } from "./threads";
 
 // Thirteen lines, "line 1" to "line 13", but the twelfth "TWELVE".
 const changed = Array.from({ length: 13 }, (_, at) => `line ${String(at + 1)}`).with(11, "TWELVE");
@@ -344,8 +345,9 @@ test("a comment on several lines is on the first of them once the last is remove
 
   writeFile(repository, "a.txt", "charlie\nkept\nalpha\nBRAVO\ndelta\n");
 
-  await expect(line(page, "charlie")).toHaveCount(2);
-  await expectBetween(page, "Why both?", "BRAVO", "delta");
   await expect(pending(page, "Why both?")).toContainText("Its lines have changed since");
   await expect(originalLines(pending(page, "Why both?"))).toHaveText("BRAVOcharlie");
+  // As added, as removed, and as the comment quotes it.
+  await expect(line(page, "charlie")).toHaveCount(3);
+  await expectDown(line(page, "BRAVO").first(), pending(page, "Why both?"), line(page, "delta"));
 });
