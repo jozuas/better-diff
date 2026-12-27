@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures";
 import { button, line } from "./panel";
 import { notice, onPull, openEmptyReview, postAs, postButton, postQuestion } from "./posting";
 import { losePosts } from "./refusing";
-import { comment, deleteComment, messageBox, openReview, pending } from "./review";
+import { comment, deleteComment, messageBox, openReview, pending, review } from "./review";
 
 const question = "Post 1 comment to octo/sample #12, as ada?";
 
@@ -42,6 +42,34 @@ test("where nothing's posted, the review says why at its top, and what to do, in
   await expect(page.getByText(signedOut, { exact: true })).toHaveCount(1);
   await expect(opened.getByText(changed, { exact: true })).toHaveCount(0);
   await expect(postButton(opened)).toBeEnabled();
+});
+
+test("where GitHub refuses a comment's line, the review says which, or of several, that GitHub doesn't say, and what to do", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const reason = "Pull request review thread line could not be resolved";
+
+  commitTwice(repository);
+  await onPull(page, { post: () => ({ kind: "refused", reason }) });
+  await app.openPanel();
+  await comment(page, "BRAVO", "Why uppercase?");
+  await postAs(await openReview(page, 1), "Comment", question);
+  await expect(
+    notice(review(page), "GitHub refused the comment's line, a.txt:3. Nothing was posted."),
+  ).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await comment(page, "delta", "Not needed");
+  await postAs(await openReview(page, 2), "Comment", "Post 2 comments to octo/sample #12, as ada?");
+  await expect(
+    notice(
+      review(page),
+      "GitHub refused the line of one of the comments, and doesn't say which. Nothing was posted: delete the one it may be, or send the review to an agent instead.",
+    ),
+  ).toBeVisible();
+  await expect(pending(review(page), "Why uppercase?")).toBeVisible();
 });
 
 test("where GitHub couldn't do what it was asked, the review says so in words, when to try again, and then what GitHub says", async ({

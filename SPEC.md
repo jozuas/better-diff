@@ -701,7 +701,7 @@ Everyone sees a second review on GitHub, and is told of it, so none is ever post
 
 ### Open questions for version 3
 
-- GitHub's own rename detection isn't documented, so a file git takes as renamed can be one GitHub takes as deleted and added. A comment on its old lines is then refused, with the review it's in, and Better Diff says that GitHub refused a line, without being able to say which.
+- GitHub's own rename detection isn't documented, so a file git takes as renamed can be one GitHub takes as deleted and added. A comment on its old lines is then refused, with the review it's in, and Better Diff says that GitHub refused the comment's line, "app.ts:15", or of several, that it refused one's, without being able to say which, and to delete the one it may be, or send the review to an agent instead.
 - GitHub limits how fast an account posts, by a rule it doesn't publish: some hundred comments within minutes were refused, with "was submitted too quickly", for minutes after. Better Diff says so and tries nothing again by itself.
 - Requesting changes with comments and no message was seen on GitHub's pull requests, but not tried by the API, as nobody can request changes to a pull request of their own.
 

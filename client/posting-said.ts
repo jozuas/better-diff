@@ -7,6 +7,7 @@ import type { Settled } from "./posting-queries";
 import type { ReviewNotice, Severity, Told } from "./posting-told";
 import { troubleSaid } from "./pull-said";
 import { unresolvedSaid, withThreads } from "./resolved-said";
+import { whereSaid } from "./thread-listing";
 import { needsSaid } from "./unsaved";
 import type { Unsaved } from "./unsaved";
 
@@ -202,11 +203,18 @@ function postedSaid(
 // What GitHub says of a comment's line, or its file, that it has no place for, though git does.
 const lineRefused = /\b(?:line|path) could not be resolved/iu;
 
-// Why the review wasn't posted, where GitHub refused it, by the reason that gives.
-function refusedSaid(reason: string): string {
-  return lineRefused.test(reason)
-    ? "GitHub refused the line of one of the comments, and doesn't say which. Nothing was posted."
-    : `Nothing was posted, as GitHub refused the review: ${reason}`;
+// Why the review wasn't posted, where GitHub refused it, by the reason that gives, and where that's a
+// comment's line, whose that is, which is known of one alone, or what to do about it.
+function refusedSaid(reason: string, comments: PostableReview["comments"]): string {
+  if (!lineRefused.test(reason)) {
+    return `Nothing was posted, as GitHub refused the review: ${reason}`;
+  }
+
+  const [only, ...others] = comments;
+
+  return only === undefined || others.length > 0
+    ? "GitHub refused the line of one of the comments, and doesn't say which. Nothing was posted: delete the one it may be, or send the review to an agent instead."
+    : `GitHub refused the comment's line, ${whereSaid({ target: only.comment, path: only.comment.path })}. Nothing was posted.`;
 }
 
 // What to do for a review to be posted, where GitHub couldn't be asked to.
@@ -255,7 +263,7 @@ export function toldOf(outcome: Outcome, posted: Posted): Told | undefined {
   }
 
   return outcome.kind === "refused"
-    ? same("error", refusedSaid(outcome.reason))
+    ? same("error", refusedSaid(outcome.reason, posted.review.comments))
     : {
         ...same("error", `Nothing was posted: ${troubleSaid(outcome)}.`),
         reason: outcome.reason,

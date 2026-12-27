@@ -152,20 +152,31 @@ test("where GitHub couldn't do what it was asked, nothing was posted, and it say
   );
 });
 
-test("where GitHub has no place for a comment's line, or its file, which it says of none by name, it says so", () => {
-  const refused = [
+test("where GitHub has no place for a comment's line, or its file, it says whose where there's one, and else that GitHub doesn't say, and what to do", () => {
+  const reasons = [
     "Pull request review thread line could not be resolved",
     "Path could not be resolved",
     "The outline could not be resolved",
-  ].map((reason) => told({ kind: "refused", reason })?.said);
+  ];
 
-  const line =
-    "GitHub refused the line of one of the comments, and doesn't say which. Nothing was posted.";
+  function refused(comments: number): (string | undefined)[] {
+    const review = postable({ comments: placedComments(comments) });
 
-  expect(refused).toStrictEqual([
-    line,
-    line,
-    "Nothing was posted, as GitHub refused the review: The outline could not be resolved",
+    return reasons.map((reason) => told({ kind: "refused", reason }, "COMMENT", review)?.said);
+  }
+
+  const one = "GitHub refused the comment's line, a.txt:1. Nothing was posted.";
+
+  const several =
+    "GitHub refused the line of one of the comments, and doesn't say which. Nothing was posted: delete the one it may be, or send the review to an agent instead.";
+
+  const other =
+    "Nothing was posted, as GitHub refused the review: The outline could not be resolved";
+
+  expect([refused(0), refused(1), refused(2)]).toStrictEqual([
+    [several, several, other],
+    [one, one, other],
+    [several, several, other],
   ]);
 });
 
