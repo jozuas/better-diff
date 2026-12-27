@@ -104,6 +104,13 @@ const bindings = [
   { place: "bar", command: "reviewed", chords: [reviewed] },
   { place: "bar", command: "more", chords: [more] },
   { place: "bar", command: "moreFile", chords: [moreFile] },
+  { place: "overview", command: "down", chords: [down] },
+  { place: "overview", command: "up", chords: [up] },
+  { place: "overview", command: "fileDown", chords: [altDown] },
+  { place: "overview", command: "fileUp", chords: [altUp] },
+  { place: "overview", command: "out", chords: [left] },
+  { place: "overview", command: "more", chords: [more] },
+  { place: "overview", command: "onGitHub", chords: [onGitHub] },
   { place: "lines", command: "down", chords: [down] },
   { place: "lines", command: "up", chords: [up] },
   { place: "lines", command: "extendDown", chords: [shiftDown] },
@@ -209,12 +216,13 @@ const bindings = [
 type Binding = (typeof bindings)[number];
 
 // Where focus is: a file's row, a commit's or a group's heading in the sidebar, the filter, a bar in
-// the diff, or a hunk's selected lines, a comment pending on some of them, or a thread of the pull
-// request's, anywhere in the review, its message, its verdict, a comment or a reply that's listed, a
-// thread the sidebar lists, or what else it does of the pull request, a menu, the note threads are sent
-// to an agent with, a picker of the base or the head, the find bar, or anywhere in the panel, nowhere
-// in it that keys act on, as on the panel itself after a click on empty space in it, and anywhere in it
-// while a button asks its question, before anything in it hears the key.
+// the diff, a part of a pull request's overview, or a hunk's selected lines, a comment pending on some
+// of them, or a thread of the pull request's, anywhere in the review, its message, its verdict, a
+// comment or a reply that's listed, a thread the sidebar lists, or what else it does of the pull
+// request, a menu, the note threads are sent to an agent with, a picker of the base or the head, the
+// find bar, or anywhere in the panel, nowhere in it that keys act on, as on the panel itself after a
+// click on empty space in it, and anywhere in it while a button asks its question, before anything in
+// it hears the key.
 export type Place = Binding["place"];
 
 export type Command = Binding["command"];
@@ -225,40 +233,6 @@ export type CommandIn<In extends Place> = Binding extends infer Each
     ? Given
     : never
   : never;
-
-// The commands that run once however long their key is held down, as an action does, while a move
-// runs again and again, but for one to another comment, thread or commit, which may open diffs:
-// holding Backspace would confirm a discard.
-const once: ReadonlySet<Command | undefined> = new Set<Command | undefined>([
-  "stage",
-  "discard",
-  "stageFile",
-  "discardFile",
-  "reviewed",
-  "comment",
-  "nextComment",
-  "previousComment",
-  "nextThread",
-  "previousThread",
-  "olderCommit",
-  "newerCommit",
-  "reply",
-  "resolve",
-  "onGitHub",
-  "send",
-  "sendThreads",
-  "edit",
-  "delete",
-  "show",
-  "discardReview",
-  "menu",
-  "more",
-  "moreFile",
-  "keep",
-  "submit",
-  "nextVerdict",
-  "previousVerdict",
-]);
 
 // Whether the key types letters, none of them Latin, as a key of a Cyrillic keyboard does.
 function otherScript(key: string): boolean {
@@ -327,11 +301,6 @@ export function commandOf(place: Place, press: Keys, mac: boolean): Command | un
     (binding) =>
       binding.place === place && binding.chords.some((chord) => matches(chord, press, mac)),
   )?.command;
-}
-
-// Whether the key gives the command held down, which runs only once.
-export function isHeld(command: Command | undefined, { repeat }: KeyPress): boolean {
-  return repeat && once.has(command);
 }
 
 // The keys that give the command in the place, on a Mac or another computer.

@@ -60,11 +60,12 @@ export interface KeyboardFocus extends TabFocus {
   // doesn't show the file, opens it with `open`, and moves focus there once it shows.
   toFile: (file: OpenFile, open: () => void) => void;
   // Moves focus into the view of the group, to its first file's first hunk, or that file's bar if it
-  // has none, and shows it: at once while the view shows it, or else once it does. With what it's to
-  // show of what's selected in Commits, `shows`, into the view that shows that, rather than what it
-  // showed before, as the committed files of the commit selected before, which it shows while those
-  // of the commit selected are read. Without a group, into a view of any group, or file, that shows
-  // that. `isCrossing` where what had focus goes meanwhile.
+  // has none, or where it has no files, to what's over them, and shows it: at once while the view
+  // shows it, or else once it does. With what it's to show of what's selected in Commits, `shows`,
+  // into the view that shows that, rather than what it showed before, as the committed files of the
+  // commit selected before, which it shows while those of the commit selected are read. Without a
+  // group, into a view of any group, or file, that shows that. `isCrossing` where what had focus goes
+  // meanwhile.
   toGroup: (group: GroupName | undefined, shows?: Selected, isCrossing?: boolean) => void;
   // Adds the comment, thread or reply, as a diff shows it.
   addComment: (key: CommentKey, comment: ShownComment) => () => void;
@@ -136,11 +137,12 @@ export function keyboardFocus(): KeyboardFocus {
     return shown.find(isHunk) ?? shown.find(({ at: [, bar] }) => bar === fileBar);
   }
 
-  // The first hunk of the view's first file, or that file's bar if it has none.
+  // The first hunk of the view's first file, or that file's bar if it has none, or without files, what
+  // the view shows first over them, if anything.
   function first(): Stop | undefined {
-    const [shown] = inOrder(stops);
+    const file = inOrder(stops).find((stop) => stop.file !== undefined)?.file;
 
-    return shown === undefined ? undefined : entry(shown.file);
+    return file === undefined ? inOrder(stops)[0] : entry(file);
   }
 
   // Moves focus to the first hunk of the file, whose diff shows, or its bar if it has none, until the
@@ -192,10 +194,10 @@ export function keyboardFocus(): KeyboardFocus {
       return;
     }
 
-    const from = inOrder(stops).find((stop) => compared(stop.at, at) === 0);
+    const from = inOrder(stops).find((stop) => compared(stop.at, at) === 0)?.file;
 
     if (from !== undefined) {
-      cross(from.file, step, bar);
+      cross(from, step, bar);
     }
   }
 
@@ -256,7 +258,7 @@ export function keyboardFocus(): KeyboardFocus {
     addStop: (stop) => {
       const remove = added(stops, stop);
 
-      if (pending?.bar === "file" && sameFile(pending.file, stop.file) && stop.at[1] === fileBar) {
+      if (pending?.bar === "file" && sameFile(stop.file, pending.file) && stop.at[1] === fileBar) {
         pending = undefined;
         moveTo(stop);
       }

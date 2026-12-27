@@ -109,7 +109,7 @@ const lists: Record<SidebarTab, string> = {
 
 // What a key that moves focus to the sidebar is said to move it to, by which of its tabs shows, if
 // it has them: what the tab lists, and without tabs the files, as all it lists then.
-function listOf(tab: SidebarTab | undefined): string {
+export function listOf(tab: SidebarTab | undefined): string {
   return tab === undefined ? lists.files : lists[tab];
 }
 

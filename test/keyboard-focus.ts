@@ -2,6 +2,7 @@ import * as fc from "fast-check";
 
 import { fileBar, keyboardFocus } from "../client/focus";
 import type { BarAt, KeyboardFocus } from "../client/focus";
+import { overDiffs } from "../client/focus-stops";
 import type { GroupName } from "../client/groups";
 
 // A bar of a diff, as the panel's keyboard focus has it.
@@ -15,6 +16,8 @@ interface Recorded {
   stop: (place: BarAt, path?: string, group?: GroupName) => Stop;
   // Adds bars at the places, of files named by their indices.
   add: (...places: BarAt[]) => (() => void)[];
+  // Adds what's over the view's diffs, in so many parts.
+  addOver: (parts: number) => void;
   // A row, heading or filter by the name, which is done once focus moves to it.
   named: (name: string) => { focus: () => void };
 }
@@ -47,6 +50,14 @@ export function recorded(): Recorded {
     return places.map((place) => focus.addStop(stop(place)));
   }
 
+  function addOver(parts: number): void {
+    for (const part of Array.from({ length: parts }).keys()) {
+      const { at, focus: toPart, show } = stop([overDiffs, part]);
+
+      focus.addStop({ at, focus: toPart, show });
+    }
+  }
+
   function named(name: string) {
     return {
       focus: () => {
@@ -55,7 +66,7 @@ export function recorded(): Recorded {
     };
   }
 
-  return { done, focus, stop, add, named };
+  return { done, focus, stop, add, addOver, named };
 }
 
 // Has the view open the file the sidebar lists after a file, "next", or before it, "previous", as

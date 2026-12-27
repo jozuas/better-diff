@@ -42,8 +42,8 @@ export type Pending =
   | { bar: "comment"; key: CommentKey; file: FileInto | undefined; isBack?: boolean }
   | ({ bar: "first" } & Into);
 
-export function sameFile(file: OpenFile, other: Pick<Open, "group" | "path">): boolean {
-  return file.group === other.group && file.path === other.path;
+export function sameFile(file: OpenFile | undefined, other: Pick<Open, "group" | "path">): boolean {
+  return file !== undefined && file.group === other.group && file.path === other.path;
 }
 
 // Whether the view that shows is of the file, where it's to be opened.

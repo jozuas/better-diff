@@ -51,6 +51,14 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     groups: { paddingVertical: 8 },
     // Apart from the groups under it, as they're apart from each other.
     changes: { marginBottom: 12 },
+    // Where a row's text starts, under the rows of changes.
+    note: {
+      paddingLeft: 16,
+      paddingRight: 12,
+      paddingTop: 6,
+      fontSize: fonts.small,
+      color: theme.colors.foregroundMuted,
+    },
   });
 }
 

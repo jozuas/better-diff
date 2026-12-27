@@ -1,0 +1,94 @@
+import type { PluginTheme } from "@getpaseo/plugin";
+import type { ReactElement, ReactNode } from "react";
+import { useContext, useLayoutEffect, useRef } from "react";
+import { View } from "react-native";
+
+import { useBarFocus } from "./bar-focus";
+import { KeyboardFocusContext } from "./focus";
+import { overDiffs } from "./focus-stops";
+import { followLink } from "./follow-link";
+import { ListShownContext } from "./hint-store";
+import { Hinted } from "./key-strip";
+import { useCommands } from "./keyboard";
+import { overviewHints } from "./overview-hints";
+import { overviewCommand } from "./overview-keys";
+import { useOverviewStyles } from "./overview-styles";
+import { onMac, scrollIntoView, useInsetFocusRing } from "./web";
+
+// What E does in a part of an overview, as it's called.
+export interface More {
+  label: string;
+  onMore: () => void;
+}
+
+interface PartBoxProps {
+  id: string;
+  // Its index among the overview's parts.
+  part: number;
+  label: string;
+  // Where its text doesn't all show, or needn't.
+  more: More | undefined;
+  // The ID of what the link that O follows is in.
+  link: string;
+  theme: PluginTheme;
+  children: ReactNode;
+}
+
+// Around a part of a pull request's overview, which keys move focus to from the first file's bar, and
+// from the parts beside it, and which has keys of its own then.
+export function PartBox({
+  id,
+  part,
+  label,
+  more,
+  link,
+  theme,
+  children,
+}: PartBoxProps): ReactElement {
+  const styles = useOverviewStyles(theme);
+  const box = useRef<View>(null);
+  const list = useContext(ListShownContext);
+  const focus = useContext(KeyboardFocusContext);
+  const { focused, handlers } = useBarFocus(id);
+
+  useLayoutEffect(
+    () =>
+      focus.addStop({
+        at: [overDiffs, part],
+        focus: () => {
+          box.current?.focus();
+        },
+        show: () => {
+          scrollIntoView(id);
+        },
+      }),
+    [focus, part, id],
+  );
+
+  useInsetFocusRing(id);
+  useCommands(id, "overview", (command) =>
+    overviewCommand(command, {
+      part,
+      focus,
+      onMore: more?.onMore,
+      onGitHub: () => {
+        followLink(link);
+      },
+    }),
+  );
+
+  return (
+    <View
+      ref={box}
+      nativeID={id}
+      tabIndex={-1}
+      role="group"
+      accessibilityLabel={label}
+      style={styles.part}
+      {...handlers}
+    >
+      <Hinted focused={focused} hints={() => overviewHints({ more: more?.label, list }, onMac())} />
+      {children}
+    </View>
+  );
+}

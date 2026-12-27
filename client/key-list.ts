@@ -1,6 +1,7 @@
 import { commitKeyLines } from "./commit-key-list";
 import { chordsOf, chordText } from "./keymap";
 import type { CommandIn, Place } from "./keymap";
+import { overviewKeyLines } from "./overview-key-list";
 import { reviewKeyLines } from "./review-key-list";
 import { threadKeyLines } from "./thread-key-list";
 
@@ -192,6 +193,7 @@ export const keyList: readonly KeySection[] = [
       },
     ],
   },
+  { title: "Keys in a pull request's overview", lines: overviewKeyLines },
   {
     title: "Keys with lines selected",
     info: unstaging,

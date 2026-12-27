@@ -1,6 +1,9 @@
 import type { BarAt, HunkEnd } from "./focus";
 import type { OpenFile } from "./groups";
 
+// The index, in place of a file's, of what's over the view's diffs, whose parts are by their own.
+export const overDiffs = -1;
+
 // What keys move focus to.
 export interface Focusable {
   focus: () => void;
@@ -13,9 +16,10 @@ export interface ShownComment extends Focusable {
   back?: () => void;
 }
 
-// A bar of a diff the view shows, by its element that has focus.
+// A bar of a diff the view shows, or a part of what's over its diffs, by its element that has focus.
 export interface Stop extends Focusable {
-  file: OpenFile;
+  // The file whose diff it's in: none of a part of what's over them all, as a pull request's overview.
+  file?: OpenFile;
   at: BarAt;
   // Scrolls the view to show the bar's hunk, or file, from its start.
   show: () => void;
@@ -39,8 +43,8 @@ export function indexIn(stops: readonly Stop[], at: BarAt): number {
   return stops.findIndex((stop) => compared(stop.at, at) === 0);
 }
 
-export function isHunk({ at: [, bar] }: Stop): boolean {
-  return bar >= 0;
+export function isHunk({ file, at: [, bar] }: Stop): boolean {
+  return file !== undefined && bar >= 0;
 }
 
 // The bars, in order, that focus moves on to once an action is done: the hunks', and those of files

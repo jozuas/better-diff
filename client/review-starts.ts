@@ -5,6 +5,7 @@ import type { PullRequest } from "../shared/pull-request";
 import type { PullReview, ThreadsRead } from "../shared/pull-threads";
 import type { ReviewStart } from "../shared/snapshots";
 import { onGitHub } from "./pull-queries";
+import { isReading } from "./pull-said";
 import { did } from "./reviewers";
 
 // A review that what's changed since can go from: one sent to an agent, or threads that were, or one of
@@ -26,12 +27,8 @@ export interface PullKnown {
 }
 
 // Whether the branch may have a pull request on GitHub that's yet to be read.
-function isReading({ asked, read, failure }: PullKnown): boolean {
-  return (
-    (asked === undefined || onGitHub(asked) !== undefined) &&
-    read === undefined &&
-    failure === undefined
-  );
+export function isAwaited({ asked, ...known }: PullKnown): boolean {
+  return (asked === undefined || onGitHub(asked) !== undefined) && isReading(known);
 }
 
 // The reviews, in the order what's changed since goes from them, where it can be read: the last first,
@@ -79,7 +76,7 @@ export function reviewsMade(
   pull: PullKnown,
   withAgents?: number,
 ): ReviewMade[] | undefined {
-  return reviewed === undefined || (reviewed === "none" && isReading(pull))
+  return reviewed === undefined || (reviewed === "none" && isAwaited(pull))
     ? undefined
     : inTurn([...sentToAgent(reviewed), ...postedToGitHub(pull.read)], withAgents);
 }

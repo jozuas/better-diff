@@ -15,21 +15,25 @@ export interface StandingPart {
   isWarning: boolean;
 }
 
-const states: Record<ThreadsRead["state"], readonly string[]> = {
-  open: [],
-  merged: ["Merged"],
-  closed: ["Closed"],
-};
-
-// Whether changes are requested, or it's approved, by someone other than the viewer, or by them too.
-function decided(reviews: readonly PullReview[], viewer: string): string[] {
-  const others = reviews.filter(({ author }) => author !== viewer);
-
-  if (others.some(({ verdict }) => verdict === "changesRequested")) {
-    return ["Changes requested"];
+// What's become of the pull request: that it's merged or closed, or still a draft, if it's any of those.
+export function becomeOf({
+  state,
+  isDraft,
+}: Pick<ThreadsRead, "state" | "isDraft">): string | undefined {
+  if (state === "open") {
+    return isDraft ? "Draft" : undefined;
   }
 
-  return others.some(({ verdict }) => verdict === "approved") ? ["Approved"] : [];
+  return state === "merged" ? "Merged" : "Closed";
+}
+
+// What the reviews come to: that changes are requested, or else that it's approved, if it is.
+export function decided(reviews: readonly PullReview[]): string | undefined {
+  if (reviews.some(({ verdict }) => verdict === "changesRequested")) {
+    return "Changes requested";
+  }
+
+  return reviews.some(({ verdict }) => verdict === "approved") ? "Approved" : undefined;
 }
 
 // The viewer's own verdict, once they've given one.
@@ -68,8 +72,10 @@ function threadsSaid(threads: readonly ListedThread[], focused?: string): string
   return [resolved === 1 ? "1 thread resolved" : `All ${resolved} threads resolved`];
 }
 
-function plain(said: readonly string[]): StandingPart[] {
-  return said.map((each) => ({ said: each, since: undefined, isWarning: false }));
+function plain(said: readonly (string | undefined)[]): StandingPart[] {
+  return said.flatMap((each) =>
+    each === undefined ? [] : [{ said: each, since: undefined, isWarning: false }],
+  );
 }
 
 // What the pull request stands at, as the bar under the diff says it, each part only while it's so,
@@ -101,7 +107,7 @@ export function standingOf(
       : [...plain([`#${pullRequest.number}`]), ...wrong];
   }
 
-  const { viewer, state, isDraft, reviews } = read;
+  const { viewer, reviews } = read;
   const verdicts = standing(reviews);
   const waiting = threads.filter(({ thread }) => isWaiting(thread, read)).length;
 
@@ -109,9 +115,9 @@ export function standingOf(
     ...plain([`#${pullRequest.number}`]),
     ...wrong,
     ...plain([
-      ...states[state],
-      ...(isDraft && state === "open" ? ["Draft"] : []),
-      ...decided(verdicts, viewer),
+      becomeOf(read),
+      // By others than the viewer, whose own verdict comes after.
+      decided(verdicts.filter(({ author }) => author !== viewer)),
     ]),
     ...ownVerdict(verdicts, viewer),
     ...plain([

@@ -52,8 +52,8 @@ export interface TabFocus {
   toSidebar: (place: SidebarPlace, tab?: SidebarTab) => void;
   // Moves focus back to the sidebar from a bar of the file's: in Files to the file's row, as toRow
   // does, in Commits to what's selected, and in the pull request's to where it last was, showing the
-  // sidebar first while it's hidden.
-  toSidebarFrom: (file: OpenFile) => void;
+  // sidebar first while it's hidden. From what's over the files, of none, to what's open in each.
+  toSidebarFrom: (file?: OpenFile) => void;
   // Moves focus from a thread in the diff to its row in the sidebar, by its key, showing that first while
   // it's hidden, and says whether it has the tab that lists it showing.
   toListed: (key: ListedKey) => boolean;
@@ -98,10 +98,11 @@ export function tabFocus({
     };
   }
 
-  // Moves focus back from a bar of the file's to the sidebar as it shows.
-  function back(file: OpenFile): (shown: SidebarShown) => void {
+  // Moves focus back from a bar of the file's, or from what's over the files, to the sidebar as it
+  // shows.
+  function back(file: OpenFile | undefined): (shown: SidebarShown) => void {
     return (shown) => {
-      if (shown.tab === "commits" || shown.tab === "pull") {
+      if (file === undefined || shown.tab === "commits" || shown.tab === "pull") {
         abandon();
         shown.toOpen(true);
       } else {
@@ -157,10 +158,10 @@ export function tabFocus({
       }
     },
     toSidebarFrom: (file) => {
-      if (sidebar === undefined) {
-        toRow(file);
-      } else {
+      if (sidebar !== undefined) {
         showing(sidebar, back(file));
+      } else if (file !== undefined) {
+        toRow(file);
       }
     },
     toListed: (key) => {

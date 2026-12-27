@@ -1,0 +1,97 @@
+import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
+import { keepPreviousData, skipToken } from "@tanstack/react-query";
+import type { SkipToken } from "@tanstack/react-query";
+import { createContext } from "react";
+
+import type { PullApart, pullApartRpc } from "../shared/pull-apart";
+import type { ThreadsRead } from "../shared/pull-threads";
+import type { Committed } from "./committed-files";
+import { commitsOf } from "./refresh";
+
+type AskApart = (input: RpcInput<typeof pullApartRpc>) => Promise<RpcOutput<typeof pullApartRpc>>;
+
+// The query of how far HEAD and the pull request's branch are apart, as TanStack Query takes it.
+interface ApartQuery {
+  queryKey: string[];
+  queryFn: (() => Promise<PullApart | null>) | SkipToken;
+  staleTime: number;
+  placeholderData: typeof keepPreviousData;
+}
+
+// The query of how far the directory's HEAD and the pull request's branch are apart, as that was last
+// read, asked of git alone, again as the commits change, and once one that couldn't be fetched may be
+// here. Until it's answered, they're as far as they were.
+export function apartQuery(
+  directory: string,
+  read: Pick<ThreadsRead, "head" | "base" | "unfetched"> | undefined,
+  ask: AskApart,
+): ApartQuery {
+  return {
+    queryKey: [
+      ...commitsOf(directory),
+      "pull request apart",
+      JSON.stringify(read && [read.head, read.base, read.unfetched]),
+    ],
+    queryFn:
+      read === undefined
+        ? skipToken
+        : async () => {
+            const { head, base } = read;
+            const { apart } = await ask({ directory, head, base });
+
+            return apart;
+          },
+    staleTime: Infinity,
+    placeholderData: keepPreviousData,
+  };
+}
+
+// The panel's, around all that it shows: null where the pull request's commit isn't here, and undefined
+// until it's known, and where there's none.
+export const PullApartContext = createContext<PullApart | null | undefined>(undefined);
+
+// What's said of the commits on GitHub that aren't here, while there are some.
+export function behindText(apart: PullApart | null | undefined): string | undefined {
+  if (apart === null) {
+    return "Commits on GitHub aren't here yet";
+  }
+
+  if (apart === undefined || apart.behind === 0) {
+    return undefined;
+  }
+
+  return apart.behind === 1
+    ? "1 commit on GitHub isn't here yet"
+    : `${apart.behind} commits on GitHub aren't here yet`;
+}
+
+// What's said of the commits here that aren't on GitHub, while there are some.
+export function unpushedText(apart: PullApart | null | undefined): string | undefined {
+  if (!apart || apart.ahead === 0) {
+    return undefined;
+  }
+
+  return apart.ahead === 1
+    ? "1 commit isn't pushed yet"
+    : `${apart.ahead} commits aren't pushed yet`;
+}
+
+// What Commits says over its groups: which commits on GitHub aren't here, and while there are some,
+// which of those here aren't there, as neither of the two can then just take the other's.
+export function apartText(apart: PullApart | null | undefined): string | undefined {
+  const behind = behindText(apart);
+  const unpushed = unpushedText(apart);
+
+  return behind === undefined || unpushed === undefined ? behind : `${behind} \u00B7 ${unpushed}`;
+}
+
+// What the view says of the committed files where there are none. Those changed since the last review
+// may yet be on GitHub alone, so it says while there are commits there that aren't here.
+export function emptyText(
+  { empty, reviewed }: Pick<Committed, "empty" | "reviewed">,
+  apart: PullApart | null | undefined,
+): string {
+  const behind = reviewed && behindText(apart);
+
+  return behind === undefined ? empty : `${empty} \u00B7 ${behind}`;
+}

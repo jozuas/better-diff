@@ -173,22 +173,29 @@ export function CommitBar({ commit, countsQuery, theme }: CommitBarProps): React
 }
 
 interface RangeBarProps {
-  // What it says.
-  range: string;
+  // What it says: nothing where there's nothing to say, and no bar.
+  range: string | undefined;
   // What it's called.
   label?: string;
+  // How many lines it takes at most: as many as it needs, unless it's said.
+  lines?: number;
   theme: PluginTheme;
 }
 
 // Which commits the files under it are the files of, above their diffs, while no commit is selected:
 // in a bar as a commit's is, so the head's changes and what's new on the base aren't taken for
 // each other.
-export function RangeBar({ range, label = "Commits shown", theme }: RangeBarProps): ReactElement {
+export function RangeBar({
+  range,
+  label = "Commits shown",
+  lines,
+  theme,
+}: RangeBarProps): ReactElement | null {
   const styles = useBarStyles(theme);
 
-  return (
+  return range === undefined ? null : (
     <View role="group" accessibilityLabel={label} style={styles.bar}>
-      <Text selectable style={styles.range}>
+      <Text selectable numberOfLines={lines} style={styles.range}>
         {range}
       </Text>
     </View>

@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 
 import type { diffRpc } from "../shared/diff";
 import type { Controls } from "./actions";
-import { committedIn, placeholderOf } from "./compared-model";
+import { committedIn } from "./compared-model";
 import type { Compared } from "./compared-model";
 import type { Layout } from "./diff-style";
 import { DiffView } from "./diff-view";
@@ -14,8 +14,10 @@ import { ShownDiffsContext } from "./shown-diffs";
 import type { SidebarState } from "./sidebar";
 
 interface OpenDiffsProps {
-  // What's open, and selected, in the sidebar, and what the tab compares, as read, once it is.
+  // What's open, and selected, in the sidebar, what's said while nothing is, and what the tab compares,
+  // as read, once it is.
   sidebar: Pick<SidebarState, "open" | "selected" | "filter">;
+  placeholder: string;
   compared: Compared | undefined;
   layout: Layout;
   // The worktree's, and whether diffs are read with whitespace changes hidden.
@@ -45,7 +47,6 @@ export function OpenDiffs({
         <DiffView
           open={open}
           selected={selected}
-          placeholder={placeholderOf(compared)}
           committed={committedIn(compared)}
           filter={filter}
           theme={theme}

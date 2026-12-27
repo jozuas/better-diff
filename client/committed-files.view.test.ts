@@ -65,6 +65,7 @@ test.each([
     commits: undefined,
     reviewed: undefined,
     range: undefined,
+    branch: undefined,
   });
 });
 

@@ -31,6 +31,8 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes, room: number) {
       color: theme.colors.foreground,
     },
     range: { fontSize: fonts.text, color: theme.colors.foreground },
+    // In place of a pull request's title, until it's read.
+    reading: { fontSize: fonts.text, color: theme.colors.foregroundMuted },
     subject: { fontWeight: "600" },
     trailers: { color: theme.colors.foregroundMuted },
     // A range's commits, one to a line.
@@ -42,10 +44,11 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes, room: number) {
       color: theme.colors.foreground,
     },
     facts: { gap: 4 },
-    fact: { flexDirection: "row", alignItems: "center", gap: 8 },
+    fact: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
     // As wide as the longest label, Committed, at any size.
     label: {
       width: 6 * fonts.small,
+      flexShrink: 0,
       fontSize: fonts.small,
       lineHeight: factLine,
       color: theme.colors.foregroundMuted,

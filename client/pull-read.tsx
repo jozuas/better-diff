@@ -5,8 +5,10 @@ import type { ReactElement, ReactNode } from "react";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
 
+import { pullApartRpc } from "../shared/pull-apart";
 import type { PullRequest } from "../shared/pull-request";
 import { pullThreadsRpc, resolveThreadRpc } from "../shared/pull-threads";
+import { apartQuery, PullApartContext } from "./pull-apart";
 import { PullReadContext, pullRead } from "./pull-context";
 import { onGitHub, rereads, threadsQuery } from "./pull-queries";
 import { resolveRefused } from "./pull-said";
@@ -54,7 +56,7 @@ function useResolving(refresh: () => Promise<void>): Resolving {
 
 // The pull request's threads, where it's one of GitHub's, as that has them, read as the panel in it
 // opens, and each minute while it shows, and not while Paseo hides its tab, and as what shows them opens,
-// with those resolved since as they'll be read.
+// with those resolved since as they'll be read, and how far its branch there and HEAD are apart.
 export function PullRequestRead({
   directory,
   pullRequest: asked,
@@ -90,6 +92,10 @@ export function PullRequestRead({
     [pullRequest, data, resolved, isKnown, onRefresh, onOpened, resolve],
   );
 
+  const { data: apart } = useQuery(
+    apartQuery(directory, data?.read?.threads, useRpc(pullApartRpc)),
+  );
+
   return (
     <View
       style={{ flex: 1 }}
@@ -97,7 +103,9 @@ export function PullRequestRead({
         setShows(isShown(layout));
       }}
     >
-      <PullReadContext value={read}>{children}</PullReadContext>
+      <PullReadContext value={read}>
+        <PullApartContext value={apart}>{children}</PullApartContext>
+      </PullReadContext>
     </View>
   );
 }

@@ -1,0 +1,86 @@
+import type { PluginTheme } from "@getpaseo/plugin";
+import type { ReactElement } from "react";
+import { useContext } from "react";
+import { Text, View } from "react-native";
+
+import type { PullRequest } from "../shared/pull-request";
+import type { ThreadsRead } from "../shared/pull-threads";
+import { Fact, Totals } from "./commit-bar";
+import { useBarStyles } from "./commit-bar-styles";
+import type { OfBranch } from "./committed-files";
+import type { DiffQueriesOf } from "./diff-queries";
+import { EachMinute } from "./minutes";
+import { comparedSaid, commitsSaid, openedSaid, reviewsSaid, stateSaid } from "./overview-said";
+import { PullApartContext } from "./pull-apart";
+
+export interface ChangedProps {
+  branch: OfBranch;
+  countsQuery: DiffQueriesOf["countsQuery"];
+  theme: PluginTheme;
+}
+
+// How much the branch changes, in how many commits, and how those differ from the pull request's on
+// GitHub.
+export function Changed({
+  branch: { between, commits },
+  countsQuery,
+  theme,
+}: ChangedProps): ReactElement | null {
+  const styles = useBarStyles(theme);
+  const apart = useContext(PullApartContext);
+
+  return between === undefined ? null : (
+    <Fact label="Changed" styles={styles}>
+      <Text selectable style={styles.value}>
+        <Totals between={between} countsQuery={countsQuery} styles={styles} />
+        {` \u00B7 ${commitsSaid(commits, apart)}`}
+      </Text>
+    </Fact>
+  );
+}
+
+interface SaidProps {
+  label: string;
+  // Nothing where there's nothing to say.
+  value: string | undefined;
+  theme: PluginTheme;
+}
+
+function Said({ label, value, theme }: SaidProps): ReactElement | null {
+  const styles = useBarStyles(theme);
+
+  return value === undefined ? null : (
+    <Fact label={label} styles={styles}>
+      <Text selectable style={styles.value}>
+        {value}
+      </Text>
+    </Fact>
+  );
+}
+
+interface FactsProps extends ChangedProps {
+  pullRequest: PullRequest;
+  read: ThreadsRead;
+}
+
+// Whose the pull request is, what it's to do, how much it changes, and who reviewed it.
+export function Facts({ pullRequest, read, ...changed }: FactsProps): ReactElement {
+  const { theme, branch } = changed;
+  const styles = useBarStyles(theme);
+
+  return (
+    <View style={styles.facts}>
+      <EachMinute>
+        {(now) => (
+          <>
+            <Said label="Author" value={openedSaid(read, now)} theme={theme} />
+            <Said label="State" value={stateSaid(read, pullRequest)} theme={theme} />
+            <Changed {...changed} />
+            <Said label="Compared" value={comparedSaid(pullRequest, branch.base)} theme={theme} />
+            <Said label="Reviews" value={reviewsSaid(read, now)} theme={theme} />
+          </>
+        )}
+      </EachMinute>
+    </View>
+  );
+}

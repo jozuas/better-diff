@@ -41,7 +41,7 @@ Comment on lines as you read, in uncommitted changes or in a branch's commits. C
 
 ### Review pull requests
 
-Where the branch has a pull request on GitHub, its review threads show under their lines, follow them as you and your agents change the files, and stay beside what changes the lines themselves. Reply to them, resolve them, or send them to an agent to address, with a note of your own, and see which agent has each. Post your own comments as one review that comments, approves or requests changes. That takes [GitHub's CLI](https://cli.github.com), `gh`, installed on the host and signed in.
+Where the branch has a pull request on GitHub, what it's for and who's reviewed it show over its diffs, and its review threads show under their lines, follow them as you and your agents change the files, and stay beside what changes the lines themselves. Reply to them, resolve them, or send them to an agent to address, with a note of your own, and see which agent has each. Post your own comments as one review that comments, approves or requests changes. That takes [GitHub's CLI](https://cli.github.com), `gh`, installed on the host and signed in.
 
 ### See what a branch did
 

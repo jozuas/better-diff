@@ -176,7 +176,7 @@ export function ChangesView({
   review,
   theme,
   changes,
-  kept: { sidebar, compared, commits: commitsShown, comparison, given },
+  kept: { sidebar, placeholder, listed, compared, commits: commitsShown, comparison, given },
   marked,
 }: ChangesViewProps): ReactElement {
   const queryClient = useQueryClient();
@@ -248,7 +248,7 @@ export function ChangesView({
     reviewing,
   );
   useFocusFallback(id, focus, controls);
-  useFocusOnOpen(requests, { workspace, panel: id }, focus, listing !== undefined);
+  useFocusOnOpen(requests, { workspace, panel: id }, focus, listed);
   useFocusWhenShown(id, focus);
 
   const styles = useMemo(
@@ -326,6 +326,7 @@ export function ChangesView({
               >
                 <OpenDiffs
                   sidebar={sidebar}
+                  placeholder={placeholder}
                   compared={compared}
                   layout={layout}
                   next={next}

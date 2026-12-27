@@ -1,0 +1,155 @@
+import { expect, test } from "vitest";
+
+import { committedFile, readCompared, readOf } from "../test/compared";
+import { threadsRead } from "../test/pull-threads";
+import { openedAs, openedNow, openingOf } from "./landing";
+import type { PullAwaited } from "./landing";
+
+const asked = {
+  number: 12,
+  branch: "fix-login",
+  base: "main",
+  repository: "octo/sample",
+  host: "github.com",
+  isGitHub: true,
+};
+
+const unread: PullAwaited = { asked, read: undefined, failure: undefined, isLate: false };
+const noPull: PullAwaited = { ...unread, asked: null };
+const theirs: PullAwaited = { ...unread, read: threadsRead({ isOwn: false }) };
+const ours: PullAwaited = { ...unread, read: threadsRead({ isOwn: true }) };
+const failure = { kind: "unanswered", reason: "Offline" } as const;
+
+const compared = readCompared({
+  changes: { modified: [], untracked: [], staged: [], head: "aaaa1111" },
+  files: readOf([committedFile("a")]),
+});
+
+// A tab that's starting with the branch's commits, as nothing's uncommitted, and one with the
+// uncommitted changes.
+const commits = { selected: undefined, keep: "commits", opens: undefined } as const;
+const uncommitted = { ...commits, keep: "uncommitted" } as const;
+
+const first = {
+  listing: compared.listing,
+  opens: undefined,
+  selected: "commits",
+  placeholder: "No uncommitted changes",
+};
+
+const waiting = {
+  listing: undefined,
+  opens: undefined,
+  selected: undefined,
+  placeholder: "Reading #12\u2026",
+  starts: true,
+};
+
+test("a tab starts anew unless it kept something open or selected, or was opened to a file", () => {
+  expect([
+    openedAs({ open: undefined, selected: undefined }),
+    openedAs({ open: { group: "staged" }, selected: undefined }),
+    openedAs({ open: undefined, selected: "commits" }),
+  ]).toStrictEqual([
+    { open: undefined, listed: undefined, starts: true },
+    { open: { group: "staged" }, listed: undefined, starts: false },
+    { open: undefined, listed: undefined, starts: false },
+  ]);
+});
+
+test("a tab that starts with nothing uncommitted opens all the files of someone else's pull request, once it's read", () => {
+  expect(openingOf(true, unread, compared, commits)).toStrictEqual(waiting);
+  expect(openingOf(true, theirs, compared, commits)).toStrictEqual({
+    ...first,
+    opens: { open: { group: "committed" } },
+    starts: false,
+  });
+});
+
+test.each([
+  ["the pull request is the viewer's", ours],
+  ["the branch has none", noPull],
+  ["it can't be read", { ...unread, failure }],
+  ["reading it takes long", { ...unread, isLate: true }],
+  ["it's another host's", { ...unread, asked: { ...asked, isGitHub: false } }],
+  ["Paseo hasn't said whether there's one", { ...unread, asked: undefined }],
+])("a tab that starts opens the first file it lists where %s", (_, pull) => {
+  expect(openingOf(true, pull, compared, commits)).toStrictEqual({ ...first, starts: false });
+});
+
+test("a tab that starts with uncommitted changes opens the first of them at once, whoever's the pull request is", () => {
+  const opened = { ...first, selected: "uncommitted", starts: false };
+
+  expect(openingOf(true, unread, compared, uncommitted)).toStrictEqual(opened);
+  expect(openingOf(true, theirs, compared, uncommitted)).toStrictEqual(opened);
+});
+
+test("a tab that has started shows what it has, whatever's read of the pull request since", () => {
+  const opens = { open: { group: "committed", path: "a" } } as const;
+  const shows = { selected: "commits", keep: undefined, opens } as const;
+
+  expect(openingOf(false, unread, compared, shows)).toStrictEqual({
+    ...first,
+    opens,
+    starts: false,
+  });
+  expect(openingOf(false, theirs, compared, shows)).toStrictEqual({
+    ...first,
+    opens,
+    starts: false,
+  });
+});
+
+test("a tab goes on starting until what it compares is read", () => {
+  expect(openingOf(true, theirs, [compared][1], { ...commits, keep: undefined })).toStrictEqual({
+    listing: undefined,
+    opens: undefined,
+    selected: undefined,
+    placeholder: "",
+    starts: true,
+  });
+});
+
+const hidden = { filter: "", collapsed: [] };
+
+test("a tab opens what its opening has as it starts, then stays as it is until something else is listed, compared or opened", () => {
+  const started = openedAs({ open: undefined, selected: undefined });
+  const waits = openedNow(started, openingOf(true, unread, compared, commits), "main", hidden);
+
+  expect(waits).toBe(started);
+
+  const all = openingOf(true, theirs, compared, commits);
+  const opened = openedNow(waits, all, "main", hidden);
+
+  expect(opened).toStrictEqual({
+    open: { group: "committed" },
+    listed: { changes: compared.listing, compared: "main" },
+    starts: false,
+  });
+
+  const goesOn = openingOf(false, theirs, compared, {
+    ...commits,
+    keep: undefined,
+    selected: "commits",
+  });
+
+  expect(openedNow(opened, goesOn, "main", hidden)).toBe(opened);
+
+  const opens = { open: { group: "committed", path: "a" } } as const;
+
+  expect(openedNow(opened, { ...goesOn, opens }, "main", hidden)).toStrictEqual({
+    ...opened,
+    open: opens.open,
+  });
+});
+
+test("a tab that's opened something is started, though what it opened stays open", () => {
+  const all = openingOf(true, theirs, compared, commits);
+  const listed = { changes: compared.listing, compared: "main" };
+  const was = { open: { group: "committed" }, listed, starts: true } as const;
+
+  expect(openedNow(was, { ...all, opens: { open: was.open } }, "main", hidden)).toStrictEqual({
+    ...was,
+    starts: false,
+  });
+});

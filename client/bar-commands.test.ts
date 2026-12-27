@@ -5,6 +5,7 @@ import { fileActions, hunkActions, lineActions } from "./actions";
 import { barCommand, hunkBarOf, lineBarOf, lineCommand } from "./bar-commands";
 import type { BarKeys, LineKeys } from "./bar-commands";
 import type { BarAt } from "./focus";
+import type { OpenFile } from "./groups";
 import type { CommandIn } from "./keymap";
 import { at } from "./line-cursor";
 import type { Cursor, Kind } from "./line-cursor";
@@ -36,8 +37,8 @@ function recorder() {
       toFileBy: (from: BarAt, step: 1 | -1) => {
         done.push(`file ${from.join(",")} ${step}`);
       },
-      toSidebarFrom: ({ path }: { path: string }) => {
-        done.push(`sidebar from ${path}`);
+      toSidebarFrom: (from?: OpenFile) => {
+        done.push(`sidebar from ${from?.path}`);
       },
     },
     controls: {

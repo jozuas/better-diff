@@ -1,0 +1,194 @@
+import type { PullApart } from "../shared/pull-apart";
+import type { PullRequest } from "../shared/pull-request";
+import type { PullReview, ThreadsRead } from "../shared/pull-threads";
+import { agoWithin } from "./ago";
+import { behindText, unpushedText } from "./pull-apart";
+import { pullNamed } from "./pull-said";
+import { becomeOf, decided } from "./pull-standing";
+import { verdictSaid } from "./reviewers";
+import { authorOf } from "./thread-said";
+import { standing } from "./verdicts";
+
+type Verdict = PullReview["verdict"];
+
+// What it's called where it shows over the diffs, apart from the sidebar's tab of the same.
+export function overviewLabel(pullRequest: Pick<PullRequest, "number">): string {
+  return `Overview of pull request ${pullNamed(pullRequest).number}`;
+}
+
+// Who opened it, and how long ago that is as of `now`, in milliseconds since 1970.
+export function openedSaid(
+  { author, isOwn, opened }: Pick<ThreadsRead, "author" | "isOwn" | "opened">,
+  now: number,
+): string {
+  return `${isOwn ? "You" : authorOf({ author })} \u00B7 opened ${agoWithin(now - opened)}`;
+}
+
+// What it's to do to its base, or has done.
+export function stateSaid(
+  { state, isDraft }: Pick<ThreadsRead, "state" | "isDraft">,
+  { base }: Pick<PullRequest, "base">,
+): string {
+  if (state === "closed") {
+    return "Closed";
+  }
+
+  return state === "merged" ? `Merged into ${base}` : `${isDraft ? "Draft" : "Open"} into ${base}`;
+}
+
+// That the changes shown aren't the pull request's own, as they're compared with another branch than its
+// base, by either's name: nothing where they are.
+export function comparedSaid(
+  { base }: Pick<PullRequest, "base">,
+  compared: string | undefined,
+): string | undefined {
+  return compared === undefined || compared === base || compared.endsWith(`/${base}`)
+    ? undefined
+    : `With ${compared}, not ${base}`;
+}
+
+// How many commits it is, as that's written, and which of them, and of the pull request's on GitHub,
+// aren't on both sides.
+export function commitsSaid(commits: string, apart: PullApart | null | undefined): string {
+  return [commits, behindText(apart), unpushedText(apart)]
+    .filter((said) => said !== undefined)
+    .join(" \u00B7 ");
+}
+
+// The verdicts, as they're said in turn.
+const verdicts = ["changesRequested", "approved", "commented", "dismissed"] as const;
+
+// How many people who did the same are named, where there are more.
+const mostNamed = 3;
+
+// The names, as they're listed: the first ones, and how many others there are.
+function named(names: readonly string[]): string {
+  const [last, ...others] = names.toReversed();
+
+  if (names.length > mostNamed) {
+    return `${names.slice(0, mostNamed - 1).join(", ")} and ${names.length - mostNamed + 1} more`;
+  }
+
+  return others.length === 0 ? `${last}` : `${others.toReversed().join(", ")} and ${last}`;
+}
+
+// The reviews that count, but for the author's of the pull request, whose answers to the others aren't
+// reviews of it.
+function counted({ author, reviews }: Pick<ThreadsRead, "author" | "reviews">): PullReview[] {
+  return standing(reviews.filter((review) => review.author !== author));
+}
+
+// That the reviewers, by their names, did the same, and where one did, when, as of `now`: but of one
+// whose review was dismissed, only that it was, as GitHub doesn't say when.
+function didSame(
+  [first, ...others]: readonly [PullReview, ...PullReview[]],
+  names: string,
+  viewer: string,
+  now: number,
+): string {
+  const { said } = verdictSaid(first, viewer);
+
+  if (first.verdict !== "dismissed") {
+    return `${names} ${said}${others.length === 0 ? ` ${agoWithin(now - first.submitted)}` : ""}`;
+  }
+
+  if (others.length > 0) {
+    return `reviews by ${names} were dismissed`;
+  }
+
+  return `${first.author === viewer ? "your" : `${names}'s`} ${said}`;
+}
+
+// What those of the reviewers who gave the verdict did, with the viewer first, as `you`. Nothing where
+// none did.
+function gave(
+  reviews: readonly PullReview[],
+  verdict: Verdict,
+  viewer: string,
+  now: number,
+): string[] {
+  const same = reviews.filter((review) => review.verdict === verdict);
+
+  const [first, ...others] = [
+    ...same.filter(({ author }) => author === viewer),
+    ...same.filter(({ author }) => author !== viewer),
+  ];
+
+  if (first === undefined) {
+    return [];
+  }
+
+  const names = named(
+    [first, ...others].map(({ author }) => (author === viewer ? "you" : authorOf({ author }))),
+  );
+
+  return [didSame([first, ...others], names, viewer, now)];
+}
+
+// Who reviewed it and how, by what they did, changes requested first, and how long ago that is as of
+// `now`, in milliseconds since 1970.
+export function reviewsSaid(
+  read: Pick<ThreadsRead, "author" | "reviews" | "viewer">,
+  now: number,
+): string {
+  const reviews = counted(read);
+  const said = verdicts.flatMap((verdict) => gave(reviews, verdict, read.viewer, now));
+
+  return said.length === 0 ? "None yet" : said.join(" \u00B7 ");
+}
+
+// Where it stands, in a word or two, if anything's to be said of it: what's become of it, or while it's
+// open, what its reviews come to before that it's a draft.
+function standsSaid(
+  read: Pick<ThreadsRead, "author" | "reviews" | "state" | "isDraft">,
+): string | undefined {
+  const become = becomeOf(read);
+
+  return read.state === "open" ? (decided(counted(read)) ?? become) : become;
+}
+
+// The pull request on one line, over a file of its own.
+export function lineSaid(
+  pullRequest: Pick<PullRequest, "number">,
+  read: Pick<ThreadsRead, "title" | "author" | "isOwn" | "reviews" | "state" | "isDraft">,
+): string {
+  const stands = standsSaid(read);
+
+  return [
+    pullNamed(pullRequest, read).whole,
+    read.isOwn ? "you" : authorOf(read),
+    ...(stands === undefined ? [] : [stands]),
+  ].join(" \u00B7 ");
+}
+
+// The reviews whose messages say something still: not one that its reviewer has given a verdict since.
+// Those that request changes come first, and then the latest.
+export function messagesOf(reviews: readonly PullReview[]): PullReview[] {
+  const messages = reviews
+    .filter(
+      ({ author, body, submitted }) =>
+        body.trim() !== "" &&
+        !reviews.some(
+          (other) =>
+            other.author === author && other.verdict !== "commented" && other.submitted > submitted,
+        ),
+    )
+    .toSorted((one, other) => other.submitted - one.submitted);
+
+  return [
+    ...messages.filter(({ verdict }) => verdict === "changesRequested"),
+    ...messages.filter(({ verdict }) => verdict !== "changesRequested"),
+  ];
+}
+
+// How many reviews' messages show until the others are asked for.
+export const mostMessages = 3;
+
+// What shows the messages that don't, of which there are so many, if any.
+export function othersSaid(others: number): string | undefined {
+  if (others === 0) {
+    return undefined;
+  }
+
+  return others === 1 ? "Show 1 more review" : `Show ${others} more reviews`;
+}

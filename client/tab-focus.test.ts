@@ -1,55 +1,10 @@
 import { expect, test } from "vitest";
 
-import { landingIn, tabFocus } from "./tab-focus";
+import { recorded } from "../test/tab-focus";
+import { landingIn } from "./tab-focus";
 import type { SidebarTab } from "./tab-state";
 
 const file = { group: "modified", path: "a.txt" } as const;
-
-// Where keys moved focus, in order, in the sidebar's tabs.
-function recorded() {
-  const done: unknown[] = [];
-
-  const focus = tabFocus({
-    toFilter: () => {
-      done.push("filter");
-    },
-    toRow: (row) => {
-      done.push({ row });
-    },
-    toDraft: () => {
-      done.push("draft");
-    },
-    toFirst: () => {
-      done.push("first hunk");
-    },
-    abandon: () => {
-      done.push("abandon");
-    },
-  });
-
-  // Has the sidebar show the tab, or none, or hide it, with what moves focus to what's open in it,
-  // what moves focus to its button, and what shows it.
-  function show(tab: SidebarTab | undefined, hidden = false): () => void {
-    return focus.addSidebar({
-      tab,
-      hidden,
-      toOpen: (orLanding) => {
-        done.push(`open in ${tab ?? "the sidebar"}${orLanding ? "" : ", if anything is"}`);
-      },
-      toListed: (key) => {
-        done.push(`listed ${key}`);
-      },
-      toButton: () => {
-        done.push("button");
-      },
-      show: () => {
-        done.push("show the sidebar");
-      },
-    });
-  }
-
-  return { done, focus, show };
-}
 
 test.each<[SidebarTab | undefined, SidebarTab | undefined, string]>([
   ["files", undefined, "open in files"],
@@ -309,6 +264,35 @@ test("← from a file's bar moves focus to its row while no sidebar shows", () =
   focus.toSidebarFrom(file);
 
   expect(done).toStrictEqual([{ row: file }]);
+});
+
+test.each<[string, SidebarTab | undefined, string]>([
+  ["Files", "files", "open in files"],
+  ["Commits", "commits", "open in commits"],
+])(
+  "← from what's over the files moves focus back to what's open in %s, showing the sidebar first while it's hidden",
+  (_, shown, moved) => {
+    const { done, focus, show } = recorded();
+
+    show(shown);
+    focus.toSidebarFrom();
+
+    expect(done).toStrictEqual(["abandon", moved]);
+
+    show(shown, true);
+    focus.toSidebarFrom();
+    show(shown);
+
+    expect(done).toStrictEqual(["abandon", moved, "show the sidebar", "abandon", moved]);
+  },
+);
+
+test("← from what's over the files moves focus nowhere while no sidebar shows", () => {
+  const { done, focus } = recorded();
+
+  focus.toSidebarFrom();
+
+  expect(done).toStrictEqual([]);
 });
 
 // Where focus moved, in order, as it lands in the sidebar's tab that shows.

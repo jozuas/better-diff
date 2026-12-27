@@ -197,6 +197,27 @@ function rangeOf(comparison: Comparison, narrowing: Narrowing): string | undefin
   return ahead === 0 ? undefined : `${head} since ${base.name} \u00B7 ${commitsText(ahead)}`;
 }
 
+// All that a branch adds to its base, as a pull request of it does.
+export interface OfBranch {
+  // The base's name, where there's one.
+  base: string | undefined;
+  // How many commits it is, as it's written.
+  commits: string;
+  // What it changes, where that's known.
+  between: Between | undefined;
+}
+
+// All that the branch checked out adds to its base, while that's what the committed files are of.
+function ofBranch(
+  comparison: Comparison,
+  narrowing: Narrowing,
+  between: Between | undefined,
+): OfBranch | undefined {
+  return narrowing.kind === "all" && comparison.head === null
+    ? { base: comparison.base?.name, commits: commitsText(comparison.ahead), between }
+    : undefined;
+}
+
 // Which of the versions of a file that can be marked as reviewed the committed files' diffs go to,
 // as narrowed: the commit HEAD is at's, of all the head's commits while the head is the worktree,
 // and the worktree's, of the changes since the last review. None of commits selected, whose files
@@ -221,6 +242,9 @@ export interface Committed {
   // What their view says above them of the commits they're the files of, while none is selected and
   // there are some.
   range: string | undefined;
+  // All that the branch checked out adds to its base, while that's what they're of, which a pull
+  // request of it says more of than that.
+  branch: OfBranch | undefined;
   // What their diffs go between, if anything.
   between: Between | undefined;
   // What their view shows, which tells it apart from views of others: the same while the commits
@@ -309,6 +333,7 @@ export function committedOf(
     title: committedTitle(narrowing),
     empty: emptyCommitted(comparison, narrowing),
     range: rangeOf(comparison, narrowing),
+    branch: ofBranch(comparison, narrowing, between),
     between,
     view: viewOf(comparison, narrowing),
     commentable,
@@ -364,15 +389,16 @@ export function leftOutText(left: number): string {
 }
 
 // What a view of committed files has above them: the bar of the commit selected, or of the range of
-// them, if either is, or of the worktree reviewed that they changed since, or else what says which
-// commits they're the files of, while there are some.
-export type Above = Pick<Committed, "commit" | "commits" | "reviewed" | "range">;
+// them, if either is, or of the worktree reviewed that they changed since, or else the bar of the
+// pull request of the branch, or what says which commits they're the files of, while there are some.
+export type Above = Pick<Committed, "commit" | "commits" | "reviewed" | "range" | "branch">;
 
 const nothingAbove: Above = {
   commit: undefined,
   commits: undefined,
   reviewed: undefined,
   range: undefined,
+  branch: undefined,
 };
 
 // What a file's bar has above it, opened on its own: for a committed file, what the view of the

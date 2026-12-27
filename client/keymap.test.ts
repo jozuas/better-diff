@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { down, enter, keys, places } from "../test/keys";
-import { chordOf, chordText, commandOf, isHeld } from "./keymap";
+import { chordOf, chordText, commandOf } from "./keymap";
 import type { Chord, Command, Keys, Place } from "./keymap";
 
 const plain = { shiftKey: false, altKey: false, ctrlKey: false, metaKey: false };
@@ -255,47 +255,6 @@ test("a letter gives its command typed as itself or as another script's letter o
     ),
   );
 });
-
-test.each<Command>([
-  "stage",
-  "discard",
-  "stageFile",
-  "discardFile",
-  "reviewed",
-  "comment",
-  "nextComment",
-  "previousComment",
-  "nextThread",
-  "previousThread",
-  "olderCommit",
-  "newerCommit",
-  "reply",
-  "resolve",
-  "onGitHub",
-  "send",
-  "sendThreads",
-  "edit",
-  "delete",
-  "show",
-  "discardReview",
-  "menu",
-  "more",
-  "moreFile",
-  "keep",
-  "submit",
-  "nextVerdict",
-  "previousVerdict",
-])("%s runs once however long its key is held down", (command) => {
-  expect(isHeld(command, { ...plain, key: "x", code: "KeyX", repeat: true })).toBe(true);
-  expect(isHeld(command, { ...plain, key: "x", code: "KeyX", repeat: false })).toBe(false);
-});
-
-test.each<Command>(["down", "up", "extendDown", "collapse", "single", "filter", "fold", "cancel"])(
-  "%s runs again and again while its key is held down",
-  (command) => {
-    expect(isHeld(command, { ...plain, key: "x", code: "KeyX", repeat: true })).toBe(false);
-  },
-);
 
 test("a command's key is the first that gives it in the place, and a place where none does has none", () => {
   expect(chordOf("filter", "first", true)).toStrictEqual(down);

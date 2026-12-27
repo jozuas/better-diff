@@ -189,6 +189,7 @@ test("the committed files are those listed, with the commit selected, if one is"
     title: "FILES IN a1b2c3d",
     empty: "No changes",
     range: undefined,
+    branch: undefined,
     between: { from: "9f8e7d6c5b4a", to: "a1b2c3d4e5f6" },
     view: '["commit","a1b2c3d4e5f6"]',
     commentable: true,
@@ -223,6 +224,31 @@ test("the files changed since the last review are those listed, with the worktre
     reviewed: since.reviewed,
   });
   expect(committedOf(comparisonOf(), all, files).reviewed).toBeUndefined();
+});
+
+test("all that the branch checked out adds to its base is told of, by the base and how many commits it is, though it has none", () => {
+  expect(
+    [
+      comparisonOf(),
+      comparisonOf({ ahead: 1 }),
+      comparisonOf({ ahead: 0 }),
+      comparisonOf(noBase),
+    ].map((comparison) => committedOf(comparison, all, []).branch),
+  ).toStrictEqual([
+    { base: "origin/main", commits: "2 commits", between: { from: mergeBase, to: head } },
+    { base: "origin/main", commits: "1 commit", between: { from: mergeBase, to: head } },
+    { base: "origin/main", commits: "0 commits", between: { from: mergeBase, to: head } },
+    { base: undefined, commits: "0 commits", between: undefined },
+  ]);
+});
+
+test("nothing's told of all that the branch checked out adds to its base while something else is selected, or another head", () => {
+  expect([
+    ...[newOnBase, inCommit, inRange, sinceReview].map(
+      (narrowing) => committedOf(comparisonOf(), narrowing, []).branch,
+    ),
+    committedOf(comparisonOf({ head: feature }), all, []).branch,
+  ]).toStrictEqual([undefined, undefined, undefined, undefined, undefined]);
 });
 
 // The commit HEAD is at, selected among the branch's commits.

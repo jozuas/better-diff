@@ -6,7 +6,7 @@ Stage, unstage or discard a whole file, a hunk, or only the lines you select, wi
 
 Comment on lines as you read, in uncommitted changes or in a branch's commits. Comments stay pending, kept with the workspace, and follow their lines as the files change. When you're ready, send them with a message of your own to an agent in the workspace, or to a new one. Mark each file as reviewed as you read it, and it folds away until it changes.
 
-Where the branch has a pull request on GitHub, its review threads show under their lines. Reply to them, resolve them, or send them to an agent to address, and post your own comments as one review that comments, approves or requests changes.
+Where the branch has a pull request on GitHub, what it's for and who's reviewed it show over its diffs, and its review threads show under their lines. Reply to them, resolve them, or send them to an agent to address, and post your own comments as one review that comments, approves or requests changes.
 
 The Commits tab lists a branch's commits since it left its base, and the commits that have landed on the base since. Read everything the branch changed in one view, a single commit, or several together, or compare any two branches or commits. Once you've sent a review, it has the changes since too, committed or not, without what you'd read already.
 

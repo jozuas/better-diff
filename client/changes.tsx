@@ -3,7 +3,7 @@ import { usePaseo, useRpc } from "@getpaseo/plugin/client";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { useContext, useMemo } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 
 import { changesRpc } from "../shared/changes";
 import type { PullThread } from "../shared/pull-threads";
@@ -13,9 +13,11 @@ import { ChangesView } from "./changes-panel";
 import type { ChangesProps } from "./changes-panel";
 import { agentsToRead, KeptHandedContext, withAgentsSince } from "./handed";
 import { KeptPanel } from "./kept-panel";
+import { longestWait } from "./landing";
 import { PullReadContext } from "./pull-context";
 import { PullRequestRead } from "./pull-read";
-import { reviewsMade } from "./review-starts";
+import { isAwaited, reviewsMade } from "./review-starts";
+import type { PullKnown } from "./review-starts";
 import { ReadReviewed } from "./reviewed-read";
 import { lastSince, LastSinceContext } from "./since-review";
 import { WorkspaceBases } from "./workspace-bases";
@@ -48,21 +50,42 @@ function useWithAgentsSince(workspace: string, threads = noThreads): number | un
   return withAgentsSince(threads, kept, agents);
 }
 
+// Whether something has been read for longer than a tab waits for it.
+function useLate(reading: boolean): boolean {
+  const [isLate, setIsLate] = useState(false);
+
+  useEffect(() => {
+    const late = setTimeout(() => {
+      setIsLate(reading);
+    }, longestWait);
+
+    return () => {
+      clearTimeout(late);
+    };
+  }, [reading]);
+
+  return isLate;
+}
+
 interface ComparedChangesProps extends ChangesProps {
   changes: UseQueryResult<Listed>;
   bases: BasesState;
 }
 
-// The panel, by what the pull request of the branch checked out says of what's been reviewed.
+// The panel, by what the pull request of the branch checked out says of what's been reviewed, and of
+// what to open.
 function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps): ReactElement {
   const { workspace, directory, review } = panel;
   const { read, failure } = useContext(PullReadContext);
   const asked = bases.given.pullRequest;
+  const pull = useMemo<PullKnown>(() => ({ asked, read, failure }), [asked, read, failure]);
+  const isLate = useLate(isAwaited(pull));
+  const awaited = useMemo(() => ({ ...pull, isLate }), [pull, isLate]);
   const withAgents = useWithAgentsSince(workspace, read?.threads);
 
   const reviews = useMemo(
-    () => reviewsMade(review.reviewed, { asked, read, failure }, withAgents),
-    [review.reviewed, asked, read, failure, withAgents],
+    () => reviewsMade(review.reviewed, pull, withAgents),
+    [review.reviewed, pull, withAgents],
   );
 
   return (
@@ -80,6 +103,7 @@ function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps
             changes={changes.data}
             sinceReview={sinceReview}
             bases={bases}
+            pull={awaited}
           >
             {(kept) => <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />}
           </KeptPanel>

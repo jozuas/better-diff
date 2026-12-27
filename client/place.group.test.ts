@@ -15,6 +15,7 @@ import {
   viewOn,
 } from "../test/kept-place";
 import { uniqueLines } from "../test/line-texts";
+import { overDiffsPath } from "./place";
 
 // A group's files by their paths and lines, before and after an agent's change to the files above
 // the one whose line is at the top of its view, which can add a file among them.
@@ -193,4 +194,49 @@ test("in a group's view, the start of a file without lines at its top stays in p
   render();
 
   expect(page.offsetOf("start:1")).toBe(-10);
+});
+
+// A group's view of a file, under what's over its diffs, which is as tall as `height` once it's read
+// again.
+function underOverview(height: number) {
+  const page = fakePage();
+  const view = viewOn(page);
+  const file = fileOf("view:0", "a.txt", ["a", "b", "c"]);
+
+  page.rows = [{ id: "over", height: 300 }, ...rowsOf(file, "start:0"), { height: 1000 }];
+  view.kept.show("view:0", file);
+  view.kept.showStarts(
+    new Map([
+      [overDiffsPath, "over"],
+      ["a.txt", "start:0"],
+    ]),
+  );
+  view.render();
+
+  return {
+    page,
+    file,
+    kept: view.kept,
+    readAgain: () => {
+      page.rows = [{ id: "over", height }, ...page.rows.slice(1)];
+      view.render();
+    },
+  };
+}
+
+test("in a group's view, neither what's over the diffs nor a diff moves as what's over them is read again", () => {
+  for (const height of [200, 400]) {
+    const over = underOverview(height);
+    const under = underOverview(height);
+
+    scrollToElement(over.page, "over", 100);
+    over.kept.scrolled();
+    over.readAgain();
+    scrollToLine(under.page, under.file, "b", 5);
+    under.kept.scrolled();
+    under.readAgain();
+
+    expect(over.page.offsetOf("over")).toBe(-100);
+    expect(offsetOfLine(under.page, under.file, "b")).toBe(-5);
+  }
 });

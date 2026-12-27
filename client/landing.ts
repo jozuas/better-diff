@@ -1,0 +1,107 @@
+import { placeholderOf } from "./compared-model";
+import type { Compared } from "./compared-model";
+import type { Changes, Hidden, Open } from "./groups";
+import type { SelectionNow } from "./kept-selection";
+import { listedAnew, openNow } from "./opened";
+import type { ListedOf, Showing } from "./opened";
+import { readingSaid } from "./pull-said";
+import { isAwaited } from "./review-starts";
+import type { PullKnown } from "./review-starts";
+import type { Shown } from "./tab-state";
+
+// How long a tab waits for what the pull request says, in milliseconds, before it opens what it would
+// without one.
+export const longestWait = 4000;
+
+// The pull request of the branch checked out, as far as it's known, and whether reading it has taken
+// longer than a tab waits for it.
+export interface PullAwaited extends PullKnown {
+  isLate: boolean;
+}
+
+// What a tab has open, what listed that, as the tab compared it, and whether it still starts.
+export interface Opened {
+  open: Open | undefined;
+  listed: ListedOf | undefined;
+  starts: boolean;
+}
+
+// The same, as a tab kept it: one that kept nothing open, nor selected, starts anew.
+export function openedAs({ open, selected }: Pick<Shown, "open" | "selected">): Opened {
+  return { open, listed: undefined, starts: open === undefined && selected === undefined };
+}
+
+// What a tab opens the first of: what lists it, once it's read, what it opens in place of that, if
+// anything, what's selected in Commits, once something is, and what it says while nothing's open.
+interface Opening extends Pick<Showing, "opens" | "selected"> {
+  listing: Changes | undefined;
+  placeholder: string;
+}
+
+// The same, with whether the tab still starts.
+interface Started extends Opening {
+  starts: boolean;
+}
+
+const theirs: Open = { group: "committed" };
+
+// What a tab that starts with nothing opens the first of: once the branch's commits are what it starts
+// with, as nothing's uncommitted, nothing until the branch's pull request is read, if it has one, and
+// then all the files of someone else's, as its overview is over those. Where the pull request is the
+// viewer's, or can't be read, or not in time, and in a tab that's started, what it has already.
+function startedAs(starts: boolean, pull: PullAwaited, opening: Opening): Started {
+  const { selected } = opening;
+
+  if (!starts || selected === undefined) {
+    return { ...opening, starts };
+  }
+
+  if (selected === "commits" && pull.asked && isAwaited(pull) && !pull.isLate) {
+    return {
+      listing: undefined,
+      opens: undefined,
+      selected: undefined,
+      placeholder: readingSaid(pull.asked),
+      starts,
+    };
+  }
+
+  return {
+    ...opening,
+    opens: selected === "commits" && pull.read?.isOwn === false ? { open: theirs } : opening.opens,
+    starts: false,
+  };
+}
+
+// What the panel opens the first of, of what the tab compares, and what's selected of that.
+export function openingOf(
+  starts: boolean,
+  pull: PullAwaited,
+  compared: Compared | undefined,
+  { opens, selected, keep }: Pick<SelectionNow, "opens" | "selected" | "keep">,
+): Started {
+  return startedAs(starts, pull, {
+    listing: compared?.listing,
+    opens,
+    selected: keep ?? selected,
+    placeholder: placeholderOf(compared),
+  });
+}
+
+// What's open, from what the tab kept: once the changes are first listed, what's still open of it,
+// or else the first file the sidebar lists, with what it hides hidden, and after that, moved on from
+// the open file whenever the changes are listed again and its group no longer lists it, as after an
+// action on it or an agent's change: past a hunk acted on, the next one is where it was. Once
+// they're listed of another base or head than the tab `compared`, the first file the sidebar lists,
+// as on opening Better Diff. What the opening opens is open in place of all that, once it opens
+// something. Whatever opens, or is opened, is as what's selected in Commits lists it. The same as it
+// was, until any of it changes.
+export function openedNow(was: Opened, opening: Started, compared: string, hidden: Hidden): Opened {
+  const { starts } = opening;
+  const next = listedAnew(opening.listing, compared, was.listed);
+  const open = openNow(was.open, was.listed, next, { hidden, ...opening });
+
+  return next === undefined && open === was.open && starts === was.starts
+    ? was
+    : { open, listed: next ?? was.listed, starts };
+}

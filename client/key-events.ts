@@ -1,4 +1,5 @@
-import { commandOf, isHeld } from "./keymap";
+import { isHeld } from "./held-keys";
+import { commandOf } from "./keymap";
 import type { CommandIn, KeyPress, Place } from "./keymap";
 
 // An element on the page, which may take text typed in it, with what it's marked with.

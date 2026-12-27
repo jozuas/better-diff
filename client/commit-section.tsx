@@ -2,7 +2,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
 import { useContext, useLayoutEffect, useRef } from "react";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 
 import type { Controls } from "./actions";
 import { headingSelected, headingSelects } from "./commit-keys";
@@ -12,9 +12,11 @@ import { selectedRows } from "./commit-range";
 import { ChangesRow, CommitRow, MoreRow } from "./commit-rows";
 import type { OnCommitKey, OnCommitPress } from "./commit-rows";
 import { useCommitStyles } from "./commit-styles";
+import type { CommitStyles } from "./commit-styles";
 import { KeyboardFocusContext } from "./focus";
 import type { SectionName } from "./groups";
 import { restingView } from "./keyboard";
+import { apartText, PullApartContext } from "./pull-apart";
 import { sinceReviewText, uncommittedText } from "./selecting";
 import { GroupHeading } from "./sidebar-rows";
 import type { StopHandlers } from "./sidebar-rows";
@@ -152,9 +154,17 @@ interface CommitSectionsProps {
   theme: PluginTheme;
 }
 
+// Which of the pull request's commits on GitHub aren't here, while there are some.
+function ApartNote({ commitStyles }: { commitStyles: CommitStyles }): ReactElement | null {
+  const said = apartText(useContext(PullApartContext));
+
+  return said === undefined ? null : <Text style={commitStyles.note}>{said}</Text>;
+}
+
 // What Commits lists, with all the room under the bar, which scrolls on its own: the row of the
 // uncommitted changes, while the head is the worktree, and under it, that of the changes since the
-// last review, once there's been one, and the groups of commits. Each row selects its changes, a
+// last review, once there's been one, and which of the pull request's commits aren't here, while
+// there are some, and the groups of commits. Each row selects its changes, a
 // group's heading all its commits, and a commit's row the commit, or with Shift, the commits from the
 // one selected to it, and Files lists what's selected.
 export function CommitSections({
@@ -205,6 +215,7 @@ export function CommitSections({
               commitStyles={commitStyles}
             />
           )}
+          <ApartNote commitStyles={commitStyles} />
         </View>
       )}
       {sections.map((listed) => (

@@ -55,6 +55,9 @@ export interface ViewPage {
   scrollBy: (distance: number) => void;
 }
 
+// What takes a file's path for what's over a view's diffs, as no file has it.
+export const overDiffsPath = "";
+
 // What an element of a view marks the place of: by its file's path, one of the lines the file shows,
 // by them and its index among them, or else the start of the file's diff.
 interface Mark {
@@ -90,7 +93,8 @@ export interface KeptPlace {
   // id it gives the file's, until the returned function is called.
   show: (container: string, file: ShownFile) => () => void;
   // In a group's view, the id of the element at the start of each of its files' diffs, by the
-  // file's path.
+  // file's path, after that at the start of what's over them, where there's something, by
+  // overDiffsPath.
   showStarts: (starts: ReadonlyMap<string, string>) => void;
   // Holds the place of the element with the id in the diff shown at the container until the diff
   // shows something else, when the view scrolls to show it in the same place again, rather than

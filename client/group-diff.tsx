@@ -31,6 +31,7 @@ import { diffOf, listedFiles } from "./groups";
 import type { GroupName, Open, OpenFile } from "./groups";
 import { restingView, useFocusOnPress } from "./keyboard";
 import { fileMark } from "./marked";
+import { overDiffsPath } from "./place";
 import { Queried } from "./queried";
 import { filesToRender, linesShown, stillRendered } from "./rendering";
 import { ReviewedInGroup } from "./reviewed-in-group";
@@ -91,14 +92,25 @@ function useRenderedFiles(files: GroupRead["files"]): number {
   return count;
 }
 
-// Has the view keep the place of the start of each file's diff, and settle, keeping its place,
-// each time it renders, with whether an action is running.
-function useKeptStarts(files: GroupRead["files"], view: string, busy: boolean): void {
+// Has the view keep the place of the start of each file's diff, and of what's over them, if anything
+// is, by its element's id, and settle, keeping its place, each time it renders, with whether an action
+// is running.
+function useKeptStarts(
+  files: GroupRead["files"],
+  view: string,
+  over: { id: string; shows: boolean },
+  busy: boolean,
+): void {
   const kept = useContext(KeptPlaceContext);
+  const { id, shows } = over;
 
   const starts = useMemo(
-    () => new Map(files.map(({ path }, index) => [path, fileId(view, index)])),
-    [files, view],
+    () =>
+      new Map([
+        ...(shows ? [[overDiffsPath, id] as const] : []),
+        ...files.map(({ path }, index) => [path, fileId(view, index)] as const),
+      ]),
+    [files, view, id, shows],
   );
 
   useLayoutEffect(() => {
@@ -195,7 +207,9 @@ function GroupFiles({
 
   const focus = useContext(KeyboardFocusContext);
 
-  useKeptStarts(files, view, busy);
+  const over = useId();
+
+  useKeptStarts(files, view, { id: over, shows: above !== undefined }, busy);
   useLeftOutFiles(view, files.length, left);
   useSettledFocus(busy);
   useFocusOnPress(view, view, focus);
@@ -242,7 +256,7 @@ function GroupFiles({
               nativeID={view}
               stickyHeaderIndices={files.map((_, index) => 2 * index + 1)}
             >
-              <View>{above}</View>
+              <View nativeID={over}>{above}</View>
               {files.length === 0 ? (
                 <Text style={[styles.hint, styles.atTop]}>{empty}</Text>
               ) : (

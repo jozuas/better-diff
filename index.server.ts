@@ -30,6 +30,7 @@ import { ignore, readExcludesFile, readPatterns } from "./server/ignore";
 import { markFiles, readReviewed } from "./server/marks";
 import { readNumbering } from "./server/numbering";
 import { postings } from "./server/posting";
+import { readApart } from "./server/pull-apart";
 import { fetchCommits } from "./server/pull-commits";
 import { readPullRequest } from "./server/pull-requests";
 import { pullThreadsRead } from "./server/pull-threads";
@@ -74,6 +75,7 @@ import { handedChangeRpc } from "./shared/handed";
 import { excludesFileRpc, ignoreRpc, patternsRpc } from "./shared/ignore";
 import { keepBaseRpc } from "./shared/kept-base";
 import { commentPlacesRpc, postReviewRpc, settlePostingRpc } from "./shared/posting";
+import { pullApartRpc } from "./shared/pull-apart";
 import { pullRequestRpc } from "./shared/pull-request";
 import {
   pullThreadsRpc,
@@ -115,6 +117,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(keepBaseRpc, bases.keep);
   server.handle(pullRequestRpc, readPullRequest);
   server.handle(pullThreadsRpc, pullThreadsRead(fetchCommits));
+  server.handle(pullApartRpc, readApart);
   server.handle(resolveThreadRpc, resolveThread);
   server.handle(threadPlacesRpc, placeThreads);
   server.handle(threadsBetweenRpc, placeThreadsBetween);

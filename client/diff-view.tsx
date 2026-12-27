@@ -18,6 +18,8 @@ import { GroupDiff } from "./group-diff";
 import type { Open, OpenFile } from "./groups";
 import { openInView } from "./opened";
 import type { CommittedShown } from "./opened";
+import { emptyText, PullApartContext } from "./pull-apart";
+import { BranchBar } from "./pull-overview";
 import { DiffedBetweenContext } from "./review-context";
 import { ButtonRoomContext } from "./sidebar-look";
 import { SinceReviewContext } from "./since-review";
@@ -89,25 +91,55 @@ function Hint({ text, theme }: HintProps): ReactElement {
 
 interface AboveProps {
   above: Above;
+  // Whether it's over a file, or files, opened on their own.
+  single: boolean;
   queries: DiffQueriesOf;
+  controls: Controls;
   theme: PluginTheme;
 }
 
-// Which changes the files are the files of, while no commits are selected: those since a review, or
-// those of commits, while there are some.
-function AboveChanges({ above: { reviewed, range }, theme }: Omit<AboveProps, "queries">) {
-  if (reviewed !== undefined) {
-    return <SinceReviewBar reviewed={reviewed} theme={theme} />;
-  }
+// Which commits the files are the files of, while there are some: all the branch's, which its pull
+// request says more of, or what's new on the base.
+function AboveCommits({
+  above: { branch, range },
+  single,
+  queries,
+  controls,
+  theme,
+}: AboveProps): ReactElement {
+  return branch === undefined ? (
+    <RangeBar range={range} theme={theme} />
+  ) : (
+    <BranchBar
+      branch={branch}
+      range={range}
+      single={single}
+      countsQuery={queries.countsQuery}
+      controls={controls}
+      theme={theme}
+    />
+  );
+}
 
-  return range === undefined ? null : <RangeBar range={range} theme={theme} />;
+// Which changes the files are the files of, while no commits are selected: those since a review, or
+// those of commits.
+function AboveChanges(props: AboveProps): ReactElement {
+  const { reviewed } = props.above;
+
+  return reviewed === undefined ? (
+    <AboveCommits {...props} />
+  ) : (
+    <SinceReviewBar reviewed={reviewed} theme={props.theme} />
+  );
 }
 
 // The bar of the range of commits selected, if one is, or else what says which changes the files are
 // the files of.
-function AboveSeveral({ above, queries, theme }: AboveProps): ReactElement {
+function AboveSeveral(props: AboveProps): ReactElement {
+  const { above, queries, theme } = props;
+
   return above.commits === undefined ? (
-    <AboveChanges above={above} theme={theme} />
+    <AboveChanges {...props} />
   ) : (
     <CommitsBar commits={above.commits} countsQuery={queries.countsQuery} theme={theme} />
   );
@@ -116,9 +148,11 @@ function AboveSeveral({ above, queries, theme }: AboveProps): ReactElement {
 // Above the committed files' diffs: the bar of the commit selected, or of the range of them, if
 // either is, or of the review they changed since, or else what says which commits they're the files
 // of, while there are some.
-function AboveDiffs({ above, queries, theme }: AboveProps): ReactElement {
+function AboveDiffs(props: AboveProps): ReactElement {
+  const { above, queries, theme } = props;
+
   return above.commit === undefined ? (
-    <AboveSeveral above={above} queries={queries} theme={theme} />
+    <AboveSeveral {...props} />
   ) : (
     <CommitBar commit={above.commit} countsQuery={queries.countsQuery} theme={theme} />
   );
@@ -150,7 +184,13 @@ function OpenFileDiff({
         file={file}
         shows={viewShows(file.group, committed)}
         above={
-          <AboveDiffs above={aboveFile(file.group, committed)} queries={queries} theme={theme} />
+          <AboveDiffs
+            above={aboveFile(file.group, committed)}
+            single
+            queries={queries}
+            controls={controls}
+            theme={theme}
+          />
         }
         layout={layout}
         controls={controls}
@@ -183,6 +223,8 @@ function CommittedDiff({
   controls,
   theme,
 }: CommittedDiffProps): ReactElement {
+  const apart = useContext(PullApartContext);
+
   const { shown, left } = useMemo(
     () => committedView(committed, selected, filter),
     [committed, selected, filter],
@@ -199,9 +241,17 @@ function CommittedDiff({
       group="committed"
       open={open}
       filter=""
-      empty={committed.empty}
+      empty={emptyText(committed, apart)}
       left={left}
-      above={<AboveDiffs above={committed} queries={queries} theme={theme} />}
+      above={
+        <AboveDiffs
+          above={committed}
+          single={selected !== undefined}
+          queries={queries}
+          controls={controls}
+          theme={theme}
+        />
+      }
       layout={layout}
       controls={controls}
       theme={theme}

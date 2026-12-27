@@ -33,6 +33,7 @@ export function committedOver(
     title: "COMMITTED FILES",
     empty: "",
     range: undefined,
+    branch: undefined,
     between,
     view: "all",
     commentable,
