@@ -22,6 +22,12 @@ type Diff = RpcOutput<typeof diffRpc>;
 
 type DiffOf = (file: CommentedFile) => Diff | undefined;
 
+// What reads the diffs of files, and whether any of them is still to be read for the first time.
+interface DiffsRead {
+  diffOf: DiffOf;
+  isReading: boolean;
+}
+
 // Both diffs of each of the files at the paths, which comments are on, or being written on, with
 // every line of the file, as the unchanged lines around the hunks can be commented on, and the
 // comments are placed on the lines of the file's versions, once they're read. The same while what's
@@ -30,16 +36,19 @@ function useCommentedDiffs(
   directory: string,
   hideWhitespace: boolean,
   paths: readonly string[],
-): DiffOf {
+): DiffsRead {
   const readDiff = useRpc(diffRpc);
   const files = useMemo(() => bothDiffs(paths), [paths]);
 
   const combine = useCallback(
-    (results: UseQueryResult<Diff>[]) => results.map(({ data }) => data),
+    (results: UseQueryResult<Diff>[]) => ({
+      diffs: results.map(({ data }) => data),
+      isReading: results.some(({ isPending }) => isPending),
+    }),
     [],
   );
 
-  const read = useQueries({
+  const { diffs, isReading } = useQueries({
     queries: files.map(({ diff, path }) => ({
       queryKey: [directory, "diff", diff, path, true, true, hideWhitespace],
       queryFn: async () => {
@@ -58,11 +67,13 @@ function useCommentedDiffs(
     combine,
   });
 
-  return useMemo(() => {
-    const diffs = new Map(files.map((file, at) => [fileKey(file), read[at]]));
+  const diffOf = useMemo(() => {
+    const read = new Map(files.map((file, at) => [fileKey(file), diffs[at]]));
 
-    return (file: CommentedFile) => diffs.get(fileKey(file));
-  }, [files, read]);
+    return (file: CommentedFile) => read.get(fileKey(file));
+  }, [files, diffs]);
+
+  return { diffOf, isReading };
 }
 
 // The paths of the files the comments are on, and the one being written is, if any, the same while
@@ -87,6 +98,9 @@ export interface CommentedRead {
   // Their paths, and of the file the one being written is on, if any.
   paths: readonly string[];
   diffOf: DiffOf;
+  // Whether any of their diffs, or of the branch's, is still to be read, as until then it isn't known
+  // which has the line of a comment that's just been started on another file.
+  isReading: boolean;
   // The branch's own review, once it's read, and the versions of the files the comments are placed in.
   branch: RpcOutput<typeof branchReviewRpc>["branch"] | undefined;
   versions: ReadonlyMap<string, Versions>;
@@ -116,14 +130,19 @@ export function CommentedDiffs({
   children,
 }: CommentedDiffsProps): ReactNode {
   const paths = useCommentedPaths(comments, commentIn(writing));
-  const diffOf = useCommentedDiffs(directory, hideWhitespace, paths);
+  const diffs = useCommentedDiffs(directory, hideWhitespace, paths);
+  const { diffOf } = diffs;
   const readBranch = useRpc(branchReviewRpc);
 
-  const { data: branch } = useQuery(
-    branchQuery({ directory, hideWhitespace, ...given }, paths, readBranch),
-  );
+  const {
+    data: branch,
+    isPending,
+    isPlaceholderData,
+  } = useQuery(branchQuery({ directory, hideWhitespace, ...given }, paths, readBranch));
+
+  const isReading = [diffs.isReading, isPending, isPlaceholderData].includes(true);
 
   const versions = useMemo(() => versionsByPath(paths, diffOf, branch), [paths, diffOf, branch]);
 
-  return <>{children({ paths, diffOf, branch, versions })}</>;
+  return <>{children({ paths, diffOf, isReading, branch, versions })}</>;
 }

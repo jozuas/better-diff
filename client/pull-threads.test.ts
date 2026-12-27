@@ -10,6 +10,7 @@ import {
   foldedOf,
   hasVisits,
   holdsLinesOf,
+  likelyFile,
   listedThreads,
   threadKey,
   threadsOnLines,
@@ -110,6 +111,18 @@ function listedOn(on: ThreadPlace | CommentTarget[], opens: Opens | undefined = 
 
   return listedThreads([pullThread()], new Map([["t1", at]]), opens)[0];
 }
+
+test("until it's read which file's diff shows a line being commented on, it's likely the one that would show a thread there, once the files are listed", () => {
+  fc.assert(
+    fc.property(target, (on) => {
+      const file = likelyFile(on, files, true);
+
+      expect(file).toStrictEqual(listedOn([on])?.file);
+      expect(likelyFile(on, files, false)).toBeUndefined();
+      expect(likelyFile(on, undefined, true)).toBeUndefined();
+    }),
+  );
+});
 
 const line = 3;
 

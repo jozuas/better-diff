@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { draftList, nothingWritten, writtenOf } from "./being-written";
+import { draftList, isStillRead, nothingWritten, writtenOf } from "./being-written";
 import type { BeingWritten, HeldDraft } from "./being-written";
 import type { Editing } from "./comments";
 import type { KeyboardFocus } from "./focus";
@@ -31,6 +31,13 @@ const inReview: Editing = { ...edit, where: "list" };
 const reply: Replying = { thread: "t1", id: undefined, said: "", where: "line" };
 const inTab: Replying = { ...reply, where: "list" };
 const replyInReview: Replying = { ...reply, id: 1, said: "Done.", where: "review" };
+
+const allRead = {
+  threads: [],
+  isReadingThreads: false,
+  isReadingDiffs: false,
+  listed: undefined,
+};
 
 function noFile(): undefined {}
 
@@ -74,6 +81,7 @@ function view(
     },
     () => ({
       fileOf: () => file,
+      isReading: (writing) => isStillRead(writing, allRead),
       listOf: (writing) => draftList(writing, () => true),
       onOpen: (opened) => {
         done.push(["open", opened]);
@@ -116,19 +124,26 @@ test("starting one has it be written, with focus in its box once it shows, or at
   expect(now().writing).toBe(other);
 });
 
-test("starting one that would lose what's written goes to that at once, in its box, with the review out of its way, and has it ask", () => {
-  const draft = writtenOf(comment, "Half a thought");
-  const { done, now, start } = view(draft, { shows: true });
+test.each<[string, BeingWritten]>([
+  ["a comment that's", comment],
+  ["an edit", edit],
+  ["a reply", reply],
+])(
+  "starting one that would lose %s written under its line goes to that at once, in its box, with the review out of its way, and has it ask",
+  (_name, writing) => {
+    const draft = writtenOf(writing, "Half a thought");
+    const { done, now, start } = view(draft, { shows: true });
 
-  expect(start(other)).toBe(false);
-  expect(now()).toStrictEqual({ ...draft, losing: "asked" });
-  expect(done).toStrictEqual(["close review"]);
+    expect(start(other)).toBe(false);
+    expect(now()).toStrictEqual({ ...draft, losing: "asked" });
+    expect(done).toStrictEqual(["close review"]);
 
-  vi.runAllTimers();
+    vi.runAllTimers();
 
-  expect(done).toStrictEqual(["close review", ["stay", "draft"]]);
-  expect(now().writing).toStrictEqual(comment);
-});
+    expect(done).toStrictEqual(["close review", ["stay", "draft"]]);
+    expect(now()).toStrictEqual({ ...draft, losing: "asked" });
+  },
+);
 
 test.each<[string, BeingWritten]>([
   ["a comment written under its line", comment],
@@ -218,6 +233,30 @@ test("the review closes before what's being written goes on in the pull request'
   start(other);
 
   expect(done).toStrictEqual(["close review"]);
+});
+
+test("a draft whose file's diffs are still being read asks, where it is, rather than its words go on in the next, and an edit goes on in the review once no box shows it", () => {
+  const reading = { fileOf: noFile, isReading: () => true };
+
+  for (const writing of [comment, reply, edit]) {
+    const draft = writtenOf(writing, "Half a thought");
+    const { done, now, start } = view(draft, { ...reading, shows: true });
+
+    expect(start(other)).toBe(false);
+
+    vi.runAllTimers();
+
+    expect(done).toStrictEqual(["close review", ["stay", "draft"]]);
+    expect(now()).toStrictEqual({ ...draft, losing: "asked" });
+  }
+
+  const { done, now, start } = view(writtenOf(edit, "Half a thought"), reading);
+
+  start(other);
+  vi.runAllTimers();
+
+  expect(done).toStrictEqual(["close review", ["stay", "draft"], "open review"]);
+  expect(now()).toStrictEqual({ writing: inReview, text: "Half a thought", losing: "asked" });
 });
 
 test("while a draft shows nowhere, its words go on in one that's started, but starting an edit has the bar under the diff ask", () => {

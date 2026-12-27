@@ -5,11 +5,14 @@ import { beingWritten, editWritten, keptDraft, losingDraft, newWritten } from ".
 import { onLines, pullThread } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
 import {
+  commentIn,
   draftFile,
   draftList,
   isInItsBox,
+  isStillRead,
   leftOrAsked,
   nothingWritten,
+  replyIn,
   shownNowhere,
   startedFrom,
   stillWritten,
@@ -228,7 +231,7 @@ test("a draft under a line shows nowhere while its line or its thread doesn't, o
     commentsIn: () => ({ editing: comment }),
     onLines: [onLines(pullThread(), target)],
     isInTab: () => true,
-    isReading: false,
+    isReading: () => false,
     fileOf: () => file,
   };
 
@@ -243,7 +246,54 @@ test("a draft under a line shows nowhere while its line or its thread doesn't, o
   expect(drafts.map((draft) => shownNowhere(draft, unlisted))).toStrictEqual(none);
   expect(drafts.map((draft) => shownNowhere(leftOrAsked(draft), unlisted))).toStrictEqual(kinds);
   expect(drafts.map((draft) => shownNowhere(leftOrAsked(draft), shown))).toStrictEqual(none);
-  expect(shownNowhere(nothingWritten, gone)).toBeUndefined();
+});
+
+test("a draft that asks right after it's started isn't said to show nowhere while the diffs that show it are still being read", () => {
+  const reading = {
+    commentsIn: () => ({ editing: comment }),
+    onLines: [onLines(pullThread(), target)],
+    isInTab: () => true,
+    isReading: () => true,
+    fileOf: noFile,
+  };
+
+  for (const writing of [comment, edit, reply, replyEdit]) {
+    expect(shownNowhere(leftOrAsked(writtenOf(writing, "Half")), reading)).toBeUndefined();
+  }
+});
+
+const threadPlaced = onLines(pullThread(), target);
+const threadUnplaced = { thread: pullThread(), place: undefined };
+
+const allRead = {
+  threads: [threadPlaced],
+  isReadingThreads: false,
+  isReadingDiffs: false,
+  listed: { isReading: false },
+};
+
+// Whether it's still being read which diff shows each of what can be written.
+function stillRead(given: Parameters<typeof isStillRead>[1]): boolean[] {
+  return [comment, edit, reply, replyEdit].map((writing) => isStillRead(writing, given));
+}
+
+test("which diff shows a comment is known once its file's diffs are read, and a reply once its thread is, and where that is here, and either once a group's files are listed", () => {
+  const none = { ...allRead, threads: [] };
+  const known = [allRead, none, { ...none, listed: undefined }];
+  const ofComments = [true, true, false, false];
+  const ofReplies = [false, false, true, true];
+
+  expect(known.flatMap(stillRead)).not.toContain(true);
+  expect(stillRead({ ...allRead, isReadingDiffs: true })).toStrictEqual(ofComments);
+  expect(stillRead({ ...none, isReadingThreads: true })).toStrictEqual(ofReplies);
+  expect(stillRead({ ...allRead, threads: [threadUnplaced] })).toStrictEqual(ofReplies);
+  expect(stillRead({ ...allRead, listed: { isReading: true } })).not.toContain(false);
+});
+
+test("a reply isn't still being read for where another thread is", () => {
+  expect(isStillRead({ ...reply, thread: "t2" }, { ...allRead, threads: [threadUnplaced] })).toBe(
+    false,
+  );
 });
 
 test("a reply shows nowhere only once the pull request's threads are read", () => {
@@ -251,7 +301,7 @@ test("a reply shows nowhere only once the pull request's threads are read", () =
     commentsIn: () => ({ editing: undefined }),
     onLines: [],
     isInTab: () => false,
-    isReading: false,
+    isReading: () => false,
     fileOf: noFile,
   };
 
@@ -264,9 +314,22 @@ test("a reply shows nowhere only once the pull request's threads are read", () =
     "replyEdit",
     "comment",
   ]);
-  expect(drafts.map((draft) => shownNowhere(draft, { ...read, isReading: true }))).toStrictEqual([
-    undefined,
-    undefined,
-    "comment",
-  ]);
+  expect(
+    drafts.map((draft) => shownNowhere(draft, { ...read, isReading: () => true })),
+  ).toStrictEqual([undefined, undefined, "comment"]);
+});
+
+test("while nothing's being written, neither a comment nor a reply is, and nothing shows nowhere", () => {
+  const gone = {
+    commentsIn: () => ({ editing: undefined }),
+    onLines: [],
+    isInTab: () => false,
+    isReading: (writing: BeingWritten) => isStillRead(writing, allRead),
+    fileOf: noFile,
+  };
+
+  expect(shownNowhere(nothingWritten, gone)).toBeUndefined();
+  expect([undefined, reply].map(commentIn)).toStrictEqual([undefined, undefined]);
+  expect([undefined, comment].map(replyIn)).toStrictEqual([undefined, undefined]);
+  expect([commentIn(edit), replyIn(replyEdit)]).toStrictEqual([edit, replyEdit]);
 });

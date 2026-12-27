@@ -2,7 +2,14 @@ import type { ReactElement, ReactNode } from "react";
 import { useCallback, useContext, useLayoutEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 
-import { commentIn, draftFile, draftList, replyIn, shownNowhere } from "./being-written";
+import {
+  commentIn,
+  draftFile,
+  draftList,
+  isStillRead,
+  replyIn,
+  shownNowhere,
+} from "./being-written";
 import type { BeingWritten } from "./being-written";
 import { BesideSidebar } from "./beside-sidebar";
 import type { CommentedRead } from "./commented-diffs";
@@ -19,7 +26,7 @@ import type { WrittenNowhere } from "./placing";
 import { PullReadContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import { isReading } from "./pull-said";
-import { holdsLinesOf } from "./pull-threads";
+import { holdsLinesOf, likelyFile } from "./pull-threads";
 import type { Questions } from "./questions";
 import {
   KeptRepliesContext,
@@ -49,9 +56,7 @@ export interface ReviewProviderProps extends Omit<ThreadSendingProps, "threads" 
   // Those pending, and what they're to be sent with.
   comments: readonly ReviewComment[];
   message: string;
-  // The files each group lists, as a comment pressed opens one, once they're listed: the worktree's
-  // groups', and as COMMITTED FILES, the branch's, and what opens a file of either.
-  listed: Opens | undefined;
+  // What opens a file that a group lists.
   onOpen: (file: OpenFile) => void;
   // What asks before a comment's deleted, or the review discarded, as before the panel's actions.
   questions: Questions;
@@ -69,6 +74,9 @@ export interface ReviewProviderProps extends Omit<ThreadSendingProps, "threads" 
 }
 
 interface ReviewingProps extends ReviewProviderProps {
+  // The files each group lists, as a comment pressed opens one, once they're listed: the worktree's
+  // groups', and as COMMITTED FILES, the branch's.
+  listed: Opens | undefined;
   // The pull request's threads, where they are here.
   threads: PullThreads;
   // What's being written.
@@ -80,9 +88,13 @@ interface ReviewingProps extends ReviewProviderProps {
 // What shows what's being written, and what opens that.
 interface WritingIn extends Pick<DraftPlace, "onOpen" | "keys" | "onPull"> {
   threads: PullThreads;
+  // The files the groups list, and whether the diffs of those comments are on are still being read.
+  listed: Opens | undefined;
+  isReadingDiffs: boolean;
   // What's being written on a line of the file at the path, as its diffs show it.
   commentsIn: (path: string) => Pick<FileComments, "editing">;
-  // The file whose diff shows the lines, if one that's listed does.
+  // The file whose diff shows the lines, if one that's listed does, or likely does, until it's read
+  // which does.
   fileOf: (target: CommentTarget) => FileInto | undefined;
 }
 
@@ -99,7 +111,7 @@ interface Writing {
 // written where that would be lost.
 function useWriting(
   { drafts, draft, box }: Drafting,
-  { threads, commentsIn, fileOf, onOpen, keys, onPull }: WritingIn,
+  { threads, listed, isReadingDiffs, commentsIn, fileOf, onOpen, keys, onPull }: WritingIn,
 ): Writing {
   const focus = useContext(KeyboardFocusContext);
   const pull = useContext(PullReadContext);
@@ -112,6 +124,13 @@ function useWriting(
 
   const place: DraftPlace = {
     fileOf: (writing) => draftFile(writing, threads.listed, fileOf),
+    isReading: (writing) =>
+      isStillRead(writing, {
+        threads: threads.listed,
+        isReadingThreads: pull.pullRequest !== undefined && isReading(pull),
+        isReadingDiffs,
+        listed,
+      }),
     listOf: (writing) => draftList(writing, inTab),
     onOpen,
     keys,
@@ -144,8 +163,8 @@ function useWriting(
     commentsIn,
     onLines: threads.onLines,
     isInTab: inTab,
-    isReading: pull.pullRequest !== undefined && isReading(pull),
     fileOf: place.fileOf,
+    isReading: place.isReading,
   });
 
   return { start, replies, nowhere };
@@ -170,7 +189,7 @@ export function Reviewing({
   keys,
   threads,
   drafting,
-  commented: { paths, diffOf, branch, versions },
+  commented: { paths, diffOf, isReading: isReadingDiffs, branch, versions },
   sidebar,
   sidebarHidden,
   children,
@@ -201,8 +220,12 @@ export function Reviewing({
 
   const { start, replies, nowhere } = useWriting(drafting, {
     threads,
+    listed,
+    isReadingDiffs,
     commentsIn,
-    fileOf: (target) => visitableOf([{ ...target, id: 0, body: "" }])[0]?.file,
+    fileOf: (target) =>
+      visitableOf([{ ...target, id: 0, body: "" }])[0]?.file ??
+      likelyFile(target, listed, isReadingDiffs),
     onOpen,
     keys,
     onPull: bar.onPull,

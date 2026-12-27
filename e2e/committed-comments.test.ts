@@ -13,7 +13,7 @@ import {
 import { expect, test } from "./fixtures";
 import { fileBar, heading, hunkBar, status } from "./keyboard";
 import { countOn, writeChanged } from "./numbered";
-import { box, button, line, row, selectLines } from "./panel";
+import { box, button, line, openFile, row, selectLines } from "./panel";
 import {
   comment,
   editor,
@@ -47,6 +47,30 @@ test("an added or unchanged line of the branch's committed diff is commented on 
   await expectBetween(page, "Keep this", "alpha", "bravo");
   await expect(button(page, "Review (2)")).toBeVisible();
   expect(status(repository)).toBe("");
+});
+
+test("a comment being written on a committed file asks in its box alone, and is gone back to from another file, though the branch has no pull request and no comment is pending", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+  commitFile(repository, "b.txt", "bee\n", "Add bee");
+
+  await app.openPanel();
+  await openFile(page, "COMMITTED FILES (2)", "a.txt");
+  await startComment(page, "delta");
+  await page.keyboard.type("Half a thought");
+  await page.keyboard.press("Escape");
+
+  await expect(button(page, "Discard draft?")).toBeVisible();
+
+  await openFile(page, "COMMITTED FILES (2)", "b.txt");
+  await startComment(page, "bee");
+
+  await expect(editor(page)).toBeFocused();
+  await expect(editor(page)).toHaveValue("Half a thought");
+  await expect(line(page, "delta")).toBeVisible();
 });
 
 test("no line of a comparison whose head isn't the worktree has a comment button, though the head is at HEAD's commit, nor shows the comments pending, which its files' rows don't count", async ({

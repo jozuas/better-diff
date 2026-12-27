@@ -94,6 +94,16 @@ function fileNow(
   return path === undefined ? undefined : { group: "committed", path, shows: selected };
 }
 
+// The file whose diff likely has the line, as a group lists it, while it's still being read which does:
+// the first that has its version.
+export function likelyFile(
+  target: CommentTarget,
+  opens: Opens | undefined,
+  isReading: boolean,
+): FileInto | undefined {
+  return isReading && opens !== undefined ? fileOf(target, opens) : undefined;
+}
+
 // The lines a thread shows under, each in the version of the file that has it: its own, from the
 // worktree's on, and then, where those are gone, those in their place.
 function linesOf({ on, change }: LinesPlace): CommentTarget[] {

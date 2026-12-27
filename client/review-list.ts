@@ -109,6 +109,8 @@ export interface OpensNow {
 export interface Opens extends Readonly<Record<GroupName, readonly string[]>> {
   from?: string | null | undefined;
   now?: OpensNow | undefined;
+  // Whether the committed ones are still to be listed, so that one that isn't may yet be.
+  isReading?: boolean | undefined;
 }
 
 // A file, by its path, and which of its diffs has a comment's line.

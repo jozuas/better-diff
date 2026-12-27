@@ -36,6 +36,12 @@ function opensNow({ selected, committed }: Compared): OpensNow | undefined {
   };
 }
 
+// The branch's committed files, by their paths, once they're listed, and whether they're still to be.
+export interface BranchFiles {
+  paths: readonly string[];
+  isReading: boolean;
+}
+
 // The files a comment pressed in the review opens one of, of what the tab compares, once the
 // uncommitted changes are listed: those the worktree's groups list, and as COMMITTED FILES, the
 // branch's, given, with where their diffs go from, and what's selected now. None while the head is
@@ -43,16 +49,17 @@ function opensNow({ selected, committed }: Compared): OpensNow | undefined {
 export function reviewOpens(
   compared: Compared | undefined,
   changes: Pick<Changes, WorktreeGroup> | undefined,
-  branch: readonly string[],
+  { paths, isReading }: BranchFiles,
 ): Opens | undefined {
   return takesComments(compared) && changes !== undefined
     ? {
         modified: changes.modified,
         untracked: changes.untracked,
         staged: changes.staged,
-        committed: branch,
+        committed: paths,
         from: branchBetween(compared)?.from,
         now: compared && opensNow(compared),
+        isReading,
       }
     : undefined;
 }

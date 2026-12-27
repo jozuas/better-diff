@@ -25,6 +25,7 @@ const otherHead = readCompared({
 });
 
 const listed = { modified: ["m"], untracked: ["u"], staged: ["s"] };
+const branchFiles = { paths: ["c"], isReading: false };
 
 // The uncommitted changes as listed, with what else the list says of them.
 const listedWithMore = { ...listed, repositories: listed };
@@ -45,26 +46,30 @@ const uncommented = [["with another head, as Files doesn't list them", otherHead
 test.each(commented)(
   "a comment pressed in the review opens a file of the uncommitted changes, or else of the branch's committed ones, from where the comparison starts, %s",
   (_, compared, from) => {
-    expect(reviewOpens(compared, listedWithMore, ["c"])).toStrictEqual({
+    expect(reviewOpens(compared, listedWithMore, branchFiles)).toStrictEqual({
       ...listed,
       committed: ["c"],
       from,
       now: undefined,
+      isReading: false,
     });
+    expect(reviewOpens(compared, listedWithMore, { paths: [], isReading: true })?.isReading).toBe(
+      true,
+    );
   },
 );
 
 test.each(uncommented)("a comment pressed in the review opens no file %s", (_, compared) => {
-  expect(reviewOpens(compared, listed, ["c"])).toBeUndefined();
+  expect(reviewOpens(compared, listed, branchFiles)).toBeUndefined();
 });
 
 test("a comment pressed in the review opens nothing until the uncommitted changes are listed", () => {
-  expect(reviewOpens(readCompared(), undefined, ["c"])).toBeUndefined();
+  expect(reviewOpens(readCompared(), undefined, branchFiles)).toBeUndefined();
 });
 
 // What's selected in Commits as a comment pressed in the review, or a thread in the sidebar, opens a file.
 function nowOf(given: Parameters<typeof readCompared>[0]) {
-  return reviewOpens(readCompared(given), listed, ["c"])?.now;
+  return reviewOpens(readCompared(given), listed, branchFiles)?.now;
 }
 
 const commit = selectedCommit();

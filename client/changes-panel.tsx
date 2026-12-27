@@ -2,20 +2,17 @@ import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
 import type { PluginTab } from "@getpaseo/plugin/client";
 import { useRpc } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
-import { notifyManager, useQuery, useQueryClient } from "@tanstack/react-query";
+import { notifyManager, useQueryClient } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useContext, useEffect, useId, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { changesRpc, versionRpc } from "../shared/changes";
-import { committedFilesRpc } from "../shared/comparison";
 import { applyFileRpc, applyGroupRpc, applyLinesRpc, applyModeRpc, diffRpc } from "../shared/diff";
 import type { Controls } from "./actions";
 import type { Server, Where } from "./apply";
-import { committedFilesQuery } from "./committed-files";
 import { committedIn, comparisonIn, listingIn, tabShown, tabTargets } from "./compared-model";
-import type { Compared } from "./compared-model";
 import { compareTargets } from "./comparison";
 import { confirmation } from "./confirmation";
 import { applyAndTell, controlsStore, runBusy } from "./controls";
@@ -37,7 +34,7 @@ import { readAt, refreshOf } from "./refresh";
 import { requests } from "./requests";
 import { reviewKeys } from "./review-keys";
 import { pendingCounts } from "./review-list";
-import { branchBetween, pendingShown, reviewOpens } from "./review-opens";
+import { pendingShown } from "./review-opens";
 import { ReviewProvider } from "./review-provider";
 import { ReviewedFiles } from "./reviewed-files";
 import type { MarkedRead } from "./reviewed-query";
@@ -53,27 +50,6 @@ import type { ReviewState } from "./workspace-review";
 type Listed = RpcOutput<typeof changesRpc>;
 
 type Diff = RpcOutput<typeof diffRpc>;
-
-// The paths of the branch's committed files, of what the tab compares, while comments are `pending`,
-// or a pull request has threads, any of which may be on one of them, which the review opens from
-// COMMITTED FILES where the uncommitted changes haven't it: none until they're listed, nor while the
-// head isn't the worktree.
-function useBranchFiles(
-  directory: string,
-  compared: Compared | undefined,
-  pending: boolean,
-): readonly string[] {
-  const { read } = useContext(PullReadContext);
-  const listFiles = useRpc(committedFilesRpc);
-  const branch = branchBetween(compared);
-
-  const files = useQuery({
-    ...committedFilesQuery(directory, branch, listFiles),
-    enabled: branch !== undefined && (pending || read !== undefined),
-  });
-
-  return useMemo(() => (files.data ?? []).map(({ path }) => path), [files.data]);
-}
 
 // Runs the actions the panel's buttons ask for, once confirmed where they ask for it, one at a time,
 // on the diff `shownDiff` gives where they act on the one shown, as read with whitespace changes
@@ -182,12 +158,6 @@ export function ChangesView({
   const queryClient = useQueryClient();
   const listing = listingIn(compared);
   const pending = useMemo(() => pendingCounts(review.comments), [review.comments]);
-  const branchFiles = useBranchFiles(directory, compared, review.comments.length > 0);
-
-  const opens = useMemo(
-    () => reviewOpens(compared, changes.data, branchFiles),
-    [compared, changes.data, branchFiles],
-  );
 
   const [panelWidth, setPanelWidth] = useState(Number.POSITIVE_INFINITY);
   const shownDiffs = useMemo(() => new Map<string, Diff>(), []);
@@ -297,7 +267,8 @@ export function ChangesView({
                 directory={directory}
                 workspace={workspace}
                 {...review}
-                listed={opens}
+                compared={compared}
+                changes={changes.data}
                 onOpen={sidebar.onShowFile}
                 questions={controls}
                 keys={reviewing}

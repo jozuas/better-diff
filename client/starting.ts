@@ -11,8 +11,10 @@ type Store = Pick<DraftStore, "now" | "put">;
 
 // Where what's being written shows, as moving focus to it finds it.
 export interface DraftPlace {
-  // The file whose diff shows what's written, if one that's listed does, and what opens it.
+  // The file whose diff shows what's written, if one that's listed does, or likely does, while it's
+  // still being read which does, and what opens it.
   fileOf: (writing: BeingWritten) => FileInto | undefined;
+  isReading: (writing: BeingWritten) => boolean;
   onOpen: (file: FileInto) => void;
   // What lists it, if anything does, and what opens and closes the review, and shows the pull
   // request's tab.
@@ -41,8 +43,14 @@ function toDraft(focus: Focus, { put }: Store, place: DraftPlace, draft: Held): 
   const { writing } = draft;
   const file = place.fileOf(writing);
   const list = place.listOf(writing);
-  const isUnderLine = writing.where === "line" && (file !== undefined || list === undefined);
-  const now = isUnderLine || writing.where === "review" ? writing : inList(writing);
+
+  const staysWhereItIs =
+    writing.where === "review" ||
+    file !== undefined ||
+    list === undefined ||
+    place.isReading(writing);
+
+  const now = staysWhereItIs ? writing : inList(writing);
 
   put({ ...draft, writing: now });
 
@@ -61,6 +69,7 @@ function toDraft(focus: Focus, { put }: Store, place: DraftPlace, draft: Held): 
         onOpen(file);
       });
     } else if (list === "review") {
+      put({ ...draft, writing: inList(writing) });
       keys.open();
     } else if (list === "pull") {
       put({ ...draft, writing: inList(writing) });
@@ -84,6 +93,7 @@ export function starting(
 
     const isLost =
       writing !== undefined &&
+      !now.isReading(writing) &&
       now.fileOf(writing) === undefined &&
       now.listOf(writing) === undefined;
 

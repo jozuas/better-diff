@@ -8,6 +8,7 @@ import type { WrittenNowhere } from "./placing";
 import type { ListedThread } from "./pull-threads";
 import { replyNowhere } from "./replying";
 import type { Replying } from "./replying";
+import type { Opens } from "./review-list";
 import type { FileComments, ThreadOnLines } from "./under-line";
 
 // What's being written, one at a time: a comment, or a reply to a thread of the pull request, or an
@@ -142,6 +143,34 @@ export function draftFile(
     : threads.find(({ thread }) => thread.id === writing.thread)?.file;
 }
 
+// What tells which diff shows what's being written, while any of it is still to be read.
+interface StillRead {
+  // The pull request's threads, and where each is here, once that's known.
+  threads: readonly Pick<ListedThread, "thread" | "place">[];
+  isReadingThreads: boolean;
+  // The diffs of the files comments are on, and the branch's.
+  isReadingDiffs: boolean;
+  // The files the groups list, once they are, of which the branch's may be still.
+  listed: Pick<Opens, "isReading"> | undefined;
+}
+
+// Whether it's still being read which diff shows what's being written, so that one may that isn't
+// known to: a reply's thread, and where that is here, or the diffs of the file a comment's on, and
+// whether a group lists it.
+export function isStillRead(
+  writing: BeingWritten,
+  { threads, isReadingThreads, isReadingDiffs, listed }: StillRead,
+): boolean {
+  if (listed?.isReading === true) {
+    return true;
+  }
+
+  return "target" in writing
+    ? isReadingDiffs
+    : isReadingThreads ||
+        threads.some(({ thread, place }) => thread.id === writing.thread && place === undefined);
+}
+
 // What lists what's being written, where it can be written though no diff shows its line.
 export type DraftList = "review" | "pull";
 
@@ -161,24 +190,30 @@ export function draftList(
 interface ShownUnder {
   // What's being written on a line of the file at the path, as its diffs show it.
   commentsIn: (path: string) => Pick<FileComments, "editing">;
-  // The pull request's threads that show under lines, and whether its tab lists one, by its ID, once
-  // they've been read, which a reply waits for.
+  // The pull request's threads that show under lines, and whether its tab lists one, by its ID.
   onLines: readonly ThreadOnLines[];
   isInTab: (thread: string) => boolean;
-  isReading: boolean;
-  // The file whose diff shows what's written, if one that's listed does.
+  // The file whose diff shows what's written, if one that's listed does, and whether it's still being
+  // read which does.
   fileOf: (writing: BeingWritten) => FileInto | undefined;
+  isReading: (writing: BeingWritten) => boolean;
 }
 
 // What's being written, if anything, while no box shows it, as while its line is changed or removed,
 // or its thread is on none now, or gone, or as it asks whether to discard it, while none of the files
-// listed shows it: the bar under the diff says so, and asks, as its box can't.
+// listed shows it: the bar under the diff says so, and asks, as its box can't. Not while it's still
+// being read whether one does.
 export function shownNowhere(
   { writing, losing }: HeldDraft,
   { commentsIn, onLines, isInTab, isReading, fileOf }: ShownUnder,
 ): WrittenNowhere | undefined {
-  const isUnlisted = losing === "asked" && fileOf(writing) === undefined;
-  const reply = isReading ? undefined : replyIn(writing);
+  if (writing === undefined) {
+    return undefined;
+  }
+
+  const isKnown = !isReading(writing);
+  const isUnlisted = isKnown && losing === "asked" && fileOf(writing) === undefined;
+  const reply = isKnown ? replyIn(writing) : undefined;
 
   return (
     writtenNowhere(commentIn(writing), isUnlisted ? undefined : commentsIn) ??
