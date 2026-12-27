@@ -47,10 +47,15 @@ async function readByHead(
     return pairs;
   }
 
-  const [fromPull, fromCommon] = await Promise.all([
-    pairsFrom(pull),
-    pairsFrom(await mergeBaseOf(directory, pull, head)),
-  ]);
+  // Awaited in here rather than between the two, where one that fails meanwhile would have nothing
+  // to hear of it, and stop the plugin.
+  async function pairsFromCommon(): Promise<Pairs> {
+    const pairs = await pairsFrom(await mergeBaseOf(directory, pull, head));
+
+    return pairs;
+  }
+
+  const [fromPull, fromCommon] = await Promise.all([pairsFrom(pull), pairsFromCommon()]);
 
   return { fromPull, fromCommon };
 }
