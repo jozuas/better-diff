@@ -163,13 +163,13 @@ test("until the pull request's read, though it can't be, it's said that it's bei
 
 const last: ReviewNotice = { severity: "warning", said: "Nothing was posted." };
 
-test("the review says what keeps it from being posted, or else what came of the last try", () => {
+test("the review says what came of the last try, over what keeps it from being posted", () => {
   const notice: ReviewNotice = { severity: "waiting", said: "Checking." };
   const stopped: PostState = { kind: "stopped", notice };
   const ready: PostState = { kind: "ready", review: postable() };
   const { last: none } = { last: undefined };
 
-  expect(noticesOf(stopped, last)).toStrictEqual([notice]);
+  expect(noticesOf(stopped, last)).toStrictEqual([last, notice]);
   expect([noticesOf(ready, last), noticesOf({ kind: "finding" }, last)]).toStrictEqual([
     [last],
     [last],
@@ -177,9 +177,10 @@ test("the review says what keeps it from being posted, or else what came of the 
   expect([noticesOf(ready, none), noticesOf(stopped, none)]).toStrictEqual([[], [notice]]);
 });
 
-test("what came of sending the review to an agent is said beside what keeps it from being posted", () => {
+test("what kept the last try from posting only until GitHub's read again isn't said with what does now", () => {
   const notice: ReviewNotice = { severity: "waiting", said: "Checking." };
-  const ofAgent = { ...last, isOfAgent: true };
+  const signedOut = { ...last, isUntilRead: true };
 
-  expect(noticesOf({ kind: "stopped", notice }, ofAgent)).toStrictEqual([ofAgent, notice]);
+  expect(noticesOf({ kind: "stopped", notice }, signedOut)).toStrictEqual([notice]);
+  expect(noticesOf({ kind: "finding" }, signedOut)).toStrictEqual([signedOut]);
 });

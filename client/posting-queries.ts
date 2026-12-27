@@ -3,7 +3,13 @@ import { keepPreviousData, skipToken } from "@tanstack/react-query";
 import type { QueryClient, SkipToken } from "@tanstack/react-query";
 
 import type { GitHubFailure } from "../shared/github";
-import type { Came, CommentPlace, commentPlacesRpc, settlePostingRpc } from "../shared/posting";
+import type {
+  Came,
+  CommentPlace,
+  commentPlacesRpc,
+  PostedTo,
+  settlePostingRpc,
+} from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import type { ThreadsRead } from "../shared/pull-threads";
 import { commentAfter } from "./after-pull";
@@ -102,15 +108,15 @@ const nothingLeft: Settling = { isSettled: true, attempt: null };
 
 // The query of whether what posting reviews of the workspace to its pull request left where it
 // stopped in between is settled, which asking settles where it can be, asked as the panel `shows`,
-// and again while it isn't, or couldn't be asked. Once it is, having not been, or where that's what
-// settled it, it says what came of it, as far as that's known, and of which attempt, if it was asked
-// about one: what's pending may have been posted after all.
+// and again while it isn't, or couldn't be asked. Once it is, having not been, or where nobody's been told
+// what came of one, it says what did, as far as that's known, the pull request that was to, and which
+// attempt that is, if there's one: what's pending may have been posted after all.
 export function settledQuery(
   workspace: string,
   pullRequest: PullRequest | undefined,
   shows: boolean,
   ask: AskSettled,
-  onSettled: (came: Came | null, pullRequest: PullRequest, attempt: string | null) => void,
+  onSettled: (came: Came | null, pullRequest: PostedTo, attempt: string | null) => void,
 ): SettledQuery {
   const queryKey = [
     "review settled",
@@ -135,7 +141,7 @@ export function settledQuery(
       }
 
       if (!before.isSettled || answer.came !== null) {
-        onSettled(answer.came, pullRequest, before.attempt);
+        onSettled(answer.came, answer.pullRequest ?? pullRequest, answer.attempt ?? null);
       }
 
       return nothingLeft;

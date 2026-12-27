@@ -8,9 +8,7 @@ import type { KeptReplies } from "../shared/kept-replies";
 import { keeping, keptIn } from "../shared/kept-review";
 import type { Kept, Metadata } from "../shared/kept-review";
 import { afterPosted } from "../shared/posted-message";
-import { postedSummary, verdict } from "../shared/posting";
-import type { Came } from "../shared/posting";
-import { pullRequest } from "../shared/pull-request";
+import { cameOfNone, postedSummary, postedTo, verdict } from "../shared/posting";
 import type { Reply } from "../shared/replies";
 import { changedBy } from "../shared/review";
 import type { Review, ReviewChange, ReviewComment } from "../shared/review";
@@ -29,15 +27,20 @@ import { readable } from "./kept";
 import { metadataOn } from "./workspace-metadata";
 import type { Host, InTurn, MetadataPatch } from "./workspace-metadata";
 
-// How many attempts that posted something a workspace keeps, the latest.
+// How many attempts that posted something a workspace keeps, the latest, and of those that posted nothing.
 const postedKept = 16;
+const endedKept = 4;
+
+// Set on an attempt until whoever has the workspace's panel open has been told what came of it.
+const isUntold = z.literal(true).exactOptional();
 
 // One that has started, and isn't known to be over.
 const started = z.object({
   state: z.literal("started"),
   // When, in milliseconds since 1970.
   at: z.int(),
-  pullRequest: pullRequest.pick({ host: true, repository: true, number: true }),
+  isUntold,
+  pullRequest: postedTo,
   commit: hash,
   verdict: verdict.default("COMMENT"),
   // The last review the viewer had posted to the pull request before it, by GitHub's ID, if any.
@@ -57,6 +60,9 @@ export type Started = z.infer<typeof started>;
 const posted = z.object({
   state: z.literal("posted"),
   at: z.int(),
+  isUntold,
+  // None in what an earlier version of the plugin kept.
+  pullRequest: postedTo.exactOptional(),
   items: z.array(z.string()),
   // The IDs of the comments and the replies that no longer pend as it did, for a client that hears of that
   // late: none that an earlier version of the plugin kept.
@@ -79,7 +85,18 @@ const posted = z.object({
 
 export type Posted = z.infer<typeof posted>;
 
-const attempt = z.discriminatedUnion("state", [started, posted]);
+// One that's over, and posted nothing, for what came of it to be told.
+const ended = z.object({
+  state: z.literal("ended"),
+  at: z.int(),
+  isUntold,
+  pullRequest: postedTo,
+  came: cameOfNone,
+});
+
+export type Ended = z.infer<typeof ended>;
+
+const attempt = z.discriminatedUnion("state", [started, posted, ended]);
 
 type Attempt = z.infer<typeof attempt>;
 
@@ -107,21 +124,28 @@ export function resolvingIn(attempts: Attempts): [string, Posted][] {
   );
 }
 
-// What came of the attempt with the ID, once all there is to settle is, by the attempts the workspace
-// keeps then: one it keeps as started still, or not at all, posted nothing. Null where it doesn't say.
-export function cameOf(attempts: Attempts, id: string): Came | null {
-  const each = attempts.get(id);
-
-  if (each?.state !== "posted") {
-    return { kind: "nothing" };
-  }
-
-  return each.summary === null ? null : { kind: "posted", ...each.summary };
+// Those that say what's been posted, or may be yet, each as it is but for whether it's been told.
+export function standingIn(attempts: Attempts): Attempts {
+  return new Map(
+    [...attempts].flatMap(([id, { isUntold: _isUntold, ...each }]) =>
+      each.state === "ended" ? [] : [[id, each]],
+    ),
+  );
 }
 
-// What of a workspace's metadata keeps the attempt, or forgets it.
-function keepingAttempt(id: string, now: Attempt | null): MetadataPatch {
+// What of a workspace's metadata keeps the attempt.
+function keepingAttempt(id: string, now: Attempt): MetadataPatch {
   return { [attemptKey(id)]: now };
+}
+
+// What of a workspace's metadata forgets the attempts in the state, but for as many as given, the latest.
+function forgetting(attempts: Attempts, state: Attempt["state"], but: number): MetadataPatch {
+  const forgotten = [...attempts]
+    .filter(([, each]) => each.state === state)
+    .toSorted(([, one], [, other]) => other.at - one.at)
+    .slice(but);
+
+  return Object.fromEntries(forgotten.map(([id]) => [attemptKey(id), null]));
 }
 
 // What a workspace keeps that's posted, and the attempts to.
@@ -225,7 +249,7 @@ type Cleared = Posted & { summary: Summary };
 // What's kept of an attempt that has posted the contents, whose replies are still to resolve their
 // threads, if any are to, with what's been written in the message since.
 function postedOf(
-  { at, verdict: given, pullRequest: { host } }: Started,
+  { at, verdict: given, pullRequest }: Started,
   done: Contents,
   since: MessageLeft["since"],
 ): Cleared {
@@ -234,6 +258,8 @@ function postedOf(
   return {
     state: "posted",
     at,
+    isUntold: true,
+    pullRequest,
     items: [...done.comments, ...done.replies].map((each) => each.kept),
     ids: [],
     message: done.message?.kept ?? null,
@@ -244,7 +270,7 @@ function postedOf(
       resolved: 0,
       unresolved: [],
     },
-    resolves: threads.length === 0 ? null : { host, threads },
+    resolves: threads.length === 0 ? null : { host: pullRequest.host, threads },
   };
 }
 
@@ -285,13 +311,8 @@ function keepingPosted(
   const left = leftOf(now, new Map([...now.attempts, [id, posting]]));
   const own = { ...posting, ids: goneFrom(now, left) };
 
-  const forgotten = [...now.attempts]
-    .filter(([, each]) => each.state === "posted")
-    .toSorted(([, one], [, other]) => other.at - one.at)
-    .slice(postedKept - 1);
-
   const patch = {
-    ...Object.fromEntries(forgotten.map(([each]) => [attemptKey(each), null])),
+    ...forgetting(now.attempts, "posted", postedKept - 1),
     ...keepingLeft(
       {
         ...now,
@@ -316,8 +337,9 @@ export type Finished = Resolved & Pick<Summary, "since">;
 // what this one can't read.
 export interface PostingOn {
   read: () => Promise<Postable>;
-  // Keeps the attempt, or with none, forgets it.
-  keep: (id: string, now: Started | null) => Promise<void>;
+  keep: (id: string, now: Started | Ended) => Promise<void>;
+  // Keeps that what came of the attempt with the ID is told, unless it's known to be.
+  told: (id: string) => Promise<void>;
   // Has what the attempt posted no longer pend, and gives what's kept of it.
   clear: (id: string, now: Started, posted: Contents) => Promise<Cleared>;
   // Keeps what came of resolving the threads of the replies it posted.
@@ -343,6 +365,19 @@ export function postingOn(host: Host, workspace: string, inTurn: InTurn): Postin
     read,
     keep: async (id, now) => {
       await setMetadata(keepingAttempt(id, now));
+    },
+    told: async (id) => {
+      const { attempts } = await read();
+      const now = attempts.get(id);
+
+      if (now?.isUntold) {
+        const { isUntold: _isUntold, ...told } = now;
+
+        await setMetadata({
+          ...forgetting(attempts, "ended", endedKept),
+          ...keepingAttempt(id, told),
+        });
+      }
     },
     clear: async (id, now, done) => {
       const kept = await inTurn(workspace, async () => {

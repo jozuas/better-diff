@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { host } from "../test/github";
 import { commentOn, isSo, newId, withPending } from "../test/pending-review";
 import type { Reviewing } from "../test/pending-review";
 import { replyOf } from "../test/replies";
@@ -116,6 +117,8 @@ test(
       await expect(cameOf(given.attempt)).resolves.toStrictEqual({
         isSettled: true,
         came: { kind: "nothing" },
+        attempt: given.attempt,
+        pullRequest: { host, repository: "ada/app", number: 1 },
       });
       await expect(postAll()).resolves.toMatchObject({ kind: "posted" });
       expect(posted()).toMatchObject(once);
@@ -166,7 +169,7 @@ test(
 
       workspace.fail(false);
 
-      await expect(cameOf(null)).resolves.toStrictEqual({
+      await expect(cameOf(null)).resolves.toMatchObject({
         isSettled: true,
         came: {
           kind: "posted",
@@ -177,6 +180,7 @@ test(
           resolved: 0,
           unresolved: [],
         },
+        pullRequest: { host, repository: "ada/app", number: 1 },
       });
       expect(posted()).toMatchObject([{ ...once[0], state: "APPROVED" }]);
       expect(pending()).toStrictEqual(nothing);

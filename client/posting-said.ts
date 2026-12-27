@@ -1,18 +1,16 @@
-import type { GitHubFailure } from "../shared/github";
-import type { Came, Verdict } from "../shared/posting";
+import type { Came, Unposted, Verdict } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import { bodyOf } from "../shared/review";
+import type { ReviewComment } from "./comments";
 import { messageCalled, sinceSaid } from "./message-since";
 import type { Outcome, PostableReview, Refusal } from "./posting";
-import type { Severity, Told } from "./posting-told";
-import { failureSaid, troubleSaid } from "./pull-said";
+import type { Told } from "./posting-told";
 import { unresolvedSaid, withThreads } from "./resolved-said";
 import { counted, listed, pendingAre } from "./review-text";
-import { whereSaid } from "./thread-listing";
 import type { Unfinished } from "./unfinished";
 import { needsSaid } from "./unfinished";
-
-type Named = Pick<PullRequest, "number" | "host">;
+import { same, toPull, unpostedSaid } from "./unposted-said";
+import type { Named } from "./unposted-said";
 
 // What a review has: how many comments and replies, and what its message is called, if it has one.
 interface Contents {
@@ -121,30 +119,6 @@ export function postQuestion(
   return `${asks}${withThreads("resolve", resolves)}, as ${viewer}?`;
 }
 
-function toPull({ number }: Pick<Named, "number">): string {
-  return `pull request #${number}`;
-}
-
-type Stopped = Extract<Outcome, { kind: "stopped" }>["why"];
-
-// Why nothing was posted, where something stopped it, and what to do about it.
-const stops: Record<Exclude<Stopped, "unsettled">, (to: string, isSent: boolean) => string> = {
-  pending: (to) =>
-    `Nothing was posted, as you have a review pending on ${to} on GitHub. Submit or discard it there first.`,
-  elsewhere: () =>
-    "Nothing was posted from here, as another client, or copy of Better Diff, is posting the review, or has.",
-  missing: (to) =>
-    `Nothing was posted, as the commits of ${to} aren't here, and couldn't be fetched. Try again once GitHub can be reached.`,
-  changed: (to) =>
-    `Nothing was posted, as ${to}, or the files here, changed meanwhile. Look at where the comments go now, and post them again.`,
-  edited: (_to, isSent) =>
-    isSent
-      ? "Nothing was posted, as the review was sent to an agent meanwhile."
-      : "Nothing was posted, as the review was changed meanwhile. Look it over, and post it again.",
-  tooFast: () =>
-    "GitHub is limiting how fast you post. Nothing was posted: try again in a few minutes.",
-};
-
 // What's posted, and with what, the branch the pull request was into as it was last read, and whether a
 // review was sent to an agent while it was being posted.
 export interface Posted {
@@ -153,10 +127,6 @@ export interface Posted {
   review: PostableReview;
   into: string;
   isSent: boolean;
-}
-
-function same(severity: Severity, said: string): Told {
-  return { severity, said, toast: said };
 }
 
 function postedSaid(
@@ -207,96 +177,6 @@ function postedSaid(
   };
 }
 
-// What GitHub says of a thread it no longer has, as one deleted since the pull request was read.
-const threadGone = /\bcould not resolve to a node\b.*'PRRT_/iu;
-
-// What GitHub says of a comment's line, or its file, that it has no place for, though git does.
-const lineRefused = /\b(?:line|path) could not be resolved/iu;
-
-// Why the review wasn't posted, where GitHub refused it, by the reason that gives, and where that's a
-// comment's line, whose that is, which is known of one alone, or a thread's that's gone, what to do.
-function refusedSaid(reason: string, { review: { comments }, into }: Posted): Told {
-  if (threadGone.test(reason)) {
-    return same(
-      "error",
-      "Nothing was posted, as a thread you reply to was deleted meanwhile. The rest can be posted again.",
-    );
-  }
-
-  if (!lineRefused.test(reason)) {
-    const said = "Nothing was posted, as GitHub refused the review";
-
-    return { severity: "error", said: `${said}.`, toast: `${said}: ${reason}`, reason };
-  }
-
-  const [only, ...others] = comments;
-
-  const said =
-    only === undefined || others.length > 0
-      ? "GitHub refused the line of one of the comments, and doesn't say which. Nothing was posted: delete the one it may be, or send the review to an agent instead."
-      : `GitHub refused the comment's line, ${whereSaid({ target: only.comment, path: only.comment.path })}. Nothing was posted.`;
-
-  return { ...same("error", said), into };
-}
-
-// What to do for a review to be posted, where GitHub couldn't be asked to.
-const unasked: Record<
-  "missing" | "signedOut" | "unauthorized",
-  (to: string, host: string) => string
-> = {
-  missing: (to) => `Nothing was posted. Install GitHub's CLI, \`gh\`, to post to ${to}.`,
-  signedOut: (to, host) =>
-    `Nothing was posted. Sign in with \`gh auth login --hostname ${host}\` to post to ${to}.`,
-  unauthorized: (to) =>
-    `Nothing was posted. Authorize your sign-in to GitHub for this organization to post to ${to}.`,
-};
-
-// What stopped the review from being posted, but where an earlier one isn't settled, which the review says
-// for as long as it isn't.
-function stoppedSaid(
-  { why, url }: Extract<Outcome, { kind: "stopped" }>,
-  { pullRequest, isSent }: Posted,
-): Told | undefined {
-  return why === "unsettled"
-    ? undefined
-    : {
-        ...same("warning", stops[why](toPull(pullRequest), isSent)),
-        url: url ?? undefined,
-        isUntilRead: why === "pending",
-      };
-}
-
-// What's said where GitHub couldn't be asked to post a review, or couldn't do it.
-function failedSaid(
-  failure: Exclude<GitHubFailure, { kind: "refused" }>,
-  pullRequest: Named,
-): Told {
-  return "reason" in failure
-    ? {
-        ...same("error", `Nothing was posted: ${troubleSaid(failure)}.`),
-        reason: failure.reason,
-      }
-    : {
-        ...same("error", unasked[failure.kind](toPull(pullRequest), pullRequest.host)),
-        ...(failure.kind === "unauthorized" && { url: failure.url }),
-        isUntilRead: true,
-      };
-}
-
-// What's said, until the pull request's read again, where it couldn't be read as it's to be asked whether to
-// post a review to it: it couldn't be posted either.
-export function unreadSaid(failure: GitHubFailure, pullRequest: Named): Told {
-  const told =
-    failure.kind === "refused"
-      ? {
-          ...same("error", `Nothing was posted: ${failureSaid(pullRequest, failure).said}.`),
-          reason: failure.reason,
-        }
-      : failedSaid(failure, pullRequest);
-
-  return { ...told, isUntilRead: true };
-}
-
 // What's said once posting a review is over: what was posted, and how many of its comments weren't, or
 // why it wasn't, and what to do about it. Nothing where it isn't known whether it was, which the review
 // says for as long as it's being found out.
@@ -309,22 +189,43 @@ export function toldOf(outcome: Outcome, posted: Posted): Told | undefined {
     return postedSaid(posted, outcome);
   }
 
-  if (outcome.kind === "stopped") {
-    return stoppedSaid(outcome, posted);
-  }
+  const comments = posted.review.comments.map(({ comment }) => comment);
 
-  return outcome.kind === "refused"
-    ? refusedSaid(outcome.reason, posted)
-    : failedSaid(outcome, posted.pullRequest);
+  return unpostedSaid(outcome, { ...posted, comments });
 }
 
 function lowered(said: string): string {
   return said.slice(0, 1).toLowerCase() + said.slice(1);
 }
 
-// What's said once it's known what came of a try GitHub didn't answer: what got there, or that nothing
-// did, or where that isn't known either, that it's over.
-export function cameSaid(came: Came | null, pullRequest: Named): Told {
+// What's said where nothing got to the pull request, and why, as it's said of a review that's just been
+// tried to be posted, where that's known, by the comments that still pend: but not what's read again, as
+// that GitHub's signed out of, which can be otherwise by now.
+function nothingSaid(
+  why: Unposted | undefined,
+  pullRequest: Named,
+  comments: readonly ReviewComment[],
+): Told {
+  const said = `Your review didn't get to ${toPull(pullRequest)}`;
+  const told = why && unpostedSaid(why, { pullRequest, comments });
+
+  return told === undefined || told.isUntilRead === true
+    ? {
+        severity: "warning",
+        said: "It didn't get there, and nothing was posted.",
+        toast: `${said}, and nothing was posted.`,
+      }
+    : { ...told, toast: `${said}. ${told.toast}` };
+}
+
+// What's said once it's known what came of a try that nobody was told of, as GitHub didn't answer, or
+// Paseo was reloaded: what got there, or that nothing did, or where that isn't known either, that it's
+// over. Nothing of one that's another's to say.
+export function cameSaid(
+  came: Came | null,
+  pullRequest: Named,
+  comments: readonly ReviewComment[],
+): Told | undefined {
   const to = toPull(pullRequest);
 
   if (came === null) {
@@ -332,16 +233,16 @@ export function cameSaid(came: Came | null, pullRequest: Named): Told {
   }
 
   if (came.kind === "nothing") {
-    return {
-      severity: "warning",
-      said: "It didn't get there, and nothing was posted.",
-      toast: `Your review didn't get to ${to}, and nothing was posted.`,
-    };
+    return nothingSaid(came.why, pullRequest, comments);
   }
 
-  const { comments, replies, hasMessage, since, verdict, resolved, unresolved } = came;
+  if (came.kind === "another") {
+    return undefined;
+  }
+
+  const { hasMessage, since, verdict, resolved, unresolved } = came;
   const message = messageCalled(hasMessage, since);
-  const contents = contentsOf({ comments, replies, message });
+  const contents = contentsOf({ comments: came.comments, replies: came.replies, message });
   const did = `${lowered(verdicts[verdict].did(contents))}${withThreads("resolved", resolved)}`;
   const stay = unresolvedSaid(unresolved, pullRequest);
 

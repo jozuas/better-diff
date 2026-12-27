@@ -28,7 +28,6 @@ test("what came of sending the review to an agent matters as the toast of it did
       severity,
       said: "Sent.",
       toast: "Sent.",
-      isOfAgent: true,
     })),
   );
 });

@@ -110,11 +110,11 @@ export function postStateOf(
     : { kind: "ready", review: postableOf(pending, places, read) };
 }
 
-// What the review says at its top: what came of the last try to send it to an agent, or to post it, unless
-// something keeps it from being posted, which is said then.
+// What the review says at its top: what came of the last try to send it to an agent, or to post it, over
+// what keeps it from being posted, if something does, which says what's so only until GitHub's read again.
 export function noticesOf(state: PostState, last: ReviewNotice | undefined): ReviewNotice[] {
   const stops = state.kind === "stopped" ? [state.notice] : [];
-  const says = last !== undefined && (stops.length === 0 || last.isOfAgent === true);
+  const says = last !== undefined && (stops.length === 0 || last.isUntilRead !== true);
 
   return says ? [last, ...stops] : stops;
 }

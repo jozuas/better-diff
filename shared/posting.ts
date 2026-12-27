@@ -103,22 +103,8 @@ export const postedSummary = z.object({
   unresolved: z.array(notResolved),
 });
 
-// What came of posting a review.
-const posting = z.discriminatedUnion("kind", [
-  // Posted, with its page. What was posted no longer pends once this is answered.
-  z.object({
-    kind: z.literal("posted"),
-    url: z.string(),
-    comments: z.int(),
-    replies: z.int(),
-    // Why each of the others given wasn't.
-    left: z.array(unpostable),
-    since,
-    // How many threads the replies posted had resolved, and those they were to, but aren't.
-    resolved: z.int(),
-    unresolved: z.array(notResolved),
-  }),
-  // Nothing was, and why:
+// Why nothing was posted.
+const unposted = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("stopped"),
     why: z.enum([
@@ -145,6 +131,26 @@ const posting = z.discriminatedUnion("kind", [
   ...gitHubFailure.options,
 ]);
 
+export type Unposted = z.infer<typeof unposted>;
+
+// What came of posting a review.
+const posting = z.discriminatedUnion("kind", [
+  // Posted, with its page. What was posted no longer pends once this is answered.
+  z.object({
+    kind: z.literal("posted"),
+    url: z.string(),
+    comments: z.int(),
+    replies: z.int(),
+    // Why each of the others given wasn't.
+    left: z.array(unpostable),
+    since,
+    // How many threads the replies posted had resolved, and those they were to, but aren't.
+    resolved: z.int(),
+    unresolved: z.array(notResolved),
+  }),
+  ...unposted.options,
+]);
+
 export type Posting = z.infer<typeof posting>;
 
 // Posts the comments, at the places the view showed they go, and the replies, as one review, once,
@@ -165,24 +171,42 @@ export const postReviewRpc = defineRpc({
   output: posting,
 });
 
-// What came of an attempt that wasn't known to have posted anything, once that's known.
+// What came of an attempt that posted nothing: that, and why, where that's known, or that it's another
+// attempt's to say, as where that has posted the same, or approved, at the same moment.
+export const cameOfNone = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("nothing"), why: unposted.exactOptional() }),
+  z.object({ kind: z.literal("another") }),
+]);
+
+// What came of an attempt, once that's known.
 const came = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("posted"), ...postedSummary.shape }),
-  z.object({ kind: z.literal("nothing") }),
+  ...cameOfNone.options,
 ]);
 
 export type Came = z.infer<typeof came>;
 
+// The pull request that an attempt is to.
+export const postedTo = pullRequest.pick({ host: true, repository: true, number: true });
+
+export type PostedTo = z.infer<typeof postedTo>;
+
 // Settles what posting reviews from the workspace left where it stopped in between: has what was
 // posted no longer pend, and deletes what wasn't from GitHub. Answers whether there's nothing left, and
-// if so, what came of the attempt asked about, or with none, of the one it settled, if it did one, or
-// else which it is that's to be asked about next. Asked about one that's being posted, it answers once
-// that's over, and asked about none meanwhile, at once, with which it is.
+// if so, what came of the attempt asked about, or with none, of the first that nobody's been told what
+// came of, if there's one, or else which it is that's to be asked about next. Asked about one that's being posted, it answers once that's over, and asked about none
+// meanwhile, at once, with which it is.
 export const settlePostingRpc = defineRpc({
   name: "review.settle",
   input: z.object({ workspace: z.string(), pullRequest, attempt: attemptId.nullable() }),
   output: z.discriminatedUnion("isSettled", [
-    z.object({ isSettled: z.literal(true), came: came.nullable() }),
+    z.object({
+      isSettled: z.literal(true),
+      came: came.nullable(),
+      // Which attempt that is, if there's one, and the pull request that was to, where that's known.
+      attempt: attemptId.exactOptional(),
+      pullRequest: postedTo.exactOptional(),
+    }),
     z.object({
       isSettled: z.literal(false),
       attempt: attemptId.nullable(),
@@ -195,4 +219,12 @@ export const settlePostingRpc = defineRpc({
         .exactOptional(),
     }),
   ]),
+});
+
+// Has a workspace keep that whoever has its panel open has been told what came of an attempt, so that it
+// isn't told again.
+export const postingToldRpc = defineRpc({
+  name: "review.told",
+  input: z.object({ workspace: z.string(), attempt: attemptId }),
+  output: z.object({}),
 });

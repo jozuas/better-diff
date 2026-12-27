@@ -275,6 +275,31 @@ test(
 );
 
 test(
+  "what came of an approval that finds one there already isn't said by it, but by the one that's there, once",
+  async () => {
+    await withPending(async ({ input, post, cameOf, told }) => {
+      const given = { ...(await input()), verdict: "APPROVE" } as const;
+      const again = { ...(await input()), verdict: "APPROVE" } as const;
+
+      await expect(Promise.all([post(given), post(again)])).resolves.toMatchObject([
+        { kind: "posted" },
+        { kind: "posted" },
+      ]);
+      await expect(cameOf(again.attempt)).resolves.toMatchObject({ came: { kind: "another" } });
+      await expect(cameOf(null)).resolves.toMatchObject({
+        came: { verdict: "APPROVE" },
+        attempt: given.attempt,
+      });
+
+      await told(given.attempt);
+
+      await expect(cameOf(null)).resolves.toStrictEqual({ isSettled: true, came: null });
+    });
+  },
+  timeout,
+);
+
+test(
   "an approval that says nothing is posted once for a commit, until the viewer says otherwise",
   async () => {
     await withPending(async ({ github, repository, url, postAll, posted }) => {

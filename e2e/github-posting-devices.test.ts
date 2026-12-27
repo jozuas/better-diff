@@ -6,7 +6,15 @@ import { askAbout, openDiscussed, threadSaying } from "./discussed";
 import { expect, test } from "./fixtures";
 import { cutting } from "./messages";
 import { button } from "./panel";
-import { confirmButton, notice, postAs, postButton, postQuestion } from "./posting";
+import {
+  confirmButton,
+  notice,
+  openEmptyReview,
+  postAs,
+  postButton,
+  postQuestion,
+  verdictOption,
+} from "./posting";
 import {
   agentItem,
   agentMenu,
@@ -60,6 +68,52 @@ test("two devices that post the same review at once post it once", async ({
   expect(await pull.reviews()).toMatchObject([
     { author: "bob" },
     { author: viewer, comments: [{ body: "Not needed" }] },
+  ]);
+});
+
+test("two devices that approve at once approve once, and neither says that it didn't get there", async ({
+  app,
+  otherDevice,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await askAbout(repository, pullRequest);
+  const pages = [page, otherDevice.page];
+
+  await openDiscussed(page, app, pull);
+  await otherDevice.app.openPanel();
+  await Promise.all(
+    pages.map(async (each) => {
+      const opened = await openEmptyReview(each);
+
+      await verdictOption(opened, "Approve").click();
+      await postButton(opened, "Approve").click();
+      await expect(confirmButton(opened, "Approve")).toBeEnabled();
+    }),
+  );
+
+  const release = await pull.hold("submitPullRequestReview");
+
+  await Promise.all(
+    pages.map(async (each) => {
+      await confirmButton(review(each), "Approve").click();
+    }),
+  );
+  await pull.askedFor("submitPullRequestReview");
+  await release();
+
+  await Promise.all(
+    pages.map(async (each) => {
+      await expect(
+        each.getByText("Approved pull request #12.", { exact: true }).first(),
+      ).toBeVisible();
+      await expect(each.getByText(/didn't get|othing was posted/u)).toHaveCount(0);
+    }),
+  );
+  expect(await pull.reviews()).toMatchObject([
+    { author: "bob" },
+    { author: viewer, state: "APPROVED" },
   ]);
 });
 

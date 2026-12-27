@@ -270,7 +270,7 @@ test("what came of a try is asked by the ID of the one that's left, and said onc
       { isSettled: true, came: null },
       { isSettled: false, attempt: "a1" },
       { isSettled: false, attempt: "a1" },
-      { isSettled: true, came: nothing },
+      { isSettled: true, came: nothing, attempt: "a1" },
       { isSettled: true, came: null },
     ),
   ).resolves.toStrictEqual({ asked: [null, null, "a1", "a1", null], said: [[nothing, 12, "a1"]] });
@@ -278,14 +278,20 @@ test("what came of a try is asked by the ID of the one that's left, and said onc
 
 test("a review that's being posted is asked about by its ID, which says what came of it once it's over", async () => {
   await expect(
-    saidAfter(isPosted, { isSettled: true, came: nothing }, { isSettled: true, came: null }),
+    saidAfter(
+      isPosted,
+      { isSettled: true, came: nothing, attempt: "a1" },
+      { isSettled: true, came: null },
+    ),
   ).resolves.toStrictEqual({ asked: [null, "a1", null], said: [[nothing, 12, "a1"]] });
 });
 
-test("what came of a try is said where asking settles it at once, and that it's settled where it isn't known what", async () => {
-  await expect(saidAfter({ isSettled: true, came: nothing })).resolves.toMatchObject({
-    said: [[nothing, 12, null]],
-  });
+test("what came of a try is said where it's settled as it's asked, with the pull request that was to, and that it's settled where it isn't known what", async () => {
+  const another = { host: "github.com", repository: "octo/sample", number: 7 };
+
+  await expect(
+    saidAfter({ isSettled: true, came: nothing, attempt: "a1", pullRequest: another }),
+  ).resolves.toMatchObject({ said: [[nothing, 7, "a1"]] });
   await expect(
     saidAfter({ isSettled: false, attempt: null }, { isSettled: true, came: null }),
   ).resolves.toMatchObject({ said: [[null, 12, null]] });

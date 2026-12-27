@@ -72,19 +72,27 @@ test("a review that's being posted says so though Paseo reloads, with nothing to
   ]);
 });
 
-test("a review that was being posted as Paseo reloaded, and that GitHub refuses then, says that nothing was posted, and can be posted again", async ({
-  app,
-  page,
-  pullRequest,
-  repository,
-}) => {
-  const pull = await askAbout(repository, pullRequest);
+const refused = "Nothing was posted, as GitHub refused the review.";
+
+// Has GitHub refuse the review as it's started, saying "Not now".
+async function refuseStart(pull: PullOnGitHub): Promise<void> {
   const errors = [{ type: "UNPROCESSABLE", message: "Not now" }];
 
   await pull.fail({
     of: "addPullRequestReview",
     answer: { body: JSON.stringify({ data: { addPullRequestReview: null }, errors }) },
   });
+}
+
+test("a review that was being posted as Paseo reloaded, and that GitHub refuses then, says that nothing was posted, and why, and can be posted again", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await askAbout(repository, pullRequest);
+
+  await refuseStart(pull);
 
   const release = await postHeld(page, app, pull, "addPullRequestReview");
 
@@ -95,9 +103,44 @@ test("a review that was being posted as Paseo reloaded, and that GitHub refuses 
   await expect(notice(opened, posting)).toBeVisible();
   await release();
 
-  await expect(notice(opened, "It didn't get there, and nothing was posted.")).toBeVisible();
+  await expect(notice(opened, refused)).toContainText("Not now");
   await expect(pending(opened, "Not needed")).toBeVisible();
   await expect(postButton(opened)).toBeEnabled();
+  expect(await pull.reviews()).toMatchObject([{ author: "bob" }]);
+});
+
+test("what came of a review that nobody was told of, as Paseo showed something else by then, is said as the panel's opened next, and why, once", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await askAbout(repository, pullRequest);
+
+  await refuseStart(pull);
+
+  const release = await postHeld(page, app, pull, "addPullRequestReview");
+
+  await page.reload();
+  await expect(page.getByText(posting, { exact: true })).toBeVisible();
+  await page.goto("about:blank");
+  await release();
+  await app.openPanel();
+
+  await expect(
+    page.getByText(`Your review didn't get to pull request #12. ${refused.slice(0, -1)}: Not now`, {
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  const opened = await openReview(page, 1);
+
+  await expect(notice(opened, refused)).toContainText("Not now");
+
+  await page.reload();
+  await openReview(page, 1);
+  await expect(postButton(opened)).toBeEnabled();
+  await expect(notice(opened, refused)).toHaveCount(0);
   expect(await pull.reviews()).toMatchObject([{ author: "bob" }]);
 });
 

@@ -302,7 +302,7 @@ test("the review needs nothing while it's on its way, though what it had is gone
   ]);
 });
 
-test("the review says what came of the last try, unless something keeps it from being posted", () => {
+test("the review says what came of the last try, over what keeps it from being posted", () => {
   const last = {
     severity: "warning",
     said: "2 comments are still pending.",
@@ -313,7 +313,10 @@ test("the review says what came of the last try, unless something keeps it from 
   const trying = { ...idle, last };
 
   expect(viewOf({ trying }).notices).toStrictEqual([last]);
-  expect(viewOf({ trying, state: { kind: "stopped", notice } }).notices).toStrictEqual([notice]);
+  expect(viewOf({ trying, state: { kind: "stopped", notice } }).notices).toStrictEqual([
+    last,
+    notice,
+  ]);
 });
 
 test("what's being written in the review is told apart by what it's of", () => {

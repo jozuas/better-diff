@@ -21,7 +21,9 @@ export const pullRequest = z.object({
 export type PullRequest = z.infer<typeof pullRequest>;
 
 // What tells the pull request apart from the others the workspace's branch may have had, or from none.
-export function pullKey(pull: PullRequest | undefined): string {
+export function pullKey(
+  pull: Pick<PullRequest, "host" | "repository" | "number"> | undefined,
+): string {
   return pull === undefined ? "" : `${pull.host}/${pull.repository}#${pull.number}`;
 }
 

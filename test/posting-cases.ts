@@ -124,7 +124,10 @@ function inputOf(attempt: string, items: readonly Item[]): Input {
 }
 
 // A copy of the plugin of its own, started in a stage.
-function copyOf({ reviews, resolve }: Asked, stage: number): ReturnType<typeof postings> {
+function copyOf(
+  { reviews, resolve }: Asked,
+  stage: number,
+): Pick<ReturnType<typeof postings>, "post" | "settle"> {
   const { post, settle } = postings(inTurns(), {
     reviewsOf: () => reviews,
     placesOf: async ({ comments: placed }) => {

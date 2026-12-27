@@ -7,7 +7,7 @@ import type { Input } from "../server/to-post";
 import { inTurns } from "../server/workspace-metadata";
 import { keepingReplies, repliesKeptIn } from "../shared/kept-replies";
 import { keeping, keptIn } from "../shared/kept-review";
-import { postReviewRpc, settlePostingRpc } from "../shared/posting";
+import { postingToldRpc, postReviewRpc, settlePostingRpc } from "../shared/posting";
 import type { Posting } from "../shared/posting";
 import type { Reply } from "../shared/replies";
 import type { CommentTarget, Review, ReviewComment, SeenThread } from "../shared/review";
@@ -49,6 +49,8 @@ interface Server {
   settle: () => Promise<boolean>;
   // Settles what's left, and says what came of the attempt, or of the first that's left.
   cameOf: (attempt: string | null) => Promise<RpcOutput<typeof settlePostingRpc>>;
+  // Has the workspace keep that what came of the attempt is told.
+  told: (attempt: string) => Promise<void>;
 }
 
 export interface Reviewing extends Opened, Server {
@@ -71,7 +73,7 @@ export interface Reviewing extends Opened, Server {
 }
 
 function serverOf(workspace: ReviewHost): Server {
-  const { post, settle } = postings(inTurns());
+  const { post, settle, told } = postings(inTurns());
 
   async function cameOf(attempt: string | null): Promise<RpcOutput<typeof settlePostingRpc>> {
     const whole = settlePostingRpc.input.parse({ workspace: "w", pullRequest, attempt });
@@ -91,6 +93,9 @@ function serverOf(workspace: ReviewHost): Server {
       return isSettled;
     },
     cameOf,
+    told: async (attempt) => {
+      await told(postingToldRpc.input.parse({ workspace: "w", attempt }), workspace);
+    },
   };
 }
 

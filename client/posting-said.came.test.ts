@@ -4,7 +4,8 @@ import type { Posting, Verdict } from "../shared/posting";
 import { placedComments, postable, pullRequest } from "../test/posting";
 import { replyOf } from "../test/replies";
 import type { Outcome } from "./posting";
-import { toldOf, unreadSaid } from "./posting-said";
+import { toldOf } from "./posting-said";
+import { unreadSaid } from "./unposted-said";
 
 const url = "https://github.com/octo/sample/pull/12#pullrequestreview-1";
 

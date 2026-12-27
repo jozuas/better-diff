@@ -211,7 +211,7 @@ test.each<[string, Stopping]>([
     },
   ],
 ])(
-  "nothing's posted, or left on GitHub, and all of it pends on, where %s",
+  "nothing's posted, or left on GitHub, and all of it pends on, and why is said to whoever settles it next, where %s",
   async (_, stopping) => {
     await withPending(async (reviewing) => {
       reviewing.keep(stopping.pending);
@@ -221,7 +221,11 @@ test.each<[string, Stopping]>([
       await expect(stopping.post(reviewing)).resolves.toStrictEqual(stopping.answer);
       expect(reviewing.posted()).toStrictEqual([]);
       expect(reviewing.pending()).toStrictEqual(before);
-      await expect(reviewing.settle()).resolves.toBe(true);
+      await expect(reviewing.cameOf(null)).resolves.toMatchObject({
+        isSettled: true,
+        came: { kind: "nothing", why: stopping.answer },
+        pullRequest: { repository: "ada/app", number: 1 },
+      });
     }, "octocat");
   },
   timeout,

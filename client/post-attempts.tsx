@@ -6,11 +6,11 @@ import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 
 import { startedAttempt } from "../shared/attempts-kept";
-import { settlePostingRpc } from "../shared/posting";
-import type { Came, Verdict } from "../shared/posting";
+import { postingToldRpc, settlePostingRpc } from "../shared/posting";
+import type { Came, PostedTo, Verdict } from "../shared/posting";
 import { pullKey } from "../shared/pull-request";
-import type { PullRequest } from "../shared/pull-request";
 import { attemptsMade } from "./attempts-made";
+import type { ReviewComment } from "./comments";
 import { noticeFor, onceClosed, shownOnce, stillTold, toldNow } from "./last-told";
 import type { LastTold, PendingNow } from "./last-told";
 import { oneAtATime } from "./one-at-a-time";
@@ -57,7 +57,7 @@ export interface Attempts extends Trying, SettledNow {
 interface PostAttemptsProps {
   workspace: string;
   // What's pending.
-  pending: PendingNow;
+  pending: PendingNow & { comments: readonly ReviewComment[] };
   // Runs once a review's been posted.
   onPosted: () => void;
   // What shows the review.
@@ -99,21 +99,42 @@ function useVerdict(pull: string): [Verdict, (verdict?: Verdict) => void] {
 // Of all of the page's panels.
 const made = attemptsMade();
 
+// What has the workspace keep that what came of the attempt, if it's of one, has been told, so that no panel
+// opened later tells it.
+function useKeepTold(workspace: string): (attempt: string | null) => void {
+  const told = useRpc(postingToldRpc);
+
+  async function keep(attempt: string): Promise<void> {
+    try {
+      await told({ workspace, attempt });
+    } catch {
+      // A panel opened later tells it again.
+    }
+  }
+
+  return (attempt) => {
+    if (attempt !== null) {
+      made.said(attempt);
+      void keep(attempt);
+    }
+  };
+}
+
 // Whether posting's settled, asked again as the workspace says that a review's being posted, but by this
-// page, and what has it be asked what came of an attempt. Says what came of one but of this page's.
+// page, and what has it be asked what came of an attempt. Says what came of one but of this page's, once.
 function useSettled(
   workspace: string,
   shows: boolean,
-  onCame: (came: Came | null, pullRequest: PullRequest) => void,
+  onCame: (came: Came | null, pullRequest: PostedTo, attempt: string | null) => void,
 ): SettledNow & Pick<Attempts, "onUnsettled"> {
   const { pullRequest } = useContext(PullReadContext);
   const client = useQueryClient();
   const settle = useRpc(settlePostingRpc);
   const started = useWorkspace(workspace, ({ metadata }) => startedAttempt(metadata));
 
-  const query = settledQuery(workspace, pullRequest, shows, settle, (came, of, attempt) => {
+  const query = settledQuery(workspace, pullRequest, shows, settle, (came, to, attempt) => {
     if (made.isOthers(attempt)) {
-      onCame(came, of);
+      onCame(came, to, attempt);
     }
   });
 
@@ -170,30 +191,49 @@ export function PostAttempts({
     };
   }, [open, setTold]);
 
-  function tellIn(came: Told, showsReview: boolean): void {
+  // Whether the review of the pull request with the key shows.
+  function showsOf(of: string): boolean {
+    return isOpen() && of === pull;
+  }
+
+  // Says what came of what was sent, or posted to the pull request with the key, if there's anything to say.
+  function tellOf(of: string, came: Told | undefined, showsReview: boolean): void {
+    if (came === undefined) {
+      return;
+    }
+
     const { toasts, last: notice } = sayingOf(came, showsReview);
 
     for (const toasted of toasts) {
       toast.show(saidPlain(toasted.toast), toastOptions(toasted));
     }
 
-    setTold(toldNow(notice, pull, showsReview));
+    setTold(toldNow(notice, of, showsReview));
   }
 
   function tell(came: Told): void {
-    tellIn(came, isOpen());
+    tellOf(pull, came, isOpen());
   }
 
-  function onPosted(): void {
-    onVerdict();
+  // The verdict is for the branch's pull request, which it needn't have been.
+  function onPostedTo(of: string): void {
+    if (of === pull) {
+      onVerdict();
+    }
+
     onAnyPosted();
   }
 
-  const { settled, unchecked, onUnsettled } = useSettled(workspace, shows, (came, of) => {
-    tell(cameSaid(came, of));
+  const keepTold = useKeepTold(workspace);
+
+  const { settled, unchecked, onUnsettled } = useSettled(workspace, shows, (came, to, attempt) => {
+    const of = pullKey(to);
+
+    tellOf(of, cameSaid(came, to, pending.comments), showsOf(of));
+    keepTold(attempt);
 
     if (came?.kind === "posted") {
-      onPosted();
+      onPostedTo(of);
     }
 
     void onRefresh();
@@ -205,9 +245,7 @@ export function PostAttempts({
 
       const { told: came, isOver } = await attempt();
 
-      if (came !== undefined) {
-        tellIn(came, isOpen() && !isOver);
-      }
+      tellOf(pull, came, isOpen() && !isOver);
     });
   }
 
@@ -226,7 +264,13 @@ export function PostAttempts({
             setIsPosting(true);
 
             try {
-              return await made.make(attempt, post);
+              const end = await made.make(attempt, post);
+
+              if (end.told !== undefined) {
+                keepTold(attempt);
+              }
+
+              return end;
             } finally {
               setIsPosting(false);
             }
@@ -243,7 +287,9 @@ export function PostAttempts({
         onUnsettled,
         verdict,
         onVerdict,
-        onPosted,
+        onPosted: () => {
+          onPostedTo(pull);
+        },
       })}
     </View>
   );

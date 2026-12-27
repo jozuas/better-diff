@@ -75,7 +75,12 @@ import {
 import { handedChangeRpc } from "./shared/handed";
 import { excludesFileRpc, ignoreRpc, patternsRpc } from "./shared/ignore";
 import { keepBaseRpc } from "./shared/kept-base";
-import { commentPlacesRpc, postReviewRpc, settlePostingRpc } from "./shared/posting";
+import {
+  commentPlacesRpc,
+  postingToldRpc,
+  postReviewRpc,
+  settlePostingRpc,
+} from "./shared/posting";
 import { pullApartRpc } from "./shared/pull-apart";
 import { pullRequestRpc } from "./shared/pull-request";
 import {
@@ -103,7 +108,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   const reviews = reviewsKept(inTurn);
   const replies = repliesKept(inTurn);
   const handed = handedKept(inTurn);
-  const { post, settle } = postings(inTurn);
+  const { post, settle, told } = postings(inTurn);
   const bases = basesKept();
   const { readThreads, isOwn, lastRead } = readsKept(pullThreadsRead(fetchCommits));
   const threads = threadsResolved();
@@ -154,6 +159,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(handedChangeRpc, handed.change);
   server.handle(postReviewRpc, post);
   server.handle(settlePostingRpc, settle);
+  server.handle(postingToldRpc, told);
   server.handle(keepWorktreeRpc, keepWorktree);
   server.handle(fileVersionsRpc, readVersions);
   server.handle(keepReviewedRpc, keepReviewed);

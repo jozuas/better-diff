@@ -3,10 +3,13 @@ import { isDeepStrictEqual } from "node:util";
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
 import type { GitHubFailure } from "../shared/github";
-import type { CommentPlace, Posting, settlePostingRpc } from "../shared/posting";
+import type { CommentPlace, Posting, postingToldRpc, settlePostingRpc } from "../shared/posting";
 import { isReady, reviewMadeBy } from "./attempt-contents";
-import { cameOf, postingOn, startedIn } from "./attempts";
+import { postingOn, standingIn, startedIn } from "./attempts";
 import type { Attempts, Finished, PostingOn, Started } from "./attempts";
+import { cameOf, endedOf, untoldIn } from "./attempts-told";
+import { beforePosting } from "./before-posting";
+import type { AroundBefore } from "./before-posting";
 import { placeComments } from "./comment-places";
 import { finish } from "./finishing";
 import { gitHubReviews, isTooFast } from "./github-reviews";
@@ -16,17 +19,13 @@ import { fetchCommits } from "./pull-commits";
 import { resolveSeen } from "./resolve-thread";
 import { attemptOf, markerOf } from "./review-marker";
 import { settleAll, stopped, takeBack } from "./settling";
-import type { Around as AroundSettling } from "./settling";
-import { isPending, isStillPending, itemsOf, saysNothing, toPost } from "./to-post";
+import { isStillPending, itemsOf } from "./to-post";
 import type { Input, ToPost } from "./to-post";
 import { inTurns } from "./workspace-metadata";
 import type { Host, InTurn } from "./workspace-metadata";
 
 // What posting asks beside the workspace.
-export interface Around extends Omit<AroundSettling, "own"> {
-  // Where the comments given go on the pull request, by their IDs, once its commits are here: none
-  // where they can't be.
-  placesOf: (input: Input) => Promise<ReadonlyMap<number, CommentPlace> | null>;
+export interface Around extends Omit<AroundBefore, "own"> {
   // Keeps what's in the directory for whoever posts the review with GitHub's ID to have read.
   keepPostedFrom: (directory: string, review: string) => Promise<void>;
 }
@@ -57,23 +56,6 @@ function failed(failure: GitHubFailure): Posting {
   return isTooFast(failure) ? stopped("tooFast") : failure;
 }
 
-// Why nothing's posted, where the comments don't all go where the view showed they do.
-async function misplaced(input: Input, places: Around["placesOf"]): Promise<Posting | undefined> {
-  const now = await places(input);
-
-  if (now === null) {
-    return stopped("missing");
-  }
-
-  const isAsShown = input.comments.every(({ comment, place }) => {
-    const at = now.get(comment.id);
-
-    return isDeepStrictEqual(at, { ...at, kind: "postable", place });
-  });
-
-  return isAsShown ? undefined : stopped("changed");
-}
-
 // The same, with the IDs of the attempts the server's started.
 interface AroundServer extends Around {
   own: Set<string>;
@@ -93,16 +75,16 @@ interface Trying {
 }
 
 // Has GitHub start the review, with every comment, and the attempt's mark for its text, and gives it,
-// or why there's none. Where GitHub fails to say whether it did, it's looked for by the mark.
+// or why there's none, as the workspace then keeps. Where GitHub fails to say whether it did, it's looked for by the mark.
 async function start({
   reviews,
   on,
   id,
-  attempt: { commit },
+  attempt,
   review: { comments },
 }: Trying): Promise<{ made: ViewerReview } | { stop: Posting }> {
   const came = await reviews.create(
-    commit,
+    attempt.commit,
     markerOf(id),
     comments.map(({ comment: { body }, place }) => ({ place, body })),
   );
@@ -112,9 +94,11 @@ async function start({
   }
 
   if (came.kind === "notDone") {
-    await on.keep(id, null);
+    const stop = failed(came.failure);
 
-    return { stop: failed(came.failure) };
+    await on.keep(id, endedOf(attempt, stop));
+
+    return { stop };
   }
 
   const mine = await reviews.mine();
@@ -151,7 +135,7 @@ async function outdated(
   const now = await on.read();
   const others = new Map([...now.attempts].filter(([each]) => each !== id));
 
-  if (!isDeepStrictEqual(others, before)) {
+  if (!isDeepStrictEqual(standingIn(others), standingIn(before))) {
     return stopped("elsewhere");
   }
 
@@ -225,14 +209,6 @@ function posted(
   };
 }
 
-// Whether the last the viewer said of the pull request, but for comments, is that they approve of it at
-// the commit, by their reviews of it.
-function approvalOf(reviews: readonly ViewerReview[], commit: string): ViewerReview | undefined {
-  const last = reviews.findLast(({ state }) => state !== "COMMENTED");
-
-  return last?.state === "APPROVED" && last.commit === commit ? last : undefined;
-}
-
 async function tryToPost(trying: Trying, input: Input): Promise<Posting> {
   const { reviews, on, around, id, attempt, review } = trying;
 
@@ -259,7 +235,7 @@ async function tryToPost(trying: Trying, input: Input): Promise<Posting> {
     return posted(url, attempt, review, await finish(on, around, id, attempt, attempt));
   }
 
-  const end = await takeBack(reviews, on, around, id, attempt, made);
+  const end = await takeBack(reviews, on, around, id, attempt, made, stop);
 
   if (end.kind === "stuck") {
     return end.stop;
@@ -270,52 +246,33 @@ async function tryToPost(trying: Trying, input: Input): Promise<Posting> {
 
 async function post(on: PostingOn, around: AroundServer, input: Input): Promise<Posting> {
   const { pullRequest, head, verdict, attempt: id } = input;
-  const { left } = await settleAll(on, around);
+  const { host, repository, number } = pullRequest;
 
-  if (left !== undefined) {
-    return left.stop;
+  const starting = {
+    at: around.now(),
+    isUntold: true,
+    pullRequest: { host, repository, number },
+  } as const;
+
+  async function ends(stop: Posting): Promise<Posting> {
+    await on.keep(id, endedOf(starting, stop));
+
+    return stop;
   }
 
-  const kept = await on.read();
-  const review = toPost(input, kept.attempts);
-  const isBare = saysNothing(review);
+  const ready = await beforePosting(on, around, input);
 
-  if (isBare && verdict !== "APPROVE") {
-    return stopped(review.left.length === 0 ? "edited" : "elsewhere");
+  if ("stop" in ready) {
+    return ends(ready.stop);
   }
 
-  if (!isPending(kept, review, pullRequest)) {
-    return stopped("edited");
-  }
-
-  const moved = await misplaced({ ...input, comments: review.comments }, around.placesOf);
-
-  if (moved !== undefined) {
-    return moved;
-  }
-
-  const reviews = around.reviewsOf(pullRequest);
-  const mine = await reviews.mine();
-
-  if (mine.kind !== "read") {
-    return mine;
-  }
-
-  const pending = mine.reviews.find(({ state }) => state === "PENDING");
-
-  if (pending !== undefined) {
-    return stopped("pending", pending.url);
-  }
-
-  const approval = isBare ? approvalOf(mine.reviews, head) : undefined;
+  const { review, before, reviews, mine, approval } = ready;
 
   if (approval !== undefined) {
     await keepRead(around, input, approval.id);
 
-    return posted(approval.url, review, review, { resolved: 0, unresolved: [] });
+    return ends(posted(approval.url, review, review, { resolved: 0, unresolved: [] }));
   }
-
-  const { host, repository, number } = pullRequest;
 
   around.own.add(id);
 
@@ -325,17 +282,16 @@ async function post(on: PostingOn, around: AroundServer, input: Input): Promise<
     around,
     id,
     attempt: {
+      ...starting,
       state: "started",
-      at: around.now(),
-      pullRequest: { host, repository, number },
       commit: head,
       verdict,
-      last: mine.reviews.at(-1)?.id ?? null,
+      last: mine.at(-1)?.id ?? null,
       review: null,
       ...itemsOf(review),
     },
     review,
-    before: kept.attempts,
+    before,
   };
 
   const answer = await tryToPost(trying, input);
@@ -352,8 +308,13 @@ type Settle = (
   context: { paseo: Host },
 ) => Promise<Settled>;
 
+type Tell = (
+  input: RpcInput<typeof postingToldRpc>,
+  context: { paseo: Host },
+) => Promise<RpcOutput<typeof postingToldRpc>>;
+
 // Settles what the attempts left, and says what came of the one asked about, or with none, of the first
-// of those left, unless it's still kept as it was, as one that's over is for a while.
+// that nobody's been told of.
 async function settleLeft(
   on: PostingOn,
   around: AroundServer,
@@ -368,10 +329,20 @@ async function settleLeft(
   }
 
   const { attempts } = await on.read();
-  const isKept = startedIn(attempts).some(([id]) => id === first);
-  const about = asked ?? (isKept ? null : first);
+  const about = asked ?? untoldIn(attempts);
 
-  return { isSettled: true, came: about === null ? null : cameOf(attempts, about) };
+  if (about === null) {
+    return { isSettled: true, came: null };
+  }
+
+  const pullRequest = attempts.get(about)?.pullRequest;
+
+  return {
+    isSettled: true,
+    came: cameOf(attempts, about),
+    attempt: about,
+    ...(pullRequest && { pullRequest }),
+  };
 }
 
 // What posts the reviews of the host's workspaces to their pull requests.
@@ -383,6 +354,8 @@ interface Postings {
   // Settles what posting a workspace's reviews left where it stopped in between, once none is being
   // posted from it, though that one is, asked about none, is answered at once.
   settle: Settle;
+  // Has a workspace keep that what came of an attempt is told.
+  told: Tell;
 }
 
 // Has a workspace keep what's posted in turn with whatever else changes the review and its replies.
@@ -420,6 +393,13 @@ export function postings(inTurn: InTurn, around: Around = real): Postings {
       });
 
       return settled;
+    },
+    told: async ({ workspace, attempt }, { paseo }) => {
+      await oneAtATime(workspace, async () => {
+        await postingOn(paseo, workspace, inTurn).told(attempt);
+      });
+
+      return {};
     },
   };
 }

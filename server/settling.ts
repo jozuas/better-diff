@@ -5,6 +5,7 @@ import { hasNothingElse, postedIn, reviewMadeBy } from "./attempt-contents";
 import type { Contents } from "./attempt-contents";
 import { hasPosted, resolvingIn, startedIn } from "./attempts";
 import type { Finished, PostingOn, Started } from "./attempts";
+import { endedOf } from "./attempts-told";
 import { finish, resolveEach } from "./finishing";
 import type { Resolves } from "./finishing";
 import type { GitHubReviews, ViewerReview } from "./github-reviews";
@@ -113,8 +114,8 @@ type TakenBack =
   | Stuck;
 
 // Deletes the review the attempt made, by GitHub's ID, unless it's been posted meanwhile, as by whoever
-// came upon it on GitHub's own page, and has the workspace keep what became of it, and the threads
-// resolved that the replies posted are to.
+// came upon it on GitHub's own page, and has the workspace keep what became of it, with what stopped it
+// from being posted, if that's known, and the threads resolved that the replies posted are to.
 export async function takeBack(
   reviews: GitHubReviews,
   on: PostingOn,
@@ -122,11 +123,12 @@ export async function takeBack(
   id: string,
   attempt: Started,
   made: string,
+  stop?: Posting,
 ): Promise<TakenBack> {
   const fate = await removed(reviews, id, attempt, made);
 
   if (fate.kind === "none") {
-    await on.keep(id, null);
+    await on.keep(id, endedOf(attempt, stop));
 
     return fate;
   }
@@ -181,7 +183,7 @@ async function settle(
   }
 
   if (age > longest) {
-    await on.keep(id, null);
+    await on.keep(id, endedOf(attempt));
   }
 
   return age < patience ? stuck(stopped("unsettled")) : undefined;
