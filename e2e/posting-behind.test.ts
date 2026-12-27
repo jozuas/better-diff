@@ -98,14 +98,14 @@ test("on one's own pull request, a reply to a thread that's changed only here sa
   await openDiscussed(page, app, pull);
   await buttonIn(threadOf(page, "bob"), "Reply to thread").click();
   await replyEditor(page).fill("Done");
-  await page.keyboard.press("ControlOrMeta+Enter");
+  await page.keyboard.press("Enter");
 
   const opened = await openReview(page, 1);
   const listed = pendingReply(opened, "Done");
 
   await expect(listed).toContainText("Changed, not committed");
   await expect(listed).toHaveAccessibleDescription(
-    "To bob, line 3 of a.txt, Changed, not committed: “Done”",
+    "To bob, removed line 3 of a.txt, Changed, not committed: “Done”",
   );
 
   await opened.getByRole("button", { name: "Post to #12…", exact: true }).click();
