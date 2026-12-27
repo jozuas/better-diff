@@ -103,15 +103,20 @@ function hasAll(version: LocalVersion, lines: readonly LineThen[]): boolean {
   return kept.every((number, at) => number > 0 && number - at === kept[0]);
 }
 
+// The number of the version's line that the commit's was after, where it's removed, and nothing is in its
+// place, or else false.
+function removedAfter(version: LocalVersion, line: number): number | false | undefined {
+  const between = betweenIn(version, line);
+
+  return between && between.after - between.before === 1 && between.before;
+}
+
 // Whether the version has none of the commit's lines, and nothing in their place: whether they were all
 // between the same two lines, which are now next to each other.
 function hasNone(version: LocalVersion, lines: readonly LineThen[]): boolean {
-  const places = lines.map(({ number }) => betweenIn(version, number));
+  const after = new Set(lines.map(({ number }) => removedAfter(version, number)));
 
-  return (
-    new Set(places.map((between) => between?.before)).size === 1 &&
-    places.every((between) => (between && between.after - between.before) === 1)
-  );
+  return after.size === 1 && !after.has(false);
 }
 
 // What changed lines the pull request's commit has that HEAD hasn't, where one of the two has all of the
