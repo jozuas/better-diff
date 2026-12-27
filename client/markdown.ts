@@ -101,9 +101,10 @@ export function withoutImages(markdown: string): string {
 const elements =
   "a|abbr|audio|b|bdo|blockquote|br|caption|cite|code|dd|del|details|dfn|div|dl|dt|em|figcaption|figure|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|picture|pre|q|rp|rt|ruby|s|samp|small|source|span|strike|strong|sub|summary|sup|table|tbody|td|tfoot|th|thead|time|tr|tt|ul|var|video|wbr";
 
-// What starts a tag of any other, outside code, or code, in a line that's indented as such too.
+// What starts a tag of any other, outside code, or code, in a line that's indented as such too, or what's
+// after a backslash, which starts neither.
 const otherTags = new RegExp(
-  `${code}|^(?: {4}|\\t).*|(?<!\\\\)<(?=/?(?!(?:${elements})[\\s/>])[a-z][\\w-]*${attributes}/?>)`,
+  `\\\\.|${code}|^(?: {4}|\\t).*|<(?=/?(?!(?:${elements})[\\s/>])[a-z][\\w-]*${attributes}/?>)`,
   "gimu",
 );
 

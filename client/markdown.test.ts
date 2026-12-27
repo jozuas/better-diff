@@ -172,6 +172,7 @@ test.each([
   ],
   ["a component", '<Foo bar="a" on /> and </Foo >', '\\<Foo bar="a" on /> and \\</Foo >'],
   ["what starts as an element does", "<details-of> <br2> <Tab>", "\\<details-of> \\<br2> \\<Tab>"],
+  ["one after a backslash that's written", "\\\\<T>", "\\\\\\<T>"],
 ])("%s that's taken for a tag shows as it's written", (_, text, shown) => {
   expect(withOtherTags(text)).toBe(shown);
 });
@@ -180,6 +181,7 @@ test.each([
   ["an element GitHub shows", '<B>a</b><br/><h2 align="center">b</h2><kbd\n>c</kbd>'],
   ["one that only plays something", '<video controls src="https://example.com/a.mp4"></video>'],
   ["code", "`<T>` ``a`<T>``\n```ts\nPromise<void>\n```"],
+  ["code after a backtick that starts none", "\\` is one, and `Promise<void>` a type"],
   ["what's indented as code is", "a\n\n    Promise<void>\n\tPromise<void>"],
   ["what's no tag", "1 < 2 > 1, <3, <https://example.com>, <a@example.com>, \\<T>"],
 ])("%s stays as it's written", (_, text) => {
