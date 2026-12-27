@@ -9,10 +9,11 @@ import type { GroupName } from "./groups";
 import { hintsIn, keeping } from "./key-hints";
 import type { Acted, Hint } from "./key-hints";
 import { chordText } from "./keymap";
+import type { MarkingText } from "./marks";
 
 // Files shows, and the file can be marked as reviewed, with others beside it.
 const list = "files" as const;
-const markable = true;
+const mark = "Reviewed" as const;
 const others = true;
 
 // The actions, on the buttons of a bar.
@@ -32,13 +33,13 @@ test.each<[GroupName, string[]]>([
     const part = on(fileActions[name]);
     const row = [...acting, "V: Reviewed", "↓ ↑: Move", "→: Diff", ...reviewing];
 
-    expect(said(hintsIn.row({ part, others, markable }, false))).toStrictEqual([
+    expect(said(hintsIn.row({ part, others, mark }, false))).toStrictEqual([
       ...row,
       "Shift+↓ Shift+↑: Select",
       "Alt+↓ Alt+↑: Group",
       ...elsewhere,
     ]);
-    expect(said(hintsIn.row({ part, others: false, markable }, false))).toStrictEqual([
+    expect(said(hintsIn.row({ part, others: false, mark }, false))).toStrictEqual([
       ...row,
       "Alt+↓ Alt+↑: Group",
       ...elsewhere,
@@ -47,8 +48,8 @@ test.each<[GroupName, string[]]>([
 );
 
 // The hints of a file's row with the actions, on a Mac.
-function rowOf(actions: Acted["actions"], isMarkable: boolean): string[] {
-  return said(hintsIn.row({ part: on(actions), others, markable: isMarkable }, true));
+function rowOf(actions: Acted["actions"], marking?: MarkingText): string[] {
+  return said(hintsIn.row({ part: on(actions), others, mark: marking }, true));
 }
 
 test("an action Enter runs is hinted before one Backspace runs, whichever its buttons have first, and a row without actions, in a file that can't be marked, has only the keys that move focus", () => {
@@ -56,14 +57,14 @@ test("an action Enter runs is hinted before one Backspace runs, whichever its bu
   const discard = { operation: "discard", label: "Discard Selected" } as const;
   const ordered = ["↩: Stage Selected", "⌫: Discard Selected"];
 
-  expect(rowOf([stage, discard], markable).slice(0, 2)).toStrictEqual(ordered);
-  expect(rowOf([discard, stage], markable).slice(0, 2)).toStrictEqual(ordered);
-  expect(rowOf([], false)[0]).toBe("↓ ↑: Move");
+  expect(rowOf([stage, discard], mark).slice(0, 2)).toStrictEqual(ordered);
+  expect(rowOf([discard, stage], mark).slice(0, 2)).toStrictEqual(ordered);
+  expect(rowOf([])[0]).toBe("↓ ↑: Move");
 });
 
 test("the key of an action says which button it presses, which may ask before it does it", () => {
   const { modified } = fileActions;
-  const hints = hintsIn.row({ part: { actions: modified, bar: "row" }, others, markable }, false);
+  const hints = hintsIn.row({ part: { actions: modified, bar: "row" }, others, mark }, false);
 
   expect(hints.slice(0, 3)).toStrictEqual([
     { keys: "Enter", does: "Stage", button: "row:stage" },
@@ -143,12 +144,12 @@ test("the key that takes back what a button asks keeps what it would lose", () =
 // Every hint each place shows on the computer, whatever its file's group.
 function everyHint(name: GroupName, mac: boolean): Hint[] {
   const file = on(fileActions[name]);
-  const acted = { part: on(hunkActions[name]), file, list, markable, more: true, moreFile: true };
+  const acted = { part: on(hunkActions[name]), file, list, mark, more: true, moreFile: true };
   const lines = { commentable: true, widens: true, moves: true, crosses: "old" } as const;
-  const beside = { list, markable, moves: true, files: true };
+  const beside = { list, mark, moves: true, files: true };
 
   return [
-    ...hintsIn.row({ part: file, others, markable }, mac),
+    ...hintsIn.row({ part: file, others, mark }, mac),
     ...hintsIn.heading({ file: on(groupActions[name]), expanded: true, others }, mac),
     ...hintsIn.heading({ file: on(groupActions[name]), expanded: false, others }, mac),
     ...hintsIn.filterInput({ empty: true, first: true }, mac),

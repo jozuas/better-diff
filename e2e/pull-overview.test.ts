@@ -76,6 +76,26 @@ test("a tab opened on a branch with someone else's pull request, and nothing unc
   ).toBe(pull.url);
 });
 
+test("to a screen reader, the overview says what the pull request is, and where it stands, and a review in it what it does, and how it starts", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await openPullOf(repository, pullRequest);
+
+  await pull.review({
+    author: "grace",
+    state: "CHANGES_REQUESTED",
+    body: "It **misses** the edge.",
+  });
+  await openOverview(page, app, pull);
+
+  await expect(pullBar(page)).toHaveAccessibleDescription(/^.+\. Open into main$/u);
+  await expect(reviewBy(page, "grace")).toHaveAccessibleName("Review by grace, requested changes");
+  await expect(reviewBy(page, "grace")).toHaveAccessibleDescription("It misses the edge.");
+});
+
 test("the overview follows the pull request as it changes on GitHub, and the view stays where it is", async ({
   app,
   page,

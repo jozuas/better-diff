@@ -103,6 +103,7 @@ test("V marks the file whose row, bar, hunk or lines have focus as reviewed, and
   await page.keyboard.press("v");
 
   await expect(reviewedCheck(page, "MODIFIED FILES (2)", "b.txt")).toBeVisible();
+  await expect(hint(page, "V", "Unmark")).toBeVisible();
 
   await page.keyboard.press("v");
 

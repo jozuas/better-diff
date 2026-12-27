@@ -85,6 +85,26 @@ export function reviewedAs(
   return isMarked(lapsed, file) === true ? "changed" : "unmarked";
 }
 
+// What's said of a file for how far its review is, where there's anything to say.
+export const reviewedSaid: Readonly<Record<Reviewed, string | undefined>> = {
+  reviewed: "Reviewed",
+  changed: "Changed since you reviewed it",
+  unmarked: undefined,
+};
+
+// What V does to files, as it's called: marks them, or unmarks them.
+export type MarkingText = "Reviewed" | "Unmark";
+
+// Which it does to the group's files at the paths, where it can mark them: unmarks them once they're all
+// marked.
+export function markingText(
+  marked: MarkedFiles,
+  group: GroupName,
+  paths: readonly string[],
+): MarkingText {
+  return paths.every((path) => marked[group]?.has(path) === true) ? "Unmark" : "Reviewed";
+}
+
 // How many of the files, of those that can be marked, are, once any is or was before it changed.
 export function countSaid(files: readonly (Reviewed | undefined)[]): string | undefined {
   const markable = files.filter((file) => file !== undefined);
@@ -266,6 +286,15 @@ function staleMarks(first: string, count: number): string {
     : `${count} files changed after they were shown, so they aren't marked as reviewed. They've been reloaded.`;
 }
 
+// What's read out once so many files are marked, and once they're unmarked.
+function markedSaid(count: number): string {
+  return count === 1 ? "Marked as reviewed" : `${count} files marked as reviewed`;
+}
+
+function unmarkedSaid(count: number): string {
+  return count === 1 ? "Not reviewed any more" : `${count} files not reviewed any more`;
+}
+
 // What pressing Reviewed acts with.
 export interface Marker {
   marked: MarkedFiles;
@@ -280,6 +309,8 @@ export interface Marker {
   // Marks the files as their diffs show them.
   mark: (input: Pick<MarkInput, "to" | "files">) => Promise<RpcOutput<typeof markRpc>>;
   onChange: (change: ReviewChange) => void;
+  // Has a screen reader read out what it did.
+  say: (text: string) => void;
   // Hears why files weren't marked, as their diffs have changed since they were shown.
   onStale: (message: string) => void;
   // Hears why none could be.
@@ -292,7 +323,7 @@ async function mark(
   group: GroupName,
   paths: readonly string[],
   to: MarkInput["to"],
-  { marking, shownDiff, mark: ask, onChange, onStale, failed }: Marker,
+  { marking, shownDiff, mark: ask, onChange, say, onStale, failed }: Marker,
 ): Promise<void> {
   const files = paths.map((path) => ({ group, path }));
 
@@ -310,6 +341,7 @@ async function mark(
 
     if (made.length > 0) {
       onChange({ kind: "mark", marks: made });
+      say(markedSaid(made.length));
     }
 
     const [first] = stale;
@@ -332,7 +364,7 @@ export async function pressReviewed(
   paths: readonly string[],
   marker: Marker,
 ): Promise<void> {
-  const { marked, repositories, committed, hideWhitespace, shownDiff, marking, onChange } = marker;
+  const { marked, repositories, committed, hideWhitespace, shownDiff, marking } = marker;
   const kinds = new Map(repositories?.[group]);
 
   const reviewed = new Map(
@@ -349,7 +381,8 @@ export async function pressReviewed(
 
   if (unmarked.length === 0 && already.length > 0) {
     marking.end(marking.files().filter(({ path }) => already.includes(path)));
-    onChange({ kind: "unmark", paths: already });
+    marker.onChange({ kind: "unmark", paths: already });
+    marker.say(unmarkedSaid(already.length));
   } else if (to !== undefined && unmarked.length > 0) {
     await mark(group, unmarked, to, marker);
   }

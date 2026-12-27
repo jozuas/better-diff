@@ -16,6 +16,7 @@ import type { OpenFile } from "./groups";
 import { ListShownContext } from "./hint-store";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
+import { markingText, MarksContext } from "./marks";
 import type { Bar } from "./shortcuts";
 import { onMac, useInsetFocusRing, useLatest } from "./web";
 
@@ -83,6 +84,7 @@ export function ModeBar({
   const bar = useRef<View>(null);
   const focus = useContext(KeyboardFocusContext);
   const list = useContext(ListShownContext);
+  const { marked } = useContext(MarksContext);
   const { focused, handlers } = useBarFocus(id);
   const show = useLatest(onShow);
   const { group, path } = file;
@@ -148,7 +150,7 @@ export function ModeBar({
             {
               ...bars,
               list,
-              markable: onReviewed !== undefined,
+              mark: onReviewed && markingText(marked, group, [path]),
             },
             onMac(),
           )

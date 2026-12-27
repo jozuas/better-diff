@@ -75,6 +75,7 @@ interface OverviewPartProps {
   // Its index among the overview's parts.
   part: number;
   label: string;
+  described: string;
   // What's in its first row, before the link to it on GitHub, and what's under that.
   title: ReactNode;
   children?: ReactNode;
@@ -94,6 +95,7 @@ function PartShown({
   id,
   part,
   label,
+  described,
   title,
   children,
   link,
@@ -108,7 +110,15 @@ function PartShown({
   useSettled(controls);
 
   return (
-    <PartBox id={id} part={part} label={label} more={more} link={linkIn(id)} theme={theme}>
+    <PartBox
+      id={id}
+      part={part}
+      label={label}
+      described={described}
+      more={more}
+      link={linkIn(id)}
+      theme={theme}
+    >
       <View style={styles.title}>
         {title}
         <GitHubLink id={linkIn(id)} {...link} theme={theme} />

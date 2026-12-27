@@ -5,7 +5,7 @@ import { agoWithin } from "./ago";
 import { behindText, unpushedText } from "./pull-apart";
 import { pullNamed } from "./pull-said";
 import { becomeOf } from "./pull-standing";
-import { verdictSaid } from "./reviewers";
+import { did, verdictSaid } from "./reviewers";
 import { authorOf } from "./thread-said";
 import { standing } from "./verdicts";
 
@@ -14,6 +14,11 @@ type Verdict = PullReview["verdict"];
 // What it's called where it shows over the diffs, apart from the sidebar's tab of the same.
 export function overviewLabel(pullRequest: Pick<PullRequest, "number">): string {
   return `Overview of pull request ${pullNamed(pullRequest).number}`;
+}
+
+// What a review's called there, by whose it is, and what it does.
+export function messageLabel({ author, verdict }: Pick<PullReview, "author" | "verdict">): string {
+  return `Review by ${authorOf({ author })}, ${verdict === "dismissed" ? verdict : did[verdict]}`;
 }
 
 // Who opened it, and how long ago that is as of `now`, in milliseconds since 1970.
@@ -44,6 +49,14 @@ export function stateSaid(
   const said = toBase(read, pullRequest);
 
   return isLocked ? `${said} \u00B7 conversation locked` : said;
+}
+
+// What there is to say of it where it shows over the diffs: its title, and the same.
+export function overviewDescribed(
+  pullRequest: Pick<PullRequest, "number" | "base">,
+  read: Pick<ThreadsRead, "title" | "state" | "isDraft" | "isLocked">,
+): string {
+  return `${pullNamed(pullRequest, read).title}. ${stateSaid(read, pullRequest)}`;
 }
 
 // That the changes shown aren't the pull request's own, as they're compared with another branch than its

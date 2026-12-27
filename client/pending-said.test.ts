@@ -1,12 +1,14 @@
 import { expect, test } from "vitest";
 
 import { pullThread, threadComment } from "../test/pull-threads";
+import type { Reviewed } from "./marks";
 import {
   commentDescribed,
   listedDescribed,
   repliesPending,
   replyDescribed,
   threadDescribed,
+  fileDescribed,
 } from "./pending-said";
 import type { ListedThread } from "./pull-threads";
 import type { ListedComment } from "./review-list";
@@ -121,4 +123,27 @@ test("a thread's described by how it starts, and by the replies pending to it, i
   expect(threadDescribed(thread, 0)).toBe("\u201CWhy grace?\u201D");
   expect(threadDescribed(thread, 2)).toBe("\u201CWhy grace?\u201D. 2 replies pending");
   expect(threadDescribed(pullThread({ comments: [] }), 1)).toBe("1 reply pending");
+});
+
+test("a thread that's been answered is described by the last answer too, whose it is and how it starts", () => {
+  const [first, second, last] = [
+    threadComment({ body: "Why bump here?" }),
+    threadComment({ author: "bob", body: "Ask ada" }),
+    threadComment({ author: "ada", body: "New `Store` method, so a minor." }),
+  ];
+
+  expect(threadDescribed(pullThread({ comments: [first, second, last] }), 1)).toBe(
+    "\u201CWhy bump here?\u201D. Last by ada: \u201CNew Store method, so a minor.\u201D. 1 reply pending",
+  );
+});
+
+test.each<[Reviewed | undefined, number, string | undefined]>([
+  ["reviewed", 0, "Reviewed"],
+  ["reviewed", 2, "Reviewed, 2 pending comments"],
+  ["changed", 1, "Changed since you reviewed it, 1 pending comment"],
+  ["unmarked", 1, "1 pending comment"],
+  ["unmarked", 0, undefined],
+  [undefined, 0, undefined],
+])("a file that's %s, with %i comments pending, is described as %j", (review, pending, said) => {
+  expect(fileDescribed(review, pending)).toBe(said);
 });

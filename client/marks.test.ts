@@ -1,7 +1,15 @@
 import { expect, test } from "vitest";
 
 import { fileGroups } from "./groups";
-import { countSaid, headingLabel, isMarked, lapsedFiles, markedFiles, reviewedAs } from "./marks";
+import {
+  countSaid,
+  headingLabel,
+  isMarked,
+  lapsedFiles,
+  markedFiles,
+  markingText,
+  reviewedAs,
+} from "./marks";
 import type { Marked, MarkedFiles, Reviewed } from "./marks";
 
 const nothing: Marked = { worktree: [], index: [], head: [] };
@@ -162,6 +170,15 @@ test("a file is reviewed, changed since it was, or neither, if it can be marked"
   expect(
     reviewedAs(marks, { group: "modified", path: "repository" }, "repository"),
   ).toBeUndefined();
+});
+
+test("files that are all marked are unmarked by V, as it says before it does it, and others marked", () => {
+  const marked = { modified: new Set(["a", "b"]) };
+
+  expect(markingText(marked, "modified", ["a"])).toBe("Unmark");
+  expect(markingText(marked, "modified", ["a", "b"])).toBe("Unmark");
+  expect(markingText(marked, "modified", ["a", "c"])).toBe("Reviewed");
+  expect(markingText(marked, "staged", ["a"])).toBe("Reviewed");
 });
 
 test("a group says how many of the files that can be marked are, once one is, or was before it changed", () => {

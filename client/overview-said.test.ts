@@ -7,9 +7,11 @@ import {
   commitsSaid,
   comparedSaid,
   lineSaid,
+  messageLabel,
   messagesOf,
   openedSaid,
   othersSaid,
+  overviewDescribed,
   overviewLabel,
   reviewsSaid,
   stateSaid,
@@ -37,6 +39,23 @@ function allGave(verdict: PullReview["verdict"], ...authors: string[]): string {
 
 test("a pull request's overview is called by its number", () => {
   expect(overviewLabel({ number: 12 })).toBe("Overview of pull request #12");
+});
+
+test("a pull request's overview is described by its title, and where it stands", () => {
+  const read = threadsRead({ title: "Limit requests per client", isDraft: true });
+
+  expect(overviewDescribed({ number: 12, base: "main" }, read)).toBe(
+    "Limit requests per client. Draft into main",
+  );
+});
+
+test.each<[PullReview["verdict"], string]>([
+  ["approved", "Review by grace, approved"],
+  ["changesRequested", "Review by grace, requested changes"],
+  ["commented", "Review by grace, commented"],
+  ["dismissed", "Review by grace, dismissed"],
+])("a review's message in the overview whose verdict is %s is called %j", (verdict, label) => {
+  expect(messageLabel({ author: "grace", verdict })).toBe(label);
 });
 
 test("a pull request says who opened it and when, the viewer as you, and an account that's gone as ghost", () => {

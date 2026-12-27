@@ -1,8 +1,9 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement, ReactNode } from "react";
-import { useContext, useLayoutEffect } from "react";
+import { useContext, useId, useLayoutEffect } from "react";
 import { View } from "react-native";
 
+import { Description } from "./announcements";
 import { useBarFocus } from "./bar-focus";
 import { KeyboardFocusContext } from "./focus";
 import { focusInPlace } from "./focus-return";
@@ -29,6 +30,8 @@ interface PartBoxProps {
   // Its index among the overview's parts.
   part: number;
   label: string;
+  // What a screen reader says of it after that.
+  described: string;
   // Where its text doesn't all show, or needn't.
   more: More | undefined;
   // The ID of what the link that O follows is in.
@@ -43,12 +46,14 @@ export function PartBox({
   id,
   part,
   label,
+  described,
   more,
   link,
   theme,
   children,
 }: PartBoxProps): ReactElement {
   const styles = useOverviewStyles(theme);
+  const description = useId();
   const list = useContext(ListShownContext);
   const focus = useContext(KeyboardFocusContext);
   const { focused, handlers } = useBarFocus(id);
@@ -89,6 +94,7 @@ export function PartBox({
       tabIndex={-1}
       role="group"
       accessibilityLabel={label}
+      aria-describedby={description}
       style={styles.part}
       {...handlers}
     >
@@ -107,6 +113,7 @@ export function PartBox({
           )
         }
       />
+      <Description id={description}>{described}</Description>
       {children}
     </View>
   );

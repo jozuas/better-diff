@@ -6,12 +6,14 @@ import type { NumberedFile } from "./comments";
 import { diffHintsIn } from "./diff-hints";
 import { KeyboardFocusContext } from "./focus";
 import type { BarAt } from "./focus";
+import type { OpenFile } from "./groups";
 import { ListShownContext } from "./hint-store";
 import type { Hint } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { reachOf } from "./line-cursor";
 import { numberLines } from "./lines";
 import type { RunShown } from "./lines";
+import { markingText, MarksContext } from "./marks";
 import { unchangedAction } from "./runs";
 import type { LineRange } from "./selection";
 import type { Bar } from "./shortcuts";
@@ -33,6 +35,7 @@ interface HunkHintsProps {
   hasUnchanged: boolean;
   // What marks its file as reviewed, while it can be marked.
   onReviewed: (() => void) | undefined;
+  file: OpenFile;
 }
 
 // A hunk's bar's hints, or its selected lines' while it has any.
@@ -47,14 +50,16 @@ export function HunkHints({
   unchangedShown,
   hasUnchanged,
   onReviewed,
+  file,
 }: HunkHintsProps): ReactElement {
   const list = useContext(ListShownContext);
   const focus = useContext(KeyboardFocusContext);
+  const { marked } = useContext(MarksContext);
 
   const keys = {
     file: bars.file,
     list,
-    markable: onReviewed !== undefined,
+    mark: onReviewed && markingText(marked, file.group, [file.path]),
     more: unchangedAction(unchanged, unchangedShown) !== undefined,
     moreFile: hasUnchanged,
   };

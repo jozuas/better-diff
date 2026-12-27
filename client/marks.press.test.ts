@@ -69,6 +69,8 @@ interface Recorded {
   marker: Marker;
   // What pressing did, in order.
   done: unknown[];
+  // What it had read out.
+  said: string[];
   // Answers what's asked to be marked.
   answer: (made: Made) => void;
   refuse: (error: Error | string) => void;
@@ -78,10 +80,12 @@ interface Recorded {
 // their paths' versions.
 function markerOf(marked: MarkedFiles, given: Partial<Marker> = {}): Recorded {
   const done: unknown[] = [];
+  const said: string[] = [];
   const answers: Pick<Recorded, "answer" | "refuse">[] = [];
 
   return {
     done,
+    said,
     answer: (made) => {
       answers.shift()?.answer(made);
     },
@@ -106,6 +110,9 @@ function markerOf(marked: MarkedFiles, given: Partial<Marker> = {}): Recorded {
       },
       onChange: (change: ReviewChange) => {
         done.push(change);
+      },
+      say: (text) => {
+        said.push(text);
       },
       onStale: (message) => {
         done.push({ stale: message });
@@ -265,8 +272,29 @@ test("pressing Reviewed does nothing to files that can't be marked, or that no d
   expect(marker.marking.files()).toStrictEqual([]);
 });
 
-test("a file unmarked while it's being marked stays unmarked", async () => {
-  const { marker, done, answer } = markerOf(unmarked);
+test("it's read out that files are marked, once they are, and that they aren't any more, by how many they are", async () => {
+  const { marker, said, answer } = markerOf(unmarked);
+  const one = pressReviewed("modified", ["a"], marker);
+  const two = pressReviewed("staged", ["a", "b"], marker);
+
+  expect(said).toStrictEqual([]);
+
+  answer({ marks: [markOf(a)], stale: [] });
+  answer({ marks: [markOf(a), markOf(b)], stale: [] });
+  await Promise.all([one, two]);
+
+  expect(said.splice(0)).toStrictEqual(["Marked as reviewed", "2 files marked as reviewed"]);
+
+  const marked = { ...marker, marked: { modified: new Set(["a", "b"]) } };
+
+  await pressReviewed("modified", ["a"], marked);
+  await pressReviewed("modified", ["a", "b"], marked);
+
+  expect(said).toStrictEqual(["Not reviewed any more", "2 files not reviewed any more"]);
+});
+
+test("a file unmarked while it's being marked stays unmarked, and only that's read out", async () => {
+  const { marker, done, said, answer } = markerOf(unmarked);
   const pressed = pressReviewed("modified", ["a"], marker);
 
   await pressReviewed("modified", ["a"], { ...marker, marked: { modified: new Set(["a"]) } });
@@ -277,6 +305,7 @@ test("a file unmarked while it's being marked stays unmarked", async () => {
   await pressed;
 
   expect(done.slice(1)).toStrictEqual([{ kind: "unmark", paths: ["a"] }]);
+  expect(said).toStrictEqual(["Not reviewed any more"]);
 });
 
 test("a file unmarked in one group is no longer being marked in another, nor is it once it would be, and other files still are", async () => {
@@ -323,12 +352,13 @@ test.each([
   ["what failed", new Error("git failed"), "git failed"],
   ["what it was told", "The host can't be reached.", "The host can't be reached."],
 ])("a file that couldn't be marked isn't, and it says why, by %s", async (_, error, says) => {
-  const { marker, done, refuse } = markerOf(unmarked);
+  const { marker, done, said, refuse } = markerOf(unmarked);
   const pressed = pressReviewed("modified", ["a"], marker);
 
   refuse(error);
   await pressed;
 
   expect(done.slice(1)).toStrictEqual([{ failed: says }]);
+  expect(said).toStrictEqual([]);
   expect(marker.marking.files()).toStrictEqual([]);
 });

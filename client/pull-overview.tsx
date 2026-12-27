@@ -16,7 +16,15 @@ import type { ChangedProps } from "./overview-facts";
 import { OverviewPart } from "./overview-part";
 import { linkIn, overDiffsOf, partId, shownPartsOf } from "./overview-parts";
 import type { OverDiffs } from "./overview-parts";
-import { lineSaid, messagesOf, mostMessages, othersSaid, overviewLabel } from "./overview-said";
+import {
+  lineSaid,
+  messageLabel,
+  messagesOf,
+  mostMessages,
+  othersSaid,
+  overviewDescribed,
+  overviewLabel,
+} from "./overview-said";
 import { useOverviewStyles } from "./overview-styles";
 import { PartBox } from "./part-box";
 import { behindSaid, PullApartContext } from "./pull-apart";
@@ -24,7 +32,7 @@ import { PullReadContext } from "./pull-context";
 import { pullNamed, readingSaid } from "./pull-said";
 import { verdictSaid } from "./reviewers";
 import { ShowMore } from "./show-more";
-import { authorOf } from "./thread-said";
+import { startOf } from "./thread-said";
 import { KeptPlaceContext } from "./web";
 
 interface MessageProps {
@@ -45,7 +53,8 @@ function Message({ id, part, review, viewer, controls, theme }: MessageProps): R
     <OverviewPart
       id={id}
       part={part}
-      label={`Review by ${authorOf(review)}`}
+      label={messageLabel(review)}
+      described={startOf(review.body)}
       title={
         <Text style={styles.did}>
           <Text style={styles.author}>{who}</Text>
@@ -80,6 +89,7 @@ function Others({ overview, others, onAll, theme }: OthersProps): ReactElement |
       id={partId(overview, part)}
       part={part}
       label="More reviews"
+      described={label}
       more={{ label: "Show more", onMore: onAll }}
       link={linkIn(partId(overview, 0))}
       theme={theme}
@@ -164,6 +174,7 @@ function Overview({ pullRequest, read, controls, ...changed }: OverviewProps): R
         id={partId(id, 0)}
         part={0}
         label={overviewLabel(pullRequest)}
+        described={overviewDescribed(pullRequest, read)}
         title={
           <Text selectable style={styles.name}>
             {title} <Text style={styles.number}>{number}</Text>

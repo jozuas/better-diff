@@ -21,7 +21,8 @@ import { headingLabel } from "./marks";
 import type { Reviewed } from "./marks";
 import type { Point } from "./menu";
 import { lookOf } from "./reveal";
-import { Pending, ReviewedCount, ReviewedMark } from "./row-marks";
+import { RowHints } from "./row-hints";
+import { ReviewedCount, RowMarks } from "./row-marks";
 import { withShift } from "./shift";
 import { SidebarButtons } from "./sidebar-buttons";
 import { groupBar, rowBar } from "./sidebar-keys";
@@ -115,6 +116,7 @@ function RowOfFile({
   const look = lookOf(opened, isReached(open, group, path), revealed);
   const id = useId();
   const button = useId();
+  const said = useId();
   const focus = useContext(KeyboardFocusContext);
   const actions = rowActions(open, file, kind);
 
@@ -161,9 +163,13 @@ function RowOfFile({
 
   return (
     <View role="listitem" nativeID={id} dataSet={fileMark(path)}>
-      <Hinted
+      <RowHints
         focused={focused}
-        hints={() => hintsIn.row({ part: bar, others, markable: reviewed !== undefined }, onMac())}
+        file={file}
+        open={open}
+        bar={bar}
+        others={others}
+        reviewed={reviewed}
       />
       <Pressable
         ref={buttonRef}
@@ -171,6 +177,7 @@ function RowOfFile({
         tabIndex={-1}
         accessibilityRole="button"
         accessibilityLabel={path}
+        aria-describedby={said}
         accessibilityState={{ selected: opened }}
         style={[styles.row, styles[look]]}
         onPress={(event) => {
@@ -179,8 +186,7 @@ function RowOfFile({
         {...reveal}
       >
         <FileLabel path={path} style={[styles.path, look === "plain" && styles.dimmedPath]}>
-          <Pending count={pending} styles={styles} theme={theme} />
-          <ReviewedMark reviewed={reviewed} styles={styles} theme={theme} />
+          <RowMarks id={said} count={pending} reviewed={reviewed} styles={styles} theme={theme} />
         </FileLabel>
       </Pressable>
       <SidebarButtons

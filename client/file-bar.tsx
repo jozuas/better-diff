@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from "react-native";
 import type { diffRpc } from "../shared/diff";
 import { ActionButtons } from "./action-buttons";
 import type { Controls } from "./actions";
+import { Description } from "./announcements";
 import { barCommand, fileBarActions, fileBarKeys, shownBare, shownByMore } from "./bar-commands";
 import type { Folded } from "./bar-commands";
 import { useBarFocus } from "./bar-focus";
@@ -19,6 +20,7 @@ import { ListShownContext } from "./hint-store";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import { fileMark } from "./marked";
+import { markingText, MarksContext, reviewedAs, reviewedSaid } from "./marks";
 import { ReviewedBox } from "./reviewed-box";
 import type { Bar } from "./shortcuts";
 import { ShowDiffButton } from "./show-diff-button";
@@ -233,7 +235,10 @@ export function FileBar(props: FileBarProps): ReactElement {
   const header = useRef<View>(null);
   const list = useContext(ListShownContext);
   const focus = useContext(KeyboardFocusContext);
+  const marks = useContext(MarksContext);
   const { focused, handlers } = useBarFocus(id);
+  const isReviewed = reviewedAs(marks, file, diff?.kind);
+  const described = useId();
 
   const bar = fileBarActions(file, diff, () => {
     if (focused) {
@@ -261,9 +266,11 @@ export function FileBar(props: FileBarProps): ReactElement {
       tabIndex={-1}
       role="group"
       accessibilityLabel={label}
+      aria-describedby={described}
       style={[styles.fileBar, { minHeight }]}
       {...handlers}
     >
+      <Description id={described}>{isReviewed && reviewedSaid[isReviewed]}</Description>
       <Hinted
         focused={focused}
         hints={() =>
@@ -272,7 +279,7 @@ export function FileBar(props: FileBarProps): ReactElement {
               part: bar,
               more: shownByMore(diff, folded),
               list,
-              markable: reviewed !== undefined,
+              mark: isReviewed && markingText(marks.marked, file.group, [file.path]),
               moves: focus.leadsOn([index, fileBar], "bar"),
               files: focus.leadsOn([index, fileBar], "file"),
             },

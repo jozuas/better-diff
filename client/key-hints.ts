@@ -2,6 +2,7 @@ import { buttonOf } from "./actions";
 import type { Action } from "./actions";
 import { chordsOf, chordText } from "./keymap";
 import type { Command, CommandIn, Place } from "./keymap";
+import type { MarkingText } from "./marks";
 import type { KeptBase } from "./picker";
 import { discardReview } from "./questions";
 import { actionCommand } from "./shortcuts";
@@ -160,9 +161,10 @@ export interface BarKeys {
   list: SidebarTab | undefined;
 }
 
-// Whether the file whose bar or row it is can be marked as reviewed.
+// What V does to the file whose bar or row it is, or to those selected with it, where it can be marked as
+// reviewed.
 export interface MarkKeys {
-  markable: boolean;
+  mark: MarkingText | undefined;
 }
 
 // What a thread's keys do, as GitHub lets the viewer: reply to it, and resolve it, or unresolve it.
@@ -186,13 +188,9 @@ export function onThread(
   ];
 }
 
-// The key that marks the file as reviewed, in the place, while it can be.
-export function marking(
-  place: "row" | "bar" | "lines",
-  { markable }: MarkKeys,
-  mac: boolean,
-): Hint[] {
-  return markable ? hinted(place, ["reviewed"], "Reviewed", mac) : [];
+// The key that marks the file as reviewed, or unmarks it, in the place, while it can be.
+export function marking(place: "row" | "bar" | "lines", { mark }: MarkKeys, mac: boolean): Hint[] {
+  return mark === undefined ? [] : hinted(place, ["reviewed"], mark, mac);
 }
 
 // The keys that work from anywhere in the review: those that press its buttons, and Escape, by what it does.

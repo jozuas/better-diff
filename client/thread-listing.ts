@@ -207,7 +207,9 @@ export function rowLabel(
 
   return [
     `${starterOf(thread)} on ${whereRead(listed)}: ${threadStart(thread)}`,
-    ...(replies === undefined ? [] : [`${replies.count}, the last by ${replies.author}`]),
+    ...(replies === undefined
+      ? []
+      : [`${replies.count}, the last by ${replies.author}: ${replies.start}`]),
     ...(isNew ? ["new"] : []),
     ...marksOf(listed, section, { viewer, isBehind }),
   ].join(", ");

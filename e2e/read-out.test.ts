@@ -1,10 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
-import { hunkBar } from "./keyboard";
-import { openFile } from "./panel";
+import { fileBar, hunkBar } from "./keyboard";
+import { button, openFile } from "./panel";
 import {
   changeA,
+  comment,
   editor,
   openReview,
   pending,
@@ -215,5 +217,69 @@ test("a screen reader reads out that a comment half written is kept, as a reply'
   await expect(readOut(page, "Reply kept, unfinished")).toBeAttached();
   await expect(threadOf(page, "grace")).toHaveAccessibleDescription(
     "“Why grace?”. 1 reply pending",
+  );
+});
+
+test("a screen reader reads out that V marks a file as reviewed, and unmarks it, and says of the file's row and its bar that it's reviewed, or has changed since, and of its row how many comments are pending on it", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "BRAVO", "Why uppercase?");
+
+  const listed = button(page, "a.txt");
+  const bar = fileBar(page, "MODIFIED a.txt");
+
+  await expect(listed).toHaveAccessibleDescription("1 pending comment");
+  await expect(bar).toHaveAccessibleDescription("");
+
+  await listed.focus();
+  await page.keyboard.press("v");
+
+  await expect(readOut(page, "Marked as reviewed")).toBeAttached();
+  await expect(listed).toHaveAccessibleDescription("Reviewed, 1 pending comment");
+  await expect(bar).toHaveAccessibleDescription("Reviewed");
+
+  writeFile(repository, "a.txt", "kept\nalpha\nBravo!\ncharlie\n");
+
+  await expect(listed).toHaveAccessibleDescription(
+    "Changed since you reviewed it, 1 pending comment",
+  );
+  await expect(bar).toHaveAccessibleDescription("Changed since you reviewed it");
+
+  await page.keyboard.press("v");
+  await expect(bar).toHaveAccessibleDescription("Reviewed");
+  await page.keyboard.press("v");
+
+  await expect(readOut(page, "Not reviewed any more")).toBeAttached();
+  await expect(bar).toHaveAccessibleDescription("");
+});
+
+test("to a screen reader, a thread that's been answered says whose the last answer is, and how it starts, under its line and in its row", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  const [thread, answer] = [threadBy("grace"), threadBy("ada", { body: "It's a **name**" })];
+  const comments = [...thread.comments, ...answer.comments];
+
+  await answerGitHub(page, [{ thread: { ...thread, comments }, place: onLine(2) }]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+
+  await expect(threadOf(page, "grace")).toHaveAccessibleDescription(
+    "“Why grace?”. Last by ada: “It's a name”",
+  );
+
+  await pullTab(page).click();
+
+  await expect(threadRow(page, "grace")).toHaveAccessibleName(
+    /^grace on line 2 of a\.txt: Why grace\?, 2 comments, the last by ada: It's a name/u,
   );
 });

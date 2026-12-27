@@ -83,21 +83,21 @@ export const diffHintsIn = {
     ...(files ? keyed("bar", ["fileDown", "fileUp"], "File", mac) : []),
     ...outOf(list, mac),
   ],
-  modeBar: ({ part, file, list, markable }: PartKeys, mac: boolean): Hint[] => [
+  modeBar: ({ part, file, list, mark }: PartKeys, mac: boolean): Hint[] => [
     ...acting("bar", "part", part, mac),
     ...keyed("bar", ["down", "up"], "Move", mac),
     ...reviewing(mac),
-    ...marking("bar", { markable }, mac),
+    ...marking("bar", { mark }, mac),
     ...acting("bar", "file", file, mac, " File"),
     ...keyed("bar", ["fileDown", "fileUp"], "File", mac),
     ...outOf(list, mac),
   ],
-  hunkBar: ({ part, file, list, markable, ...unchanged }: HunkKeys, mac: boolean): Hint[] => [
+  hunkBar: ({ part, file, list, mark, ...unchanged }: HunkKeys, mac: boolean): Hint[] => [
     ...acting("bar", "part", part, mac),
     ...keyed("bar", ["into"], "Lines", mac),
     ...keyed("bar", ["down", "up"], "Move", mac),
     ...reviewing(mac),
-    ...marking("bar", { markable }, mac),
+    ...marking("bar", { mark }, mac),
     ...acting("bar", "file", file, mac, " File"),
     ...unchangedKeys("bar", unchanged, mac),
     ...keyed("bar", ["fileDown", "fileUp"], "File", mac),
@@ -105,7 +105,7 @@ export const diffHintsIn = {
   ],
   // A hunk's selected lines.
   lines: (
-    { part, file, markable, ...unchanged }: Omit<HunkKeys, "list">,
+    { part, file, mark, ...unchanged }: Omit<HunkKeys, "list">,
     { commentable, widens, moves, crosses }: LineKeys,
     mac: boolean,
   ): Hint[] => [
@@ -115,7 +115,7 @@ export const diffHintsIn = {
     ...reviewing(mac),
     ...(widens ? keyed("lines", ["extendDown", "extendUp"], "Select", mac) : []),
     ...sideways(crosses, mac),
-    ...marking("lines", { markable }, mac),
+    ...marking("lines", { mark }, mac),
     ...acting("lines", "file", file, mac, " File"),
     ...unchangedKeys("lines", unchanged, mac),
     ...elsewhere(mac),

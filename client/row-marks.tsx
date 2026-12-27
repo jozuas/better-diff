@@ -4,7 +4,10 @@ import type { ReactElement } from "react";
 import { Text, View } from "react-native";
 import type { TextStyle } from "react-native";
 
+import { Description } from "./announcements";
+import { reviewedSaid } from "./marks";
 import type { Reviewed } from "./marks";
+import { fileDescribed } from "./pending-said";
 import { pendingLabel } from "./review-list";
 import type { SidebarStyles as Styles } from "./sidebar-styles";
 
@@ -15,7 +18,7 @@ interface PendingProps {
 }
 
 // How many review comments are pending on the file, after its path, if any are.
-export function Pending({ count, styles, theme }: PendingProps): ReactElement | null {
+function Pending({ count, styles, theme }: PendingProps): ReactElement | null {
   return count === 0 ? null : (
     <View accessibilityLabel={pendingLabel(count)} style={styles.pending}>
       <Icon name="MessageSquare" size={styles.pendingIcon} color={theme.colors.foregroundMuted} />
@@ -32,24 +35,41 @@ interface ReviewedMarkProps {
 
 // A check after the path of a file marked as reviewed, and in its place once the file has changed,
 // a hollow dot.
-export function ReviewedMark({ reviewed, styles, theme }: ReviewedMarkProps): ReactElement | null {
+function ReviewedMark({ reviewed, styles, theme }: ReviewedMarkProps): ReactElement | null {
   if (reviewed === "reviewed") {
     return (
-      <View accessibilityRole="image" accessibilityLabel="Reviewed" style={styles.pending}>
+      <View
+        accessibilityRole="image"
+        accessibilityLabel={reviewedSaid.reviewed}
+        style={styles.pending}
+      >
         <Icon name="Check" size={styles.pendingIcon} color={theme.colors.statusSuccess} />
       </View>
     );
   }
 
   return reviewed === "changed" ? (
-    <View
-      accessibilityRole="image"
-      accessibilityLabel="Changed since you reviewed it"
-      style={styles.lapsed}
-    >
+    <View accessibilityRole="image" accessibilityLabel={reviewedSaid.changed} style={styles.lapsed}>
       <View style={styles.dot} />
     </View>
   ) : null;
+}
+
+interface RowMarksProps extends PendingProps, ReviewedMarkProps {
+  // What says them of the row to a screen reader, which has it as its `aria-describedby`.
+  id: string;
+}
+
+// What a file's row has after its path: how many review comments are pending on it, and how far its review
+// is.
+export function RowMarks({ id, count, reviewed, styles, theme }: RowMarksProps): ReactElement {
+  return (
+    <>
+      <Pending count={count} styles={styles} theme={theme} />
+      <ReviewedMark reviewed={reviewed} styles={styles} theme={theme} />
+      <Description id={id}>{fileDescribed(reviewed, count)}</Description>
+    </>
+  );
 }
 
 interface UnpushedProps {

@@ -33,7 +33,7 @@ export function pullBar(page: Page): Locator {
 
 // What the reviewer says of the pull request as a whole.
 export function reviewBy(page: Page, author: string): Locator {
-  return page.getByRole("group", { name: `Review by ${author}`, exact: true });
+  return page.getByRole("group", { name: `Review by ${author}, ` });
 }
 
 // Opens the panel on the branch, which opens the pull request's overview, as it's someone else's.

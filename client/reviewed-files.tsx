@@ -2,10 +2,11 @@ import type { RpcOutput } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import type { ReactElement, ReactNode } from "react";
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 
 import type { diffRpc } from "../shared/diff";
 import { markRpc } from "../shared/snapshots";
+import { AnnouncerContext } from "./announcer";
 import type { Where } from "./apply";
 import type { Committed } from "./committed-files";
 import type { GroupName, Repositories } from "./groups";
@@ -46,7 +47,8 @@ export function ReviewedFiles({ children, ...props }: ReviewedFilesProps): React
     return { marked: all, lapsed: lapsedFiles(now, all) };
   }, [read.marked, read.asked, review.marks, files, committed]);
 
-  const latest = useLatest({ ...props, marked, toast: useToast(), mark: useRpc(markRpc) });
+  const { say } = useContext(AnnouncerContext);
+  const latest = useLatest({ ...props, marked, say, toast: useToast(), mark: useRpc(markRpc) });
 
   useEffect(() => {
     if (read.latest) {

@@ -12,7 +12,7 @@ function on(actions: Acted["actions"], bar = "bar"): Acted {
 }
 
 // Files shows, and the file can be marked as reviewed, with others beside it.
-const shown = { list: "files", markable: true } as const;
+const shown = { list: "files", mark: "Reviewed" } as const;
 const beside = { ...shown, moves: true, files: true };
 const nothing = on([]);
 
@@ -162,11 +162,24 @@ test("a hunk, and its lines, have E only with unchanged lines above it to show o
   }
 });
 
-test("no place in a file that can't be marked as reviewed has the key that marks it", () => {
-  const acted = { part: nothing, file: nothing, ...hunk, markable: false };
+test("each place in a file that's marked as reviewed has the key that unmarks it", () => {
+  const acted = { ...shown, part: nothing, file: nothing, ...hunk, mark: "Unmark" } as const;
 
   for (const hints of [
-    diffHintsIn.fileBar({ part: undefined, more: undefined, ...beside, markable: false }, false),
+    diffHintsIn.fileBar({ part: undefined, more: undefined, ...beside, mark: "Unmark" }, false),
+    diffHintsIn.modeBar(acted, false),
+    diffHintsIn.hunkBar(acted, false),
+    diffHintsIn.lines(acted, lines, false),
+  ]) {
+    expect(said(hints)).toContain("V: Unmark");
+  }
+});
+
+test("no place in a file that can't be marked as reviewed has the key that marks it", () => {
+  const acted = { part: nothing, file: nothing, ...hunk, mark: undefined };
+
+  for (const hints of [
+    diffHintsIn.fileBar({ part: undefined, more: undefined, ...beside, mark: undefined }, false),
     diffHintsIn.modeBar(acted, false),
     diffHintsIn.hunkBar(acted, false),
     diffHintsIn.lines(acted, lines, false),

@@ -204,12 +204,12 @@ test("a row's read aloud as all that it shows, with its file's whole path", () =
     isResolved: true,
     comments: [
       threadComment({ author: "grace", body: "Use `SCAN`" }),
-      threadComment({ author: "ada" }),
+      threadComment({ author: "ada", body: "**It** does" }),
     ],
   });
 
   expect(rowLabel(listedAt(target, { thread }), "waiting", { ...reading, isNew: true })).toBe(
-    "grace on line 3 of src/a.txt: Use SCAN, 2 comments, the last by ada, new, Resolved",
+    "grace on line 3 of src/a.txt: Use SCAN, 2 comments, the last by ada: It does, new, Resolved",
   );
 
   const one = pullThread({ comments: [threadComment({ author: "grace", body: "Why?" })] });
