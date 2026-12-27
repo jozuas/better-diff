@@ -4,6 +4,7 @@ import { runGit, worktreeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { changeTwoHunks, changeTwoTallHunks, hunkBar, staged } from "./keyboard";
 import { box, findInput, line, openFile, selectLines, selectionBar } from "./panel";
+import { changeA, comment } from "./review";
 
 // What the file at the path in the worktree says.
 function inWorktree(repository: string, path: string): () => string {
@@ -53,6 +54,24 @@ test("the bar over lines selected with the pointer has their actions, and the hu
   await expect.poll(() => staged(repository)).toContain("+first\n");
   expect(staged(repository)).not.toContain("+last");
   await expect(selectionBar(page)).toBeHidden();
+});
+
+test("the bar over a line under one that has a comment is below it, clear of the comment", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await selectLines(page, "charlie");
+  await expect.poll(aboveLine(page, "charlie")).toBeGreaterThan(0);
+
+  await comment(page, "BRAVO", "Why uppercase?");
+  await selectLines(page, "charlie");
+
+  await expect.poll(aboveLine(page, "charlie")).toBeLessThan(0);
 });
 
 test("the bar's Discard Lines discards the selected lines once pressed again", async ({

@@ -340,6 +340,10 @@ export function useScrolled(id: string, listener: () => void): void {
   }, [id, latest]);
 }
 
+function placeOf(box: ReturnType<PageElement["getBoundingClientRect"]>): Rect {
+  return { x: box.left, y: box.top, width: box.width, height: box.bottom - box.top };
+}
+
 // Where the element with the id is on the page, or nowhere, at the page's top left corner, while
 // it's not on it, or there's no id.
 export function rectOf(id?: string): Rect {
@@ -348,9 +352,15 @@ export function rectOf(id?: string): Rect {
       ? document.querySelector(`#${CSS.escape(id)}`)?.getBoundingClientRect()
       : undefined;
 
-  return box === undefined
-    ? { x: 0, y: 0, width: 0, height: 0 }
-    : { x: box.left, y: box.top, width: box.width, height: box.bottom - box.top };
+  return box === undefined ? { x: 0, y: 0, width: 0, height: 0 } : placeOf(box);
+}
+
+// Where each of the elements the selectors match is on the page, in the one with the id.
+export function rectsIn(id: string, selectors: string): Rect[] {
+  const element = Platform.OS === "web" ? document.querySelector(`#${CSS.escape(id)}`) : null;
+  const inside = element?.querySelectorAll(selectors) ?? [];
+
+  return [...inside].map((each) => placeOf(each.getBoundingClientRect()));
 }
 
 // Where a menu the keyboard opens for the element with the id shows: under its left end.

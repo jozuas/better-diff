@@ -44,6 +44,15 @@ export function movedWith(point: Point, from: Point, to: Point): Point {
   return { x: point.x + to.x - from.x, y: point.y + to.y - from.y };
 }
 
+// The ceiling of a bar over lines that shows from the point, so that it covers nothing said under the
+// lines above it, which is where given on the page: the lowest foot of what's above the point, or the
+// ceiling given, where that's lower.
+export function ceilingUnder(said: readonly Rect[], point: Point, ceiling: number): number {
+  const feet = said.map(({ y, height }) => y + height);
+
+  return Math.max(ceiling, ...feet.filter((foot) => foot <= point.y));
+}
+
 // Where the bar goes, by its top left corner from the origin: above the point by the gap, or as far
 // below it where it would show above the lines' area's top or the ceiling, and never past the
 // area's left edge, nor its right one where the area leaves room for that. A point above the area

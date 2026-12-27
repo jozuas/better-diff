@@ -18,7 +18,7 @@ import { BarHostContext, nextTicket } from "./bar-layer";
 import type { CommentTarget } from "./comments";
 import type { OpenFile } from "./groups";
 import { useContextMenu, useSelecting } from "./keyboard";
-import { movedWith } from "./menu";
+import { ceilingUnder, movedWith } from "./menu";
 import type { LetGo, Point } from "./menu";
 import { actionItems, commentItems } from "./menu-items";
 import { Menu } from "./popup";
@@ -26,8 +26,13 @@ import { ReviewContext } from "./review-context";
 import { markedStill, selectionMark } from "./selection-mark";
 import type { SelectionMark } from "./selection-mark";
 import type { Bar } from "./shortcuts";
-import { clearSelection, selectedText, useSelectionChanges } from "./text-selection";
-import { rectOf, useLatest } from "./web";
+import {
+  clearSelection,
+  commentsMarked,
+  selectedText,
+  useSelectionChanges,
+} from "./text-selection";
+import { rectOf, rectsIn, useLatest } from "./web";
 
 // Where the menu was opened, the text selected then, which pressing its item can unselect, and what
 // a comment started from it is on, if it can start one.
@@ -198,7 +203,7 @@ export function LinesArea({
             point,
             area: rectOf(id),
             origin: rectOf(host?.id),
-            ceiling: ceiling(),
+            ceiling: ceilingUnder(rectsIn(id, commentsMarked), point, ceiling()),
             centred,
             mark,
             target: commentOn(false),
