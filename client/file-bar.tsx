@@ -7,7 +7,14 @@ import type { diffRpc } from "../shared/diff";
 import { ActionButtons } from "./action-buttons";
 import type { Controls } from "./actions";
 import { Description } from "./announcements";
-import { barCommand, fileBarActions, fileBarKeys, shownBare, shownByMore } from "./bar-commands";
+import {
+  barCommand,
+  fileBarActions,
+  fileBarKeys,
+  shownBare,
+  shownByMore,
+  withButtons,
+} from "./bar-commands";
 import type { Folded } from "./bar-commands";
 import { useBarFocus } from "./bar-focus";
 import { barLabel, countsOf } from "./counts";
@@ -201,15 +208,22 @@ function FileActions({
   controls,
   theme,
 }: FileActionsProps): ReactElement {
+  const buttons = withButtons(bar);
+
   return (
     <>
       {folded === undefined ? null : (
         <ShowDiffButton shown={folded.shown} onPress={folded.onToggle} theme={theme} />
       )}
-      <ReviewedBox reviewed={reviewed} onPress={onReviewed} theme={theme} />
-      {bar === undefined ? null : (
+      <ReviewedBox
+        reviewed={reviewed}
+        isLast={buttons === undefined}
+        onPress={onReviewed}
+        theme={theme}
+      />
+      {buttons === undefined ? null : (
         <ActionButtons
-          {...bar}
+          {...buttons}
           level="file"
           place="bar"
           controls={controls}

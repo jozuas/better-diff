@@ -19,6 +19,8 @@ function useStyles(theme: PluginTheme) {
       ...StyleSheet.create({
         // Rounded as its face is, for its focus ring.
         button: { borderRadius: 6 },
+        // What it says ends where the bar's buttons would, with its face's own room past that.
+        last: { marginRight: -8 },
         // As tall as the buttons beside it.
         face: {
           flexDirection: "row",
@@ -67,13 +69,20 @@ function Check({ checked, theme }: CheckProps): ReactElement {
 interface ReviewedBoxProps {
   // Whether the file is marked as reviewed. None for one that can't be, which has no checkbox.
   reviewed: boolean | undefined;
+  // Whether the bar has nothing after it.
+  isLast: boolean;
   onPress: () => void;
   theme: PluginTheme;
 }
 
 // Marks the file whose bar it's in as reviewed, or unmarks it, as V does, which shows under it once
 // the pointer rests on it.
-export function ReviewedBox({ reviewed, onPress, theme }: ReviewedBoxProps): ReactElement | null {
+export function ReviewedBox({
+  reviewed,
+  isLast,
+  onPress,
+  theme,
+}: ReviewedBoxProps): ReactElement | null {
   const styles = useStyles(theme);
 
   return reviewed === undefined ? null : (
@@ -81,7 +90,7 @@ export function ReviewedBox({ reviewed, onPress, theme }: ReviewedBoxProps): Rea
       accessibilityRole="checkbox"
       accessibilityLabel="Reviewed"
       aria-checked={reviewed}
-      style={styles.button}
+      style={[styles.button, isLast && styles.last]}
       onPress={onPress}
     >
       {({ hovered, pressed }) => (

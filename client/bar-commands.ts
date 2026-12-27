@@ -66,6 +66,11 @@ export function fileBarActions(
       };
 }
 
+// The bar, where it has any buttons, as a committed file's hasn't.
+export function withButtons(bar: Bar | undefined): Bar | undefined {
+  return bar?.actions.length === 0 ? undefined : bar;
+}
+
 // The actions on the hunk at the index, in its file's diff of the version, calling `onRun` just
 // before one runs.
 export function hunkBarOf(

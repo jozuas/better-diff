@@ -2,7 +2,14 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { fileActions, hunkActions, lineActions } from "./actions";
-import { barCommand, hunkBarOf, lineBarOf, lineCommand } from "./bar-commands";
+import {
+  barCommand,
+  fileBarActions,
+  hunkBarOf,
+  lineBarOf,
+  lineCommand,
+  withButtons,
+} from "./bar-commands";
 import type { BarKeys, LineKeys } from "./bar-commands";
 import type { BarAt } from "./focus";
 import type { OpenFile } from "./groups";
@@ -289,4 +296,16 @@ test("a hunk's bar acts on its lines, and while lines in it are selected, on tho
     onRun,
   });
   expect(lineBarOf(file, { version: "2", index: 2, hunk }, [selection][1], onRun)).toBeUndefined();
+});
+
+test("a file's bar has buttons where there's something to do with the file: once its diff is read, and not for one that's committed", () => {
+  const diff = { version: "1", kind: "text" } as const;
+  const bar = fileBarActions(file, diff, onRun);
+
+  expect(withButtons(bar)).toBe(bar);
+  expect(bar?.actions).not.toHaveLength(0);
+  expect(withButtons(fileBarActions(file, undefined, onRun))).toBeUndefined();
+  expect(
+    withButtons(fileBarActions({ group: "committed", path: "a" }, diff, onRun)),
+  ).toBeUndefined();
 });
