@@ -84,6 +84,7 @@ function useNoteStyles(theme: PluginTheme) {
         text: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
         says: { flexDirection: "row", flexShrink: 1, minWidth: 0 },
         title: { flexShrink: 1 },
+        around: { flexShrink: 0 },
         warning: { color: theme.colors.statusWarning },
       }),
     [theme, fonts],
@@ -104,11 +105,11 @@ function Note({ id, note, theme }: NoteProps): ReactElement {
   return (
     <View nativeID={id} style={styles.note}>
       <View style={styles.says}>
-        <Text style={text}>{says.before}</Text>
+        <Text style={[text, styles.around]}>{says.before}</Text>
         <Text numberOfLines={1} style={[text, styles.title]}>
           {says.title}
         </Text>
-        <Text style={text}>{says.after}</Text>
+        <Text style={[text, styles.around]}>{says.after}</Text>
       </View>
       {since === undefined ? null : (
         <>

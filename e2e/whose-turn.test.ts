@@ -115,7 +115,7 @@ test("an agent that needs permission to go on with a thread, or failed at it, sa
   await sendOn(page, "grace", "Reviewer", "Ask");
 
   const asking = standingAt(page, "#12, Reviewer needs permission, 2 waiting for you");
-  const said = threadRow(page, "grace").getByText("Reviewer needs permission", { exact: true });
+  const said = threadRow(page, "grace").getByText("needs permission", { exact: true });
 
   await expect(asking).toBeVisible({ timeout: 15_000 });
   await expect(threadRow(page, "grace")).toHaveAccessibleDescription("Reviewer needs permission");
@@ -142,4 +142,32 @@ test("an agent that needs permission to go on with a thread, or failed at it, sa
   await page.reload();
 
   await expect(standingAt(page, "#12, 1 waiting for you, 1 other unresolved")).toBeVisible();
+});
+
+test("a long title of an agent is cut short in the thread's row and in the bar under the diff, but what became of the thread isn't, nor how long ago, nor what the bar says after it, and a screen reader reads all of it", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  const title = "Address review feedback on the sliding window";
+
+  changeA(repository);
+
+  const github = await answerGitHub(page, threads());
+
+  github.read = { isOwn: true };
+  await app.openPanel();
+  await agents.start(title);
+  await showPull(page);
+  await sendOn(page, "grace", title, "Fail");
+
+  const bar = standingAt(page, `#12, ${title} failed, 2 waiting for you`);
+  const row = threadRow(page, "grace");
+
+  await expect(bar).toBeVisible({ timeout: 15_000 });
+  await expect(bar).toContainText("#12 · Address review feedback… failed · 2 waiting for you");
+  await expect(row.getByText("failed", { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(row.getByText("Just now", { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(row).toHaveAccessibleDescription(new RegExp(`^${title} failed`, "u"));
 });
