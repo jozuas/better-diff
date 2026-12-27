@@ -191,6 +191,37 @@ test("Escape asks before it discards what's written of a reply in a thread's row
   await expect(threadRow(page, "linus")).toBeFocused();
 });
 
+test("a reply deleted under its thread's row, with its key or its button, leaves focus on the row, rather than on the next thread's", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, [
+    { thread: threadBy("grace"), place: onLine(2) },
+    { thread: threadBy("linus"), place: onLine(4) },
+  ]);
+  await app.openPanel();
+  await reply(page, "grace", "So it's heard");
+  await reply(page, "grace", "And so is this");
+  await showPull(page);
+
+  const row = listedThread(page, "grace");
+
+  await pendingReply(row, "So it's heard").focus();
+  await page.keyboard.press("Backspace");
+  await answerWith(page, "Backspace");
+
+  await expect(pendingReply(row, "So it's heard")).toHaveCount(0);
+  await expect(threadRow(page, "grace")).toBeFocused();
+
+  await buttonIn(pendingReply(row, "And so is this"), "Delete reply").click();
+  await buttonIn(pendingReply(row, "And so is this"), "Confirm delete?").click();
+
+  await expect(pendingReply(row, "And so is this")).toHaveCount(0);
+  await expect(threadRow(page, "grace")).toBeFocused();
+});
+
 test("T and Shift+T go on from the thread whose row has focus, and N from the reply pending there that has it", async ({
   app,
   page,

@@ -151,6 +151,7 @@ export function RepliesPending({
             key={reply.id}
             reply={reply}
             onShowReply={showing(replyKey(reply.id))}
+            onGone={onThread}
             order={order}
             {...listing}
           />
@@ -302,7 +303,7 @@ function ThreadRow({
             listed={listed}
             onShow={threads.onShow}
             onThread={() => {
-              moving.focus.to(place);
+              moving.focus.toNearest(place);
             }}
             order={order}
             {...listing}

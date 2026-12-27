@@ -1,12 +1,13 @@
 import type { Page } from "@playwright/test";
 
+import type { ThreadPlace } from "../shared/pull-threads";
 import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
 import { commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
 import { hint } from "./keyboard";
 import { button } from "./panel";
-import { notice, onPull, postAs, postButton, postQuestion } from "./posting";
-import { openReview, review } from "./review";
+import { confirmButton, notice, onPull, postAs, postButton, postQuestion } from "./posting";
+import { messageBox, openReview, review } from "./review";
 import {
   answerGitHub,
   buttonIn,
@@ -15,9 +16,11 @@ import {
   pendingReply,
   reply,
   replyEditor,
+  sectionOf,
   showPull,
   threadBy,
   threadOf,
+  threadRow,
 } from "./threads";
 
 const resolves = "Resolves once posted";
@@ -267,4 +270,96 @@ test("a thread that wasn't resolved with its reply is said to be, with why, and 
   await expect(review(page)).toBeHidden();
   await expect(threadOf(page, "grace")).toBeFocused();
   expect(pull.posts).toHaveLength(1);
+});
+
+// Two threads, and whether the first is resolved, as it is once a reply posted has done so.
+function twoThreads(isResolved: boolean) {
+  return threadsRead({
+    threads: [
+      pullThread({
+        isResolved,
+        resolvedBy: isResolved ? "ada" : null,
+        comments: [threadComment({ author: "grace" })],
+      }),
+      pullThread({ id: "t2", comments: [threadComment({ id: "c2", author: "linus" })] }),
+    ],
+  });
+}
+
+// Has ada reply to both, to resolve them, and post that with focus on the reply to the first in the pull
+// request's tab.
+async function postBoth(page: Page): Promise<void> {
+  await writeReply(page, "grace", "Renamed it");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await writeReply(page, "linus", "And this");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await showPull(page);
+  await pendingReply(listedThread(page, "grace"), "Renamed it").focus();
+  await page.keyboard.press("a");
+  await expect(messageBox(review(page))).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(confirmButton(review(page))).toBeEnabled();
+  await page.keyboard.press("Enter");
+}
+
+const twoPlaces: [string, ThreadPlace][] = [
+  ["t1", onSide("new", 3)],
+  ["t2", onSide("new", 5)],
+];
+
+test("once a reply that resolves its thread is posted, focus that was on it in the Pull request tab is on the thread's row", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+
+  const pull = await onPull(page, { read: twoThreads(false), threadPlaces: twoPlaces });
+
+  await app.openPanel();
+  await postBoth(page);
+
+  await expect(review(page)).toBeHidden();
+  await expect(threadRow(page, "grace")).toBeFocused();
+
+  pull.change({ read: twoThreads(true) });
+  await page.keyboard.press("t");
+
+  await expect(threadOf(page, "linus")).toBeFocused();
+});
+
+test("once a reply that resolves its thread is posted, and that's gone into RESOLVED, folded, by the time the review closes, focus is on RESOLVED", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+
+  const pull = await onPull(page, { read: twoThreads(false), threadPlaces: twoPlaces });
+
+  pull.change({
+    post: () => {
+      pull.change({ read: twoThreads(true) });
+
+      return {
+        kind: "posted",
+        url: "https://github.com/octo/sample/pull/12#pullrequestreview-1",
+        comments: 0,
+        replies: 2,
+        left: [],
+        resolved: 1,
+        unresolved: [{ thread: "t2", why: { kind: "refused", reason: "Resource not accessible" } }],
+      };
+    },
+  });
+  await app.openPanel();
+  await postBoth(page);
+
+  await expect(notice(review(page), "1 thread wasn't resolved")).toBeVisible();
+  await expect(sectionOf(page, "RESOLVED (1)")).toHaveAttribute("aria-expanded", "false");
+  await expect(threadRow(page, "grace")).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+
+  await expect(sectionOf(page, "RESOLVED (1)")).toBeFocused();
 });

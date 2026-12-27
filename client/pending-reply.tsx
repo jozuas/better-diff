@@ -28,6 +28,8 @@ interface PendingReplyProps extends Pick<ItemKeys, "order" | "onDiscard"> {
   // Shows it in its diff, where one can.
   onShowReply: (() => void) | undefined;
   focus: ListFocus;
+  // Moves focus on from it as it goes, where that isn't to what takes its place.
+  onGone?: () => void;
   replies: Replies;
   questions: Questions;
   // What's over what it says.

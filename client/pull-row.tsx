@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { useId, useLayoutEffect, useState } from "react";
 import { View } from "react-native";
 
+import { useMovesOn } from "./focus-return";
 import { handled, heard } from "./key-events";
 import type { Hint } from "./key-hints";
 import { useKeys } from "./keyboard";
@@ -100,6 +101,9 @@ export function PullRow<In extends "pullItem" | "threadItem">({
     }
   }, [current, row, id]);
 
+  useMovesOn(row, () => {
+    focus.toNearest(place);
+  });
   useKeys(row, (event) =>
     handled(heard(keys, event, onMac()), (command) => onCommand(command, event.target?.id === id)),
   );

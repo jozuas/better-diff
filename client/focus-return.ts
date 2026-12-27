@@ -107,9 +107,11 @@ export interface FocusReturn {
   leave: () => void;
 }
 
-// Moves focus back where it was, as last kept, once what's `open` over the panel with the id closes,
-// or else to the panel.
+// Moves focus back where it was, as last kept, once what's `open` over the panel with the id closes, or
+// once that's gone, and moves it on nowhere, to what's open in the sidebar, or if it was nowhere, to the
+// panel.
 export function useFocusReturn(open: boolean, panel: string): FocusReturn {
+  const focus = useContext(KeyboardFocusContext);
   const returnFocus = useRef<() => void>(undefined);
 
   useEffect(() => {
@@ -127,13 +129,18 @@ export function useFocusReturn(open: boolean, panel: string): FocusReturn {
   return useMemo(
     () => ({
       keep: () => {
-        returnFocus.current = focusReturner(panel);
+        returnFocus.current =
+          focusedElement() === null
+            ? focusReturner(panel)
+            : returnerTo(focusedElement(), () => {
+                focus.toSidebar("fallback");
+              });
       },
       leave: () => {
         returnFocus.current = undefined;
       },
     }),
-    [panel],
+    [panel, focus],
   );
 }
 

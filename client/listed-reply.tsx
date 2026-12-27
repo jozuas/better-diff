@@ -15,6 +15,8 @@ interface ListedReplyProps extends Pick<ItemKeys, "order"> {
   reply: Reply;
   // Shows it in its diff, where one can.
   onShowReply: (() => void) | undefined;
+  // Moves focus to its thread, as it goes.
+  onGone: () => void;
   replies: Replies;
   questions: Questions;
   moving: PullMoving;
