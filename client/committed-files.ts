@@ -166,7 +166,7 @@ function emptyCommitted(comparison: Comparison, narrowing: Narrowing): string {
 }
 
 // How many commits there are, as it's written.
-function commitsText(count: number): string {
+export function commitsText(count: number): string {
   return count === 1 ? "1 commit" : `${count} commits`;
 }
 

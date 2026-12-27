@@ -44,7 +44,10 @@ test("a review of someone else's pull request takes a verdict, and is posted to 
     message: { label: "Message for pull request #12", hint: "Message for pull request #12" },
     notices: [],
   });
-  expect(viewOf().asks).toMatchObject({ verdict: "APPROVE" });
+  expect(viewOf().asks).toMatchObject({ verdict: "APPROVE", warnings: [] });
+  expect(viewOf({ apart: { behind: 0, ahead: 2 } }).asks).toMatchObject({
+    warnings: ["2 commits aren't pushed yet"],
+  });
 });
 
 test("a review of the viewer's own pull request takes no verdict, and goes to an agent first, while it has comments", () => {

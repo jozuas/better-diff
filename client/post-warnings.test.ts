@@ -4,20 +4,65 @@ import { postable } from "../test/posting";
 import { postWarnings } from "./post-warnings";
 import type { PostFacts } from "./post-warnings";
 
-function warnings(state: PostFacts["read"]["state"], left: PostFacts["review"]["left"]): string[] {
-  return postWarnings({ read: { state }, review: postable({ left }) });
+const { apart: unknown } = { apart: undefined };
+
+function warnings({
+  state = "open",
+  left = [],
+  ...given
+}: Partial<Pick<PostFacts, "verdict" | "apart">> & {
+  state?: PostFacts["read"]["state"];
+  left?: PostFacts["review"]["left"];
+}): string[] {
+  return postWarnings({
+    read: { state, head: "fe724fbd00aa" },
+    verdict: "APPROVE",
+    review: postable({ left }),
+    apart: unknown,
+    ...given,
+  });
 }
 
 test("the question asked before a review's posted warns of a pull request that isn't open any more", () => {
-  expect(warnings("open", [])).toStrictEqual([]);
-  expect(warnings("merged", [])).toStrictEqual(["It's merged already"]);
-  expect(warnings("closed", [])).toStrictEqual(["It's closed"]);
+  expect(warnings({ state: "open" })).toStrictEqual([]);
+  expect(warnings({ state: "merged" })).toStrictEqual(["It's merged already"]);
+  expect(warnings({ state: "closed" })).toStrictEqual(["It's closed"]);
 });
 
 test("the question asked before a review's posted says how many comments it leaves pending, where it does", () => {
-  expect(warnings("open", ["gone"])).toStrictEqual(["1 comment can't be posted and stays pending"]);
-  expect(warnings("merged", ["gone", "unpushed"])).toStrictEqual([
+  expect(warnings({ left: ["gone"] })).toStrictEqual([
+    "1 comment can't be posted and stays pending",
+  ]);
+  expect(warnings({ state: "merged", left: ["gone", "unpushed"] })).toStrictEqual([
     "It's merged already",
     "2 comments can't be posted and stay pending",
+  ]);
+});
+
+test("the question asked before a review's posted says which commit it's of, where that's past what's here to read, by what the review does", () => {
+  const apart = { behind: 1, ahead: 0 };
+
+  expect(warnings({ apart })).toStrictEqual([
+    "Approves fe724fb, 1 commit newer than what you've read",
+  ]);
+
+  for (const verdict of ["COMMENT", "REQUEST_CHANGES"] as const) {
+    expect(warnings({ apart: { ...apart, behind: 3 }, verdict })).toStrictEqual([
+      "Reviews fe724fb, 3 commits newer than what you've read",
+    ]);
+  }
+});
+
+test("the question asked before a review's posted says how many commits aren't pushed yet, after which commit it's of, and before what it leaves", () => {
+  expect(warnings({ apart: { behind: 0, ahead: 0 } })).toStrictEqual([]);
+  expect(warnings({ apart: null })).toStrictEqual([]);
+  expect(warnings({ apart: { behind: 0, ahead: 1 } })).toStrictEqual(["1 commit isn't pushed yet"]);
+  expect(
+    warnings({ state: "closed", apart: { behind: 1, ahead: 2 }, left: ["unpushed"] }),
+  ).toStrictEqual([
+    "It's closed",
+    "Approves fe724fb, 1 commit newer than what you've read",
+    "2 commits aren't pushed yet",
+    "1 comment can't be posted and stays pending",
   ]);
 });

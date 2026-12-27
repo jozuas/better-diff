@@ -20,6 +20,9 @@ const finding: PostState = { kind: "finding" };
 
 const stopped: PostState = { kind: "stopped", notice: { severity: "warning", said: "No." } };
 
+// While nothing's being written.
+const saved = { written: "" };
+
 function asked(asks: ToAsk): PostQuestion {
   if (asks === "never" || asks === "finding") {
     throw new Error("It asks nothing.");
@@ -32,7 +35,7 @@ test("what's asked before the review's posted is what's posted, where, and who a
   const merged = { ...review, left: ["gone"] } as const;
 
   expect(
-    toAsk(other({ state: "merged" }), { kind: "ready", review: merged }, "APPROVE", ""),
+    toAsk(other({ state: "merged" }), { kind: "ready", review: merged }, "APPROVE", saved),
   ).toMatchObject({
     said: "Approve octo/sample #12 with 1 comment, 1 reply and the message, as ada?",
     warnings: ["It's merged already", "1 comment can't be posted and stays pending"],
@@ -41,10 +44,23 @@ test("what's asked before the review's posted is what's posted, where, and who a
   });
 });
 
+test("what's asked warns of how far the pull request's commits and those here are apart, as it's another question once that is", () => {
+  const head = other({ head: "4444dddd5555" });
+  const near = asked(toAsk(head, ready, "APPROVE", { ...saved, apart: { behind: 0, ahead: 0 } }));
+  const far = asked(toAsk(head, ready, "APPROVE", { ...saved, apart: { behind: 1, ahead: 1 } }));
+
+  expect(near.warnings).toStrictEqual([]);
+  expect(far.warnings).toStrictEqual([
+    "Approves 4444ddd, 1 commit newer than what you've read",
+    "1 commit isn't pushed yet",
+  ]);
+  expect(far.key).not.toBe(near.key);
+});
+
 test("it's another question once anything that's posted, or that it says, or the pull request's commit, is another, or something's being written", () => {
   function keyOf(given: Partial<typeof review>, whose = other(), written = ""): string {
     return asked(
-      toAsk(whose, { kind: "ready", review: { ...review, ...given } }, "COMMENT", written),
+      toAsk(whose, { kind: "ready", review: { ...review, ...given } }, "COMMENT", { written }),
     ).key;
   }
 
@@ -60,7 +76,7 @@ test("it's another question once anything that's posted, or that it says, or the
     keyOf({}, other({ head: "3333cccc" })),
     keyOf({}, other({ state: "closed" })),
     keyOf({}, other(), "[1]"),
-    asked(toAsk(other(), ready, "APPROVE", "")).key,
+    asked(toAsk(other(), ready, "APPROVE", saved)).key,
   ];
 
   expect(new Set(keys).size).toBe(keys.length);
@@ -69,19 +85,19 @@ test("it's another question once anything that's posted, or that it says, or the
 
 test("nothing's asked of a review that can't be posted", () => {
   expect([
-    toAsk({ kind: "none" }, ready, "COMMENT", ""),
-    toAsk({ kind: "unknown" }, finding, "COMMENT", ""),
-    toAsk({ kind: "unread", pullRequest }, stopped, "COMMENT", ""),
-    toAsk(other(), stopped, "COMMENT", ""),
-    toAsk(other({ isLocked: true }), ready, "APPROVE", ""),
-    toAsk(other({ isLocked: true }), finding, "APPROVE", ""),
-    toAsk(other(), { kind: "ready", review: postable() }, "COMMENT", ""),
+    toAsk({ kind: "none" }, ready, "COMMENT", saved),
+    toAsk({ kind: "unknown" }, finding, "COMMENT", saved),
+    toAsk({ kind: "unread", pullRequest }, stopped, "COMMENT", saved),
+    toAsk(other(), stopped, "COMMENT", saved),
+    toAsk(other({ isLocked: true }), ready, "APPROVE", saved),
+    toAsk(other({ isLocked: true }), finding, "APPROVE", saved),
+    toAsk(other(), { kind: "ready", review: postable() }, "COMMENT", saved),
   ]).toStrictEqual(Array.from({ length: 7 }, () => "never"));
 });
 
 test("it isn't known yet what's to be asked while the pull request isn't read, or where the comments go", () => {
-  expect(toAsk({ kind: "unread", pullRequest }, finding, "COMMENT", "")).toBe("finding");
-  expect(toAsk(other(), finding, "COMMENT", "")).toBe("finding");
+  expect(toAsk({ kind: "unread", pullRequest }, finding, "COMMENT", saved)).toBe("finding");
+  expect(toAsk(other(), finding, "COMMENT", saved)).toBe("finding");
 });
 
 test("a verdict is refused for want of anything to post only once it's known what there is", () => {
@@ -97,7 +113,7 @@ test("a verdict is refused for want of anything to post only once it's known wha
 });
 
 test("the question that shows is the one asked, while it's still the one to ask", () => {
-  const question = asked(toAsk(other(), ready, "COMMENT", ""));
+  const question = asked(toAsk(other(), ready, "COMMENT", saved));
   const { shown: none } = { shown: undefined };
 
   expect(questionOf(question, question.key)).toBe(question);

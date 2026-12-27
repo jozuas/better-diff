@@ -3,6 +3,7 @@ import type { Askable } from "./asking";
 import type { Whose } from "./destinations";
 import type { PostState } from "./post-state";
 import { postWarnings } from "./post-warnings";
+import type { PostFacts } from "./post-warnings";
 import { refusalOf } from "./posting";
 import type { PostableReview, Refusal } from "./posting";
 import { postQuestion } from "./posting-said";
@@ -40,8 +41,14 @@ export function refusalIn(whose: Whose, state: PostState, verdict: Verdict): Ref
 }
 
 // What asking to post the review with the verdict asks. What's `written` and not yet saved, as an edit of
-// one of its comments, isn't posted, so that as that starts, or ends, it's another question.
-export function toAsk(whose: Whose, state: PostState, verdict: Verdict, written: string): ToAsk {
+// one of its comments, isn't posted, so that as that starts, or ends, it's another question. By how far
+// the pull request's branch and HEAD are `apart`, so far as it's known.
+export function toAsk(
+  whose: Whose,
+  state: PostState,
+  verdict: Verdict,
+  { written, apart }: { written: string; apart?: PostFacts["apart"] },
+): ToAsk {
   if (
     whose.kind === "none" ||
     whose.kind === "unknown" ||
@@ -58,7 +65,7 @@ export function toAsk(whose: Whose, state: PostState, verdict: Verdict, written:
   const { pullRequest, read } = whose;
   const { review } = state;
   const said = postQuestion(verdict, review, pullRequest, read.viewer);
-  const warnings = postWarnings({ read, review });
+  const warnings = postWarnings({ read, verdict, review, apart });
 
   return {
     key: JSON.stringify([said, warnings, verdict, review, read.head, written]),

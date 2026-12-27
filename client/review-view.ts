@@ -9,6 +9,7 @@ import { refusalIn, toAsk } from "./post-question";
 import type { PostQuestion, ToAsk } from "./post-question";
 import { noticesOf } from "./post-state";
 import type { PostState } from "./post-state";
+import type { PostFacts } from "./post-warnings";
 import type { Refusal } from "./posting";
 import { confirmLabel, messageText, postingSaid, postLabel } from "./posting-said";
 import type { MessageText } from "./posting-said";
@@ -48,6 +49,8 @@ interface Shown {
   // How many comments are pending.
   comments: number;
   written: string;
+  // How far the pull request's branch and HEAD are apart, so far as it's known.
+  apart?: PostFacts["apart"];
 }
 
 // What's being written in the review, or under a line, by what tells it apart from anything else that
@@ -82,7 +85,7 @@ function noticesNow({ whose, state, trying, comments }: Shown): ReviewNotice[] {
 }
 
 export function reviewView(shown: Shown): ReviewView {
-  const { whose, state, trying, comments, written } = shown;
+  const { whose, state, trying, comments } = shown;
   const pullRequest = pullOf(whose);
   const takesVerdict = whose.kind === "other";
   const verdict = takesVerdict ? trying.verdict : "COMMENT";
@@ -93,7 +96,7 @@ export function reviewView(shown: Shown): ReviewView {
     pullRequest,
     takesVerdict,
     verdict,
-    asks: trying.sending ? "never" : toAsk(whose, state, verdict, written),
+    asks: trying.sending ? "never" : toAsk(whose, state, verdict, shown),
     postSays:
       pullRequest === undefined ? "" : postLabel(pullRequest, takesVerdict ? verdict : undefined),
     message: messageText(destinations.primary === "post" ? pullRequest : undefined, reviewPrompt),

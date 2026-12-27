@@ -5,6 +5,7 @@ import { askedNow, askPressed, questionShown } from "./asking";
 import type { Asking } from "./asking";
 import { questionOf } from "./post-question";
 import type { PostQuestion, ToAsk } from "./post-question";
+import { PullApartContext } from "./pull-apart";
 import { RepliesContext } from "./replying";
 import { ReviewContext } from "./review-context";
 import type { Posting, PostingProps } from "./review-posting";
@@ -96,6 +97,7 @@ export function ReviewAsking({ posting, children, ...props }: ReviewAskingProps)
     trying: props.attempts,
     comments: props.comments.length,
     written: writtenIn(useContext(ReviewContext), useContext(RepliesContext)),
+    apart: useContext(PullApartContext),
   });
 
   const asking = usePostAsking(view.asks, ({ verdict, review }) => {
