@@ -104,4 +104,5 @@ export function placeNotes({
 }
 
 // The panel's, around what shows comments under their lines.
+// Stryker disable next-line ObjectLiteral: what shows elsewhere reads only what's written, and reads nothing there either way.
 export const PlaceNotesContext = createContext(nothingSaid);
