@@ -28,7 +28,10 @@ export const newWritten: fc.Arbitrary<BeingWritten> = fc.oneof(
 // An edit of one of either.
 export const editWritten: fc.Arbitrary<BeingWritten> = fc.oneof(
   fc.record({ target: commentTarget, id, where, said }, { noNullPrototype: true }),
-  fc.record({ thread, id, where, said }, { noNullPrototype: true }),
+  fc.record(
+    { thread, id, where: fc.constantFrom("line", "list", "review"), said },
+    { noNullPrototype: true },
+  ),
 );
 
 export const beingWritten = fc.oneof(newWritten, editWritten);

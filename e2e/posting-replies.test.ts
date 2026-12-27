@@ -88,6 +88,32 @@ test("the review lists a reply under its thread's file, with who started the thr
   await expect(pendingReply(page)).toContainText("Renamed both");
 });
 
+test("an edit of a reply written in the review stays there as another's started in it, which it asks about, and once Paseo reloads", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+  await onThread(page);
+  await app.openPanel();
+  await comment(page, "BRAVO", "Why uppercase?");
+  await reply(page, "Renamed it");
+
+  const opened = await openReview(page, 2);
+
+  await opened.getByRole("button", { name: "Edit reply", exact: true }).click();
+  await replyBox(opened).fill("Renamed both");
+  await opened.getByRole("button", { name: "Edit review comment", exact: true }).click();
+
+  await expect(replyBox(opened)).toBeFocused();
+  await expect(opened.getByRole("button", { name: "Discard draft?", exact: true })).toBeVisible();
+
+  await page.reload();
+  await openReview(page, 2);
+
+  await expect(replyBox(opened)).toHaveValue("Renamed both");
+});
+
 test("a reply isn't sent to an agent with the review, and stays pending", async ({
   agents,
   app,

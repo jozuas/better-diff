@@ -7,20 +7,26 @@ import type { Editing } from "./comments";
 import type { PageStorage } from "./left-writes";
 import type { Replying } from "./replying";
 
-const box = { id: z.int().positive().optional(), where: z.enum(["line", "list"]) };
+const id = z.int().positive().optional();
 
 const comment = z
   .object({
-    ...box,
+    id,
+    where: z.enum(["line", "list"]),
     target: commentTarget,
     said: z.string().exactOptional(),
     keyed: z.boolean().exactOptional(),
   })
-  .transform(({ id, ...rest }): Editing => ({ ...rest, id }));
+  .transform(({ id: edited, ...rest }): Editing => ({ ...rest, id: edited }));
 
 const reply = z
-  .object({ ...box, thread: z.string(), said: z.string() })
-  .transform(({ id, ...rest }): Replying => ({ ...rest, id }));
+  .object({
+    id,
+    where: z.enum(["line", "list", "review"]),
+    thread: z.string(),
+    said: z.string(),
+  })
+  .transform(({ id: edited, ...rest }): Replying => ({ ...rest, id: edited }));
 
 const leftDraft = z.object({
   workspace: z.string(),

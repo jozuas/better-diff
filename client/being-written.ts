@@ -97,11 +97,15 @@ export function startedFrom(draft: HeldDraft, next: BeingWritten, nowhere: boole
 }
 
 // What an edit is once what it's of is no longer pending: a new one in its place, under its line,
-// or to its thread.
+// or to its thread, where that's written, as the review has no new one written in it.
 function anew(writing: BeingWritten): BeingWritten {
-  return "target" in writing
-    ? { target: writing.target, id: undefined, where: "line" }
-    : { ...writing, id: undefined, said: "" };
+  if ("target" in writing) {
+    return { target: writing.target, id: undefined, where: "line" };
+  }
+
+  const where = writing.where === "list" ? "list" : "line";
+
+  return { ...writing, id: undefined, said: "", where };
 }
 
 // The draft while the comments and the replies are those pending: an edit of one that isn't any

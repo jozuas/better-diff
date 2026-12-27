@@ -21,6 +21,17 @@ export interface DraftPlace {
   onPull: () => void;
 }
 
+// What's being written, once it's written where it's listed.
+function inList(writing: BeingWritten): BeingWritten {
+  return { ...writing, where: "list" };
+}
+
+// Whether it's written in the review, which lists an edit of a comment, and one of a reply that's
+// written there rather than in the pull request's tab.
+function isInReview({ where }: BeingWritten, list: DraftList | undefined): boolean {
+  return where === "review" || (where === "list" && list === "review");
+}
+
 // Moves focus to the box of what's being written, once the review is closed, where it isn't written
 // in that: where it shows, or else under its line, in its file, though it was written in the review or
 // the pull request's tab, as neither shows it, or where no diff shows its line, in the one of the two
@@ -30,11 +41,12 @@ function toDraft(focus: Focus, { put }: Store, place: DraftPlace, draft: Held): 
   const { writing } = draft;
   const file = place.fileOf(writing);
   const list = place.listOf(writing);
-  const isListed = writing.where === "list" || (file === undefined && list !== undefined);
+  const isUnderLine = writing.where === "line" && (file !== undefined || list === undefined);
+  const now = isUnderLine || writing.where === "review" ? writing : inList(writing);
 
-  put({ ...draft, writing: { ...writing, where: isListed ? "list" : "line" } });
+  put({ ...draft, writing: now });
 
-  if (!isListed || list !== "review") {
+  if (!isInReview(now, list)) {
     keys.close();
   }
 
@@ -51,6 +63,7 @@ function toDraft(focus: Focus, { put }: Store, place: DraftPlace, draft: Held): 
     } else if (list === "review") {
       keys.open();
     } else if (list === "pull") {
+      put({ ...draft, writing: inList(writing) });
       onPull();
       focus.toSidebar("draft", "pull");
     }

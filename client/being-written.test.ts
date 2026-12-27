@@ -186,7 +186,7 @@ test("an edit of what's no longer pending goes on as a new one, with what's writ
   );
 });
 
-test("an edit of what's no longer pending goes on under its line, or in its thread, where it was", () => {
+test("an edit of what's no longer pending goes on under its line, or in its thread, where it was, but for one in the review, which lists no new one", () => {
   const none = { comments: [commentKept(2)], replies: [replyOf({ id: 2 })] };
   const asked = leftOrAsked(writtenOf({ ...edit, where: "list" }, "Half a thought"));
   const inList = { ...replyEdit, where: "list" } as const;
@@ -196,6 +196,9 @@ test("an edit of what's no longer pending goes on under its line, or in its thre
     ...reply,
     where: "list",
   });
+  expect(
+    stillWritten(writtenOf({ ...replyEdit, where: "review" }, "Half a thought"), none).writing,
+  ).toStrictEqual(reply);
   expect(stillWritten(writtenOf(edit, "Why?"), none)).toBe(nothingWritten);
 });
 
