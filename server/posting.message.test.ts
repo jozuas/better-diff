@@ -94,7 +94,7 @@ test("nothing's posted, or left on GitHub, where the message is gone before it's
     happens: [changesTo(items, " \n")],
   });
 
-  expect(came).toMatchObject({ kind: "stopped", why: "changed" });
+  expect(came).toMatchObject({ kind: "stopped", why: "edited" });
   expect(reviewsIn(world)).toStrictEqual([]);
   expect(pendingIn(world)).toStrictEqual(["one", " \n"]);
 });

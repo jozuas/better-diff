@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
 import type { Addressee, ReviewChange } from "../shared/review";
+import type { MessageText } from "./addressee-said";
 import { Asked } from "./announcements";
 import { caretIn, putCaret, useCaretAtEnd, useCaretKept } from "./caret";
 import { isComposing } from "./comments";
@@ -19,7 +20,6 @@ import { chordOf } from "./keymap";
 import type { CommandIn } from "./keymap";
 import { LeftBehindContext, TypingToContext } from "./left-behind";
 import type { ListFocus } from "./list-focus";
-import type { MessageText } from "./posting-said";
 import { messageCommand } from "./review-commands";
 import { discardSaid } from "./review-text";
 import type { PendingContents } from "./review-text";

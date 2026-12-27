@@ -5,15 +5,7 @@ import { placedComments, postable, pullRequest } from "../test/posting";
 import { replyOf } from "../test/replies";
 import { noneUnfinished } from "../test/review-parts";
 import type { PostableReview } from "./posting";
-import {
-  confirmLabel,
-  messageText,
-  misaddressed,
-  postLabel,
-  postQuestion,
-  refusalSaid,
-  verdictLabel,
-} from "./posting-said";
+import { confirmLabel, postLabel, postQuestion, refusalSaid, verdictLabel } from "./posting-said";
 
 const verdicts: readonly Verdict[] = ["COMMENT", "APPROVE", "REQUEST_CHANGES"];
 
@@ -97,44 +89,5 @@ test("the review says why it can't be posted with a verdict: that it's locked, t
     "Finish your comment, or add a message",
     "The comment can't be posted: it says why",
     "None of the 4 comments can be posted: each says why",
-  ]);
-});
-
-test("the box for the message says whom it's for, and to an agent, what that's asked where it's left empty", () => {
-  const { to: unknown } = { to: undefined };
-  const toAgent = { to: "To an agent", label: "Message for the agent", hint: "Please." };
-
-  expect([
-    messageText(unknown, "Please."),
-    messageText("agent", "Please."),
-    messageText(12, "Please."),
-  ]).toStrictEqual([
-    toAgent,
-    toAgent,
-    {
-      to: "To #12",
-      label: "Message for pull request #12",
-      hint: "Message for pull request #12",
-    },
-  ]);
-});
-
-test("where the review goes to another than its message was written to, that's said by whom that was", () => {
-  const { messageTo: nobody } = { messageTo: undefined };
-
-  expect([
-    misaddressed(nobody, "agent"),
-    misaddressed("agent", "agent"),
-    misaddressed(12, 12),
-    misaddressed(12, "agent"),
-    misaddressed("agent", 12),
-    misaddressed(12, 13),
-  ]).toStrictEqual([
-    [],
-    [],
-    [],
-    ["With your message to #12"],
-    ["With your message to an agent"],
-    ["With your message to #12"],
   ]);
 });
