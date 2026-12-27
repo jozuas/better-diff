@@ -1,0 +1,111 @@
+import { expect, test } from "vitest";
+
+import type { CommentPlace, Unpostable } from "../shared/posting";
+import { commentOn, place } from "../test/posting";
+import type { Editing } from "./comments";
+import { lastStarted, placeNotes, startedOf } from "./place-notes";
+import type { PlaceNotes } from "./place-notes";
+
+const { nothing } = { nothing: undefined };
+
+const postable: CommentPlace = { kind: "postable", place, isWhole: true };
+
+function not(why: Unpostable): CommentPlace {
+  return { kind: "not", why };
+}
+
+const unpushed = { said: "Push its line to post it", isWarning: false };
+
+const outside = {
+  said: "GitHub takes comments only within three lines of a change",
+  isWarning: false,
+};
+
+const { id: _, body: __, ...target } = commentOn({ line: 5 });
+
+const started: Editing = { target, id: undefined, where: "line" };
+
+// Comments on the first four lines, with those IDs.
+const comments = [1, 2, 3, 4].map((id) => commentOn({ id, line: id }));
+
+// What's said of those, and the one being written, but for what's given.
+function notesOf(given: Partial<Parameters<typeof placeNotes>[0]>): PlaceNotes {
+  return placeNotes({
+    comments,
+    places: nothing,
+    last: nothing,
+    started: nothing,
+    writing: nothing,
+    ...given,
+  });
+}
+
+test("a comment that can't be posted says why with it, as the review does, and one that can says nothing", () => {
+  const { pending } = notesOf({
+    places: [
+      [1, postable],
+      [2, not("unpushed")],
+      [3, { kind: "postable", place, isWhole: false }],
+      [4, not("gone")],
+    ],
+  });
+
+  expect([...pending]).toStrictEqual([
+    [2, unpushed],
+    [3, { said: "Goes on the last of its lines alone", isWarning: false }],
+  ]);
+});
+
+test("the comment being written says where it goes, as the one started does, or as the one edited does, and what isn't a comment says nothing", () => {
+  function writtenAs(writing: Pick<Editing, "id"> | undefined): PlaceNotes["written"] {
+    return notesOf({
+      places: [
+        [1, postable],
+        [2, not("unpushed")],
+      ],
+      last: started,
+      started: [[1, not("outside")]],
+      writing,
+    }).written;
+  }
+
+  expect(writtenAs(started)).toStrictEqual(outside);
+  expect(writtenAs({ id: 2 })).toStrictEqual(unpushed);
+  expect(writtenAs({ id: 1 })).toBeUndefined();
+  expect(writtenAs(nothing)).toBeUndefined();
+});
+
+test("a comment just written says at once what it said as it was, until it's known where it goes, and no other does", () => {
+  const written = commentOn({ id: 5, line: 5 });
+  const saved = [...comments, written, commentOn({ id: 6, line: 5, path: "b.txt" })];
+  const given = { comments: saved, last: started, started: [[1, not("outside")]] as const };
+
+  expect([...notesOf({ ...given, places: [[1, postable]] }).pending]).toStrictEqual([[5, outside]]);
+  expect([...notesOf({ ...given, places: [[5, not("unpushed")]] }).pending]).toStrictEqual([
+    [5, unpushed],
+  ]);
+  expect([...notesOf({ ...given, places: [[5, postable]] }).pending]).toStrictEqual([]);
+});
+
+test("nothing's said of where any goes until it's known, nor while the pull request's commits aren't here", () => {
+  const none: PlaceNotes = { pending: new Map(), written: nothing };
+
+  expect(notesOf({ last: started, writing: started })).toStrictEqual(none);
+  expect(notesOf({ places: null, last: started, started: null, writing: started })).toStrictEqual(
+    none,
+  );
+});
+
+test("the comment started last stays that as it's saved, as another's edited, and as a reply's written, until another's started", () => {
+  const other: Editing = { ...started, target: commentOn({ line: 6 }) };
+
+  expect(lastStarted(nothing, started)).toBe(started);
+  expect(lastStarted(started, nothing)).toBe(started);
+  expect(lastStarted(started, { target: commentOn(), id: 1, where: "line" })).toBe(started);
+  expect(lastStarted(started, other)).toBe(other);
+});
+
+test("a comment started is asked about as one pending on its lines, and none is until one's started", () => {
+  expect(startedOf(started)).toStrictEqual([{ ...target, id: 1, body: "" }]);
+  expect(startedOf(nothing)).toStrictEqual([]);
+});

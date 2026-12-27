@@ -5,6 +5,7 @@ import { useContext } from "react";
 import { deleteComment } from "./actions";
 import type { CommentTarget, ReviewComment } from "./comments";
 import { PendingCard } from "./pending-card";
+import { PlaceNotesContext } from "./place-notes";
 import { PullThreadsContext } from "./pull-context";
 import type { Review } from "./review-context";
 
@@ -25,6 +26,7 @@ export function PendingComment({
   theme,
 }: PendingCommentProps): ReactElement {
   const threads = useContext(PullThreadsContext);
+  const { pending } = useContext(PlaceNotesContext);
 
   function toLines(): void {
     onLines?.(comment);
@@ -36,7 +38,7 @@ export function PendingComment({
       label="Pending review comment"
       target={comment}
       body={comment.body}
-      note={undefined}
+      note={pending.get(comment.id)}
       edit="Edit review comment"
       face={deleteComment}
       review={review}

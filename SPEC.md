@@ -618,7 +618,7 @@ So that whoever opens a colleague's branch sees what it's for before how.
   - One on a line of HEAD goes on the `RIGHT`, on the line the pull request's commit has it at.
   - One on a line of the worktree does too, by the line HEAD has it at.
 - Which line of the one is which of the other is read from the same diff in both directions, from GitHub's commit to the one here, so that a comment posted comes back as a thread on the line it was made on, however often the line is repeated.
-- GitHub takes no comment on a line its diff doesn't show, more than three lines from any change, though its own page does, and refuses a whole review with one. So a comment can't be posted, and the review says under each that can't what to do about it, and how many can't as it asks, where:
+- GitHub takes no comment on a line its diff doesn't show, more than three lines from any change, though its own page does, and refuses a whole review with one. So a comment can't be posted, and the review says under each that can't what to do about it, and how many can't as it asks, and so does the comment itself, muted, under what it says in the diff, and while it's written, beside the buttons of its box, where:
   - its line isn't committed, "Commit and push its line to post it", or isn't pushed, "Push its line to post it",
   - the pull request has changed its line since, as where someone else pushed, "Its line was changed on GitHub: pull to post it",
   - the pull request's base doesn't have its line, "The pull request's base doesn't have its line",

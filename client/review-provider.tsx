@@ -1,12 +1,13 @@
 import type { ReactElement } from "react";
 import { useMemo } from "react";
 
-import { replyIn } from "./being-written";
+import { commentIn, replyIn } from "./being-written";
 import { CommentedDiffs } from "./commented-diffs";
 import { Drafts } from "./drafting";
 import { useListener } from "./keyboard";
 import { ListedFiles } from "./listed-files";
 import type { ListedFilesProps } from "./listed-files";
+import { NotedPlaces } from "./noted-places";
 import { PlacedThreads } from "./placed-threads";
 import { Reviewing } from "./review";
 import type { ReviewProviderProps } from "./review";
@@ -17,7 +18,8 @@ interface ProvidedProps
   extends ReviewProviderProps, Pick<ListedFilesProps, "compared" | "changes"> {}
 
 // The review, with the pull request's threads where they are here, which of them has focus, what sends
-// them to an agent, what's being written, and what's read of the files that comments are on.
+// them to an agent, what's being written, what's read of the files that comments are on, and where
+// those go on the pull request.
 export function ReviewProvider({ compared, changes, ...props }: ProvidedProps): ReactElement {
   const focused = useMemo(() => threadFocus(), []);
 
@@ -41,13 +43,19 @@ export function ReviewProvider({ compared, changes, ...props }: ProvidedProps): 
                   <ThreadSending {...props} threads={threads}>
                     <CommentedDiffs {...props} writing={drafting.draft.writing}>
                       {(commented) => (
-                        <Reviewing
+                        <NotedPlaces
                           {...props}
-                          listed={listed}
-                          threads={threads}
-                          drafting={drafting}
-                          commented={commented}
-                        />
+                          writing={commentIn(drafting.draft.writing)}
+                          branch={commented.branch}
+                        >
+                          <Reviewing
+                            {...props}
+                            listed={listed}
+                            threads={threads}
+                            drafting={drafting}
+                            commented={commented}
+                          />
+                        </NotedPlaces>
                       )}
                     </CommentedDiffs>
                   </ThreadSending>

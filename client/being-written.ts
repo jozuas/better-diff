@@ -56,7 +56,7 @@ export function leftOrAsked(draft: HeldDraft): HeldDraft {
   return draft.losing === "changed" ? { ...draft, losing: "asked" } : nothingWritten;
 }
 
-function isOnSameLine(one: CommentTarget, other: CommentTarget): boolean {
+export function isOnSameLine(one: CommentTarget, other: CommentTarget): boolean {
   return one.path === other.path && isSameLine(one, other);
 }
 

@@ -2,7 +2,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { TextInput } from "@getpaseo/plugin/client/ui";
 import type { ReactElement, RefObject } from "react";
 import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
 import { bodyOf } from "../shared/review";
@@ -18,6 +18,7 @@ import { Hinted } from "./key-strip";
 import { useKeyUp, useKeys } from "./keyboard";
 import { chordOf, chordText, commandOf } from "./keymap";
 import { RangeLabel } from "./pending-card";
+import { PlaceNotesContext } from "./place-notes";
 import type { Review } from "./review-context";
 import { editorSaid } from "./review-text";
 import type { EditorSaid } from "./review-text";
@@ -117,6 +118,23 @@ function SaveButtons({
   );
 }
 
+interface PlaceWrittenProps {
+  theme: PluginTheme;
+}
+
+// What there is to say of where the comment being written goes on the pull request, if anything, beside
+// what saves it, which stays where it is.
+function PlaceWritten({ theme }: PlaceWrittenProps): ReactElement | null {
+  const styles = useCommentStyles(theme);
+  const { written } = useContext(PlaceNotesContext);
+
+  return written === undefined ? null : (
+    <Text numberOfLines={1} style={styles.goes}>
+      {written.said}
+    </Text>
+  );
+}
+
 // Where a comment, or a reply, is written, with focus once it's started: its button, or Enter, as
 // in Paseo's message box, saves it, unless it's only whitespace, as another of a reply's, or ⌘↩, or
 // Ctrl+Enter, does to have it resolve its thread too, where it can, and Cancel, or Escape, as in
@@ -205,6 +223,7 @@ export function CommentEditor({
         style={styles.input}
       />
       <View style={styles.buttons}>
+        <PlaceWritten theme={theme} />
         <TextButton
           label={leaves.label}
           accessibilityLabel={leaves.name}
