@@ -1,15 +1,18 @@
 import type { Keys } from "./keymap";
 import { readIn } from "./read-in";
 
-// What a key pressed after Enter saved something is: `typed` on, which does nothing, `over`, as typing
-// is by then, so that it and those after it do what they do, or `other`, which does what it does
-// though more may be typed on.
-export type TypedOn = "typed" | "over" | "other";
+// What a key pressed after Enter saved something is: the first typed, which `waits` until it's told from
+// typing to do what it does, `typed` on, which does nothing, `over`, as typing is by then, so that it and
+// those after it do what they do, or `other`, which does what it does though more may be typed on.
+export type TypedOn = "waits" | "typed" | "over" | "other";
 
 type Pressed = Pick<Keys, "key" | "ctrlKey" | "metaKey">;
 
 // How many milliseconds after a key typed typing's over, unless another's typed.
 const pause = 500;
+
+// How many the first key typed waits for another, after which it's a command.
+export const settlesIn = 300;
 
 // Whether the key types a character, or takes back the one typed.
 function types({ key, ctrlKey, metaKey }: Pressed): boolean {
@@ -22,22 +25,25 @@ function movesOn({ key }: Pressed): boolean {
 }
 
 // What each key pressed is once Enter has saved what was typed, `saved` and `at` being milliseconds
-// of the same clock: whoever took Enter for the end of a paragraph types on. Enter does what it does,
-// but once something's been typed on, as it's typed then too, and right after it saved that, as the
-// second of two quick presses. A key pressed again and again, as it did nothing, does what it does once
-// typing would be over after its first press: no word has one three times in a row.
-export function typedOnAfter(saved: number): (pressed: Pressed, at: number) => TypedOn {
+// of the same clock: whoever took Enter for the end of a paragraph types on. The first key typed may be a
+// command all the same, which another typed after it tells it isn't, but for itself again, as nobody saw it
+// do anything. Where what was typed in went while someone was `typing`, none is. Enter does what it does,
+// but once something's been typed on, as it's typed then too, and right after it saved that, as the second
+// of two quick presses.
+export function typedOnAfter(
+  saved: number,
+  typing: boolean,
+): (pressed: Pressed, at: number) => TypedOn {
   let last = saved;
-  let typed: { key: string; since: number } | undefined;
+  let isTyping = typing;
+  let first: string | undefined;
 
   function isTyped(pressed: Pressed): boolean {
-    return types(pressed) || (typed !== undefined && pressed.key === "Enter");
+    return types(pressed) || ((isTyping || first !== undefined) && pressed.key === "Enter");
   }
 
   return (pressed, at) => {
-    const first = typed?.key === pressed.key ? typed.since : undefined;
-
-    if (at - (first ?? last) >= pause || movesOn(pressed)) {
+    if (at - last >= pause || movesOn(pressed)) {
       return "over";
     }
 
@@ -45,9 +51,10 @@ export function typedOnAfter(saved: number): (pressed: Pressed, at: number) => T
       return pressed.key === "Enter" && at - saved < readIn ? "typed" : "other";
     }
 
-    typed = { key: pressed.key, since: first ?? at };
     last = at;
+    first ??= pressed.key;
+    isTyping ||= pressed.key !== first;
 
-    return "typed";
+    return isTyping ? "typed" : "waits";
   };
 }

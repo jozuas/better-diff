@@ -16,6 +16,8 @@ interface AgentMenuProps {
   // What's said over them of what's sent, a line each.
   notes: readonly string[];
   onChoose: (to: Destination) => void;
+  // Hears text started with a key, rather than an agent chosen.
+  onText: () => void;
   onClose: () => void;
   theme: PluginTheme;
 }
@@ -25,6 +27,7 @@ export function AgentMenu({
   shown,
   notes,
   onChoose,
+  onText,
   onClose,
   theme,
 }: AgentMenuProps): ReactElement | null {
@@ -39,6 +42,7 @@ export function AgentMenu({
         maxWidth={400}
         sections={agentItems(shown, onChoose)}
         readsFirst
+        onText={onText}
         onClose={onClose}
         theme={theme}
       />

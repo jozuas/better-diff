@@ -1,12 +1,12 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { TextInput } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
-import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
 import { Asked } from "./announcements";
-import { useCaretAtEnd } from "./caret";
+import { putCaret, useCaretAtEnd } from "./caret";
 import { isComposing } from "./comments";
 import { KeyboardFocusContext } from "./focus";
 import { FontSizesContext } from "./fonts";
@@ -72,6 +72,8 @@ interface MessageBoxProps extends MessageText {
   // Whether anything the review says over it can be pressed, and what moves focus there.
   hasNotices: boolean;
   onNotices: () => void;
+  // How many times text was started with a key elsewhere in the review.
+  started: number;
   focus: Pick<ListFocus, "add">;
   hints: () => Hint[];
   theme: PluginTheme;
@@ -82,7 +84,7 @@ interface MessageBoxProps extends MessageText {
 // once the review opens, unless it opens for what's being written in it. Enter presses the review's
 // first button, as Paseo's message box sends a message, and leaves focus here, as the keys that press
 // them from anywhere in it do, and ↓ with the caret at its end moves focus on under it, and ↑ at its start
-// to what's said over it.
+// to what's said over it. Text started with a key elsewhere in the review goes on at its end.
 export function MessageBox({
   message,
   to,
@@ -93,6 +95,7 @@ export function MessageBox({
   onList,
   hasNotices,
   onNotices,
+  started,
   focus,
   hints,
   theme,
@@ -104,6 +107,15 @@ export function MessageBox({
   const [focused, setFocused] = useState(false);
 
   useCaretAtEnd(id);
+
+  // Once what was asked is gone, as focus goes back to where it was then.
+  useEffect(() => {
+    if (started > 0) {
+      input.current?.focus();
+      putCaret(id);
+    }
+  }, [started, id]);
+
   useLayoutEffect(
     () =>
       focus.add("message", {

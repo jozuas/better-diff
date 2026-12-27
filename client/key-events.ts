@@ -12,6 +12,7 @@ interface KeyTarget {
   readonly value?: string;
   readonly selectionStart?: number | null;
   readonly selectionEnd?: number | null;
+  readonly getAttribute?: (name: string) => string | null;
 }
 
 // A key's event, as the element it's pressed in hears it.
@@ -47,6 +48,29 @@ const typedIn: ReadonlySet<Place> = new Set<Place>([
 // Whether the element takes text typed in it, as a text field does.
 export function takesText(element: KeyTarget | null): boolean {
   return element?.isContentEditable === true || textFields.has(element?.tagName);
+}
+
+// Whether a space, pressed with focus on the element, presses it, as a button, or a menu's item.
+function isPressable(element: KeyTarget | null): boolean {
+  return element?.tagName === "BUTTON" || element?.getAttribute?.("role") === "menuitem";
+}
+
+// Whether the key, pressed with focus on what doesn't take text, starts some all the same: it types a
+// character, or part of one, as an accent does before its letter, or a key an input method takes, and
+// isn't a space that presses what has focus.
+export function startsText({
+  key,
+  target,
+  altKey,
+  ctrlKey,
+  metaKey,
+}: Pick<KeyEvent, "key" | "target" | "altKey" | "ctrlKey" | "metaKey">): boolean {
+  return (
+    !takesText(target) &&
+    !(altKey || ctrlKey || metaKey) &&
+    (/^.$/u.test(key) || key === "Dead" || key === "Process") &&
+    !(key === " " && isPressable(target))
+  );
 }
 
 // Whether the caret is at the end of what's typed in the text field, where ↓ moves it no further,

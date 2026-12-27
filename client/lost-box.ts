@@ -186,7 +186,7 @@ export function useFollowedBox(
     () =>
       after(patience, () => {
         if (box.caret() !== undefined) {
-          ignoreTypedOn();
+          ignoreTypedOn({ typing: true });
         }
 
         box.leave();

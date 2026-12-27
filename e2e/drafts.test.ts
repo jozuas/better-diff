@@ -125,7 +125,7 @@ test("a comment or a reply is edited from the end of what it says", async ({
   await expect(pendingReply(page, "So it's heard, and seen")).toBeFocused();
 });
 
-test("what's typed on right after Enter saved a comment does nothing, until there's a pause, or an arrow", async ({
+test("what's typed on right after Enter saved a comment does nothing, until there's a pause, or an arrow, but a key pressed alone does what it does", async ({
   app,
   page,
   repository,
@@ -157,6 +157,13 @@ test("what's typed on right after Enter saved a comment does nothing, until ther
   await page.keyboard.press("n");
 
   await expect(pending(page, "Why uppercase?")).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(" At all?");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("n");
+
+  await expect(pending(page, "And why here?")).toBeFocused();
 });
 
 test("the strip of keys has those of the box a comment, an edit or a reply is written in", async ({

@@ -65,11 +65,12 @@ interface AgentButtonProps extends Which {
   sent: Sending;
   // What's said in the menu of what the agent gets, and doesn't.
   notes: readonly string[];
+  onText: () => void;
   theme: PluginTheme;
 }
 
 // Asks which agent to send the review to, or whether to start a new one, from a menu of them.
-function AgentButton({ sent, notes, theme, ...which }: AgentButtonProps): ReactElement {
+function AgentButton({ sent, notes, onText, theme, ...which }: AgentButtonProps): ReactElement {
   const { choice, button, onChoose, onSend } = sent;
 
   return (
@@ -89,6 +90,7 @@ function AgentButton({ sent, notes, theme, ...which }: AgentButtonProps): ReactE
         shown={choice.shown}
         notes={notes}
         onChoose={onSend}
+        onText={onText}
         onClose={choice.close}
         theme={theme}
       />
@@ -149,6 +151,8 @@ interface ReviewFooterProps extends Destinations {
   notes: AgentButtonProps["notes"];
   hasComments: boolean;
   needs: string | undefined;
+  // Hears text started with a key in the menu of agents.
+  onText: () => void;
   post: Pick<PostButtonProps, "label" | "disabled" | "onPress">;
   // What's asked before it's posted, while it is.
   question: Omit<PostAskedProps, "question" | "theme"> & { asked: PostQuestion | undefined };
@@ -190,6 +194,7 @@ export function ReviewFooter({
   notes,
   hasComments,
   needs,
+  onText,
   post,
   question: { asked, ...question },
   isFinding,
@@ -224,7 +229,7 @@ export function ReviewFooter({
     };
 
     return destination === "agent" ? (
-      <AgentButton key="agent" sent={sent} notes={notes} theme={theme} {...which} />
+      <AgentButton key="agent" sent={sent} notes={notes} onText={onText} theme={theme} {...which} />
     ) : (
       <PostButton key="post" {...post} focus={focus} theme={theme} {...which} />
     );

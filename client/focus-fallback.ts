@@ -67,7 +67,7 @@ export function useFocusFallback(id: string, focus: KeyboardFocus, controls: Con
       last.current = undefined;
 
       if (takesText(gone)) {
-        ignoreTypedOn();
+        ignoreTypedOn({ typing: true });
       }
 
       if (!moveOnFrom(gone, focusedElement)) {

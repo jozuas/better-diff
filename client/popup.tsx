@@ -10,7 +10,7 @@ import { isHeldEnter } from "./key-events";
 import { useCommands, useContextMenu, useKeys, useTabRound } from "./keyboard";
 import { itemLook, itemName, menuPosition, menuStep, sectionsShown } from "./menu";
 import type { MenuItem, Point, Position, Size } from "./menu";
-import { useReadFirst } from "./typed-keys";
+import { useReadFirst, useStartsText } from "./typed-keys";
 
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
@@ -243,6 +243,8 @@ interface MenuProps {
   // Whether a key that opened it chooses none of them, pressed again, before it can have been read, as
   // where what they do can't be taken back.
   readsFirst?: boolean;
+  // Hears text started with a key, where it can go somewhere.
+  onText?: () => void;
   onClose: () => void;
   theme: PluginTheme;
 }
@@ -260,6 +262,7 @@ export function Menu({
   maxWidth,
   sections,
   readsFirst,
+  onText,
   onClose,
   theme,
 }: MenuProps): ReactElement {
@@ -275,6 +278,7 @@ export function Menu({
   useKeys(id, isHeldEnter, true);
   useTabRound(id);
   useReadFirst(id, readsFirst);
+  useStartsText(id, onText);
   useCommands(id, "menu", (command) => {
     const next = menuStep(command, focused.current, count);
 

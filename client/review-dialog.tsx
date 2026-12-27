@@ -33,6 +33,7 @@ import { useReviewStyles } from "./review-styles";
 import { canPress, inReview, orderOf, submitReview, writingHints } from "./review-submits";
 import { isDiscardable } from "./review-text";
 import type { ReviewView } from "./review-view";
+import { useStartsText } from "./typed-keys";
 import { VerdictChoice } from "./verdict-choice";
 import { onMac } from "./web";
 
@@ -146,6 +147,7 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
   const backdrop = useId();
   const focus = useMemo(() => listFocus(), []);
   const replies = useContext(RepliesContext);
+  const [started, setStarted] = useState(0);
 
   const { asked, cancel: cancelPosting } = asking;
   const submitting = useSubmitting({ view, asking, sent, questions, focus });
@@ -170,6 +172,16 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
     }
   }
 
+  // What's typed goes into the message, and answers nothing.
+  function startText(): void {
+    if (!attempts.sending) {
+      cancelPosting();
+      questions.cancel();
+      sent.choice.close();
+      setStarted((times) => times + 1);
+    }
+  }
+
   function showThread(thread: ListedThread, reply?: CommentKey): void {
     onClose();
     props.onShowThread(thread, reply);
@@ -180,6 +192,7 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
   useTakenBack(dialog, questions, asking);
   useKeys(dialog, isHeldEnter, true);
   useTabRound(dialog);
+  useStartsText(dialog, startText);
   useCommands(dialog, "review", (command) => {
     submitting.submit(command, false);
 
@@ -227,6 +240,7 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
             onNotices={() => {
               focus.to("notices");
             }}
+            started={started}
             focus={focus}
             hints={() =>
               writingHints("message", view, { ...now, hasNotices, next: order[0] }, onMac())
@@ -273,6 +287,7 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
             notes={view.agentNotes}
             hasComments={view.hasComments}
             needs={view.needs}
+            onText={startText}
             post={{
               label: view.postSays,
               disabled: view.asks === "never",

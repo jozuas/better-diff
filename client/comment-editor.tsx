@@ -261,7 +261,7 @@ export function CommentEditor({
 
     if (pressed.save !== undefined) {
       save(pressed.save);
-      ignoreTypedOn(event.timeStamp);
+      ignoreTypedOn({ saved: event.timeStamp });
     }
 
     return true;

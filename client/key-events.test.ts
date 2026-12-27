@@ -9,6 +9,7 @@ import {
   heard,
   isHeldEnter,
   restMark,
+  startsText,
   takesText,
 } from "./key-events";
 import type { KeyEvent } from "./key-events";
@@ -153,6 +154,51 @@ test.each([
   { isContentEditable: false },
 ])("%o takes no text typed in it", (element) => {
   expect(takesText(element)).toBe(false);
+});
+
+const typing = fc.oneof(
+  fc.constantFrom("a", "Z", "?", "é", "か", "😀", "Dead", "Process"),
+  fc.string({ unit: "grapheme-ascii", minLength: 1, maxLength: 1 }).filter((key) => key !== " "),
+);
+
+const pressable = [
+  { tagName: "BUTTON" },
+  { tagName: "DIV", getAttribute: (name: string) => (name === "role" ? "menuitem" : null) },
+];
+
+test("a key that types a character, or part of one, starts text with focus on anything that takes none", () => {
+  fc.assert(
+    fc.property(typing, fc.constantFrom(null, plain.target, ...pressable), (key, target) => {
+      expect(startsText(keyed(key, { target }))).toBe(true);
+      expect(startsText(keyed(key, { target, shiftKey: true }))).toBe(true);
+    }),
+  );
+});
+
+test("a key typed into a text field, or with ⌘, Ctrl or Alt, starts none, nor does one that types nothing", () => {
+  fc.assert(
+    fc.property(typing, (key) => {
+      expect(textFields.map((target) => startsText(keyed(key, { target })))).toStrictEqual(
+        textFields.map(() => false),
+      );
+      expect([
+        startsText(keyed(key, { metaKey: true })),
+        startsText(keyed(key, { ctrlKey: true })),
+        startsText(keyed(key, { altKey: true })),
+      ]).toStrictEqual([false, false, false]);
+    }),
+  );
+  expect(
+    ["Enter", "Backspace", "Tab", "Shift", "ArrowDown", "F1"].map((key) => startsText(keyed(key))),
+  ).toStrictEqual([false, false, false, false, false, false]);
+});
+
+test("a space starts text but on what it presses, a button or a menu's item", () => {
+  const heading = { tagName: "DIV", getAttribute: () => "group" };
+
+  expect(
+    [null, plain.target, heading, ...pressable].map((target) => startsText(keyed(" ", { target }))),
+  ).toStrictEqual([true, true, true, false, false]);
 });
 
 test("a key held down is handled without running its command, and one that gives none isn't", () => {

@@ -20,27 +20,27 @@ const written = fc.oneof(
   fc.string({ unit: "grapheme-ascii", minLength: 1, maxLength: 1 }),
 );
 
+const twoWritten = fc.tuple(written, written).filter(([one, other]) => one !== other);
+
 // How long after the one before a key's pressed, in milliseconds, without a pause, and with one.
 const without = fc.integer({ min: 0, max: 499 });
 const pause = fc.integer({ min: 500, max: 100_000 });
 
-// What's typed on, with no key pressed three times in a row, as no word has a letter.
-const text = fc
-  .array(
-    fc.tuple(
-      written.map((key) => pressOf(key)),
-      without,
-    ),
-  )
-  .filter((presses) =>
-    presses.every(
-      ([{ key }], at) => key !== presses[at - 1]?.[0].key || key !== presses[at - 2]?.[0].key,
-    ),
-  );
+const text = fc.array(
+  fc.tuple(
+    written.map((key) => pressOf(key)),
+    without,
+  ),
+);
 
-// What each key is, pressed so long after the one before, the first after Enter saved something.
-function heard(saved: number, presses: readonly (readonly [Press, number])[]): TypedOn[] {
-  const typedOn = typedOnAfter(saved);
+// What each key is, pressed so long after the one before, the first after Enter saved something, or what
+// was typed in went while someone was typing.
+function heard(
+  saved: number,
+  presses: readonly (readonly [Press, number])[],
+  typing = false,
+): TypedOn[] {
+  const typedOn = typedOnAfter(saved, typing);
   let at = saved;
 
   return presses.map(([press, after]) => {
@@ -50,22 +50,49 @@ function heard(saved: number, presses: readonly (readonly [Press, number])[]): T
   });
 }
 
-test("what's written on after Enter saved something is typed on, however long that takes, until there's a pause, whatever key ends it", () => {
+test("the first key typed after Enter saved something waits, however often it's pressed again, until another's typed, from which on what's written is typed on, however long that takes, until there's a pause, whatever key ends it", () => {
   fc.assert(
     fc.property(
       fc.nat(),
+      twoWritten,
+      fc.array(without, { minLength: 1, maxLength: 3 }),
       text,
       fc.oneof(written, fc.constantFrom("Enter", "ArrowDown", "Escape", "Tab")),
       pause,
-      (saved, typed, last, after) => {
-        expect(heard(saved, [...typed, [pressOf(last), after]])).toStrictEqual([
+      (saved, [first, other], waits, typed, last, after) => {
+        expect(
+          heard(saved, [
+            ...waits.map((wait) => [pressOf(first), wait] as const),
+            [pressOf(other), 499],
+            ...typed,
+            [pressOf(last), after],
+          ]),
+        ).toStrictEqual([
+          ...waits.map(() => "waits"),
+          "typed",
           ...typed.map(() => "typed"),
           "over",
         ]);
       },
     ),
-    { examples: [[0, [[pressOf("a"), 499]], "b", 500]] },
+    { examples: [[0, ["a", "b"], [499], [[pressOf("a"), 499]], "b", 500]] },
   );
+});
+
+test("nothing typed waits as what someone was typing in went, but does nothing until there's a pause", () => {
+  fc.assert(
+    fc.property(fc.nat(), text, written, pause, (gone, typed, last, after) => {
+      expect(heard(gone, [...typed, [pressOf(last), after]], true)).toStrictEqual([
+        ...typed.map(() => "typed"),
+        "over",
+      ]);
+    }),
+  );
+  expect(heard(0, [[pressOf("Enter"), 499]], true)).toStrictEqual(["typed"]);
+});
+
+test("a key first typed after a pause does what it does at once", () => {
+  expect(heard(0, [[pressOf("t"), 500]])).toStrictEqual(["over"]);
 });
 
 test("an arrow or Escape does what it does at once, and ends what's typed on", () => {
@@ -74,9 +101,10 @@ test("an arrow or Escape does what it does at once, and ends what's typed on", (
     expect(
       heard(0, [
         [pressOf("a"), 1],
+        [pressOf("b"), 1],
         [pressOf(key), 1],
       ]),
-    ).toStrictEqual(["typed", "over"]);
+    ).toStrictEqual(["waits", "typed", "over"]);
   }
 });
 
@@ -86,56 +114,20 @@ test("pressed again within 0.4 seconds of saving something, Enter does nothing, 
       [pressOf("Enter"), 150],
       [pressOf("Enter"), 249],
       [pressOf("Enter"), 1],
+      [pressOf("t"), 1],
     ]),
-  ).toStrictEqual(["typed", "typed", "other"]);
+  ).toStrictEqual(["typed", "typed", "other", "waits"]);
 });
 
 test("once something's typed on, Enter is typed on too, and so is what's typed after it", () => {
   expect(
     heard(0, [
       [pressOf("O"), 400],
-      [pressOf("k"), 100],
       [pressOf("Enter"), 100],
-      [pressOf("d"), 499],
+      [pressOf("O"), 100],
+      [pressOf("Enter"), 499],
     ]),
-  ).toStrictEqual(["typed", "typed", "typed", "typed"]);
-});
-
-test("a key pressed again and again, as it does nothing, does what it does half a second after its first press", () => {
-  fc.assert(
-    fc.property(
-      fc.nat(),
-      text,
-      fc.constantFrom("n", "x", "Backspace"),
-      fc.array(fc.integer({ min: 0, max: 100 }), { maxLength: 4 }),
-      (saved, before, key, waits) => {
-        const waited = waits.reduce((all, after) => all + after, 0);
-
-        const heardAll = heard(saved, [
-          ...before,
-          [pressOf("z"), 0],
-          [pressOf(key), 0],
-          ...waits.map((after) => [pressOf(key), after] as const),
-          [pressOf(key), 499 - waited],
-          [pressOf(key), 1],
-        ]);
-
-        expect(heardAll.at(-1)).toBe("over");
-        expect(heardAll.slice(0, -1)).toStrictEqual(heardAll.slice(0, -1).map(() => "typed"));
-      },
-    ),
-  );
-});
-
-test("another key typed after one pressed twice is typed on, by how long after the second it is", () => {
-  expect(
-    heard(0, [
-      [pressOf("l"), 100],
-      [pressOf("l"), 400],
-      [pressOf("o"), 499],
-      [pressOf("l"), 500],
-    ]),
-  ).toStrictEqual(["typed", "typed", "typed", "over"]);
+  ).toStrictEqual(["waits", "typed", "typed", "typed"]);
 });
 
 test("a key that writes nothing does what it does, and what's typed on goes on after it, but for the pause it's in", () => {
@@ -150,8 +142,10 @@ test("a key that writes nothing does what it does, and what's typed on goes on a
         [press, 300],
         [pressOf("a"), 199],
         [press, 300],
+        [pressOf("b"), 199],
+        [press, 300],
         [pressOf("a"), 200],
       ]),
-    ).toStrictEqual(["other", "typed", "other", "over"]);
+    ).toStrictEqual(["other", "waits", "other", "typed", "other", "over"]);
   }
 });

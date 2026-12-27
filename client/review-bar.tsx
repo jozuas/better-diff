@@ -79,7 +79,7 @@ function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
   // What's typed on as it closes isn't for what gets focus back.
   function closeItself(): void {
     if (shown.current) {
-      ignoreTypedOn();
+      ignoreTypedOn({ typing: true });
     }
 
     setAt(undefined);
