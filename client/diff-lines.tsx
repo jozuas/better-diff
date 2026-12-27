@@ -21,6 +21,7 @@ import type { ChangedText, FoundText, IdOf, Selected } from "./line-block";
 import type { Cursor } from "./line-cursor";
 import { numberLines } from "./lines";
 import type { NumberedLine } from "./lines";
+import { markedLines } from "./marked-lines";
 import type { PointedHunk, PointedLine } from "./pointed";
 import { blocksOfRows, rendersBlock } from "./rendering";
 import type { LineWindow } from "./rendering";
@@ -151,6 +152,7 @@ function LinesOfHunk({
   const kinds = useMemo(() => lines.map(({ kind }) => kind), [lines]);
   const pairing = useMemo(() => pairingOf(lines), [lines]);
   const found = useFoundLines(container, hunkSection(index));
+  const marked = useMemo(() => markedLines(), []);
 
   const commenting = useMemo(
     () =>
@@ -160,11 +162,12 @@ function LinesOfHunk({
             file,
             lines,
             pointed: pointedOver,
+            marked,
             onEnter: (entered?: Cursor) => {
               requests.enter(index, entered);
             },
           },
-    [file, lines, pointedOver, requests, index],
+    [file, lines, pointedOver, marked, requests, index],
   );
 
   return (

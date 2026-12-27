@@ -4,34 +4,39 @@ import type { CommentTarget, NumberedFile } from "./comments";
 import { placeOfLine } from "./file-place";
 import type { Cursor } from "./line-cursor";
 import type { IndexedLine, NumberedLine } from "./lines";
+import { isMarked } from "./marked-lines";
+import type { LinesOn, MarkedLines } from "./marked-lines";
 import { isSameLine, versionOf } from "./numbering";
 import type { CommentableDiff, Version } from "./numbering";
 import type { LineAt, PointedLine, PointerHandlers } from "./pointed";
 import type { Review } from "./review-context";
 import type { LineRange } from "./selection";
+import { sides } from "./side-by-side";
 import type { Row, Side } from "./side-by-side";
 import { besideNew, holdsLine, numberKeys, shownIn, threadAt } from "./under-line";
 import type { FileComments, Thread } from "./under-line";
 
 // How lines can be commented on, as a hunk's can: the file whose diff they're in, with how the
-// review numbers its lines, the lines, which of them the pointer is over, and what moves focus from
-// a comment back to the lines it's on, or without any, to their hunk's bar.
+// review numbers its lines, the lines, which of them the pointer is over, and which are marked, and
+// what moves focus from a comment back to the lines it's on, or without any, to their hunk's bar.
 export interface Commenting {
   file: NumberedFile;
   lines: readonly NumberedLine[];
   pointed: PointedLine;
+  marked: MarkedLines;
   onEnter: (lines?: Cursor) => void;
 }
 
 // What some of those lines are commented on with: the file, the lines, what shows under them, what
-// hears the pointer come over a line, the line it's over, if it's one of them, what moves focus back
-// to those a comment's on, and the view's review.
+// hears the pointer come over a line, the line it's over, if it's one of them, what marks them, what
+// moves focus back to those a comment's on, and the view's review.
 export interface Commented {
   file: NumberedFile;
   lines: readonly NumberedLine[];
   shown: FileComments;
   pointer: (line: LineAt) => PointerHandlers;
   pointed: LineAt | undefined;
+  marked: MarkedLines;
   onEnter: (lines?: Cursor) => void;
   review: Review;
 }
@@ -51,6 +56,7 @@ export function commentedBy(
         shown: shownIn(review.commentsIn(commenting.file.path), commenting.file),
         pointer: commenting.pointed.pointer,
         pointed,
+        marked: commenting.marked,
         onEnter: commenting.onEnter,
         review,
       };
@@ -58,14 +64,15 @@ export function commentedBy(
 
 // What a line is commented on with, where it can be: what hears the pointer, what starts a comment
 // on it while the pointer is over it, what shows under it, if anything does, and where that is among
-// the lines of the file in the worktree, and what moves focus from a comment under it back to the
-// lines the comment's on.
+// the lines of the file in the worktree, what moves focus from a comment under it back to the lines
+// the comment's on, and those lines, where they're several and shown together, to mark them.
 export interface LineComments {
   pointer: PointerHandlers | undefined;
   onComment: (() => void) | undefined;
   thread: Thread | undefined;
   place: number | undefined;
   onLines: ((comment?: CommentTarget) => void) | undefined;
+  linesOn: ((comment: CommentTarget) => LinesOn | undefined) | undefined;
 }
 
 const uncommented: LineComments = {
@@ -74,23 +81,23 @@ const uncommented: LineComments = {
   thread: undefined,
   place: undefined,
   onLines: undefined,
+  linesOn: undefined,
 };
 
-// The lines of the file's diff that a comment is on, where it shows under the one shown at its
-// index, on the side, or inline: from its first, or where that isn't one of those lines, as side by
-// side one on the other side isn't, only the one it shows under.
-function linesOf(
-  file: NumberedFile,
-  lines: readonly NumberedLine[],
+// The lines of the file's diff that a comment on several is on, where it shows under the one shown at
+// its index, on the side, or inline. Undefined for one on one line, or whose first isn't one of those
+// lines, as side by side one on the other side isn't.
+function severalOf(
+  { file, lines }: Pick<Commented, "file" | "lines">,
   { start }: Pick<CommentTarget, "start">,
   { index, side }: LineAt,
-): Cursor {
+): Cursor | undefined {
   const first =
     start === undefined
       ? -1
       : lines.findIndex((line) => shownOn(file, line, side).some((on) => isSameLine(on, start)));
 
-  return { anchor: first === -1 ? index : first, head: index, side };
+  return first === -1 ? undefined : { anchor: first, head: index, side };
 }
 
 // The line's, as shown at its index on the side, or inline, if there's one there, and it can be
@@ -113,8 +120,10 @@ export function commentsOn(
     return uncommented;
   }
 
+  const at = { index: shown.index, side };
+
   return {
-    pointer: target && commented.pointer({ index: shown.index, side }),
+    pointer: target && commented.pointer(at),
     onComment:
       target !== undefined && pointed?.index === shown.index && pointed.side === side
         ? () => {
@@ -125,10 +134,14 @@ export function commentsOn(
     place: thread && placeOfLine(commented.lines, shown.index, file),
     onLines: (comment) => {
       commented.onEnter(
-        comment === undefined
-          ? undefined
-          : linesOf(file, commented.lines, comment, { index: shown.index, side }),
+        comment &&
+          (severalOf(commented, comment, at) ?? { anchor: at.index, head: at.index, side }),
       );
+    },
+    linesOn: (comment) => {
+      const lines = severalOf(commented, comment, at);
+
+      return lines && { marked: commented.marked, lines };
     },
   };
 }
@@ -211,39 +224,58 @@ export function startedOn(
     : anchoredOn(file, lines, { index: pointed.index, line }, pointed.side);
 }
 
-// The line the pointer is over, of lines that can be commented on, if it's one of those from
-// `start` up to `end` that a block shows of its lines inline, or that it shows in its rows side by
-// side.
+// Which of a diff's lines a block shows: those from `start` up to `end` inline, or side by side, those
+// of its rows from `start` up to `end`.
+export interface BlockLines {
+  rows: readonly Row[] | undefined;
+  start: number;
+  end: number;
+}
+
+// An index no line has.
+const none = -1;
+
+// Whether the block shows a line that's one of those looked for, by its index.
+function showsAny({ rows, start, end }: BlockLines, isOne: (index: number) => boolean): boolean {
+  const shown =
+    rows === undefined
+      ? Array.from({ length: end - start }, (_, at) => start + at)
+      : rows.slice(start, end).flatMap((row) => sides.map((side) => row[side]?.index ?? none));
+
+  return shown.some(isOne);
+}
+
+// The line the pointer is over, of lines that can be commented on, if the block shows it.
 export function pointedIn(
   commenting: Commenting | undefined,
-  rows: readonly Row[] | undefined,
-  start: number,
-  end: number,
+  block: BlockLines,
 ): LineAt | undefined {
   const line = commenting?.pointed.line();
 
-  if (line === undefined) {
-    return undefined;
-  }
+  return line !== undefined && showsAny(block, (index) => index === line.index) ? line : undefined;
+}
 
-  const shown =
-    rows === undefined
-      ? line.index >= start && line.index < end
-      : rows
-          .slice(start, end)
-          .some((row) => row.old?.index === line.index || row.new?.index === line.index);
+// The lines marked, of lines that can be commented on, if the block shows any of them.
+export function markedIn(
+  commenting: Commenting | undefined,
+  block: BlockLines,
+): Cursor | undefined {
+  const lines = commenting?.marked.lines();
 
-  return shown ? line : undefined;
+  return showsAny(block, (index) => isMarked(lines, index, lines?.side)) ? lines : undefined;
 }
 
 function subscribeToNothing(): () => void {
   return () => {};
 }
 
-// What subscribes to the line the pointer is over, of lines that can be commented on, or to
-// nothing, for lines that can't be.
-export function subscribeToPointed(commenting?: Commenting): (listener: () => void) => () => void {
-  return commenting?.pointed.subscribe ?? subscribeToNothing;
+// What subscribes to the line the pointer is over, or to those marked, of lines that can be commented
+// on, or to nothing, for lines that can't be.
+export function subscribeTo(
+  to: "pointed" | "marked",
+  commenting?: Commenting,
+): (listener: () => void) => () => void {
+  return commenting?.[to].subscribe ?? subscribeToNothing;
 }
 
 // What says whether a line of the file's diff shows though it's unchanged, for what shows under it, on

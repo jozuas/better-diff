@@ -5,11 +5,13 @@ import { idleReview } from "../test/commenting";
 import { numberedFile, reviewComments } from "../test/comments";
 import { hunkLines } from "../test/hunk-lines";
 import { underLines } from "../test/pull-threads";
-import { commentedBy, commentsOn, pointedIn, subscribeToPointed } from "./commenting";
+import { commentedBy, commentsOn, markedIn, pointedIn, subscribeTo } from "./commenting";
 import type { Commented, Commenting } from "./commenting";
 import { shownOn, targetOf } from "./comments";
 import type { Editing, NumberedFile, ReviewComment } from "./comments";
+import type { Cursor } from "./line-cursor";
 import type { NumberedLine } from "./lines";
+import { markedLines } from "./marked-lines";
 import { pointedLine } from "./pointed";
 import type { LineAt } from "./pointed";
 import type { Review } from "./review-context";
@@ -34,7 +36,13 @@ function reviewOf(comments: readonly ReviewComment[], editing?: Editing): Review
 }
 
 function commentingOf(lines: readonly NumberedLine[] = []): Commenting {
-  return { file, lines, pointed: pointedLine(), onEnter: vi.fn<Commenting["onEnter"]>() };
+  return {
+    file,
+    lines,
+    pointed: pointedLine(),
+    marked: markedLines(),
+    onEnter: vi.fn<Commenting["onEnter"]>(),
+  };
 }
 
 test("lines are commented on only where they can be, in a view that reviews", () => {
@@ -48,6 +56,7 @@ test("lines are commented on only where they can be, in a view that reviews", ()
     shown: { ...review.commentsIn(file.path), ownThreads: new Map() },
     pointer: commenting.pointed.pointer,
     pointed,
+    marked: commenting.marked,
     onEnter: commenting.onEnter,
     review,
   });
@@ -106,6 +115,7 @@ test("a line shown can be commented on: it hears the pointer, starts a comment w
         shown: review.commentsIn(file.path),
         pointer: commenting.pointed.pointer,
         pointed,
+        marked: commenting.marked,
         onEnter: commenting.onEnter,
         review,
       };
@@ -136,6 +146,7 @@ test("the button over a line starts a comment on it, with what tells it apart fr
       shown: review.commentsIn(file.path),
       pointer: commenting.pointed.pointer,
       pointed: { index: 1, side: "old" },
+      marked: commenting.marked,
       onEnter: commenting.onEnter,
       review,
     },
@@ -177,6 +188,7 @@ test("lines that can't be commented on, or aren't there, have nothing to comment
     shown: review.commentsIn(file.path),
     pointer: commenting.pointed.pointer,
     pointed: undefined,
+    marked: commenting.marked,
     onEnter: commenting.onEnter,
     review,
   };
@@ -187,6 +199,7 @@ test("lines that can't be commented on, or aren't there, have nothing to comment
     thread: undefined,
     place: undefined,
     onLines: undefined,
+    linesOn: undefined,
   };
 
   expect(commentsOn(undefined, { index: 0, line })).toStrictEqual(nothing);
@@ -228,6 +241,9 @@ function isShown(
     : index >= start && index < end;
 }
 
+// Lines marked, on any side.
+const markedAt = fc.record({ anchor: fc.nat(8), head: fc.nat(8), side: sides });
+
 const span = fc
   .tuple(fc.nat(8), fc.nat(8))
   .map(([one, other]): [number, number] => [Math.min(one, other), Math.max(one, other)]);
@@ -264,11 +280,43 @@ test("a block has the line the pointer is over only if it shows it", () => {
     fc.property(hunkLines, fc.boolean(), pointedAt, span, (lines, sideBySide, pointed, block) => {
       const commenting = pointedOver(pointed);
       const rows = rowsIf(lines, sideBySide);
+      const [start, end] = block;
 
-      expect(pointedIn(commenting, rows, ...block)).toBe(
+      expect(pointedIn(commenting, { rows, start, end })).toBe(
         shownIn(commenting, lines, sideBySide, block),
       );
-      expect(pointedIn(undefined, rows, ...block)).toBeUndefined();
+      expect(pointedIn(undefined, { rows, start, end })).toBeUndefined();
+    }),
+  );
+});
+
+// The lines marked, if the block shows any of them.
+function shownOf(
+  marked: Cursor,
+  lines: readonly NumberedLine[],
+  sideBySide: boolean,
+  block: [number, number],
+): Cursor | undefined {
+  const first = Math.min(marked.anchor, marked.head);
+  const count = Math.abs(marked.anchor - marked.head) + 1;
+  const indices = Array.from({ length: count }, (_, at) => first + at);
+
+  return indices.some((index) => isShown(lines, sideBySide, index, block)) ? marked : undefined;
+}
+
+test("a block has the lines marked only if it shows any of them", () => {
+  fc.assert(
+    fc.property(hunkLines, fc.boolean(), markedAt, span, (lines, sideBySide, marked, block) => {
+      const commenting = commentingOf();
+      const rows = rowsIf(lines, sideBySide);
+      const [start, end] = block;
+
+      commenting.marked.mark(marked);
+
+      expect(markedIn(commenting, { rows, start, end })).toBe(
+        shownOf(marked, lines, sideBySide, block),
+      );
+      expect(markedIn(undefined, { rows, start, end })).toBeUndefined();
     }),
   );
 });
@@ -276,12 +324,23 @@ test("a block has the line the pointer is over only if it shows it", () => {
 test("lines that can be commented on hear the pointer move between them, and others hear nothing", () => {
   const commenting = commentingOf();
   const heard = vi.fn<() => void>();
-  const unsubscribe = subscribeToPointed(commenting)(heard);
+  const unsubscribe = subscribeTo("pointed", commenting)(heard);
 
   commenting.pointed.pointer({ index: 0, side: undefined }).onPointerEnter();
   unsubscribe();
   commenting.pointed.pointer({ index: 1, side: undefined }).onPointerEnter();
 
   expect(heard).toHaveBeenCalledTimes(1);
-  expect(subscribeToPointed()(heard)).toBeTypeOf("function");
+  expect(subscribeTo("pointed")(heard)).toBeTypeOf("function");
+});
+
+test("lines that can be commented on hear which of them are marked, and the pointer doesn't tell those", () => {
+  const commenting = commentingOf();
+  const heard = vi.fn<() => void>();
+
+  subscribeTo("marked", commenting)(heard);
+  commenting.pointed.pointer({ index: 0, side: undefined }).onPointerEnter();
+  commenting.marked.mark({ anchor: 0, head: 1, side: undefined });
+
+  expect(heard).toHaveBeenCalledTimes(1);
 });

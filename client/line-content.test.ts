@@ -54,6 +54,7 @@ const content: fc.Arbitrary<LineContent> = fc.record({
     newNumber: numbers,
   }),
   selected: fc.boolean(),
+  marked: fc.boolean(),
   side: sides,
   selectable: fc.boolean(),
   changes: changeLists,
@@ -85,6 +86,7 @@ const contents = content.chain((first) =>
         newNumber: sameOr(first.line.newNumber, numbers),
       }),
       selected: sameOr(first.selected, fc.boolean()),
+      marked: sameOr(first.marked, fc.boolean()),
       side: sameOr(first.side, sides),
       selectable: sameOr(first.selectable, fc.boolean()),
       changes: sameOr(first.changes, changeLists).map((made) =>
@@ -113,6 +115,7 @@ const aLine: LineContent = {
     newNumber: 1,
   },
   selected: false,
+  marked: false,
   side: "new",
   selectable: true,
   changes: [{ start: 0, end: 2 }],
@@ -127,6 +130,7 @@ const othersButForOnePart: LineContent[] = [
   { ...aLine, id: "a:0:2" },
   { ...aLine, selectable: false },
   { ...aLine, selected: true },
+  { ...aLine, marked: true },
   { ...aLine, side: "old" },
   { ...aLine, line: { ...aLine.line, kind: "removed" } },
   { ...aLine, line: { ...aLine.line, text: "x\tz " } },
@@ -182,7 +186,9 @@ function textOf({ line, changes, found }: LineContent): string {
   return JSON.stringify({ kind: line.kind, text: line.text, runs: line.runs, changes, found });
 }
 
-function restOf({ id, selectable, line, selected, side, pointer, onComment }: LineContent): string {
+function restOf({ id, selectable, line, selected, marked, ...rest }: LineContent): string {
+  const { side, pointer, onComment } = rest;
+
   return JSON.stringify({
     id,
     selectable,
@@ -190,6 +196,7 @@ function restOf({ id, selectable, line, selected, side, pointer, onComment }: Li
     newNumber: line.newNumber ?? null,
     newline: line.newline,
     selected,
+    marked,
     side: side ?? null,
     pointer: handlers.indexOf(pointer),
     onComment: starts.indexOf(onComment),
@@ -210,7 +217,7 @@ test("a line's text renders its pieces as before while its kind, text, highlight
   );
 });
 
-test("a line renders as before while its text's pieces do and its id, numbers, newline, selection, side, and what it hears the pointer and starts a comment with are equal", () => {
+test("a line renders as before while its text's pieces do and its id, numbers, newline, selection, mark, side, and what it hears the pointer and starts a comment with are equal", () => {
   fc.assert(
     fc.property(contents, ([before, after]) => {
       expect(lineAsBefore(before, after)).toBe(renderedOf(before) === renderedOf(after));

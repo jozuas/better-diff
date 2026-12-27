@@ -1,6 +1,13 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement, ReactNode, RefObject } from "react";
-import { useContext, useId, useLayoutEffect } from "react";
+import {
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { View } from "react-native";
 
 import { useBarFocus } from "./bar-focus";
@@ -13,7 +20,11 @@ import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import type { CommandIn } from "./keymap";
 import { visitMark } from "./marked";
+import type { LinesOn } from "./marked-lines";
+import type { PointerHandlers } from "./pointed";
+import { threadKey } from "./pull-threads";
 import { ShowBoxContext } from "./show-box";
+import { ThreadFocusContext } from "./thread-focus";
 import type { Revealing } from "./visiting";
 
 interface UnderLineBoxProps<In extends "comment" | "thread"> {
@@ -26,6 +37,8 @@ interface UnderLineBoxProps<In extends "comment" | "thread"> {
   box: RefObject<View | null>;
   // What the view's been asked to show, if anything, and what hears that focus is on this.
   visits: { revealing: Revealing | undefined; onVisit: (key: CommentKey) => void };
+  // The lines it's on, where they're several, to mark.
+  on?: LinesOn | undefined;
   // Where its keys are, what does what one gives there, and says whether it did anything, and what
   // the strip of keys says of them.
   place: In;
@@ -36,6 +49,56 @@ interface UnderLineBoxProps<In extends "comment" | "thread"> {
   hints: () => Hint[];
   children: ReactNode;
   theme: PluginTheme;
+}
+
+// Marks the lines, while it's rendered.
+function Marked({ marked, lines: { anchor, head, side } }: LinesOn): null {
+  useEffect(() => marked.mark({ anchor, head, side }), [marked, anchor, head, side]);
+
+  return null;
+}
+
+interface Standing {
+  stands: boolean;
+  pointer: PointerHandlers;
+}
+
+// Whether focus or the pointer is on a box, and what the box hears the pointer with.
+function useStanding(focused: boolean): Standing {
+  const [hovered, setHovered] = useState(false);
+
+  return {
+    stands: hovered || focused,
+    pointer: {
+      onPointerEnter: () => {
+        setHovered(true);
+      },
+      onPointerLeave: () => {
+        setHovered(false);
+      },
+    },
+  };
+}
+
+interface MarkingProps {
+  on: LinesOn | undefined;
+  shown: CommentKey;
+  // Whether focus or the pointer is on what's shown.
+  stands: boolean;
+}
+
+// Marks the lines of what's shown while it has focus or the pointer, or its thread has focus in the
+// sidebar.
+function Marking({ on, shown, stands }: MarkingProps): ReactElement | null {
+  const { subscribe, state } = useContext(ThreadFocusContext);
+
+  const marks = useSyncExternalStore(subscribe, () => {
+    const id = state();
+
+    return stands || (id !== undefined && threadKey({ id }) === shown);
+  });
+
+  return on !== undefined && marks ? <Marked {...on} /> : null;
 }
 
 // What its box looks like, by where its keys are: a comment's, or a reply's, are pending.
@@ -49,6 +112,7 @@ export function UnderLineBox<In extends "comment" | "thread">({
   describedBy,
   box,
   visits: { revealing, onVisit },
+  on,
   place,
   onCommand,
   onGone,
@@ -62,6 +126,7 @@ export function UnderLineBox<In extends "comment" | "thread">({
   const showBox = useContext(ShowBoxContext);
   const { focused, handlers } = useBarFocus(id);
   const revealed = revealing?.key === shown;
+  const { stands, pointer } = useStanding(focused);
 
   useLayoutEffect(
     () =>
@@ -106,7 +171,9 @@ export function UnderLineBox<In extends "comment" | "thread">({
         onVisit(shown);
       }}
       onBlur={handlers.onBlur}
+      {...pointer}
     >
+      <Marking on={on} shown={shown} stands={stands} />
       <Hinted focused={focused} hints={hints} />
       {children}
     </View>

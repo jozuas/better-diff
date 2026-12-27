@@ -13,6 +13,7 @@ import type { CommentKey } from "./focus-into";
 import { IconButton } from "./icon-button";
 import { hintsIn } from "./key-hints";
 import { chordOf } from "./keymap";
+import type { LinesOn } from "./marked-lines";
 import { deleteButton } from "./questions";
 import type { Review } from "./review-context";
 import { commentCommand } from "./review-keys";
@@ -45,6 +46,7 @@ interface PendingCardProps {
   label: string;
   // The lines it's on, where it has lines of its own, as a reply hasn't.
   target?: CommentTarget;
+  on?: LinesOn | undefined;
   body: string;
   // What there is to say of what comes of it, if anything.
   note: Note | undefined;
@@ -70,6 +72,7 @@ export function PendingCard({
   shown,
   label,
   target,
+  on,
   body,
   note,
   edit,
@@ -92,6 +95,7 @@ export function PendingCard({
       label={label}
       box={box}
       visits={review}
+      on={on}
       place="comment"
       onCommand={(command, own) =>
         commentCommand(command, own, {

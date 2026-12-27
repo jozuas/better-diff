@@ -12,6 +12,7 @@ import type { CommentTarget, NumberedFile } from "./comments";
 import { rangeOf } from "./line-cursor";
 import type { Cursor } from "./line-cursor";
 import type { IndexedLine, NumberedLine } from "./lines";
+import { markedLines } from "./marked-lines";
 import { isSameLine } from "./numbering";
 import { pointedLine } from "./pointed";
 import type { Review } from "./review-context";
@@ -38,7 +39,7 @@ function shownUnder(
 }
 
 // What moves focus back from the comment, shown under the line, in the column, or inline, with the lines
-// it's moved to.
+// it's moved to, and what gives the lines it's on, with what marks them.
 function goingBack(
   numbered: NumberedFile,
   lines: readonly NumberedLine[],
@@ -46,16 +47,21 @@ function goingBack(
   column?: Side,
 ) {
   const onEnter = vi.fn<Commenting["onEnter"]>();
+  const marked = markedLines();
 
   const commented = commentedBy(
     review,
-    { file: numbered, lines, pointed: pointedLine(), onEnter },
+    { file: numbered, lines, pointed: pointedLine(), marked, onEnter },
     { index: 0, side: column },
   );
 
-  const { onLines } = commentsOn(commented, shownUnder(numbered, lines, comment, column), column);
+  const { onLines, linesOn } = commentsOn(
+    commented,
+    shownUnder(numbered, lines, comment, column),
+    column,
+  );
 
-  return { onLines, entered: () => onEnter.mock.calls.map(([to]) => to) };
+  return { onLines, linesOn, marked, entered: () => onEnter.mock.calls.map(([to]) => to) };
 }
 
 // The lines focus goes back to from the comment, shown under the line, in the column, or inline.
@@ -130,4 +136,45 @@ test("without the comment whose lines it goes back to, focus goes to their hunk'
   onLines?.();
 
   expect(entered()).toStrictEqual([undefined]);
+});
+
+// The lines a comment's on, shown under the line, in the column, or inline, if it's on several, and they
+// can be marked, which they are by its hunk's.
+function linesMarked(
+  numbered: NumberedFile,
+  lines: readonly NumberedLine[],
+  comment: CommentTarget,
+  column?: Side,
+): Cursor[] {
+  const { linesOn, marked } = goingBack(numbered, lines, comment, column);
+  const on = linesOn?.(comment);
+
+  return on?.marked === marked ? [on.lines] : [];
+}
+
+test("the lines a comment on several is on are those focus goes back to, to mark them, and one on one line has none", () => {
+  fc.assert(
+    fc.property(selectedLines, leavingOut, ({ lines, range }, numbering) => {
+      const numbered: NumberedFile = { path: "a.txt", numbering };
+      const started = startedOn(numbered, lines, range);
+
+      fc.pre(started !== undefined);
+
+      const back = enteredFrom(numbered, lines, started, range.side);
+      const several = back.filter(() => started.start !== undefined);
+
+      expect(linesMarked(numbered, lines, started, range.side)).toStrictEqual(several);
+    }),
+  );
+});
+
+test("side by side, no lines are marked of a comment that starts on the other side", () => {
+  const file = numberedFile("a.txt");
+  const start = { side: "old", line: 1 } as const;
+  const onBoth: CommentTarget = { path: "a.txt", side: "new", line: 1, start };
+
+  expect(linesMarked(file, changed, onBoth)).toStrictEqual([
+    { anchor: 0, head: 1, side: undefined },
+  ]);
+  expect(linesMarked(file, changed, onBoth, "new")).toStrictEqual([]);
 });

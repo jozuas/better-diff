@@ -7,6 +7,7 @@ import type { PullThread } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import { deleteReply } from "./actions";
 import { useCommentStyles } from "./comment-styles";
+import type { LineComments } from "./commenting";
 import type { CommentTarget } from "./comments";
 import { KeyboardFocusContext } from "./focus";
 import { followLink } from "./follow-link";
@@ -42,6 +43,7 @@ interface CardProps {
   review: Review;
   // Moves focus back to the lines it's on.
   onLines: ((target: CommentTarget) => void) | undefined;
+  linesOn: LineComments["linesOn"];
   theme: PluginTheme;
 }
 
@@ -197,7 +199,7 @@ function useUnfolding(thread: PullThread, { unfolded, onUnfold }: PullThreads): 
 // send it to an agent, fold it, show all of it, open it on GitHub, and move focus to the threads after it and
 // before it, and back to its lines.
 function ShownThread(props: ShownProps): ReactElement {
-  const { on, onLines, threads, replies, theme } = props;
+  const { on, onLines, linesOn, threads, replies, theme } = props;
   const { thread, target } = on;
   const { canReply, canResolve, isResolved } = thread;
   const box = useRef<View>(null);
@@ -243,6 +245,7 @@ function ShownThread(props: ShownProps): ReactElement {
       describedBy={describedBy(notes, thread, sentTo)}
       box={box}
       visits={threads}
+      on={linesOn?.(target)}
       place="thread"
       onCommand={(command, own) =>
         threadCommand(command, own, {

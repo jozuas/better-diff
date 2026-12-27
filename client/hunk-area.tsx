@@ -18,6 +18,7 @@ import type { OpenFile } from "./groups";
 import { numberLines } from "./lines";
 import type { NumberedLine } from "./lines";
 import { LinesArea } from "./lines-menu";
+import { markedLines } from "./marked-lines";
 import type { Point } from "./menu";
 import { pointedLine } from "./pointed";
 import type { PointedHunk } from "./pointed";
@@ -71,6 +72,7 @@ function useUnchangedCommenting(
   hunk: number,
 ): [Commenting | undefined, (clicked: boolean) => CommentTarget | undefined] {
   const pointed = useMemo(() => pointedLine(), []);
+  const marked = useMemo(() => markedLines(), []);
 
   const commenting = useMemo(
     () =>
@@ -80,11 +82,12 @@ function useUnchangedCommenting(
             file,
             lines,
             pointed,
+            marked,
             onEnter: () => {
               requests.enter(hunk);
             },
           },
-    [file, lines, pointed, requests, hunk],
+    [file, lines, pointed, marked, requests, hunk],
   );
 
   return [

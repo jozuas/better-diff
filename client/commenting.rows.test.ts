@@ -10,6 +10,7 @@ import type { Commented, LineComments } from "./commenting";
 import { shownOn } from "./comments";
 import type { ReviewComment } from "./comments";
 import type { NumberedLine } from "./lines";
+import { markedLines } from "./marked-lines";
 import { pointedLine } from "./pointed";
 import type { LineAt } from "./pointed";
 import { rowsOf } from "./side-by-side";
@@ -41,6 +42,7 @@ function commentedOf(
     shown,
     pointer: pointedLine().pointer,
     pointed,
+    marked: markedLines(),
     onEnter: vi.fn<Commented["onEnter"]>(),
     review: {
       commentsIn: () => shown,

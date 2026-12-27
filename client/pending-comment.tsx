@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { useContext } from "react";
 
 import { deleteComment } from "./actions";
+import type { LineComments } from "./commenting";
 import type { CommentTarget, ReviewComment } from "./comments";
 import { PendingCard } from "./pending-card";
 import { PlaceNotesContext } from "./place-notes";
@@ -14,6 +15,7 @@ interface PendingCommentProps {
   review: Review;
   // Moves focus back to the lines the comment's on, or without it, to their hunk's bar.
   onLines: ((comment?: CommentTarget) => void) | undefined;
+  linesOn: LineComments["linesOn"];
   theme: PluginTheme;
 }
 
@@ -23,6 +25,7 @@ export function PendingComment({
   comment,
   review,
   onLines,
+  linesOn,
   theme,
 }: PendingCommentProps): ReactElement {
   const threads = useContext(PullThreadsContext);
@@ -37,6 +40,7 @@ export function PendingComment({
       shown={comment.id}
       label="Pending review comment"
       target={comment}
+      on={linesOn?.(comment)}
       body={comment.body}
       note={pending.get(comment.id)}
       edit="Edit review comment"

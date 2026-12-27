@@ -1,10 +1,10 @@
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import type { ThreadComment } from "../shared/pull-threads";
 import { threadComment } from "../test/pull-threads";
 import { expect, test } from "./fixtures";
 import { hint } from "./keyboard";
-import { box, line, openFile } from "./panel";
+import { box, line, openFile, row } from "./panel";
 import { changeA, editor, pending, startComment } from "./review";
 import {
   answerGitHub,
@@ -13,8 +13,10 @@ import {
   onSide,
   pendingReply,
   replyEditor,
+  showPull,
   threadBy,
   threadOf,
+  threadRow,
 } from "./threads";
 
 const hour = 60 * 60 * 1000;
@@ -60,6 +62,17 @@ function heightOf(shown: Locator): () => Promise<number> {
     const { height } = await box(shown);
 
     return height;
+  };
+}
+
+// Whether a bar's at the start of the numbers of the line with the text, for expect.poll.
+function isMarked(page: Page, text: string): () => Promise<boolean> {
+  return async () => {
+    const { x, y, height } = await box(line(page, text).last().locator(".."));
+
+    return page.evaluate<boolean>(
+      `document.elementsFromPoint(${x + 1}, ${y + height / 2}).some((each) => each.offsetWidth === 3)`,
+    );
   };
 }
 
@@ -257,6 +270,49 @@ test("what a comment has in a <details> is folded to its summary, which unfolds 
 
   await buttonIn(shown, "The trace").click();
   await expect(folded).toHaveCount(0);
+});
+
+test("the lines of a thread on several are marked at the start of their numbers while the pointer's over it, or it has focus, or its row in the sidebar does", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const from = { path: "a.txt", side: "new" } as const;
+
+  changeA(repository);
+  await answerGitHub(page, [
+    {
+      thread: threadBy("grace"),
+      place: { kind: "lines", on: [{ ...from, line: 3, start: { side: "new", line: 2 } }] },
+    },
+    { thread: threadBy("linus"), place: onSide("new", 5) },
+  ]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+
+  const shown = threadOf(page, "grace");
+
+  await expect(shown).toContainText("Lines 2–3");
+  await row(page, "MODIFIED FILES (1)", "a.txt").hover();
+  await expect.poll(isMarked(page, "alpha")).toBe(false);
+
+  await shown.hover();
+  await expect.poll(isMarked(page, "alpha")).toBe(true);
+  await expect.poll(isMarked(page, "BRAVO")).toBe(true);
+  await expect.poll(isMarked(page, "kept")).toBe(false);
+
+  await threadOf(page, "linus").hover();
+  await expect.poll(isMarked(page, "alpha")).toBe(false);
+
+  await shown.focus();
+  await expect.poll(isMarked(page, "alpha")).toBe(true);
+
+  await threadOf(page, "linus").focus();
+  await expect.poll(isMarked(page, "alpha")).toBe(false);
+
+  await showPull(page);
+  await threadRow(page, "grace").focus();
+  await expect.poll(isMarked(page, "alpha")).toBe(true);
 });
 
 test("a thread's name says which it is of those to resolve, who by, where, and how many comments it has, and resolving it is read out", async ({

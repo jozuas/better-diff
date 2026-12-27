@@ -17,6 +17,8 @@ export interface LineContent extends TextContent {
   // By which a selection finds a hunk's line, and the view keeps its place.
   id: string;
   selected: boolean;
+  // Whether it's one of the lines of a thread that stand out.
+  marked: boolean;
   // The side it shows on, with only that version's number, or undefined inline, with both.
   side: Side | undefined;
   selectable: boolean;
@@ -74,7 +76,7 @@ export function textAsBefore(before: TextContent, after: TextContent): boolean {
 }
 
 // Whether the line renders as it did, though what it renders with is made anew: its text's pieces,
-// and its id, its numbers, whether it's selected, its newline, and what it hears the pointer and
+// and its id, its numbers, whether it's selected, or marked, its newline, and what it hears the pointer and
 // starts a comment with.
 export function lineAsBefore(before: LineContent, after: LineContent): boolean {
   return (
@@ -85,6 +87,7 @@ export function lineAsBefore(before: LineContent, after: LineContent): boolean {
     before.line.newNumber === after.line.newNumber &&
     before.line.newline === after.line.newline &&
     before.selected === after.selected &&
+    before.marked === after.marked &&
     before.side === after.side &&
     before.pointer === after.pointer &&
     before.onComment === after.onComment

@@ -5,14 +5,23 @@ import { View } from "react-native";
 
 import type { TextRange } from "./changed-text";
 import { CommentThread } from "./comment-thread";
-import { commentedBy, commentsOn, pointedIn, rowComments, subscribeToPointed } from "./commenting";
+import {
+  commentedBy,
+  commentsOn,
+  markedIn,
+  pointedIn,
+  rowComments,
+  subscribeTo,
+} from "./commenting";
 import type { Commented, Commenting, LineComments } from "./commenting";
 import { DiffLine } from "./diff-line";
 import type { Styles } from "./diff-styles";
 import type { FoundRange } from "./find";
 import { FontSizesContext, textPadding } from "./fonts";
+import type { Cursor } from "./line-cursor";
 import { lineKey } from "./lines";
 import type { IndexedLine, NumberedLine } from "./lines";
+import { isMarked } from "./marked-lines";
 import type { LineAt } from "./pointed";
 import { blockTall } from "./rendering";
 import { ReviewContext } from "./review-context";
@@ -54,6 +63,7 @@ interface HalfProps {
   // Whether its side has focus, which only it can be selected on.
   focused: boolean;
   selected: Selected;
+  marked: Cursor | undefined;
   focus: Focus;
   changes: ChangedText;
   found: FoundText;
@@ -68,6 +78,7 @@ function Half({
   idOf,
   focused,
   selected,
+  marked,
   focus,
   changes,
   found,
@@ -88,6 +99,7 @@ function Half({
           id={idOf(shown, focused)}
           line={shown.line}
           selected={selected(shown.index, side)}
+          marked={isMarked(marked, shown.index, side)}
           side={side}
           selectable={focused}
           changes={changes(shown.index)}
@@ -123,6 +135,7 @@ function ThreadsRow({ comments, theme, styles }: ThreadsRowProps): ReactElement 
             thread={comments[side].thread}
             place={comments[side].place}
             onLines={comments[side].onLines}
+            linesOn={comments[side].linesOn}
             indent={fonts.number + textPadding}
             theme={theme}
           />
@@ -148,6 +161,8 @@ interface RowsProps {
 
 interface CommentedRowsProps extends RowsProps {
   commented: Commented | undefined;
+  // The lines marked, if it has any of them.
+  marked: Cursor | undefined;
 }
 
 // Each line, and under one commented on, its comments.
@@ -157,6 +172,7 @@ function InlineRows({
   end,
   idOf,
   selected,
+  marked,
   changes,
   found,
   commented,
@@ -168,7 +184,7 @@ function InlineRows({
   return lines.slice(start, end).flatMap((line, at) => {
     const index = start + at;
     const key = lineKey(line);
-    const { pointer, onComment, thread, place, onLines } = commentsOn(commented, { index, line });
+    const { pointer, onComment, ...under } = commentsOn(commented, { index, line });
 
     return [
       <DiffLine
@@ -176,6 +192,7 @@ function InlineRows({
         id={idOf({ index, line }, true)}
         line={line}
         selected={selected(index)}
+        marked={isMarked(marked, index)}
         side={undefined}
         selectable
         changes={changes(index)}
@@ -186,9 +203,7 @@ function InlineRows({
       />,
       <CommentThread
         key={`${key} comments`}
-        thread={thread}
-        place={place}
-        onLines={onLines}
+        {...under}
         indent={2 * fonts.number + textPadding}
         theme={theme}
       />,
@@ -209,6 +224,7 @@ function SideBySideRows({
   end,
   idOf,
   selected,
+  marked,
   changes,
   found,
   commented,
@@ -230,6 +246,7 @@ function SideBySideRows({
             idOf={idOf}
             focused={focus.side === side}
             selected={selected}
+            marked={marked}
             focus={focus}
             changes={changes}
             found={found}
@@ -255,15 +272,28 @@ interface BlockProps extends BlockRowsProps {
   commenting: Commenting | undefined;
 }
 
-// The line the pointer is over, if it's one the block shows: only the pointer moving onto one of
-// the block's lines, or from one, renders the block again.
-function usePointedIn(
+interface StandingOut {
+  pointed: LineAt | undefined;
+  marked: Cursor | undefined;
+}
+
+// The line the pointer is over, if it's one the block shows, and the lines marked, if it shows any of
+// them: only the pointer moving onto one of the block's lines, or from one, or some of its lines being
+// marked, or no longer, renders the block again.
+function useStandingOut(
   { sideBySide, start, end }: BlockRowsProps,
   commenting: Commenting | undefined,
-): LineAt | undefined {
-  return useSyncExternalStore(subscribeToPointed(commenting), () =>
-    pointedIn(commenting, sideBySide?.rows, start, end),
-  );
+): StandingOut {
+  const block = { rows: sideBySide?.rows, start, end };
+
+  return {
+    pointed: useSyncExternalStore(subscribeTo("pointed", commenting), () =>
+      pointedIn(commenting, block),
+    ),
+    marked: useSyncExternalStore(subscribeTo("marked", commenting), () =>
+      markedIn(commenting, block),
+    ),
+  };
 }
 
 type CommentedBlockRowsProps = BlockRowsProps & CommentedRowsProps;
@@ -283,7 +313,7 @@ function BlockRows({ sideBySide, ...rows }: CommentedBlockRowsProps): ReactEleme
 function BlockOfLines({ rendered, commenting, ...rows }: BlockProps): ReactElement {
   const fonts = useContext(FontSizesContext);
   const review = useContext(ReviewContext);
-  const pointed = usePointedIn(rows, commenting);
+  const { pointed, marked } = useStandingOut(rows, commenting);
   const height = blockTall(rows.lines, rows.sideBySide?.rows, rows) * fonts.codeLine;
 
   if (!rendered) {
@@ -292,12 +322,12 @@ function BlockOfLines({ rendered, commenting, ...rows }: BlockProps): ReactEleme
 
   return (
     <View style={{ contentVisibility: "auto", containIntrinsicSize: `auto ${String(height)}px` }}>
-      <BlockRows {...rows} commented={commentedBy(review, commenting, pointed)} />
+      <BlockRows {...rows} commented={commentedBy(review, commenting, pointed)} marked={marked} />
     </View>
   );
 }
 
 // Rendered again only once what it's rendered with changes, as once the view renders the lines
-// whose room it took, or the pointer moves onto one of its lines or from one, or the comments
-// change, and not as other blocks are.
+// whose room it took, or the pointer moves onto one of its lines or from one, or some are marked, or
+// the comments change, and not as other blocks are.
 export const Block = memo(BlockOfLines);

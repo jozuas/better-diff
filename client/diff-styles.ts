@@ -63,6 +63,15 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes, tabSize: number) {
       color: theme.colors.foregroundMuted,
     },
     selected: { color: theme.colors.foreground, backgroundColor: selectionColorOf(theme) },
+    // At the start of the numbers of the lines a thread's on, over the room they leave there.
+    marked: {
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      left: 0,
+      width: 3,
+      backgroundColor: theme.colors.accent,
+    },
     text: {
       flex: 1,
       paddingHorizontal: textPadding,

@@ -9,6 +9,7 @@ import { commentedBy, commentsOn, rowComments } from "./commenting";
 import type { Commented } from "./commenting";
 import type { CommentTarget, NumberedFile } from "./comments";
 import type { NumberedLine } from "./lines";
+import { markedLines } from "./marked-lines";
 import type { Numbering } from "./numbering";
 import { pointedLine } from "./pointed";
 import type { Review } from "./review-context";
@@ -231,6 +232,7 @@ function inOwnDiff(): Commented | undefined {
       file: { ...inCommit, numbering: numbered },
       lines: [kept, removed, added],
       pointed: pointedLine(),
+      marked: markedLines(),
       onEnter: () => {},
     },
     { index: 1, side: undefined },

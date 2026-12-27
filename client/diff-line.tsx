@@ -98,43 +98,50 @@ const LineSegments = memo(
   (before, after) => before.styles === after.styles && textAsBefore(before, after),
 );
 
-interface CommentButtonProps {
+interface OverNumbersProps {
+  // Whether the line's one of those of a thread that stand out.
+  marked: boolean;
   // Undefined while the pointer isn't over the line, or it can't be commented on.
   onPress: (() => void) | undefined;
   styles: Styles;
 }
 
 // Starts a comment on the line, at the start of its numbers: a speech bubble, as in Linear's PR
-// review, which brightens while the pointer is over it.
-function CommentButton({ onPress, styles }: CommentButtonProps): ReactElement | null {
+// review, which brightens while the pointer is over it. Under it, a marked line has a bar.
+function OverNumbers({ marked, onPress, styles }: OverNumbersProps): ReactNode {
   const fonts = useContext(FontSizesContext);
 
-  return onPress === undefined ? null : (
-    <Hoverable
-      accessibilityRole="button"
-      accessibilityLabel="Add review comment"
-      dataSet={dragMark.comment}
-      style={styles.comment}
-      onPress={onPress}
-    >
-      {({ hovered }) => (
-        <Icon
-          name="MessageCircle"
-          size={fonts.codeIcon}
-          color={(hovered ? styles.commentHovered : styles.commentIcon).color}
-        />
-      )}
-    </Hoverable>
-  );
+  return [
+    marked ? <View key="mark" style={styles.marked} /> : null,
+    onPress === undefined ? null : (
+      <Hoverable
+        key="comment"
+        accessibilityRole="button"
+        accessibilityLabel="Add review comment"
+        dataSet={dragMark.comment}
+        style={styles.comment}
+        onPress={onPress}
+      >
+        {({ hovered }) => (
+          <Icon
+            name="MessageCircle"
+            size={fonts.codeIcon}
+            color={(hovered ? styles.commentHovered : styles.commentIcon).color}
+          />
+        )}
+      </Hoverable>
+    ),
+  ];
 }
 
 // Only the line's text can be selected, so copying a selection copies what the lines say. The
-// numbers of a selected line stand out. While the pointer is over a line that can be commented on,
-// a button at the start of its numbers starts a comment on it.
+// numbers of a selected line stand out, and a marked one has a bar at their start. While the pointer
+// is over a line that can be commented on, a button there starts a comment on it.
 function Line({
   id,
   line,
   selected,
+  marked,
   side,
   selectable,
   changes,
@@ -157,7 +164,7 @@ function Line({
       <Text nativeID={id} selectable={selectable} style={styles.text}>
         <LineSegments line={line} changes={changes} found={found} styles={styles} />
       </Text>
-      <CommentButton onPress={onComment} styles={styles} />
+      <OverNumbers marked={marked} onPress={onComment} styles={styles} />
     </View>
   );
 
