@@ -13,6 +13,7 @@ import {
   comment,
   confirmDelete,
   editor,
+  messageBox,
   pending,
   review,
 } from "./review";
@@ -80,6 +81,7 @@ test("Backspace pressed twice by a slip on a comment or a reply, or Shift+Backsp
 
   await page.keyboard.press("Escape");
   await page.keyboard.press("a");
+  await expect(messageBox(review(page))).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await expect(pending(review(page), "Not needed")).toBeFocused();
@@ -109,6 +111,7 @@ test("⌘Enter, or Enter in the message, pressed twice by a slip opens the menu 
   const reviewer = await agents.start("Reviewer");
 
   await page.keyboard.press("a");
+  await expect(messageBox(review(page))).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(pending(review(page), "Why uppercase?")).toBeFocused();
   await pressTwice(page, "ControlOrMeta+Enter");

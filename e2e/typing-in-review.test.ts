@@ -76,17 +76,17 @@ test("words typed in the review over what asks whether to discard it, or with fo
   await button(page, "Discard review").focus();
   await page.keyboard.press("Enter");
   await expect(button(page, "Confirm discard?")).toBeFocused();
-  await page.keyboard.type("This looks fine to\nme");
+  await page.keyboard.type("This looks fine to me");
 
   await expect(messageBox(opened)).toBeFocused();
-  await expect(messageBox(opened)).toHaveValue(/^This looks fine to/u);
+  await expect(messageBox(opened)).toHaveValue("This looks fine to me");
   await expect(button(page, "Discard review")).toBeVisible();
 
   await pending(opened, "Why uppercase?").focus();
   await page.keyboard.type(" and you");
 
   await expect(messageBox(opened)).toBeFocused();
-  await expect(messageBox(opened)).toHaveValue(/ and you$/u);
+  await expect(messageBox(opened)).toHaveValue("This looks fine to me and you");
   await expect(pending(opened, "Why uppercase?")).toBeVisible();
 });
 
