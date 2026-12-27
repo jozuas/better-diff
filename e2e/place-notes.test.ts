@@ -91,7 +91,7 @@ test("the box of an edit says where the comment goes while its line is in the di
   await expect(page.getByText(goes, { exact: true })).toHaveCount(0);
 });
 
-test("on the viewer's own pull request, whose review goes to an agent first, only the review says why a comment can't be posted", async ({
+test("on the viewer's own pull request, a comment on a line that isn't pushed says that it goes to an agent before it says that posting it takes a push, in its box, once it's saved, and in the review", async ({
   app,
   page,
   repository,
@@ -101,15 +101,23 @@ test("on the viewer's own pull request, whose review goes to an agent first, onl
 
   await app.openPanel();
   await expect(line(page, "BRAVO")).toBeVisible();
+  await startComment(page, "BRAVO");
+  await expect(page.getByText("Sent with your review", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   await startComment(page, "delta");
 
-  await expect(page.getByText("Sent with your review", { exact: true })).toBeVisible();
+  const said = page.getByText("Sent to an agent with your review. To post it, push its line", {
+    exact: true,
+  });
+
+  await expect(said).toBeVisible();
 
   await editor(page).fill("Not needed, is it?");
   await button(page, "Save review comment").click();
-  await expect(pending(await openReview(page, 1), "Not needed, is it?")).toContainText(why);
+  await openReview(page, 1);
 
-  await expect(page.getByText(why, { exact: true })).toHaveCount(1);
+  await expect(said).toHaveCount(2);
+  await expect(page.getByText(why, { exact: true })).toHaveCount(0);
 });
 
 test("a comment on a branch without a pull request says nothing of posting it", async ({

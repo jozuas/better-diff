@@ -1,10 +1,9 @@
 import { createContext } from "react";
 
 import type { CommentPlace } from "../shared/posting";
-import type { ThreadsRead } from "../shared/pull-threads";
 import { isOnSameLine } from "./being-written";
 import type { Editing, ReviewComment } from "./comments";
-import { placeNote } from "./posting-said";
+import { placeNote } from "./place-said";
 import { goneSaid } from "./review-text";
 import type { Note } from "./review-text";
 
@@ -13,18 +12,12 @@ import type { Note } from "./review-text";
 type Places = readonly (readonly [number, CommentPlace])[] | null | undefined;
 
 // What there is to say, with the comments under their lines, of where they go on the branch's pull
-// request, as the review says it, where that's someone else's.
+// request, as the review says it.
 export interface PlaceNotes {
   // Of those pending, by their IDs.
   pending: ReadonlyMap<number, Note>;
   // Of the one being written.
   written: Note | undefined;
-}
-
-// The pull request that comments say where they go on, once it's read: someone else's, as a review of
-// the viewer's own goes to an agent first, so that only the review says there what can't be posted.
-export function notedOn(read: ThreadsRead | undefined): ThreadsRead | undefined {
-  return read?.isOwn === false ? read : undefined;
 }
 
 // The new comment being written, or once it isn't, the last one that was.
@@ -40,22 +33,24 @@ export function startedOf(last: Pick<Editing, "target"> | undefined): ReviewComm
   return last === undefined ? [] : [{ ...last.target, id: 1, body: "" }];
 }
 
-function noteOf(at: CommentPlace | undefined): Note | undefined {
-  const said = placeNote(at);
+function noteOf(at: CommentPlace | undefined, isOwn: boolean): Note | undefined {
+  const said = placeNote(at, isOwn);
 
   return said === undefined ? undefined : { said, isWarning: false };
 }
 
 // What there is to say of it in the box of the comment being written: of one whose line is gone, that
 // too, as the review only says so of a comment whose box doesn't show.
-function writtenNote(at: CommentPlace | undefined): Note | undefined {
+function writtenNote(at: CommentPlace | undefined, isOwn: boolean): Note | undefined {
   return at?.kind === "not" && at.why === "gone"
     ? { said: goneSaid, isWarning: false }
-    : noteOf(at);
+    : noteOf(at, isOwn);
 }
 
 // What's known of where comments go.
 interface Placed {
+  // Whether the pull request's the viewer's own, once it's read.
+  isOwn: boolean | undefined;
   // Those pending, and where they go.
   comments: readonly ReviewComment[];
   places: Places;
@@ -66,10 +61,23 @@ interface Placed {
   writing: Pick<Editing, "id"> | undefined;
 }
 
+const nothingSaid: PlaceNotes = { pending: new Map(), written: undefined };
+
 // What there is to say of those pending, by where they go, or as one's just been written, by where it
 // did as it was, and of the one being written, by where it does, or for an edit, where the one it's of
 // does.
-export function placeNotes({ comments, places, last, started, writing }: Placed): PlaceNotes {
+export function placeNotes({
+  isOwn,
+  comments,
+  places,
+  last,
+  started,
+  writing,
+}: Placed): PlaceNotes {
+  if (isOwn === undefined) {
+    return nothingSaid;
+  }
+
   const known = new Map(places);
   const [first] = started ?? [];
   const startedAt = first?.[1];
@@ -84,7 +92,7 @@ export function placeNotes({ comments, places, last, started, writing }: Placed)
 
   const pending = new Map(
     [...goes].flatMap(([id, at]) => {
-      const note = noteOf(at);
+      const note = noteOf(at, isOwn);
 
       return note === undefined ? [] : [[id, note] as const];
     }),
@@ -92,11 +100,8 @@ export function placeNotes({ comments, places, last, started, writing }: Placed)
 
   const at = writing?.id === undefined ? startedAt : goes.get(writing.id);
 
-  return { pending, written: writing && writtenNote(at) };
+  return { pending, written: writing && writtenNote(at, isOwn) };
 }
 
 // The panel's, around what shows comments under their lines.
-export const PlaceNotesContext = createContext<PlaceNotes>({
-  pending: new Map(),
-  written: undefined,
-});
+export const PlaceNotesContext = createContext(nothingSaid);

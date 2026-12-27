@@ -2,9 +2,8 @@ import { expect, test } from "vitest";
 
 import type { CommentPlace, Unpostable } from "../shared/posting";
 import { commentOn, place } from "../test/posting";
-import { threadsRead } from "../test/pull-threads";
 import type { Editing } from "./comments";
-import { lastStarted, notedOn, placeNotes, startedOf } from "./place-notes";
+import { lastStarted, placeNotes, startedOf } from "./place-notes";
 import type { PlaceNotes } from "./place-notes";
 
 const { nothing } = { nothing: undefined };
@@ -32,6 +31,7 @@ const comments = [1, 2, 3, 4].map((id) => commentOn({ id, line: id }));
 // What's said of those, and the one being written, but for what's given.
 function notesOf(given: Partial<Parameters<typeof placeNotes>[0]>): PlaceNotes {
   return placeNotes({
+    isOwn: false,
     comments,
     places: nothing,
     last: nothing,
@@ -109,6 +109,18 @@ test("nothing's said of where any goes until it's known, nor while the pull requ
   );
 });
 
+test("nothing's said of where any goes until it's known whose the pull request is", () => {
+  const said = notesOf({
+    isOwn: nothing,
+    places: [[1, not("unpushed")]],
+    last: started,
+    started: [[1, not("outside")]],
+    writing: started,
+  });
+
+  expect(said).toStrictEqual({ pending: new Map(), written: nothing });
+});
+
 test("the comment started last stays that as it's saved, as another's edited, and as a reply's written, until another's started", () => {
   const other: Editing = { ...started, target: commentOn({ line: 6 }) };
 
@@ -123,10 +135,29 @@ test("a comment started is asked about as one pending on its lines, and none is 
   expect(startedOf(nothing)).toStrictEqual([]);
 });
 
-test("comments say where they go on someone else's pull request, once it's read, and not on the viewer's own, whose review goes to an agent", () => {
-  const theirs = threadsRead({ isOwn: false });
+test("on the viewer's own pull request, a comment says that it goes to an agent before what posting it takes, as it's written and once it's saved", () => {
+  const said = notesOf({
+    isOwn: true,
+    places: [
+      [1, postable],
+      [2, not("unpushed")],
+    ],
+    last: started,
+    started: [[1, not("uncommitted")]],
+    writing: started,
+  });
 
-  expect(notedOn(theirs)).toBe(theirs);
-  expect(notedOn(threadsRead({ isOwn: true }))).toBeUndefined();
-  expect(notedOn(nothing)).toBeUndefined();
+  expect([...said.pending]).toStrictEqual([
+    [
+      2,
+      {
+        said: "Sent to an agent with your review. To post it, push its line",
+        isWarning: false,
+      },
+    ],
+  ]);
+  expect(said.written).toStrictEqual({
+    said: "Sent to an agent with your review. To post it, commit and push its line",
+    isWarning: false,
+  });
 });

@@ -32,7 +32,7 @@ interface ReviewListsProps extends Showing, Pick<Posting, "places"> {
   // Discards the review, once confirmed.
   onDiscard: () => void;
   // Whether where the comments go on the pull request matters less than what else there is to do with
-  // them.
+  // them, as on the viewer's own.
   isQuiet: boolean;
   theme: PluginTheme;
 }

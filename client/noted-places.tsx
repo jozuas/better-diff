@@ -7,7 +7,7 @@ import { commentPlacesRpc } from "../shared/posting";
 import { reviewBaseOf } from "./branch-review";
 import type { Branch } from "./branch-review";
 import type { Editing, ReviewComment } from "./comments";
-import { lastStarted, notedOn, placeNotes, PlaceNotesContext, startedOf } from "./place-notes";
+import { lastStarted, placeNotes, PlaceNotesContext, startedOf } from "./place-notes";
 import { commentPlacesQuery } from "./posting-queries";
 import { PullReadContext } from "./pull-context";
 
@@ -34,8 +34,8 @@ function useLastStarted(writing: Editing | undefined): Editing | undefined {
   return now;
 }
 
-// Has the comments in it say where they go on the branch's pull request, where that's someone else's,
-// once it's been read, as the review does, read again as it does, but not as they're written.
+// Has the comments in it say where they go on the branch's pull request, once it's been read, as the
+// review does, read again as it does, but not as they're written.
 export function NotedPlaces({
   directory,
   hideWhitespace,
@@ -44,7 +44,8 @@ export function NotedPlaces({
   branch,
   children,
 }: NotedPlacesProps): ReactElement {
-  const read = notedOn(useContext(PullReadContext).read);
+  const { read } = useContext(PullReadContext);
+  const isOwn = read?.isOwn;
   const ask = useRpc(commentPlacesRpc);
   const base = reviewBaseOf(branch);
   const last = useLastStarted(writing);
@@ -65,11 +66,11 @@ export function NotedPlaces({
   );
 
   const { data: started } = useQuery({ ...query, enabled: last !== undefined && last === writing });
-  const places = read === undefined ? undefined : pending.data;
+  const { data: places } = pending;
 
   const notes = useMemo(
-    () => placeNotes({ comments, places, last, started, writing }),
-    [comments, places, last, started, writing],
+    () => placeNotes({ isOwn, comments, places, last, started, writing }),
+    [isOwn, comments, places, last, started, writing],
   );
 
   return <PlaceNotesContext value={notes}>{children}</PlaceNotesContext>;

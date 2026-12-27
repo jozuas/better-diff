@@ -1,14 +1,13 @@
 import { expect, test } from "vitest";
 
 import type { Posting, Verdict } from "../shared/posting";
-import { placedComments, place, postable, pullRequest, unpostables } from "../test/posting";
+import { placedComments, postable, pullRequest } from "../test/posting";
 import { replyOf } from "../test/replies";
 import type { Outcome, PostableReview } from "./posting";
 import {
   cameSaid,
   confirmLabel,
   messageText,
-  placeNote,
   postingSaid,
   postLabel,
   postQuestion,
@@ -19,29 +18,6 @@ import {
 } from "./posting-said";
 
 const verdicts: readonly Verdict[] = ["COMMENT", "APPROVE", "REQUEST_CHANGES"];
-
-test("beside a comment that can't be posted, the review says what to do about it, or why, but of one whose line is gone, as it says so of that", () => {
-  expect(unpostables.map((why) => placeNote({ kind: "not", why }))).toStrictEqual([
-    undefined,
-    "Its diffs couldn't be read, so it can't be posted",
-    "Commit and push its line to post it",
-    "Push its line to post it",
-    "Its line was changed on GitHub: pull to post it",
-    "The pull request's base doesn't have its line",
-    "GitHub takes comments only within three lines of a change",
-    "It's posted already",
-  ]);
-});
-
-test("beside a comment that can be posted, the review says only that it goes on the last of its lines alone, where it does", () => {
-  const places = new Map([[1, { kind: "postable", place, isWhole: true } as const]]);
-
-  expect(placeNote({ kind: "postable", place, isWhole: false })).toBe(
-    "Goes on the last of its lines alone",
-  );
-  expect(placeNote(places.get(1))).toBeUndefined();
-  expect(placeNote(places.get(2))).toBeUndefined();
-});
 
 test("each verdict is called as GitHub calls it", () => {
   expect(verdicts.map(verdictLabel)).toStrictEqual(["Comment", "Approve", "Request changes"]);

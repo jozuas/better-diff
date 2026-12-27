@@ -1,4 +1,4 @@
-import type { Came, CommentPlace, Unpostable, Verdict } from "../shared/posting";
+import type { Came, Verdict } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import { bodyOf } from "../shared/review";
 import type { Outcome, PostableReview, Refusal } from "./posting";
@@ -7,30 +7,6 @@ import type { ReviewNotice, Severity, Told } from "./posting-told";
 import { unresolvedSaid, withThreads } from "./resolved-said";
 
 type Named = Pick<PullRequest, "number" | "host">;
-
-// Why a comment can't be posted, as what to do about it, where there's something: nothing of one whose
-// line is gone, as the review says so where its line would be.
-const reasons: Record<Unpostable, string | undefined> = {
-  gone: undefined,
-  unread: "Its diffs couldn't be read, so it can't be posted",
-  uncommitted: "Commit and push its line to post it",
-  unpushed: "Push its line to post it",
-  changed: "Its line was changed on GitHub: pull to post it",
-  notInBase: "The pull request's base doesn't have its line",
-  outside: "GitHub takes comments only within three lines of a change",
-  posted: "It's posted already",
-};
-
-// What the review says under a comment of where it goes on the pull request: why it can't be posted, or
-// that it's posted on the last of its lines alone, or nothing where it goes on all of them, or that's
-// not known.
-export function placeNote(at: CommentPlace | undefined): string | undefined {
-  if (at?.kind === "not") {
-    return reasons[at.why];
-  }
-
-  return at === undefined || at.isWhole ? undefined : "Goes on the last of its lines alone";
-}
 
 // How many there are of what, as "1 reply" or "3 replies": none of none.
 function counted(count: number, one: string, several: string): string[] {

@@ -14,8 +14,8 @@ import type { ListFocus, ListPlace } from "./list-focus";
 import { ListedPending } from "./listed-pending";
 import { paseoMonospace, useListedStyles } from "./listed-styles";
 import type { ListedStyles } from "./listed-styles";
+import { placeNote } from "./place-said";
 import { plainText } from "./plain-text";
-import { placeNote } from "./posting-said";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
 import { fileOf, lineLabel, lineNote, lineTag, linkLabel } from "./review-list";
@@ -30,7 +30,7 @@ interface Showing {
 interface CommentLinkProps extends Showing {
   listed: ListedComment;
   // Where each comment goes on the branch's pull request, by its id, as far as it's known, and whether
-  // that matters less than what else there is to do with them.
+  // that matters less than what else there is to do with them, as on the viewer's own.
   places: ReadonlyMap<number, CommentPlace> | undefined;
   isQuiet: boolean;
   // How wide the column of the lines' numbers is.
@@ -65,7 +65,7 @@ type PlaceNoteProps = Pick<CommentLinkProps, "isQuiet" | "styles"> & {
 
 // What there is to say of where a comment goes on the pull request, if anything.
 function PlaceNote({ at, isQuiet, styles }: PlaceNoteProps): ReactElement | null {
-  const note = placeNote(at);
+  const note = placeNote(at, isQuiet);
 
   return note === undefined ? null : (
     <Text style={isQuiet ? styles.quiet : styles.note}>{note}</Text>
