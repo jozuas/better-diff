@@ -40,7 +40,7 @@ test("a reply saved with Reply and resolve, or ⌘Enter, says that it resolves i
   await app.openPanel();
   await writeReply(page, "grace", "Renamed it");
 
-  await expect(hint(page, "↩|Enter", "Reply")).toBeVisible();
+  await expect(hint(page, "↩|Enter", "Add reply")).toBeVisible();
   await expect(hint(page, "⌘↩|Ctrl\\+Enter", "Reply and resolve")).toBeVisible();
 
   await buttonIn(threadOf(page, "grace"), "Reply and resolve").click();
