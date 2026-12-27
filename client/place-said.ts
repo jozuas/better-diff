@@ -26,7 +26,7 @@ const agentsReasons: Partial<typeof reasons> = {
 };
 
 function toAgent(said: string): string {
-  return `Sent to an agent with your review. ${said}`;
+  return `Goes to an agent with your review. ${said}`;
 }
 
 // What the review says under a comment of where it goes on the pull request, the viewer's own or not:

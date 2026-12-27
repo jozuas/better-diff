@@ -67,7 +67,7 @@ test("in a locked conversation, the box for a comment says that it can't be post
   await startComment(page, "BRAVO");
 
   await expect(
-    page.getByText(`Sent to an agent with your review. ${locked}`, { exact: true }),
+    page.getByText(`Goes to an agent with your review. ${locked}`, { exact: true }),
   ).toBeVisible();
 });
 

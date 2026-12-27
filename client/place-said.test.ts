@@ -22,11 +22,11 @@ test("on the viewer's own pull request, it says first that it's sent to an agent
   expect(unpostables.map((why) => placeNote({ kind: "not", why }, true))).toStrictEqual([
     undefined,
     "Can't be posted: its diffs couldn't be read. Put it in your message",
-    "Sent to an agent with your review. To post it, commit and push its line",
-    "Sent to an agent with your review. To post it, push its line",
-    "Sent to an agent with your review. To post it, pull: its line was changed on GitHub",
-    "Sent to an agent with your review. It can't be posted: the pull request's base doesn't have its line",
-    "Sent to an agent with your review. It can't be posted: GitHub takes comments only within three lines of a change",
+    "Goes to an agent with your review. To post it, commit and push its line",
+    "Goes to an agent with your review. To post it, push its line",
+    "Goes to an agent with your review. To post it, pull: its line was changed on GitHub",
+    "Goes to an agent with your review. It can't be posted: the pull request's base doesn't have its line",
+    "Goes to an agent with your review. It can't be posted: GitHub takes comments only within three lines of a change",
     "It's posted already",
   ]);
 });
@@ -38,7 +38,7 @@ test("beside a comment that can be posted, the review says only that it goes on 
 
   expect(placeNote(onLast, false)).toBe("Goes on the last of its lines alone");
   expect(placeNote(onLast, true)).toBe(
-    "Sent to an agent with your review. Posted, it goes on the last of its lines alone",
+    "Goes to an agent with your review. Posted, it goes on the last of its lines alone",
   );
   expect([1, 2].map((id) => placeNote(places.get(id), false))).toStrictEqual([none, none]);
   expect([1, 2].map((id) => placeNote(places.get(id), true))).toStrictEqual([none, none]);

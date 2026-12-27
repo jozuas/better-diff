@@ -159,7 +159,7 @@ export const editorSaid: Record<"comment" | "pullComment" | "theirComment" | "re
       ...comment,
       button: "Add comment",
       goes: "Sent with your review",
-      locked: `Sent to an agent with your review. ${locked}`,
+      locked: `Goes to an agent with your review. ${locked}`,
     },
     theirComment: { ...comment, button: "Add comment", ...posted },
     reply: {

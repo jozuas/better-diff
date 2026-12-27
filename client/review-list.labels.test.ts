@@ -129,7 +129,7 @@ test("a comment says under what it says that its lines have changed since, and w
   );
   expect(notesOn({ change: nowhere }, unpushed, false)?.said).toBe("Push its line to post it");
   expect(notesOn({ change: nowhere }, unpushed, true)?.said).toBe(
-    "Sent to an agent with your review. To post it, push its line",
+    "Goes to an agent with your review. To post it, push its line",
   );
   expect(notesOn({ change: nowhere }, nowhere, false)).toBeUndefined();
 });

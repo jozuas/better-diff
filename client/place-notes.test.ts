@@ -166,13 +166,13 @@ test("on the viewer's own pull request, a comment says that it goes to an agent 
     [
       2,
       {
-        said: "Sent to an agent with your review. To post it, push its line",
+        said: "Goes to an agent with your review. To post it, push its line",
         isWarning: false,
       },
     ],
   ]);
   expect(said.written).toStrictEqual({
-    said: "Sent to an agent with your review. To post it, commit and push its line",
+    said: "Goes to an agent with your review. To post it, commit and push its line",
     isWarning: false,
   });
 });

@@ -171,7 +171,7 @@ test("where a comment or a reply is written says which it is, as its buttons do,
       ...comment,
       button: "Add comment",
       goes: "Sent with your review",
-      locked: "Sent to an agent with your review. The conversation is locked: this can't be posted",
+      locked: "Goes to an agent with your review. The conversation is locked: this can't be posted",
     },
     theirComment: { ...comment, button: "Add comment", ...posted },
     reply: {

@@ -113,7 +113,7 @@ test("on the viewer's own pull request, a comment on a line that isn't pushed sa
   await page.keyboard.press("Escape");
   await startComment(page, "delta");
 
-  const said = page.getByText("Sent to an agent with your review. To post it, push its line", {
+  const said = page.getByText("Goes to an agent with your review. To post it, push its line", {
     exact: true,
   });
 

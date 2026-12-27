@@ -62,7 +62,7 @@ test("one the review lists is described by whether its line's removed, by why it
   expect(listedDescribed(reviewed, undefined, false)).toBe(`On ${starts}`);
   expect(listedDescribed(reviewed, places, false)).toBe(`On ${starts}. Push its line to post it`);
   expect(listedDescribed(reviewed, places, true)).toBe(
-    `On ${starts}. Sent to an agent with your review. To post it, push its line`,
+    `On ${starts}. Goes to an agent with your review. To post it, push its line`,
   );
   expect(
     listedDescribed(
