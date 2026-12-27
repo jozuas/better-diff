@@ -34,6 +34,9 @@ export function visitMark(key: CommentKey): Record<"visit", string> {
   return { visit: String(key) };
 }
 
+// What marks a part of a pull request's overview.
+export const partMark = { part: "true" } as const;
+
 export type PlaceMark = Record<"file" | "place" | "visit", string>;
 
 // What marks what's listed elsewhere of what shows at the place, and has the key: a thread's row.

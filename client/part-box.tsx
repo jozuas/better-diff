@@ -1,15 +1,17 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement, ReactNode } from "react";
-import { useContext, useLayoutEffect, useRef } from "react";
+import { useContext, useLayoutEffect } from "react";
 import { View } from "react-native";
 
 import { useBarFocus } from "./bar-focus";
 import { KeyboardFocusContext } from "./focus";
+import { focusInPlace } from "./focus-return";
 import { overDiffs } from "./focus-stops";
 import { followLink } from "./follow-link";
 import { ListShownContext } from "./hint-store";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
+import { partMark } from "./marked";
 import { overviewHints } from "./overview-hints";
 import { overviewCommand } from "./overview-keys";
 import { useOverviewStyles } from "./overview-styles";
@@ -46,7 +48,6 @@ export function PartBox({
   children,
 }: PartBoxProps): ReactElement {
   const styles = useOverviewStyles(theme);
-  const box = useRef<View>(null);
   const list = useContext(ListShownContext);
   const focus = useContext(KeyboardFocusContext);
   const { focused, handlers } = useBarFocus(id);
@@ -56,7 +57,7 @@ export function PartBox({
       focus.addStop({
         at: [overDiffs, part],
         focus: () => {
-          box.current?.focus();
+          focusInPlace(id);
         },
         show: () => {
           scrollIntoView(id);
@@ -79,8 +80,8 @@ export function PartBox({
 
   return (
     <View
-      ref={box}
       nativeID={id}
+      dataSet={partMark}
       tabIndex={-1}
       role="group"
       accessibilityLabel={label}

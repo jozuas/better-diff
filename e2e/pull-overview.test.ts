@@ -1,3 +1,5 @@
+import type { Locator } from "@playwright/test";
+
 import { viewer } from "../test/github";
 import { runGit, writeFile } from "../test/repository";
 import {
@@ -16,6 +18,17 @@ import { hold, requestOf } from "./messages";
 import { box, button, line, openFile } from "./panel";
 import { openOverview, openPullOf, paragraphs, pullBar, reviewBy } from "./pull-overview";
 import { buttonIn, openedBy, pullIn } from "./threads";
+
+// Expects the element to be as far down the page as given, to the pixel.
+async function staysAt(element: Locator, y: number): Promise<void> {
+  await expect
+    .poll(async () => {
+      const now = await box(element);
+
+      return Math.round(now.y - y);
+    })
+    .toBe(0);
+}
 
 test("a tab opened on a branch with someone else's pull request, and nothing uncommitted, opens all of its files, under what it's for, whose it is and who reviewed it", async ({
   app,
@@ -92,13 +105,7 @@ test("the overview follows the pull request as it changes on GitHub, and the vie
   await expect(fact(pullBar(page), "State")).toHaveText(
     "StateDraft into main · conversation locked",
   );
-  await expect
-    .poll(async () => {
-      const after = await box(line(page, "line 20"));
-
-      return Math.round(after.y - y);
-    })
-    .toBe(0);
+  await staysAt(line(page, "line 20"), y);
 });
 
 test('a long description, and a long review, shows its start until "Show more" is pressed, and again once "Show less" is, and more than three reviews that say something once theirs is', async ({
@@ -124,13 +131,21 @@ test('a long description, and a long review, shows its start until "Show more" i
   await expect(saying(page, "reason 40")).not.toBeInViewport();
   await expect(fileBar(page, "COMMITTED a.txt")).toBeInViewport();
 
+  const { y } = await box(saying(page, "reason 1"));
+
   await buttonIn(bar, "Show more").click();
+
+  await expect(buttonIn(bar, "Show less")).toBeAttached();
+  await expect(bar).toBeFocused();
+  await staysAt(saying(page, "reason 1"), y);
+
   await saying(page, "reason 40").scrollIntoViewIfNeeded();
 
   await expect(saying(page, "reason 40")).toBeInViewport();
 
   await buttonIn(bar, "Show less").click();
 
+  await expect(bar).toBeFocused();
   await expect(saying(page, "reason 1")).toBeInViewport();
   await expect(saying(page, "reason 40")).not.toBeInViewport();
 
@@ -141,6 +156,7 @@ test('a long description, and a long review, shows its start until "Show more" i
   await button(page, "Show 2 more reviews").click();
 
   await expect(reviewBy(page, "bob")).toContainText("Fine by bob");
+  await expect(reviewBy(page, "bob")).toBeFocused();
   await buttonIn(reviewBy(page, "grace"), "Show more").click();
   await saying(page, "remark 40").scrollIntoViewIfNeeded();
   await expect(saying(page, "remark 40")).toBeInViewport();

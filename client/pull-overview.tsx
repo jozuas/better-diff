@@ -1,6 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useContext, useId, useLayoutEffect, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 
 import type { PullRequest } from "../shared/pull-request";
@@ -65,8 +65,8 @@ interface OthersProps {
   overview: string;
   // How many they are.
   others: number;
-  // Shows them all, with focus on the first that didn't show where a key asked for them.
-  onAll: (keyed: boolean) => void;
+  // Shows them all, with focus on the first that didn't show.
+  onAll: () => void;
   theme: PluginTheme;
 }
 
@@ -80,22 +80,11 @@ function Others({ overview, others, onAll, theme }: OthersProps): ReactElement |
       id={partId(overview, part)}
       part={part}
       label="More reviews"
-      more={{
-        label: "Show more",
-        onMore: () => {
-          onAll(true);
-        },
-      }}
+      more={{ label: "Show more", onMore: onAll }}
       link={linkIn(partId(overview, 0))}
       theme={theme}
     >
-      <ShowMore
-        label={label}
-        onMore={() => {
-          onAll(false);
-        }}
-        theme={theme}
-      />
+      <ShowMore label={label} onMore={onAll} theme={theme} />
     </PartBox>
   );
 }
@@ -115,9 +104,7 @@ function Messages({
 }: MessagesProps): ReactElement {
   const kept = useContext(KeptPlaceContext);
   const focus = useContext(KeyboardFocusContext);
-  // How many show at most, and whether a key asked for them.
   const [most, setMost] = useState(mostMessages);
-  const keyed = useRef(false);
   const messages = useMemo(() => messagesOf(reviews), [reviews]);
   const shown = useMemo(() => messages.slice(0, most), [messages, most]);
 
@@ -127,8 +114,7 @@ function Messages({
   );
 
   useLayoutEffect(() => {
-    if (keyed.current && most > mostMessages) {
-      keyed.current = false;
+    if (most > mostMessages) {
       focus.toBarAt([overDiffs, mostMessages + 1]);
     }
   }, [most, focus]);
@@ -149,8 +135,7 @@ function Messages({
       <Others
         overview={overview}
         others={messages.length - shown.length}
-        onAll={(byKey) => {
-          keyed.current = byKey;
+        onAll={() => {
           setMost(Number.POSITIVE_INFINITY);
         }}
         theme={theme}

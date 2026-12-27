@@ -4,6 +4,7 @@ import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 
 import type { Controls } from "./actions";
+import { focusAround } from "./focus-return";
 import { FoldedText } from "./folded-text";
 import { foldsIn, nextFold } from "./folds";
 import { GitHubLink } from "./github-link";
@@ -116,7 +117,16 @@ function PartShown({
       {text.trim() === "" ? null : (
         <FoldedText text={text} folded={folded} onLong={onLong} theme={theme} />
       )}
-      {button === undefined ? null : <ShowMore {...button} theme={theme} />}
+      {button === undefined ? null : (
+        <ShowMore
+          label={button.label}
+          onMore={() => {
+            focusAround();
+            button.onMore();
+          }}
+          theme={theme}
+        />
+      )}
     </PartBox>
   );
 }

@@ -36,10 +36,15 @@ export function focusedElement(): PageElement | null {
   return focused === document.body ? null : focused;
 }
 
-// Moves focus to the comment or the thread that what has it is in, as what has it is about to go, without
-// scrolling to it.
+// Moves focus to the comment, the thread or the part of an overview that what has it is in, as what has it
+// is about to go, or to be moved by what it shows, without scrolling to it.
 export function focusAround(): void {
-  focusedElement()?.closest?.("[data-visit]")?.focus?.({ preventScroll: true });
+  focusedElement()?.closest?.("[data-visit], [data-part]")?.focus?.({ preventScroll: true });
+}
+
+// Moves focus to the element with the id, if there's one, without scrolling to it.
+export function focusInPlace(id: string): void {
+  document.querySelector(`#${CSS.escape(id)}`)?.focus?.({ preventScroll: true });
 }
 
 // Where the element with focus is on the page, if one has it.
@@ -68,7 +73,7 @@ export function returnerTo(element: PageElement | null, gone: () => void): () =>
 // nowhere, to the element with the id `fallback`.
 export function focusReturner(fallback: string): () => void {
   return returnerTo(focusedElement(), () => {
-    document.querySelector(`#${CSS.escape(fallback)}`)?.focus?.({ preventScroll: true });
+    focusInPlace(fallback);
   });
 }
 
