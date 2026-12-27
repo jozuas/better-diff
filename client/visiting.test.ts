@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { KeyboardFocus } from "./focus";
 import type { OpenFile } from "./groups";
 import type { Visitable } from "./review-keys";
-import { revealer, visiting } from "./visiting";
+import { revealer, toWritten, visiting } from "./visiting";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -108,4 +108,18 @@ test("one shown while another stands out stands out for three seconds of its own
   vi.advanceTimersByTime(1);
 
   expect(standing).toStrictEqual([1, 1, undefined]);
+});
+
+test("focus moves to a new comment once it's saved, unless its key started it, and not to one edited", () => {
+  const backToComment = vi.fn<KeyboardFocus["backToComment"]>();
+  const comment = { id: 7, path: "a.txt", side: "new" as const, line: 1, body: "Why?" };
+
+  toWritten({ backToComment }, { kind: "edit", id: 3, body: "Why?" }, false);
+  toWritten({ backToComment }, { kind: "add", comment }, true);
+
+  expect(backToComment).not.toHaveBeenCalled();
+
+  toWritten({ backToComment }, { kind: "add", comment }, false);
+
+  expect(backToComment.mock.calls).toStrictEqual([[7]]);
 });

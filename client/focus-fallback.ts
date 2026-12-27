@@ -5,8 +5,10 @@ import { Platform } from "react-native";
 import type { Controls } from "./actions";
 import type { KeyboardFocus } from "./focus";
 import { fallsBack } from "./focus-held";
+import { focusedElement } from "./focus-return";
 import { useListener } from "./keyboard";
 import type { PageTarget } from "./keyboard";
+import { moveOnFrom } from "./moving-on";
 import { nothingFocused, useLatest } from "./web";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
@@ -36,10 +38,11 @@ function observing(element: PageElement, changed: () => void) {
 // Moves focus to what's open in the sidebar's tab that shows, as an arrow pressed where keys act on
 // nothing does, or while the sidebar is hidden, to its button, once what it was last on in the panel
 // with the id is gone from the page, leaving it nowhere, as once the row it was on is, or the
-// sidebar hides with focus in it, so that keys still act in the panel. Not once focus has
-// moved on from there itself, as to the rest of Paseo, nor while an action runs or focus waits to
-// move on, which moves it on in place of that, as fallsBack has it. A browser may not tell of focus
-// leaving what's taken off the page, so changes to what's in the panel are watched too.
+// sidebar hides with focus in it, so that keys still act in the panel, or where what's gone has it
+// move on, as from a comment to its lines, there. Not once focus has moved on from there itself, as to
+// the rest of Paseo, nor while an action runs or focus waits to move on, which moves it on in place of
+// that, as fallsBack has it. A browser may not tell of focus leaving what's taken off the page, so
+// changes to what's in the panel are watched too.
 export function useFocusFallback(id: string, focus: KeyboardFocus, controls: Controls): void {
   const last = useRef<PageTarget>(undefined);
 
@@ -54,8 +57,13 @@ export function useFocusFallback(id: string, focus: KeyboardFocus, controls: Con
       });
 
     if (lost) {
+      const gone = last.current ?? null;
+
       last.current = undefined;
-      focus.toSidebar("fallback");
+
+      if (!moveOnFrom(gone, focusedElement)) {
+        focus.toSidebar("fallback");
+      }
     }
   });
 

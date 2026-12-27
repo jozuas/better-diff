@@ -7,6 +7,7 @@ import type { diffRpc } from "../shared/diff";
 import { ActionButtons } from "./action-buttons";
 import type { Controls } from "./actions";
 import { barCommand, fileBarActions, hunkBarOf, lineBarOf, lineCommand } from "./bar-commands";
+import { useBarFocus } from "./bar-focus";
 import type { NumberedFile } from "./comments";
 import { KeyboardFocusContext } from "./focus";
 import type { HunkEnd } from "./focus";
@@ -15,7 +16,7 @@ import { HunkFocus } from "./hunk-focus";
 import type { FocusedHunk } from "./hunk-focus";
 import { handled, heard } from "./key-events";
 import { HunkHints } from "./key-strip";
-import { useBarFocus, useKeys } from "./keyboard";
+import { useKeys } from "./keyboard";
 import { rangeOf, selectedCursor } from "./line-cursor";
 import type { Cursor } from "./line-cursor";
 import { enteredAt, selectCursor } from "./line-keys";
@@ -188,7 +189,8 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
   } = props;
 
   const styles = useStyles(theme);
-  const { focused, handlers } = useBarFocus();
+  const id = useId();
+  const { focused, handlers } = useBarFocus(id);
 
   // Only the pointer coming over the hunk, or leaving it, renders the bar again.
   const pointedAt = useSyncExternalStore(pointed.subscribe, () =>
@@ -196,7 +198,6 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
   );
 
   const revealed = hunkRevealed(index, pointedAt, focused, selection?.hunk);
-  const id = useId();
   const focus = useContext(KeyboardFocusContext);
   const lines = useLineSelection(props);
 

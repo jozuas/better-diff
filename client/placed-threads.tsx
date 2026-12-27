@@ -9,6 +9,7 @@ import { branchQuery } from "./branch-query";
 import { reviewBaseOf } from "./branch-review";
 import type { GivenBases } from "./comparison";
 import { KeyboardFocusContext } from "./focus";
+import { useTakenPlace } from "./focus-return";
 import type { OpenFile } from "./groups";
 import { KeyHintsContext } from "./hint-store";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
@@ -105,6 +106,7 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
   const visits = useMemo(() => visiting(focus, () => latest.current), [focus, latest]);
   const reveal = useMemo(() => revealer(focus, setRevealing), [focus]);
 
+  const onGone = useTakenPlace(listed);
   const hints = useContext(KeyHintsContext);
   const hasThreads = hasVisits(visitableThreads(listed));
 
@@ -150,9 +152,10 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
       listed,
       onLines: threadsOnLines(listed, new Set([...held, ...replied])),
       folded: foldedOf(listed, folds, replied),
+      onGone,
       revealing,
     }),
-    [visits, changes, listed, held, replied, folds, revealing],
+    [visits, changes, listed, held, replied, folds, onGone, revealing],
   );
 
   return <PullThreadsContext value={shown}>{children(shown)}</PullThreadsContext>;

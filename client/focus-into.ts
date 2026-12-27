@@ -23,10 +23,10 @@ export type CommentKey = number | `thread:${string}` | `reply:${number}`;
 // view they were pressed in, its own or its last, and from the sidebar, its first hunk's, or its own
 // if it has none. Or what they move focus into the view of, whose first file's first hunk focus
 // moves to once it shows. Or the comment, thread or reply they move focus to once a diff shows it,
-// with the file they opened to show it, until its diff shows.
+// with the file they opened to show it, until its diff shows, or focus goes back to once it's written.
 export type Pending =
   | { file: OpenFile; bar: "file" | "last" | "entry" }
-  | { bar: "comment"; key: CommentKey; file: OpenFile | undefined }
+  | { bar: "comment"; key: CommentKey; file: OpenFile | undefined; isBack?: boolean }
   | ({ bar: "first" } & Into);
 
 export function sameFile(file: OpenFile, other: Pick<Open, "group" | "path">): boolean {

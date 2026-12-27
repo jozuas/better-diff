@@ -50,10 +50,12 @@ interface PendingCardProps {
   review: Pick<Review, "questions" | "onStep" | "onVisit" | "revealing">;
   onLines: () => void;
   // Edits it, with its key or its button.
-  onEdit: (keyed?: boolean) => void;
+  onEdit: () => void;
   onDelete: () => void;
-  // Moves focus on from it, as its key deletes it.
-  onDeleted: () => void;
+  // Moves focus on from it, as its key deletes it, or its button.
+  onDeleted: (keyed: boolean) => void;
+  // Moves focus on from it once it's gone otherwise, as once it's posted.
+  onGone: () => void;
   theme: PluginTheme;
 }
 
@@ -72,6 +74,7 @@ export function PendingCard({
   onEdit,
   onDelete,
   onDeleted,
+  onGone,
   theme,
 }: PendingCardProps): ReactElement {
   const styles = useCommentStyles(theme);
@@ -89,17 +92,16 @@ export function PendingCard({
         commentCommand(command, own, {
           onStep: review.onStep,
           onLines,
-          onEdit: () => {
-            onEdit(true);
-          },
+          onEdit,
           onDelete: () => {
             review.questions.ask(button, () => {
-              onDeleted();
+              onDeleted(true);
               onDelete();
             });
           },
         })
       }
+      onGone={onGone}
       hints={() => hintsIn.comment(onMac())}
       theme={theme}
     >
@@ -112,16 +114,17 @@ export function PendingCard({
           label={edit}
           icon="Pencil"
           shortcut={shortcutText(chordOf("comment", "edit", onMac()), onMac())}
-          onPress={() => {
-            onEdit();
-          }}
+          onPress={onEdit}
           theme={theme}
         />
         <DeleteButton
           button={button}
           face={face}
           shortcut={shortcutText(chordOf("comment", "delete", onMac()), onMac())}
-          onDelete={onDelete}
+          onDelete={() => {
+            onDeleted(false);
+            onDelete();
+          }}
           questions={review.questions}
           theme={theme}
         />

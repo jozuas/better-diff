@@ -37,13 +37,14 @@ function shownUnder(
     .find((each) => shownOn(numbered, each.line, column).some((on) => isSameLine(on, comment)));
 }
 
-// The lines focus goes back to from the comment, shown under the line, in the column, or inline.
-function enteredFrom(
+// What moves focus back from the comment, shown under the line, in the column, or inline, with the lines
+// it's moved to.
+function goingBack(
   numbered: NumberedFile,
   lines: readonly NumberedLine[],
   comment: CommentTarget,
   column?: Side,
-): Cursor[] {
+) {
   const onEnter = vi.fn<Commenting["onEnter"]>();
 
   const commented = commentedBy(
@@ -52,9 +53,23 @@ function enteredFrom(
     { index: 0, side: column },
   );
 
-  commentsOn(commented, shownUnder(numbered, lines, comment, column), column).onLines?.(comment);
+  const { onLines } = commentsOn(commented, shownUnder(numbered, lines, comment, column), column);
 
-  return onEnter.mock.calls.flat();
+  return { onLines, entered: () => onEnter.mock.calls.map(([to]) => to) };
+}
+
+// The lines focus goes back to from the comment, shown under the line, in the column, or inline.
+function enteredFrom(
+  numbered: NumberedFile,
+  lines: readonly NumberedLine[],
+  comment: CommentTarget,
+  column?: Side,
+): Cursor[] {
+  const { onLines, entered } = goingBack(numbered, lines, comment, column);
+
+  onLines?.(comment);
+
+  return entered().flatMap((to) => (to === undefined ? [] : [to]));
 }
 
 test("focus goes back from a comment to the lines it's on, which start the same comment again, none outside those it was started on", () => {
@@ -106,4 +121,13 @@ test("focus goes back from a comment from a removed line to an added one to both
   expect(enteredFrom(file, changed, onBoth, "new")).toStrictEqual([
     { anchor: 1, head: 1, side: "new" },
   ]);
+});
+
+test("without the comment whose lines it goes back to, focus goes to their hunk's bar, with no lines", () => {
+  const onOne: CommentTarget = { path: "a.txt", side: "new", line: 1 };
+  const { onLines, entered } = goingBack(numberedFile("a.txt"), changed, onOne);
+
+  onLines?.();
+
+  expect(entered()).toStrictEqual([undefined]);
 });

@@ -2,13 +2,14 @@ import type { ReactElement } from "react";
 import { useId, useLayoutEffect, useRef } from "react";
 import { Text, View } from "react-native";
 
+import { useBarFocus } from "./bar-focus";
 import type { CommentKey } from "./focus-into";
 import { followLink } from "./follow-link";
 import { Hoverable } from "./hoverable";
 import { IconButton } from "./icon-button";
 import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
-import { useBarFocus, useCommands } from "./keyboard";
+import { useCommands } from "./keyboard";
 import { chordOf } from "./keymap";
 import { ListedReply } from "./listed-reply";
 import type { ListingProps } from "./listed-reply";
@@ -163,7 +164,7 @@ function ThreadRow({ listed, onShowThread, ...props }: RowProps): ReactElement {
   const id = useId();
   const link = useId();
   const element = useRef<View>(null);
-  const { focused, handlers } = useBarFocus();
+  const { focused, handlers } = useBarFocus(id);
 
   useLayoutEffect(
     () =>
@@ -180,6 +181,10 @@ function ThreadRow({ listed, onShowThread, ...props }: RowProps): ReactElement {
     props.threads.onResolve(thread);
   }
 
+  function reply(): void {
+    replies.onReply(thread.id, "list");
+  }
+
   useInsetFocusRing(id);
   useCommands(id, "threadItem", (command, own) =>
     threadItemCommand(command, own, {
@@ -189,9 +194,7 @@ function ThreadRow({ listed, onShowThread, ...props }: RowProps): ReactElement {
       canReply,
       canResolve,
       onShow: onShowThread,
-      onReply: () => {
-        replies.onReply(thread.id, "list", true);
-      },
+      onReply: reply,
       onResolve: resolve,
       onGitHub: () => {
         followLink(link);
@@ -226,9 +229,7 @@ function ThreadRow({ listed, onShowThread, ...props }: RowProps): ReactElement {
       <ThreadButtons
         listed={listed}
         link={link}
-        onReply={() => {
-          replies.onReply(thread.id, "list");
-        }}
+        onReply={reply}
         onResolve={resolve}
         theme={theme}
       />

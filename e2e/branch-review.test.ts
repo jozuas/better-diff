@@ -203,6 +203,10 @@ test("N and the arrow down in the review go on to comments on lines the branch a
   await button(page, "b.txt").focus();
   await page.keyboard.press("n");
 
+  await expect(pending(page, "Why uppercase?")).toBeFocused();
+
+  await page.keyboard.press("n");
+
   await expect(pending(page, "Why first?")).toBeFocused();
 
   await page.keyboard.press("n");
@@ -213,13 +217,9 @@ test("N and the arrow down in the review go on to comments on lines the branch a
 
   await expect(pending(page, "Why uppercase?")).toBeFocused();
 
-  await page.keyboard.press("n");
-
-  await expect(pending(page, "Why first?")).toBeFocused();
-
   await page.keyboard.press("Shift+N");
 
-  await expect(pending(page, "Why uppercase?")).toBeFocused();
+  await expect(pending(page, "Why one?")).toBeFocused();
 
   await page.keyboard.press("a");
 

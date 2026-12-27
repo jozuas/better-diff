@@ -133,6 +133,48 @@ test("once an edit of a comment ends, focus moves back to the comment, in place 
   expect(done).toStrictEqual(["editor", "comment", "comment"]);
 });
 
+test("focus goes back to a comment once it's written where it is, rather than scrolling to show it as keys that move to it do", () => {
+  const { done, focus, named, open } = commented();
+
+  const comment = {
+    ...named("shown"),
+    back: () => {
+      done.push("back");
+    },
+  };
+
+  focus.backToComment(1);
+  focus.addComment(1, comment);
+  focus.stayOnComment(1);
+
+  expect(done).toStrictEqual(["back", "back"]);
+
+  focus.toComment(1, file, open);
+  focus.toComment(2, file, open);
+  focus.addComment(2, comment);
+
+  expect(done.slice(2)).toStrictEqual(["shown", "open", "shown"]);
+});
+
+test("focus stays on a comment another place in the diff shows, at once, or else once one does", () => {
+  const { done, focus, named } = commented();
+  const removeFirst = focus.addComment(1, named("first"));
+
+  focus.backToComment(2);
+
+  expect(focus.stayOnComment(1)).toBe(true);
+  expect(done).toStrictEqual(["first"]);
+
+  focus.addComment(2, named("other"));
+  removeFirst();
+
+  expect(focus.stayOnComment(1)).toBe(false);
+
+  focus.addComment(1, named("second"));
+
+  expect(done).toStrictEqual(["first", "second"]);
+});
+
 test("a comment no longer shown takes focus no more, and its file is opened to show it", () => {
   const { done, focus, named, open } = commented();
 

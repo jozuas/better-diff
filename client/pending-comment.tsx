@@ -1,26 +1,31 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
+import { useContext } from "react";
 
 import { deleteComment } from "./actions";
 import type { CommentTarget, ReviewComment } from "./comments";
 import { PendingCard } from "./pending-card";
+import { PullThreadsContext } from "./pull-context";
 import type { Review } from "./review-context";
 
 interface PendingCommentProps {
   comment: ReviewComment;
   review: Review;
-  // Moves focus back to the lines the comment's on.
-  onLines: ((comment: CommentTarget) => void) | undefined;
+  // Moves focus back to the lines the comment's on, or without it, to their hunk's bar.
+  onLines: ((comment?: CommentTarget) => void) | undefined;
   theme: PluginTheme;
 }
 
-// A comment not yet sent, whose key that deletes it moves focus back to its lines.
+// A comment not yet sent, whose key that deletes it moves focus back to its lines, and whose button
+// that does, to their hunk's bar.
 export function PendingComment({
   comment,
   review,
   onLines,
   theme,
 }: PendingCommentProps): ReactElement {
+  const threads = useContext(PullThreadsContext);
+
   function toLines(): void {
     onLines?.(comment);
   }
@@ -35,13 +40,19 @@ export function PendingComment({
       face={deleteComment}
       review={review}
       onLines={toLines}
-      onEdit={(keyed) => {
-        review.onEdit(comment, "line", keyed);
+      onEdit={() => {
+        review.onEdit(comment, "line");
       }}
       onDelete={() => {
         review.onDelete(comment.id);
       }}
-      onDeleted={toLines}
+      onDeleted={(keyed) => {
+        onLines?.(keyed ? comment : undefined);
+      }}
+      onGone={() => {
+        toLines();
+        threads?.onGone(comment);
+      }}
       theme={theme}
     />
   );

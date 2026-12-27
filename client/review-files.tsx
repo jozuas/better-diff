@@ -110,9 +110,7 @@ function ListedEditor({
         review={review}
         target={target}
         onLeave={() => {
-          if (review.editing?.keyed === true) {
-            focus.backTo(comment.id);
-          }
+          focus.backTo(comment.id);
         }}
         inputRef={input}
         theme={theme}
@@ -149,8 +147,8 @@ function ListedRow({
             }
           : undefined
       }
-      onEdit={(keyed) => {
-        review.onEdit(comment, "list", keyed);
+      onEdit={() => {
+        review.onEdit(comment, "list");
       }}
       onDelete={() => {
         review.onDelete(comment.id);

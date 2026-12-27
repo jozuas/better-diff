@@ -24,7 +24,7 @@ interface EditedCommentProps {
 }
 
 // Where the comment with the ID is edited, under its line, which keys that move focus to it move
-// focus into. Focus goes back to the comment from an edit its key started.
+// focus into. Focus goes back to the comment once it's saved or left.
 function EditedComment({ comment, editing, review, theme }: EditedCommentProps): ReactElement {
   const input = useRef<NativeTextInput>(null);
   const focus = useContext(KeyboardFocusContext);
@@ -44,9 +44,7 @@ function EditedComment({ comment, editing, review, theme }: EditedCommentProps):
       review={review}
       target={editing.target}
       onLeave={() => {
-        if (editing.keyed === true) {
-          focus.backToComment(comment);
-        }
+        focus.backToComment(comment);
       }}
       inputRef={input}
       theme={theme}
@@ -59,8 +57,8 @@ interface ThreadCommentProps {
   // The comment being written on its line, if any, which may be an edit of it.
   editing: Editing | undefined;
   review: Review;
-  // Moves focus back to the lines the comment's on.
-  onLines: ((comment: CommentTarget) => void) | undefined;
+  // Moves focus back to the lines the comment's on, or without it, to their hunk's bar.
+  onLines: ((comment?: CommentTarget) => void) | undefined;
   theme: PluginTheme;
 }
 
@@ -80,20 +78,18 @@ function ThreadComment({ comment, editing, onLines, ...shown }: ThreadCommentPro
 
 interface NewCommentProps extends Pick<CommentEditorProps, "review" | "theme"> {
   editing: Editing | undefined;
-  // Moves focus back to the lines the comment's on.
-  onLines: ((comment: CommentTarget) => void) | undefined;
+  // Moves focus back to the lines the comment's on, or without it, to their hunk's bar.
+  onLines: ((comment?: CommentTarget) => void) | undefined;
 }
 
 // Where a new comment is written on the line, while one is. Focus goes back to its lines from one
-// their key started.
+// their key started, and else to their hunk's bar, from where it moves on to the comment once saved.
 function NewComment({ editing, onLines, ...shown }: NewCommentProps): ReactElement | null {
   return editing === undefined || editing.id !== undefined ? null : (
     <CommentEditor
       target={editing.target}
       onLeave={() => {
-        if (editing.keyed === true) {
-          onLines?.(editing.target);
-        }
+        onLines?.(editing.keyed === true ? editing.target : undefined);
       }}
       {...shown}
     />
@@ -103,8 +99,8 @@ function NewComment({ editing, onLines, ...shown }: NewCommentProps): ReactEleme
 interface CommentThreadProps {
   // Undefined under a line that has none.
   thread: Thread | undefined;
-  // Moves focus back to the lines a comment's on.
-  onLines: ((comment: CommentTarget) => void) | undefined;
+  // Moves focus back to the lines a comment's on, or without one, to their hunk's bar.
+  onLines: ((comment?: CommentTarget) => void) | undefined;
   // How far from the left of the line its text starts.
   indent: number;
   theme: PluginTheme;

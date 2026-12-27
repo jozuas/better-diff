@@ -135,6 +135,27 @@ for (const { verdict, state, asked } of verdicts) {
   });
 }
 
+test("once a comment with focus is posted, focus moves to its thread, in its place", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await askAbout(repository, pullRequest);
+
+  await openDiscussed(page, app, pull);
+  await comment(page, "charlie", "Why at all?");
+  await expect(pending(page, "Why at all?")).toBeFocused();
+
+  const opened = await openReview(page, 1);
+
+  await openMenu(page, opened);
+  await confirmPost(page, "Comment", `Confirm: post 1 comment as ${viewer}?`);
+
+  await expect(opened).toBeHidden();
+  await expect(threadSaying(page, viewer, "Why at all?")).toBeFocused();
+});
+
 test("the comments GitHub can't have stay pending as the others are posted, with why, and can go to an agent then", async ({
   agents,
   app,

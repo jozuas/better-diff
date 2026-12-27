@@ -3,12 +3,14 @@ import type { ReactElement, ReactNode, RefObject } from "react";
 import { useContext, useId, useLayoutEffect } from "react";
 import { View } from "react-native";
 
+import { useBarFocus } from "./bar-focus";
 import { useCommentStyles } from "./comment-styles";
 import { KeyboardFocusContext } from "./focus";
 import type { CommentKey } from "./focus-into";
+import { useMovesOn } from "./focus-return";
 import type { Hint } from "./key-hints";
 import { Hinted } from "./key-strip";
-import { useBarFocus, useCommands } from "./keyboard";
+import { useCommands } from "./keyboard";
 import type { CommandIn } from "./keymap";
 import type { Revealing } from "./visiting";
 import { scrollIntoView } from "./web";
@@ -25,6 +27,9 @@ interface UnderLineBoxProps<In extends "comment" | "thread"> {
   // the strip of keys says of them.
   place: In;
   onCommand: (command: CommandIn<In>, own: boolean) => boolean;
+  // Moves focus on from it, where it had it as it went, as once it's posted, unless a diff still shows
+  // it, as in another place.
+  onGone: () => void;
   hints: () => Hint[];
   children: ReactNode;
   theme: PluginTheme;
@@ -40,6 +45,7 @@ export function UnderLineBox<In extends "comment" | "thread">({
   visits: { revealing, onVisit },
   place,
   onCommand,
+  onGone,
   hints,
   children,
   theme,
@@ -47,7 +53,7 @@ export function UnderLineBox<In extends "comment" | "thread">({
   const styles = useCommentStyles(theme);
   const id = useId();
   const focus = useContext(KeyboardFocusContext);
-  const { focused, handlers } = useBarFocus();
+  const { focused, handlers } = useBarFocus(id);
   const revealed = revealing?.key === shown;
 
   useLayoutEffect(
@@ -57,9 +63,18 @@ export function UnderLineBox<In extends "comment" | "thread">({
           box.current?.focus();
           scrollIntoView(id);
         },
+        back: () => {
+          box.current?.focus();
+        },
       }),
     [focus, shown, box, id],
   );
+
+  useMovesOn(id, () => {
+    if (!focus.stayOnComment(shown)) {
+      onGone();
+    }
+  });
 
   useLayoutEffect(() => {
     if (revealed) {

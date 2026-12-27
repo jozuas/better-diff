@@ -14,12 +14,12 @@ import type { FileComments, Thread } from "./under-line";
 
 // How lines can be commented on, as a hunk's can: the file whose diff they're in, with how the
 // review numbers its lines, the lines, which of them the pointer is over, and what moves focus from
-// a comment back to the lines it's on.
+// a comment back to the lines it's on, or without any, to their hunk's bar.
 export interface Commenting {
   file: NumberedFile;
   lines: readonly NumberedLine[];
   pointed: PointedLine;
-  onEnter: (lines: Cursor) => void;
+  onEnter: (lines?: Cursor) => void;
 }
 
 // What some of those lines are commented on with: the file, the lines, what shows under them, what
@@ -31,7 +31,7 @@ export interface Commented {
   shown: FileComments;
   pointer: (line: LineAt) => PointerHandlers;
   pointed: LineAt | undefined;
-  onEnter: (lines: Cursor) => void;
+  onEnter: (lines?: Cursor) => void;
   review: Review;
 }
 
@@ -62,7 +62,7 @@ export interface LineComments {
   pointer: PointerHandlers | undefined;
   onComment: (() => void) | undefined;
   thread: Thread | undefined;
-  onLines: ((comment: CommentTarget) => void) | undefined;
+  onLines: ((comment?: CommentTarget) => void) | undefined;
 }
 
 const uncommented: LineComments = {
@@ -120,7 +120,9 @@ export function commentsOn(
     thread: threadAt(comments, shownOn(commented.file, shown.line, side)),
     onLines: (comment) => {
       commented.onEnter(
-        linesOf(commented.file, commented.lines, comment, { index: shown.index, side }),
+        comment === undefined
+          ? undefined
+          : linesOf(commented.file, commented.lines, comment, { index: shown.index, side }),
       );
     },
   };

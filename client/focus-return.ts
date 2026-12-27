@@ -1,11 +1,21 @@
 // Stryker disable all: this module imports react-native, which Vitest can't load.
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Platform } from "react-native";
 
+import type { ReviewComment } from "./comments";
+import { KeyboardFocusContext } from "./focus";
+import { moveOnFrom, movesOnWith } from "./moving-on";
+import type { Contained } from "./moving-on";
+import type { ListedThread } from "./pull-threads";
+import { selectionMark, selectionReturner, stillMarked } from "./selection-mark";
+import { takenPlace } from "./taken-place";
+import { clearSelection } from "./text-selection";
+import { useLatest } from "./web";
+
 // This plugin typechecks without the DOM library. Declare only what this module uses.
-interface PageElement {
-  readonly isConnected: boolean;
-  focus: () => void;
+interface PageElement extends Contained {
+  readonly isConnected?: boolean;
+  focus?: (options: { preventScroll: boolean }) => void;
 }
 
 declare const document: {
@@ -16,24 +26,68 @@ declare const document: {
 
 declare const CSS: { escape: (identifier: string) => string };
 
-// The element with focus, which the returned function moves focus back to, while it's still on the
-// page, or else to the element with the id `fallback`.
-export function focusReturner(fallback: string): () => void {
+// The element with focus, if one has it.
+export function focusedElement(): PageElement | null {
   const focused = Platform.OS === "web" ? document.activeElement : null;
 
-  return () => {
-    const back =
-      focused !== null && focused !== document.body && focused.isConnected
-        ? focused
-        : document.querySelector(`#${CSS.escape(fallback)}`);
+  return focused === document.body ? null : focused;
+}
 
-    back?.focus();
+// Moves focus back to the element, which had it, without scrolling to it, with the page's text
+// selection as it is now, while it's still on the page. Once it's gone, focus moves on from it as
+// moveOnFrom has it, or if that moves it nowhere, as `gone` does.
+export function returnerTo(element: PageElement | null, gone: () => void): () => void {
+  const reselect = selectionReturner();
+
+  return () => {
+    if (element?.isConnected === true) {
+      element.focus?.({ preventScroll: true });
+      reselect();
+    } else if (!moveOnFrom(element, focusedElement)) {
+      gone();
+    }
   };
+}
+
+// The element with focus, which the returned function moves focus back to, and the lines selected
+// then, which it selects again, while it's still on the page, or else on from there, or if it moves on
+// nowhere, to the element with the id `fallback`.
+export function focusReturner(fallback: string): () => void {
+  return returnerTo(focusedElement(), () => {
+    document.querySelector(`#${CSS.escape(fallback)}`)?.focus?.({ preventScroll: true });
+  });
+}
+
+// Has focus that goes from the page with the element with the id, or with something in it, move on as
+// the latest `move` moves it.
+export function useMovesOn(id: string, move: () => void): void {
+  const latest = useLatest(move);
+
+  useLayoutEffect(() => {
+    const element = Platform.OS === "web" ? document.querySelector(`#${CSS.escape(id)}`) : null;
+
+    if (element !== null) {
+      movesOnWith(element, () => {
+        latest.current();
+      });
+    }
+  }, [id, latest]);
+}
+
+// Whether focus, and the page's text selection, are still as they are now, as the returned function is
+// asked later.
+function restingNow(): () => boolean {
+  const focused = focusedElement();
+  const mark = selectionMark();
+
+  return () =>
+    focusedElement() === focused &&
+    (mark === undefined ? selectionMark() === undefined : stillMarked(mark));
 }
 
 // Where focus goes back to once what took it from the panel closes.
 export interface FocusReturn {
-  // Has it go back to what has it now.
+  // Has it go back to what has it now, or once that's gone, on from there.
   keep: () => void;
   // Has it go nowhere, as it moves on elsewhere.
   leave: () => void;
@@ -66,5 +120,32 @@ export function useFocusReturn(open: boolean, panel: string): FocusReturn {
       },
     }),
     [panel],
+  );
+}
+
+// What has focus that has moved from the comment, as it went, to the lines it was on, move on to the
+// thread the review lists in its place, if it was posted, once a diff shows it, unless focus, or
+// what's selected, has moved on by then.
+export function useTakenPlace(listed: readonly ListedThread[]): (comment: ReviewComment) => void {
+  const focus = useContext(KeyboardFocusContext);
+
+  const taken = useMemo(
+    () =>
+      takenPlace((thread) => {
+        clearSelection();
+        focus.stayOnComment(thread);
+      }),
+    [focus],
+  );
+
+  useEffect(() => {
+    taken.list(listed);
+  }, [taken, listed]);
+
+  return useCallback(
+    (comment) => {
+      taken.await({ comment, isResting: restingNow() });
+    },
+    [taken],
   );
 }

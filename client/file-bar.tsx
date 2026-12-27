@@ -8,6 +8,7 @@ import { ActionButtons } from "./action-buttons";
 import type { Controls } from "./actions";
 import { barCommand, fileBarActions, fileBarKeys, shownBare, shownByMore } from "./bar-commands";
 import type { Folded } from "./bar-commands";
+import { useBarFocus } from "./bar-focus";
 import { barLabel, countsOf } from "./counts";
 import { fileBar, KeyboardFocusContext } from "./focus";
 import { FontSizesContext } from "./fonts";
@@ -15,7 +16,7 @@ import { statusOf } from "./groups";
 import type { OpenFile } from "./groups";
 import { hintsIn, ListShownContext } from "./key-hints";
 import { Hinted } from "./key-strip";
-import { useBarFocus, useCommands } from "./keyboard";
+import { useCommands } from "./keyboard";
 import { ReviewedBox } from "./reviewed-box";
 import type { Bar } from "./shortcuts";
 import { ShowDiffButton } from "./show-diff-button";
@@ -230,7 +231,7 @@ export function FileBar(props: FileBarProps): ReactElement {
   const header = useRef<View>(null);
   const list = useContext(ListShownContext);
   const focus = useContext(KeyboardFocusContext);
-  const { focused, handlers } = useBarFocus();
+  const { focused, handlers } = useBarFocus(id);
 
   const bar = fileBarActions(file, diff, () => {
     if (focused) {

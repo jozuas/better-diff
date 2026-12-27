@@ -1,5 +1,5 @@
 // Stryker disable all: this module imports react-native, which Vitest can't load.
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Platform } from "react-native";
 
 import type { Controls } from "./actions";
@@ -10,6 +10,7 @@ import { atRest, handled, heard, restMark } from "./key-events";
 import type { KeyEvent } from "./key-events";
 import type { CommandIn, Place } from "./keymap";
 import type { Point } from "./menu";
+import type { Contained } from "./moving-on";
 import { openCommand, panelCommand } from "./panel-keys";
 import type { CompareTargets, FindTargets, SidebarTargets } from "./panel-keys";
 import { markedHunk, pressedBar } from "./reveal";
@@ -46,11 +47,12 @@ interface PageReleaseEvent {
 }
 
 // What a pointer can be pressed on.
-export interface PageTarget {
+export interface PageTarget extends Contained {
   closest?: (selectors: string) => PageTarget | null;
   readonly dataset?: Readonly<Record<string, string | undefined>>;
   // Whether it's still on the page.
   readonly isConnected?: boolean;
+  focus?: (options: { preventScroll: boolean }) => void;
 }
 
 // Focus coming to an element, or leaving it, from or for another, or none.
@@ -362,30 +364,4 @@ export function useFocusOnOpen(
       setTimeout(enter, 0);
     });
   }, [requests, workspace, panel, focus, listed]);
-}
-
-// Whether focus is in a bar, on the bar itself or on one of its buttons, and what the bar hears
-// focus come and go with.
-interface BarFocus {
-  focused: boolean;
-  handlers: {
-    onFocus: () => void;
-    onBlur: () => void;
-  };
-}
-
-export function useBarFocus(): BarFocus {
-  const [focused, setFocused] = useState(false);
-
-  return {
-    focused,
-    handlers: {
-      onFocus: () => {
-        setFocused(true);
-      },
-      onBlur: () => {
-        setFocused(false);
-      },
-    },
-  };
 }

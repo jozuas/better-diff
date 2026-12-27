@@ -3,6 +3,7 @@ import { createContext } from "react";
 import type { GitHubFailure } from "../shared/github";
 import type { PullRequest } from "../shared/pull-request";
 import type { PullThread, ThreadsRead } from "../shared/pull-threads";
+import type { ReviewComment } from "./comments";
 import type { CommentKey } from "./focus-into";
 import type { ThreadsKnown } from "./pull-queries";
 import type { ListedThread } from "./pull-threads";
@@ -63,6 +64,9 @@ export interface PullThreads extends Visiting {
   onFold: (thread: string, isFolded: boolean) => void;
   // Resolves one, which folds it, or unresolves it.
   onResolve: (thread: PullThread) => void;
+  // Moves focus on, from the lines of a comment that had it as it went, to the thread in its place, if
+  // it was posted, once that shows.
+  onGone: (comment: ReviewComment) => void;
   // The one to show, or the reply pending to one, if any, and what shows one in the diff that has its
   // line, if one does, or a reply to it, by its key.
   revealing: Revealing | undefined;

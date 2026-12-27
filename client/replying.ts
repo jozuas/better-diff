@@ -26,9 +26,6 @@ export interface Replying {
   id: number | undefined;
   said: string;
   where: "line" | "list";
-  // Whether its key started it, so that focus goes back to the thread, or the reply, once it's saved or
-  // left.
-  keyed: boolean;
 }
 
 // The replies pending to the threads of the branch's pull request, and what writes them, one at a time,
@@ -41,8 +38,8 @@ export interface Replies {
   // The one being written, if any.
   replying: Replying | undefined;
   // Starts a new one, but where that's being written there already.
-  onReply: (thread: string, where: Replying["where"], keyed?: boolean) => void;
-  onEdit: (reply: Reply, where: Replying["where"], keyed?: boolean) => void;
+  onReply: (thread: string, where: Replying["where"]) => void;
+  onEdit: (reply: Reply, where: Replying["where"]) => void;
   // What's written of it, kept apart from where it's written, which goes while its thread shows
   // nowhere, and comes back with it.
   written: () => string;
@@ -145,13 +142,13 @@ export function repliesOf(
     to: (thread) => pending.filter((reply) => reply.thread === thread),
     pending,
     replying,
-    onReply: (thread, where, keyed = false) => {
+    onReply: (thread, where) => {
       if (!isReplying(replying, thread, where)) {
-        start({ thread, id: undefined, said: "", where, keyed });
+        start({ thread, id: undefined, said: "", where });
       }
     },
-    onEdit: ({ thread, id, body }, where, keyed = false) => {
-      start({ thread, id, said: body, where, keyed });
+    onEdit: ({ thread, id, body }, where) => {
+      start({ thread, id, said: body, where });
     },
     written: () => written.current,
     onWrite: (text) => {

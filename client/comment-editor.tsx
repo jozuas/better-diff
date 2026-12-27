@@ -23,8 +23,8 @@ export interface CommentEditorProps {
   target?: CommentTarget;
   // What it's called, and its buttons.
   said?: EditorSaid;
-  // Called once it's saved or left.
-  onLeave?: (() => void) | undefined;
+  // Moves focus on from it, before it's saved or left, as it's gone then.
+  onLeave: () => void;
   inputRef?: Ref<NativeTextInput> | undefined;
   theme: PluginTheme;
 }
@@ -48,13 +48,13 @@ export function CommentEditor({
   const saveable = bodyOf(text) !== undefined;
 
   function save(): void {
+    onLeave();
     review.onSave(text);
-    onLeave?.();
   }
 
   function cancel(): void {
+    onLeave();
     review.onCancel();
-    onLeave?.();
   }
 
   useKeys(id, (event) => {

@@ -155,7 +155,7 @@ function LinesOfHunk({
             file,
             lines,
             pointed: pointedOver,
-            onEnter: (entered: Cursor) => {
+            onEnter: (entered?: Cursor) => {
               requests.enter(index, entered);
             },
           },

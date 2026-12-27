@@ -50,8 +50,8 @@ export function ListedReply({
       focus={props.focus}
       questions={props.questions}
       onShow={onShowReply}
-      onEdit={(keyed) => {
-        replies.onEdit(reply, "list", keyed);
+      onEdit={() => {
+        replies.onEdit(reply, "list");
       }}
       onDelete={() => {
         replies.onDelete(reply.id);

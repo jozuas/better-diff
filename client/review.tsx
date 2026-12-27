@@ -47,7 +47,7 @@ import type { ReviewKeys } from "./review-keys";
 import { openFileOf, reviewList } from "./review-list";
 import type { Opens, ShownFile } from "./review-list";
 import { ThreadSending } from "./send-threads";
-import { revealer, visiting } from "./visiting";
+import { revealer, toWritten, visiting } from "./visiting";
 import type { Revealing } from "./visiting";
 import { useLatest } from "./web";
 
@@ -253,11 +253,11 @@ function Reviewing({
         });
         setRestorable(undefined);
       },
-      onEdit: (comment, where, keyed = false) => {
+      onEdit: (comment, where) => {
         written.current = comment.body;
         setWriting({
           ...nothingWritten,
-          comment: { target: comment, id: comment.id, said: comment.body, where, keyed },
+          comment: { target: comment, id: comment.id, said: comment.body, where },
         });
       },
       written: () => written.current,
@@ -268,12 +268,17 @@ function Reviewing({
         setWriting(nothingWritten);
       },
       onSave: (text) => {
-        const change = editing === undefined ? undefined : saved(comments, editing, text);
+        if (editing === undefined) {
+          return;
+        }
+
+        const change = saved(comments, editing, text);
 
         setWriting(nothingWritten);
 
         if (change !== undefined) {
           onChange(change);
+          toWritten(focus, change, editing.keyed === true);
         }
       },
       onDelete: (id) => {
@@ -292,6 +297,7 @@ function Reviewing({
       comments,
       onChange,
       visits,
+      focus,
       questions,
     ],
   );

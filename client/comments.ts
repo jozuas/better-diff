@@ -142,7 +142,8 @@ export interface Editing {
   id: number | undefined;
   said?: string;
   where: "line" | "list";
-  // Whether its key started it, so that focus goes back to its lines once it's saved or left.
+  // Whether its key started it, where it's new, so that focus goes back to its lines once it's saved or
+  // left.
   keyed?: boolean;
 }
 

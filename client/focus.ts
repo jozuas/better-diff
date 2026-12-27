@@ -1,10 +1,11 @@
 import { createContext } from "react";
 
+import { added } from "./added";
 import { settled } from "./focus-held";
 import { crossing, isInto, sameFile } from "./focus-into";
 import type { CommentKey, Pending, Showing } from "./focus-into";
-import { compared, indexIn, inOrder, isHunk, landings, moveTo } from "./focus-stops";
-import type { Focusable, Stop } from "./focus-stops";
+import { compared, indexIn, inOrder, isHunk, landings, moveTo, toComment } from "./focus-stops";
+import type { Focusable, ShownComment, Stop } from "./focus-stops";
 import type { GroupName, Open, OpenFile } from "./groups";
 import { shownFileKey } from "./shown-diffs";
 import type { SidebarStop, StopGroup } from "./sidebar-stops";
@@ -66,14 +67,18 @@ export interface KeyboardFocus extends TabFocus {
   // that.
   toGroup: (group: GroupName | undefined, shows?: Selected) => void;
   // Adds the comment, thread or reply, as a diff shows it.
-  addComment: (key: CommentKey, comment: Focusable) => () => void;
+  addComment: (key: CommentKey, comment: ShownComment) => () => void;
   // Moves focus to it, at once while a diff shows it, or else once one does, after opening its file's
   // diff with `open`, unless that's what shows, or with `alone`, only once the view of just that file
   // does. Where the diff shows without it, as a collapsed one does, focus moves to its first hunk, or
   // its file's bar if it has none, until the diff shows it.
   toComment: (key: CommentKey, file: OpenFile, open: () => void, alone?: boolean) => void;
-  // Moves focus to it once a diff shows it again, as once an edit of it ends.
+  // Moves focus to it, where it is in the view, once a diff shows it, or shows it again, as once it's
+  // written, or an edit of it ends.
   backToComment: (key: CommentKey) => void;
+  // Moves focus to it so at once while a diff shows it, and says whether one does, or else once one
+  // does.
+  stayOnComment: (key: CommentKey) => boolean;
   // Moves focus to the bar after the one at the place, 1, or before it, -1, and shows it. Past the
   // view's last bar, or before its first, while it crosses files, opens the next file, with focus
   // on its bar, or the one before, with focus on its last bar once it shows.
@@ -107,15 +112,6 @@ export interface KeyboardFocus extends TabFocus {
   waiting: () => boolean;
 }
 
-// Adds the item to the items, until the returned function is called.
-function added<Item>(items: Set<Item>, item: Item): () => void {
-  items.add(item);
-
-  return () => {
-    items.delete(item);
-  };
-}
-
 export function keyboardFocus(): KeyboardFocus {
   const rows = new Map<string, Focusable>();
   const headings = new Map<StopGroup, Focusable>();
@@ -123,7 +119,7 @@ export function keyboardFocus(): KeyboardFocus {
   const listings = new Set<ListedFiles>();
   const stops = new Set<Stop>();
   const crossings = new Set<object>();
-  const comments = new Map<CommentKey, Focusable>();
+  const comments = new Map<CommentKey, ShownComment>();
   // The index of the place held among the landings, while one is.
   let held: number | undefined;
   let pending: Pending | undefined;
@@ -152,6 +148,10 @@ export function keyboardFocus(): KeyboardFocus {
   function untilComment(key: CommentKey, file: OpenFile): void {
     moveTo(entry(file));
     pending = { bar: "comment", key, file: undefined };
+  }
+
+  function backToComment(key: CommentKey): void {
+    pending = { bar: "comment", key, file: undefined, isBack: true };
   }
 
   // Opens the file listed after the file, or before it, with focus on the bar once it shows, while
@@ -285,8 +285,10 @@ export function keyboardFocus(): KeyboardFocus {
       comments.set(key, comment);
 
       if (pending?.bar === "comment" && pending.key === key) {
+        const { isBack = false } = pending;
+
         pending = undefined;
-        comment.focus();
+        toComment(comment, isBack);
       }
 
       return () => {
@@ -310,8 +312,20 @@ export function keyboardFocus(): KeyboardFocus {
         open();
       }
     },
-    backToComment: (key) => {
-      pending = { bar: "comment", key, file: undefined };
+    backToComment,
+    stayOnComment: (key) => {
+      const comment = comments.get(key);
+
+      if (comment === undefined) {
+        backToComment(key);
+
+        return false;
+      }
+
+      pending = undefined;
+      toComment(comment, true);
+
+      return true;
     },
     toBarBy: (at, step) => {
       const shown = inOrder(stops);

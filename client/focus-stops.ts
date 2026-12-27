@@ -6,6 +6,13 @@ export interface Focusable {
   focus: () => void;
 }
 
+// A comment, a thread or a reply a diff shows, which scrolls to show it in the middle of the view as
+// it takes focus, or the box one's edited in.
+export interface ShownComment extends Focusable {
+  // Moves focus to it as once it's written, scrolling no further than to show it.
+  back?: () => void;
+}
+
 // A bar of a diff the view shows, by its element that has focus.
 export interface Stop extends Focusable {
   file: OpenFile;
@@ -40,6 +47,11 @@ export function isHunk({ at: [, bar] }: Stop): boolean {
 // shown without hunks.
 export function landings(stops: readonly Stop[]): Stop[] {
   return stops.filter((stop) => isHunk(stop) || stop.bare === true);
+}
+
+// Moves focus to the comment, or back to it.
+export function toComment({ focus, back = focus }: ShownComment, isBack: boolean): void {
+  (isBack ? back : focus)();
 }
 
 // Moves focus to the bar, if there's one, and shows it.

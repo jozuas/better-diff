@@ -20,7 +20,7 @@ import type { Replies, Replying } from "./replying";
 
 const page = "https://github.com/octo/sample/pull/12";
 
-const replying: Replying = { thread: "t1", id: undefined, said: "", where: "line", keyed: false };
+const replying: Replying = { thread: "t1", id: undefined, said: "", where: "line" };
 
 // A view's replies on the page's pull request, of a workspace that has these, which it changes at
 // once, and what the view shows of them now, and the workspace has.
@@ -146,10 +146,10 @@ test("replies are pending to their threads as they're written, edited and delete
 test("one reply is written at a time, starting with nothing, or with what the reply edited says, until it's saved or left", () => {
   const view = viewOf([replyOf({ id: 3, body: "Done." })]);
 
-  view.now().onReply("t1", "list", true);
+  view.now().onReply("t1", "list");
   view.now().onWrite("Because");
 
-  expect(view.now().replying).toStrictEqual({ ...replying, where: "list", keyed: true });
+  expect(view.now().replying).toStrictEqual({ ...replying, where: "list" });
 
   view.now().onEdit(replyOf({ id: 3, body: "Done." }), "line");
 
@@ -172,7 +172,7 @@ test("replying again where a reply's being written keeps what's written of it", 
 
   view.now().onReply("t1", "line");
   view.now().onWrite("Because");
-  view.now().onReply("t1", "line", true);
+  view.now().onReply("t1", "line");
 
   expect([view.now().replying, view.now().written()]).toStrictEqual([replying, "Because"]);
 

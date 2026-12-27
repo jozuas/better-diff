@@ -4,12 +4,13 @@ import { useId, useLayoutEffect, useRef } from "react";
 import { View } from "react-native";
 
 import type { IconFace } from "./actions";
+import { useBarFocus } from "./bar-focus";
 import { DeleteButton } from "./delete-button";
 import type { CommentKey } from "./focus-into";
 import { IconButton } from "./icon-button";
 import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
-import { useBarFocus, useCommands } from "./keyboard";
+import { useCommands } from "./keyboard";
 import { chordOf } from "./keymap";
 import { afterDeleted, itemCommand } from "./list-focus";
 import type { ItemKeys, ListFocus } from "./list-focus";
@@ -28,7 +29,7 @@ interface ListedPendingProps extends Pick<ItemKeys, "order" | "onShow" | "onDisc
   focus: ListFocus;
   questions: Questions;
   // Edits it, with its key or its button.
-  onEdit: (keyed?: boolean) => void;
+  onEdit: () => void;
   onDelete: () => void;
   // What it says, and where it is.
   children: ReactNode;
@@ -57,7 +58,7 @@ export function ListedPending({
   const styles = useListedStyles(theme);
   const id = useId();
   const element = useRef<View>(null);
-  const { focused, handlers } = useBarFocus();
+  const { focused, handlers } = useBarFocus(id);
   const button = deleteButton("list", place);
 
   useLayoutEffect(
@@ -77,9 +78,7 @@ export function ListedPending({
       order,
       focus,
       onShow,
-      onEdit: () => {
-        onEdit(true);
-      },
+      onEdit,
       onDelete: () => {
         questions.ask(button, () => {
           focus.to(afterDeleted(order, place));
@@ -106,9 +105,7 @@ export function ListedPending({
         label={edit}
         icon="Pencil"
         shortcut={shortcutText(chordOf("reviewItem", "edit", onMac()), onMac())}
-        onPress={() => {
-          onEdit();
-        }}
+        onPress={onEdit}
         theme={theme}
       />
       <DeleteButton

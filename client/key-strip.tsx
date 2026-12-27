@@ -164,10 +164,14 @@ function useRestingHints(id: string, hints: KeyHints, { list, hidden }: Resting)
   const owner = useId();
   const resting = useRef(false);
 
+  // It also hides them as focus comes elsewhere, as no focus leaves a button that's then gone.
   useListener(id, "focusin", ({ target }, own) => {
-    if (atRest(target, own)) {
-      resting.current = true;
+    resting.current = atRest(target, own);
+
+    if (resting.current) {
       hints.show(owner, hintsIn.nowhere({ list, hidden }, onMac()));
+    } else {
+      hints.hide(owner);
     }
   });
   useListener(id, "focusout", ({ target }, own) => {

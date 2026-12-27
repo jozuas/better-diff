@@ -20,10 +20,10 @@ export interface Review extends Visiting {
   commentedOn: (path: string) => boolean;
   editing: Editing | undefined;
   revealing: Revealing | undefined;
-  // With its key, focus goes back to the lines once the comment's saved or left.
+  // With its key, focus goes back to the lines once the comment's saved or left, and else to the
+  // comment, or once it's left, to its hunk.
   onStart: (target: CommentTarget, keyed?: boolean) => void;
-  // With its key, focus goes back to the comment.
-  onEdit: (comment: ReviewComment, where: Editing["where"], keyed?: boolean) => void;
+  onEdit: (comment: ReviewComment, where: Editing["where"]) => void;
   written: () => string;
   onWrite: (text: string) => void;
   onCancel: () => void;

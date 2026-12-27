@@ -8,12 +8,13 @@ import { ActionButtons } from "./action-buttons";
 import { fileActions, fileBarOf, modeActions } from "./actions";
 import type { Controls } from "./actions";
 import { barCommand } from "./bar-commands";
+import { useBarFocus } from "./bar-focus";
 import { fileBar, KeyboardFocusContext, modeBar } from "./focus";
 import { FontSizesContext } from "./fonts";
 import type { OpenFile } from "./groups";
 import { hintsIn, ListShownContext } from "./key-hints";
 import { Hinted } from "./key-strip";
-import { useBarFocus, useCommands } from "./keyboard";
+import { useCommands } from "./keyboard";
 import type { Bar } from "./shortcuts";
 import { onMac, useInsetFocusRing, useLatest } from "./web";
 
@@ -81,7 +82,7 @@ export function ModeBar({
   const bar = useRef<View>(null);
   const focus = useContext(KeyboardFocusContext);
   const list = useContext(ListShownContext);
-  const { focused, handlers } = useBarFocus();
+  const { focused, handlers } = useBarFocus(id);
   const show = useLatest(onShow);
   const { group, path } = file;
 

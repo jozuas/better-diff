@@ -5,6 +5,7 @@ import { View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
 import type { Reply } from "../shared/replies";
+import { ownFocus } from "./bar-focus";
 import { CommentEditor } from "./comment-editor";
 import { useCommentStyles } from "./comment-styles";
 import type { CommentKey } from "./focus-into";
@@ -28,12 +29,11 @@ interface EditorProps {
 
 interface EditedReplyProps extends EditorProps {
   reply: number;
-  replying: Replying;
 }
 
 // Where the reply with the ID is edited, in its place, which keys that move focus to it move focus
-// into. Focus goes back to the reply from an edit its key started.
-function EditedReply({ reply, replying, replies, focus, theme }: EditedReplyProps): ReactElement {
+// into. Focus goes back to the reply once it's saved or left.
+function EditedReply({ reply, replies, focus, theme }: EditedReplyProps): ReactElement {
   const input = useRef<NativeTextInput>(null);
 
   useLayoutEffect(
@@ -51,9 +51,7 @@ function EditedReply({ reply, replying, replies, focus, theme }: EditedReplyProp
       review={replies}
       said={editorSaid.reply}
       onLeave={() => {
-        if (replying.keyed) {
-          focus.backTo(replyKey(reply));
-        }
+        focus.backTo(replyKey(reply));
       }}
       inputRef={input}
       theme={theme}
@@ -66,19 +64,10 @@ interface NewReplyProps extends Pick<EditorProps, "replies" | "theme"> {
   onThread: () => void;
 }
 
-// Where a new reply is written, while one is. Focus goes back to the thread from one its key started.
+// Where a new reply is written, while one is. Focus goes back to the thread once it's saved or left.
 function NewReply({ replying, replies, onThread, theme }: NewReplyProps): ReactElement | null {
   return replying === undefined || replying.id !== undefined ? null : (
-    <CommentEditor
-      review={replies}
-      said={editorSaid.reply}
-      onLeave={() => {
-        if (replying.keyed) {
-          onThread();
-        }
-      }}
-      theme={theme}
-    />
+    <CommentEditor review={replies} said={editorSaid.reply} onLeave={onThread} theme={theme} />
   );
 }
 
@@ -102,6 +91,7 @@ function OwnKeys({ where, children, theme }: OwnKeysProps): ReactElement {
   return (
     <View
       nativeID={id}
+      dataSet={ownFocus}
       style={styles.replies}
       onFocus={(event) => {
         event.stopPropagation();
@@ -139,13 +129,7 @@ export function PendingReplies({
     <OwnKeys where={where} theme={editor.theme}>
       {pending.map((reply) =>
         replying?.id === reply.id ? (
-          <EditedReply
-            key={reply.id}
-            reply={reply.id}
-            replying={replying}
-            replies={replies}
-            {...editor}
-          />
+          <EditedReply key={reply.id} reply={reply.id} replies={replies} {...editor} />
         ) : (
           children(reply)
         ),

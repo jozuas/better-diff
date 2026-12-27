@@ -1,3 +1,4 @@
+import type { ReviewChange } from "../shared/review";
 import type { KeyboardFocus } from "./focus";
 import type { CommentKey } from "./focus-into";
 import type { OpenFile } from "./groups";
@@ -5,6 +6,18 @@ import { visitAfter, visitOf } from "./review-keys";
 import type { Visitable, Visited } from "./review-keys";
 
 type Focus = Pick<KeyboardFocus, "toComment">;
+
+// Moves focus to the comment the change adds, once it shows, unless its key started it, `keyed`, as
+// focus goes back to its lines then.
+export function toWritten(
+  focus: Pick<KeyboardFocus, "backToComment">,
+  change: ReviewChange,
+  keyed: boolean,
+): void {
+  if (change.kind === "add" && !keyed) {
+    focus.backToComment(change.comment.id);
+  }
+}
 
 // What the review lists now that keys visit, and what opens a file.
 interface Listed {

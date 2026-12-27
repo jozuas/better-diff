@@ -88,13 +88,14 @@ function RepliesShown({
           onLines={() => {
             onLines?.(target);
           }}
-          onEdit={(keyed) => {
-            replies.onEdit(reply, "line", keyed);
+          onEdit={() => {
+            replies.onEdit(reply, "line");
           }}
           onDelete={() => {
             replies.onDelete(reply.id);
           }}
           onDeleted={onThread}
+          onGone={onThread}
           theme={theme}
         />
       )}
@@ -209,9 +210,17 @@ function ShownThread(props: ShownProps): ReactElement {
     box.current?.focus();
   }
 
+  function toLines(): void {
+    onLines?.(target);
+  }
+
   function fold(folds: boolean): void {
     threads.onFold(thread.id, folds);
     toThread();
+  }
+
+  function reply(): void {
+    replies.onReply(thread.id, "line");
   }
 
   function resolve(): void {
@@ -233,12 +242,8 @@ function ShownThread(props: ShownProps): ReactElement {
           isResolved,
           isFolded: folded,
           onStep: threads.onStep,
-          onLines: () => {
-            onLines?.(target);
-          },
-          onReply: () => {
-            replies.onReply(thread.id, "line", true);
-          },
+          onLines: toLines,
+          onReply: reply,
           onResolve: resolve,
           onFold: fold,
           onGitHub: () => {
@@ -246,6 +251,7 @@ function ShownThread(props: ShownProps): ReactElement {
           },
         })
       }
+      onGone={toLines}
       hints={() => hintsIn.thread({ canReply, canResolve, isResolved, folded }, onMac())}
       theme={theme}
     >
@@ -259,15 +265,7 @@ function ShownThread(props: ShownProps): ReactElement {
         <ThreadLink id={link} thread={thread} theme={theme} />
       </ThreadFold>
       {folded ? null : (
-        <Unfolded
-          link={link}
-          onThread={toThread}
-          onReply={() => {
-            replies.onReply(thread.id, "line");
-          }}
-          onResolve={resolve}
-          {...props}
-        />
+        <Unfolded link={link} onThread={toThread} onReply={reply} onResolve={resolve} {...props} />
       )}
     </UnderLineBox>
   );
