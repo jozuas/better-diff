@@ -84,12 +84,14 @@ test("the overview follows the pull request as it changes on GitHub, and the vie
 
   const { y } = await box(line(page, "line 20"));
 
-  await pull.change({ body: paragraphs("since", 3), isDraft: true });
+  await pull.change({ body: paragraphs("since", 3), isDraft: true, isLocked: true });
   await pull.review({ author: "grace", state: "CHANGES_REQUESTED", body: "Not yet" });
   await page.clock.runFor("01:00");
 
   await expect(reviewBy(page, "grace")).toHaveCount(1);
-  await expect(fact(pullBar(page), "State")).toHaveText("StateDraft into main");
+  await expect(fact(pullBar(page), "State")).toHaveText(
+    "StateDraft into main · conversation locked",
+  );
   await expect
     .poll(async () => {
       const after = await box(line(page, "line 20"));

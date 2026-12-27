@@ -104,6 +104,7 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       columnGap: 12,
       paddingLeft: bareRoom,
     },
+    muted: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
     input: {
       minHeight: Math.round(3.5 * fonts.commentText),
       padding: 0,

@@ -25,7 +25,7 @@ export function openedSaid(
 }
 
 // What it's to do to its base, or has done.
-export function stateSaid(
+function toBase(
   { state, isDraft }: Pick<ThreadsRead, "state" | "isDraft">,
   { base }: Pick<PullRequest, "base">,
 ): string {
@@ -34,6 +34,16 @@ export function stateSaid(
   }
 
   return state === "merged" ? `Merged into ${base}` : `${isDraft ? "Draft" : "Open"} into ${base}`;
+}
+
+// The same, and that its conversation is locked, while it is, so that nothing can be posted to it.
+export function stateSaid(
+  { isLocked, ...read }: Pick<ThreadsRead, "state" | "isDraft" | "isLocked">,
+  pullRequest: Pick<PullRequest, "base">,
+): string {
+  const said = toBase(read, pullRequest);
+
+  return isLocked ? `${said} \u00B7 conversation locked` : said;
 }
 
 // That the changes shown aren't the pull request's own, as they're compared with another branch than its

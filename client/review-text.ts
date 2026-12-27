@@ -1,4 +1,5 @@
 import type { PullRequest } from "../shared/pull-request";
+import type { ThreadsRead } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import type { ReviewComment, SentReview } from "./comments";
 import type { WrittenNowhere } from "./placing";
@@ -106,6 +107,8 @@ export interface EditorSaid {
   save: string;
   button: string;
   goes?: string;
+  // The same while the pull request's conversation is locked.
+  locked?: string;
 }
 
 const comment = {
@@ -116,24 +119,43 @@ const comment = {
   button: "Comment",
 };
 
-const goes = "Posted with your review";
+const locked = "The conversation is locked: this can't be posted";
+const posted = { goes: "Posted with your review", locked };
 
 // By what's written: a comment, one on a branch with a pull request, whose review goes to an agent or to
 // that, one on a colleague's, whose goes to that, or a reply, which is always to a thread of one's.
 export const editorSaid: Record<"comment" | "pullComment" | "theirComment" | "reply", EditorSaid> =
   {
     comment,
-    pullComment: { ...comment, button: "Add comment", goes: "Sent with your review" },
-    theirComment: { ...comment, button: "Add comment", goes },
+    pullComment: {
+      ...comment,
+      button: "Add comment",
+      goes: "Sent with your review",
+      locked: `Sent to an agent with your review. ${locked}`,
+    },
+    theirComment: { ...comment, button: "Add comment", ...posted },
     reply: {
       label: "Reply",
       placeholder: "Leave a reply",
       cancel: "Cancel reply",
       save: "Save reply",
       button: "Add reply",
-      goes,
+      ...posted,
     },
   };
+
+// Where the box says what's written goes, with what there is to say of where the comment does on the pull
+// request, if anything: that it's nowhere, as its line is gone, or else that nothing can be posted, as the
+// pull request is locked, or what there is.
+export function goesSaid(
+  said: Pick<EditorSaid, "goes" | "locked">,
+  written: Note | undefined,
+  read: Pick<ThreadsRead, "isLocked"> | undefined,
+): string | undefined {
+  return read?.isLocked === true && written?.said !== goneSaid
+    ? said.locked
+    : (written?.said ?? said.goes);
+}
 
 // What the box a comment is written in says, by the branch's pull request, if it has one, and whose it is,
 // once that's read.

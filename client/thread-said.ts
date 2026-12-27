@@ -1,4 +1,10 @@
-import type { PullThread, ThreadChange, ThreadComment, ThreadPlace } from "../shared/pull-threads";
+import type {
+  PullThread,
+  ThreadChange,
+  ThreadComment,
+  ThreadPlace,
+  ThreadsRead,
+} from "../shared/pull-threads";
 import { plainText } from "./plain-text";
 
 // Who GitHub says wrote what an account that's gone did.
@@ -107,6 +113,15 @@ export function markOf(
 // What a thread's called, by who started it.
 export function threadLabel(thread: Commented): string {
   return `Review thread by ${starterOf(thread)}`;
+}
+
+// Whether the viewer can't reply to a thread for the pull request's conversation being locked, as those who
+// may write to its repository still can then.
+export function isLockedTo(
+  { canReply }: Pick<PullThread, "canReply">,
+  read: Pick<ThreadsRead, "isLocked"> | undefined,
+): boolean {
+  return !canReply && read?.isLocked === true;
 }
 
 // What the button that resolves a thread, or unresolves it, says.

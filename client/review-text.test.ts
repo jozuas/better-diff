@@ -7,6 +7,8 @@ import {
   discardLabel,
   commentSaid,
   editorSaid,
+  goesSaid,
+  goneSaid,
   isDiscardable,
   pendingCount,
   pendingSaid,
@@ -122,19 +124,52 @@ test("where a comment or a reply is written says which it is, as its buttons do,
     button: "Comment",
   };
 
+  const posted = {
+    goes: "Posted with your review",
+    locked: "The conversation is locked: this can't be posted",
+  };
+
   expect(editorSaid).toStrictEqual({
     comment,
-    pullComment: { ...comment, button: "Add comment", goes: "Sent with your review" },
-    theirComment: { ...comment, button: "Add comment", goes: "Posted with your review" },
+    pullComment: {
+      ...comment,
+      button: "Add comment",
+      goes: "Sent with your review",
+      locked: "Sent to an agent with your review. The conversation is locked: this can't be posted",
+    },
+    theirComment: { ...comment, button: "Add comment", ...posted },
     reply: {
       label: "Reply",
       placeholder: "Leave a reply",
       cancel: "Cancel reply",
       save: "Save reply",
       button: "Add reply",
-      goes: "Posted with your review",
+      ...posted,
     },
   });
+});
+
+test("a box says where what's written goes, or what there is to say of that, but while nothing can be posted, as the conversation is locked, that, unless its line is gone", () => {
+  const said = { goes: "There", locked: "Nowhere" };
+  const { none } = { none: undefined };
+  const [gone, unpushed] = [goneSaid, "Push it"].map((each) => ({ said: each, isWarning: false }));
+  const notes = [none, unpushed, gone];
+
+  expect(notes.map((note) => goesSaid(said, note, none))).toStrictEqual([
+    "There",
+    "Push it",
+    goneSaid,
+  ]);
+  expect(notes.map((note) => goesSaid(said, note, { isLocked: false }))).toStrictEqual([
+    "There",
+    "Push it",
+    goneSaid,
+  ]);
+  expect(notes.map((note) => goesSaid(said, note, { isLocked: true }))).toStrictEqual([
+    "Nowhere",
+    "Nowhere",
+    goneSaid,
+  ]);
 });
 
 test("a comment's box says that it's posted once the pull request's known to be a colleague's, as a review of one's own can go to an agent", () => {

@@ -11,6 +11,7 @@ import {
   lastReply,
   markOf,
   pageOf,
+  isLockedTo,
   resolvedSaid,
   resolveIcon,
   resolveLabel,
@@ -48,6 +49,18 @@ test("a resolved thread says who resolved it, where GitHub says, and its button 
     "CircleDot",
     "CircleCheck",
   ]);
+});
+
+test("a thread can't be replied to for its conversation being locked only where it is, and the viewer can't", () => {
+  const { unread } = { unread: undefined };
+  const [locked, open] = [{ isLocked: true }, { isLocked: false }];
+
+  expect(isLockedTo({ canReply: false }, locked)).toBe(true);
+  expect([
+    isLockedTo({ canReply: true }, locked),
+    isLockedTo({ canReply: false }, open),
+    isLockedTo({ canReply: false }, unread),
+  ]).toStrictEqual([false, false, false]);
 });
 
 const { position } = pullThread();

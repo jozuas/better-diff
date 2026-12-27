@@ -56,7 +56,7 @@ test("a pull request says who opened it and when, the viewer as you, and an acco
 test("a pull request says what it's to do to its base, or has done, and that one that's closed is, draft or not", () => {
   const states = [false, true].flatMap((isDraft) =>
     (["open", "merged", "closed"] as const).map((state) =>
-      stateSaid({ state, isDraft }, { base: "main" }),
+      stateSaid({ state, isDraft, isLocked: false }, { base: "main" }),
     ),
   );
 
@@ -68,6 +68,12 @@ test("a pull request says what it's to do to its base, or has done, and that one
     "Merged into main",
     "Closed",
   ]);
+});
+
+test("a pull request whose conversation is locked says so after its state", () => {
+  expect(stateSaid({ state: "open", isDraft: false, isLocked: true }, { base: "main" })).toBe(
+    "Open into main · conversation locked",
+  );
 });
 
 test("the changes say what they're compared with only where that isn't the pull request's base, here or on a remote", () => {

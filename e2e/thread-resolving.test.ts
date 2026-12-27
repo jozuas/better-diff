@@ -69,6 +69,26 @@ test("a thread GitHub doesn't resolve shows as it did, and says why", async ({
   await expect(page.getByText("1 of 1 unresolved", { exact: true })).toBeVisible();
 });
 
+test("in a locked conversation, a thread says so in place of Reply, but where GitHub lets the viewer reply all the same", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  const github = await answerGitHub(page, [
+    { thread: threadBy("grace", { canReply: false }), place: onLine(2) },
+    { thread: threadBy("linus"), place: onSide("new", 3) },
+  ]);
+
+  github.read = { isLocked: true };
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+
+  await expect(threadOf(page, "grace")).toContainText("Conversation locked");
+  await expect(threadOf(page, "linus")).not.toContainText("Conversation locked");
+});
+
 test("a thread that GitHub doesn't let the viewer reply to, or resolve, has no button for it", async ({
   app,
   page,
@@ -86,6 +106,7 @@ test("a thread that GitHub doesn't let the viewer reply to, or resolve, has no b
 
   await expect(buttonIn(grace, "Resolve thread")).toBeVisible();
   await expect(buttonIn(grace, "Reply to thread")).toHaveCount(0);
+  await expect(grace).not.toContainText("Conversation locked");
   await expect(buttonIn(linus, "Reply to thread")).toBeVisible();
   await expect(buttonIn(linus, "Resolve thread")).toHaveCount(0);
 });

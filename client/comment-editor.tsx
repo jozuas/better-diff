@@ -21,7 +21,7 @@ import { RangeLabel } from "./pending-card";
 import { PlaceNotesContext } from "./place-notes";
 import { PullReadContext } from "./pull-context";
 import type { Review } from "./review-context";
-import { commentSaid } from "./review-text";
+import { commentSaid, goesSaid } from "./review-text";
 import type { EditorSaid } from "./review-text";
 import { shortcutText } from "./shortcuts";
 import { TextButton } from "./text-button";
@@ -129,10 +129,11 @@ interface GoesToProps {
 function GoesTo({ said, theme }: GoesToProps): ReactElement {
   const styles = useCommentStyles(theme);
   const { written } = useContext(PlaceNotesContext);
+  const { read } = useContext(PullReadContext);
 
   return (
     <Text selectable={false} numberOfLines={1} style={styles.goes}>
-      {written?.said ?? said.goes}
+      {goesSaid(said, written, read)}
     </Text>
   );
 }
