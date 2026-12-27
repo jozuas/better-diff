@@ -1,15 +1,6 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
-import { ScrollView } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
-import {
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-} from "react";
-import { View } from "react-native";
+import { useContext, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 
 import type { diffRpc } from "../shared/diff";
 import type { Controls } from "./actions";
@@ -19,7 +10,7 @@ import { useFindableLines } from "./find-page";
 import type { OpenFile } from "./groups";
 import { HunkArea, LinesBefore } from "./hunk-area";
 import { HunkBar } from "./hunk-bar";
-import { restingView } from "./keyboard";
+import { HunksView } from "./hunks-view";
 import { unchangedButton } from "./labels";
 import type { NumberedLine, Unchanged } from "./lines";
 import { shownFileOf } from "./place";
@@ -27,7 +18,7 @@ import { pointedHunk } from "./pointed";
 import { firstShownAbove, showsAny, unchangedAction, upToShow } from "./runs";
 import { fileId, hunkId, onSide, rangeInHunk, unchangedLineId } from "./selection";
 import type { LineRange } from "./selection";
-import { SelectionBarLayer } from "./selection-bar";
+import { scrollToMiddle } from "./show-box";
 import { useFocus } from "./text-selection";
 import { UnchangedLinesShown } from "./unchanged-shown";
 import type { EntireQuery, UnchangedShown } from "./unchanged-shown";
@@ -38,7 +29,6 @@ import {
   scrollBy,
   scrollToOffset,
   scrollToShow,
-  stopScrollAnchoring,
   useLatest,
 } from "./web";
 
@@ -82,6 +72,7 @@ interface BarActions {
   onRun: (hunk: number) => void;
   onShow: (hunk: number) => void;
   onReveal: (line: string) => void;
+  onBox: (id: string) => void;
   barHeight: () => number;
 }
 
@@ -102,7 +93,8 @@ interface BarState {
 // that hunk in place. An action on a hunk while any unchanged lines show
 // keeps the hunk's place too, where the next hunk takes its place. Showing a hunk scrolls the view
 // to its lines' start, under its bar, and under the file's bar where that stays at the top too, and
-// so does revealing a line, if it has to.
+// so does revealing a line, if it has to. What's under a line shows in the middle of the view, or
+// from its top right under the bars, where it's taller than the view.
 function useBarActions(container: string, state: BarState): BarActions {
   const latest = useLatest(state);
   const barHeight = useRef(0);
@@ -179,6 +171,11 @@ function useBarActions(container: string, state: BarState): BarActions {
         const { view, barsBelow = 0 } = latest.current;
 
         scrollToShow(view, line, barsBelow + barHeight.current);
+      },
+      onBox: (id) => {
+        const { view, barsBelow = 0 } = latest.current;
+
+        scrollToMiddle(view, id, () => barsBelow + barHeight.current);
       },
       barHeight: () => barHeight.current,
     };
@@ -260,12 +257,6 @@ function HunksShown({
     showAround,
     margin: () => (barsBelow ?? 0) + bars.barHeight(),
   });
-
-  useEffect(() => {
-    if (scrolls) {
-      stopScrollAnchoring(view);
-    }
-  }, [scrolls, view]);
 
   const focus = useFocus(sideBySide);
   const range = useMemo(() => onSide(selection, focus), [selection, focus]);
@@ -354,20 +345,16 @@ function HunksShown({
       : [<EndBar key="end" path={file.path} {...end} onPress={bars.onAfter} theme={theme} />]),
   ];
 
-  return scrolls ? (
-    <SelectionBarLayer theme={theme}>
-      {(layer) => (
-        <ScrollView
-          {...restingView}
-          nativeID={view}
-          stickyHeaderIndices={shownDiff.hunks.map((_, index) => 2 * index + 1)}
-        >
-          {[...shown, layer]}
-        </ScrollView>
-      )}
-    </SelectionBarLayer>
-  ) : (
-    <View>{shown}</View>
+  return (
+    <HunksView
+      view={view}
+      scrolls={scrolls}
+      bars={shownDiff.hunks.map((_, index) => 2 * index + 1)}
+      onBox={bars.onBox}
+      theme={theme}
+    >
+      {shown}
+    </HunksView>
   );
 }
 

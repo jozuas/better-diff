@@ -12,8 +12,8 @@ import type { Hint } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import type { CommandIn } from "./keymap";
+import { ShowBoxContext } from "./show-box";
 import type { Revealing } from "./visiting";
-import { scrollIntoView } from "./web";
 
 interface UnderLineBoxProps<In extends "comment" | "thread"> {
   // What it takes focus as, and is shown as.
@@ -38,8 +38,7 @@ interface UnderLineBoxProps<In extends "comment" | "thread"> {
 }
 
 // Around a comment, a reply or a thread, under its line, which keys move focus to, and which has keys
-// of its own then. What the view's been asked to show stands out, and the views it's in scroll to
-// show it.
+// of its own then. What the view's been asked to show stands out, and the view scrolls to show it.
 export function UnderLineBox<In extends "comment" | "thread">({
   shown,
   label,
@@ -56,6 +55,7 @@ export function UnderLineBox<In extends "comment" | "thread">({
   const styles = useCommentStyles(theme);
   const id = useId();
   const focus = useContext(KeyboardFocusContext);
+  const showBox = useContext(ShowBoxContext);
   const { focused, handlers } = useBarFocus(id);
   const revealed = revealing?.key === shown;
 
@@ -64,13 +64,13 @@ export function UnderLineBox<In extends "comment" | "thread">({
       focus.addComment(shown, {
         focus: () => {
           box.current?.focus();
-          scrollIntoView(id);
+          showBox(id);
         },
         back: () => {
           box.current?.focus();
         },
       }),
-    [focus, shown, box, id],
+    [focus, shown, box, id, showBox],
   );
 
   useMovesOn(id, () => {
@@ -81,9 +81,9 @@ export function UnderLineBox<In extends "comment" | "thread">({
 
   useLayoutEffect(() => {
     if (revealed) {
-      scrollIntoView(id);
+      showBox(id);
     }
-  }, [revealed, id]);
+  }, [revealed, id, showBox]);
 
   useCommands(id, place, onCommand);
 

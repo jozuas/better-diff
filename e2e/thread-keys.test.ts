@@ -1,6 +1,9 @@
+import type { Page } from "@playwright/test";
+
+import { writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
-import { hint, hunkBar, selectionOf, strip } from "./keyboard";
-import { openFile } from "./panel";
+import { heading, hint, hunkBar, selectionOf, strip } from "./keyboard";
+import { box, openFile } from "./panel";
 import { changeA, changeAAndB, messageBox, review, saveWithEnter } from "./review";
 import {
   answerGitHub,
@@ -14,6 +17,19 @@ import {
   threadBy,
   threadOf,
 } from "./threads";
+
+// Until the page has shown enough frames for the lines around what it scrolled to to be laid out.
+async function severalFrames(page: Page): Promise<void> {
+  await page.evaluate(`new Promise((resolve) => {
+    let left = 30;
+    function next() {
+      left -= 1;
+      if (left === 0) resolve();
+      else requestAnimationFrame(next);
+    }
+    next();
+  })`);
+}
 
 test("T and Shift+T, and on a thread the arrows, move focus through the unresolved threads that show under a line, in whichever file, and Escape back to the lines it's on", async ({
   app,
@@ -66,6 +82,52 @@ test("T and Shift+T, and on a thread the arrows, move focus through the unresolv
 
   await expect(hunkBar(page, "a.txt")).toBeFocused();
   await expect.poll(selectionOf(page)).toStrictEqual(["alpha"]);
+});
+
+test("T shows a thread taller than the view from its top, under the bars", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeAAndB(repository);
+  await answerGitHub(page, [
+    {
+      thread: threadBy("grace", { body: Array.from({ length: 60 }, () => "Why?").join("\n\n") }),
+      place: onSide("new", 5),
+    },
+  ]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (2)", "a.txt");
+  await page.keyboard.press("t");
+
+  await expect(threadOf(page, "grace")).toBeFocused();
+  await expect(async () => {
+    const bar = await box(hunkBar(page, "a.txt"));
+    const { y } = await box(threadOf(page, "grace"));
+
+    expect(y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(y).toBeLessThan(bar.y + bar.height + 10);
+  }).toPass();
+});
+
+test("T shows a thread past a diff whose lines wrap, whose height is only guessed at until it's near the view", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeAAndB(repository);
+  writeFile(repository, "a.txt", `${"long ".repeat(60)}\n`.repeat(100));
+  await answerGitHub(page, [{ thread: threadBy("grace"), place: onSide("new", 2, "b.txt") }]);
+  await app.openPanel();
+  await heading(page, "MODIFIED FILES (2)").click();
+  await expect(hunkBar(page, "a.txt")).toBeVisible();
+  await page.keyboard.press("t");
+
+  await expect(threadOf(page, "grace")).toBeFocused();
+
+  await severalFrames(page);
+
+  await expect(threadOf(page, "grace")).toBeInViewport({ ratio: 1 });
 });
 
 test("with focus on a thread, Enter replies, with focus back on it once saved, and Enter and Backspace edit and delete the reply N moves to", async ({
