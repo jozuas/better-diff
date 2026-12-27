@@ -2,6 +2,7 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { keepPreviousData, skipToken } from "@tanstack/react-query";
 import type { QueryClient, SkipToken } from "@tanstack/react-query";
 
+import type { GitHubFailure } from "../shared/github";
 import type { Came, CommentPlace, commentPlacesRpc, settlePostingRpc } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import type { ThreadsRead } from "../shared/pull-threads";
@@ -143,7 +144,7 @@ export function settledQuery(
         return false;
       }
 
-      return data?.why === undefined ? askedEvery : askedSoon;
+      return data?.why?.kind === "posting" ? askedSoon : askedEvery;
     },
     retry: false,
   };
@@ -151,15 +152,15 @@ export function settledQuery(
 
 // Whether that's settled, as the query has it: not, while a review's being posted, whoever asked to, or
 // it's being found out what came of a try, or where it couldn't be asked, and `asking` until it has been.
-export type Settled = "settled" | "posting" | "checking" | "unasked" | "asking";
+type Settled = "settled" | "posting" | "checking" | "unasked" | "asking";
 
-export function settledAsked({
-  data,
-  error,
-}: {
-  data: Settling | undefined;
-  error: Error | null;
-}): Settled {
+// The same, and why GitHub can't be asked what came of a try, where it can't.
+export interface SettledNow {
+  settled: Settled;
+  unchecked: GitHubFailure | undefined;
+}
+
+function settledOf({ data, error }: { data: Settling | undefined; error: Error | null }): Settled {
   if (data === undefined) {
     return error === null ? "asking" : "unasked";
   }
@@ -168,7 +169,17 @@ export function settledAsked({
     return "settled";
   }
 
-  return data.why === undefined ? "checking" : "posting";
+  return data.why?.kind === "posting" ? "posting" : "checking";
+}
+
+export function settledAsked(asked: {
+  data: Settling | undefined;
+  error: Error | null;
+}): SettledNow {
+  const { data } = asked;
+  const why = data?.isSettled === false ? data.why : undefined;
+
+  return { settled: settledOf(asked), unchecked: why?.kind === "posting" ? undefined : why };
 }
 
 // Where the comments go, as the review shows it, which is where they went until it's answered, what

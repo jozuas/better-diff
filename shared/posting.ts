@@ -176,8 +176,13 @@ export const settlePostingRpc = defineRpc({
     z.object({
       isSettled: z.literal(false),
       attempt: attemptId.nullable(),
-      // What it waits for, where that's known.
-      why: z.object({ kind: z.literal("posting") }).exactOptional(),
+      // Why, where that's known: one's being posted, or GitHub couldn't be asked what came of one.
+      why: z
+        .discriminatedUnion("kind", [
+          z.object({ kind: z.literal("posting") }),
+          ...gitHubFailure.options,
+        ])
+        .exactOptional(),
     }),
   ]),
 });

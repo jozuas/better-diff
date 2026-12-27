@@ -4,21 +4,20 @@ import { isLockedOut } from "../shared/pull-threads";
 import type { ThreadsRead } from "../shared/pull-threads";
 import { postableOf } from "./posting";
 import type { CommentPlaces, Pending, PostableReview } from "./posting";
-import type { Settled } from "./posting-queries";
-import { checking } from "./posting-said";
+import { checkingSaid } from "./posting-progress";
+import type { SettledNow } from "./posting-queries";
 import type { ReviewNotice } from "./posting-told";
 import { failureSaid } from "./pull-said";
 
 type Named = Pick<PullRequest, "number" | "host">;
 
 // What's known of whether a review can be posted to the pull request, as its threads were read.
-interface Readiness {
+interface Readiness extends SettledNow {
   pullRequest: Named;
   read: Pick<
     ThreadsRead,
     "pending" | "unfetched" | "url" | "isLocked" | "canWrite" | "isOwn" | "threads" | "viewer"
   >;
-  settled: Settled;
   // Where the comments go, undefined until it's known, and why it couldn't be read, if it couldn't.
   places: CommentPlaces | undefined;
   unplaced: string | undefined;
@@ -45,9 +44,17 @@ function notHere(number: number, unfetched: string | null): PostState {
     : stopped(`${said} They couldn't be fetched.`, { reason: unfetched, retries: true });
 }
 
-// What keeps a review from being posted to the pull request until it's read: why it couldn't be, if it
-// couldn't.
-export function unreadState(pullRequest: Named, failure: GitHubFailure | undefined): PostState {
+// What keeps a review from being posted to the pull request until it's read: that it's being found out
+// whether an earlier try was, or else why it couldn't be read, if it couldn't.
+export function unreadState(
+  pullRequest: Named,
+  failure: GitHubFailure | undefined,
+  { settled, unchecked }: SettledNow,
+): PostState {
+  if (settled === "checking") {
+    return { kind: "stopped", notice: checkingSaid(pullRequest, unchecked) };
+  }
+
   return failure === undefined
     ? finding
     : stopped(`${failureSaid(pullRequest, failure).said}, so nothing can be posted.`, {
@@ -60,9 +67,11 @@ export function unreadState(pullRequest: Named, failure: GitHubFailure | undefin
 // pending on GitHub, which has but one for each person, while an earlier try isn't settled, as it may
 // have been posted, or while it isn't known where the comments go, as without its commits.
 export function postStateOf(
-  { pullRequest: { number }, read, settled, places, unplaced }: Readiness,
+  { pullRequest, read, settled, unchecked, places, unplaced }: Readiness,
   pending: Pending,
 ): PostState {
+  const { number } = pullRequest;
+
   if (read.pending !== null) {
     return stopped(
       `You have a review pending on pull request #${number} on GitHub. Submit or discard it there before you post another.`,
@@ -71,7 +80,7 @@ export function postStateOf(
   }
 
   if (settled === "checking") {
-    return { kind: "stopped", notice: checking };
+    return { kind: "stopped", notice: checkingSaid(pullRequest, unchecked) };
   }
 
   // Of someone else's, the verdicts say so.

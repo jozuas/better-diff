@@ -138,8 +138,8 @@ export function ReviewPosting({ children, ...props }: ReviewPostingProps): React
     }
 
     return read === undefined
-      ? unreadState(pullRequest, failure)
-      : postStateOf({ pullRequest, read, settled: attempts.settled, ...placed }, props);
+      ? unreadState(pullRequest, failure, attempts)
+      : postStateOf({ pullRequest, read, ...attempts, ...placed }, props);
   }
 
   return (

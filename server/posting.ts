@@ -261,8 +261,8 @@ async function tryToPost(trying: Trying, input: Input): Promise<Posting> {
 
   const end = await takeBack(reviews, on, around, id, attempt, made);
 
-  if (end.kind === "stopped") {
-    return end;
+  if (end.kind === "stuck") {
+    return end.stop;
   }
 
   return end.kind === "posted" ? posted(end.url, end.posted, review, end.came) : stop;
@@ -270,10 +270,10 @@ async function tryToPost(trying: Trying, input: Input): Promise<Posting> {
 
 async function post(on: PostingOn, around: AroundServer, input: Input): Promise<Posting> {
   const { pullRequest, head, verdict, attempt: id } = input;
-  const { stop: unsettled } = await settleAll(on, around);
+  const { left } = await settleAll(on, around);
 
-  if (unsettled !== undefined) {
-    return unsettled;
+  if (left !== undefined) {
+    return left.stop;
   }
 
   const kept = await on.read();
@@ -355,10 +355,12 @@ async function settleLeft(
   around: AroundServer,
   asked: string | null,
 ): Promise<Settled> {
-  const { stop, first } = await settleAll(on, around);
+  const { left, first } = await settleAll(on, around);
 
-  if (stop !== undefined) {
-    return { isSettled: false, attempt: asked ?? first };
+  if (left !== undefined) {
+    const { failure } = left;
+
+    return { isSettled: false, attempt: asked ?? first, ...(failure && { why: failure }) };
   }
 
   const { attempts } = await on.read();

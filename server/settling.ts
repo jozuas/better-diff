@@ -1,3 +1,4 @@
+import type { GitHubFailure } from "../shared/github";
 import type { Posting } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import { hasNothingElse, postedIn, reviewMadeBy } from "./attempt-contents";
@@ -33,24 +34,37 @@ export function stopped(why: Stopped["why"], url: string | null = null): Stopped
   return { kind: "stopped", why, url };
 }
 
+// That an attempt can't be settled, or taken back, yet: why nothing's posted then, and why GitHub couldn't
+// be asked what came of it, where that's what keeps it from being.
+interface Stuck {
+  kind: "stuck";
+  stop: Stopped;
+  failure: GitHubFailure | undefined;
+}
+
+function stuck(stop: Stopped, failure?: GitHubFailure): Stuck {
+  return { kind: "stuck", stop, failure };
+}
+
 // What became of the review an attempt made: it was posted, or pends with something else in it too,
 // which isn't Better Diff's to delete, or pends with nothing else, or it isn't there.
 type Fate =
-  | { kind: "posted" | "theirs"; review: ViewerReview }
+  | { kind: "posted"; review: ViewerReview }
+  | { kind: "theirs"; review: ViewerReview }
   | { kind: "ours" }
   | { kind: "none" };
 
-// Undefined where GitHub doesn't say.
+// Or why GitHub doesn't say.
 async function fateOf(
   reviews: GitHubReviews,
   id: string,
   attempt: Started,
   made: string,
-): Promise<Fate | undefined> {
+): Promise<Fate | GitHubFailure> {
   const read = await reviews.read(made);
 
   if (read.kind !== "read") {
-    return undefined;
+    return read;
   }
 
   const { review } = read;
@@ -73,10 +87,10 @@ async function removed(
   id: string,
   attempt: Started,
   made: string,
-): Promise<Fate | undefined> {
+): Promise<Fate | GitHubFailure> {
   const before = await fateOf(reviews, id, attempt, made);
 
-  if (before?.kind !== "ours") {
+  if (before.kind !== "ours") {
     return before;
   }
 
@@ -96,7 +110,7 @@ async function removed(
 type TakenBack =
   | { kind: "none" }
   | { kind: "posted"; url: string; posted: Contents; came: Resolved }
-  | Stopped;
+  | Stuck;
 
 // Deletes the review the attempt made, by GitHub's ID, unless it's been posted meanwhile, as by whoever
 // came upon it on GitHub's own page, and has the workspace keep what became of it, and the threads
@@ -111,13 +125,13 @@ export async function takeBack(
 ): Promise<TakenBack> {
   const fate = await removed(reviews, id, attempt, made);
 
-  if (fate?.kind === "none") {
+  if (fate.kind === "none") {
     await on.keep(id, null);
 
     return fate;
   }
 
-  if (fate?.kind === "posted") {
+  if (fate.kind === "posted") {
     const posted = postedIn(fate.review, attempt);
 
     const came = await finish(on, around, id, attempt, posted);
@@ -125,7 +139,11 @@ export async function takeBack(
     return { kind: "posted", url: fate.review.url, posted, came };
   }
 
-  return fate?.kind === "theirs" ? stopped("pending", fate.review.url) : stopped("unsettled");
+  if (fate.kind === "theirs") {
+    return stuck(stopped("pending", fate.review.url));
+  }
+
+  return stuck(stopped("unsettled"), fate.kind === "ours" ? undefined : fate);
 }
 
 // Settles an attempt, and says why it can't be, if it can't. Another server's isn't touched while it
@@ -135,12 +153,12 @@ async function settle(
   around: Around,
   id: string,
   attempt: Started,
-): Promise<Stopped | undefined> {
+): Promise<Stuck | undefined> {
   const { reviewsOf, now, own } = around;
   const age = now() - attempt.at;
 
   if (age < patience && !own.has(id)) {
-    return stopped("unsettled");
+    return stuck(stopped("unsettled"));
   }
 
   const reviews = reviewsOf(attempt.pullRequest);
@@ -150,7 +168,7 @@ async function settle(
     const mine = await reviews.mine();
 
     if (mine.kind !== "read") {
-      return stopped("unsettled");
+      return stuck(stopped("unsettled"), mine);
     }
 
     made = reviewMadeBy(mine.reviews, id, attempt)?.id ?? null;
@@ -159,20 +177,20 @@ async function settle(
   if (made !== null) {
     const end = await takeBack(reviews, on, around, id, attempt, made);
 
-    return end.kind === "stopped" ? end : undefined;
+    return end.kind === "stuck" ? end : undefined;
   }
 
   if (age > longest) {
     await on.keep(id, null);
   }
 
-  return age < patience ? stopped("unsettled") : undefined;
+  return age < patience ? stuck(stopped("unsettled")) : undefined;
 }
 
-// What settling comes to: why the first attempt that can't be settled isn't, or nothing once they all
-// are, and the ID of the first there was to settle, if any.
+// What settling comes to: the first attempt that can't be settled yet, or nothing once they all are, and
+// the ID of the first there was to settle, if any.
 interface Settling {
-  stop: Stopped | undefined;
+  left: Stuck | undefined;
   first: string | null;
 }
 
@@ -181,7 +199,7 @@ interface Settling {
 // replies are to, and deletes what wasn't posted from GitHub.
 export async function settleAll(on: PostingOn, around: Around): Promise<Settling> {
   const now = await on.read();
-  const left = startedIn(now.attempts);
+  const started = startedIn(now.attempts);
   const resolving = resolvingIn(now.attempts);
 
   if (hasPosted(now)) {
@@ -190,15 +208,15 @@ export async function settleAll(on: PostingOn, around: Around): Promise<Settling
 
   await resolveEach(on, around, resolving);
 
-  async function next([first, ...rest]: [string, Started][]): Promise<Stopped | undefined> {
+  async function next([first, ...rest]: [string, Started][]): Promise<Stuck | undefined> {
     if (first === undefined) {
       return undefined;
     }
 
-    const stop = await settle(on, around, ...first);
+    const left = await settle(on, around, ...first);
 
-    return stop ?? next(rest);
+    return left ?? next(rest);
   }
 
-  return { stop: await next(left), first: [...resolving, ...left][0]?.[0] ?? null };
+  return { left: await next(started), first: [...resolving, ...started][0]?.[0] ?? null };
 }

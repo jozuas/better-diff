@@ -287,5 +287,22 @@ test("it's being found out whether posting is settled while it isn't, and is unk
     settledAsked({ data: isPosted, error: null }),
     settledAsked({ data, error: new Error("Disconnected") }),
     settledAsked({ data, error: null }),
-  ]).toStrictEqual(["settled", "checking", "posting", "unasked", "asking"]);
+  ]).toStrictEqual(
+    (["settled", "checking", "posting", "unasked", "asking"] as const).map((settled) => ({
+      settled,
+      unchecked: data,
+    })),
+  );
+});
+
+test("why GitHub can't be asked what came of a try is known while that's being found out, which is asked again as often", () => {
+  const why = { kind: "signedOut" } as const;
+  const data = { isSettled: false, attempt: "a1", why } as const;
+  const query = settledQuery(workspace, pullRequest, true, vi.fn<AskSettled>(), () => {});
+
+  expect(settledAsked({ data, error: null })).toStrictEqual({
+    settled: "checking",
+    unchecked: why,
+  });
+  expect(query.refetchInterval({ state: { data } })).toBe(15_000);
 });

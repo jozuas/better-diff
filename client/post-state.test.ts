@@ -5,11 +5,16 @@ import { threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
 import { noticesOf, postStateOf, unreadState } from "./post-state";
 import type { PostState } from "./post-state";
+import { checkingSaid } from "./posting-progress";
 import type { ReviewNotice } from "./posting-told";
 
 type Readiness = Parameters<typeof postStateOf>[0];
 
 const pending = { comments: [commentOn()], replies: [replyOf()], message: "Hello" };
+
+const { unchecked } = { unchecked: undefined };
+
+const settled = { settled: "settled", unchecked } as const;
 
 // What's known of a pull request that can be posted to, with the comment on its first line, but for
 // what's given.
@@ -17,7 +22,7 @@ function readiness(given: Partial<Readiness> = {}): Readiness {
   return {
     pullRequest,
     read: threadsRead(),
-    settled: "settled",
+    ...settled,
     places: new Map([[1, { kind: "postable", place, isWhole: true }]]),
     unplaced: undefined,
     ...given,
@@ -65,6 +70,9 @@ test("nothing's posted until it's known whether an earlier try was, which the re
     severity: "waiting",
     said: "GitHub didn't answer. Checking whether your review got there: this can take two minutes.",
   });
+  expect(stop({ settled: "checking", unchecked: { kind: "missing" } }).said).toMatch(
+    /^Can't check whether your review got there\. GitHub's CLI isn't installed\./u,
+  );
   expect(stop({ settled: "unasked", places: null })).toStrictEqual({
     severity: "warning",
     said: "Couldn't find out what came of the last review posted, so nothing can be posted yet. Better Diff is trying again.",
@@ -121,8 +129,8 @@ test("nothing's posted until the pull request's read, and where it couldn't be, 
   const page = "https://github.com/orgs/acme/sso";
   const { failure: none } = { failure: undefined };
 
-  expect(unreadState(pullRequest, none)).toStrictEqual({ kind: "finding" });
-  expect(unreadState(pullRequest, { kind: "missing" })).toStrictEqual({
+  expect(unreadState(pullRequest, none, settled)).toStrictEqual({ kind: "finding" });
+  expect(unreadState(pullRequest, { kind: "missing" }, settled)).toStrictEqual({
     kind: "stopped",
     notice: {
       severity: "warning",
@@ -130,12 +138,27 @@ test("nothing's posted until the pull request's read, and where it couldn't be, 
       retries: true,
     },
   });
-  expect(unreadState(pullRequest, { kind: "unauthorized", url: page })).toMatchObject({
+  expect(unreadState(pullRequest, { kind: "unauthorized", url: page }, settled)).toMatchObject({
     notice: {
       said: "Your sign-in to GitHub needs to be authorized for this organization, so nothing can be posted.",
       url: page,
     },
   });
+});
+
+test("until the pull request's read, though it can't be, it's said that it's being found out whether an earlier try was posted, or why that can't be", () => {
+  const failure = { kind: "signedOut" } as const;
+
+  expect(
+    [unchecked, failure].map((each) =>
+      unreadState(pullRequest, failure, { settled: "checking", unchecked: each }),
+    ),
+  ).toStrictEqual(
+    [unchecked, failure].map((each) => ({
+      kind: "stopped",
+      notice: checkingSaid(pullRequest, each),
+    })),
+  );
 });
 
 const last: ReviewNotice = { severity: "warning", said: "Nothing was posted." };

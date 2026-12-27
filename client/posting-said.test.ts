@@ -9,10 +9,8 @@ import {
   confirmLabel,
   messageText,
   misaddressed,
-  postingSaid,
   postLabel,
   postQuestion,
-  progressSaid,
   refusalSaid,
   verdictLabel,
 } from "./posting-said";
@@ -138,22 +136,5 @@ test("where the review goes to another than its message was written to, that's s
     ["With your message to #12"],
     ["With your message to an agent"],
     ["With your message to #12"],
-  ]);
-});
-
-test("the bar says that the review's being posted, or that it's being found out whether it was, and else nothing", () => {
-  const { pullRequest: none } = { pullRequest: undefined };
-
-  expect(postingSaid(pullRequest)).toBe("Posting to #12\u2026");
-  expect([
-    progressSaid(pullRequest, { isPosting: true, settled: "checking" }),
-    progressSaid(pullRequest, { isPosting: false, settled: "checking" }),
-    progressSaid(pullRequest, { isPosting: false, settled: "settled" }),
-    progressSaid(none, { isPosting: true, settled: "checking" }),
-  ]).toStrictEqual([
-    "Posting to #12\u2026",
-    "Checking whether your review got to #12\u2026",
-    undefined,
-    undefined,
   ]);
 });

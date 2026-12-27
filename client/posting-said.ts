@@ -3,8 +3,7 @@ import type { PullRequest } from "../shared/pull-request";
 import { bodyOf } from "../shared/review";
 import type { Addressee } from "../shared/review";
 import type { Outcome, PostableReview, Refusal } from "./posting";
-import type { Settled } from "./posting-queries";
-import type { ReviewNotice, Severity, Told } from "./posting-told";
+import type { Severity, Told } from "./posting-told";
 import { troubleSaid } from "./pull-said";
 import { unresolvedSaid, withThreads } from "./resolved-said";
 import { counted, listed, pendingAre } from "./review-text";
@@ -324,37 +323,6 @@ export interface MessageText {
   to: string;
   label: string;
   hint: string;
-}
-
-// What the review says while it's being found out whether what was posted got there.
-export const checking: ReviewNotice = {
-  severity: "waiting",
-  said: "GitHub didn't answer. Checking whether your review got there: this can take two minutes.",
-};
-
-// What the review says while it's being posted, as the bar does, though the branch checked out since has
-// no pull request.
-export function postingSaid(pullRequest: Pick<Named, "number"> | undefined): string {
-  return `Posting${pullRequest === undefined ? "" : ` to #${pullRequest.number}`}\u2026`;
-}
-
-// What the bar says, though the review's closed: that it's being posted, or being found out whether it
-// was.
-export function progressSaid(
-  pullRequest: Pick<Named, "number"> | undefined,
-  { isPosting, settled }: { isPosting: boolean; settled: Settled },
-): string | undefined {
-  if (pullRequest === undefined) {
-    return undefined;
-  }
-
-  if (isPosting) {
-    return postingSaid(pullRequest);
-  }
-
-  return settled === "checking"
-    ? `Checking whether your review got to #${pullRequest.number}\u2026`
-    : undefined;
 }
 
 // Whom the review's message is for, where that's known.

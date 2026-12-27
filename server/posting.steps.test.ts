@@ -186,7 +186,7 @@ test.each<[string, Case]>([
   },
 );
 
-test("an earlier try isn't settled where GitHub doesn't say which reviews there are", async () => {
+test("an earlier try isn't settled where GitHub doesn't say which reviews there are, and why it doesn't is said", async () => {
   const { came } = await goThrough(
     settles("a", 1),
     allHappened(pendingWorld(["one"]), [keepsAnother]),
@@ -196,7 +196,30 @@ test("an earlier try isn't settled where GitHub doesn't say which reviews there 
     },
   );
 
-  expect(came).toStrictEqual({ isSettled: false, attempt: "0" });
+  expect(came).toStrictEqual({ isSettled: false, attempt: "0", why: lost });
+});
+
+test("a try whose review is still to be taken back isn't settled where GitHub doesn't say what's become of that, and why it doesn't is said, but not where it only won't delete it", async () => {
+  const items: Item[] = ["one"];
+  const wontDelete = { to: "remove", answer: { to: "remove", came: isRefused } } as const;
+
+  const { world } = await goThrough(
+    posts("a", items),
+    pendingWorld(items),
+    { to: "submit", answer: { to: "submit", came: isRefused } },
+    wontDelete,
+  );
+
+  const unread = await goThrough(settles("b", 1), world, {
+    to: "read",
+    answer: { to: "read", came: lost },
+  });
+
+  const undeleted = await goThrough(settles("b", 1), world, wontDelete);
+
+  expect(unread.came).toMatchObject({ isSettled: false, why: lost });
+  expect(undeleted.came).toMatchObject({ isSettled: false });
+  expect(undeleted.came).not.toHaveProperty("why");
 });
 
 test("nothing's submitted that was on GitHub just before, and what was posted there is all that no longer pends", async () => {

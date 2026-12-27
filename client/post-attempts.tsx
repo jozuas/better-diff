@@ -14,7 +14,7 @@ import { noticeFor, onceClosed, shownOnce, stillTold, toldNow } from "./last-tol
 import type { LastTold, PendingNow } from "./last-told";
 import { oneAtATime } from "./one-at-a-time";
 import { settledAsked, settledQuery } from "./posting-queries";
-import type { Settled, Settling } from "./posting-queries";
+import type { SettledNow, Settling } from "./posting-queries";
 import { cameSaid } from "./posting-said";
 import { openness, sayingOf, toastOptions } from "./posting-told";
 import type { ReviewNotice, Told } from "./posting-told";
@@ -32,8 +32,9 @@ interface AttemptEnd {
 }
 
 // The attempts to send a workspace's review to an agent, or post it to its pull request, which outlive
-// the review's panel, each made alone, with what else of it does.
-export interface Attempts extends Trying {
+// the review's panel, each made alone, with what else of it does, and whether what they left where they
+// stopped in between is settled.
+export interface Attempts extends Trying, SettledNow {
   // What makes one that sends it, unless another's being made.
   onSending: (send: () => Promise<AttemptEnd>) => Promise<void>;
   // What makes one that posts it, by its ID.
@@ -44,8 +45,6 @@ export interface Attempts extends Trying {
   onDismiss: () => void;
   // Has what's told be told in the review until the function it returns is called.
   onOpen: () => () => void;
-  // Whether what they left where they stopped in between is settled.
-  settled: Settled;
   // Has it not be until it's asked again what came of the attempt with the ID, or with none, of the
   // first there is, as once the review may have been posted.
   onUnsettled: (attempt: string | null) => void;
@@ -106,7 +105,7 @@ function useSettled(
   workspace: string,
   shows: boolean,
   onCame: (came: Came | null, pullRequest: PullRequest) => void,
-): Pick<Attempts, "settled" | "onUnsettled"> {
+): SettledNow & Pick<Attempts, "onUnsettled"> {
   const { pullRequest } = useContext(PullReadContext);
   const client = useQueryClient();
   const settle = useRpc(settlePostingRpc);
@@ -128,7 +127,7 @@ function useSettled(
   }, [shows, started, refetch]);
 
   return {
-    settled: settledAsked(asked),
+    ...settledAsked(asked),
     onUnsettled: (attempt) => {
       const left: Settling = { isSettled: false, attempt };
 
@@ -190,7 +189,7 @@ export function PostAttempts({
     onAnyPosted();
   }
 
-  const { settled, onUnsettled } = useSettled(workspace, shows, (came, of) => {
+  const { settled, unchecked, onUnsettled } = useSettled(workspace, shows, (came, of) => {
     tell(cameSaid(came, of));
 
     if (came?.kind === "posted") {
@@ -240,6 +239,7 @@ export function PostAttempts({
         },
         onOpen,
         settled,
+        unchecked,
         onUnsettled,
         verdict,
         onVerdict,
