@@ -84,18 +84,33 @@ test("the worktree is kept before the review is sent, as it was when it was aske
   expect(done).toStrictEqual(["kept", "sent", `reviewed ${keptTree}`]);
 });
 
+// How it went to the agent, once the worktree was kept, with the version its file was then.
+const handing = {
+  agent: "a",
+  title: "Reviewer",
+  after: 0,
+  queued: false,
+  sent: sentAt + 60_000,
+  versions: new Map([["a.txt", "100644 a.txt"]]),
+};
+
 const sentAlone: Told = {
   message: "Feedback sent to Reviewer.",
   variant: "success",
   sent: [comment],
   reviewed: undefined,
+  handing,
 };
 
 test("a review sent while an agent still has threads sent before is sent all the same, and leaves what's changed since as it was", async () => {
   const { done, daemon } = server();
   const said = await told(daemon, [comment], false);
 
-  expect(said).toStrictEqual({ ...sentAlone, reviewed: "still" });
+  expect(said).toStrictEqual({
+    ...sentAlone,
+    reviewed: "still",
+    handing: { ...handing, sent: sentAt },
+  });
   expect(done).toStrictEqual(["sent"]);
 });
 
@@ -126,6 +141,7 @@ test("the worktree isn't one reviewed where nothing was sent, or it couldn't be"
     variant: "warning",
     sent: [],
     reviewed: undefined,
+    handing: undefined,
   });
   await expect(told(refused.daemon, [comment])).resolves.toMatchObject({
     variant: "error",
@@ -144,7 +160,7 @@ test.each([
   ["sent, but couldn't be kept, leaves none reviewed", [comment], undefined, {}],
   ["sent while the one before still is, leaves that", [comment], "still", { reviewed: before }],
 ] as const)("the worktree, as comments on it were %s", (_, sent, of, left) => {
-  const said: Told = { message: "", variant: "success", sent, reviewed: of };
+  const said = { sent, reviewed: of };
   const pending = { ...noReview, comments: [comment], message: "Fix it.", reviewed: before };
 
   expect(changedBy(pending, changesAfter(said, "Fix it."))).toStrictEqual({
@@ -154,7 +170,7 @@ test.each([
 });
 
 test("a review sent of a worktree that couldn't be kept says nothing of one", () => {
-  const said: Told = { message: "", variant: "success", sent: [comment], reviewed: undefined };
+  const said = { sent: [comment], reviewed: undefined };
 
   expect(changesAfter(said, "Fix it.")).toStrictEqual([
     { kind: "sent", comments: [comment] },
@@ -163,7 +179,7 @@ test("a review sent of a worktree that couldn't be kept says nothing of one", ()
 });
 
 test("the worktree reviewed stays the one it was where nothing was sent", () => {
-  const said: Told = { message: "", variant: "warning", sent: [], reviewed };
+  const said = { sent: [], reviewed };
 
   expect(changesAfter(said, "Fix it.")).toStrictEqual([]);
 });

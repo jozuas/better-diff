@@ -334,6 +334,7 @@ test("a send that fails says why, and has sent nothing", async () => {
     variant: "error",
     sent: [],
     reviewed: undefined,
+    handing: undefined,
   });
   await expect(told([comment], other)).resolves.toMatchObject({
     message: "Couldn't send feedback: gone",

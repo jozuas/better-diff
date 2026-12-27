@@ -120,7 +120,7 @@ type OnGitHub = Pick<ListedThread, "thread">;
 
 // When a thread was last sent, where there's still something to say of that: until it's resolved, or
 // has a comment the agent wasn't sent, by someone other than the viewer.
-function sentOf(
+export function sentOf(
   { thread }: OnGitHub,
   kept: readonly HandedThread[],
   viewer: string | undefined,

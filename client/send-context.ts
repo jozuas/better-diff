@@ -2,6 +2,8 @@ import { createContext } from "react";
 
 import type { PullThread } from "../shared/pull-threads";
 import type { Answered } from "./answered";
+import type { ReviewComment } from "./comments";
+import type { Handing } from "./feedback";
 import type { HandedNote, SendAll } from "./handed";
 
 // What sends threads of the branch's pull request to agents.
@@ -20,6 +22,9 @@ export interface SendsThreads {
   // Whether what changes from when anything's sent to an agent is what's changed since, as it isn't
   // while one still has threads sent before.
   startsAnew: boolean;
+  // Has the threads that the agent has, or had, on the files of the comments, be ones it was sent again, as
+  // those went to it in a review.
+  onReviewed: (comments: readonly ReviewComment[], handing: Handing) => void;
 }
 
 // Stryker disable next-line ObjectLiteral,ArrayDeclaration,BooleanLiteral,StringLiteral: never read, as said below.
@@ -35,4 +40,5 @@ export const SendsThreadsContext = createContext<SendsThreads>({
   onSendAll: () => {},
   // Stryker disable next-line BooleanLiteral: so does what sends anything.
   startsAnew: true,
+  onReviewed: () => {},
 });

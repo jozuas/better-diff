@@ -19,9 +19,11 @@ import type { ReviewChange } from "../shared/review";
 import { fileVersionsRpc, keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
 import { agentServer } from "./agent-server";
 import { agentsNowQueries } from "./agents-now";
-import type { AgentServer, Destination } from "./feedback";
+import type { ReviewComment } from "./comments";
+import type { AgentServer, Destination, Handing } from "./feedback";
 import { focusedRect, useFocusReturn } from "./focus-return";
 import { agentsToRead, handedOf, KeptHandedContext } from "./handed";
+import { handedAgain } from "./handing";
 import { KeyHintsContext } from "./hint-store";
 import type { Rect } from "./menu";
 import { oneAfterAnother } from "./one-at-a-time";
@@ -117,11 +119,18 @@ function useHanded(
     starts,
     onChange,
     onHanded,
+    listed,
+    sentBefore: { kept, viewer },
   });
 
   async function send(sent: ThreadsToSend, to: Destination, note: string): Promise<boolean> {
-    const { server: now, starts: isAnew } = latest.current;
-    const told = await threadsTo(now, sent, to, { note, starts: isAnew });
+    const { server: now, starts: isAnew, sentBefore } = latest.current;
+
+    const told = await threadsTo(now, sent, to, {
+      note,
+      starts: isAnew,
+      before: sentBefore,
+    });
 
     latest.current.toast.show(told.message, { variant: told.variant });
     latest.current.onChange(...reviewAfter(told));
@@ -147,6 +156,17 @@ function useHanded(
     starts,
     sending,
     replies,
+    onReviewed: useCallback(
+      (comments: readonly ReviewComment[], handing: Handing) => {
+        const { listed: now, sentBefore } = latest.current;
+        const again = handedAgain(now, comments, handing, sentBefore);
+
+        if (again.length > 0) {
+          latest.current.onHanded({ kind: "handed", threads: again });
+        }
+      },
+      [latest],
+    ),
     // Calls `onSent` once they are.
     onSend: (sent: ThreadsToSend, to: Destination, note: string, onSent: () => void) => {
       setSending((before) => sendingAlso(before, sent, to));
@@ -222,7 +242,7 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
   const server = useMemo(() => agentServer(paseo, workspace), [paseo, workspace]);
   const [shows, setShows] = useState(false);
   const handed = useHanded(server, props, shows);
-  const { notes, answered, all, starts, onSend } = handed;
+  const { notes, answered, all, starts, onReviewed, onSend } = handed;
   const { asked, note, onAsk, onNote, onSent, onClose } = useAsking(handed, panel);
   const hints = useContext(KeyHintsContext);
   const hasUnresolved = all.threads.length > 0;
@@ -243,8 +263,9 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
         onAsk(all.threads, besideFocus());
       },
       startsAnew: starts,
+      onReviewed,
     };
-  }, [notes, answered, all, starts, listed, onAsk, panel]);
+  }, [notes, answered, all, starts, onReviewed, listed, onAsk, panel]);
 
   useLayoutEffect(
     () => keys.addThreadSending(() => onAsk(all.threads, cornerOf(rectOf(panel)))),

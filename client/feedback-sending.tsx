@@ -104,8 +104,8 @@ function useReviewServer({
 // all those finished are, the review closes.
 function useSend(review: SendingProps): (agents: AgentServer, to: Destination) => Promise<void> {
   const server = useReviewServer(review);
-  const { startsAnew: starts } = useContext(SendsThreadsContext);
-  const latest = useLatest({ ...review, starts });
+  const { startsAnew: starts, onReviewed } = useContext(SendsThreadsContext);
+  const latest = useLatest({ ...review, starts, onReviewed });
 
   return async (agents, to) => {
     const { message, messageTo, directory, onChange, starts: isAnew } = latest.current;
@@ -119,8 +119,9 @@ function useSend(review: SendingProps): (agents: AgentServer, to: Destination) =
 
       onChange(...changesAfter(told, message));
 
-      if (told.sent.length > 0) {
+      if (told.handing !== undefined) {
         latest.current.onSent({ to: calledTo(to), comments: told.sent, message, messageTo });
+        latest.current.onReviewed(told.sent, told.handing);
       }
 
       const isAll = told.sent.length === comments.length;

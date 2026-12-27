@@ -43,7 +43,7 @@ const all = { pull, threads, replies: [] };
 
 const alone = { ...all, threads: one };
 
-const plain = { note: "", starts: true };
+const plain = { note: "", starts: true, before: { kept: [], viewer: "ada" } };
 
 const now = Date.UTC(2026, 11, 1);
 

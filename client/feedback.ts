@@ -18,6 +18,8 @@ import type {
   Recipient,
   ReviewComment,
 } from "./comments";
+import { versionsAt } from "./file-versions";
+import type { VersionReader } from "./file-versions";
 import { leftSaid } from "./left-said";
 import type { LeftWords } from "./left-said";
 import type { ReviewAttachment } from "./located";
@@ -82,11 +84,10 @@ export interface AgentServer {
 
 // What keeps the worktree as it is, for something that's about to be sent, and gives the tree it's
 // kept as, and what has that be the worktree reviewed once it's been sent, and says whether it's
-// still kept, and what gives the versions of the files at the paths that it has.
-export interface WorktreeKeeper {
+// still kept, and what gives the versions of its files.
+export interface WorktreeKeeper extends VersionReader {
   keepWorktree: () => Promise<{ tree: string }>;
   keepReviewed: (tree: string) => Promise<{ kept: boolean }>;
-  readVersions: (paths: readonly string[]) => Promise<{ versions: string[] }>;
 }
 
 // What sending feedback reaches the daemon with: agents, what keeps the worktree, a file's diff, and
@@ -230,11 +231,18 @@ export function heardAt(agent: AgentNow | null): number {
 // How a message went to an agent: to which, and what it's called, whether it's queued until the turn
 // it's taking ends, or else sent, and when it had last been sent anything before, or null for one
 // started with it.
-export interface Went {
+interface Went {
   agent: string;
   title: string;
   queued: boolean;
   after: number | null;
+}
+
+// How something went to an agent, when it was sent, in milliseconds since 1970, and the versions the
+// files it's of were then, by their paths, so far as they could be read.
+export interface Handing extends Went {
+  sent: number;
+  versions: ReadonlyMap<string, string>;
 }
 
 // Sends the message to the agent, with the review, if it has one, or starts a new one with it, and
@@ -287,6 +295,8 @@ export interface Told {
   variant: "success" | "warning" | "error";
   sent: readonly ReviewComment[];
   reviewed: ReviewedWorktree | "still" | undefined;
+  // How they went to the agent, where any did.
+  handing: Handing | undefined;
 }
 
 // The worktree as it is, kept for the changes since to be read from, or undefined where it can't
@@ -354,10 +364,16 @@ export async function feedbackTo(
   const prompt = bodyOf(message) ?? reviewPrompt;
 
   try {
-    const [{ attachments, sent, unsent }, worktree] = await Promise.all([
+    const [{ attachments, sent, unsent }, worktree, versions] = await Promise.all([
       reviewNow(server, directory, comments),
       starts ? worktreeKept(server) : ("still" as const),
+      versionsAt(
+        server,
+        comments.map(({ path }) => path),
+      ),
     ]);
+
+    const at = Date.now();
 
     const went =
       attachments.length === 0 ? undefined : await sentTo(server, to, prompt, attachments);
@@ -369,6 +385,7 @@ export async function feedbackTo(
       variant: went === undefined ? "warning" : "success",
       sent,
       reviewed: went === undefined ? undefined : await reviewedSince(server, worktree),
+      handing: went && { ...went, sent: at, versions },
     };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -378,6 +395,7 @@ export async function feedbackTo(
       variant: "error",
       sent: [],
       reviewed: undefined,
+      handing: undefined,
     };
   }
 }
@@ -386,7 +404,10 @@ export async function feedbackTo(
 // no longer pend, but for those changed since, the worktree they were sent of, if it was kept, is the
 // one last reviewed, unless the one before still is, and once some are, the message is empty again,
 // unless it's changed since.
-export function changesAfter({ sent, reviewed }: Told, sentWith: string): ReviewChange[] {
+export function changesAfter(
+  { sent, reviewed }: Pick<Told, "sent" | "reviewed">,
+  sentWith: string,
+): ReviewChange[] {
   if (sent.length === 0) {
     return [];
   }

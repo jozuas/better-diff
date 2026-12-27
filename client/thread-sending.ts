@@ -7,7 +7,9 @@ import type { ReviewChange, ReviewedWorktree } from "../shared/review";
 import { fileName } from "./copy";
 import { reviewedOf, sentTo, wentTo, worktreeKept } from "./feedback";
 import type { AgentServer, Destination, WorktreeKeeper } from "./feedback";
-import { handedWith, versionsAt } from "./handing";
+import { versionsAt } from "./file-versions";
+import { handedWith } from "./handing";
+import type { SentBefore } from "./handing";
 import type { PullRead, PullThreads } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
 import { treeReviewed } from "./since-review";
@@ -79,11 +81,12 @@ export function threadsSaid({ threads }: Pick<ThreadsToSend, "threads">): string
   return first !== undefined && others.length === 0 ? first : `${threads.length} threads`;
 }
 
-// What threads are sent with: what the user adds, and whether what changes from now on is what's
-// changed since, as it isn't while an agent has threads sent before.
+// What threads are sent with: what the user adds, whether what changes from now on is what's changed
+// since, as it isn't while an agent has threads sent before, and those sent before.
 interface SentWith {
   note: string;
   starts: boolean;
+  before: SentBefore;
 }
 
 // What came of sending threads to an agent, as the panel says it, the threads it was sent, and the
@@ -118,7 +121,7 @@ export async function threadsTo(
   server: AgentServer & WorktreeKeeper,
   asked: ThreadsToSend,
   to: Destination,
-  { note, starts }: SentWith,
+  { note, starts, before }: SentWith,
 ): Promise<ThreadsTold> {
   const { threads } = asked;
 
@@ -139,7 +142,7 @@ export async function threadsTo(
     return {
       message: wentTo(threads.length === 1 ? "Thread" : `${threads.length} threads`, to, went),
       variant: "success",
-      handed: threads.map((each) => handedWith(each, { ...went, sent, versions })),
+      handed: threads.map((each) => handedWith(each, { ...went, sent, versions }, before)),
       reviewed: reviewed && { ...reviewed, of: "threads" },
     };
   } catch (error) {
