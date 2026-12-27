@@ -43,60 +43,6 @@ function doneBy(command: CommandIn<"thread">, given: Partial<ThreadKeys> = {}, o
   return its ? did : [...did, ["not its own"]];
 }
 
-test("with focus on a thread, keys move to the thread after it and before it, and back to its lines, and open it on GitHub, and send it to an agent", () => {
-  expect(doneBy("nextThread")).toStrictEqual([["step", 1]]);
-  expect(doneBy("previousThread")).toStrictEqual([["step", -1]]);
-  expect(doneBy("toLines")).toStrictEqual([["lines"]]);
-  expect(doneBy("onGitHub")).toStrictEqual([["GitHub"]]);
-  expect(doneBy("send")).toStrictEqual([["send"]]);
-});
-
-test("keys reply to a thread and resolve it where GitHub lets the viewer, and else do nothing", () => {
-  expect([doneBy("reply"), doneBy("resolve")]).toStrictEqual([[["reply"]], [["resolve"]]]);
-  expect([
-    doneBy("reply", { canReply: false }),
-    doneBy("resolve", { canResolve: false }),
-  ]).toStrictEqual([[], []]);
-});
-
-test("pressing Enter on a thread's button is the button's, rather than a reply, and the other keys are the thread's", () => {
-  expect(doneBy("reply", {}, false)).toStrictEqual([["not its own"]]);
-  expect(doneBy("resolve", {}, false)).toStrictEqual([["resolve"]]);
-});
-
-test("the arrows unfold a resolved thread that's folded, and fold one that isn't, or from any other, or one that's folded, go back to its lines, and the right one shows all of one that isn't folded", () => {
-  const folded = { isResolved: true, isFolded: true };
-  const unfolded = { isResolved: true, isFolded: false };
-
-  expect([doneBy("unfold", folded), doneBy("fold", folded)]).toStrictEqual([
-    [["fold", false]],
-    [["lines"]],
-  ]);
-  expect([doneBy("unfold", unfolded), doneBy("fold", unfolded)]).toStrictEqual([
-    [["whole"]],
-    [["fold", true]],
-  ]);
-  expect([doneBy("unfold"), doneBy("fold")]).toStrictEqual([[["whole"]], [["lines"]]]);
-});
-
-test("the left arrow goes from a thread to its row, where the sidebar lists it, resolved or not", () => {
-  const did: Did = [];
-
-  const listed: Partial<ThreadKeys> = {
-    onRow: () => {
-      did.push(["row"]);
-
-      return true;
-    },
-  };
-
-  expect([doneBy("fold", listed), doneBy("fold", { ...listed, isResolved: true })]).toStrictEqual([
-    [],
-    [],
-  ]);
-  expect(did).toStrictEqual([["row"], ["row"]]);
-});
-
 // What notes what each key did, and what they all move focus with.
 function noted() {
   const did: Did = [];
@@ -140,6 +86,70 @@ function doneInRow(
 
   return its ? did : [...did, ["not its own"]];
 }
+
+test("with focus on a thread, keys move to the thread after it and before it, and back to its lines, and open it on GitHub, and send it to an agent", () => {
+  expect(doneBy("nextThread")).toStrictEqual([["step", 1]]);
+  expect(doneBy("previousThread")).toStrictEqual([["step", -1]]);
+  expect(doneBy("toLines")).toStrictEqual([["lines"]]);
+  expect(doneBy("onGitHub")).toStrictEqual([["GitHub"]]);
+  expect(doneBy("send")).toStrictEqual([["send"]]);
+});
+
+test("keys reply to a thread and resolve it where GitHub lets the viewer, and else do nothing", () => {
+  expect([doneBy("reply"), doneBy("resolve")]).toStrictEqual([[["reply"]], [["resolve"]]]);
+  expect([
+    doneBy("reply", { canReply: false }),
+    doneBy("resolve", { canResolve: false }),
+  ]).toStrictEqual([[], []]);
+});
+
+test("the key that writes on lines, M, replies to a thread as Enter does, with focus on it or on one of its buttons, and to a listed one, where GitHub lets the viewer", () => {
+  for (const own of [true, false]) {
+    expect(doneBy("comment", {}, own)).toStrictEqual([["reply"]]);
+    expect(doneInRow("comment", {}, own)).toStrictEqual([["reply"]]);
+  }
+
+  expect(doneBy("comment", { canReply: false })).toStrictEqual([]);
+  expect(doneInRow("comment", { canReply: false })).toStrictEqual([]);
+});
+
+test("pressing Enter on a thread's button is the button's, rather than a reply, and the other keys are the thread's", () => {
+  expect(doneBy("reply", {}, false)).toStrictEqual([["not its own"]]);
+  expect(doneBy("resolve", {}, false)).toStrictEqual([["resolve"]]);
+});
+
+test("the arrows unfold a resolved thread that's folded, and fold one that isn't, or from any other, or one that's folded, go back to its lines, and the right one shows all of one that isn't folded", () => {
+  const folded = { isResolved: true, isFolded: true };
+  const unfolded = { isResolved: true, isFolded: false };
+
+  expect([doneBy("unfold", folded), doneBy("fold", folded)]).toStrictEqual([
+    [["fold", false]],
+    [["lines"]],
+  ]);
+  expect([doneBy("unfold", unfolded), doneBy("fold", unfolded)]).toStrictEqual([
+    [["whole"]],
+    [["fold", true]],
+  ]);
+  expect([doneBy("unfold"), doneBy("fold")]).toStrictEqual([[["whole"]], [["lines"]]]);
+});
+
+test("the left arrow goes from a thread to its row, where the sidebar lists it, resolved or not", () => {
+  const did: Did = [];
+
+  const listed: Partial<ThreadKeys> = {
+    onRow: () => {
+      did.push(["row"]);
+
+      return true;
+    },
+  };
+
+  expect([doneBy("fold", listed), doneBy("fold", { ...listed, isResolved: true })]).toStrictEqual([
+    [],
+    [],
+  ]);
+  expect(did).toStrictEqual([["row"], ["row"]]);
+});
 
 const moving = [
   ["down", ["step", 1]],

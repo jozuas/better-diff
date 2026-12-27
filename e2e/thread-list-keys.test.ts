@@ -2,7 +2,7 @@ import { threadComment } from "../test/pull-threads";
 import { expect, test } from "./fixtures";
 import { hint, strip } from "./keyboard";
 import { line, openFile } from "./panel";
-import { changeA, changeAAndB } from "./review";
+import { changeA, changeAAndB, saveWithEnter } from "./review";
 import {
   answerGitHub,
   buttonIn,
@@ -127,6 +127,43 @@ test("Enter on a thread's row replies under its line, or in the row where no dif
 
   await expect(threadRow(page, "linus")).toBeFocused();
   await expect(pendingReply(listedThread(page, "linus"), "Gone since")).toBeVisible();
+});
+
+test("M replies to a thread, as Enter does, with focus on it under its line, or on its row, with focus back there once the reply's saved", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(2) }]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await expect(threadOf(page, "grace")).toBeVisible();
+  await page.keyboard.press("t");
+  await expect(threadOf(page, "grace")).toBeFocused();
+  await page.keyboard.press("m");
+
+  await expect(replyEditor(page)).toBeFocused();
+  await expect(replyEditor(page)).toHaveValue("");
+
+  await page.keyboard.type("So it's heard");
+  await saveWithEnter(page);
+
+  await expect(threadOf(page, "grace")).toBeFocused();
+
+  await page.keyboard.press("ArrowLeft");
+  await expect(pullTab(page)).toBeVisible();
+  await page.keyboard.press("p");
+  await threadRow(page, "grace").focus();
+  await page.keyboard.press("m");
+
+  await expect(replyEditor(page)).toBeFocused();
+
+  await page.keyboard.type("And read");
+  await saveWithEnter(page);
+
+  await expect(threadRow(page, "grace")).toBeFocused();
+  await expect(pendingReply(threadOf(page, "grace"), "And read")).toBeVisible();
 });
 
 test("Escape asks before it discards what's written of a reply in a thread's row, and once it's discarded, focus is back on the row", async ({

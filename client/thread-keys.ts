@@ -13,12 +13,18 @@ interface OnThread {
   onGitHub: () => void;
 }
 
-const onThread: Record<"reply" | "resolve" | "send" | "onGitHub", (keys: OnThread) => void> = {
-  reply: ({ canReply, onReply }) => {
-    if (canReply) {
-      onReply();
-    }
-  },
+function reply({ canReply, onReply }: OnThread): void {
+  if (canReply) {
+    onReply();
+  }
+}
+
+const onThread: Record<
+  "reply" | "comment" | "resolve" | "send" | "onGitHub",
+  (keys: OnThread) => void
+> = {
+  reply,
+  comment: reply,
   resolve: ({ canResolve, onResolve }) => {
     if (canResolve) {
       onResolve();

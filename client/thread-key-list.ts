@@ -18,7 +18,7 @@ export const threadKeyLines: readonly KeyLine[] = [
     commands: ["nextThread", "previousThread"],
     does: "Move from a thread to the next, or the one before",
   },
-  { place: "thread", commands: ["reply"], does: "Reply to the thread" },
+  { place: "thread", commands: ["reply", "comment"], does: "Reply to the thread" },
   {
     place: "reply",
     commands: ["saveAndResolve"],
@@ -75,7 +75,7 @@ export const threadKeyLines: readonly KeyLine[] = [
     does: "Move into the listed thread in the diff, or unfold it, where no diff shows it",
   },
   { place: "threadItem", commands: ["fold"], does: "Fold the listed thread" },
-  { place: "threadItem", commands: ["reply"], does: "Reply to the listed thread" },
+  { place: "threadItem", commands: ["reply", "comment"], does: "Reply to the listed thread" },
   {
     place: "threadItem",
     commands: ["resolve"],
