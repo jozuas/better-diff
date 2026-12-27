@@ -637,11 +637,11 @@ So that whoever opens a colleague's branch sees what it's for before how.
   - One on a line of HEAD goes on the `RIGHT`, on the line the pull request's commit has it at.
   - One on a line of the worktree does too, by the line HEAD has it at.
 - Which line of the one is which of the other is read from the same diff in both directions, from GitHub's commit to the one here, so that a comment posted comes back as a thread on the line it was made on, however often the line is repeated.
-- GitHub takes no comment on a line its diff doesn't show, more than three lines from any change, though its own page does, and refuses a whole review with one. So some comments can't be posted, and the review says under each that can't what to do about it, and how many can't as it asks. So does the comment itself, muted, under what it says in the diff, and while it's written, beside the buttons of its box. On the viewer's own pull request, whose review goes to an agent first, each says that before it says what posting takes: "Sent to an agent with your review. To post it, push its line". A comment can't be posted where:
+- GitHub takes no comment on a line its diff doesn't show, more than three lines from any change, though its own page does, and refuses a whole review with one. So some comments can't be posted, and the review says under each that can't why, and what to do about it, and how many can't as it asks. So does the comment itself, muted, under what it says in the diff, and while it's written, beside the buttons of its box. On the viewer's own pull request, whose review goes to an agent first, each says that before it says what posting takes: "Sent to an agent with your review. To post it, push its line". A comment can't be posted where:
   - its line isn't committed, "Commit and push its line to post it", or isn't pushed, "Push its line to post it",
   - the pull request has changed its line since, as where someone else pushed, "Its line was changed on GitHub: pull to post it", which leaves it on the line then in its place, where it can be posted,
-  - the pull request's base doesn't have its line, "The pull request's base doesn't have its line",
-  - or the pull request's diff doesn't show it, "GitHub takes comments only within three lines of a change".
+  - the pull request's base doesn't have its line, "Can't be posted: the pull request's base doesn't have its line. Put it in your message, or on a line it has",
+  - or the pull request's diff doesn't show it, "Can't be posted: GitHub takes comments only within three lines of a change. Put it in your message, or on a nearer line".
 
   It stays pending, and can still go to an agent. One that's no longer in its diffs can't be posted, nor sent to one: its box, as the review has for an edit of it, says "No longer in its diffs" rather than where it goes, as the review does of it once it's saved.
 

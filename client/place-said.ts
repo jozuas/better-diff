@@ -1,15 +1,17 @@
 import type { CommentPlace, Unpostable } from "../shared/posting";
 
-// Why a comment can't be posted, as what to do about it, where there's something: nothing of one whose
-// line is gone, as the review says so where its line would be.
+// Why a comment can't be posted, and what to do about it: nothing of one whose line is gone, as the
+// review says so where its line would be.
 const reasons: Record<Unpostable, string | undefined> = {
   gone: undefined,
-  unread: "Its diffs couldn't be read, so it can't be posted",
+  unread: "Can't be posted: its diffs couldn't be read. Put it in your message",
   uncommitted: "Commit and push its line to post it",
   unpushed: "Push its line to post it",
   changed: "Its line was changed on GitHub: pull to post it",
-  notInBase: "The pull request's base doesn't have its line",
-  outside: "GitHub takes comments only within three lines of a change",
+  notInBase:
+    "Can't be posted: the pull request's base doesn't have its line. Put it in your message, or on a line it has",
+  outside:
+    "Can't be posted: GitHub takes comments only within three lines of a change. Put it in your message, or on a nearer line",
   posted: "It's posted already",
 };
 

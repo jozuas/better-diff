@@ -169,7 +169,7 @@ function GoesTo({ said, theme }: GoesToProps): ReactElement {
   const { read } = useContext(PullReadContext);
 
   return (
-    <Text selectable={false} numberOfLines={1} style={styles.goes}>
+    <Text selectable={false} style={styles.goes}>
       {goesSaid(said, written, read)}
     </Text>
   );

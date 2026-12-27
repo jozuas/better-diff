@@ -199,7 +199,7 @@ test("the comments GitHub can't have stay pending as the others are posted, with
     "Commit and push its line to post it",
   );
   await expect(pending(opened, "Not shown there")).toContainText(
-    "GitHub takes comments only within three lines of a change",
+    "Can't be posted: GitHub takes comments only within three lines of a change. Put it in your message, or on a nearer line",
   );
   await expect(pending(opened, "Too loud")).toHaveCount(0);
 

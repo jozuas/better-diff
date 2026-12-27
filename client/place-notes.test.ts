@@ -17,7 +17,7 @@ function not(why: Unpostable): CommentPlace {
 const unpushed = { said: "Push its line to post it", isWarning: false };
 
 const outside = {
-  said: "GitHub takes comments only within three lines of a change",
+  said: "Can't be posted: GitHub takes comments only within three lines of a change. Put it in your message, or on a nearer line",
   isWarning: false,
 };
 
