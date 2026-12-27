@@ -141,6 +141,35 @@ function lastInstead(on: LineOnSide, versions: Versions): Found | undefined {
   return between && { version, line: Math.max(1, between.after - 1), isIt: false };
 }
 
+// Whether a line found in a version before its own leaves the first of its comment's lines behind, as
+// their own version still has that, and that one doesn't.
+function leavesFirst(
+  { version }: Found,
+  target: CommentTarget,
+  start: LineOnSide,
+  versions: Versions,
+): boolean {
+  const own = versionOf(target);
+
+  return (
+    versionOf(start) === own &&
+    foundIn(start, [own], versions) !== undefined &&
+    foundIn(start, [version], versions) === undefined
+  );
+}
+
+// Where the last of a comment's lines is: in the first of the versions that has it, but on what's in its
+// place in its own where it would leave the first behind, as a diff shows what it adds after what it
+// removes, or where none has it.
+function lastOf(target: CommentTarget, versions: Versions): Found | undefined {
+  const { start } = target;
+  const found = foundIn(target, inTurn[versionOf(target)], versions);
+
+  return found === undefined || (start && leavesFirst(found, target, start, versions))
+    ? lastInstead(target, versions)
+    : found;
+}
+
 // The first of the lines that have the place of the first of a comment's lines, in the version its last
 // is in.
 function firstInstead(
@@ -270,8 +299,7 @@ export function placeOf(target: CommentTarget, versions: Versions | undefined): 
     return undefined;
   }
 
-  const last =
-    foundIn(target, inTurn[versionOf(target)], versions) ?? lastInstead(target, versions);
+  const last = lastOf(target, versions);
 
   if (last === undefined) {
     return undefined;

@@ -163,7 +163,7 @@ test("a comment on several lines whose first is only in HEAD is from it there, a
   });
 });
 
-test("a comment on several lines whose last is only in HEAD is from its first there too, or in the worktree where only that has it", () => {
+test("a comment on several lines whose last is only in HEAD is on both there, or where only the worktree has its first, on what's in its last's place there", () => {
   const now = replaced("d", 1, "x");
 
   expect(nowOn(on("d", "b"), versionsOf(lines, now))).toStrictEqual({
@@ -174,11 +174,17 @@ test("a comment on several lines whose last is only in HEAD is from its first th
     base: undefined,
     change: { how: "changed", isSeveral: true, was: [] },
   });
-  expect(nowOn(on("d", "b"), versionsOf(replaced("b", 1), now))).toMatchObject({
+  expect(nowOn(on("d", "b"), versionsOf(replaced("b", 1), now))).toStrictEqual({
     on: [
       ["new", 2],
-      ["old", 3],
+      ["new", 4],
     ],
+    base: undefined,
+    change: { how: "changed", isSeveral: true, was: was("b", "c", "-d") },
+  });
+  expect(nowOn(on("d", "c"), versionsOf(replaced("c", 1, "C"), replaced("d", 1)))).toMatchObject({
+    on: [["new", 3]],
+    change: { how: "changed", was: was("c", "-d") },
   });
 });
 

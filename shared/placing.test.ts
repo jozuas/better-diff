@@ -307,6 +307,20 @@ test("a comment on several lines of one version is never on lines whose first is
   );
 });
 
+test("a comment on several lines of the worktree never goes from one the uncommitted changes add to one they remove, which a diff shows before it", () => {
+  fc.assert(
+    fc.property(
+      severalChanged,
+      fc.array(fewTexts, { maxLength: 6 }),
+      ({ texts, from, to, changed }, head) => {
+        const placed = placedIn(commentFrom(texts, from % to, to), { head, worktree: changed });
+
+        expect([placed?.start?.side, placed?.side]).not.toStrictEqual(["new", "old"]);
+      },
+    ),
+  );
+});
+
 test("a comment from a line of HEAD to one of the worktree is on them whichever's number is greater, as lines of different versions come in no order", () => {
   const comment = {
     ...commentOn(["p", "q", "r", "s", "t"], 4),
