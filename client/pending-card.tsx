@@ -125,11 +125,13 @@ export function PendingCard({
       theme={theme}
     >
       <Description id={description}>{described}</Description>
-      <View style={styles.header}>
-        <RangeLabel target={target} theme={theme} />
-        <Text selectable={false} style={styles.pending}>
-          {mark}
-        </Text>
+      <View style={[styles.header, styles.asking]}>
+        <View style={styles.marks}>
+          <RangeLabel target={target} theme={theme} />
+          <Text selectable={false} style={styles.pending}>
+            {mark}
+          </Text>
+        </View>
         <IconButton
           label={`Edit ${kind}`}
           icon="Pencil"

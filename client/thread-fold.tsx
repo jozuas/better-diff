@@ -64,8 +64,10 @@ function Fold({ isFolded, onFold, children, ...folded }: ThreadFoldProps): React
       >
         {({ hovered }) => (
           <View style={[styles.foldRow, hovered && styles.hovered]}>
-            <Icon name={chevron} size={buttonIcon} color={theme.colors.foregroundMuted} />
-            <Text selectable={false} style={styles.resolved}>
+            <View style={styles.chevron}>
+              <Icon name={chevron} size={buttonIcon} color={theme.colors.foregroundMuted} />
+            </View>
+            <Text selectable={false} numberOfLines={1} style={styles.resolved}>
               {said}
             </Text>
             {isFolded ? <Folded {...folded} /> : null}

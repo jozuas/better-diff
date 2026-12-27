@@ -23,11 +23,24 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     focused: { borderColor: theme.colors.accent },
     // Its buttons, taller than what's beside them, take no more room than that.
     header: { flexDirection: "row", alignItems: "center", gap: 4, marginVertical: -4 },
+    // The same, where the last button asks for confirmation. Where there's no room for what it asks, the
+    // rest is under it, so that it's still where it was pressed.
+    asking: { flexWrap: "wrap-reverse", justifyContent: "flex-end" },
+    // What's not yet sent is on, and that it's not, beside its buttons.
+    marks: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 60,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      columnGap: 4,
+    },
     // The edge of what's not yet sent, by which it's told from what others see too, and what says so.
     unsent: { borderLeftWidth: 3, borderLeftColor: theme.colors.statusWarning },
     sent: {},
     pending: {
-      marginRight: "auto",
+      flexShrink: 0,
       fontSize: fonts.small,
       fontWeight: "600",
       color: theme.colors.statusWarning,
@@ -85,9 +98,18 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     // Over a thread that's resolved, and all there is of one that's folded.
     fold: { flex: 1, borderRadius: 4 },
     foldRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    // The SVG would shrink with what's beside it. A View doesn't.
+    chevron: { width: fonts.buttonIcon, height: fonts.buttonIcon },
     hovered: { opacity: 0.8 },
-    resolved: { flexShrink: 0, fontSize: fonts.small, color: theme.colors.foregroundMuted },
-    start: { flexShrink: 1, fontSize: fonts.small, color: theme.colors.foregroundMuted },
+    // Cut short only once there's no room left for how the thread starts, which takes what this leaves.
+    resolved: { flexShrink: 1, fontSize: fonts.small, color: theme.colors.foregroundMuted },
+    start: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+      fontSize: fonts.small,
+      color: theme.colors.foregroundMuted,
+    },
     // The replies pending to a thread.
     replies: { gap: 6 },
     // What replies to a thread, and resolves it, at its end.

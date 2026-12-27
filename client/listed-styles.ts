@@ -22,7 +22,16 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       fontWeight: "600",
       color: theme.colors.foreground,
     },
-    row: { flexDirection: "row", alignItems: "flex-start", gap: 2, paddingRight: 8 },
+    // Where there's no room for what its last button asks, the rest is under that, so that it's still where
+    // it was pressed. Reversed, what ends is at the top.
+    row: {
+      flexDirection: "row",
+      flexWrap: "wrap-reverse",
+      alignItems: "flex-end",
+      justifyContent: "flex-end",
+      gap: 2,
+      paddingRight: 8,
+    },
     link: { flex: 1, borderRadius: 4, overflow: "hidden" },
     content: { gap: 2, paddingLeft: 12, paddingRight: 4, paddingVertical: 4 },
     hovered: { backgroundColor: theme.colors.surface2 },
