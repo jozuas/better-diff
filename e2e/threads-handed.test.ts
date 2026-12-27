@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { threadComment } from "../test/pull-threads";
 import { writeFile } from "../test/repository";
 import { showTab } from "./commits";
 import { expect, test } from "./fixtures";
@@ -141,7 +142,7 @@ test("a thread queued behind a turn that's stopped says the agent hasn't started
   await expect(buttonIn(pullIn(page), "Send 2 to agent")).toBeVisible();
 });
 
-test("a thread's resolving, or a comment on it since, takes away which agent it was sent to", async ({
+test("a thread's resolving, or someone else's comment on it since, takes away which agent it was sent to", async ({
   agents,
   app,
   page,
@@ -250,6 +251,45 @@ test("once threads are sent, what's changed since is told from then, but while a
   await showTab(page, "Commits");
 
   await expect(sinceSentRow(page, true)).toBeVisible();
+});
+
+test("on the viewer's own pull request, a thread they've answered still says what the agent did, and isn't among those sent together", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  const answered = { comments: [threadComment({ id: "c9", author: "ada", body: "Thanks" })] };
+
+  function answeredBy(author: string) {
+    return threadBy(author, {
+      comments: [...threadBy(author).comments, ...answered.comments],
+    });
+  }
+
+  changeA(repository);
+
+  const github = await answerGitHub(page, threads());
+
+  github.read = { isOwn: true };
+  await openA(page, app);
+  await agents.start("Reviewer");
+  await send(page, "grace", "Reviewer");
+  await expect(threadOf(page, "grace")).toContainText("Reviewer finished", { timeout: 15_000 });
+
+  github.threads = [answeredBy("grace"), threadBy("linus")];
+  await page.reload();
+  await showPull(page);
+
+  await expect(threadOf(page, "grace")).toContainText("Thanks");
+  await expect(threadOf(page, "grace")).toContainText("Reviewer finished");
+  await expect(buttonIn(pullIn(page), "Send 1 to agent")).toBeVisible();
+
+  github.threads = [answeredBy("grace"), answeredBy("linus")];
+  await page.reload();
+  await expect(threadRow(page, "linus")).toContainText("Thanks");
+
+  await expect(pullIn(page).getByRole("button", { name: /^Send (?:\d|all)/u })).toHaveCount(0);
 });
 
 // An element on the page, which the tests typecheck without the DOM library to describe.

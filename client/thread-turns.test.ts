@@ -4,7 +4,15 @@ import { expect, test } from "vitest";
 import type { PullThread, ThreadComment } from "../shared/pull-threads";
 import { pullReview, pullReviews } from "../test/pull-reviews";
 import { pullThread, pullThreads, threadComment } from "../test/pull-threads";
-import { isHidden, isNew, isUnresolved, isWaiting, lastWordOf, newIn } from "./thread-turns";
+import {
+  isHidden,
+  isNew,
+  isUnresolved,
+  isWaiting,
+  lastSaid,
+  lastWordOf,
+  newIn,
+} from "./thread-turns";
 
 // The viewer, who isn't the pull request's author unless said otherwise.
 const viewer = "ada";
@@ -55,6 +63,14 @@ test("an unresolved thread waits for the viewer while someone else has the last 
       }
     }),
   );
+});
+
+test("the last comment of a thread is the last GitHub doesn't hide", () => {
+  const thread = threadBy(["grace", "linus"]);
+
+  expect(lastSaid(thread)?.author).toBe("linus");
+  expect(lastSaid(hiding(thread, 1))?.author).toBe("grace");
+  expect(lastSaid(hiding(thread))).toBeUndefined();
 });
 
 test("no thread waits for the viewer once they've had the last word in it, or resolved it", () => {

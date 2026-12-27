@@ -1,11 +1,14 @@
 import { expect, test } from "vitest";
 
-import { agentNow, handedOne, known, knownOf, listed } from "../test/handed";
+import type { HandedThread } from "../shared/handed";
+import { agentNow, handedOne, known, knownOf, listed, reader } from "../test/handed";
 import { pullThread, threadComment } from "../test/pull-threads";
 import { handedOf, sendAllLook } from "./handed";
 import { listedThreads } from "./pull-threads";
 
 const [first, second] = listed;
+
+const { viewer } = reader;
 
 const sendsSecond = { threads: [second], isAgain: false, label: "Send 1 to agent" };
 
@@ -63,7 +66,57 @@ test("there's none to send once they're all resolved, or GitHub hides all that t
     kept: [],
     agents: new Map(),
     sending: new Map(),
+    reader,
   };
 
   expect(handedOf(given).all.threads).toStrictEqual([]);
+});
+
+// Threads by grace that the viewer has the last word in, then has written in, and then grace alone has,
+// each sent to an agent if it's given, as it was before the viewer's word.
+const answered = listedThreads(
+  [["grace", viewer], ["grace", viewer, "grace"], ["grace"]].map((authors, at) =>
+    pullThread({
+      id: `t${at}`,
+      comments: authors.map((author, id) => threadComment({ id: `c${id}`, author })),
+    }),
+  ),
+  new Map(),
+);
+
+function sendsOf(isOwn: boolean, sent: Partial<HandedThread>[] = []): unknown[] {
+  const { all } = handedOf({
+    listed: answered,
+    kept: sent.map((each) => handedOne({ thread: "t0", last: "c0", ...each })),
+    agents: new Map(),
+    sending: new Map(),
+    reader: { viewer, isOwn },
+  });
+
+  return [all.label, ...all.threads.map(({ thread }) => thread.id)];
+}
+
+const ended = { at: 9000, failed: false };
+
+test("on the viewer's own pull request, sending the unresolved threads leaves out those they've answered, but one whose agent hasn't finished", () => {
+  expect(sendsOf(true)).toStrictEqual(["Send 2 to agent", "t1", "t2"]);
+  expect(sendsOf(false)).toStrictEqual(["Send 3 to agent", "t0", "t1", "t2"]);
+  expect(sendsOf(true, [{ ended }])).toStrictEqual(["Send 2 to agent", "t1", "t2"]);
+  expect(sendsOf(true, [{ ended: { ...ended, failed: true } }])).toStrictEqual([
+    "Send 3 to agent",
+    "t0",
+    "t1",
+    "t2",
+  ]);
+});
+
+test("once every thread that isn't answered is with an agent, sending them again leaves out those that are", () => {
+  const others = [
+    { thread: "t1", last: "c2", ended },
+    { thread: "t2", last: "c0" },
+  ];
+
+  expect(sendsOf(true, others)).toStrictEqual(["Send all again", "t1", "t2"]);
+  expect(sendsOf(true, [{}, ...others])).toStrictEqual(["Send all again", "t0", "t1", "t2"]);
+  expect(sendsOf(false, [{}, ...others])).toStrictEqual(["Send all again", "t0", "t1", "t2"]);
 });

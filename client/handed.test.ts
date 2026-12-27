@@ -3,7 +3,8 @@ import { expect, test } from "vitest";
 
 import type { HandedThread } from "../shared/handed";
 import { handedChangedBy } from "../shared/kept-handed";
-import { agentNow, handedOne, known, knownOf, listed } from "../test/handed";
+import type { PullThread } from "../shared/pull-threads";
+import { agentNow, handedOne, known, knownOf, listed, reader } from "../test/handed";
 import { pullThread, threadComment } from "../test/pull-threads";
 import type { AgentNow } from "./comments";
 import { agentsRead, agentsToRead, describedBy, handedOf, withAgentsSince } from "./handed";
@@ -24,6 +25,8 @@ function says(given: Partial<HandedThread>, agent?: AgentNow | null): unknown[] 
 }
 
 const { never } = { never: undefined };
+
+const { viewer } = reader;
 
 const running = { status: "running" } as const;
 
@@ -134,23 +137,42 @@ test("nothing's said of a thread that's resolved, or has a comment since it was 
 
   expect(known(kept).notes.size).toBe(0);
   expect(known(kept, { a1: agentNow({ heard: 1200 }) }).endings).toStrictEqual([]);
-  expect(agentsToRead(listed, kept)).toStrictEqual([]);
+  expect(agentsToRead(listed, kept, viewer)).toStrictEqual([]);
   expect(known([]).notes.size).toBe(0);
 });
 
-test("a thread is told of by its last comment", () => {
-  const two = pullThread({ comments: [threadComment(), threadComment({ id: "c2" })] });
-  const given = { listed: listedThreads([two], new Map()), agents: unread, sending: none };
+// Whether the thread says whom it was sent to, with its last comment then by that ID.
+function isTold(thread: PullThread, last: string, by = reader): boolean {
+  return handedOf({
+    listed: listedThreads([thread], new Map()),
+    agents: unread,
+    sending: none,
+    reader: by,
+    kept: [handedOne({ last })],
+  }).notes.has("t1");
+}
 
-  expect(handedOf({ ...given, kept: [handedOne()] }).notes.size).toBe(0);
-  expect(handedOf({ ...given, kept: [handedOne({ last: "c2" })] }).notes.size).toBe(1);
+// Threads the viewer writes in, and others, and which of its comments was its last as it was sent.
+const sentWithin = fc
+  .array(fc.constantFrom(viewer, "grace", null), { minLength: 1, maxLength: 5 })
+  .chain((authors) => fc.tuple(fc.constant(authors), fc.nat(authors.length - 1)));
+
+test("a thread says whom it was sent to until someone other than the viewer writes in it, once they're known", () => {
+  fc.assert(
+    fc.property(sentWithin, ([authors, at]) => {
+      const comments = authors.map((author, id) => threadComment({ id: `c${id}`, author }));
+      const thread = pullThread({ comments });
+      const since = authors.slice(at + 1);
+
+      expect(isTold(thread, `c${at}`)).toBe(since.every((by) => by === viewer));
+      expect(isTold(thread, `c${at}`, { viewer: "linus", isOwn: true })).toBe(since.length === 0);
+      expect(isTold(thread, "gone")).toBe(false);
+    }),
+  );
 });
 
 test("a thread without a comment left says nothing of when it was sent with one", () => {
-  const bare = listedThreads([pullThread({ comments: [] })], new Map());
-  const given = { listed: bare, agents: unread, sending: none };
-
-  expect(handedOf({ ...given, kept: [handedOne()] }).notes.size).toBe(0);
+  expect(isTold(pullThread({ comments: [] }), "c1")).toBe(false);
 });
 
 test("a thread being sent says so, whatever it said before, and since no time", () => {
@@ -170,14 +192,16 @@ test("an agent's read while its turn on a thread hasn't ended, once, as of when 
     handedOne({ thread: "t3", sent: 4000 }),
   ];
 
-  expect(agentsToRead(listed, kept)).toStrictEqual([{ agent: "a1", sent: 3000 }]);
-  expect(agentsToRead(listed, kept.toReversed())).toStrictEqual([{ agent: "a1", sent: 3000 }]);
-  expect(
-    agentsToRead(listed, [
-      handedOne({ ended: { at: 1, failed: false } }),
-      handedOne({ thread: "t2", agent: "a2" }),
-    ]),
-  ).toStrictEqual([{ agent: "a2", sent: 1000 }]);
+  const ended = [
+    handedOne({ ended: { at: 1, failed: false } }),
+    handedOne({ thread: "t2", agent: "a2" }),
+  ];
+
+  expect(agentsToRead(listed, kept, viewer)).toStrictEqual([{ agent: "a1", sent: 3000 }]);
+  expect(agentsToRead(listed, kept.toReversed(), viewer)).toStrictEqual([
+    { agent: "a1", sent: 3000 },
+  ]);
+  expect(agentsToRead(listed, ended, viewer)).toStrictEqual([{ agent: "a2", sent: 1000 }]);
 });
 
 test("the agents read are told by their IDs, those the host no longer has too, but for those not read yet", () => {
@@ -227,11 +251,11 @@ test("the first of the threads that agents still have is told of by when it was 
   const finished = agentNow({ heard: 2500 });
 
   expect([
-    withAgentsSince(threads, kept, unread),
-    withAgentsSince(threads, kept.toReversed(), new Map([["a1", agentNow(running)]])),
-    withAgentsSince(threads, kept, new Map([["a2", finished]])),
-    withAgentsSince(threads, kept.slice(1), new Map([["a2", finished]])),
-    withAgentsSince([], kept, unread),
+    withAgentsSince(threads, kept, unread, viewer),
+    withAgentsSince(threads, kept.toReversed(), new Map([["a1", agentNow(running)]]), viewer),
+    withAgentsSince(threads, kept, new Map([["a2", finished]]), viewer),
+    withAgentsSince(threads, kept.slice(1), new Map([["a2", finished]]), viewer),
+    withAgentsSince([], kept, unread, viewer),
   ]).toStrictEqual([2000, 2000, 3000, undefined, undefined]);
 });
 

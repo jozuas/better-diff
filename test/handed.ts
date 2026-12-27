@@ -3,6 +3,7 @@ import * as fc from "fast-check";
 import type { AgentNow } from "../client/comments";
 import { handedOf } from "../client/handed";
 import { listedThreads } from "../client/pull-threads";
+import type { Reader } from "../client/thread-turns";
 import type { HandedChange, HandedThread } from "../shared/handed";
 import { pullThread } from "./pull-threads";
 
@@ -45,13 +46,16 @@ export const listed = listedThreads(
 
 const none: ReadonlyMap<string, string> = new Map();
 
+// Who reads them, on someone else's pull request, though they wrote what's in them.
+export const reader: Reader = { viewer: "ada", isOwn: false };
+
 // What's known of the threads, once they were sent as kept, by the agents as last read, by their IDs.
 export function known(
   kept: readonly HandedThread[],
   agents: Record<string, AgentNow | null> = {},
   sending = none,
 ): ReturnType<typeof handedOf> {
-  return handedOf({ listed, kept, agents: new Map(Object.entries(agents)), sending });
+  return handedOf({ listed, kept, agents: new Map(Object.entries(agents)), sending, reader });
 }
 
 // The same, of the first thread, sent as given, by its agent as last read, if it has been.

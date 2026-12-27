@@ -81,17 +81,19 @@ function useHanded(
   const keepWorktree = useRpc(keepWorktreeRpc);
   const keepReviewed = useRpc(keepReviewedRpc);
   const { threads: kept, onChange: onHanded } = useContext(KeptHandedContext);
+  const { read: reader } = useContext(PullReadContext);
+  const viewer = reader?.viewer;
   const [sending, setSending] = useState(noneSent);
   const inTurn = useMemo(() => oneAfterAnother(), []);
-  const toRead = useMemo(() => agentsToRead(listed, kept), [listed, kept]);
+  const toRead = useMemo(() => agentsToRead(listed, kept, viewer), [listed, kept, viewer]);
 
   const agents = useQueries(
     useMemo(() => agentsNowQueries(server, toRead, shows), [server, toRead, shows]),
   );
 
   const handed = useMemo(
-    () => handedOf({ listed, kept, agents, sending }),
-    [listed, kept, agents, sending],
+    () => handedOf({ listed, kept, agents, sending, reader }),
+    [listed, kept, agents, sending, reader],
   );
 
   const { endings, isWith } = handed;

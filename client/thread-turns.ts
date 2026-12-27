@@ -10,6 +10,11 @@ function said({ comments }: Commented): ThreadComment[] {
   return comments.filter(({ hidden }) => hidden === null);
 }
 
+// The last comment of a thread, of those GitHub doesn't hide, if it has any.
+export function lastSaid(thread: Commented): ThreadComment | undefined {
+  return said(thread).at(-1);
+}
+
 // Whether GitHub hides all that a thread says.
 export function isHidden(thread: Commented): boolean {
   return said(thread).length === 0;
@@ -28,7 +33,7 @@ export function isWaiting(
   thread: Pick<PullThread, "comments" | "isResolved" | "resolvedBy">,
   { viewer, isOwn }: Reader,
 ): boolean {
-  const last = said(thread).at(-1);
+  const last = lastSaid(thread);
 
   if (last === undefined || last.author === viewer) {
     return false;
