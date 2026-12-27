@@ -270,7 +270,6 @@ export function FileBar(props: FileBarProps): ReactElement {
       style={[styles.fileBar, { minHeight }]}
       {...handlers}
     >
-      <Description id={described}>{isReviewed && reviewedSaid[isReviewed]}</Description>
       <Hinted
         focused={focused}
         hints={() =>
@@ -309,6 +308,7 @@ export function FileBar(props: FileBarProps): ReactElement {
           />
         </View>
       </View>
+      <Description id={described}>{isReviewed && reviewedSaid[isReviewed]}</Description>
     </View>
   );
 }

@@ -113,8 +113,8 @@ export function PartBox({
           )
         }
       />
-      <Description id={description}>{described}</Description>
       {children}
+      <Description id={description}>{described}</Description>
     </View>
   );
 }
