@@ -136,16 +136,19 @@ test(
 );
 
 test(
-  "a review asked to be posted twice at once is posted once, and settled only once it is",
+  "a review asked to be posted twice at once is posted once, and what came of it is said once it is, though that's asked before",
   async () => {
-    await withPending(async ({ keep, input, post, settle, posted, pending }) => {
+    await withPending(async ({ keep, input, post, cameOf, posted, pending }) => {
       keep({ comments: [commentOn({ side: "new", line: 5 })], message: "Hm" });
 
       const given = await input();
 
-      await expect(Promise.all([post(given), settle(), post(given)])).resolves.toMatchObject([
+      await expect(
+        Promise.all([post(given), cameOf(null), cameOf(given.attempt), post(given)]),
+      ).resolves.toMatchObject([
         { kind: "posted", comments: 1 },
-        true,
+        { isSettled: false, attempt: given.attempt, why: { kind: "posting" } },
+        { isSettled: true, came: { kind: "posted", comments: 1, hasMessage: true } },
         { kind: "stopped", why: "changed" },
       ]);
       expect(posted()).toMatchObject([{ state: "COMMENTED", body: "Hm" }]);

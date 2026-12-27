@@ -149,6 +149,9 @@ test("where the comments go is nowhere without the pull request's commits, and u
 
 const workspace = "wks_1";
 
+// A review that's being posted still.
+const isPosted = { isSettled: false, attempt: "a1", why: { kind: "posting" } } as const;
+
 test("whether posting is settled is asked for by the workspace and its pull request", async () => {
   const left = { isSettled: false, attempt: "a1" } as const;
   const ask = vi.fn<AskSettled>().mockResolvedValue(left);
@@ -167,10 +170,13 @@ test("whether posting is settled is asked for each time the panel shows, once it
   expect(settledQuery(workspace, pullRequest, false, ask, () => {}).enabled).toBe(false);
   expect(settledQuery(workspace, none, true, ask, () => {}).enabled).toBe(false);
   expect(
-    [{ isSettled: true, attempt: null }, { isSettled: false, attempt: "a1" }, unknown].map((data) =>
-      query.refetchInterval({ state: { data } }),
-    ),
-  ).toStrictEqual([false, 15_000, 15_000]);
+    [
+      { isSettled: true, attempt: null } as const,
+      { isSettled: false, attempt: "a1" } as const,
+      isPosted,
+      unknown,
+    ].map((data) => query.refetchInterval({ state: { data } })),
+  ).toStrictEqual([false, 15_000, 1000, 15_000]);
 });
 
 test("without a pull request, nothing's left of posting to one", async () => {
@@ -231,8 +237,8 @@ async function saidAfter(
 
         return answer;
       },
-      (came, of) => {
-        said.push([came, of.number]);
+      (came, of, attempt) => {
+        said.push([came, of.number, attempt]);
       },
     );
 
@@ -254,16 +260,22 @@ test("what came of a try is asked by the ID of the one that's left, and said onc
       { isSettled: true, came: nothing },
       { isSettled: true, came: null },
     ),
-  ).resolves.toStrictEqual({ asked: [null, null, "a1", "a1", null], said: [[nothing, 12]] });
+  ).resolves.toStrictEqual({ asked: [null, null, "a1", "a1", null], said: [[nothing, 12, "a1"]] });
+});
+
+test("a review that's being posted is asked about by its ID, which says what came of it once it's over", async () => {
+  await expect(
+    saidAfter(isPosted, { isSettled: true, came: nothing }, { isSettled: true, came: null }),
+  ).resolves.toStrictEqual({ asked: [null, "a1", null], said: [[nothing, 12, "a1"]] });
 });
 
 test("what came of a try is said where asking settles it at once, and that it's settled where it isn't known what", async () => {
   await expect(saidAfter({ isSettled: true, came: nothing })).resolves.toMatchObject({
-    said: [[nothing, 12]],
+    said: [[nothing, 12, null]],
   });
   await expect(
     saidAfter({ isSettled: false, attempt: null }, { isSettled: true, came: null }),
-  ).resolves.toMatchObject({ said: [[null, 12]] });
+  ).resolves.toMatchObject({ said: [[null, 12, null]] });
 });
 
 test("it's being found out whether posting is settled while it isn't, and is unknown until it's been asked, or where it couldn't be", () => {
@@ -272,7 +284,8 @@ test("it's being found out whether posting is settled while it isn't, and is unk
   expect([
     settledAsked({ data: { isSettled: true, attempt: null }, error: null }),
     settledAsked({ data: { isSettled: false, attempt: "a1" }, error: null }),
+    settledAsked({ data: isPosted, error: null }),
     settledAsked({ data, error: new Error("Disconnected") }),
     settledAsked({ data, error: null }),
-  ]).toStrictEqual(["settled", "checking", "unasked", "asking"]);
+  ]).toStrictEqual(["settled", "checking", "posting", "unasked", "asking"]);
 });

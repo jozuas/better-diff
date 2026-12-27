@@ -1,7 +1,8 @@
-import type { RpcOutput } from "@getpaseo/plugin";
+import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { expect, test } from "vitest";
 
-import type { settlePostingRpc } from "../shared/posting";
+import { startedAttempt } from "../shared/attempts-kept";
+import type { postReviewRpc, settlePostingRpc } from "../shared/posting";
 import { reviewHost } from "../test/review-host";
 import type { ReviewHost } from "../test/review-host";
 import { inTurn } from "../test/review-writes";
@@ -79,25 +80,23 @@ const reviews: GitHubReviews = {
 
 type Settled = RpcOutput<typeof settlePostingRpc>;
 
-// Settles what's left on the host at the time, where GitHub has no reviews of the viewer's, and says what
-// came of the attempt.
-async function settled(host: ReviewHost, now: number, attempt: string | null): Promise<Settled> {
-  const { settle } = postings(inTurns(), {
+const onBranch = { ...pullRequest, branch: "a", base: "b", isGitHub: true };
+
+function postingsAt(now: number): ReturnType<typeof postings> {
+  return postings(inTurns(), {
     reviewsOf: () => reviews,
     placesOf: unasked,
     keepPostedFrom: unasked,
     resolve: unasked,
     now: () => now,
   });
+}
 
-  const came = await settle(
-    {
-      workspace: "w",
-      pullRequest: { ...pullRequest, branch: "a", base: "b", isGitHub: true },
-      attempt,
-    },
-    host,
-  );
+// Settles what's left on the host at the time, where GitHub has no reviews of the viewer's, and says what
+// came of the attempt.
+async function settled(host: ReviewHost, now: number, attempt: string | null): Promise<Settled> {
+  const { settle } = postingsAt(now);
+  const came = await settle({ workspace: "w", pullRequest: onBranch, attempt }, host);
 
   return came;
 }
@@ -209,4 +208,73 @@ test("an attempt that posted replies has threads left to resolve only where one 
   expect(resolvingIn(attempts)).toMatchObject([
     ["one", { resolves: { host: "github.com", threads: [resolves] } }],
   ]);
+});
+
+// A review with nothing in it, which isn't posted.
+const empty: RpcInput<typeof postReviewRpc> = {
+  directory: "/w",
+  head: "a".repeat(40),
+  base: "b".repeat(40),
+  reviewBase: null,
+  hideWhitespace: false,
+  workspace: "w",
+  pullRequest: onBranch,
+  attempt: "one",
+  comments: [],
+  replies: [],
+  message: "",
+  verdict: "COMMENT",
+};
+
+test("that a review's being posted is said at once, and which attempt that is, to whoever asks of its workspace, until it's over", async () => {
+  const host = reviewHost();
+  const { post, settle } = postingsAt(0);
+  const ask = { workspace: "w", pullRequest: onBranch, attempt: null };
+
+  host.add("w");
+  host.add("other");
+
+  await expect(
+    Promise.all([
+      post(empty, host),
+      settle(ask, host),
+      settle({ ...ask, workspace: "other" }, host),
+    ]),
+  ).resolves.toStrictEqual([
+    { kind: "stopped", why: "changed", url: null },
+    { isSettled: false, attempt: "one", why: { kind: "posting" } },
+    isSettled(null),
+  ]);
+  await expect(settle(ask, host)).resolves.toStrictEqual(isSettled(null));
+});
+
+test("a review isn't being posted once that has failed, as where the host didn't have its workspace", async () => {
+  const host = reviewHost();
+  const { post, settle } = postingsAt(0);
+
+  await expect(post(empty, host)).rejects.toThrow("w");
+  host.add("w");
+
+  await expect(
+    settle({ workspace: "w", pullRequest: onBranch, attempt: null }, host),
+  ).resolves.toStrictEqual(isSettled(null));
+});
+
+test("the attempt that's started is read from what the workspace keeps, until it's over", async () => {
+  const host = reviewHost();
+  const on = postingOn(host.paseo, "w", inTurns());
+
+  function startedNow(): string | null {
+    return startedAttempt(host.metadata("w"));
+  }
+
+  host.add("w", { "another.posting.one": { state: "started" } });
+  expect(startedNow()).toBeNull();
+
+  await on.clear("before", startedAt(0), nothing);
+  await on.keep("one", startedAt(1));
+  expect(startedNow()).toBe("one");
+
+  await on.clear("one", startedAt(1), nothing);
+  expect(startedNow()).toBeNull();
 });

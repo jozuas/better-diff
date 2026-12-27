@@ -374,7 +374,8 @@ interface Postings {
   // hasn't the workspace, or stops answering, after which whether it was posted isn't known until it's
   // settled.
   post: Post;
-  // Settles what posting a workspace's reviews left where it stopped in between.
+  // Settles what posting a workspace's reviews left where it stopped in between, once none is being
+  // posted from it, though that one is, asked about none, is answered at once.
   settle: Settle;
 }
 
@@ -382,18 +383,30 @@ interface Postings {
 export function postings(inTurn: InTurn, around: Around = real): Postings {
   const oneAtATime = inTurns();
   const aroundServer = { ...around, own: new Set<string>() };
+  // The workspace of each attempt being made, or waiting its turn, by its ID.
+  const underWay = new Map<string, string>();
 
   return {
     post: async (input, { paseo }) => {
-      const answer = await oneAtATime(input.workspace, async () => {
-        const came = await post(postingOn(paseo, input.workspace, inTurn), aroundServer, input);
+      underWay.set(input.attempt, input.workspace);
 
-        return came;
-      });
+      try {
+        return await oneAtATime(input.workspace, async () => {
+          const came = await post(postingOn(paseo, input.workspace, inTurn), aroundServer, input);
 
-      return answer;
+          return came;
+        });
+      } finally {
+        underWay.delete(input.attempt);
+      }
     },
     settle: async ({ workspace, attempt }, { paseo }) => {
+      const [posting] = [...underWay].find(([, of]) => of === workspace) ?? [];
+
+      if (attempt === null && posting !== undefined) {
+        return { isSettled: false, attempt: posting, why: { kind: "posting" } };
+      }
+
       const settled = await oneAtATime(workspace, async () => {
         const answer = await settleLeft(postingOn(paseo, workspace, inTurn), aroundServer, attempt);
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { attemptKey, attemptsKept } from "../shared/attempts-kept";
 import { hash } from "../shared/comparison";
 import { keepingReplies, repliesKeptIn } from "../shared/kept-replies";
 import type { KeptReplies } from "../shared/kept-replies";
@@ -16,11 +17,6 @@ import type { Contents } from "./attempt-contents";
 import { readable } from "./kept";
 import { metadataOn } from "./workspace-metadata";
 import type { Host, InTurn, MetadataPatch } from "./workspace-metadata";
-
-// What the keys of a workspace's metadata that attempts to post its review are kept under start with,
-// each before the attempt's ID: under a key of its own, two copies of the plugin on a host never keep
-// one of them in place of another's.
-const prefix = "better-diff.posting.";
 
 // How many attempts that posted something a workspace keeps, the latest.
 const postedKept = 16;
@@ -77,12 +73,8 @@ export type Attempts = ReadonlyMap<string, Attempt>;
 
 // The attempts to post its review that a workspace's metadata keeps, by their IDs, or `unreadable`
 // where this version of the plugin can't read one, as one a later version kept.
-function attemptsIn(metadata: Metadata = {}): Attempts | "unreadable" {
-  const read = z.array(z.tuple([z.string(), attempt])).safeParse(
-    Object.entries(metadata)
-      .filter(([key]) => key.startsWith(prefix))
-      .map(([key, keeps]) => [key.slice(prefix.length), keeps]),
-  );
+function attemptsIn(metadata: Metadata | undefined): Attempts | "unreadable" {
+  const read = z.array(z.tuple([z.string(), attempt])).safeParse(attemptsKept(metadata));
 
   return read.success ? new Map(read.data) : "unreadable";
 }
@@ -113,7 +105,7 @@ export function cameOf(attempts: Attempts, id: string): Came | null {
 
 // What of a workspace's metadata keeps the attempt, or forgets it.
 function keepingAttempt(id: string, now: Attempt | null): MetadataPatch {
-  return { [`${prefix}${id}`]: now };
+  return { [attemptKey(id)]: now };
 }
 
 // What a workspace keeps that's posted, and the attempts to.
@@ -231,7 +223,7 @@ function keepingPosted(now: Postable, id: string, own: Posted): MetadataPatch {
     .slice(postedKept - 1);
 
   return {
-    ...Object.fromEntries(forgotten.map(([each]) => [`${prefix}${each}`, null])),
+    ...Object.fromEntries(forgotten.map(([each]) => [attemptKey(each), null])),
     ...keepingLeft(
       { ...now, kept: { ...now.kept, review: resolving(now.kept.review, own) } },
       { ...left, message: own.message === hashOf(left.message) ? "" : left.message },

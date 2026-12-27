@@ -64,7 +64,7 @@ function usePost(
     const { comments, replies, message } = review;
     const attempt = attemptId();
 
-    await latest.current.attempts.onPosting(async () => {
+    await latest.current.attempts.onPosting(attempt, async () => {
       const outcome = await outcomeOf(async () => {
         const answer = await post({
           directory,

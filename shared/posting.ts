@@ -166,12 +166,18 @@ export type Came = z.infer<typeof came>;
 // Settles what posting reviews from the workspace left where it stopped in between: has what was
 // posted no longer pend, and deletes what wasn't from GitHub. Answers whether there's nothing left, and
 // if so, what came of the attempt asked about, or with none, of the one it settled, if it did one, or
-// else which it is that's to be asked about next.
+// else which it is that's to be asked about next. Asked about one that's being posted, it answers once
+// that's over, and asked about none meanwhile, at once, with which it is.
 export const settlePostingRpc = defineRpc({
   name: "review.settle",
   input: z.object({ workspace: z.string(), pullRequest, attempt: attemptId.nullable() }),
   output: z.discriminatedUnion("isSettled", [
     z.object({ isSettled: z.literal(true), came: came.nullable() }),
-    z.object({ isSettled: z.literal(false), attempt: attemptId.nullable() }),
+    z.object({
+      isSettled: z.literal(false),
+      attempt: attemptId.nullable(),
+      // What it waits for, where that's known.
+      why: z.object({ kind: z.literal("posting") }).exactOptional(),
+    }),
   ]),
 });
