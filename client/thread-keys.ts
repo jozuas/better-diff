@@ -9,11 +9,13 @@ interface OnThread {
   onReply: () => void;
   // Resolves it, or unresolves it.
   onResolve: () => void;
+  // Asks which agent to send it to.
+  onSend: () => void;
   // Opens it on GitHub.
   onGitHub: () => void;
 }
 
-const onThread: Record<"reply" | "resolve" | "onGitHub", (keys: OnThread) => void> = {
+const onThread: Record<"reply" | "resolve" | "send" | "onGitHub", (keys: OnThread) => void> = {
   reply: ({ canReply, onReply }) => {
     if (canReply) {
       onReply();
@@ -23,6 +25,9 @@ const onThread: Record<"reply" | "resolve" | "onGitHub", (keys: OnThread) => voi
     if (canResolve) {
       onResolve();
     }
+  },
+  send: ({ onSend }) => {
+    onSend();
   },
   onGitHub: ({ onGitHub }) => {
     onGitHub();

@@ -1,18 +1,20 @@
+import type { HandedThread } from "../shared/handed";
+import type { LastReviewed } from "../shared/kept-review";
 import type { PullThread } from "../shared/pull-threads";
-import { sentTo, wentTo } from "./feedback";
-import type { AgentServer, Destination } from "./feedback";
+import { bodyOf } from "../shared/review";
+import type { ReviewChange, ReviewedWorktree } from "../shared/review";
+import { fileName } from "./copy";
+import { reviewedOf, sentTo, wentTo, worktreeKept } from "./feedback";
+import type { AgentServer, Destination, WorktreeKeeper } from "./feedback";
+import { lastOf } from "./handed";
 import type { PullRead, PullThreads } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
+import { treeReviewed } from "./since-review";
 import { threadsPrompt } from "./thread-prompt";
 import type { PullPage, SentThread } from "./thread-prompt";
 
 // The pull request's threads, in the order the review lists them, once they're read.
 type Listing = Pick<PullThreads, "listed"> | undefined;
-
-// Those that aren't resolved.
-export function unresolvedThreads(threads: Listing): ListedThread[] {
-  return threads?.listed.filter(({ thread }) => !thread.isResolved) ?? [];
-}
 
 // The one thread, with where it is here, as the review lists it.
 export function sentAlone(threads: Listing, { id }: Pick<PullThread, "id">): ListedThread[] {
@@ -25,37 +27,137 @@ export interface ThreadsToSend {
   threads: readonly SentThread[];
 }
 
-// Threads of the branch's pull request, to send to an agent, once it's read, and while there's one.
+// Threads of the branch's pull request, to send to an agent, once it's read, but for those being
+// sent, by their IDs, and while there's one.
 export function toSend(
   { pullRequest, read }: Pick<PullRead, "pullRequest" | "read">,
   threads: readonly SentThread[],
+  sending: ReadonlyMap<string, string>,
 ): ThreadsToSend | undefined {
-  return pullRequest === undefined || read === undefined || threads.length === 0
+  const left = threads.filter(({ thread }) => !sending.has(thread.id));
+
+  return pullRequest === undefined || read === undefined || left.length === 0
     ? undefined
-    : { pull: { number: pullRequest.number, url: read.url, viewer: read.viewer }, threads };
+    : { pull: { number: pullRequest.number, url: read.url, viewer: read.viewer }, threads: left };
 }
 
-// What came of sending threads to an agent, as the panel says it.
-interface ThreadsTold {
+// The threads being sent, once these are, to the agent, or aren't any more.
+export function sendingAlso(
+  sending: ReadonlyMap<string, string>,
+  { threads }: Pick<ThreadsToSend, "threads">,
+  to: Destination,
+): ReadonlyMap<string, string> {
+  const label = "agent" in to ? to.agent.label : "a new agent";
+
+  return new Map([...sending, ...threads.map(({ thread }) => [thread.id, label] as const)]);
+}
+
+export function sendingBut(
+  sending: ReadonlyMap<string, string>,
+  { threads }: Pick<ThreadsToSend, "threads">,
+): ReadonlyMap<string, string> {
+  const sent = new Set(threads.map(({ thread }) => thread.id));
+
+  return new Map([...sending].filter(([id]) => !sent.has(id)));
+}
+
+// What a note to the agent the threads are sent to is kept by, until they're sent.
+export function noteKey({ threads }: Pick<ThreadsToSend, "threads">): string {
+  return JSON.stringify(threads.map(({ thread }) => thread.id));
+}
+
+// The threads, as a menu says of what it sends.
+export function threadsSaid({ threads }: Pick<ThreadsToSend, "threads">): string {
+  return threads.length === 1 ? "thread" : `${threads.length} threads`;
+}
+
+// What threads are sent with: what the user adds, and whether what changes from now on is what's
+// changed since, as it isn't while an agent has threads sent before.
+interface SentWith {
+  note: string;
+  starts: boolean;
+}
+
+// What came of sending threads to an agent, as the panel says it, the threads it was sent, and the
+// worktree as they were sent of it, where what changes from then on is what's changed since.
+export interface ThreadsTold {
   message: string;
   variant: "success" | "error";
+  handed: HandedThread[];
+  reviewed: ReviewedWorktree | undefined;
+}
+
+// How much of what an agent's called is kept with each thread it was sent.
+const titleKept = 100;
+
+// Where the threads go: a new agent's called after what it's sent, the file of one thread, or the
+// pull request of several, rather than by the start of the prompt, as what they say of it, and
+// Paseo's tabs, have it then.
+function called({ pull, threads }: ThreadsToSend, to: Destination): Destination {
+  if ("agent" in to) {
+    return to;
+  }
+
+  const [first, ...others] = threads.map(({ path }) => fileName(path));
+  const title = `Follow-up on ${others.length === 0 ? first : `#${pull.number}`}`;
+
+  return { template: { ...to.template, title: title.slice(0, titleKept) } };
 }
 
 // Asks the agent, or a new one, to address the threads of the pull request, and says what came of it.
+// The worktree's kept before they're sent, as a review's is.
 export async function threadsTo(
-  server: AgentServer,
-  { pull, threads }: ThreadsToSend,
+  server: AgentServer & WorktreeKeeper,
+  asked: ThreadsToSend,
   to: Destination,
+  { note, starts }: SentWith,
 ): Promise<ThreadsTold> {
-  try {
-    const went = await sentTo(server, to, threadsPrompt(pull, threads), []);
-    const what = threads.length === 1 ? "Thread" : `${threads.length} threads`;
+  const { pull, threads } = asked;
 
-    return { message: wentTo(what, to, went), variant: "success" };
+  try {
+    const worktree = starts ? await worktreeKept(server) : undefined;
+    const sent = Date.now();
+    const prompt = threadsPrompt(pull, threads, bodyOf(note));
+    const went = await sentTo(server, called(asked, to), prompt, []);
+    const { agent, title, queued, after } = went;
+    const reviewed = await reviewedOf(server, worktree);
+
+    return {
+      message: wentTo(threads.length === 1 ? "Thread" : `${threads.length} threads`, to, went),
+      variant: "success",
+      handed: threads.map(({ thread }) => ({
+        thread: thread.id,
+        agent,
+        title: title.slice(0, titleKept),
+        sent,
+        last: lastOf(thread),
+        after,
+        queued,
+      })),
+      reviewed,
+    };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     const what = threads.length === 1 ? "the thread" : `the ${threads.length} threads`;
 
-    return { message: `Couldn't send ${what}: ${reason}`, variant: "error" };
+    return {
+      message: `Couldn't send ${what}: ${reason}`,
+      variant: "error",
+      handed: [],
+      reviewed: undefined,
+    };
   }
+}
+
+// Whether what's changed since threads are sent is what changes from then on: unless an agent still
+// has some sent before, whose changes are then told since those were sent, or the review was, where
+// there's a worktree to tell them from.
+export function startsAnew(reviewed: LastReviewed | undefined, isWith: boolean): boolean {
+  return !isWith || treeReviewed(reviewed) === undefined;
+}
+
+// What changes the review once the threads were sent: the worktree reviewed is the one they were sent
+// of, if what's changed since is told from then on. The comments pending stay so.
+export function reviewAfter({ reviewed }: Pick<ThreadsTold, "reviewed">): ReviewChange[] {
+  return reviewed === undefined ? [] : [{ kind: "sent", comments: [], reviewed }];
 }

@@ -8,7 +8,8 @@ import type { View } from "react-native";
 
 import { keepsShut, nothingOffered, offeredBy } from "./agent-items";
 import type { AgentsShown, MenuFor } from "./agent-items";
-import { agentsIn, agentsPage, configOf } from "./feedback";
+import { agentServer } from "./agent-server";
+import { agentsIn } from "./feedback";
 import type { Agents, AgentServer } from "./feedback";
 
 // What opens the menu of agents to send something to, and the menu while it's open.
@@ -22,40 +23,6 @@ export interface AgentChoice {
   // Opens it above the button, unless it can't be.
   choose: (button: RefObject<View | null>) => Promise<void>;
   close: () => void;
-}
-
-// What reaches agents through the daemon: the host's, those active most recently first, what one's
-// doing, as the daemon has it now, one sent a message, once the turn it's taking ends or in it, as
-// the delivery says, and a new one in the workspace, which starts with it.
-function useAgentServer(workspace: string): AgentServer {
-  const paseo = usePaseo();
-
-  return useMemo(
-    () => ({
-      listAgents: async (cursor) => {
-        const page = await paseo.agents.list({
-          page: agentsPage(cursor),
-          sort: [{ key: "updated_at", direction: "desc" }],
-        });
-
-        return page;
-      },
-      readAgent: async (agent) => {
-        const read = await paseo.agents.ref(agent).refresh();
-
-        return read?.agent ?? null;
-      },
-      send: async (agent, prompt, attachments, delivery) => {
-        await paseo.agents.ref(agent).send(prompt, { activeTurnBehavior: delivery, attachments });
-      },
-      start: async (template, prompt, attachments) => {
-        await paseo.workspaces
-          .ref(workspace)
-          .agents.create({ config: configOf(template), prompt, attachments });
-      },
-    }),
-    [paseo, workspace],
-  );
 }
 
 interface AgentChoosingProps extends MenuFor {
@@ -79,7 +46,8 @@ export function AgentChoosing({
   ...menu
 }: AgentChoosingProps): ReactElement {
   const toast = useToast();
-  const server = useAgentServer(workspace);
+  const paseo = usePaseo();
+  const server = useMemo(() => agentServer(paseo, workspace), [paseo, workspace]);
   const [shown, setShown] = useState<AgentsShown>();
 
   const agents = useQuery({

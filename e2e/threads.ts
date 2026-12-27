@@ -182,6 +182,11 @@ export async function reply(page: Page, author: string, body: string): Promise<v
   await expect(pendingReply(page, body)).toBeVisible();
 }
 
+// The field over the menu of agents threads are sent from, for a note to the one they're sent to.
+export function noteField(page: Page): Locator {
+  return page.getByRole("textbox", { name: "Note to the agent", exact: true });
+}
+
 // The pull request's part of the review.
 export function pullIn(opened: Locator): Locator {
   return opened.getByRole("group", { name: "Pull request #12", exact: true });

@@ -3,7 +3,6 @@ import type { Page } from "@playwright/test";
 import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
 import { commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
-import { countSent, requestOf } from "./messages";
 import { button } from "./panel";
 import { onPull } from "./posting";
 import { agentItem, agentMenu, comment, openReview, pending, review } from "./review";
@@ -43,14 +42,12 @@ async function onThreads(page: Page): Promise<void> {
   });
 }
 
-test("Send unresolved to agent, over the review's threads, sends all that aren't resolved to the agent chosen, with where each is, and what's on GitHub quoted, the user's own comments as theirs, and leaves the comments pending", async ({
+test("Send 2 to agent, over the review's threads, sends both that aren't resolved to the agent chosen, with where each is, and what's on GitHub quoted, the user's own comments as theirs, and leaves the comments pending", async ({
   agents,
   app,
   page,
   repository,
 }) => {
-  const changes = countSent(page, requestOf("review.change"));
-
   commitTwice(repository);
   await onThreads(page);
   await app.openPanel();
@@ -58,9 +55,8 @@ test("Send unresolved to agent, over the review's threads, sends all that aren't
 
   const reviewer = await agents.start("Reviewer");
   const opened = await openReview(page, 1);
-  const before = changes();
 
-  await opened.getByRole("button", { name: "Send unresolved to agent", exact: true }).click();
+  await buttonIn(opened, "Send 2 to agent").click();
   await expect(agentMenu(page).getByRole("menuitem")).toHaveText([/^Reviewer/u, /^New agent/u]);
   await agentItem(page, "Reviewer").click();
 
@@ -88,7 +84,6 @@ test("Send unresolved to agent, over the review's threads, sends all that aren't
     ],
   ]);
   await expect(pending(opened, "Mine")).toBeVisible();
-  expect(changes()).toBe(before);
 });
 
 test("Send to agent, on a thread, sends that one alone", async ({

@@ -61,6 +61,22 @@ test("keys move through the threads with what does, apart from the comments, and
   expect([step.mock.calls, stepThread.mock.calls]).toStrictEqual([[], [[1], [-1]]]);
 });
 
+test("a key sends the unresolved threads with what does, and does nothing while it says there's none, or nothing does", () => {
+  const keys = reviewKeys();
+  const send = vi.fn<ReviewTargets["sendThreads"]>().mockReturnValueOnce(true);
+
+  expect(keys.sendThreads()).toBe(false);
+
+  const remove = keys.addThreadSending(send.mockReturnValue(false));
+
+  expect([keys.sendThreads(), keys.sendThreads()]).toStrictEqual([true, false]);
+
+  remove();
+
+  expect(keys.sendThreads()).toBe(false);
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
 // What each command does with focus on a comment, or on one of its buttons, and whether it's said to
 // do anything.
 function commanded(command: Parameters<typeof commentCommand>[0], own: boolean) {

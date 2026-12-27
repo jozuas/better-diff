@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { everyDiff, feedbackServer, keptTree } from "../test/feedback-server";
+import { everyDiff, feedbackServer, keptTree, startedAgent } from "../test/feedback-server";
 import { reviewOf } from "./attachment";
 import type { NewAgent, ReviewComment } from "./comments";
 import { canSendTo, configOf, feedbackTo, newAgentLabel } from "./feedback";
@@ -33,6 +33,8 @@ function server(asked: Asked): FeedbackServer {
     start: async (...started) => {
       asked.starts.push(started);
       await Promise.resolve();
+
+      return startedAgent;
     },
   });
 }

@@ -57,7 +57,7 @@ test("a key held down whose command runs once is held, and one whose command run
   expect(heard("bar", keyed("ArrowDown", { repeat: true }), false)).toBe("down");
 });
 
-test("keys typed into a text field give no command, but in the filter, the find bar, a picker of the base or the head, and the review's message", () => {
+test("keys typed into a text field give no command, but in the filter, the find bar, a picker of the base or the head, the review's message, and the note to an agent", () => {
   fc.assert(
     fc.property(
       fc.constantFrom(...places),
@@ -77,7 +77,8 @@ test("keys typed into a text field give no command, but in the filter, the find 
     heard("picker", keyed("ArrowDown", input), false),
     heard("picker", keyed("ArrowUp", input), false),
     heard("message", keyed("ArrowDown", input), false),
-  ]).toStrictEqual(["first", "next", "down", "up", "intoList"]);
+    heard("sendNote", keyed("ArrowDown", input), false),
+  ]).toStrictEqual(["first", "next", "down", "up", "intoList", "down"]);
 });
 
 test("a key with Cmd or Ctrl, which types nothing, gives its command in a text field too", () => {

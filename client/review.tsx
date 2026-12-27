@@ -1,14 +1,13 @@
-import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
+import type { RpcOutput } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement } from "react";
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 
 import { branchReviewRpc } from "../shared/branch-review";
 import { diffRpc } from "../shared/diff";
-import type { ReviewChange } from "../shared/review";
 import { bothDiffs } from "./attachment";
 import { branchQuery } from "./branch-query";
 import { restored, saved } from "./comments";
@@ -47,6 +46,7 @@ import type { ReviewKeys } from "./review-keys";
 import { openFileOf, reviewList } from "./review-list";
 import type { Opens, ShownFile } from "./review-list";
 import { ThreadSending } from "./send-threads";
+import type { ThreadSendingProps } from "./send-threads";
 import { revealer, toWritten, visiting } from "./visiting";
 import type { Revealing } from "./visiting";
 import { useLatest } from "./web";
@@ -140,30 +140,22 @@ function useReplies(
   );
 }
 
-interface ReviewProviderProps {
-  // The worktree's, and its workspace's ID, whose agents the comments are sent to.
-  directory: string;
-  workspace: string;
-  // Those pending, what they're to be sent with, and what changes them.
+interface ReviewProviderProps extends Omit<ThreadSendingProps, "threads" | "keys"> {
+  // Those pending, and what they're to be sent with.
   comments: readonly ReviewComment[];
   message: string;
-  onChange: (...changes: ReviewChange[]) => void;
   // The files each group lists, as a comment pressed opens one, once they're listed: the worktree's
   // groups', and as COMMITTED FILES, the branch's, and what opens a file of either.
   listed: Opens | undefined;
   onOpen: (file: OpenFile) => void;
   // What asks before a comment's deleted, or the review discarded, as before the panel's actions.
   questions: Questions;
-  // What keys anywhere in the panel open the review with, and the panel's ID.
+  // What keys anywhere in the panel open the review with.
   keys: ReviewKeys;
-  panel: string;
   // Whether diffs are read with whitespace changes hidden.
   hideWhitespace: boolean;
   // What the default base, which the branch is reviewed against, is worked out by.
   given: GivenBases;
-  theme: PluginTheme;
-  // The diffs commented on.
-  children: ReactNode;
 }
 
 interface ReviewingProps extends ReviewProviderProps {
@@ -355,7 +347,7 @@ export function ReviewProvider(props: ReviewProviderProps): ReactElement {
   return (
     <PlacedThreads {...props}>
       {(threads) => (
-        <ThreadSending workspace={props.workspace} theme={props.theme}>
+        <ThreadSending {...props} threads={threads}>
           <Reviewing {...props} threads={threads} />
         </ThreadSending>
       )}

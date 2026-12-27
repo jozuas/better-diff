@@ -2,6 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { feedbackServer } from "../test/feedback-server";
+import { agentNow } from "../test/handed";
 import type { AgentState, Doing, Recipient, ReviewComment } from "./comments";
 import { feedbackTo } from "./feedback";
 import type { FeedbackServer } from "./feedback";
@@ -23,7 +24,7 @@ function server(doing: Doing | null, asked: Asked): FeedbackServer {
       asked.doing.push(agent);
       await Promise.resolve();
 
-      return doing;
+      return doing === null ? null : agentNow(doing);
     },
     send: async (_agent, _prompt, _review, delivery) => {
       asked.sends.push(delivery);

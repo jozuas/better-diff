@@ -26,3 +26,22 @@ export function oneAtATime(onRunning: (running: boolean) => void): OneAtATime {
     },
   };
 }
+
+// Runs tasks one after another, each once those asked to run before it have ended, though one fails.
+export function oneAfterAnother(): OneAtATime {
+  let last = Promise.resolve();
+
+  return {
+    run: async (task) => {
+      const before = last;
+
+      async function inTurn(): Promise<void> {
+        await before.catch(() => {});
+        await task();
+      }
+
+      last = inTurn();
+      await last;
+    },
+  };
+}

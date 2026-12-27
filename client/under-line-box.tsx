@@ -19,6 +19,8 @@ interface UnderLineBoxProps<In extends "comment" | "thread"> {
   // What it takes focus as, and is shown as.
   shown: CommentKey;
   label: string;
+  // The ID of what else is said of it, if there's anything.
+  describedBy?: string | undefined;
   // Its element.
   box: RefObject<View | null>;
   // What the view's been asked to show, if anything, and what hears that focus is on this.
@@ -41,6 +43,7 @@ interface UnderLineBoxProps<In extends "comment" | "thread"> {
 export function UnderLineBox<In extends "comment" | "thread">({
   shown,
   label,
+  describedBy,
   box,
   visits: { revealing, onVisit },
   place,
@@ -91,6 +94,7 @@ export function UnderLineBox<In extends "comment" | "thread">({
       tabIndex={-1}
       role="group"
       accessibilityLabel={label}
+      aria-describedby={describedBy}
       style={[styles.box, revealed && styles.focused]}
       onFocus={() => {
         handlers.onFocus();

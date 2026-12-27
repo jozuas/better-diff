@@ -29,6 +29,9 @@ export function everyDiff(side: CommentedFile["diff"]): Diff {
 // The tree the worktree's kept as.
 export const keptTree = "7777aaaa";
 
+// An agent started, which isn't called anything yet.
+export const startedAgent = { id: "new", title: null };
+
 // A daemon that feedback's sent through, which answers as given, and else has no agents, every
 // file's diffs as everyDiff has them, a branch without a base, and the worktree kept, and sends
 // anything it's asked to.
@@ -69,6 +72,8 @@ export function feedbackServer(answers: Partial<FeedbackServer> = {}): FeedbackS
     },
     start: async () => {
       await Promise.resolve();
+
+      return startedAgent;
     },
     ...answers,
   };

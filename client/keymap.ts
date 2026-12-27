@@ -49,6 +49,7 @@ const next = { key: "n" } as const;
 const nextThread = { key: "t" } as const;
 const resolve = { key: "d" } as const;
 const onGitHub = { key: "o" } as const;
+const send = { key: "g" } as const;
 const find = { key: "f", primary: true } as const;
 const findNext = { key: "g", primary: true, mac: true } as const;
 const findPrevious = { ...findNext, shift: true } as const;
@@ -121,6 +122,7 @@ const bindings = [
   { place: "thread", command: "previousThread", chords: [up] },
   { place: "thread", command: "reply", chords: [enter] },
   { place: "thread", command: "resolve", chords: [resolve] },
+  { place: "thread", command: "send", chords: [send] },
   { place: "thread", command: "unfold", chords: [right] },
   { place: "thread", command: "fold", chords: [left] },
   { place: "thread", command: "toLines", chords: [escape] },
@@ -137,9 +139,12 @@ const bindings = [
   { place: "threadItem", command: "show", chords: [right] },
   { place: "threadItem", command: "reply", chords: [enter] },
   { place: "threadItem", command: "resolve", chords: [resolve] },
+  { place: "threadItem", command: "send", chords: [send] },
   { place: "threadItem", command: "onGitHub", chords: [onGitHub] },
   { place: "menu", command: "down", chords: [down] },
   { place: "menu", command: "up", chords: [up] },
+  { place: "sendNote", command: "down", chords: [down] },
+  { place: "sendNote", command: "up", chords: [up] },
   { place: "panel", command: "filter", chords: [{ key: "/" }] },
   { place: "panel", command: "files", chords: [{ key: "f" }] },
   { place: "panel", command: "commits", chords: [{ key: "c" }] },
@@ -155,6 +160,7 @@ const bindings = [
   { place: "panel", command: "previousComment", chords: [{ ...next, shift: true }] },
   { place: "panel", command: "nextThread", chords: [nextThread] },
   { place: "panel", command: "previousThread", chords: [{ ...nextThread, shift: true }] },
+  { place: "panel", command: "sendThreads", chords: [{ ...send, shift: true }] },
   { place: "commit", command: "down", chords: [down] },
   { place: "commit", command: "up", chords: [up] },
   { place: "commit", command: "groupDown", chords: [altDown] },
@@ -176,12 +182,12 @@ const bindings = [
 
 type Binding = (typeof bindings)[number];
 
-// Where focus is: a file's row, a commit's or a group's heading in the sidebar, the filter, a bar in
-// the diff, or a hunk's selected lines, a comment pending on some of them, or a thread of the pull
-// request's, the review's message, a comment or a thread it lists, a file's menu, a picker of the base or the head, the find
-// bar, or anywhere in the panel, nowhere in it that keys act on, as on the panel itself after a
-// click on empty space in it, and anywhere in it while a button asks its question, before anything
-// in it hears the key.
+// Where focus is: a file's row, a commit's or a group's heading in the sidebar, the filter, a bar
+// in the diff, or a hunk's selected lines, a comment pending on some of them, or a thread of the
+// pull request's, the review's message, a comment or a thread it lists, a file's menu, the note
+// threads are sent to an agent with, a picker of the base or the head, the find bar, or anywhere in
+// the panel, nowhere in it that keys act on, as on the panel itself after a click on empty space in
+// it, and anywhere in it while a button asks its question, before anything in it hears the key.
 export type Place = Binding["place"];
 
 export type Command = Binding["command"];
@@ -210,6 +216,8 @@ const once: ReadonlySet<Command | undefined> = new Set<Command | undefined>([
   "reply",
   "resolve",
   "onGitHub",
+  "send",
+  "sendThreads",
   "edit",
   "delete",
   "show",

@@ -95,6 +95,12 @@ test("an agent sent several threads is asked to leave them all on GitHub to the 
   );
 });
 
+test("what the user adds leads what an agent's sent, as they wrote it, outside of any quotation", () => {
+  const note = "Only the first point.\n> Keep the API";
+
+  expect(threadsPrompt(pull, [sentThread()], note)).toBe(`${note}\n\n${promptOf(sentThread())}`);
+});
+
 const kept = { path: "a.txt", line: 5 } as const;
 
 test("a thread's lines are said as they are here, and of which version, where that isn't the file as it is", () => {

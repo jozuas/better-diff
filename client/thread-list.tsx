@@ -10,7 +10,7 @@ import { PullReadContext, PullThreadsContext } from "./pull-context";
 import type { PullRead } from "./pull-context";
 import { pullNotice, pullTitle } from "./pull-said";
 import { RepliesContext } from "./replying";
-import { SendUnresolved } from "./send-threads";
+import { SendUnresolved } from "./send-buttons";
 import { ThreadFiles } from "./thread-files";
 import type { ResolvedShown } from "./thread-files";
 import type { ThreadListing } from "./thread-listing";

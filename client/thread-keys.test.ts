@@ -31,6 +31,7 @@ function doneBy(command: CommandIn<"thread">, given: Partial<ThreadKeys> = {}, o
     onLines: heard("lines"),
     onReply: heard("reply"),
     onResolve: heard("resolve"),
+    onSend: heard("send"),
     onFold: (isFolded) => {
       did.push(["fold", isFolded]);
     },
@@ -41,11 +42,12 @@ function doneBy(command: CommandIn<"thread">, given: Partial<ThreadKeys> = {}, o
   return its ? did : [...did, ["not its own"]];
 }
 
-test("with focus on a thread, keys move to the thread after it and before it, and back to its lines, and open it on GitHub", () => {
+test("with focus on a thread, keys move to the thread after it and before it, and back to its lines, and open it on GitHub, and send it to an agent", () => {
   expect(doneBy("nextThread")).toStrictEqual([["step", 1]]);
   expect(doneBy("previousThread")).toStrictEqual([["step", -1]]);
   expect(doneBy("toLines")).toStrictEqual([["lines"]]);
   expect(doneBy("onGitHub")).toStrictEqual([["GitHub"]]);
+  expect(doneBy("send")).toStrictEqual([["send"]]);
 });
 
 test("keys reply to a thread and resolve it where GitHub lets the viewer, and else do nothing", () => {
@@ -111,6 +113,7 @@ function doneInReview(
           onShow: shown ? heard("show") : undefined,
           onReply: heard("reply"),
           onResolve: heard("resolve"),
+          onSend: heard("send"),
           onGitHub: heard("GitHub"),
         });
 
@@ -124,11 +127,9 @@ test("with focus on a thread the review lists, keys move to what's listed after 
     [["show"]],
     [],
   ]);
-  expect([doneInReview("reply"), doneInReview("resolve"), doneInReview("onGitHub")]).toStrictEqual([
-    [["reply"]],
-    [["resolve"]],
-    [["GitHub"]],
-  ]);
+  expect(
+    (["reply", "resolve", "send", "onGitHub"] as const).map((command) => doneInReview(command)),
+  ).toStrictEqual([[["reply"]], [["resolve"]], [["send"]], [["GitHub"]]]);
   expect([
     doneInReview("reply", { canReply: false }),
     doneInReview("reply", { own: false }),
@@ -143,5 +144,7 @@ test("with focus on what shows the resolved threads, keys move on from it, and s
   expect(doneInReview("up", { place })).toStrictEqual([["to", "thread:t1"]]);
   expect(doneInReview("show", { place })).toStrictEqual([["show"]]);
   expect(doneInReview("reply", { place })).toStrictEqual([["not its own"]]);
-  expect(doneInReview("onGitHub", { place })).toStrictEqual([["not its own"]]);
+  expect(
+    (["onGitHub", "send"] as const).map((command) => doneInReview(command, { place })),
+  ).toStrictEqual([[["not its own"]], [["not its own"]]]);
 });

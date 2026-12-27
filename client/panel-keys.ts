@@ -84,7 +84,8 @@ function picking(picked: Picking) {
 // selected there, S hides the sidebar or shows it again, ⌘F opens the find bar, ⌘G and ⇧⌘G move
 // from match to match while it's open, B and H open the base's picker and the head's, showing
 // Commits, which has the bar they open under, R swaps the two, A opens the review, N and ⇧N move
-// from comment to comment pending, and T and ⇧T from thread to unresolved thread.
+// from comment to comment pending, T and ⇧T from thread to unresolved thread, and ⇧G asks which agent
+// to send those to.
 const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boolean> = {
   filter: ({ focus, sidebar }) => {
     sidebar.show("files");
@@ -114,6 +115,7 @@ const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boole
   previousComment: ({ review }) => review.step(-1),
   nextThread: ({ review }) => review.stepThread(1),
   previousThread: ({ review }) => review.stepThread(-1),
+  sendThreads: ({ review }) => review.sendThreads(),
 };
 
 // Does what the command does with focus anywhere in the panel, and says whether it did something.

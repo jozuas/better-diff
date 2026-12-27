@@ -26,7 +26,7 @@ export interface Copier {
 
 // The last name in the path, of the directory where it ends in `/`, as git status names a
 // repository inside the repository.
-function fileName(path: string): string {
+export function fileName(path: string): string {
   const trimmed = path.endsWith("/") ? path.slice(0, -1) : path;
 
   return trimmed.slice(trimmed.lastIndexOf("/") + 1);

@@ -283,6 +283,8 @@ test.each<Command>([
   "reply",
   "resolve",
   "onGitHub",
+  "send",
+  "sendThreads",
   "edit",
   "delete",
   "show",

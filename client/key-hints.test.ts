@@ -17,6 +17,7 @@ function said(hints: readonly Hint[]): string[] {
 const anywhere = [
   "N: Comments",
   "T: Threads",
+  "Shift+G: Send threads",
   "A: Review",
   "/: Filter",
   "Ctrl+F: Find",
@@ -94,6 +95,7 @@ test("a group's heading has Enter, which opens it, its actions' keys with Shift 
     "⌥↓ ⌥↑: Group",
     "N: Comments",
     "T: Threads",
+    "⇧G: Send threads",
     "A: Review",
     "/: Filter",
     "⌘F: Find",

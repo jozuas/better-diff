@@ -1,6 +1,3 @@
-import { createContext } from "react";
-
-import { viewSettings } from "../shared/settings";
 import { fileActions, hunkActions, lineActions } from "./actions";
 import type { Action } from "./actions";
 import type { GroupName } from "./groups";
@@ -12,8 +9,8 @@ import type { Level } from "./shortcuts";
 import type { SidebarTab } from "./tab-state";
 
 // What some keys act on, which the panel has or not: comments pending, threads of the pull request
-// that aren't resolved, with a line here, and a review, of either.
-export type Needed = "comments" | "threads" | "review";
+// that aren't resolved, with a line here, or wherever they are, and a review, of either.
+export type Needed = "comments" | "threads" | "unresolved" | "review";
 
 // Keys, as they're written, and what they do there, in a word or two.
 export interface Hint {
@@ -76,13 +73,14 @@ function needing(needs: Needed, command: CommandIn<"panel">, does: string, mac: 
 }
 
 // The keys that work anywhere in the panel: while there are any, those that move through the
-// comments pending and the pull request's threads, and open the review of them, those that filter
-// and find, those that show the sidebar's tabs, and hide the sidebar, and
+// comments pending and the pull request's threads, send those to an agent, and open the review of
+// them, those that filter and find, those that show the sidebar's tabs, and hide the sidebar, and
 // then those that pick what's compared.
 function anywhere(mac: boolean): Hint[] {
   return [
     ...needing("comments", "nextComment", "Comments", mac),
     ...needing("threads", "nextThread", "Threads", mac),
+    ...needing("unresolved", "sendThreads", "Send threads", mac),
     ...needing("review", "review", "Review", mac),
     ...keyed("panel", ["filter"], "Filter", mac),
     ...keyed("panel", ["find"], "Find", mac),
@@ -156,7 +154,8 @@ interface ThreadItemKeys extends ThreadActions {
   shown: boolean;
 }
 
-// The keys that reply to a thread, and resolve or unresolve it, in the place, where they can be.
+// The keys that reply to a thread, and resolve or unresolve it, in the place, where they can be, and
+// that sends it to an agent.
 function onThread(
   place: "thread" | "threadItem",
   { canReply, canResolve, isResolved }: ThreadActions,
@@ -165,6 +164,7 @@ function onThread(
   return [
     ...(canReply ? hinted(place, ["reply"], "Reply", mac) : []),
     ...(canResolve ? hinted(place, ["resolve"], isResolved ? "Unresolve" : "Resolve", mac) : []),
+    ...hinted(place, ["send"], "Send to agent", mac),
   ];
 }
 
@@ -346,6 +346,13 @@ export const hintsIn = {
     ...keyed("threadItem", ["down", "up"], "Move", mac),
     ...(shown ? keyed("threadItem", ["show"], "Diff", mac) : []),
   ],
+  // The note threads are sent to an agent with, over the agents to choose from.
+  sendNote: (mac: boolean): Hint[] => [
+    { keys: chordText({ key: "Enter" }, mac), does: "Send" },
+    ...keyed("sendNote", ["down", "up"], "Agent", mac),
+    { keys: chordText({ key: "Enter", shift: true }, mac), does: "New line" },
+    { keys: chordText({ key: "Escape" }, mac), does: "Close" },
+  ],
   findBar: (mac: boolean): Hint[] => [
     ...keyed("find", ["next"], "Next", mac),
     ...keyed("find", ["previous"], "Previous", mac),
@@ -372,9 +379,3 @@ export const hintsIn = {
     ...anywhere(mac),
   ],
 };
-
-// Whether the panel shows its strip of keys, as the settings say, and until they do, as they start.
-export const KeysShownContext = createContext(viewSettings.schema.parse({}).showKeys);
-
-// Which of the sidebar's tabs shows, while it has them, which the hints name what it lists by.
-export const ListShownContext = createContext<SidebarTab | undefined>(undefined);

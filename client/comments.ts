@@ -282,6 +282,10 @@ export type Doing = Pick<
   "status" | "pendingPermissions" | "providerUnavailable"
 >;
 
+// An agent as the host has it now: what it's doing, what it's called, if anything, and when it last
+// changed, and was last sent anything, if it was.
+export type AgentNow = Doing & Pick<Agent, "title" | "updatedAt" | "lastUserMessageAt">;
+
 export function stateOf({ status, pendingPermissions, providerUnavailable }: Doing): AgentState {
   if (providerUnavailable === true) {
     return "unavailable";
@@ -319,12 +323,14 @@ export function recipientsOf(entries: readonly ListedAgent[], workspace: string)
 }
 
 // What a new agent comments are sent to starts as: its provider and model, and the mode and thinking
-// option it starts in, or the provider's own where they're null.
+// option it starts in, or the provider's own where they're null, and what it's called, if that isn't
+// left to the host, which calls it by the start of what it's sent.
 export interface NewAgent {
   provider: string;
   model: string;
   mode: string | null;
   thinking: string | null;
+  title?: string;
 }
 
 // What a new agent comments are sent to starts as, of the agents listed, last active first: as the

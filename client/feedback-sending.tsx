@@ -18,6 +18,7 @@ import { changesAfter, feedbackTo } from "./feedback";
 import type { AgentServer, Destination, FeedbackServer } from "./feedback";
 import type { Attempts } from "./post-attempts";
 import { useLatest } from "./web";
+import { worktreeKeeper } from "./worktree-keeper";
 
 // What the review is sent with.
 export interface SendingProps {
@@ -78,16 +79,7 @@ function useReviewServer({
 
         return branch;
       },
-      keepWorktree: async () => {
-        const kept = await keepWorktree({ directory });
-
-        return kept;
-      },
-      keepReviewed: async (tree) => {
-        const reviewed = await keepReviewed({ directory, tree });
-
-        return reviewed;
-      },
+      ...worktreeKeeper(directory, { keepWorktree, keepReviewed }),
     }),
     [readDiff, readBranch, keepWorktree, keepReviewed, directory, hideWhitespace, given],
   );

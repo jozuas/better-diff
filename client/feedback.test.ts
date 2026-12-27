@@ -5,7 +5,8 @@ import { expect, test, vi } from "vitest";
 import type { diffRpc } from "../shared/diff";
 import { changedBy, noReview } from "../shared/review";
 import { diffHunks, reviewComments } from "../test/comments";
-import { everyDiff, feedbackServer } from "../test/feedback-server";
+import { everyDiff, feedbackServer, startedAgent } from "../test/feedback-server";
+import { agentNow } from "../test/handed";
 import { reviewOf } from "./attachment";
 import type { ListedAgent, NewAgent, Recipient, ReviewComment } from "./comments";
 import { agentsIn, changesAfter, feedbackTo } from "./feedback";
@@ -76,7 +77,7 @@ function server({ pages, last, diffs, send }: Daemon, asked: Asked): FeedbackSer
     readAgent: async () => {
       await Promise.resolve();
 
-      return { status: "idle", pendingPermissions: [] };
+      return agentNow();
     },
     readDiff: async (file) => {
       asked.reads.push(keyOf(file));
@@ -97,6 +98,8 @@ function server({ pages, last, diffs, send }: Daemon, asked: Asked): FeedbackSer
     start: async (template, prompt, review) => {
       asked.starts.push([template, prompt, review]);
       await Promise.resolve();
+
+      return startedAgent;
     },
   });
 }

@@ -1,6 +1,8 @@
 import { createContext } from "react";
 
+import { viewSettings } from "../shared/settings";
 import type { Hint, Needed } from "./key-hints";
+import type { SidebarTab } from "./tab-state";
 
 // Which of what some keys act on the panel has.
 type Having = Readonly<Partial<Record<Needed, boolean>>>;
@@ -84,3 +86,9 @@ export function keyHints(): KeyHints {
 
 // The panel's, which the places focus is in show their hints with.
 export const KeyHintsContext = createContext(keyHints());
+
+// Whether the panel shows its strip of keys, as the settings say, and until they do, as they start.
+export const KeysShownContext = createContext(viewSettings.schema.parse({}).showKeys);
+
+// Which of the sidebar's tabs shows, while it has them, which the hints name what it lists by.
+export const ListShownContext = createContext<SidebarTab | undefined>(undefined);

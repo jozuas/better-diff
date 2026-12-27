@@ -84,7 +84,7 @@ test("with focus on a thread, Enter replies, with focus back on it once saved, a
 
   await expect(shown).toBeFocused();
   await expect(strip(page)).toHaveText(
-    /^(?:↩|Enter) ReplyD ResolveO GitHub↓ ↑ Move(?:⎋|Esc) Lines/u,
+    /^(?:↩|Enter) ReplyD ResolveG Send to agentO GitHub↓ ↑ Move(?:⎋|Esc) Lines/u,
   );
 
   await page.keyboard.press("Enter");

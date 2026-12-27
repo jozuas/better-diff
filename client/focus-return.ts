@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 
 import type { ReviewComment } from "./comments";
 import { KeyboardFocusContext } from "./focus";
+import type { Rect } from "./menu";
 import { moveOnFrom, movesOnWith } from "./moving-on";
 import type { Contained } from "./moving-on";
 import type { ListedThread } from "./pull-threads";
@@ -16,6 +17,7 @@ import { useLatest } from "./web";
 interface PageElement extends Contained {
   readonly isConnected?: boolean;
   focus?: (options: { preventScroll: boolean }) => void;
+  getBoundingClientRect?: () => Rect;
 }
 
 declare const document: {
@@ -31,6 +33,11 @@ export function focusedElement(): PageElement | null {
   const focused = Platform.OS === "web" ? document.activeElement : null;
 
   return focused === document.body ? null : focused;
+}
+
+// Where the element with focus is on the page, if one has it.
+export function focusedRect(): Rect | undefined {
+  return focusedElement()?.getBoundingClientRect?.();
 }
 
 // Moves focus back to the element, which had it, without scrolling to it, with the page's text

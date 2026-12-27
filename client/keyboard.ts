@@ -208,11 +208,11 @@ export const restingView = { tabIndex: -1, dataSet: restMark } as const;
 // Keys anywhere in the panel with the id, which Tab reaches nothing in: `/` moves focus to the
 // filter, F and C show the sidebar's tabs, B and H open the pickers of what's compared, R swaps the
 // two, A opens the review, N and Shift+N move focus through the comments pending, T and Shift+T
-// through the pull request's unresolved threads, and Escape takes back the question an armed button
-// asks, before anything else in the panel hears it. With focus nowhere in it that keys act on, the
-// arrows move focus to what's open in the sidebar's tab that shows. Pressing the pointer in the panel,
-// or focus moving on, as into a picker's field or out of the panel, gives up moving focus to what keys
-// opened once it shows.
+// through the pull request's unresolved threads, Shift+G asks which agent to send those to, and
+// Escape takes back the question an armed button asks, before anything else in the panel hears it.
+// With focus nowhere in it that keys act on, the arrows move focus to what's open in the sidebar's
+// tab that shows. Pressing the pointer in the panel, or focus moving on, as into a picker's field or
+// out of the panel, gives up moving focus to what keys opened once it shows.
 export function usePanelKeys(
   id: string,
   focus: KeyboardFocus,

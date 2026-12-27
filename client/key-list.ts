@@ -227,7 +227,11 @@ export const keyList: readonly KeySection[] = [
     info: writing,
     lines: reviewKeyLines,
   },
-  { title: "Keys for a pull request's threads", lines: threadKeyLines },
+  {
+    title: "Keys for a pull request's threads",
+    info: "In the note threads are sent with, Enter sends them to the agent highlighted, Shift+Enter starts a new line, and Escape closes the menu",
+    lines: threadKeyLines,
+  },
   {
     title: "Keys in a row of Commits",
     lines: [

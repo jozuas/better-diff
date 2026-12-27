@@ -20,7 +20,8 @@ import { threadKey } from "./pull-threads";
 import { isReplying, RepliesContext, replyKey, showsFolded } from "./replying";
 import type { Replies } from "./replying";
 import type { Review } from "./review-context";
-import { SendThread } from "./send-threads";
+import { HandedTo, SendThread } from "./send-buttons";
+import { SendsThreadsContext } from "./send-context";
 import { shortcutText } from "./shortcuts";
 import { TextButton } from "./text-button";
 import { ThreadComments } from "./thread-comments";
@@ -109,12 +110,23 @@ interface ButtonsProps {
   canReply: boolean;
   onReply: () => void;
   onResolve: () => void;
+  onSend: () => void;
+  // The ID of what's said of the agent it was sent to.
+  sentTo: string;
   theme: PluginTheme;
 }
 
 // What replies to the thread, and what resolves it, or unresolves it, where GitHub lets the viewer,
-// and what sends it to an agent.
-function Buttons({ thread, canReply, onReply, onResolve, theme }: ButtonsProps): ReactElement {
+// what sends it to an agent, and which it was sent to.
+function Buttons({
+  thread,
+  canReply,
+  onReply,
+  onResolve,
+  onSend,
+  sentTo,
+  theme,
+}: ButtonsProps): ReactElement {
   const styles = useCommentStyles(theme);
   const resolve = resolveLabel(thread);
 
@@ -142,7 +154,8 @@ function Buttons({ thread, canReply, onReply, onResolve, theme }: ButtonsProps):
           theme={theme}
         />
       ) : null}
-      <SendThread thread={thread} theme={theme} />
+      <SendThread onSend={onSend} theme={theme} />
+      <HandedTo id={sentTo} thread={thread} theme={theme} />
     </View>
   );
 }
@@ -166,13 +179,21 @@ function Marks({ on: { thread, target }, link, theme }: MarksProps): ReactElemen
   );
 }
 
-interface UnfoldedProps extends RepliesShownProps, MarksProps {
-  onReply: () => void;
-  onResolve: () => void;
-}
+interface UnfoldedProps
+  extends
+    RepliesShownProps,
+    MarksProps,
+    Pick<ButtonsProps, "onReply" | "onResolve" | "onSend" | "sentTo"> {}
 
 // All of the thread: its comments, the replies pending to it, and what replies to it and resolves it.
-function Unfolded({ link, onReply, onResolve, ...shown }: UnfoldedProps): ReactElement {
+function Unfolded({
+  link,
+  onReply,
+  onResolve,
+  onSend,
+  sentTo,
+  ...shown
+}: UnfoldedProps): ReactElement {
   const {
     on: { thread },
     replies: { replying },
@@ -190,20 +211,25 @@ function Unfolded({ link, onReply, onResolve, ...shown }: UnfoldedProps): ReactE
         canReply={thread.canReply && !isReplying(replying, thread.id, "line")}
         onReply={onReply}
         onResolve={onResolve}
+        onSend={onSend}
+        sentTo={sentTo}
         theme={theme}
       />
     </>
   );
 }
 
-// A thread of the pull request, under its line: with focus on it, keys reply to it, resolve it, fold
-// it, open it on GitHub, and move focus to the threads after it and before it, and back to its lines.
+// A thread of the pull request, under its line: with focus on it, keys reply to it, resolve it,
+// send it to an agent, fold it, open it on GitHub, and move focus to the threads after it and
+// before it, and back to its lines.
 function ShownThread(props: ShownProps): ReactElement {
   const { on, onLines, threads, replies, theme } = props;
   const { thread, target } = on;
   const { canReply, canResolve, isResolved } = thread;
   const box = useRef<View>(null);
   const link = useId();
+  const sentTo = useId();
+  const { notes, onSend } = useContext(SendsThreadsContext);
   const folded = showsFolded(threads.folded, thread.id, replies.replying);
 
   function toThread(): void {
@@ -212,6 +238,11 @@ function ShownThread(props: ShownProps): ReactElement {
 
   function toLines(): void {
     onLines?.(target);
+  }
+
+  function send(): void {
+    toThread();
+    onSend(thread);
   }
 
   function fold(folds: boolean): void {
@@ -232,6 +263,7 @@ function ShownThread(props: ShownProps): ReactElement {
     <UnderLineBox
       shown={threadKey(thread)}
       label={threadLabel(thread)}
+      describedBy={notes.has(thread.id) ? sentTo : undefined}
       box={box}
       visits={threads}
       place="thread"
@@ -245,6 +277,7 @@ function ShownThread(props: ShownProps): ReactElement {
           onLines: toLines,
           onReply: reply,
           onResolve: resolve,
+          onSend: send,
           onFold: fold,
           onGitHub: () => {
             followLink(link);
@@ -265,7 +298,15 @@ function ShownThread(props: ShownProps): ReactElement {
         <ThreadLink id={link} thread={thread} theme={theme} />
       </ThreadFold>
       {folded ? null : (
-        <Unfolded link={link} onThread={toThread} onReply={reply} onResolve={resolve} {...props} />
+        <Unfolded
+          link={link}
+          onThread={toThread}
+          onReply={reply}
+          onResolve={resolve}
+          onSend={send}
+          sentTo={sentTo}
+          {...props}
+        />
       )}
     </UnderLineBox>
   );

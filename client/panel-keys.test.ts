@@ -69,6 +69,11 @@ function targets(open: boolean, comparable = true, tabbed = true, pending = true
 
           return pending;
         },
+        sendThreads: () => {
+          done.push("send the threads");
+
+          return pending;
+        },
       },
     },
   };
@@ -253,5 +258,15 @@ test.each([true, false])(
       panelCommand("previousThread", panel),
     ]).toStrictEqual([unresolved, unresolved]);
     expect(done).toStrictEqual(["thread 1", "thread -1"]);
+  },
+);
+
+test.each([true, false])(
+  "the key Shift+G anywhere in the panel sends the unresolved threads, and with none to send does nothing, and the page hears it (some to send: %s)",
+  (unresolved) => {
+    const { done, targets: panel } = targets(false, true, true, unresolved);
+
+    expect(panelCommand("sendThreads", panel)).toBe(unresolved);
+    expect(done).toStrictEqual(["send the threads"]);
   },
 );

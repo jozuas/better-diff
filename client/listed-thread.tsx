@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { useId, useLayoutEffect, useRef } from "react";
+import { useContext, useId, useLayoutEffect, useRef } from "react";
 import { Text, View } from "react-native";
 
 import { useBarFocus } from "./bar-focus";
@@ -18,7 +18,8 @@ import { PendingReplies } from "./pending-replies";
 import { threadKey } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
 import { replyKey } from "./replying";
-import { SendListedThread } from "./send-threads";
+import { HandedTo, SendListedThread } from "./send-buttons";
+import { SendsThreadsContext } from "./send-context";
 import { shortcutText } from "./shortcuts";
 import { ThreadComments } from "./thread-comments";
 import { threadItemCommand } from "./thread-keys";
@@ -38,7 +39,12 @@ interface ListedThreadProps extends ListingProps {
   listed: ListedThread;
 }
 
-interface ShownThreadProps extends Pick<ListedThreadProps, "listed" | "theme"> {
+interface ThreadProps extends Pick<ListedThreadProps, "listed" | "theme"> {
+  // The ID of what's said of the agent it was sent to.
+  sentTo: string;
+}
+
+interface ShownThreadProps extends ThreadProps {
   // Shows it in its diff, where one can.
   onShowThread: (() => void) | undefined;
 }
@@ -60,7 +66,7 @@ function Where({ listed, theme }: Pick<ListedThreadProps, "listed" | "theme">): 
 }
 
 // Where a thread is, and how it starts, which shows it in its diff, where one can.
-function ThreadStart({ listed, onShowThread, theme }: ShownThreadProps): ReactElement {
+function ThreadStart({ listed, sentTo, onShowThread, theme }: ShownThreadProps): ReactElement {
   const { thread } = listed;
   const styles = useListedStyles(theme);
 
@@ -78,6 +84,7 @@ function ThreadStart({ listed, onShowThread, theme }: ShownThreadProps): ReactEl
           <Text numberOfLines={2} style={styles.body}>
             <Text style={styles.author}>{starterOf(thread)}</Text> {threadStart(thread)}
           </Text>
+          <HandedTo id={sentTo} thread={thread} theme={theme} />
         </View>
       )}
     </Hoverable>
@@ -85,7 +92,7 @@ function ThreadStart({ listed, onShowThread, theme }: ShownThreadProps): ReactEl
 }
 
 // All of a thread no diff here shows: where it is, the lines GitHub shows with it, and its comments.
-function WholeThread({ listed, theme }: Pick<ListedThreadProps, "listed" | "theme">): ReactElement {
+function WholeThread({ listed, sentTo, theme }: ThreadProps): ReactElement {
   const { thread } = listed;
   const styles = useListedStyles(theme);
 
@@ -100,6 +107,7 @@ function WholeThread({ listed, theme }: Pick<ListedThreadProps, "listed" | "them
         </View>
       )}
       <ThreadComments thread={thread} theme={theme} />
+      <HandedTo id={sentTo} thread={thread} theme={theme} />
     </View>
   );
 }
@@ -109,6 +117,7 @@ interface ThreadButtonsProps extends Pick<ListedThreadProps, "listed" | "theme">
   link: string;
   onReply: () => void;
   onResolve: () => void;
+  onSend: () => void;
 }
 
 // What replies to a thread, and what resolves it, or unresolves it, where GitHub lets the viewer,
@@ -118,6 +127,7 @@ function ThreadButtons({
   link,
   onReply,
   onResolve,
+  onSend,
   theme,
 }: ThreadButtonsProps): ReactElement {
   const styles = useListedStyles(theme);
@@ -142,7 +152,7 @@ function ThreadButtons({
           theme={theme}
         />
       ) : null}
-      <SendListedThread thread={thread} theme={theme} />
+      <SendListedThread onSend={onSend} theme={theme} />
       <ThreadLink id={link} thread={thread} theme={theme} />
     </View>
   );
@@ -152,9 +162,9 @@ interface RowProps extends ListedThreadProps {
   onShowThread: (() => void) | undefined;
 }
 
-// A thread the review lists. With focus on it, keys reply to it, there in the list, resolve it, open it
-// on GitHub, show it in its diff, and move focus to what's listed after it and before it, and as they
-// resolve it, on to what takes its place.
+// A thread the review lists. With focus on it, keys reply to it, there in the list, resolve it,
+// send it to an agent, open it on GitHub, show it in its diff, and move focus to what's listed
+// after it and before it, and as they resolve it, on to what takes its place.
 function ThreadRow({ listed, onShowThread, ...props }: RowProps): ReactElement {
   const { thread } = listed;
   const { canReply, canResolve, isResolved } = thread;
@@ -165,6 +175,8 @@ function ThreadRow({ listed, onShowThread, ...props }: RowProps): ReactElement {
   const link = useId();
   const element = useRef<View>(null);
   const { focused, handlers } = useBarFocus(id);
+  const sentTo = useId();
+  const { notes, onSend } = useContext(SendsThreadsContext);
 
   useLayoutEffect(
     () =>
@@ -185,6 +197,11 @@ function ThreadRow({ listed, onShowThread, ...props }: RowProps): ReactElement {
     replies.onReply(thread.id, "list");
   }
 
+  function send(): void {
+    element.current?.focus();
+    onSend(thread);
+  }
+
   useInsetFocusRing(id);
   useCommands(id, "threadItem", (command, own) =>
     threadItemCommand(command, own, {
@@ -196,6 +213,7 @@ function ThreadRow({ listed, onShowThread, ...props }: RowProps): ReactElement {
       onShow: onShowThread,
       onReply: reply,
       onResolve: resolve,
+      onSend: send,
       onGitHub: () => {
         followLink(link);
       },
@@ -209,6 +227,7 @@ function ThreadRow({ listed, onShowThread, ...props }: RowProps): ReactElement {
       tabIndex={-1}
       role="group"
       accessibilityLabel={threadLabel(thread)}
+      aria-describedby={notes.has(thread.id) ? sentTo : undefined}
       style={styles.row}
       {...handlers}
     >
@@ -222,15 +241,16 @@ function ThreadRow({ listed, onShowThread, ...props }: RowProps): ReactElement {
         }
       />
       {isWhole(listed) ? (
-        <WholeThread listed={listed} theme={theme} />
+        <WholeThread listed={listed} sentTo={sentTo} theme={theme} />
       ) : (
-        <ThreadStart listed={listed} onShowThread={onShowThread} theme={theme} />
+        <ThreadStart listed={listed} sentTo={sentTo} onShowThread={onShowThread} theme={theme} />
       )}
       <ThreadButtons
         listed={listed}
         link={link}
         onReply={reply}
         onResolve={resolve}
+        onSend={send}
         theme={theme}
       />
     </View>

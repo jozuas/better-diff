@@ -8,9 +8,10 @@ import type { LayoutValues, ViewValues } from "../shared/settings";
 import { Changes } from "./changes";
 import { TabSizeContext } from "./diff-styles";
 import { FontSizesProvider } from "./font-sizes";
+import { KeysShownContext } from "./hint-store";
+import { KeptHanded } from "./kept-handed";
 import { KeptReplies } from "./kept-replies";
 import { KeptReview } from "./kept-review";
-import { KeysShownContext } from "./key-hints";
 import { layoutOf, noLayout, settingsOf, viewDefaults } from "./settings";
 import { SyntaxColorsProvider } from "./syntax-colors";
 
@@ -48,19 +49,21 @@ export function ChangesPanel({ workspaceId, tab, theme }: PluginWorkspacePanelPr
         <SyntaxColorsProvider theme={theme}>
           <KeysShownContext value={view.showKeys}>
             <KeptReplies key={workspaceId} workspace={workspaceId}>
-              <KeptReview workspace={workspaceId} tab={tab}>
-                {(review) => (
-                  <Changes
-                    workspace={workspaceId}
-                    directory={directory}
-                    layout={layout}
-                    hideWhitespace={view.hideWhitespace}
-                    review={review}
-                    tab={tab}
-                    theme={theme}
-                  />
-                )}
-              </KeptReview>
+              <KeptHanded workspace={workspaceId}>
+                <KeptReview workspace={workspaceId} tab={tab}>
+                  {(review) => (
+                    <Changes
+                      workspace={workspaceId}
+                      directory={directory}
+                      layout={layout}
+                      hideWhitespace={view.hideWhitespace}
+                      review={review}
+                      tab={tab}
+                      theme={theme}
+                    />
+                  )}
+                </KeptReview>
+              </KeptHanded>
             </KeptReplies>
           </KeysShownContext>
         </SyntaxColorsProvider>

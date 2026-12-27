@@ -74,11 +74,12 @@ function open(input: Input<"session.open">, emit: Emit, { notes }: Sessions): vo
   emit({ type: "session.ready", requestId: input.requestId, sessionId: input.sessionId });
 }
 
-// Whether the prompt says the text, as asking for a turn of another kind does.
+// Whether the prompt's first line is the text, as asking for a turn of another kind is, alone or as
+// the note threads are sent with.
 function says({ input }: Input<"session.prompt">["prompt"], text: string): boolean {
   return (
     input.type === "message" &&
-    input.content.some((part) => part.type === "text" && part.text === text)
+    input.content.some((part) => part.type === "text" && part.text.split("\n")[0] === text)
   );
 }
 

@@ -13,6 +13,8 @@ export interface ReviewTargets {
   step: (by: 1 | -1) => boolean;
   // The same, among the pull request's unresolved threads.
   stepThread: (by: 1 | -1) => boolean;
+  // Asks which agent to send them to.
+  sendThreads: () => boolean;
 }
 
 // The review, with what does each, while something can, until the function adding it returns is
@@ -21,6 +23,7 @@ export interface ReviewKeys extends ReviewTargets {
   addOpener: (open: () => void) => () => void;
   addSteps: (step: ReviewTargets["step"]) => () => void;
   addThreadSteps: (step: ReviewTargets["stepThread"]) => () => void;
+  addThreadSending: (send: ReviewTargets["sendThreads"]) => () => void;
 }
 
 // What was last added, until the function adding it returned is called.
@@ -45,6 +48,7 @@ export function reviewKeys(): ReviewKeys {
   const opener = latest<() => void>();
   const steps = latest<ReviewTargets["step"]>();
   const threadSteps = latest<ReviewTargets["stepThread"]>();
+  const threadSending = latest<ReviewTargets["sendThreads"]>();
 
   return {
     open: () => {
@@ -56,9 +60,11 @@ export function reviewKeys(): ReviewKeys {
     },
     step: (by) => steps.now()?.(by) === true,
     stepThread: (by) => threadSteps.now()?.(by) === true,
+    sendThreads: () => threadSending.now()?.() === true,
     addOpener: opener.add,
     addSteps: steps.add,
     addThreadSteps: threadSteps.add,
+    addThreadSending: threadSending.add,
   };
 }
 

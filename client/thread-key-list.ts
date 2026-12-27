@@ -9,12 +9,18 @@ export const threadKeyLines: readonly KeyLine[] = [
     does: "Move to the next unresolved thread, or the one before, from anywhere in the panel",
   },
   {
+    place: "panel",
+    commands: ["sendThreads"],
+    does: "Send the unresolved threads that aren't with an agent to one, from anywhere in the panel",
+  },
+  {
     place: "thread",
     commands: ["nextThread", "previousThread"],
     does: "Move from a thread to the next, or the one before",
   },
   { place: "thread", commands: ["reply"], does: "Reply to the thread" },
   { place: "thread", commands: ["resolve"], does: "Resolve the thread, or unresolve it" },
+  { place: "thread", commands: ["send"], does: "Send the thread to an agent" },
   { place: "thread", commands: ["unfold"], does: "Unfold a resolved thread" },
   {
     place: "thread",
@@ -35,5 +41,11 @@ export const threadKeyLines: readonly KeyLine[] = [
     commands: ["resolve"],
     does: "Resolve the listed thread, or unresolve it",
   },
+  { place: "threadItem", commands: ["send"], does: "Send the listed thread to an agent" },
   { place: "threadItem", commands: ["onGitHub"], does: "Open the listed thread on GitHub" },
+  {
+    place: "sendNote",
+    commands: ["down", "up"],
+    does: "Choose the next agent to send to, or the one before",
+  },
 ];

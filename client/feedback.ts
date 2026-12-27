@@ -10,6 +10,7 @@ import type { Reviewed, Unsent } from "./attachment";
 import type { Branch } from "./branch-review";
 import { recipientsOf, reviewPrompt, stateOf, templateOf } from "./comments";
 import type {
+  AgentNow,
   AgentState,
   Doing,
   ListedAgent,
@@ -58,30 +59,40 @@ type SendOptions = NonNullable<Parameters<ReturnType<Paseo["agents"]["ref"]>["se
 // When an agent that may be taking a turn is sent a review: once the turn ends, or else in it.
 type Delivery = Extract<NonNullable<SendOptions["activeTurnBehavior"]>, "queue" | "steer">;
 
-// What reaches agents through the daemon: a page of the host's, what one's doing now, unless the host
+// An agent started, and what it's called, if anything yet.
+interface Started {
+  id: string;
+  title: string | null;
+}
+
+// What reaches agents through the daemon: a page of the host's, one as it is now, unless the host
 // no longer has it, one sent a message when the delivery says, which interrupts nothing it's doing,
 // and a new one in the workspace started as the template says, which is sent it first.
 export interface AgentServer {
   listAgents: (cursor: string | undefined) => Promise<Page<ListedAgent>>;
-  readAgent: (agent: string) => Promise<Doing | null>;
+  readAgent: (agent: string) => Promise<AgentNow | null>;
   send: (
     agent: string,
     prompt: string,
     attachments: ReviewAttachment[],
     delivery: Delivery,
   ) => Promise<void>;
-  start: (template: NewAgent, prompt: string, attachments: ReviewAttachment[]) => Promise<void>;
+  start: (template: NewAgent, prompt: string, attachments: ReviewAttachment[]) => Promise<Started>;
 }
 
-// What sending feedback reaches the daemon with: agents, a file's diff, how the branch changes the
-// files at the paths, unless it has no base, what keeps the worktree as it is, for a review that's
-// about to be sent, and gives the tree it's kept as, and what has that be the worktree reviewed once
-// the review's been sent, and says whether it's still kept.
-export interface FeedbackServer extends AgentServer {
-  readDiff: (file: CommentedFile) => Promise<Diff>;
-  readBranch: (paths: readonly string[]) => Promise<Branch | null>;
+// What keeps the worktree as it is, for something that's about to be sent, and gives the tree it's
+// kept as, and what has that be the worktree reviewed once it's been sent, and says whether it's
+// still kept.
+export interface WorktreeKeeper {
   keepWorktree: () => Promise<{ tree: string }>;
   keepReviewed: (tree: string) => Promise<{ kept: boolean }>;
+}
+
+// What sending feedback reaches the daemon with: agents, what keeps the worktree, a file's diff, and
+// how the branch changes the files at the paths, unless it has no base.
+export interface FeedbackServer extends AgentServer, WorktreeKeeper {
+  readDiff: (file: CommentedFile) => Promise<Diff>;
+  readBranch: (paths: readonly string[]) => Promise<Branch | null>;
 }
 
 // The agents in the workspace that feedback can be sent to, and what a new agent it's sent to starts
@@ -136,6 +147,11 @@ export function configOf(template: NewAgent): AgentConfig {
 // Whether an agent doing that is taking a turn, which feedback would wait for the end of.
 function atWork(state: AgentState): boolean {
   return state === "working" || state === "permission";
+}
+
+// Whether an agent is taking a turn, or about to, as one that starts is.
+export function isAtWork(agent: AgentNow): boolean {
+  return agent.status === "initializing" || atWork(stateOf(agent));
 }
 
 // When the agent's sent feedback, by what it's doing as it's sent, rather than as the menu listed
@@ -202,8 +218,23 @@ async function reviewNow(
   return reviewOf(directory, comments, (file) => diffs.get(fileKey(file)), branch);
 }
 
-// How a message went to an agent: sent, or queued until the turn it's taking ends.
-type Went = "sent" | "queued";
+// When the agent was last sent anything, by the host's clock, in milliseconds since 1970, or 0
+// where it hasn't been, or the host no longer has it.
+export function heardAt(agent: AgentNow | null): number {
+  const heard = agent?.lastUserMessageAt ?? null;
+
+  return heard === null ? 0 : Date.parse(heard);
+}
+
+// How a message went to an agent: to which, and what it's called, whether it's queued until the turn
+// it's taking ends, or else sent, and when it had last been sent anything before, or null for one
+// started with it.
+interface Went {
+  agent: string;
+  title: string;
+  queued: boolean;
+  after: number | null;
+}
 
 // Sends the message to the agent, with the review, if it has one, or starts a new one with it, and
 // gives how it went.
@@ -214,28 +245,26 @@ export async function sentTo(
   review: ReviewAttachment[],
 ): Promise<Went> {
   if ("template" in to) {
-    await server.start(to.template, prompt, review);
+    const { id, title } = await server.start(to.template, prompt, review);
 
-    return "sent";
+    return { agent: id, title: title ?? "New agent", queued: false, after: null };
   }
 
-  const delivery = deliveryTo(await server.readAgent(to.agent.id));
+  const { id, label } = to.agent;
+  const now = await server.readAgent(id);
+  const delivery = deliveryTo(now);
 
-  await server.send(to.agent.id, prompt, review, delivery);
+  await server.send(id, prompt, review, delivery);
 
-  return delivery === "queue" ? "queued" : "sent";
+  return { agent: id, title: label, queued: delivery === "queue", after: heardAt(now) };
 }
 
-// What the panel says of what went to whom, by how it went: what's queued is said to be until the
-// agent's turn ends, as Paseo doesn't say when it's sent then.
-const wentSaid: Record<Went, (what: string, label: string) => string> = {
-  sent: (what, label) => `${what} sent to ${label}.`,
-  queued: (what, label) => `${what} queued for ${label} until its turn ends.`,
-};
+// What the panel says once what's named so went to an agent, or a new one, by how it went: what's
+// queued is said to be until the agent's turn ends, as Paseo doesn't say when it's sent then.
+export function wentTo(what: string, to: Destination, { queued }: Pick<Went, "queued">): string {
+  const label = "agent" in to ? to.agent.label : "a new agent";
 
-// What the panel says once what's named so went to an agent, or a new one.
-export function wentTo(what: string, to: Destination, went: Went): string {
-  return wentSaid[went](what, "agent" in to ? to.agent.label : "a new agent");
+  return queued ? `${what} queued for ${label} until its turn ends.` : `${what} sent to ${label}.`;
 }
 
 // Why comments weren't sent, as said of one and of several.
@@ -254,8 +283,8 @@ export interface Told {
 }
 
 // The worktree as it is, kept for the changes since to be read from, or undefined where it can't
-// be, which keeps no review from being sent.
-async function worktreeKept(server: FeedbackServer): Promise<ReviewedWorktree | undefined> {
+// be, which keeps nothing from being sent.
+export async function worktreeKept(server: WorktreeKeeper): Promise<ReviewedWorktree | undefined> {
   const sent = Date.now();
 
   const kept = await server.keepWorktree().catch(() => null);
@@ -263,10 +292,10 @@ async function worktreeKept(server: FeedbackServer): Promise<ReviewedWorktree | 
   return kept === null ? undefined : { tree: kept.tree, sent };
 }
 
-// The worktree the review that's been sent is of, once it's kept as the one reviewed, or undefined
+// The worktree that what's been sent is of, once it's kept as the one reviewed, or undefined
 // where it wasn't kept, or no longer is.
-async function reviewedOf(
-  server: FeedbackServer,
+export async function reviewedOf(
+  server: WorktreeKeeper,
   worktree: ReviewedWorktree | undefined,
 ): Promise<ReviewedWorktree | undefined> {
   if (worktree === undefined) {

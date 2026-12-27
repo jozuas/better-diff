@@ -1,3 +1,5 @@
+import { handedChangeRpc } from "../shared/handed";
+import type { HandedChange } from "../shared/handed";
 import { replyChangeRpc } from "../shared/replies";
 import type { ReplyChange } from "../shared/replies";
 import { reviewChangeRpc } from "../shared/review";
@@ -90,6 +92,18 @@ export function leftReplies(workspace: string, storage: PageStorage): LeftWrites
     {
       prefix: "better-diff.left-replies.",
       read: (text) => replyChangeRpc.input.parse(JSON.parse(text)),
+    },
+    workspace,
+    storage,
+  );
+}
+
+// Those of the threads sent to the workspace's agents.
+export function leftHanded(workspace: string, storage: PageStorage): LeftWrites<HandedChange> {
+  return leftBy(
+    {
+      prefix: "better-diff.left-handed.",
+      read: (text) => handedChangeRpc.input.parse(JSON.parse(text)),
     },
     workspace,
     storage,

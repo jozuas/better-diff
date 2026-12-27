@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { feedbackServer } from "../test/feedback-server";
+import { feedbackServer, startedAgent } from "../test/feedback-server";
 import { hunkOf } from "../test/hunk-lines";
 import { branchOf } from "../test/merge-base";
 import type { Branch } from "./branch-review";
@@ -61,6 +61,8 @@ function server(readBranch: () => Promise<Branch>) {
     start: async (_template, _prompt, attachments) => {
       asked.sent.push(attachments);
       await Promise.resolve();
+
+      return startedAgent;
     },
   });
 

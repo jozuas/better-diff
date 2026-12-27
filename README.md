@@ -41,7 +41,7 @@ Comment on lines as you read, in uncommitted changes or in a branch's commits. C
 
 ### Review pull requests
 
-Where the branch has a pull request on GitHub, its review threads show under their lines, and follow them as you and your agents change the files. Reply to them, resolve them, or send them to an agent to address. Post your own comments as one review that comments, approves or requests changes. That takes [GitHub's CLI](https://cli.github.com), `gh`, installed on the host and signed in.
+Where the branch has a pull request on GitHub, its review threads show under their lines, and follow them as you and your agents change the files. Reply to them, resolve them, or send them to an agent to address, with a note of your own, and see which agent has each. Post your own comments as one review that comments, approves or requests changes. That takes [GitHub's CLI](https://cli.github.com), `gh`, installed on the host and signed in.
 
 ### See what a branch did
 
@@ -54,7 +54,7 @@ The Commits tab lists a branch's commits since it left its base, and the commits
 
 ### Read what changed since your review
 
-Mark each file as reviewed as you read it, and it folds away until it changes, whether it's then staged, committed or rebased. Once you've sent a review, the Commits tab has a row of the changes since: what the agent has done with it, committed or not, without what you'd read already.
+Mark each file as reviewed as you read it, and it folds away until it changes, whether it's then staged, committed or rebased. Once you've sent a review, or a pull request's threads, the Commits tab has a row of the changes since: what the agent has done with it, committed or not, without what you'd read already.
 
 ### Keyboard first
 
@@ -79,7 +79,7 @@ paseo plugin add npm:@jozuas/better-diff
 
 Better Diff runs git in the workspace's worktree, on the host Paseo's daemon runs on. It reads the repository's commits and branches, the base Paseo keeps for a worktree it made, and from Paseo, which asks GitHub for it, the branch's pull request, and changes none of them. Staging and unstaging change the index, and discarding changes the worktree's files, which git can't bring back. Its only other writes are the ignore rules you add, to the file you pick, a copy of the index it makes in the system's temporary directory and deletes again, and as you send a review or mark a file as reviewed, a copy of the worktree's files, but for those git ignores, for telling what changes since, and from then on another each time they change while Better Diff is open. They're kept in `better-diff/` in the worktree's git directory, apart from the repository's own objects, and never leave the host: the last 16 reviews' are kept, and the older ones deleted, and those made since are deleted as newer ones take their place. Copy file contents reads a file from the worktree to the clipboard.
 
-Pending review comments and replies, the review's message, which files you've marked as reviewed and the base you keep for a branch are kept on the workspace by Paseo's daemon. So is which of them you've posted, as hashes, so that nothing's posted twice. What hadn't reached it as Paseo reloaded or closed waits in Paseo's own storage on your device until Better Diff next opens there. A review goes only to the agent or the pull request you pick when you send it. An agent gets it as a message with each comment and the lines around it, and so does that agent's provider, as with any message to it, and the same goes for the threads of a pull request that you send to one. A new agent started for it takes the provider, model and mode of the agent last active.
+Pending review comments and replies, the review's message, which files you've marked as reviewed, which agents you've sent threads to and the base you keep for a branch are kept on the workspace by Paseo's daemon. So is which of them you've posted, as hashes, so that nothing's posted twice. What hadn't reached it as Paseo reloaded or closed waits in Paseo's own storage on your device until Better Diff next opens there. A review goes only to the agent or the pull request you pick when you send it. An agent gets it as a message with each comment and the lines around it, and so does that agent's provider, as with any message to it, and the same goes for the threads of a pull request that you send to one. A new agent started for it takes the provider, model and mode of the agent last active.
 
 ## What it asks GitHub
 

@@ -24,6 +24,7 @@ import { readContents } from "./server/contents";
 import { applyFile, applyLines, applyMode, readDiff } from "./server/diff";
 import { readFetched } from "./server/fetched";
 import { applyGroup, readGroup } from "./server/groups";
+import { handedKept } from "./server/handed";
 import { syntaxColors } from "./server/highlight";
 import { ignore, readExcludesFile, readPatterns } from "./server/ignore";
 import { markFiles, readReviewed } from "./server/marks";
@@ -68,6 +69,7 @@ import {
   diffRpc,
   groupRpc,
 } from "./shared/diff";
+import { handedChangeRpc } from "./shared/handed";
 import { excludesFileRpc, ignoreRpc, patternsRpc } from "./shared/ignore";
 import { keepBaseRpc } from "./shared/kept-base";
 import { commentPlacesRpc, postReviewRpc, settlePostingRpc } from "./shared/posting";
@@ -83,6 +85,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   const inTurn = inTurns();
   const reviews = reviewsKept(inTurn);
   const replies = repliesKept(inTurn);
+  const handed = handedKept(inTurn);
   const { post, settle } = postings(inTurn);
   const bases = basesKept();
   const { first, after } = turns();
@@ -125,6 +128,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(branchReviewRpc, readBranch);
   server.handle(reviewChangeRpc, reviews.change);
   server.handle(replyChangeRpc, replies.change);
+  server.handle(handedChangeRpc, handed.change);
   server.handle(postReviewRpc, post);
   server.handle(settlePostingRpc, settle);
   server.handle(keepWorktreeRpc, keepWorktree);

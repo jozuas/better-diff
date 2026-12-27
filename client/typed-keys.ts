@@ -21,12 +21,14 @@ declare const window: {
   removeEventListener: KeyDownListener;
 };
 
+declare const performance: { now: () => number };
+
 let stop: (() => void) | undefined;
 
 // Has keys typed on do nothing, once Enter has saved what was typed, pressed at the time its event
-// has: what would be the rest of a sentence isn't taken for commands. Typed into a text field, as
+// has, or just now: what would be the rest of a sentence isn't taken for commands. Typed into a text field, as
 // focus has moved on to one, they're typed there.
-export function ignoreTypedOn(saved: number): void {
+export function ignoreTypedOn(saved = performance.now()): void {
   if (Platform.OS !== "web") {
     return;
   }
