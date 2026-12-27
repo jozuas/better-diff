@@ -354,10 +354,3 @@ export function misaddressed(messageTo: Addressee | undefined, to: Addressee): s
     ? []
     : [`With your message to ${addresseeSaid(messageTo)}`];
 }
-
-// Why a review goes nowhere first where the branch has no pull request, if its message is for one.
-export function elsewhereSaid(messageTo: Addressee | undefined): string | undefined {
-  return messageTo === undefined || messageTo === "agent"
-    ? undefined
-    : `Your message is for #${messageTo}, which this branch doesn't have now`;
-}

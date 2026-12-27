@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
+import { asideMessage } from "../test/aside";
 import { addressee, commentBody, mark, reviewChange, reviewComments } from "../test/comments";
 import { reviewedWorktree } from "../test/review-parts";
 import {
@@ -133,7 +134,10 @@ test("the message is for whom it was started for while it says something, and on
 });
 
 test("a message is for whom it was, whatever else changes", () => {
-  const others = reviewChange.filter(({ kind }) => kind !== "message");
+  const others = reviewChange.filter(
+    ({ kind }) => !["message", "setAside", "forget"].includes(kind),
+  );
+
   const started = { ...noReview, message: "Hm", messageTo: 12 };
 
   fc.assert(
@@ -204,6 +208,7 @@ const reviewBefore: fc.Arbitrary<Review> = fc.record(
     messageTo: addressee,
     reviewed: reviewedWorktree,
     marks: fc.array(mark, { maxLength: 6 }),
+    aside: fc.array(asideMessage, { maxLength: 3 }),
   },
   { requiredKeys: ["comments", "message", "marks"], noNullPrototype: true },
 );

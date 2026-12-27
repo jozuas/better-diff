@@ -195,9 +195,10 @@ export function marking(
   return markable ? hinted(place, ["reviewed"], "Reviewed", mac) : [];
 }
 
-// What a comment or a reply that's listed has: the button that deletes it, whether a diff shows it, and
-// whether it's in the review, with the keys that press that one's buttons.
+// What a comment or a reply that's listed has: what Enter does with it, the button that deletes it,
+// whether a diff shows it, and whether it's in the review, with the keys that press that one's buttons.
 interface ReviewItem {
+  does?: "Edit" | "Copy";
   button: string;
   shows: boolean;
   discardable: boolean;
@@ -303,8 +304,11 @@ export const hintsIn = {
   // A comment or a reply that's listed, whose button deletes it, which a diff shows or not: in the
   // review, whose keys, those given, which press its buttons, and the one that discards it, work there
   // too, or in the sidebar.
-  reviewItem: ({ button, shows, discardable, submits }: ReviewItem, mac: boolean): Hint[] => [
-    ...keyed("reviewItem", ["edit"], "Edit", mac),
+  reviewItem: (
+    { does = "Edit", button, shows, discardable, submits }: ReviewItem,
+    mac: boolean,
+  ): Hint[] => [
+    ...keyed("reviewItem", ["edit"], does, mac),
     ...pressing(button, keyed("reviewItem", ["delete"], "Delete", mac)),
     ...submits,
     ...keyed("reviewItem", ["down", "up"], "Move", mac),

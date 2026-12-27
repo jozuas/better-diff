@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import type { RpcInput } from "@getpaseo/plugin";
 
+import { isLeftBehind } from "../shared/aside";
 import type { postReviewRpc, Unpostable } from "../shared/posting";
 import { bodyOf } from "../shared/review";
 import { commentItem, messageItem, replyItem } from "./attempt-contents";
@@ -37,13 +38,15 @@ export function saysNothing({ comments, replies, said }: ToPost): boolean {
   return comments.length === 0 && replies.length === 0 && said === "";
 }
 
-// Whether all of it pends as it was given, with the same message.
+// Whether all of it pends as it was given, with the same message, or none where the one that pends is for
+// another pull request than the one with the number, which it's to be posted to.
 export function isPending(
   { kept: { review }, replies: { replies: pending } }: Postable,
   { comments, replies, message }: ToPost,
+  { number }: Pick<Input["pullRequest"], "number">,
 ): boolean {
   return (
-    review.message === message &&
+    (isLeftBehind(review.messageTo, number) ? "" : review.message) === message &&
     comments.every(({ comment }) =>
       review.comments.some((each) => isDeepStrictEqual(each, comment)),
     ) &&

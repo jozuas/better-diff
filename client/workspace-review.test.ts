@@ -87,6 +87,23 @@ test("the message typed takes the place of that typed before it that isn't sent 
   expect(sent.at(-1)).toStrictEqual([{ write: 2, changes: [added, typed("Fix")] }]);
 });
 
+test("a message typed stays to be sent before what sets it aside for another", async () => {
+  const { review, sent, keep } = viewOf();
+  const forTwelve: ReviewChange = { kind: "message", text: "Fi", messageTo: 12 };
+  const setsAside: ReviewChange = { kind: "setAside", to: 12 };
+
+  void review.change(added);
+  void review.change(forTwelve);
+  void review.change(setsAside, typed("F"));
+  void review.change(typed("Fix"));
+
+  expect(review.value()).toMatchObject({ message: "Fix", aside: [{ to: 12, text: "Fi" }] });
+
+  await keep();
+
+  expect(sent.at(-1)).toStrictEqual([{ write: 2, changes: [forTwelve, setsAside, typed("Fix")] }]);
+});
+
 test("a message typed stays to be sent after other changes made since, and a message changed from what it said doesn't take its place", async () => {
   const { review, sent, keep } = viewOf();
   const emptied: ReviewChange = { kind: "message", text: "", said: "Fi" };

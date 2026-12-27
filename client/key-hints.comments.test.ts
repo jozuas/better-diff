@@ -70,6 +70,17 @@ test("a comment the review lists has the keys that edit it and delete it, those 
   ).toStrictEqual(["Enter: Edit", "Backspace: Delete", "↓ ↑: Move", "→: Diff"]);
 });
 
+test("what the review lists only to be read is copied, rather than edited", () => {
+  const item = { button: "delete it", shows: false, discardable: true, submits: [] };
+
+  expect(said(hintsIn.reviewItem({ ...item, does: "Copy" }, false))).toStrictEqual([
+    "Enter: Copy",
+    "Backspace: Delete",
+    "↓ ↑: Move",
+    "Shift+Backspace: Discard review",
+  ]);
+});
+
 test("a comment or a reply that's listed has the key that moves into its diff only while one shows it, and those that lose anything say which button they press", () => {
   const item = { button: "delete it", shows: false, discardable: true, submits };
   const hints = hintsIn.reviewItem(item, false);

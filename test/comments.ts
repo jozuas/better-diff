@@ -9,6 +9,7 @@ import type { Numbering } from "../client/numbering";
 import type { diffRpc } from "../shared/diff";
 import type { Addressee, Mark, ReviewChange } from "../shared/review";
 import { review } from "../shared/review";
+import { asideMessage, pullNumber } from "./aside";
 import { filePath } from "./file-names";
 import { hunkLines } from "./hunk-lines";
 import { mergeBase } from "./merge-base";
@@ -153,6 +154,11 @@ export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
     { noNullPrototype: true },
   ),
   fc.record({ kind: fc.constant("seen" as const), thread: seenThread }, { noNullPrototype: true }),
+  fc.record({ kind: fc.constant("setAside" as const), to: pullNumber }, { noNullPrototype: true }),
+  fc.record(
+    { kind: fc.constant("forget" as const), message: asideMessage },
+    { noNullPrototype: true },
+  ),
 );
 
 // Pending comments, each with an id of its own, in the order they were made, which is the order of

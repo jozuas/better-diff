@@ -63,7 +63,11 @@ export const reviewKeyLines: readonly KeyLine[] = [
     does: "Move to the next comment or reply the review lists, and from the last to the review's buttons, or to the one before, and from the first to the verdict, or the message",
   },
   { place: "reviewItem", commands: ["show"], does: "Show the listed comment in its diff" },
-  { place: "reviewItem", commands: ["edit"], does: "Edit the listed comment there" },
+  {
+    place: "reviewItem",
+    commands: ["edit"],
+    does: "Edit the listed comment there, or copy what's listed for a pull request the branch doesn't have now",
+  },
   { place: "reviewItem", commands: ["delete"], does: "Delete the listed comment" },
   { place: "reviewItem", commands: ["discardReview"], does: "Discard the review" },
   {

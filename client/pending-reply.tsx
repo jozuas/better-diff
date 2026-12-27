@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from "react";
 import { Text, View } from "react-native";
 
 import type { Reply } from "../shared/replies";
-import { deleteReply } from "./actions";
+import { deleteReply, editFace } from "./actions";
 import { Hoverable } from "./hoverable";
 import type { ItemKeys, ListFocus } from "./list-focus";
 import { ListedPending } from "./listed-pending";
@@ -71,10 +71,10 @@ function ReplyRow({
       where={where}
       label={`${pendingMark(reply)} reply`}
       described={replyDescribed(threads, reply.thread, note)}
-      edit="Edit reply"
+      first={editFace("Edit reply")}
       face={deleteReply}
       onShow={onShowReply}
-      onEdit={() => {
+      onFirst={() => {
         replies.onEdit(reply, where);
       }}
       onDelete={() => {

@@ -32,7 +32,7 @@ const pullRequest = {
 const ref = "refs/remotes/origin/main";
 
 // What pends on the workspace.
-export interface Pending extends Pick<Review, "comments" | "message"> {
+export interface Pending extends Pick<Review, "comments" | "message" | "messageTo"> {
   replies: Reply[];
 }
 
@@ -130,10 +130,15 @@ export async function withPending(
     const base = hashOf(repository, "main");
     const compared = { head: hashOf(repository, "HEAD"), base, reviewBase: { ref, commit: base } };
 
-    function keep({ comments = [], replies = [], message = "" }: Partial<Pending>): void {
+    function keep({
+      comments = [],
+      replies = [],
+      message = "",
+      ...forWhom
+    }: Partial<Pending>): void {
       workspace.add("w", {
         ...workspace.metadata("w"),
-        ...keeping({ review: { ...others, comments, message }, taken: [] }),
+        ...keeping({ review: { ...others, comments, message, ...forWhom }, taken: [] }),
         ...keepingReplies({ replies, taken: [] }),
       });
     }

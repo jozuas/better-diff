@@ -1,6 +1,7 @@
 import type { Confirmation } from "./confirmation";
 import type { ControlsStore } from "./controls";
 import type { CommentKey } from "./focus-into";
+import type { MessageKey } from "./list-focus";
 
 // What asks before something that loses work is done: a button's first press arms it, and its second
 // does it, as confirmation has it. The state has which button is armed, if any.
@@ -35,7 +36,7 @@ type Shown = "line" | "list" | "review";
 
 // What tells the button that deletes the comment, or the reply, where it's shown, apart from the
 // panel's other buttons.
-export function deleteButton(where: Shown, id: CommentKey): string {
+export function deleteButton(where: Shown, id: CommentKey | MessageKey): string {
   return `comment:${where}:${String(id)}`;
 }
 

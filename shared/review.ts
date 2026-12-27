@@ -1,6 +1,8 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
+import { asideMessage, asideWith, asideWithout } from "./aside";
+import type { AsideMessage } from "./aside";
 import { hash } from "./comparison";
 import { asUnfinished, isUnfinished, unfinished } from "./unfinished";
 
@@ -104,7 +106,8 @@ const seenKept = 200;
 // anything, and that's known, and the worktree as the last review was sent of it: none before the
 // first, or where it couldn't be kept. And the files marked as reviewed, the latest last: none in what
 // a workspace kept before files could be marked. And the resolved
-// threads the viewer's been on, the latest last, once there are any.
+// threads the viewer's been on, the latest last, once there are any. And the messages set aside for
+// another, as each was for a pull request the branch didn't have any more, once any is.
 export const review = z.object({
   comments: z.array(reviewComment),
   message: z.string(),
@@ -112,6 +115,7 @@ export const review = z.object({
   reviewed: reviewedWorktree.exactOptional(),
   marks: marks.default([]),
   seen: z.array(seenThread).exactOptional(),
+  aside: z.array(asideMessage).exactOptional(),
 });
 
 export type Review = z.infer<typeof review>;
@@ -168,6 +172,10 @@ export const reviewChange = z.discriminatedUnion("kind", [
     message: z.string(),
     messageTo: addressee.exactOptional(),
   }),
+  // The message set aside, while it's for the pull request with the number, so that another's written.
+  z.object({ kind: z.literal("setAside"), to: asideMessage.shape.to }),
+  // A message for a pull request deleted, set aside or not.
+  z.object({ kind: z.literal("forget"), message: asideMessage }),
   // Files marked as reviewed, as they are, and those at the paths unmarked, however they were.
   z.object({ kind: z.literal("mark"), marks }),
   z.object({ kind: z.literal("unmark"), paths: z.array(z.string()) }),
@@ -300,6 +308,27 @@ function saying(
   return messageTo === undefined ? now : { ...now, messageTo };
 }
 
+// The review with its message set aside, if it's for the pull request with the number.
+function settingAside(current: Review, { to }: { to: number }): Review {
+  const { message: text, messageTo, aside = [] } = current;
+
+  return messageTo === to
+    ? { ...saying(current, { text: "" }), aside: asideWith(aside, { to, text }) }
+    : current;
+}
+
+// The review without the message, set aside or not.
+function forgetting(
+  { aside: before = [], ...current }: Review,
+  { message }: { message: AsideMessage },
+): Review {
+  const isOwn = current.messageTo === message.to && current.message === message.text;
+  const now = isOwn ? saying(current, { text: "" }) : current;
+  const aside = asideWithout(before, message);
+
+  return aside.length === 0 ? now : { ...now, aside };
+}
+
 // The review with the comments and the message of the one restored.
 function withRestored(
   current: Review,
@@ -345,6 +374,14 @@ function changed(current: Review, change: ReviewChange): Review {
 
   if (change.kind === "seen") {
     return { ...current, seen: seenAlso(current.seen ?? [], change.thread) };
+  }
+
+  if (change.kind === "setAside") {
+    return settingAside(current, change);
+  }
+
+  if (change.kind === "forget") {
+    return forgetting(current, change);
   }
 
   return withRestored(current, change);

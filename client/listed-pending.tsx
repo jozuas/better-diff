@@ -3,7 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { useContext, useId, useLayoutEffect, useRef } from "react";
 import { View } from "react-native";
 
-import type { IconFace } from "./actions";
+import type { IconFace, ItemFace } from "./actions";
 import { Description } from "./announcements";
 import { useBarFocus } from "./bar-focus";
 import { DeleteButton } from "./delete-button";
@@ -16,7 +16,7 @@ import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import { chordOf } from "./keymap";
 import { afterDeleted, itemCommand } from "./list-focus";
-import type { ItemKeys, ListFocus } from "./list-focus";
+import type { ItemKeys, ListFocus, MessageKey } from "./list-focus";
 import { useListedStyles } from "./listed-styles";
 import { deleteButton } from "./questions";
 import type { Questions } from "./questions";
@@ -24,19 +24,19 @@ import { nameTip, shortcutText } from "./shortcuts";
 import { onMac, useInsetFocusRing } from "./web";
 
 interface ListedPendingProps extends Pick<ItemKeys, "order" | "onShow" | "onDiscard"> {
-  place: CommentKey;
+  place: CommentKey | MessageKey;
   // Whether it's by a thread's row in the sidebar, or in the review.
   where: "list" | "review";
   label: string;
   // What's said of it after what it's called.
   described: string | undefined;
-  // What its buttons are called.
-  edit: string;
+  // Its first button, which edits it, or, where it's only to be read, copies it, and the one that deletes it.
+  first: ItemFace;
   face: IconFace;
   focus: ListFocus;
   questions: Questions;
-  // Edits it, with its key or its button.
-  onEdit: () => void;
+  // Does what the first says, with its key or its button.
+  onFirst: () => void;
   onDelete: () => void;
   // Moves focus on from it as it goes, where that isn't to what takes its place.
   onGone?: (() => void) | undefined;
@@ -54,13 +54,13 @@ export function ListedPending({
   where,
   label,
   described,
-  edit,
+  first,
   face,
   order,
   focus,
   questions,
   onShow,
-  onEdit,
+  onFirst,
   onDelete,
   onDiscard,
   onGone,
@@ -95,7 +95,7 @@ export function ListedPending({
       order,
       focus,
       onShow,
-      onEdit,
+      onEdit: onFirst,
       onDelete: () => {
         questions.ask(button, () => {
           if (onGone === undefined) {
@@ -126,7 +126,13 @@ export function ListedPending({
         focused={focused}
         hints={() =>
           hintsIn.reviewItem(
-            { button, shows: onShow !== undefined, discardable: onDiscard !== undefined, submits },
+            {
+              does: first.does,
+              button,
+              shows: onShow !== undefined,
+              discardable: onDiscard !== undefined,
+              submits,
+            },
             onMac(),
           )
         }
@@ -134,10 +140,13 @@ export function ListedPending({
       <Description id={description}>{described}</Description>
       {children}
       <IconButton
-        label={edit}
-        icon="Pencil"
-        shortcut={nameTip("Edit", shortcutText(chordOf("reviewItem", "edit", onMac()), onMac()))}
-        onPress={onEdit}
+        label={first.label}
+        icon={first.icon}
+        shortcut={nameTip(
+          first.does,
+          shortcutText(chordOf("reviewItem", "edit", onMac()), onMac()),
+        )}
+        onPress={onFirst}
         theme={theme}
       />
       <DeleteButton

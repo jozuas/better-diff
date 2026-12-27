@@ -7,7 +7,6 @@ import { noneUnfinished } from "../test/review-parts";
 import type { PostableReview } from "./posting";
 import {
   confirmLabel,
-  elsewhereSaid,
   messageText,
   misaddressed,
   postingSaid,
@@ -140,8 +139,6 @@ test("where the review goes to another than its message was written to, that's s
     ["With your message to an agent"],
     ["With your message to #12"],
   ]);
-  expect(elsewhereSaid(12)).toBe("Your message is for #12, which this branch doesn't have now");
-  expect([elsewhereSaid(nobody), elsewhereSaid("agent")]).toStrictEqual([undefined, undefined]);
 });
 
 test("the bar says that the review's being posted, or that it's being found out whether it was, and else nothing", () => {

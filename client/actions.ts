@@ -60,6 +60,27 @@ export const deleteReply: IconFace = {
   icon: deleteFile.icon,
 };
 
+// The first button of what the review lists, and what Enter does with focus on it.
+export interface ItemFace {
+  label: string;
+  icon: string;
+  does: "Edit" | "Copy";
+}
+
+export function editFace(label: string): ItemFace {
+  return { label, icon: "Pencil", does: "Edit" };
+}
+
+// The same, of a reply, or a message, for a pull request the branch doesn't have now, which is only read.
+export function copyFace(kind: "reply" | "message"): ItemFace {
+  return { label: `Copy ${kind}`, icon: "Copy", does: "Copy" };
+}
+
+// What deletes it.
+export function deleteLeft(kind: "reply" | "message"): IconFace {
+  return { ...deleteReply, label: `Delete ${kind}` };
+}
+
 const stageFile: IconAction = { operation: "stage", label: "Stage", icon: "Plus" };
 
 const discardLines: IconAction = {

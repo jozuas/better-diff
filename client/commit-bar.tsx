@@ -1,8 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 
 import { useBarStyles } from "./commit-bar-styles";
@@ -10,11 +8,11 @@ import type { BarStyles } from "./commit-bar-styles";
 import { dateStyle, factsOf, sinceReviewLabel, titled } from "./commit-details";
 import type { Between } from "./committed-files";
 import type { SelectedCommit } from "./comparison";
+import { Copying } from "./copying";
 import { totalsOf } from "./counts";
 import type { DiffQueriesOf } from "./diff-queries";
 import { IconButton } from "./icon-button";
 import { EachMinute } from "./minutes";
-import { notice } from "./notice";
 import type { ReviewMade } from "./review-starts";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, dateStyle);
@@ -62,44 +60,27 @@ interface CopyHashProps {
 // The commit's hash, with a button that copies it and then, for a moment, says it has, after it,
 // where nothing covers it.
 function CopyHash({ hash, styles, theme }: CopyHashProps): ReactElement {
-  const toast = useToast();
-  // The hash last copied, while the button says it's copied.
-  const [copied, setCopied] = useState<string>();
-  const copiedNotice = useMemo(() => notice(setCopied), []);
-
-  useEffect(() => copiedNotice.dispose, [copiedNotice]);
-
-  const saysCopied = copied === hash;
-
-  const copy = useMutation({
-    mutationFn: copyText,
-    onSuccess: (_, copiedHash) => {
-      copiedNotice.show(copiedHash);
-    },
-    onError: (error) => {
-      toast.error(error.message);
-    },
-  });
-
   return (
-    <>
-      <Text selectable style={styles.value}>
-        {hash}
-      </Text>
-      <IconButton
-        label="Copy commit hash"
-        name="Copy commit hash"
-        icon={saysCopied ? "Check" : "Copy"}
-        onPress={() => {
-          copy.mutate(hash);
-        }}
-        style={styles.copy}
-        theme={theme}
-      />
-      <Text accessibilityLiveRegion="polite" style={styles.copied}>
-        {saysCopied ? "Copied" : ""}
-      </Text>
-    </>
+    <Copying text={hash}>
+      {(isCopied, onCopy) => (
+        <>
+          <Text selectable style={styles.value}>
+            {hash}
+          </Text>
+          <IconButton
+            label="Copy commit hash"
+            name="Copy commit hash"
+            icon={isCopied ? "Check" : "Copy"}
+            onPress={onCopy}
+            style={styles.copy}
+            theme={theme}
+          />
+          <Text accessibilityLiveRegion="polite" style={styles.copied}>
+            {isCopied ? "Copied" : ""}
+          </Text>
+        </>
+      )}
+    </Copying>
   );
 }
 

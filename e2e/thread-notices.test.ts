@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { button, clipboardOf, openFile } from "./panel";
-import { changeA, comment, pending } from "./review";
+import { changeA, comment, listedUnder, openReview, pending } from "./review";
 import {
   answerGitHub,
   buttonIn,
@@ -134,7 +134,7 @@ test("threads read before still show once GitHub can't be reached, and the Pull 
   await expect(listed.getByRole("status")).toHaveCount(0);
 });
 
-test("nothing of the pull request shows once Paseo says the branch has none, as once it's closed, and what's pending shows again with it", async ({
+test("nothing of the pull request shows once Paseo says the branch has none, but for what's pending, which the review lists, and which shows again with it", async ({
   app,
   page,
   repository,
@@ -152,7 +152,10 @@ test("nothing of the pull request shows once Paseo says the branch has none, as 
 
   await expect(threadOf(page, "grace")).toHaveCount(0, { timeout: 15_000 });
   await expect(pullTab(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Review(?: \(|$)/u })).toHaveCount(0);
+  await expect(
+    listedUnder(await openReview(page, 1), "For #12, which this branch doesn't have now"),
+  ).toContainText("So it's heard");
+  await page.keyboard.press("Escape");
 
   github.give(pullRequest);
 

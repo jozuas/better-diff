@@ -7,10 +7,21 @@ interface Focusable {
   focus: () => void;
 }
 
-// Where focus is in a list: the review's message, its verdict, a comment or reply it lists, the button
-// that asks to post it, or its buttons, of which the last that can be pressed, or a place of the pull
+// A message for a pull request that isn't the review's, as the review lists it, by which it's for and what
+// it says.
+export type MessageKey = `message:${number}:${string}`;
+
+// Where focus is in a list: the review's message, its verdict, a comment, reply or message it lists, the
+// button that asks to post it, or its buttons, of which the last that can be pressed, or a place of the pull
 // request's tab.
-export type ListPlace = "message" | "verdict" | "post" | "footer" | CommentKey | PullPlace;
+export type ListPlace =
+  | "message"
+  | "verdict"
+  | "post"
+  | "footer"
+  | CommentKey
+  | MessageKey
+  | PullPlace;
 
 // Where keys move focus to in the review, its message and what it lists, or in the pull request's tab,
 // as they're added until the functions adding them return are called.

@@ -1,14 +1,14 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { copyText, ExternalLink, useToast } from "@getpaseo/plugin/client/ui";
+import { ExternalLink } from "@getpaseo/plugin/client/ui";
 import { useMutation } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { useContext, useEffect, useId, useMemo, useState } from "react";
+import { useContext, useId } from "react";
 import { Text, View } from "react-native";
 
+import { Copying } from "./copying";
 import { TintLayer } from "./hoverable";
 import { useCommands } from "./keyboard";
 import { paseoMonospace } from "./listed-styles";
-import { notice } from "./notice";
 import { behindSaid, PullApartContext } from "./pull-apart";
 import { pullHintsIn } from "./pull-hints";
 import { PullItem } from "./pull-item";
@@ -93,21 +93,6 @@ interface CommandProps {
 // A command to run, with what copies it, and then, for a moment, says it has.
 function Command({ command, moving, theme }: CommandProps): ReactElement {
   const styles = usePullStyles(theme);
-  const toast = useToast();
-  const [copied, setCopied] = useState<string>();
-  const copiedNotice = useMemo(() => notice(setCopied), []);
-
-  useEffect(() => copiedNotice.dispose, [copiedNotice]);
-
-  const copy = useMutation({
-    mutationFn: copyText,
-    onSuccess: () => {
-      copiedNotice.show(command);
-    },
-    onError: (error) => {
-      toast.error(error.message);
-    },
-  });
 
   return (
     <View style={styles.command}>
@@ -116,16 +101,18 @@ function Command({ command, moving, theme }: CommandProps): ReactElement {
           {command}
         </Text>
       </View>
-      <NoticeButton
-        place="notice:copy"
-        label={copied === command ? "Copied" : "Copy"}
-        name="Copy command"
-        onPress={() => {
-          copy.mutate(command);
-        }}
-        moving={moving}
-        theme={theme}
-      />
+      <Copying text={command}>
+        {(isCopied, onCopy) => (
+          <NoticeButton
+            place="notice:copy"
+            label={isCopied ? "Copied" : "Copy"}
+            name="Copy command"
+            onPress={onCopy}
+            moving={moving}
+            theme={theme}
+          />
+        )}
+      </Copying>
     </View>
   );
 }

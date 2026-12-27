@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo } from "react";
 
+import type { AsideMessage } from "../shared/aside";
 import { isUnreadable, reviewedIn, sameReviewed, toldIn } from "../shared/kept-review";
 import type { Metadata } from "../shared/kept-review";
 import { reviewChangeRpc } from "../shared/review";
@@ -23,6 +24,8 @@ interface KeptReviewProps {
   // What shows the review.
   children: (review: ReviewState) => ReactNode;
 }
+
+const noneAside: readonly AsideMessage[] = [];
 
 const notSaved = "The review isn't saved on the workspace yet. Better Diff will keep trying.";
 
@@ -53,6 +56,7 @@ function ReviewShown({ shown, reviewed, onChange, children }: ReviewShownProps):
       reviewed,
       marks: shown.marks,
       seen: shown.seen ?? [],
+      aside: shown.aside ?? noneAside,
       onChange: change,
     }),
     [shown, reviewed, change],

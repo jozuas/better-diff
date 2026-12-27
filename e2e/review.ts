@@ -126,6 +126,11 @@ export async function openReview(page: Page, count: number): Promise<Locator> {
   return review(page);
 }
 
+// What the review lists under the heading.
+export function listedUnder(opened: Locator, heading: string): Locator {
+  return opened.getByRole("list", { name: heading, exact: true });
+}
+
 export function sendButton(scope: Locator): Locator {
   return scope.getByRole("button", { name: "Send to agent\u2026", exact: true });
 }

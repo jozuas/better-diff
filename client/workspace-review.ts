@@ -1,5 +1,6 @@
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
+import type { AsideMessage } from "../shared/aside";
 import type { LastReviewed, Told } from "../shared/kept-review";
 import { changedBy, noReview, reviewChange } from "../shared/review";
 import type {
@@ -27,6 +28,8 @@ export interface ReviewState {
   marks: readonly Mark[];
   // The resolved threads the viewer's been on.
   seen: readonly SeenThread[];
+  // The messages set aside, each for a pull request.
+  aside: readonly AsideMessage[];
   onChange: (...changes: ReviewChange[]) => void;
 }
 
@@ -47,8 +50,23 @@ function isTyped(change: ReviewChange): boolean {
   return change.kind === "message" && change.said === undefined;
 }
 
+function setsAside({ kind }: ReviewChange): boolean {
+  return kind === "setAside";
+}
+
+// The changes not sent yet but for the messages that those made after them take the place of: any typed
+// since one was last set aside, by either, where they type another.
+function notRetyped(
+  unsent: readonly ReviewChange[],
+  made: readonly ReviewChange[],
+): ReviewChange[] {
+  const from = made.some(isTyped) ? [...unsent, ...made].findLastIndex(setsAside) : unsent.length;
+
+  return unsent.filter(({ kind }, at) => kind !== "message" || at < from);
+}
+
 // How a review's changed. A message typed takes the place of those typed before that haven't been sent
-// yet. One that reaches the server long after it was typed, as a view left it, is only while the
+// yet, but for one set aside for it. One that reaches the server long after it was typed, as a view left it, is only while the
 // message is still what it was before, and never takes the place of one typed since, as on another
 // client.
 const changingReview: Changing<Review, ReviewChange> = {
@@ -60,10 +78,7 @@ const changingReview: Changing<Review, ReviewChange> = {
     comments: unlessChanged(next.comments, shown.comments),
     marks: unlessChanged(next.marks, shown.marks),
   }),
-  joined: (unsent, made) => [
-    ...unsent.filter((change) => change.kind !== "message" || !made.some(isTyped)),
-    ...made,
-  ],
+  joined: (unsent, made) => [...notRetyped(unsent, made), ...made],
   leaving: (change, { message }) =>
     change.kind === "message" ? { said: message, ...change } : change,
 };

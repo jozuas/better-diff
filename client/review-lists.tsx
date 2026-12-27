@@ -5,6 +5,7 @@ import { useContext } from "react";
 
 import type { ReviewComment } from "./comments";
 import { FontSizesContext, widthOf } from "./fonts";
+import { LeftBehindList } from "./left-behind-list";
 import type { ListFocus, ListPlace } from "./list-focus";
 import { ReviewReplies } from "./listed-replies";
 import type { PullThreads } from "./pull-context";
@@ -40,7 +41,7 @@ interface ReviewListsProps extends Showing, GoingOn, Pick<Posting, "places"> {
 
 // What the review lists, one after another, with the numbers of its lines in a column of one width.
 export function ReviewLists({
-  listing: { files, replies, numbers: labels },
+  listing: { files, replies, left, numbers: labels },
   onShow,
   canShow,
   onShowThread,
@@ -64,6 +65,7 @@ export function ReviewLists({
         {...listed}
       />
       <ReviewReplies listed={replies} numbers={numbers} onShow={onShowThread} {...listed} />
+      <LeftBehindList groups={left} {...listed} />
     </ScrollView>
   );
 }

@@ -16,8 +16,10 @@ import type { ChangesProps } from "./changes-panel";
 import { agentsToRead, KeptHandedContext, withAgentsSince } from "./handed";
 import { KeptPanel } from "./kept-panel";
 import { basesGiven, longestWait } from "./landing";
+import { leftBehind, LeftBehindContext, nothingLeft, reviewHere } from "./left-behind";
 import { PullReadContext } from "./pull-context";
 import { PullRequestRead } from "./pull-read";
+import { KeptRepliesContext } from "./replying";
 import { isAwaited, reviewsMade } from "./review-starts";
 import type { PullKnown } from "./review-starts";
 import { ReadReviewed } from "./reviewed-read";
@@ -82,8 +84,17 @@ interface ComparedChangesProps extends ChangesProps {
 // The panel, by what the pull request of the branch checked out says of what's been reviewed, and of
 // what to open.
 function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps): ReactElement {
-  const { workspace, directory, review } = panel;
-  const { read, failure } = useContext(PullReadContext);
+  const { workspace, directory, review: kept } = panel;
+  const pullRead = useContext(PullReadContext);
+  const { read, failure } = pullRead;
+  const replies = useContext(KeptRepliesContext);
+  const review = useMemo(() => reviewHere(kept, pullRead), [kept, pullRead]);
+
+  const left = useMemo(
+    () => (replies === undefined ? nothingLeft : leftBehind(replies, review, pullRead)),
+    [replies, review, pullRead],
+  );
+
   const asked = bases.given.pullRequest;
   const pull = useMemo<PullKnown>(() => ({ asked, read, failure }), [asked, read, failure]);
   const isLate = useLate(isAwaited(pull));
@@ -116,9 +127,17 @@ function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps
                 onKeep={bases.onKeep}
                 pull={awaited}
               >
-                {(kept) => (
+                {(state) => (
                   <Announcing>
-                    <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />
+                    <LeftBehindContext value={left}>
+                      <ChangesView
+                        {...panel}
+                        review={review}
+                        changes={changes}
+                        kept={state}
+                        marked={marked}
+                      />
+                    </LeftBehindContext>
                   </Announcing>
                 )}
               </KeptPanel>

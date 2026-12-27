@@ -12,14 +12,7 @@ import { noticesOf } from "./post-state";
 import type { PostState } from "./post-state";
 import type { PostFacts } from "./post-warnings";
 import type { Refusal } from "./posting";
-import {
-  elsewhereSaid,
-  messageText,
-  misaddressed,
-  postingSaid,
-  postLabel,
-  refusalSaid,
-} from "./posting-said";
+import { messageText, misaddressed, postingSaid, postLabel, refusalSaid } from "./posting-said";
 import type { MessageText } from "./posting-said";
 import type { ReviewNotice } from "./posting-told";
 import type { Replies } from "./replying";
@@ -133,7 +126,7 @@ function refusedSaid(
 // What the review needs before it can go to the first of its destinations, but where its verdicts, or a
 // notice, say so.
 function needsNow(
-  { whose, state, comments, messageTo, unfinished }: Shown,
+  { whose, state, comments, unfinished }: Shown,
   primary: Destinations["primary"],
   refused: string | undefined,
 ): string | undefined {
@@ -141,11 +134,7 @@ function needsNow(
     return comments.length === 0 ? agentNeedsSaid(unfinished) : undefined;
   }
 
-  if (primary === "post") {
-    return whose.kind === "own" && state.kind === "ready" ? refused : undefined;
-  }
-
-  return whose.kind === "none" ? elsewhereSaid(messageTo) : undefined;
+  return primary === "post" && whose.kind === "own" && state.kind === "ready" ? refused : undefined;
 }
 
 export function reviewView({ unsaved, ...pending }: Given): ReviewView {

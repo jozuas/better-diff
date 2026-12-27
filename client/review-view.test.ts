@@ -127,7 +127,6 @@ test("the review says what it needs before its first button does anything, where
     viewOf({ whose: own, comments: [], messageTo: "agent", unsaved: written }).needs,
     viewOf({ whose: locked, comments: [], state: stopped }).needs,
     viewOf({ state: nothing, trying: commenting }).needs,
-    viewOf({ whose: without, messageTo: 12 }).needs,
     viewOf({ whose: { kind: "unknown" }, messageTo: 12 }).needs,
     viewOf({ whose: { kind: "unknown" } }).needs,
     viewOf({ whose: without, messageTo: "agent" }).needs,
@@ -140,7 +139,6 @@ test("the review says what it needs before its first button does anything, where
     "Finish your comment to send it to an agent",
     undefined,
     undefined,
-    "Your message is for #12, which this branch doesn't have now",
     undefined,
     undefined,
     undefined,
@@ -161,7 +159,7 @@ test("a message goes first to whom it was started for, whatever's pending since"
     message: { to: "To an agent" },
     asks: { warnings: ["With your message to an agent"] },
   });
-  expect(viewOf({ whose: { kind: "none" }, messageTo: 12 })).toMatchObject({
+  expect(viewOf({ whose: { kind: "unknown" }, messageTo: 12 })).toMatchObject({
     primary: undefined,
     secondary: "agent",
     message: { to: "To #12" },

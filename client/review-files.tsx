@@ -5,7 +5,7 @@ import { Text, View } from "react-native";
 
 import type { CommentPlace } from "../shared/posting";
 import { isUnfinished } from "../shared/unfinished";
-import { deleteComment } from "./actions";
+import { deleteComment, editFace } from "./actions";
 import { CommentEditor } from "./comment-editor";
 import type { DraftInput } from "./comment-editor";
 import { editedIn } from "./comments";
@@ -208,7 +208,7 @@ function ListedRow({
       where="review"
       label={`${pendingMark(comment)} review comment`}
       described={commentDescribed(listed.target)}
-      edit="Edit review comment"
+      first={editFace("Edit review comment")}
       face={deleteComment}
       order={order}
       focus={focus}
@@ -220,7 +220,7 @@ function ListedRow({
             }
           : undefined
       }
-      onEdit={() => {
+      onFirst={() => {
         review.onEdit(comment, "list");
       }}
       onDelete={() => {

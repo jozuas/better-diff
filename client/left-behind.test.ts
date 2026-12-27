@@ -1,0 +1,183 @@
+import * as fc from "fast-check";
+import { expect, test, vi } from "vitest";
+
+import type { AsideMessage } from "../shared/aside";
+import type { ReplyChange } from "../shared/replies";
+import { changedBy, noReview } from "../shared/review";
+import type { Addressee, Review, ReviewChange } from "../shared/review";
+import { commentBody } from "../test/comments";
+import { pullRequest } from "../test/posting";
+import { threadsRead } from "../test/pull-threads";
+import { replyOf } from "../test/replies";
+import { leftBehind, leftPlaces, leftSaid, reviewHere } from "./left-behind";
+import type { LeftBehind } from "./left-behind";
+import type { ReviewState } from "./workspace-review";
+
+type Pull = Parameters<typeof reviewHere>[1];
+
+const page = "https://github.com/octo/sample/pull/12";
+const read = threadsRead({ url: page });
+const twelve: Pull = { isKnown: true, pullRequest, read };
+const none: Pull = { isKnown: true, pullRequest: undefined, read: undefined };
+const unknown: Pull = { ...none, isKnown: false };
+
+function having(number: number): Pull {
+  return { isKnown: true, pullRequest: { ...pullRequest, number }, read: undefined };
+}
+
+// The review as a view has it, with what hears it change.
+function stateOf(
+  { message, messageTo, aside = [] }: Review,
+  onChange: ReviewState["onChange"] = () => {},
+): ReviewState {
+  return {
+    comments: [],
+    message,
+    messageTo,
+    reviewed: undefined,
+    marks: [],
+    seen: [],
+    aside,
+    onChange,
+  };
+}
+
+const forTwelve: Review = { ...noReview, message: "Hm", messageTo: 12 };
+
+function headings({ groups }: LeftBehind): [string, string[]][] {
+  return groups.map(({ heading, items }) => [heading, items.map(({ body }) => body)]);
+}
+
+function leftOf(state: ReviewState, pull: Pull, replies = [replyOf()]): LeftBehind {
+  return leftBehind({ replies, onChange: () => {} }, state, pull);
+}
+
+test("the review is as it's kept while its message is for the branch's pull request, or an agent, or it isn't known which the branch has", () => {
+  const state = stateOf(forTwelve);
+  const agents = stateOf({ ...forTwelve, messageTo: "agent" });
+
+  expect(reviewHere(state, twelve)).toBe(state);
+  expect(reviewHere(state, unknown)).toBe(state);
+  expect(reviewHere(agents, none)).toBe(agents);
+});
+
+test("a message for a pull request the branch doesn't have is no message of its review's, and is left behind", () => {
+  const aside = [{ to: 7, text: "Fix." }];
+  const here = reviewHere(stateOf({ ...forTwelve, aside }), none);
+
+  expect(here).toMatchObject({ message: "", aside: [...aside, { to: 12, text: "Hm" }] });
+  expect(here.messageTo).toBeUndefined();
+  expect(reviewHere(stateOf(forTwelve), having(13)).message).toBe("");
+});
+
+const setsAside: ReviewChange[] = [{ kind: "setAside", to: 12 }];
+const deletesOne: ReviewChange = { kind: "delete", id: 1 };
+
+test.each<[string, ReviewChange[], ReviewChange[]]>([
+  ["typing another message", [{ kind: "message", text: "F", messageTo: "agent" }], setsAside],
+  ["restoring a review", [{ kind: "restore", comments: [], message: "Fix." }], setsAside],
+  ["discarding the review", [deletesOne, { kind: "message", text: "" }], setsAside],
+  ["emptying the message a review's sent with", [{ kind: "message", text: "", said: "" }], []],
+  ["deleting a comment", [deletesOne], []],
+])("%s sets the message aside first only where it would take its place", (_, changes, before) => {
+  const onChange = vi.fn<ReviewState["onChange"]>();
+
+  reviewHere(stateOf(forTwelve, onChange), none).onChange(...changes);
+
+  expect(onChange.mock.calls).toStrictEqual([[...before, ...changes]]);
+});
+
+test("whichever pull request the branch comes to have, what's typed is the review's message there, and none written for another is lost", () => {
+  const branch = fc.constantFrom<{ pull: Pull; messageTo: Addressee }>(
+    { pull: having(12), messageTo: 12 },
+    { pull: having(13), messageTo: 13 },
+    { pull: none, messageTo: "agent" },
+  );
+
+  const typed = fc.tuple(
+    branch,
+    commentBody.filter((text) => text.trim() !== ""),
+  );
+
+  fc.assert(
+    fc.property(fc.array(typed, { maxLength: 6 }), (all) => {
+      let review = noReview;
+
+      function here(pull: Pull): ReviewState {
+        return reviewHere(
+          stateOf(review, (...changes) => {
+            review = changedBy(review, changes);
+          }),
+          pull,
+        );
+      }
+
+      for (const [{ pull, messageTo }, text] of all) {
+        const { aside, onChange } = here(pull);
+
+        onChange({ kind: "message", text, messageTo });
+
+        expect(here(pull).message).toBe(text);
+        expect(here(pull).aside).toStrictEqual(expect.arrayContaining<AsideMessage>([...aside]));
+      }
+    }),
+  );
+});
+
+test("replies to another pull request's threads, and messages for it, are listed under which it is, and that the branch doesn't have it, where that's known", () => {
+  const replies = [
+    replyOf({ id: 1, body: "One" }),
+    replyOf({ id: 2, body: "Two", pullRequest: "https://github.com/octo/sample/pull/7" }),
+    replyOf({ id: 3, body: "Three" }),
+  ];
+
+  const state = stateOf({ ...noReview, aside: [{ to: 12, text: "Hm" }] });
+
+  expect(headings(leftOf(state, none, replies))).toStrictEqual([
+    ["For #12, which this branch doesn't have now", ["One", "Three", "Hm"]],
+    ["For #7, which this branch doesn't have now", ["Two"]],
+  ]);
+  expect(headings(leftOf(state, twelve, replies))).toStrictEqual([
+    ["For #7, which this branch doesn't have now", ["Two"]],
+    ["For #12", ["Hm"]],
+  ]);
+  expect(headings(leftOf(state, having(12), replies))[0]?.[0]).toBe("For #12");
+  expect(headings(leftOf(state, unknown, replies))[1]?.[0]).toBe("For #7");
+});
+
+test("only the replies are counted, as Paseo's sidebar counts them, and each has a place, in the order listed", () => {
+  const state = stateOf({ ...noReview, aside: [{ to: 12, text: "Hm" }] });
+  const left = leftOf(state, none, [replyOf({ id: 4 }), replyOf({ id: 9 })]);
+
+  expect(left.replies).toBe(2);
+  expect(leftPlaces(left.groups)).toStrictEqual(["reply:4", "reply:9", "message:12:Hm"]);
+  expect(leftOf(stateOf(noReview), twelve)).toStrictEqual({ groups: [], replies: 0 });
+});
+
+test("each deletes itself alone", () => {
+  const onReplies = vi.fn<(...changes: ReplyChange[]) => void>();
+  const onChange = vi.fn<ReviewState["onChange"]>();
+  const state = stateOf({ ...noReview, aside: [{ to: 12, text: "Hm" }] }, onChange);
+
+  const { groups } = leftBehind(
+    { replies: [replyOf({ id: 4 })], onChange: onReplies },
+    state,
+    none,
+  );
+
+  for (const { onDelete } of groups.flatMap(({ items }) => items)) {
+    onDelete();
+  }
+
+  expect(onReplies.mock.calls).toStrictEqual([[{ kind: "delete", id: 4 }]]);
+  expect(onChange.mock.calls).toStrictEqual([
+    [{ kind: "forget", message: { to: 12, text: "Hm" } }],
+  ]);
+});
+
+test("a screen reader says what each is, and which pull request it's for", () => {
+  expect([leftSaid({ kind: "reply" }, "12"), leftSaid({ kind: "message" }, "7")]).toStrictEqual([
+    "Reply for #12",
+    "Message for #7",
+  ]);
+});

@@ -5,6 +5,7 @@ import type { Reply } from "../shared/replies";
 import type { TextLook } from "./actions";
 import type { BeingWritten } from "./being-written";
 import type { ReviewComment, SentReview } from "./comments";
+import type { LeftBehind } from "./left-behind";
 import type { PullRead } from "./pull-context";
 
 // What's pending: comments, and replies to the pull request's threads.
@@ -32,7 +33,7 @@ export function changeSaid({ how, isSeveral }: Pick<LineChange, "how" | "isSever
 }
 
 // How many comments and replies are pending.
-export function pendingCount({ comments, replies }: PendingContents): number {
+function pendingCount({ comments, replies }: PendingContents): number {
   return comments.length + replies.length;
 }
 
@@ -58,8 +59,13 @@ export function pendingSaid(comments: number, replies: number): string {
   return pendingParts(comments, replies).join(" and ");
 }
 
-// What the button that opens the review says: how many are pending, if any is.
-export function reviewLabel(pending: number): string {
+// What the button that opens the review says: how many comments and replies are pending, if any is, as the
+// workspace's row in Paseo's sidebar does, those written for other pull requests among them.
+export function reviewLabel(
+  contents: PendingContents & { left: Pick<LeftBehind, "replies"> },
+): string {
+  const pending = pendingCount(contents) + contents.left.replies;
+
   return pending === 0 ? "Review" : `Review (${pending})`;
 }
 
@@ -79,19 +85,23 @@ export function reviewTitle(
   return pending === "" ? title : `${title} · ${pending}`;
 }
 
-// Whether there's a review to open: something pending, or a pull request that can be reviewed.
+// Whether there's a review to open: something pending, a pull request that can be reviewed, or what was
+// written for another, as only the review shows that.
 export function isReviewing({
   reviewable,
+  left,
   ...pending
-}: PendingContents & Pick<BarContents, "reviewable">): boolean {
-  return pendingCount(pending) > 0 || reviewable;
+}: PendingContents & Pick<BarContents, "reviewable" | "left">): boolean {
+  return pendingCount(pending) > 0 || reviewable || left.groups.length > 0;
 }
 
 // What the bar under the diff has: what's pending, whether the branch has a pull request, and whether
-// that can be reviewed, and the review last sent, while it can be restored.
+// that can be reviewed, what was written for other pull requests, and the review last sent, while it can be
+// restored.
 export interface BarContents extends PendingContents {
   hasPull: boolean;
   reviewable: boolean;
+  left: LeftBehind;
   restorable: SentReview | undefined;
 }
 

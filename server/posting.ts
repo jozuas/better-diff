@@ -151,7 +151,7 @@ async function outdated(
     return stopped("elsewhere");
   }
 
-  if (!isPending(now, review)) {
+  if (!isPending(now, review, attempt.pullRequest)) {
     return stopped("changed");
   }
 
@@ -269,7 +269,7 @@ async function post(on: PostingOn, around: AroundServer, input: Input): Promise<
   const review = toPost(input, kept.attempts);
   const isBare = saysNothing(review);
 
-  if (!isPending(kept, review) || (isBare && verdict !== "APPROVE")) {
+  if (!isPending(kept, review, pullRequest) || (isBare && verdict !== "APPROVE")) {
     return stopped("changed");
   }
 

@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import { threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
+import { nothingLeft } from "./left-behind";
 import {
   barShows,
   changeSaid,
@@ -13,7 +14,6 @@ import {
   goneSaid,
   isDiscardable,
   keptSaid,
-  pendingCount,
   pendingSaid,
   reviewLabel,
   reviewTitle,
@@ -23,8 +23,14 @@ import {
 
 const pendingOne = { path: "a.txt", side: "new", line: 1, id: 1, body: "Why?" } as const;
 
-test("the button that opens the review says how many are pending, if any is", () => {
-  expect([reviewLabel(3), reviewLabel(0)]).toStrictEqual(["Review (3)", "Review"]);
+test("the button that opens the review says how many are pending, if any is, with the replies to another pull request's threads", () => {
+  const nothing = { comments: [], replies: [], left: { replies: 0 } };
+
+  expect([
+    reviewLabel(nothing),
+    reviewLabel({ ...nothing, comments: [pendingOne], replies: [replyOf()] }),
+    reviewLabel({ comments: [pendingOne], replies: [replyOf()], left: { replies: 2 } }),
+  ]).toStrictEqual(["Review", "Review (2)", "Review (4)"]);
 });
 
 test("the review's headed with the pull request it's of, if any, and how many it has of what", () => {
@@ -49,10 +55,7 @@ test("the review's headed with the pull request it's of, if any, and how many it
   ]);
 });
 
-test("replies are pending beside the comments, and each are counted by what they're called", () => {
-  expect(pendingCount({ comments: [pendingOne], replies: [replyOf(), replyOf({ id: 2 })] })).toBe(
-    3,
-  );
+test("comments and replies pending are each counted by what they're called", () => {
   expect([pendingSaid(1, 0), pendingSaid(3, 0)]).toStrictEqual(["1 comment", "3 comments"]);
   expect([pendingSaid(0, 1), pendingSaid(0, 2)]).toStrictEqual(["1 reply", "2 replies"]);
   expect(pendingSaid(2, 1)).toBe("2 comments and 1 reply");
@@ -91,12 +94,13 @@ test("discarding the review asks once it's pressed, and says how much it deletes
   );
 });
 
-test("the bar under the diff shows while comments or replies are pending, or the branch has a pull request, though it can't be reviewed yet, or a review sent can be restored, and else not", () => {
+test("the bar under the diff shows while comments or replies are pending, or the branch has a pull request, though it can't be reviewed yet, or something was written for another, or a review sent can be restored, and else not", () => {
   const nothing = {
     comments: [],
     replies: [],
     hasPull: false,
     reviewable: false,
+    left: nothingLeft,
     restorable: undefined,
   };
 
@@ -108,7 +112,11 @@ test("the bar under the diff shows while comments or replies are pending, or the
   expect([
     barShows({ ...nothing, hasPull: true }),
     barShows({ ...nothing, reviewable: true }),
-  ]).toStrictEqual([true, true]);
+    barShows({
+      ...nothing,
+      left: { groups: [{ number: "12", heading: "", items: [] }], replies: 0 },
+    }),
+  ]).toStrictEqual([true, true, true]);
   expect(
     barShows({
       ...nothing,
