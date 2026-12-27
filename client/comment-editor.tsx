@@ -19,8 +19,9 @@ import { useKeyUp, useKeys } from "./keyboard";
 import { chordOf, chordText, commandOf } from "./keymap";
 import { RangeLabel } from "./pending-card";
 import { PlaceNotesContext } from "./place-notes";
+import { PullReadContext } from "./pull-context";
 import type { Review } from "./review-context";
-import { editorSaid } from "./review-text";
+import { commentSaid } from "./review-text";
 import type { EditorSaid } from "./review-text";
 import { shortcutText } from "./shortcuts";
 import { TextButton } from "./text-button";
@@ -34,7 +35,7 @@ export interface CommentEditorProps {
   target?: CommentTarget;
   // What it said as it was kept, of one that's edited rather than new.
   kept?: string | undefined;
-  // What it's called, and its buttons.
+  // What it's called, and its buttons, of what isn't a comment.
   said?: EditorSaid;
   // Saves a reply that's to resolve its thread once it's posted, where it can.
   onSaveResolving?: ((text: string) => void) | undefined;
@@ -118,21 +119,29 @@ function SaveButtons({
   );
 }
 
-interface PlaceWrittenProps {
+interface GoesToProps {
+  said: EditorSaid;
   theme: PluginTheme;
 }
 
-// What there is to say of where the comment being written goes on the pull request, if anything, beside
-// what saves it, which stays where it is.
-function PlaceWritten({ theme }: PlaceWrittenProps): ReactElement | null {
+// Where what's written goes, beside what saves it, which stays where it is: what there is to say of where
+// the comment does on the pull request, if anything, and else what's said of any.
+function GoesTo({ said, theme }: GoesToProps): ReactElement {
   const styles = useCommentStyles(theme);
   const { written } = useContext(PlaceNotesContext);
 
-  return written === undefined ? null : (
-    <Text numberOfLines={1} style={styles.goes}>
-      {written.said}
+  return (
+    <Text selectable={false} numberOfLines={1} style={styles.goes}>
+      {written?.said ?? said.goes}
     </Text>
   );
+}
+
+// What the box says, as it's given, or else as a comment's.
+function useSaid(given: EditorSaid | undefined): EditorSaid {
+  const pull = useContext(PullReadContext);
+
+  return given ?? commentSaid(pull);
 }
 
 // Where a comment, or a reply, is written, with focus once it's started: its button, or Enter, as
@@ -145,7 +154,7 @@ export function CommentEditor({
   review,
   target,
   kept,
-  said = editorSaid.comment,
+  said: given,
   onSaveResolving,
   onLeave,
   inputRef,
@@ -153,6 +162,7 @@ export function CommentEditor({
 }: CommentEditorProps): ReactElement {
   const styles = useCommentStyles(theme);
   const input = useDraftInput(inputRef);
+  const said = useSaid(given);
   const [text, setText] = useState(review.written);
   const [focused, setFocused] = useState(false);
   const { asks } = review;
@@ -223,7 +233,7 @@ export function CommentEditor({
         style={styles.input}
       />
       <View style={styles.buttons}>
-        <PlaceWritten theme={theme} />
+        <GoesTo said={said} theme={theme} />
         <TextButton
           label={leaves.label}
           accessibilityLabel={leaves.name}

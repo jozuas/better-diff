@@ -1,9 +1,11 @@
 import { expect, test } from "vitest";
 
+import { threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
 import {
   barShows,
   discardLabel,
+  commentSaid,
   editorSaid,
   isDiscardable,
   pendingCount,
@@ -111,21 +113,51 @@ test("while what's being written under a line shows under none, the bar says whe
   });
 });
 
-test("where a comment or a reply is written says which it is, as its buttons do", () => {
+test("where a comment or a reply is written says which it is, as its buttons do, and where it goes, where there's a pull request", () => {
+  const comment = {
+    label: "Review comment",
+    placeholder: "Leave a comment",
+    cancel: "Cancel review comment",
+    save: "Save review comment",
+    button: "Comment",
+  };
+
   expect(editorSaid).toStrictEqual({
-    comment: {
-      label: "Review comment",
-      placeholder: "Leave a comment",
-      cancel: "Cancel review comment",
-      save: "Save review comment",
-      button: "Comment",
-    },
+    comment,
+    pullComment: { ...comment, button: "Add comment", goes: "Sent with your review" },
+    theirComment: { ...comment, button: "Add comment", goes: "Posted with your review" },
     reply: {
       label: "Reply",
       placeholder: "Leave a reply",
       cancel: "Cancel reply",
       save: "Save reply",
-      button: "Reply",
+      button: "Add reply",
+      goes: "Posted with your review",
     },
   });
+});
+
+test("a comment's box says that it's posted once the pull request's known to be a colleague's, as a review of one's own can go to an agent", () => {
+  const { none } = { none: undefined };
+
+  const pullRequest = {
+    number: 12,
+    branch: "fix-login",
+    base: "main",
+    repository: "octo/sample",
+    host: "github.com",
+    isGitHub: true,
+  };
+
+  expect([
+    commentSaid({ pullRequest: none, read: none }),
+    commentSaid({ pullRequest, read: none }),
+    commentSaid({ pullRequest, read: threadsRead({ isOwn: true }) }),
+    commentSaid({ pullRequest, read: threadsRead({ isOwn: false }) }),
+  ]).toStrictEqual([
+    editorSaid.comment,
+    editorSaid.pullComment,
+    editorSaid.pullComment,
+    editorSaid.theirComment,
+  ]);
 });

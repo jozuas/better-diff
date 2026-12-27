@@ -163,7 +163,7 @@ test("the strip of keys has those of the box a comment, an edit or a reply is wr
   await startWithKey(page);
 
   await expect(strip(page)).toHaveText(
-    /^(?:↩|Enter) Comment(?:⇧↩|Shift\+Enter) New lineEsc Cancel$/u,
+    /^(?:↩|Enter) Add comment(?:⇧↩|Shift\+Enter) New lineEsc Cancel$/u,
   );
 
   await page.keyboard.type("Why uppercase?");
@@ -177,7 +177,7 @@ test("the strip of keys has those of the box a comment, an edit or a reply is wr
   await buttonIn(threadOf(page, "grace"), "Reply to thread").click();
   await expect(replyEditor(page)).toBeFocused();
 
-  await expect(hint(page, "↩|Enter", "Reply")).toBeVisible();
+  await expect(hint(page, "↩|Enter", "Add reply")).toBeVisible();
   await expect(hint(page, "Esc", "Cancel")).toBeVisible();
   await expect(hint(page, "D", "Resolve")).toHaveCount(0);
 });

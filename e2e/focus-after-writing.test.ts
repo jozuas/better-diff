@@ -92,7 +92,7 @@ test("focus goes to the thread once a reply started with its button is saved, or
   await expect.poll(github.reads).toBeGreaterThan(reads);
   await expect(shown).toContainText("Why me?");
 
-  await expect(hint(page, "↩|Enter", "Reply")).toBeVisible();
+  await expect(hint(page, "↩|Enter", "Add reply")).toBeVisible();
   await expect(hint(page, "D", "Resolve")).toHaveCount(0);
 
   await button(page, "a.txt").focus();

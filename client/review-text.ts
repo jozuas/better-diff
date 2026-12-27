@@ -2,6 +2,7 @@ import type { PullRequest } from "../shared/pull-request";
 import type { Reply } from "../shared/replies";
 import type { ReviewComment, SentReview } from "./comments";
 import type { WrittenNowhere } from "./placing";
+import type { PullRead } from "./pull-context";
 
 // What's pending: comments, and replies to the pull request's threads.
 export interface PendingContents {
@@ -93,31 +94,56 @@ export function writtenNowhereSaid(written: WrittenNowhere): { note: string; dis
 }
 
 // What a text box a comment or a reply is written in says: what it's called, what it shows while it's
-// empty, and what its buttons that leave it and save it are called, and the second one says.
+// empty, what its buttons that leave it and save it are called, and the second one says, and where what's
+// written goes, where that's a pull request.
 export interface EditorSaid {
   label: string;
   placeholder: string;
   cancel: string;
   save: string;
   button: string;
+  goes?: string;
 }
 
-export const editorSaid: Record<"comment" | "reply", EditorSaid> = {
-  comment: {
-    label: "Review comment",
-    placeholder: "Leave a comment",
-    cancel: "Cancel review comment",
-    save: "Save review comment",
-    button: "Comment",
-  },
-  reply: {
-    label: "Reply",
-    placeholder: "Leave a reply",
-    cancel: "Cancel reply",
-    save: "Save reply",
-    button: "Reply",
-  },
+const comment = {
+  label: "Review comment",
+  placeholder: "Leave a comment",
+  cancel: "Cancel review comment",
+  save: "Save review comment",
+  button: "Comment",
 };
+
+const goes = "Posted with your review";
+
+// By what's written: a comment, one on a branch with a pull request, whose review goes to an agent or to
+// that, one on a colleague's, whose goes to that, or a reply, which is always to a thread of one's.
+export const editorSaid: Record<"comment" | "pullComment" | "theirComment" | "reply", EditorSaid> =
+  {
+    comment,
+    pullComment: { ...comment, button: "Add comment", goes: "Sent with your review" },
+    theirComment: { ...comment, button: "Add comment", goes },
+    reply: {
+      label: "Reply",
+      placeholder: "Leave a reply",
+      cancel: "Cancel reply",
+      save: "Save reply",
+      button: "Add reply",
+      goes,
+    },
+  };
+
+// What the box a comment is written in says, by the branch's pull request, if it has one, and whose it is,
+// once that's read.
+export function commentSaid({
+  pullRequest,
+  read,
+}: Pick<PullRead, "pullRequest" | "read">): EditorSaid {
+  if (pullRequest === undefined) {
+    return editorSaid.comment;
+  }
+
+  return read?.isOwn === false ? editorSaid.theirComment : editorSaid.pullComment;
+}
 
 // What the button that discards the review says, or asks once it's pressed: where replies are pending,
 // with how many of each it deletes, as those show under the pull request's threads rather than among

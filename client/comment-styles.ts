@@ -99,13 +99,18 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       color: theme.colors.foreground,
       outlineWidth: 0,
     },
-    buttons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 },
+    buttons: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      justifyContent: "flex-end",
+      gap: 6,
+    },
     // Beside the buttons, in what room they leave, or over them where that's too little to read.
     goes: {
       flexGrow: 1,
       flexShrink: 1,
       flexBasis: 180,
-      alignSelf: "center",
       fontSize: fonts.small,
       color: theme.colors.foregroundMuted,
     },

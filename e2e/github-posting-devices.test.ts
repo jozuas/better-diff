@@ -108,7 +108,7 @@ test("an edit another device has started of a comment that's posted since goes o
   );
   await expect(threadSaying(page, viewer, "Not needed")).toBeVisible();
 
-  await expect(button(other, "Save review comment")).toHaveText("Comment");
+  await expect(button(other, "Save review comment")).toHaveText("Add comment");
   await expect(editor(other)).toHaveValue("Said too late");
   await expect(button(other, "Review")).toBeVisible();
   expect(await pull.reviews()).toMatchObject([

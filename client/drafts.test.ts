@@ -32,7 +32,7 @@ test("leaving an edit loses what's written of it only once it's no longer what w
 test("the button that saves a new comment or reply says what it is, and an edit's says Save", () => {
   const { saves } = draftSaid(editorSaid.reply, { kept: undefined, text: "Done" }, false, false);
 
-  expect(saves).toBe("Reply");
+  expect(saves).toBe("Add reply");
   expect(draftSaid(editorSaid.comment, { kept: undefined, text: "" }, false, false).saves).toBe(
     "Comment",
   );
