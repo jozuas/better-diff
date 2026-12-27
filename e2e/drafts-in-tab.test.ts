@@ -53,7 +53,7 @@ test("a reply written in its thread's row stays while another tab shows, and as 
   await replyEditor(page).click();
   github.threads = [threadBy("grace")];
   await page.clock.fastForward(60_000);
-  await expect(threadRow(page, "grace")).not.toHaveAccessibleName(/resolved/iu);
+  await expect(threadRow(page, "grace")).toHaveAccessibleName(/, Unresolved/u);
   await page.keyboard.type(" heard");
 
   await expect(replyEditor(listedThread(page, "grace"))).toHaveValue("So it's heard");

@@ -236,11 +236,11 @@ function NowhereNote({ written, ...discarding }: NowhereNoteProps): ReactElement
   );
 }
 
-// The bar's parts: at its left, what the pull request stands at, and that the review's being posted, while
-// it is, and at its right, while what's being
-// written under a line shows under none, what says so, and what discards it, what restores the review
-// last sent, while it can be, and while there's a review, what opens it. Pressing the pointer on it
-// leaves focus, and the lines selected, as they are in the panel, for the review to give back.
+// The bar's parts: at its left, what the pull request stands at, and that the review's being posted,
+// while it is, and at its right, while what's being written under a line shows under none, what says
+// so, and what discards it, what restores the review last sent, while it can be, and while there's a
+// review, what opens it. Pressing the pointer on it leaves focus, and the lines selected, as they are
+// in the panel, for the review to give back.
 function Bar({
   reviewable,
   onPull,
