@@ -3,41 +3,18 @@ import { expect, test } from "vitest";
 
 import type { HandedThread } from "../shared/handed";
 import { handedChangedBy } from "../shared/kept-handed";
-import { agentNow, handedOne } from "../test/handed";
+import { agentNow, handedOne, known, knownOf, listed } from "../test/handed";
 import { pullThread, threadComment } from "../test/pull-threads";
 import type { AgentNow } from "./comments";
 import { agentsRead, agentsToRead, describedBy, handedOf, withAgentsSince } from "./handed";
 import type { AgentsNow } from "./handed";
 import { listedThreads } from "./pull-threads";
 
-// Three threads, the last of them resolved.
-const listed = listedThreads(
-  [pullThread(), pullThread({ id: "t2" }), pullThread({ id: "t3", isResolved: true })],
-  new Map(),
-);
-
 const [first, second] = listed;
 
 const none: ReadonlyMap<string, string> = new Map();
 
 const unread: AgentsNow = new Map();
-
-// What's known of the threads, once they were sent as kept, by the agents as last read, by their IDs.
-function known(
-  kept: readonly HandedThread[],
-  agents: Record<string, AgentNow | null> = {},
-  sending = none,
-) {
-  return handedOf({ listed, kept, agents: new Map(Object.entries(agents)), sending });
-}
-
-// The same, of the first thread, sent as given, by its agent as last read, if it has been.
-function knownOf(
-  given: Partial<HandedThread> = {},
-  agent?: AgentNow | null,
-): ReturnType<typeof known> {
-  return known([handedOne(given)], agent === undefined ? {} : { a1: agent });
-}
 
 // What the first thread says, and since when, once it was sent so.
 function says(given: Partial<HandedThread>, agent?: AgentNow | null): unknown[] {
@@ -211,52 +188,6 @@ test("the agents read are told by their IDs, those the host no longer has too, b
     ["a1", now],
     ["a3", null],
   ]);
-});
-
-const sendsSecond = { threads: [second], label: "Send 1 to agent" };
-
-const sendsBoth = { threads: [first, second], label: "Send 2 to agent" };
-
-test("sending the unresolved threads leaves out those an agent has, has waiting, is being sent, or has finished with, and says how many it sends", () => {
-  expect(known([]).all).toStrictEqual(sendsBoth);
-  expect(
-    [
-      knownOf(),
-      knownOf({ queued: true }),
-      knownOf({}, agentNow({ heard: 1200 })),
-      known([], {}, new Map([["t1", "Docs pass"]])),
-    ].map(({ all }) => all),
-  ).toStrictEqual([sendsSecond, sendsSecond, sendsSecond, sendsSecond]);
-});
-
-test("sending the unresolved threads sends again those an agent failed at, never started, or that there's no telling of, or with a comment since", () => {
-  expect(
-    [
-      knownOf({}, agentNow({ status: "error", heard: 1200 })),
-      knownOf({ queued: true }, agentNow()),
-      knownOf({}, null),
-      knownOf({ last: "c0" }, agentNow({ heard: 1200 })),
-    ].map(({ all }) => all),
-  ).toStrictEqual([sendsBoth, sendsBoth, sendsBoth, sendsBoth]);
-});
-
-test("once every unresolved thread is with an agent, sending them sends them all again", () => {
-  const kept = [handedOne(), handedOne({ thread: "t2" }), handedOne({ thread: "t3" })];
-
-  expect(known(kept).all).toStrictEqual({ threads: [first, second], label: "Send all again" });
-});
-
-test("there's none to send once they're all resolved, or GitHub hides all that they say", () => {
-  const hidden = pullThread({ id: "t4", comments: [threadComment({ hidden: "spam" })] });
-
-  const given = {
-    listed: [...listed.slice(2), ...listedThreads([hidden], new Map())],
-    kept: [],
-    agents: unread,
-    sending: none,
-  };
-
-  expect(handedOf(given).all.threads).toStrictEqual([]);
 });
 
 test("a thread's described by what's said of the agent it was last sent to, while there's something to say", () => {

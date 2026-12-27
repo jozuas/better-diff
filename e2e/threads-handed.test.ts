@@ -251,3 +251,55 @@ test("once threads are sent, what's changed since is told from then, but while a
 
   await expect(sinceSentRow(page, true)).toBeVisible();
 });
+
+// An element on the page, which the tests typecheck without the DOM library to describe.
+interface Styled {
+  ownerDocument: {
+    defaultView: { getComputedStyle: (element: Styled) => { backgroundColor: string } };
+  };
+}
+
+// What the button's label is on, which the button's look fills or not.
+function faceOf(shown: Locator, label: string): Locator {
+  return shown.getByText(label, { exact: true }).locator("..");
+}
+
+test("the button over the threads looks like what to do next only on the viewer's own pull request, and not once it sends them again", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  const github = await answerGitHub(page, threads());
+
+  function sending(label: string): Locator {
+    return faceOf(buttonIn(pullIn(page), label), label);
+  }
+
+  github.read = { isOwn: false };
+  await openA(page, app);
+  await agents.start("Reviewer");
+  await showPull(page);
+
+  // As the button that opens the review is.
+  const filled = await faceOf(button(page, "Review"), "Review").evaluate(
+    (element: Styled) =>
+      element.ownerDocument.defaultView.getComputedStyle(element).backgroundColor,
+  );
+
+  await expect(sending("Send 2 to agent")).toBeVisible();
+  await expect(sending("Send 2 to agent")).not.toHaveCSS("background-color", filled);
+
+  github.read = { isOwn: true };
+  await page.reload();
+
+  await expect(sending("Send 2 to agent")).toHaveCSS("background-color", filled);
+
+  await buttonIn(pullIn(page), "Send 2 to agent").click();
+  await agentItem(page, "Reviewer").click();
+
+  await expect(sending("Send all again")).toBeVisible();
+  await expect(sending("Send all again")).not.toHaveCSS("background-color", filled);
+});

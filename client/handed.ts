@@ -3,6 +3,7 @@ import { createContext } from "react";
 import type { HandedChange, HandedThread } from "../shared/handed";
 import { handedChangedBy } from "../shared/kept-handed";
 import type { PullThread } from "../shared/pull-threads";
+import type { TextLook } from "./actions";
 import type { AgentNow } from "./comments";
 import { heardAt, isAtWork } from "./feedback";
 import { unresolvedOf } from "./pull-threads";
@@ -252,10 +253,18 @@ export function withAgentsSince(
 // has finished with it, and nothing's been said in it since.
 const settled = new Set<Standing | undefined>(["sending", "queued", "with", "finished"]);
 
-// What sends the threads that aren't resolved, of those listed: which it sends, and what it's called.
+// What sends the threads that aren't resolved, of those listed: which it sends, whether that's again,
+// and what it's called.
 export interface SendAll {
   threads: readonly ListedThread[];
+  isAgain: boolean;
   label: string;
+}
+
+// How the button that sends them looks: as what to do next where they're to be addressed here, on the
+// viewer's own pull request, while there are any that no agent has.
+export function sendAllLook({ isAgain }: Pick<SendAll, "isAgain">, isOwn: boolean): TextLook {
+  return isOwn && !isAgain ? "primary" : "plain";
 }
 
 // Those that no agent has, or has had, since the last comment in them, but for one that failed at it,
@@ -268,8 +277,8 @@ function sendAllOf(
   const left = unresolved.filter(({ thread }) => !settled.has(notes.get(thread.id)?.standing));
 
   return left.length === 0
-    ? { threads: unresolved, label: "Send all again" }
-    : { threads: left, label: `Send ${left.length} to agent` };
+    ? { threads: unresolved, isAgain: true, label: "Send all again" }
+    : { threads: left, isAgain: false, label: `Send ${left.length} to agent` };
 }
 
 // What's known of the threads listed that agents were sent.

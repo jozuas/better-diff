@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from "react-native";
 import type { PullThread } from "../shared/pull-threads";
 import { Ago } from "./ago-label";
 import { FontSizesContext } from "./fonts";
+import { sendAllLook } from "./handed";
 import type { HandedNote } from "./handed";
 import { IconButton } from "./icon-button";
 import { chordOf } from "./keymap";
@@ -48,16 +49,21 @@ export function SendListedThread({ onSend, theme }: SendButtonProps): ReactEleme
   );
 }
 
+interface SendUnresolvedProps extends Pick<SendButtonProps, "theme"> {
+  // Whether the pull request's the viewer's own.
+  isOwn: boolean;
+}
+
 // Sends the pull request's threads that aren't resolved to an agent, but for those one has, over the
 // list of them, while there's one.
-export function SendUnresolved({ theme }: Pick<SendButtonProps, "theme">): ReactElement | null {
+export function SendUnresolved({ isOwn, theme }: SendUnresolvedProps): ReactElement | null {
   const { all, onSendAll } = useContext(SendsThreadsContext);
 
   return all.threads.length === 0 ? null : (
     <TextButton
       label={all.label}
       accessibilityLabel={all.label}
-      look="plain"
+      look={sendAllLook(all, isOwn)}
       disabled={false}
       onPress={onSendAll}
       shortcut={shortcutText(chordOf("panel", "sendThreads", onMac()), onMac())}

@@ -16,8 +16,8 @@ export interface SendsThreads {
   onSendAll: () => void;
 }
 
-// Stryker disable next-line ObjectLiteral,ArrayDeclaration,StringLiteral: never read, as said below.
-const none: SendAll = { threads: [], label: "" };
+// Stryker disable next-line ObjectLiteral,ArrayDeclaration,BooleanLiteral,StringLiteral: never read, as said below.
+const none: SendAll = { threads: [], isAgain: false, label: "" };
 
 // The panel's, around all that shows threads, and none outside it.
 // Stryker disable next-line ObjectLiteral: what shows threads shows in the panel, which gives its own.

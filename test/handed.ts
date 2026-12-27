@@ -1,7 +1,10 @@
 import * as fc from "fast-check";
 
 import type { AgentNow } from "../client/comments";
+import { handedOf } from "../client/handed";
+import { listedThreads } from "../client/pull-threads";
 import type { HandedChange, HandedThread } from "../shared/handed";
+import { pullThread } from "./pull-threads";
 
 // The first thread, sent to an agent at rest that had been sent nothing before, but for what's given.
 export function handedOne(given: Partial<HandedThread> = {}): HandedThread {
@@ -32,6 +35,31 @@ export function agentNow({
     lastUserMessageAt: heard === undefined ? null : new Date(heard).toISOString(),
     ...given,
   };
+}
+
+// Three threads, the last of them resolved.
+export const listed = listedThreads(
+  [pullThread(), pullThread({ id: "t2" }), pullThread({ id: "t3", isResolved: true })],
+  new Map(),
+);
+
+const none: ReadonlyMap<string, string> = new Map();
+
+// What's known of the threads, once they were sent as kept, by the agents as last read, by their IDs.
+export function known(
+  kept: readonly HandedThread[],
+  agents: Record<string, AgentNow | null> = {},
+  sending = none,
+): ReturnType<typeof handedOf> {
+  return handedOf({ listed, kept, agents: new Map(Object.entries(agents)), sending });
+}
+
+// The same, of the first thread, sent as given, by its agent as last read, if it has been.
+export function knownOf(
+  given: Partial<HandedThread> = {},
+  agent?: AgentNow | null,
+): ReturnType<typeof known> {
+  return known([handedOne(given)], agent === undefined ? {} : { a1: agent });
 }
 
 // Few of each, so that changes are often of the same thread, or of what was sent at once.

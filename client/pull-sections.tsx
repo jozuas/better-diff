@@ -161,7 +161,7 @@ export function PullSections({
       {all.length === 0 ? <Text style={styles.instead}>No review threads yet</Text> : null}
       {unresolvedOf(all).length === 0 ? null : (
         <View style={styles.actions}>
-          <SendUnresolved theme={theme} />
+          <SendUnresolved isOwn={read.isOwn} theme={theme} />
         </View>
       )}
       {threadSections.map((section) => (
