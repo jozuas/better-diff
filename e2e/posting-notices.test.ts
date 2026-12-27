@@ -141,7 +141,7 @@ function placeOf({ body }: { body: string }): CommentPlace {
   return { kind: "postable", place: { path: "a.txt", side: "RIGHT", line: 3 }, isWhole: true };
 }
 
-test("the review says how many comments are left pending only while those are, whatever's commented since", async ({
+test("the review says how many comments are left pending only while those are, and until it's closed", async ({
   app,
   page,
   repository,
@@ -162,19 +162,21 @@ test("the review says how many comments are left pending only while those are, w
   await deleteComment(pending(opened, "Why uppercase?"));
   await expect(pending(opened, "Why uppercase?")).toHaveCount(0);
   await expect(opened.getByText(left, { exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(opened).toHaveCount(0);
-  await openReview(page, 1);
-  await expect(opened.getByText(left, { exact: true })).toBeVisible();
   await deleteComment(pending(opened, "Unpushed"));
 
   await expect(opened.getByText(left, { exact: true })).toHaveCount(0);
 
   await page.keyboard.press("Escape");
-  await comment(page, "charlie", "Another");
-  await openReview(page, 1);
+  await comment(page, "BRAVO", "Why uppercase?");
+  await comment(page, "delta", "Unpushed");
+  await openReview(page, 2);
+  await postAs(opened, "Comment", question);
+  await expect(opened.getByText(left, { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(opened).toHaveCount(0);
+  await openReview(page, 2);
 
-  await expect(pending(opened, "Another")).toBeVisible();
+  await expect(pending(opened, "Unpushed")).toContainText("Push its line to post it");
   await expect(opened.getByText(left, { exact: true })).toHaveCount(0);
 });
 

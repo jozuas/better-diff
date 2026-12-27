@@ -69,7 +69,8 @@ test("what's said of threads that weren't resolved is so for as long as any of t
     isTold({ unresolved, left: [1] }, [], resolved("t1")),
     isTold({ unresolved, left: [1] }, [1], resolved("t1", "t2")),
     isTold({ unresolved, left: [1] }, [], resolved("t1", "t2")),
-  ]).toStrictEqual([true, true, true, false, true, true, false]);
+    isTold({ unresolved, left: [1, 2] }, [], resolved("t1", "t2")),
+  ]).toStrictEqual([true, true, true, false, true, true, false, false]);
 });
 
 test("what's so only until GitHub's read again is no longer said once it has been since", () => {
@@ -94,18 +95,14 @@ test("what's said of another pull request than the branch has is kept as it was,
   expect(stillTold(none, [], unknown)).toBeUndefined();
 });
 
-test("once the review closes, what it has shown is over, but for what's left to do of what was posted", () => {
+test("once the review closes, what it has shown is over, whatever's left of what was posted", () => {
   const { told: none } = { told: undefined };
 
-  for (const left of [{ left: [1] }, { unresolved: ["t1"] }]) {
-    const told = toldAs(left, true);
-
-    expect(onceClosed(told)).toBe(told);
+  for (const left of [{}, { left: [1] }, { unresolved: ["t1"] }]) {
+    expect(onceClosed(toldAs(left, true))).toBeUndefined();
+    expect(onceClosed(toldAs(left))).toStrictEqual(toldAs(left));
   }
 
-  expect(onceClosed(toldAs({}, true))).toBeUndefined();
-  expect(onceClosed(toldAs({ left: [], unresolved: [] }, true))).toBeUndefined();
-  expect(onceClosed(toldAs())).toStrictEqual(toldAs());
   expect(onceClosed(none)).toBeUndefined();
 });
 

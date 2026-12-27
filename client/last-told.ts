@@ -27,14 +27,9 @@ export function shownOnce(told: LastTold | undefined): LastTold | undefined {
   return told && { ...told, hasShown: true };
 }
 
-function leavesNothing({ left = [], unresolved = [] }: ReviewNotice): boolean {
-  return left.length + unresolved.length === 0;
-}
-
-// The same, as the review closes: nothing, once it has shown it, but where it says what's still to be
-// done of what was posted.
+// The same, as the review closes: nothing, once it has shown it.
 export function onceClosed(told: LastTold | undefined): LastTold | undefined {
-  return told?.hasShown === true && leavesNothing(told.notice) ? undefined : told;
+  return told?.hasShown === true ? undefined : told;
 }
 
 // What the pull request is known to be by: its key, and what was last read of it, if it was.
@@ -53,11 +48,16 @@ function isStill(
 ): boolean {
   const { left = [], unresolved = [], isUntilRead = false } = notice;
   const pending = new Set(comments.map(({ id }) => id));
-  const resolved = new Set(read?.threads.flatMap(({ id, isResolved }) => (isResolved ? [id] : [])));
+
+  const resolved = new Set(
+    read?.threads.filter(({ isResolved }) => isResolved).map(({ id }) => id),
+  );
+
+  const leavesNothing = left.length + unresolved.length === 0;
   const isLeft = left.length > 0 && left.every((id) => pending.has(id));
   const isUnresolved = unresolved.some((thread) => !resolved.has(thread));
 
-  return (isLeft || isUnresolved || leavesNothing(notice)) && !(isUntilRead && asOf > at);
+  return (isLeft || isUnresolved || leavesNothing) && !(isUntilRead && asOf > at);
 }
 
 // The same, unless it's no longer so. What came of a try to post to another pull request than the branch
