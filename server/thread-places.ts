@@ -261,7 +261,10 @@ async function readCommittedBy(
   { pull, base }: Record<"pull" | "base", string>,
   head: string,
 ): Promise<(commit: string) => CommittedBy> {
-  const { apart } = await apartOf(directory, { head: pull, base });
+  const { apart } =
+    // Stryker disable next-line ConditionalExpression: only saves asking git, as HEAD has its own lines.
+    pull === head ? { apart: null } : await apartOf(directory, { head: pull, base });
+
   const isEither = apart === null || apart.rewritten !== undefined;
   const common = isEither ? null : await mergeBaseOf(directory, pull, head);
 
@@ -288,6 +291,20 @@ function unchangedIn(place: ThreadPlace): string | null {
   return on?.path ?? null;
 }
 
+// Finds the threads' lines, and how the review numbers those of their files.
+async function findNumbered(
+  directory: string,
+  commits: Parameters<typeof findThreads>[1],
+  threads: Parameters<typeof findThreads>[2],
+  local: Parameters<typeof numberedFiles>[2],
+) {
+  const spots = await findThreads(directory, commits, threads);
+  const files = spots.flatMap(({ files: all, last, first }) => [...all, last?.file, first?.file]);
+  const numbered = await numberedFiles(directory, byCommit(files), local);
+
+  return { spots, numbered };
+}
+
 export async function placeThreads({
   directory,
   head: pull,
@@ -304,19 +321,16 @@ export async function placeThreads({
     };
   }
 
-  const spots = await findThreads(directory, { pull, base }, threads);
+  const local = { head, base: reviewBase?.commit, hideWhitespace };
 
-  const files = spots.flatMap(({ files: all, last, first }) => [...all, last?.file, first?.file]);
-
-  const numbered = await numberedFiles(directory, byCommit(files), {
-    head,
-    base: reviewBase?.commit,
-    hideWhitespace,
-  });
+  const [{ spots, numbered }, committedIn] = await Promise.all([
+    findNumbered(directory, { pull, base }, threads, local),
+    readCommittedBy(directory, { pull, base }, head),
+  ]);
 
   const every = [...numbered.values()].flatMap(filesOf);
 
-  const [inHead, inBase, committedIn] = await Promise.all([
+  const [inHead, inBase] = await Promise.all([
     linesAt(
       directory,
       head,
@@ -327,7 +341,6 @@ export async function placeThreads({
       reviewBase?.commit ?? head,
       every.map(({ basePath }) => basePath),
     ),
-    readCommittedBy(directory, { pull, base }, head),
   ]);
 
   const known = { inHead, inBase };
