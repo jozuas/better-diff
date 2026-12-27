@@ -1,5 +1,5 @@
-import { commitAll, runGit } from "../test/repository";
-import { branchOff } from "./commits";
+import { commitAll, runGit, writeFile } from "../test/repository";
+import { branchOff, commitFile, showTab, uncommittedRow } from "./commits";
 import { expect, test } from "./fixtures";
 import { fileBar, status, strip } from "./keyboard";
 import { openFile } from "./panel";
@@ -76,6 +76,30 @@ test("a comment that focus left for the rest of Paseo, as for its button that co
   await expect(pending(page, "Why two?")).toBeInViewport();
   await expect(strip(page)).toHaveText("");
   expect(status(repository)).toBe("");
+});
+
+test("a thread with focus in the branch's diff keeps it there as an agent changes more of its file, which is listed as modified too then", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitFile(repository, "a.txt", "one\ntwo\nthree\n");
+  await answerGitHub(page, [{ thread: threadBy("grace"), place: onSide("new", 2) }]);
+  await app.openPanel();
+
+  await showTab(page, "Commits");
+  await expect(uncommittedRow(page, true)).toBeVisible();
+  await page.keyboard.press("t");
+
+  await expect(threadOf(page, "grace")).toBeFocused();
+
+  writeFile(repository, "a.txt", "zero\none\ntwo\nthree\n");
+
+  await expect(uncommittedRow(page)).toHaveText(/1 file$/u);
+  await expect(threadOf(page, "grace")).toBeFocused();
+  await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
+  expect(status(repository)).toBe(" M a.txt\n");
 });
 
 test("a file opened once a thread's had focus stays open as they're all committed, and nothing goes back to the thread", async ({

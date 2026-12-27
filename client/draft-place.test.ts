@@ -81,6 +81,32 @@ test("what's being written, a comment, a thread listed and a reply kept are plac
   expect(beforeRead.placedOf("reply:7")).toBeUndefined();
 });
 
+test("what's open shows a file's diff while its group lists it, or what's selected in Commits does", () => {
+  const { lists } = draftPlace(placedIn(), read, noneKept);
+  const { nothing } = { nothing: undefined };
+  const listed = { modified: ["a.txt"], untracked: [], staged: ["c.txt"], committed: ["b.txt"] };
+  const now = { selected: "newOnBase", files: ["a.txt"], between: undefined } as const;
+  const narrowed = draftPlace(placedIn({ listed: { ...listed, now } }), read, noneKept);
+  const unlisted = draftPlace(placedIn({ listed: undefined }), read, noneKept);
+  const modified = { group: "modified" } as const;
+  const committed = { group: "committed" } as const;
+
+  expect([
+    lists(modified, "a.txt"),
+    lists({ ...modified, path: "a.txt" }, "a.txt"),
+    lists(committed, "b.txt"),
+    narrowed.lists(committed, "a.txt"),
+    narrowed.lists({ group: "staged" }, "c.txt"),
+  ]).toStrictEqual([true, true, true, true, true]);
+  expect([
+    lists(modified, "b.txt"),
+    lists({ ...modified, path: "c.txt" }, "a.txt"),
+    lists(nothing, "a.txt"),
+    narrowed.lists(committed, "b.txt"),
+    unlisted.lists(modified, "a.txt"),
+  ]).toStrictEqual([false, false, false, false, false]);
+});
+
 test("the pull request's tab lists a thread it has, and one that's gone while a reply's kept to it, and none until it's read", () => {
   const listed = draftPlace(placedIn(), read, noneKept);
   const gone = draftPlace(placedIn({ threads: { listed: [] } }), read, noneKept);

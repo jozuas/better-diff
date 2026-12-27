@@ -1,13 +1,12 @@
 import type { Reply } from "../shared/replies";
 import type { BeingWritten, Placed } from "./being-written";
 import type { ReviewComment } from "./comments";
+import type { PlaceNow } from "./draft-place";
 import type { CommentKey, FileInto } from "./focus-into";
-import { isShown } from "./groups";
 import type { Open } from "./groups";
 import { threadKey } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
 import { replyKey } from "./replying";
-import type { DraftPlace } from "./starting";
 
 // How many milliseconds a box under a line has to show again, once focus is lost as it went, before that's
 // given up: while nothing's known to show it, as what's changed may still be to be read again, and once a
@@ -15,8 +14,9 @@ import type { DraftPlace } from "./starting";
 export const whileUnknown = 1500;
 const whileOpening = 5000;
 
-// How many a diff that's open has to show what's being written, before its file's opened again as the
-// branch's, as what's selected in Commits may be a commit that hasn't its line.
+// How many what's open has, while it still lists the file, to show what's being written again, as once the
+// file's read again, before the diff that has its line opens in its place, as what's selected in Commits
+// may be a commit that hasn't it.
 const whileOpen = 1000;
 
 // A file to open, after so many milliseconds.
@@ -64,13 +64,13 @@ export function placedOf(
 
 // What has the box with the key show again, of what's placed there, as what's open shows it no more: under
 // a line, in the file whose diff shows that now, while what's written where it's listed isn't opened
-// anywhere. A comment or a thread that the file open doesn't show has been taken from it otherwise, as by
-// its lines not showing any more, unless it's still being read where it is. None at all once there's
-// nothing with the key.
+// anywhere. While what's open still lists its file, a comment or a thread is to show there again, once
+// where it is has been read again, or else has been taken from it otherwise, as by its lines not showing
+// any more. None at all once there's nothing with the key.
 export function lostFor(
   key: CommentKey,
   placed: Placed | undefined,
-  { fileOf, isReading }: Pick<DraftPlace, "fileOf" | "isReading">,
+  { fileOf, isReading, lists }: Pick<PlaceNow, "fileOf" | "isReading" | "lists">,
   open: Open | undefined,
 ): Lost {
   if (placed === undefined) {
@@ -82,11 +82,11 @@ export function lostFor(
   }
 
   const file = fileOf(placed);
-  const isOpen = file !== undefined && isShown(open, file.group, file.path);
+  const stays = file !== undefined && lists(open, file.path);
 
-  if (file === undefined || (isOpen && key !== "draft")) {
+  if (file === undefined || (stays && key !== "draft")) {
     return { opens: undefined, patience: isReading(placed) ? whileOpening : whileUnknown };
   }
 
-  return { opens: { file, after: isOpen ? whileOpen : 0 }, patience: whileOpening };
+  return { opens: { file, after: stays ? whileOpen : 0 }, patience: whileOpening };
 }

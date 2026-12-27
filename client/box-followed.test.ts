@@ -4,6 +4,7 @@ import { pullThread } from "../test/pull-threads";
 import type { BeingWritten } from "./being-written";
 import { lostFor, placedOf } from "./box-followed";
 import type { FileInto } from "./focus-into";
+import type { Open } from "./groups";
 
 const comment: BeingWritten = {
   target: { path: "a.txt", side: "new", line: 3 },
@@ -15,29 +16,32 @@ const committed: FileInto = { group: "committed", path: "a.txt" };
 
 const { nothing } = { nothing: undefined };
 
+// The file, open where it's still listed, and where it isn't any more.
+const stillThere: Open = { group: "committed", path: "a.txt" };
+const left: Open = { group: "modified", path: "a.txt" };
+
 // Where the diffs show what's being written, or don't.
 function placeOf(file: FileInto | undefined, reading = false) {
-  return { fileOf: () => file, isReading: () => reading };
+  return {
+    fileOf: () => file,
+    isReading: () => reading,
+    lists: (open: Open | undefined, path: string) => open === stillThere && path === "a.txt",
+  };
 }
 
-test("the diff that shows the line of what's being written opens at once, where another's open", () => {
-  const { opens } = lostFor("draft", comment, placeOf(committed), {
-    group: "modified",
-    path: "a.txt",
-  });
+test("the diff that shows the line of what's being written opens at once, once what's open lists its file no more", () => {
+  const { opens } = lostFor("draft", comment, placeOf(committed), left);
 
   expect(opens).toStrictEqual({ file: committed, after: 0 });
   expect(lostFor("draft", comment, placeOf(committed), nothing).opens).toStrictEqual(opens);
 });
 
-test("a diff that's open and doesn't show the line in a while opens again, as what's selected in Commits may change it otherwise", () => {
-  const { opens, patience } = lostFor("draft", comment, placeOf(committed), committed);
-  const inGroup = lostFor("draft", comment, placeOf(committed), { group: "committed" });
+test("it opens in a while where what's open still lists the file, and doesn't show the line, as what's selected in Commits may change it otherwise", () => {
+  const { opens, patience } = lostFor("draft", comment, placeOf(committed), stillThere);
 
   expect(opens?.file).toStrictEqual(committed);
   expect(opens?.after).toBeGreaterThan(0);
   expect(opens?.after).toBeLessThan(patience);
-  expect(inGroup.opens).toStrictEqual(opens);
 });
 
 test("nothing opens for what no diff shows, or what's written where it's listed", () => {
@@ -63,12 +67,11 @@ test("it's given up at once where nothing's being written, and later while a dif
 });
 
 test.each([[3], ["thread:t1"], ["reply:1"]] as const)(
-  "what has the key %s goes to the diff that shows its line now, but not where the one open would, as it's gone from it otherwise",
+  "what has the key %s goes to the diff that shows its line now, but not while what's open still lists its file, as it shows there again, or is gone otherwise",
   (key) => {
-    const before = { group: "modified", path: "a.txt" } as const;
-    const elsewhere = lostFor(key, comment, placeOf(committed), before);
-    const here = lostFor(key, comment, placeOf(committed), committed);
-    const reading = lostFor(key, comment, placeOf(committed, true), { group: "committed" });
+    const elsewhere = lostFor(key, comment, placeOf(committed), left);
+    const here = lostFor(key, comment, placeOf(committed), stillThere);
+    const reading = lostFor(key, comment, placeOf(committed, true), stillThere);
 
     expect(elsewhere).toStrictEqual(lostFor("draft", comment, placeOf(committed), nothing));
     expect(here).toStrictEqual(lostFor(key, comment, placeOf(nothing), nothing));

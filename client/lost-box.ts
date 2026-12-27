@@ -166,7 +166,7 @@ function opener(
 // whoever types it pauses.
 export function useFollowedBox(
   drafts: Written,
-  place: Pick<PlaceNow, "placedOf" | "fileOf" | "isReading" | "onOpen">,
+  place: Pick<PlaceNow, "placedOf" | "fileOf" | "isReading" | "lists" | "onOpen">,
   open: Open | undefined,
 ): void {
   const box = useContext(BoxFocusContext);

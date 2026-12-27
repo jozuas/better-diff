@@ -3,6 +3,8 @@ import type { BeingWritten, Placed } from "./being-written";
 import { placedOf } from "./box-followed";
 import type { CommentTarget, ReviewComment } from "./comments";
 import type { CommentKey, FileInto } from "./focus-into";
+import { isShown } from "./groups";
+import type { Open } from "./groups";
 import type { PullRead, PullThreads } from "./pull-context";
 import { isReading } from "./pull-said";
 import { repliesOn } from "./replying";
@@ -28,10 +30,24 @@ export interface PlacedIn extends Pick<DraftPlace, "onOpen" | "keys" | "onPull">
 export interface PlaceNow extends DraftPlace {
   // Where what has a key is, while there is one.
   placedOf: (key: CommentKey) => Placed | undefined;
+  // Whether what's open shows the diff of the file at the path, as what it's opened from still lists it.
+  lists: (open: Open | undefined, path: string) => boolean;
   // Whether the files the groups list are known, and whether the pull request's tab lists a thread, by its
   // ID.
   isListed: boolean;
   isInTab: (thread: string) => boolean;
+}
+
+// Whether what's open shows the diff of the file at the path, by the files the groups list, and those of
+// what's selected in Commits, if that isn't the uncommitted changes.
+function stillLists(open: Open | undefined, path: string, listed: Opens | undefined): boolean {
+  if (open === undefined || !isShown(open, open.group, path)) {
+    return false;
+  }
+
+  const now = open.group === "committed" ? listed?.now?.files : undefined;
+
+  return (now ?? listed?.[open.group])?.includes(path) === true;
 }
 
 // Where what's being written shows, by that, and by the pull request, as it's read, and the replies kept:
@@ -57,6 +73,7 @@ export function draftPlace(
     onOpen,
     keys,
     onPull,
+    lists: (open, path) => stillLists(open, path, listed),
     isListed: listed !== undefined,
     isInTab: (thread) => isInTab(thread, threads.listed, repliesOn(kept, pull.read?.url)),
   };
