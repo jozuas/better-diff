@@ -65,6 +65,9 @@ export function rereads(known: ThreadsKnown | undefined, readAt: number, now: nu
   return readAt > 0 && (known?.failure !== undefined || now - readAt >= freshFor);
 }
 
+// What starts the keys of the queries of pull requests' threads.
+export const threadsKey = "pull request threads";
+
 // The query of a pull request's threads, as TanStack Query takes it.
 interface ThreadsQuery {
   queryKey: (string | number | null)[];
@@ -86,7 +89,7 @@ export function threadsQuery(
   askLast: AskLast,
 ): ThreadsQuery {
   const queryKey = [
-    "pull request threads",
+    threadsKey,
     directory,
     pullRequest?.host ?? null,
     pullRequest?.repository ?? null,
