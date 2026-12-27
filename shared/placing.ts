@@ -82,7 +82,10 @@ function linesIn(
 }
 
 // Whether the versions the target's lines are in are read, which tells where they are now.
-export function isRead(target: CommentTarget, versions: Versions | undefined): boolean {
+export function isRead(
+  target: CommentTarget,
+  versions: Versions | undefined,
+): versions is Versions {
   return (
     versions !== undefined &&
     [target, target.start ?? target].every(
@@ -91,10 +94,14 @@ export function isRead(target: CommentTarget, versions: Versions | undefined): b
   );
 }
 
-// Where a line is now, in a version, and whether that's the line itself, not what's in its place.
+// Where a line is now, or what's in its place, in a version.
 interface Found {
   version: Version;
   line: number;
+}
+
+// Where the first of a comment's lines is, and whether that's the line itself, not what's in its place.
+interface FoundFirst extends Found {
   isIt: boolean;
 }
 
@@ -126,7 +133,7 @@ function foundIn(on: LineOnSide, among: readonly Version[], versions: Versions):
     const own = version === versionOf(on) ? line : undefined;
     const now = anchor === undefined ? own : followed(anchor, line, lines).line;
 
-    return now === undefined ? [] : [{ version, line: now, isIt: true }];
+    return now === undefined ? [] : [{ version, line: now }];
   });
 
   return found;
@@ -138,7 +145,7 @@ function lastInstead(on: LineOnSide, versions: Versions): Found | undefined {
   const version = versionOf(on);
   const between = betweenIn(on, version, versions);
 
-  return between && { version, line: Math.max(1, between.after - 1), isIt: false };
+  return between && { version, line: Math.max(1, between.after - 1) };
 }
 
 // Whether a line found in a version before its own leaves the first of its comment's lines behind, as
@@ -179,7 +186,7 @@ function firstInstead(
 ): Found | undefined {
   const between = betweenIn(start, version, versions);
 
-  return between && { version, line: Math.min(between.before + 1, between.after), isIt: false };
+  return between && { version, line: Math.min(between.before + 1, between.after) };
 }
 
 // Where the first of a comment's lines is, by where its last is: in a version that has it, that the last
@@ -190,16 +197,16 @@ function firstFor(
   target: CommentTarget,
   start: LineOnSide,
   versions: Versions,
-): Found | undefined {
+): FoundFirst | undefined {
+  const own = versionOf(target);
   const among = inTurn[versionOf(start)];
+  const moved = among.filter((each) => each === last.version && each !== own);
+  const found = foundIn(start, [...moved, ...among], versions);
+  const first = found ?? firstInstead(last, start, versions);
 
-  const moved =
-    last.version === versionOf(target) ? [] : among.filter((each) => each === last.version);
-
-  const first =
-    foundIn(start, [...moved, ...among], versions) ?? firstInstead(last, start, versions);
-
-  return first?.version === last.version && first.line >= last.line ? undefined : first;
+  return first === undefined || (first.version === last.version && first.line >= last.line)
+    ? undefined
+    : { ...first, isIt: found !== undefined };
 }
 
 // The line, as a comment on it is kept, at the one it is now.
@@ -240,19 +247,19 @@ function linesThen(
   ];
 }
 
-// Whether the line's where it was made a comment on, in the version it's kept in, or once a commit has
-// removed it from HEAD too, in the one before that, as it was removed already.
-function isAsItWas(on: LineOnSide, now: Found | undefined): boolean {
-  const version = versionOf(on);
+// Whether the line's in the version it was made a comment on in, or once a commit has removed it from
+// HEAD too, in the one before that, as it was removed already.
+function isAsItWas(on: LineOnSide, { version }: Found): boolean {
+  const own = versionOf(on);
 
-  return now?.isIt === true && (now.version === version || version === "head");
+  return version === own || own === "head";
 }
 
 // How the lines the comment was on have changed, if they have, by where the last of them is now, and the
 // first.
 function changeOf(
   { anchor, ...on }: CommentTarget,
-  [last, first]: readonly [Found, Found | undefined],
+  [last, first]: readonly [Found, FoundFirst | undefined],
   versions: Versions,
 ): LineChange | undefined {
   const lines = linesIn(versionOf(on), on.base, versions);
@@ -267,7 +274,7 @@ function changeOf(
 
   if (
     isAsItWas(on, last) &&
-    (on.start === undefined || isAsItWas(on.start, first)) &&
+    (on.start === undefined || (first?.isIt === true && isAsItWas(on.start, first))) &&
     was.every(({ isKept }) => isKept)
   ) {
     return undefined;
@@ -295,7 +302,7 @@ export interface Placed {
 // else what's in their place. The same target where they're where they were, and undefined where the
 // versions they're in aren't read, or there's no place for the last of them, as once its file's gone.
 export function placeOf(target: CommentTarget, versions: Versions | undefined): Placed | undefined {
-  if (versions === undefined || !isRead(target, versions)) {
+  if (!isRead(target, versions)) {
     return undefined;
   }
 

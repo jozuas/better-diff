@@ -150,6 +150,10 @@ test("a comment on several lines has as many of the last of them with it as are 
 
   expect(nowOn(on("f", "a"), now).change?.was).toStrictEqual(was("c", "d", "e", "-f"));
   expect(nowOn(on("f", "e"), now).change?.was).toStrictEqual(was("e", "-f"));
+
+  const fromHead = { ...on("f"), start: { side: "old", ...lineAt(lines, 0) } } as const;
+
+  expect(nowOn(fromHead, versionsOf(["a"], replaced("f", 1))).change?.was).toStrictEqual(was("-f"));
 });
 
 test("a comment on several lines whose first is only in HEAD is from it there, as a diff shows it removed, while its last is in the worktree", () => {
@@ -163,7 +167,18 @@ test("a comment on several lines whose first is only in HEAD is from it there, a
   });
 });
 
-test("a comment on several lines whose last is only in HEAD is on both there, or where only the worktree has its first, on what's in its last's place there", () => {
+test("a comment on several lines has changed once its first has, though the lines kept with it are as they were", () => {
+  expect(nowOn(on("f", "a"), versionsOf(lines, replaced("a", 1)))).toStrictEqual({
+    on: [
+      ["old", 1],
+      ["new", 5],
+    ],
+    base: undefined,
+    change: { how: "changed", isSeveral: true, was: was("c", "d", "e", "f") },
+  });
+});
+
+test("a comment on several lines whose last is only in HEAD is on both there, on what's in its first's place where neither has that, or where only the worktree has it, on what's in its last's there", () => {
   const now = replaced("d", 1, "x");
 
   expect(nowOn(on("d", "b"), versionsOf(lines, now))).toStrictEqual({
@@ -173,6 +188,13 @@ test("a comment on several lines whose last is only in HEAD is on both there, or
     ],
     base: undefined,
     change: { how: "changed", isSeveral: true, was: [] },
+  });
+  expect(nowOn(on("d", "b"), versionsOf(replaced("b", 1, "y"), replaced("b", 3)))).toMatchObject({
+    on: [
+      ["old", 2],
+      ["old", 4],
+    ],
+    change: { how: "removed", was: [] },
   });
   expect(nowOn(on("d", "b"), versionsOf(replaced("b", 1), now))).toStrictEqual({
     on: [
@@ -185,6 +207,38 @@ test("a comment on several lines whose last is only in HEAD is on both there, or
   expect(nowOn(on("d", "c"), versionsOf(replaced("c", 1, "C"), replaced("d", 1)))).toMatchObject({
     on: [["new", 3]],
     change: { how: "changed", was: was("c", "-d") },
+  });
+});
+
+test("a comment from a line of HEAD to one of the worktree is on the last, removed, once they've changed places", () => {
+  const comment: CommentTarget = {
+    path,
+    side: "new",
+    ...lineAt(["a", "x", "c"], 1),
+    start: { side: "old", ...lineAt(["a", "b", "c"], 1) },
+  };
+
+  expect(nowOn(comment, versionsOf(["a", "x", "c"], ["a", "b", "c"]))).toMatchObject({
+    on: [["old", 2]],
+    change: { how: "changed" },
+  });
+});
+
+test("a comment from a line of the worktree to one of HEAD is on them while they're there, and once only the merge base has its last, on both in that", () => {
+  const comment = {
+    path,
+    side: "old",
+    ...lineAt(lines, 3),
+    start: { side: "new", ...lineAt(lines, 1) },
+  } as const;
+
+  expect(placeOf(comment, unchanged)).toStrictEqual({ target: comment, change: undefined });
+  expect(nowOn(comment, versionsOf(replaced("d", 1), lines, lines))).toMatchObject({
+    on: [
+      ["old", 2],
+      ["old", 4],
+    ],
+    base: mergeBase,
   });
 });
 
@@ -238,5 +292,15 @@ test("what tells more of the lines around a comment's lines is kept with it once
     path,
     side: "new",
     line: 1,
+  });
+});
+
+test("what tells more of the lines around the first of a comment's lines is kept with it though its last's version isn't read", () => {
+  const last = { path, side: "new", ...lineAt(lines, 2) } as const;
+  const start = { side: "old", ...lineAt(lines, 1) } as const;
+
+  expect(remembered({ ...last, start }, { head: lines, worktree: undefined })).toStrictEqual({
+    ...last,
+    start: { ...start, anchor: { ...start.anchor, nearby: nearbyOf(lines, 1) } },
   });
 });

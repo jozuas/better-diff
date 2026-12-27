@@ -70,7 +70,7 @@ const isFound = 2 ** 32;
 
 // Which of the lines each of those nearby is, by its index, or undefined for one that none is, in the
 // order both are in: as many of them as can be, as a diff keeps them, with as few others between them
-// as can be, and of those as good, the ones that end nearest `last`.
+// as can be, and of those as good, the ones that end nearest `last`, or of two as near, the first.
 function aligned(
   nearby: readonly number[],
   lines: readonly number[],
@@ -101,7 +101,8 @@ function aligned(
   let row = nearby.length;
   let column = 0;
 
-  for (let end = 1; end < columns; end += 1) {
+  for (const index of lines.keys()) {
+    const end = index + 1;
     const more = at(row, end) - at(row, column);
 
     if (more > 0 || (more === 0 && Math.abs(end - last) < Math.abs(column - last))) {

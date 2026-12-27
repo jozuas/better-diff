@@ -122,6 +122,10 @@ test("of lines as many of those kept are, they're the ones closest together, and
   expect(follow(["x", "y", "a", "z"], 2, ["a", "x", "x", "x", "a"]).line).toBe(5);
 });
 
+test("of two lines with a line's text as near where it was, it's the first", () => {
+  expect(follow(["x", "a"], 1, ["a", "y", "a"]).line).toBe(1);
+});
+
 // How many lines are kept before a line, and after it, and how far one is followed.
 const reach = 150;
 const farthest = 2000;
@@ -179,11 +183,50 @@ test("a line kept without more than the lines next to it, as from before more we
   });
 });
 
-test("a line is found up to as far from where it was as versions are aligned", () => {
-  const added = numbers(1, farthest).map((number) => `added ${String(number)}`);
+// So many lines, each with text no other has.
+function linesNamed(name: string, count: number): string[] {
+  return numbers(1, count).map((number) => `${name} ${String(number)}`);
+}
 
-  expect(follow(["a", "b"], 1, [...added, "b"]).line).toBe(farthest + 1);
-  expect(follow(["a", "b"], 1, [...added, "x", "x", "x", "b"]).line).toBeUndefined();
+// Where a line with the one number is once it has the other, and every line before it is another.
+function onceMoved(from: number, to: number): number | undefined {
+  const lines = [...linesNamed("removed", from - 1), "a"];
+
+  return follow(lines, from - 1, [...linesNamed("added", to - 1), "a"]).line;
+}
+
+test("a line is found up to as far from where it was as versions are aligned, either way", () => {
+  const near = 2;
+  const far = near + farthest;
+
+  expect(onceMoved(near, far)).toBe(far);
+  expect(onceMoved(near, far + 1)).toBeUndefined();
+  expect(onceMoved(far, near)).toBe(near);
+  expect(onceMoved(far, near - 1)).toBeUndefined();
+});
+
+// Which of the lines now, by its number among them, the one at the index is, with so many others before
+// them, and before those they were.
+function followUnder(count: number, lines: readonly string[], at: number, now: readonly string[]) {
+  const { line } = follow([...linesNamed("removed", count), ...lines], count + at, [
+    ...linesNamed("added", count),
+    ...now,
+  ]);
+
+  return line === undefined ? undefined : line - count;
+}
+
+test("a line is on the same of the lines with its text however far down its file they all are", () => {
+  fc.assert(
+    fc.property(fewLines, fc.nat(), fewLines, (lines, picked, now) => {
+      const at = picked % lines.length;
+
+      expect(followUnder(farthest + reach, lines, at, now)).toBe(
+        followUnder(reach, lines, at, now),
+      );
+    }),
+    { numRuns: 30 },
+  );
 });
 
 test("a line is looked for once in each version", () => {
