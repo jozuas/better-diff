@@ -201,6 +201,7 @@ test("Enter and Backspace do nothing in a committed file's row or bar, nor on a 
 }) => {
   branchOff(repository);
   commitFile(repository, "a.txt", "changed a\n");
+  commitFile(repository, "a.txt", "changed a again\n", "Change it again");
 
   const before = state(repository);
 
@@ -223,7 +224,7 @@ test("Enter and Backspace do nothing in a committed file's row or bar, nor on a 
   await expect(strip(page).getByText(/Stage|Discard|Delete/u)).toHaveCount(0);
 
   await showTab(page, "Commits");
-  await commitRow(page, "COMMITS (1)", "Change a.txt").focus();
+  await commitRow(page, "COMMITS (2)", "Change a.txt").focus();
   await page.keyboard.press("Backspace");
 
   await expect(hint(page, "→", "Diff")).toBeVisible();

@@ -349,7 +349,7 @@ test("the files of a commit, those new on the base, and those of another branch 
   await expect(committedBars(page)).toHaveCount(1);
 
   await hunkBar(page, "a.txt").focus();
-  await expect(hint(page, "E", "Lines above")).toBeVisible();
+  await expect(hint(page, "→", "Lines")).toBeVisible();
   await expect(hint(page, "V", "Reviewed")).toHaveCount(0);
 
   await headingOf(page, "NEW ON BASE").click();

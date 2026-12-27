@@ -80,6 +80,13 @@ test("the strip names what a key does where focus is now: Unstage in STAGED, Exp
 
   await page.keyboard.press("/");
 
+  await expect(hint(page, "Esc", "File list")).toBeVisible();
+  await expect(hint(page, "↓", "First file")).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("/");
+
   await expect(hint(page, "↓", "First file")).toBeVisible();
   await expect(hint(page, "Esc", "File list")).toBeVisible();
 
