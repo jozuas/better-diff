@@ -7,7 +7,7 @@ import type { TextInput as NativeTextInput } from "react-native";
 
 import type { Addressee, ReviewChange } from "../shared/review";
 import { Asked } from "./announcements";
-import { caretIn, putCaret, useCaretAtEnd } from "./caret";
+import { caretIn, putCaret, useCaretAtEnd, useCaretKept } from "./caret";
 import { isComposing } from "./comments";
 import { KeyboardFocusContext } from "./focus";
 import { FontSizesContext } from "./fonts";
@@ -151,6 +151,8 @@ export function MessageBox({
     onSubmit(command);
   }
 
+  const { onTyped, onCaret } = useCaretKept(id, message);
+
   useCaretAtEnd(id);
 
   // Once what was asked is gone, as focus goes back to where it was then.
@@ -208,7 +210,11 @@ export function MessageBox({
           value={message}
           onChangeText={(text) => {
             typingTo(messageTo);
+            onTyped(text);
             onMessage(text);
+          }}
+          onSelectionChange={({ nativeEvent: { selection } }) => {
+            onCaret(selection);
           }}
           onFocus={() => {
             setFocused(true);

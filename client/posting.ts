@@ -1,5 +1,6 @@
 import type { RpcInput } from "@getpaseo/plugin";
 
+import { afterPosted } from "../shared/posted-message";
 import type { CommentPlace, postReviewRpc, Posting, Verdict } from "../shared/posting";
 import { isLockedOut } from "../shared/pull-threads";
 import type { ThreadsRead } from "../shared/pull-threads";
@@ -98,12 +99,25 @@ function isUnsettled(outcome: Outcome): boolean {
   return outcome.kind === "stopped" ? outcome.why === "unsettled" : outcome.kind === "lost";
 }
 
-// Whether all of the review was posted, and resolved the threads it was to, so that nothing's left to look
-// over.
+// The same, by what the message says now too, as what's just been typed in it may not have reached the
+// server as the review was posted.
+export function withTyped(
+  outcome: Outcome,
+  { message: posted }: Pick<PostableReview, "message">,
+  message: string,
+): Outcome {
+  const isUntouched = (afterPosted(message, posted) ?? message) === "";
+
+  return outcome.kind !== "posted" || isUntouched ? outcome : { since: "added", ...outcome };
+}
+
+// Whether all of the review was posted, and resolved the threads it was to, with nothing written in its
+// message since, so that nothing's left to look over, or to go on with.
 function isAllPosted(outcome: Outcome, { left, strays }: PostableReview): boolean {
   return (
     outcome.kind === "posted" &&
     outcome.left.length === 0 &&
+    outcome.since === undefined &&
     outcome.unresolved.length === 0 &&
     left.length + strays.length === 0
   );

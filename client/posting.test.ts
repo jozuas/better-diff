@@ -6,7 +6,7 @@ import type { Reply } from "../shared/replies";
 import { placedComments, placedPending, placesOf, postable } from "../test/posting";
 import { threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
-import { attemptId, endPosting, outcomeOf, postableOf, refusalOf } from "./posting";
+import { attemptId, endPosting, outcomeOf, postableOf, refusalOf, withTyped } from "./posting";
 import type { Outcome, PostableReview } from "./posting";
 
 const read = threadsRead();
@@ -108,6 +108,8 @@ test("a pull request whose conversation is locked takes no verdict, whatever the
   expect(refusals(postable(), true, true)).toStrictEqual(["nothing", undefined, "nothing"]);
 });
 
+type Unresolved = Extract<Posting, { kind: "posted" }>["unresolved"];
+
 const posted: Posting = {
   kind: "posted",
   url,
@@ -190,14 +192,34 @@ test("a review that wasn't posted stays open as it is", () => {
   expect(settled.map((outcome) => doneAfter(outcome))).toStrictEqual(settled.map(() => []));
 });
 
-test("the review closes once it's posted, with nothing of it left, by the server or before, nor a thread it was to resolve", () => {
+test("the review closes once it's posted, with nothing of it left, by the server or before, or written since, nor a thread it was to resolve", () => {
   expect(doneAfter(posted)).toStrictEqual(["posted", "closed"]);
   expect(doneAfter(posted, { ...review, left: [2] })).toStrictEqual(["posted"]);
   expect(doneAfter(posted, { ...review, strays: [2] })).toStrictEqual(["posted"]);
-  expect(doneAfter({ ...posted, left: ["posted"] })).toStrictEqual(["posted"]);
-  expect(
-    doneAfter({ ...posted, unresolved: [{ thread: "t1", why: { kind: "written", by: "grace" } }] }),
-  ).toStrictEqual(["posted"]);
+
+  const unresolved: Unresolved = [{ thread: "t1", why: { kind: "written", by: "grace" } }];
+  const some = [{ left: ["posted" as const] }, { unresolved }, { since: "changed" as const }];
+
+  expect(some.map((each) => doneAfter({ ...posted, ...each }))).toStrictEqual(
+    some.map(() => ["posted"]),
+  );
+});
+
+test("what's typed as the review's posted that the server hadn't heard of is written since, whether what was posted is gone from the message yet or not", () => {
+  const hm = postable({ message: "Hm" });
+  const added = { ...posted, since: "added" };
+  const changed: Outcome = { ...posted, since: "changed" };
+  const messages = ["", "Hm", "Hm, and", "and", " "];
+
+  expect(messages.map((message) => withTyped(posted, hm, message))).toStrictEqual([
+    posted,
+    posted,
+    added,
+    added,
+    added,
+  ]);
+  expect(withTyped(changed, hm, "Another")).toStrictEqual(changed);
+  expect(withTyped(stopped("changed"), hm, "Hm, and")).toStrictEqual(stopped("changed"));
 });
 
 test("each attempt has an ID of its own, of digits its RPC takes", () => {

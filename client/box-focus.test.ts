@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
 
-import { boxFocus, typedInto } from "./box-focus";
+import { boxFocus, caretLeft, typedInto } from "./box-focus";
 import type { BoxFocus, Caret } from "./box-focus";
 
 type UnderLine = Parameters<BoxFocus["enter"]>[0];
@@ -142,6 +142,26 @@ test("what hears of it does each time it changes, and no more once it's stopped"
   stop();
   box.leave();
   expect(listener).toHaveBeenCalledTimes(2);
+});
+
+const written = fc.string({ unit: "binary", maxLength: 6 });
+
+test("the caret stays before what it was before as the start of the text goes, and is at the start of what's left where it was in that", () => {
+  fc.assert(
+    fc.property(written, written, fc.nat(10), fc.nat(10), (gone, left, back, more) => {
+      const text = `${gone}${left}`;
+      const end = Math.max(0, text.length - back);
+      const start = Math.max(0, end - more);
+      const caret = caretLeft(text, { start, end }, left);
+
+      expect(left.slice(caret?.start)).toBe(text.slice(Math.max(start, gone.length)));
+      expect(left.slice(caret?.end)).toBe(text.slice(Math.max(end, gone.length)));
+    }),
+  );
+});
+
+test("the caret isn't known in a text that isn't the end of what it was in", () => {
+  expect(caretLeft("Hm", at, "Another")).toBeUndefined();
 });
 
 // What a text box holds once the keys are pressed in it, with the caret, as a list of characters does.

@@ -1,7 +1,8 @@
 // Stryker disable all: this module imports react-native, which Vitest can't load.
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Platform } from "react-native";
 
+import { caretLeft } from "./box-focus";
 import type { Caret } from "./box-focus";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
@@ -60,4 +61,35 @@ export function useCaretAtEnd(id: string): void {
   useLayoutEffect(() => {
     putCaret(id);
   }, [id]);
+}
+
+// What a text box tells of itself, for its caret to be kept.
+interface CaretKept {
+  onTyped: (text: string) => void;
+  onCaret: (caret: Caret) => void;
+}
+
+// Has the caret of the text box in the element with the id stay where it is in what's left of its text, as
+// the start of that is taken out other than by whoever types in it, which a browser moves it from.
+export function useCaretKept(id: string, text: string): CaretKept {
+  const last = useRef({ text, caret: { start: 0, end: 0 } });
+  const typed = useRef(text);
+
+  useLayoutEffect(() => {
+    const { text: before, caret } = last.current;
+    const left = text === typed.current ? undefined : caretLeft(before, caret, text);
+
+    if (left !== undefined && caretIn(id) !== undefined) {
+      putCaret(id, left);
+    }
+  }, [id, text]);
+
+  return {
+    onTyped: (now) => {
+      typed.current = now;
+    },
+    onCaret: (caret) => {
+      last.current = { text, caret };
+    },
+  };
 }

@@ -4,7 +4,7 @@ import type { PullRequest } from "../shared/pull-request";
 import { hasNothingElse, postedIn, reviewMadeBy } from "./attempt-contents";
 import type { Contents } from "./attempt-contents";
 import { hasPosted, resolvingIn, startedIn } from "./attempts";
-import type { PostingOn, Resolved, Started } from "./attempts";
+import type { Finished, PostingOn, Started } from "./attempts";
 import { finish, resolveEach } from "./finishing";
 import type { Resolves } from "./finishing";
 import type { GitHubReviews, ViewerReview } from "./github-reviews";
@@ -109,7 +109,7 @@ async function removed(
 // it was posted all the same, or why it can't be taken back.
 type TakenBack =
   | { kind: "none" }
-  | { kind: "posted"; url: string; posted: Contents; came: Resolved }
+  | { kind: "posted"; url: string; posted: Contents; came: Finished }
   | Stuck;
 
 // Deletes the review the attempt made, by GitHub's ID, unless it's been posted meanwhile, as by whoever

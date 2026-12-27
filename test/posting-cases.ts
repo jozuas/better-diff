@@ -63,8 +63,8 @@ function given(items: readonly Item[]): Given {
   };
 }
 
-// What the workspace keeps as the items pend.
-function keeps(items: readonly Item[]): World["metadata"] {
+// What the workspace keeps as the items pend, with what the message says, where that's given.
+function keeps(items: readonly Item[], says?: string): World["metadata"] {
   const review = given(items);
 
   return {
@@ -72,7 +72,7 @@ function keeps(items: readonly Item[]): World["metadata"] {
       review: {
         ...noReview,
         comments: review.comments.map(({ comment }) => comment),
-        message: review.message,
+        message: says ?? review.message,
       },
       taken: [],
     }),
@@ -85,9 +85,9 @@ export function pendingWorld(items: readonly Item[]): World {
   return { metadata: keeps(items), reviews: [], resolved: [], before: [], asMade: [] };
 }
 
-// Has the items pend here, in place of those that did.
-export function changesTo(items: readonly Item[]): Happening {
-  return { to: "keep", patch: keeps(items) };
+// Has the items pend here, in place of those that did, with what the message says, where that's given.
+export function changesTo(items: readonly Item[], says?: string): Happening {
+  return { to: "keep", patch: keeps(items, says) };
 }
 
 // Has a review of the user's own, posted on GitHub's page, say what the comments of the items do, on the

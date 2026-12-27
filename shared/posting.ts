@@ -87,6 +87,10 @@ export type NotResolved = z.infer<typeof notResolved>;
 // it can ask later what came of it.
 const attemptId = z.string().regex(/^[\da-f-]+$/u);
 
+// What's been written in the message since it was posted, where anything was: more after what it said, which
+// alone no longer pends, or it was changed otherwise, and all of it still does.
+const since = z.enum(["added", "changed"]).exactOptional();
+
 // What an attempt posted, with what verdict, and of the threads its replies were to resolve, how many it
 // did, and which aren't resolved.
 export const postedSummary = z.object({
@@ -94,6 +98,7 @@ export const postedSummary = z.object({
   comments: z.int(),
   replies: z.int(),
   hasMessage: z.boolean(),
+  since,
   resolved: z.int(),
   unresolved: z.array(notResolved),
 });
@@ -108,6 +113,7 @@ const posting = z.discriminatedUnion("kind", [
     replies: z.int(),
     // Why each of the others given wasn't.
     left: z.array(unpostable),
+    since,
     // How many threads the replies posted had resolved, and those they were to, but aren't.
     resolved: z.int(),
     unresolved: z.array(notResolved),

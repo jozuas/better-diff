@@ -7,6 +7,7 @@ import { hash } from "./comparison";
 import { checkedOut } from "./kept-base";
 import { lastReviews, reviewedLastOn, reviewedNext, reviewedWorktree } from "./last-reviewed";
 import type { LastReviewed } from "./last-reviewed";
+import { afterPosted } from "./posted-message";
 import { asUnfinished, isUnfinished, unfinished } from "./unfinished";
 
 const side = z.enum(["old", "new"]);
@@ -99,7 +100,8 @@ const seenKept = 200;
 // the files marked as reviewed, the latest last: none in what a workspace kept before files could be
 // marked. And the resolved threads the viewer's been on, the latest last, once there are any. And the
 // messages set aside for another, as each was for a pull request the branch didn't have any more, once
-// any is.
+// any is. And what the message last said that was posted, which it no longer says, as what's typed may
+// still be over that.
 export const review = z.object({
   comments: z.array(reviewComment),
   message: z.string(),
@@ -108,6 +110,7 @@ export const review = z.object({
   marks: marks.default([]),
   seen: z.array(seenThread).exactOptional(),
   aside: z.array(asideMessage).exactOptional(),
+  posted: z.string().exactOptional(),
 });
 
 export type Review = z.infer<typeof review>;
@@ -314,6 +317,23 @@ function saying(
   return messageTo === undefined ? now : { ...now, messageTo };
 }
 
+// The review once its message is typed, or where that's told, only while it's still what it was typed over.
+// It is where that starts with what's been posted since, which neither says any more then.
+function typed(
+  current: Review,
+  { said: over, ...change }: Extract<ReviewChange, { kind: "message" }>,
+): Review {
+  const { message, posted } = current;
+
+  if (over === undefined || over === message) {
+    return saying(current, change);
+  }
+
+  return posted !== undefined && afterPosted(over, posted) === message
+    ? saying(current, { ...change, text: afterPosted(change.text, posted) ?? change.text })
+    : current;
+}
+
 // The review with its message set aside, if it's for the pull request with the number.
 function settingAside(current: Review, { to }: { to: number }): Review {
   const { message: text, messageTo, aside = [] } = current;
@@ -366,7 +386,7 @@ function seenAlso(before: readonly SeenThread[], now: SeenThread): SeenThread[] 
 
 // The review once the change is made.
 function changed(current: Review, change: ReviewChange): Review {
-  const { comments, message } = current;
+  const { comments } = current;
 
   if (change.kind === "add") {
     return { ...current, comments: added(comments, change.comment) };
@@ -389,7 +409,7 @@ function changed(current: Review, change: ReviewChange): Review {
   }
 
   if (change.kind === "message") {
-    return change.said === undefined || change.said === message ? saying(current, change) : current;
+    return typed(current, change);
   }
 
   if (change.kind === "mark" || change.kind === "unmark") {

@@ -38,19 +38,35 @@ export function saysNothing({ comments, replies, said }: ToPost): boolean {
   return comments.length === 0 && replies.length === 0 && said === "";
 }
 
-// Whether all of it pends as it was given, with the same message, or none where the one that pends is for
-// another pull request than the one with the number, which it's to be posted to.
-export function isPending(
+type To = Pick<Input["pullRequest"], "number">;
+
+// The message that pends to be posted to the pull request with the number: none where it's for another.
+function messageTo({ kept: { review } }: Postable, { number }: To): string {
+  return isLeftBehind(review.messageTo, number) ? "" : review.message;
+}
+
+// Whether the comments and the replies all pend as they were given.
+function arePending(
   { kept: { review }, replies: { replies: pending } }: Postable,
-  { comments, replies, message }: ToPost,
-  { number }: Pick<Input["pullRequest"], "number">,
+  { comments, replies }: ToPost,
 ): boolean {
   return (
-    (isLeftBehind(review.messageTo, number) ? "" : review.message) === message &&
     comments.every(({ comment }) =>
       review.comments.some((each) => isDeepStrictEqual(each, comment)),
-    ) &&
-    replies.every((reply) => pending.some((each) => isDeepStrictEqual(each, reply)))
+    ) && replies.every((reply) => pending.some((each) => isDeepStrictEqual(each, reply)))
+  );
+}
+
+// Whether all of it pends as it was given, but that more may have been typed after the message since.
+export function isPending(now: Postable, review: ToPost, to: To): boolean {
+  return arePending(now, review) && messageTo(now, to).startsWith(review.message);
+}
+
+// Whether it still does once it's being posted, however the message has been changed since, unless that's
+// gone, as with a review discarded, or sent to an agent.
+export function isStillPending(now: Postable, review: ToPost, to: To): boolean {
+  return (
+    arePending(now, review) && (review.said === "" || bodyOf(messageTo(now, to)) !== undefined)
   );
 }
 

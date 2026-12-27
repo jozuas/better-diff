@@ -1,6 +1,6 @@
 import type { NotResolved } from "../shared/posting";
 import type { Contents } from "./attempt-contents";
-import type { Posted, PostingOn, Resolved, Started } from "./attempts";
+import type { Finished, Posted, PostingOn, Resolved, Started } from "./attempts";
 
 // What came of resolving a thread: it's resolved, or was already, or why it isn't.
 export type Resolution = { kind: "resolved" } | { kind: "already" } | NotResolved["why"];
@@ -69,13 +69,17 @@ export async function resolveEach(
 }
 
 // Has what an attempt posted no longer pend, and then resolves the threads its replies are to, so that
-// none is before its reply is known to be on GitHub.
+// none is before its reply is known to be on GitHub, and says what came of them, and of the message since.
 export async function finish(
   on: PostingOn,
   around: Resolves,
   id: string,
   attempt: Started,
   posted: Contents,
-): Promise<Resolved> {
-  return resolveLeft(on, around, id, await on.clear(id, attempt, posted));
+): Promise<Finished> {
+  const kept = await on.clear(id, attempt, posted);
+  const came = await resolveLeft(on, around, id, kept);
+  const { since } = kept.summary;
+
+  return { ...came, ...(since !== undefined && { since }) };
 }

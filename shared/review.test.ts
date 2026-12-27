@@ -128,6 +128,7 @@ test("a message changed from what it said changes nothing once it says something
         expect(changedBy(review, [{ kind: "message", text, said }])).toStrictEqual(review);
       },
     ),
+    { examples: [[["", "undefined"], ""]] },
   );
 });
 

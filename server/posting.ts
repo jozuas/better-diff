@@ -6,7 +6,7 @@ import type { GitHubFailure } from "../shared/github";
 import type { CommentPlace, Posting, settlePostingRpc } from "../shared/posting";
 import { isReady, reviewMadeBy } from "./attempt-contents";
 import { cameOf, postingOn, startedIn } from "./attempts";
-import type { Attempts, PostingOn, Resolved, Started } from "./attempts";
+import type { Attempts, Finished, PostingOn, Started } from "./attempts";
 import { placeComments } from "./comment-places";
 import { finish } from "./finishing";
 import { gitHubReviews, isTooFast } from "./github-reviews";
@@ -17,7 +17,7 @@ import { resolveSeen } from "./resolve-thread";
 import { attemptOf, markerOf } from "./review-marker";
 import { settleAll, stopped, takeBack } from "./settling";
 import type { Around as AroundSettling } from "./settling";
-import { isPending, itemsOf, saysNothing, toPost } from "./to-post";
+import { isPending, isStillPending, itemsOf, saysNothing, toPost } from "./to-post";
 import type { Input, ToPost } from "./to-post";
 import { inTurns } from "./workspace-metadata";
 import type { Host, InTurn } from "./workspace-metadata";
@@ -155,7 +155,7 @@ async function outdated(
     return stopped("elsewhere");
   }
 
-  if (!isPending(now, review, attempt.pullRequest)) {
+  if (!isStillPending(now, review, attempt.pullRequest)) {
     return stopped("edited");
   }
 
@@ -213,7 +213,7 @@ function posted(
   url: string,
   { comments, replies }: Record<"comments" | "replies", readonly unknown[]>,
   { left }: ToPost,
-  came: Resolved,
+  came: Finished,
 ): Posting {
   return {
     kind: "posted",

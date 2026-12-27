@@ -1,18 +1,29 @@
 import { z } from "zod";
 
+import { isLeftBehind } from "../shared/aside";
 import { attemptKey, attemptsKept } from "../shared/attempts-kept";
 import { hash } from "../shared/comparison";
 import { keepingReplies, repliesKeptIn } from "../shared/kept-replies";
 import type { KeptReplies } from "../shared/kept-replies";
 import { keeping, keptIn } from "../shared/kept-review";
 import type { Kept, Metadata } from "../shared/kept-review";
+import { afterPosted } from "../shared/posted-message";
 import { postedSummary, verdict } from "../shared/posting";
 import type { Came } from "../shared/posting";
 import { pullRequest } from "../shared/pull-request";
 import type { Reply } from "../shared/replies";
 import { changedBy } from "../shared/review";
 import type { Review, ReviewChange, ReviewComment } from "../shared/review";
-import { hashOf, item, replyItems, resolvedBy, summaryOf, toResolve } from "./attempt-contents";
+import {
+  hashOf,
+  item,
+  replyItems,
+  resolvedBy,
+  sentMessage,
+  sentStart,
+  summaryOf,
+  toResolve,
+} from "./attempt-contents";
 import type { Contents } from "./attempt-contents";
 import { readable } from "./kept";
 import { metadataOn } from "./workspace-metadata";
@@ -35,7 +46,7 @@ const started = z.object({
   review: z.string().nullable(),
   comments: z.array(item),
   replies: replyItems,
-  message: item,
+  message: sentMessage,
 });
 
 export type Started = z.infer<typeof started>;
@@ -70,6 +81,8 @@ const attempt = z.discriminatedUnion("state", [started, posted]);
 type Attempt = z.infer<typeof attempt>;
 
 export type Attempts = ReadonlyMap<string, Attempt>;
+
+type Summary = z.infer<typeof postedSummary>;
 
 // The attempts to post its review that a workspace's metadata keeps, by their IDs, or `unreadable`
 // where this version of the plugin can't read one, as one a later version kept.
@@ -180,9 +193,39 @@ export function hasPosted({ kept, replies, attempts }: Postable): boolean {
   );
 }
 
+// The review's message once an attempt has posted something, and what of that it said until then, if it
+// did, and what's been written in it since.
+type MessageLeft = Pick<Review, "message" | "posted"> & Pick<Summary, "since">;
+
+function messageLeft(
+  { message, messageTo }: Pick<Review, "message" | "messageTo">,
+  { pullRequest: { number } }: Started,
+  { message: sent }: Contents,
+): MessageLeft {
+  if (sent === null || isLeftBehind(messageTo, number)) {
+    return { message };
+  }
+
+  const start = sentStart(message, sent);
+
+  if (start === undefined) {
+    return { message, ...(message !== "" && { since: "changed" }) };
+  }
+
+  const rest = afterPosted(message, start) ?? message;
+
+  return { message: rest, posted: start, ...(rest !== "" && { since: "added" }) };
+}
+
+type Cleared = Posted & { summary: Summary };
+
 // What's kept of an attempt that has posted the contents, whose replies are still to resolve their
-// threads, if any are to.
-function postedOf({ at, verdict: given, pullRequest: { host } }: Started, done: Contents): Posted {
+// threads, if any are to, with what's been written in the message since.
+function postedOf(
+  { at, verdict: given, pullRequest: { host } }: Started,
+  done: Contents,
+  since: MessageLeft["since"],
+): Cleared {
   const threads = resolvedBy(done.replies);
 
   return {
@@ -190,7 +233,13 @@ function postedOf({ at, verdict: given, pullRequest: { host } }: Started, done: 
     at,
     items: [...done.comments, ...done.replies].map((each) => each.kept),
     message: done.message?.kept ?? null,
-    summary: { verdict: given, ...summaryOf(done), resolved: 0, unresolved: [] },
+    summary: {
+      verdict: given,
+      ...summaryOf(done),
+      ...(since !== undefined && { since }),
+      resolved: 0,
+      unresolved: [],
+    },
     resolves: threads.length === 0 ? null : { host, threads },
   };
 }
@@ -214,7 +263,12 @@ function resolving(review: Review, { resolves }: Posted): Review {
 // but for what's changed since, and keeps that it's posted, how the threads it's to resolve were, and as
 // many of those before it as a workspace keeps. All at once, so that nothing's cleared that isn't known
 // to be posted, or the other way round.
-function keepingPosted(now: Postable, id: string, own: Posted): MetadataPatch {
+function keepingPosted(
+  now: Postable,
+  id: string,
+  own: Posted,
+  { message, ...said }: Pick<MessageLeft, "message" | "posted">,
+): MetadataPatch {
   const left = leftOf(now, new Map([...now.attempts, [id, own]]));
 
   const forgotten = [...now.attempts]
@@ -225,15 +279,21 @@ function keepingPosted(now: Postable, id: string, own: Posted): MetadataPatch {
   return {
     ...Object.fromEntries(forgotten.map(([each]) => [attemptKey(each), null])),
     ...keepingLeft(
-      { ...now, kept: { ...now.kept, review: resolving(now.kept.review, own) } },
-      { ...left, message: own.message === hashOf(left.message) ? "" : left.message },
+      {
+        ...now,
+        kept: { ...now.kept, review: { ...resolving(now.kept.review, own), ...said } },
+      },
+      { ...left, message },
     ),
     ...keepingAttempt(id, own),
   };
 }
 
 // What came of the threads that replies posted were to resolve.
-export type Resolved = Pick<z.infer<typeof postedSummary>, "resolved" | "unresolved">;
+export type Resolved = Pick<Summary, "resolved" | "unresolved">;
+
+// The same, and of the message since.
+export type Finished = Resolved & Pick<Summary, "since">;
 
 // What posting a workspace's review reads and keeps on it. Each fails where the host hasn't the
 // workspace, or can't be reached, and all but the second where another version of the plugin keeps
@@ -243,7 +303,7 @@ export interface PostingOn {
   // Keeps the attempt, or with none, forgets it.
   keep: (id: string, now: Started | null) => Promise<void>;
   // Has what the attempt posted no longer pend, and gives what's kept of it.
-  clear: (id: string, now: Started, posted: Contents) => Promise<Posted>;
+  clear: (id: string, now: Started, posted: Contents) => Promise<Cleared>;
   // Keeps what came of resolving the threads of the replies it posted.
   resolved: (id: string, now: Posted, came: Resolved) => Promise<void>;
   // Has what any of the attempts posted no longer pend.
@@ -269,13 +329,18 @@ export function postingOn(host: Host, workspace: string, inTurn: InTurn): Postin
       await setMetadata(keepingAttempt(id, now));
     },
     clear: async (id, now, done) => {
-      const own = postedOf(now, done);
+      const kept = await inTurn(workspace, async () => {
+        const pending = await read();
+        const { message } = leftOf(pending, pending.attempts);
+        const { since, ...left } = messageLeft({ ...pending.kept.review, message }, now, done);
+        const own = postedOf(now, done, since);
 
-      await inTurn(workspace, async () => {
-        await setMetadata(keepingPosted(await read(), id, own));
+        await setMetadata(keepingPosted(pending, id, own, left));
+
+        return own;
       });
 
-      return own;
+      return kept;
     },
     resolved: async (id, now, came) => {
       const summary = now.summary && { ...now.summary, ...came };

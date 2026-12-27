@@ -13,7 +13,7 @@ import type { SendingProps } from "./feedback-sending";
 import { lastSent } from "./last-review";
 import { finding, postStateOf, unreadState } from "./post-state";
 import type { PostState } from "./post-state";
-import { attemptId, endPosting, outcomeOf } from "./posting";
+import { attemptId, endPosting, outcomeOf, withTyped } from "./posting";
 import type { PostableReview } from "./posting";
 import { commentPlacesOf, commentPlacesQuery, placesRead } from "./posting-queries";
 import { toldOf } from "./posting-said";
@@ -46,7 +46,8 @@ export interface Posting {
 // Posts the review, as shown, to the pull request, with the verdict, unless it's being sent or posted
 // already, and says what came of it, and then reads its threads again, and where the comments left
 // go. What's posted no longer pends, by the server, so once it's all posted, the review closes, with
-// nothing of it to restore. Where it may have been posted, none is again until that's settled.
+// nothing of it to restore, but where more's been written in its message since. Where it may have been
+// posted, none is again until that's settled.
 function usePost(
   props: PostingProps,
   whose: Whose,
@@ -67,7 +68,7 @@ function usePost(
     const attempt = attemptId();
 
     await latest.current.attempts.onPosting(attempt, async () => {
-      const outcome = await outcomeOf(async () => {
+      const came = await outcomeOf(async () => {
         const answer = await post({
           directory,
           workspace,
@@ -87,6 +88,7 @@ function usePost(
       });
 
       const { attempts, onAllSent, sent: sentSince } = latest.current;
+      const outcome = withTyped(came, review, latest.current.message);
 
       const isOver = endPosting(
         outcome,

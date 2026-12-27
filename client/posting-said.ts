@@ -3,6 +3,7 @@ import type { Came, Verdict } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import { bodyOf } from "../shared/review";
 import type { Addressee } from "../shared/review";
+import { messageCalled, sinceSaid } from "./message-since";
 import type { Outcome, PostableReview, Refusal } from "./posting";
 import type { Severity, Told } from "./posting-told";
 import { failureSaid, troubleSaid } from "./pull-said";
@@ -161,9 +162,17 @@ function same(severity: Severity, said: string): Told {
 
 function postedSaid(
   { pullRequest, verdict, review }: Posted,
-  { comments, replies, left, resolved, unresolved, url }: Extract<Outcome, { kind: "posted" }>,
+  {
+    comments,
+    replies,
+    left,
+    since,
+    resolved,
+    unresolved,
+    url,
+  }: Extract<Outcome, { kind: "posted" }>,
 ): Told {
-  const message = bodyOf(review.message) === undefined ? undefined : "your message";
+  const message = messageCalled(bodyOf(review.message) !== undefined, since);
   const contents = contentsOf({ comments, replies, message });
   const { did } = verdicts[verdict];
   const pending = [review.left.length + left.length, review.strays.length] as const;
@@ -174,6 +183,7 @@ function postedSaid(
     severity: pending[0] + pending[1] + stay.length === 0 ? "done" : "warning",
     said: [
       `${did(contents)}${threads}.`,
+      ...sinceSaid(since, "here"),
       ...pendingAre(
         ...pending,
         "is still pending: it says why below.",
@@ -183,6 +193,7 @@ function postedSaid(
     ].join(" "),
     toast: [
       `${did(contents, toPull(pullRequest))}${threads}.`,
+      ...sinceSaid(since, "in the review"),
       ...pendingAre(
         ...pending,
         "is still pending: the review says why.",
@@ -329,16 +340,20 @@ export function cameSaid(came: Came | null, pullRequest: Named): Told {
     };
   }
 
-  const { comments, replies, hasMessage, verdict, resolved, unresolved } = came;
-  const message = hasMessage ? "your message" : undefined;
+  const { comments, replies, hasMessage, since, verdict, resolved, unresolved } = came;
+  const message = messageCalled(hasMessage, since);
   const contents = contentsOf({ comments, replies, message });
   const did = `${lowered(verdicts[verdict].did(contents))}${withThreads("resolved", resolved)}`;
   const stay = unresolvedSaid(unresolved, pullRequest);
 
   return {
     severity: stay.length === 0 ? "done" : "warning",
-    said: [`It got there: ${did}.`, ...stay].join(" "),
-    toast: [`Your review got to ${to}: ${did}.`, ...stay].join(" "),
+    said: [`It got there: ${did}.`, ...sinceSaid(since, "here"), ...stay].join(" "),
+    toast: [
+      `Your review got to ${to}: ${did}.`,
+      ...sinceSaid(since, "in the review"),
+      ...stay,
+    ].join(" "),
     unresolved: unresolved.map(({ thread }) => thread),
   };
 }

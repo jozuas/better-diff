@@ -17,6 +17,12 @@ export const item = z.object({ kept: z.string(), sent: z.string() });
 
 type Item = z.infer<typeof item>;
 
+// The message, and how long it was, which an earlier version of the plugin didn't keep, so that what's typed
+// after it since is known from it.
+export const sentMessage = item.extend({ length: z.int().exactOptional() });
+
+type SentMessage = z.infer<typeof sentMessage>;
+
 // A thread a reply is to resolve once it's posted, by GitHub's ID, and the comments it had then.
 export const toResolve = z.object({ thread: z.string(), seen: seenComments });
 
@@ -33,7 +39,7 @@ export interface Contents {
   comments: readonly Item[];
   replies: readonly ReplyItem[];
   // None where it wasn't posted.
-  message: Item | null;
+  message: SentMessage | null;
 }
 
 export function hashOf(value: ReviewComment | Reply | string | readonly unknown[]): string {
@@ -93,8 +99,16 @@ export function resolvedBy(replies: readonly ReplyItem[]): ToResolve[] {
 }
 
 // The message, and what the review says for it.
-export function messageItem(message: string, said: string): Item {
-  return { kept: hashOf(message), sent: sentText(said) };
+export function messageItem(message: string, said: string): SentMessage {
+  return { kept: hashOf(message), sent: sentText(said), length: message.length };
+}
+
+// What the message says first that was sent, though more may have been typed after it since: undefined where
+// it was changed otherwise.
+export function sentStart(message: string, { kept, length }: SentMessage): string | undefined {
+  const start = message.slice(0, length);
+
+  return hashOf(start) === kept ? start : undefined;
 }
 
 // What GitHub has in a review: its threads, and its replies to others'.
@@ -190,7 +204,7 @@ export function reviewMadeBy(
 // What of an attempt was posted with the review, which can have been changed on GitHub's own page.
 export function postedIn(
   review: ViewerReview,
-  { comments, replies, message }: Contents & { message: Item },
+  { comments, replies, message }: Contents & { message: SentMessage },
 ): Contents {
   const said = saidIn(review);
 

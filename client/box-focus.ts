@@ -111,6 +111,16 @@ export function boxFocus(): BoxFocus {
 // The panel's, around all that shows what's being written.
 export const BoxFocusContext = createContext(boxFocus());
 
+// Where the caret goes in a text as its start is taken out from before it, and that's left: undefined where
+// the text didn't end with that.
+export function caretLeft(text: string, { start, end }: Caret, left: string): Caret | undefined {
+  const cut = text.length - left.length;
+
+  return text.endsWith(left)
+    ? { start: Math.max(0, start - cut), end: Math.max(0, end - cut) }
+    : undefined;
+}
+
 // What a key that types a character does, or takes back the one before the caret, or what's selected,
 // typed into a text with the caret there: the text then, and the caret in it. Undefined for any other.
 export function typedInto(

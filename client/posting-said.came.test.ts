@@ -91,6 +91,27 @@ test("once some of a review's posted, it says how many replies are still pending
   });
 });
 
+test("once a review's posted, it says that what's been written in its message since is still there, with nothing to look at for it, and that the message was posted as it was, where it's been changed", () => {
+  const hello = postable({ comments: placedComments(3), message: "Hello" });
+  const two: Posting = { ...posted, comments: 2, replies: 0 };
+
+  expect(told({ ...two, since: "added" }, "COMMENT", hello)).toMatchObject({
+    severity: "done",
+    said: "Posted 2 comments and your message. What you've written since is still here.",
+    toast:
+      "Posted 2 comments and your message to pull request #12. What you've written since is still in the review.",
+  });
+  expect(told({ ...two, since: "changed", left: ["posted"] }, "APPROVE", hello)).toMatchObject({
+    severity: "warning",
+    said: "Approved with 2 comments and your message as it was. What you've changed it to is still here. 1 comment is still pending: it says why below.",
+    toast:
+      "Approved pull request #12 with 2 comments and your message as it was. What you've changed it to is still in the review. 1 comment is still pending: the review says why.",
+  });
+  expect(told({ ...two, since: "added" })?.said).toBe(
+    "Posted 2 comments. What you've written since is still here.",
+  );
+});
+
 // A thread someone wrote in before it was to be resolved.
 const stays: Extract<Posting, { kind: "posted" }>["unresolved"] = [
   { thread: "t2", why: { kind: "written", by: "grace" } },
@@ -274,6 +295,28 @@ test("once it's known what came of a try GitHub didn't answer, it says what got 
   expect(
     cameSaid({ ...came, verdict: "REQUEST_CHANGES", hasMessage: false }, pullRequest).said,
   ).toBe("It got there: requested changes with 2 comments and 1 reply.");
+});
+
+test("once it's known what came of a try GitHub didn't answer, it says that what's been written in its message since is still there", () => {
+  const came = {
+    kind: "posted" as const,
+    verdict: "COMMENT" as const,
+    comments: 1,
+    replies: 0,
+    hasMessage: true,
+    resolved: 0,
+    unresolved: [],
+  };
+
+  expect(cameSaid({ ...came, since: "added" }, pullRequest)).toMatchObject({
+    severity: "done",
+    said: "It got there: posted 1 comment and your message. What you've written since is still here.",
+    toast:
+      "Your review got to pull request #12: posted 1 comment and your message. What you've written since is still in the review.",
+  });
+  expect(cameSaid({ ...came, since: "changed" }, pullRequest).said).toBe(
+    "It got there: posted 1 comment and your message as it was. What you've changed it to is still here.",
+  );
 });
 
 test("once it's known what came of a try GitHub didn't answer, it says which threads it resolved, and which it didn't", () => {

@@ -262,7 +262,11 @@ test(
         keep(later);
       });
 
-      await expect(postAll()).resolves.toMatchObject({ kind: "posted", comments: 1 });
+      await expect(postAll()).resolves.toMatchObject({
+        kind: "posted",
+        comments: 1,
+        since: "changed",
+      });
       expect(posted()).toMatchObject([{ body: "Hm", comments: [{ body: "Why?" }] }]);
       expect(pending()).toStrictEqual({ comments: [other], replies: [], message: "Changed" });
     });
