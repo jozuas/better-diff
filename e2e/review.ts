@@ -67,6 +67,11 @@ export function pending(scope: Page | Locator, body: string): Locator {
   return shown;
 }
 
+// The lines something on others now says it was on.
+export function originalLines(shown: Locator): Locator {
+  return shown.getByRole("group", { name: "Original lines", exact: true });
+}
+
 // Comments on the line, and waits for the comment to show, which is shorter than where it's written,
 // so the lines under it move up.
 export async function comment(page: Page, text: string, body: string): Promise<void> {

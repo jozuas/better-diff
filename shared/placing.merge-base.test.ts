@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { lineAt } from "../test/line-at";
 import { mergeBase } from "../test/merge-base";
-import { isRead, placedIn } from "./placing";
+import { isRead, placedIn, placeOf } from "./placing";
 import type { Versions } from "./placing";
 import type { CommentTarget } from "./review";
 
@@ -28,7 +28,7 @@ function versionsFrom(now: readonly string[], base = mergeBase): Versions {
   return { head: lines, worktree: lines, mergeBase: { base, lines: now } };
 }
 
-test("a comment on a line of the merge base follows it as the branch leaves the same base elsewhere, whatever HEAD has, and is on none once that hasn't it", () => {
+test("a comment on a line of the merge base follows it as the branch leaves the same base elsewhere, whatever HEAD has, and is on what's in its place once that hasn't it", () => {
   const moved = { ...mergeBase, commit: "bbbb2222" };
 
   expect(placedIn(onBase, versionsFrom(lines))).toBe(onBase);
@@ -36,12 +36,18 @@ test("a comment on a line of the merge base follows it as the branch leaves the 
     ...onBase,
     line: 3,
   });
-  expect(placedIn(onBase, versionsFrom(["a", "c", "d"], moved))).toBeUndefined();
+  expect(placedIn(onBase, versionsFrom(["a", "x", "y", "c", "d"], moved))).toStrictEqual({
+    ...onBase,
+    line: 3,
+  });
   expect(placedIn(fromBase, versionsFrom(["z", "z", ...lines], moved))).toStrictEqual({
     ...fromBase,
     start: { ...fromBase.start, line: 3 },
   });
-  expect(placedIn(fromBase, versionsFrom(["b"], moved))).toBeUndefined();
+  expect(placedIn(fromBase, versionsFrom([], moved))).toStrictEqual({
+    ...fromBase,
+    start: { side: "new", line: 1, anchor: fromBase.start.anchor },
+  });
 });
 
 test("a comment on a line of the merge base stays on it while the branch leaves another base there, and is on none once it leaves that elsewhere", () => {
@@ -99,13 +105,16 @@ const comments = fc
   .tuple(onEither, fc.option(onEither, { nil: undefined }))
   .map(([last, start]) => commentOn(last, start));
 
-test("a comment on lines of HEAD and the worktree, as one kept before any could be on the merge base's, is on the lines it was on then, whatever the merge base has", () => {
+test("a comment on lines HEAD and the worktree have is on them whatever the merge base has", () => {
   fc.assert(
     fc.property(comments, fewLines, fewLines, fewLines, (comment, head, worktree, atBase) => {
       const versions = { head, worktree };
       const withBase = { ...versions, mergeBase: { base: mergeBase, lines: atBase } };
+      const placed = placeOf(comment, versions);
 
-      expect(placedIn(comment, withBase)).toStrictEqual(placedIn(comment, versions));
+      fc.pre(placed?.change === undefined);
+
+      expect(placeOf(comment, withBase)).toStrictEqual(placed);
       expect(isRead(comment, versions)).toBe(true);
     }),
   );

@@ -9,6 +9,8 @@ import type { LinesOn, MarkedLines } from "./marked-lines";
 import { isSameLine, versionOf } from "./numbering";
 import type { CommentableDiff, Version } from "./numbering";
 import type { LineAt, PointedLine, PointerHandlers } from "./pointed";
+import { quotesAll, quotesUnder } from "./quoted-lines";
+import type { Quotes } from "./quoted-lines";
 import type { Review } from "./review-context";
 import type { LineRange } from "./selection";
 import { sides } from "./side-by-side";
@@ -65,7 +67,8 @@ export function commentedBy(
 // What a line is commented on with, where it can be: what hears the pointer, what starts a comment
 // on it while the pointer is over it, what shows under it, if anything does, and where that is among
 // the lines of the file in the worktree, what moves focus from a comment under it back to the lines
-// the comment's on, and those lines, where they're several and shown together, to mark them.
+// the comment's on, and those lines, where they're several and shown together, to mark them, and
+// which of the lines something was on, as they were, show with it.
 export interface LineComments {
   pointer: PointerHandlers | undefined;
   onComment: (() => void) | undefined;
@@ -73,6 +76,7 @@ export interface LineComments {
   place: number | undefined;
   onLines: ((comment?: CommentTarget) => void) | undefined;
   linesOn: ((comment: CommentTarget) => LinesOn | undefined) | undefined;
+  quotes: Quotes;
 }
 
 const uncommented: LineComments = {
@@ -82,6 +86,7 @@ const uncommented: LineComments = {
   place: undefined,
   onLines: undefined,
   linesOn: undefined,
+  quotes: quotesAll,
 };
 
 // The lines of the file's diff that a comment on several is on, where it shows under the one shown at
@@ -143,6 +148,7 @@ export function commentsOn(
 
       return lines && { marked: commented.marked, lines };
     },
+    quotes: quotesUnder(commented.lines, shown.index),
   };
 }
 

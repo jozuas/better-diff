@@ -4,10 +4,12 @@ import { threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
 import {
   barShows,
+  changeSaid,
   discardSaid,
   commentSaid,
   editorSaid,
   goesSaid,
+  goneFor,
   goneSaid,
   isDiscardable,
   pendingCount,
@@ -219,4 +221,22 @@ test("what's read out once a comment or a reply is saved says which, and that a 
     savedSaid(editorSaid.reply, false),
     savedSaid(editorSaid.reply, true),
   ]).toStrictEqual(["Review comment saved", "Reply saved", "Reply saved, resolves once posted"]);
+});
+
+test("a comment on what's in the place of its lines says that they've changed, or been removed", () => {
+  expect([
+    changeSaid({ how: "changed", isSeveral: false }),
+    changeSaid({ how: "removed", isSeveral: false }),
+    changeSaid({ how: "changed", isSeveral: true }),
+    changeSaid({ how: "removed", isSeveral: true }),
+  ]).toStrictEqual([
+    "Its line's changed since",
+    "Its line's been removed since",
+    "Its lines have changed since",
+    "Its lines have been removed since",
+  ]);
+});
+
+test("a comment nothing's in the place of the lines of says so, and what's left to do with it", () => {
+  expect(goneFor).toBe("No longer in its diffs: delete it, as it can't be sent");
 });

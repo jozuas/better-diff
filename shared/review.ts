@@ -7,11 +7,14 @@ const side = z.enum(["old", "new"]);
 
 // What tells a line apart from the others of its version, as a comment on it was started: its text,
 // and those of up to three lines before it and after it there, as far as the part of the diff it was
-// started in had them. The comment's placed on its line by it as the file changes.
+// started in had them. And once the whole version's been read, what tells more of the lines before it,
+// and after it, each written as a few characters. The comment's placed by it as the file changes: on
+// its line, or once that's gone, on what's in its place.
 const anchor = z.object({
   text: z.string(),
   before: z.array(z.string()),
   after: z.array(z.string()),
+  nearby: z.object({ before: z.string(), after: z.string() }).exactOptional(),
 });
 
 export type Anchor = z.infer<typeof anchor>;

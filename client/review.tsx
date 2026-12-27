@@ -23,7 +23,7 @@ import type { FileInto } from "./focus-into";
 import type { OpenFile } from "./groups";
 import { KeyHintsContext } from "./hint-store";
 import { useVisits } from "./marked";
-import { commentsByPath, threadsByPath } from "./placing";
+import { changesOf, commentsByPath, rememberedIn, threadsByPath } from "./placing";
 import type { WrittenNowhere } from "./placing";
 import { PullReadContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
@@ -218,6 +218,18 @@ export function Reviewing({
     [pullThreads, threadsIn, editing, versions],
   );
 
+  const changes = useMemo(
+    () => changesOf(comments, editing, versions),
+    [comments, editing, versions],
+  );
+
+  // Before another's written, as only what's written of it changes meanwhile.
+  useLayoutEffect(() => {
+    if (editing !== undefined) {
+      drafts.keepAs(rememberedIn(editing, versions));
+    }
+  }, [drafts, editing, versions]);
+
   const visitableOf = useCallback(
     (each: readonly ReviewComment[]) =>
       visitable(
@@ -269,14 +281,20 @@ export function Reviewing({
       commentsIn,
       commentedOn: (path) => paths.includes(path) || holdsLinesOf(pullThreads, path),
       editing,
+      changes,
       revealing,
       onStart: (target, keyed = false) => {
         if (start({ target, id: undefined, where: "line", keyed })) {
           setRestorable(undefined);
         }
       },
-      onEdit: (comment, where) => {
-        start({ target: comment, id: comment.id, said: comment.body, where });
+      // As it was made, though it's shown on other lines since.
+      onEdit: ({ id }, where) => {
+        const comment = comments.find((each) => each.id === id);
+
+        if (comment !== undefined) {
+          start({ target: comment, id, said: comment.body, where });
+        }
       },
       onSave: (text) => {
         if (editing === undefined) {
@@ -305,6 +323,7 @@ export function Reviewing({
       paths,
       pullThreads,
       editing,
+      changes,
       revealing,
       comments,
       onChange,

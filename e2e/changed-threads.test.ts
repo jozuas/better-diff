@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { runGit, writeFile } from "../test/repository";
 import {
@@ -14,12 +14,8 @@ import { askAbout, openDiscussed } from "./discussed";
 import { expect, test } from "./fixtures";
 import { heading } from "./keyboard";
 import { line, openFile } from "./panel";
+import { originalLines } from "./review";
 import { expectDown, showPull, threadOf, threadRow } from "./threads";
-
-// The lines the thread says it was on.
-function originalIn(thread: Locator): Locator {
-  return thread.getByRole("group", { name: "Original lines", exact: true });
-}
 
 // Shows the uncommitted changes of `a.txt`.
 async function openUncommitted(page: Page): Promise<void> {
@@ -45,7 +41,7 @@ test("a thread stays beside the change that answers it, uncommitted, once it's c
 
   await expectDown(line(page, "BRAVO"), thread, line(page, "Bravo, quietly"));
   await expect(thread).toContainText("Changed, not committed");
-  await expect(originalIn(thread)).toHaveCount(0);
+  await expect(originalLines(thread)).toHaveCount(0);
 
   commitFile(repository, "a.txt", quiet, "Quieten bravo");
   await showTab(page, "Commits");
@@ -53,13 +49,13 @@ test("a thread stays beside the change that answers it, uncommitted, once it's c
 
   await expectDown(line(page, "Bravo, quietly"), thread, line(page, "charlie"));
   await expect(thread).toContainText("Changed, not pushed");
-  await expect(originalIn(thread)).toHaveText("BRAVO");
+  await expect(originalLines(thread)).toHaveText("BRAVO");
 
   await commitRow(page, "COMMITS (3)", "Quieten bravo").click();
 
   await expect(commitBar(page, shortOf(repository))).toBeVisible();
   await expectDown(line(page, "BRAVO"), thread, line(page, "Bravo, quietly"));
-  await expect(originalIn(thread)).toHaveCount(0);
+  await expect(originalLines(thread)).toHaveCount(0);
 
   runGit(repository, ["push", "--quiet", "origin", "fix-login"]);
   await page.reload();
@@ -67,7 +63,7 @@ test("a thread stays beside the change that answers it, uncommitted, once it's c
 
   await expectDown(line(page, "Bravo, quietly"), thread, line(page, "charlie"));
   await expect(thread).toContainText("Line changed");
-  await expect(originalIn(thread)).toHaveText("BRAVO");
+  await expect(originalLines(thread)).toHaveText("BRAVO");
 });
 
 test("a thread on a line that's removed, with nothing in its place, shows under the line before it", async ({
@@ -84,7 +80,7 @@ test("a thread on a line that's removed, with nothing in its place, shows under 
 
   await expectDown(line(page, "alpha"), thread, line(page, "charlie"));
   await expect(thread).toContainText("Removed, not pushed");
-  await expect(originalIn(thread)).toHaveText("BRAVO");
+  await expect(originalLines(thread)).toHaveText("BRAVO");
 
   await showPull(page);
 

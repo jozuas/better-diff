@@ -1,6 +1,6 @@
 import type { CommentPlace } from "../shared/posting";
 import { threadsRead } from "../test/pull-threads";
-import { writeFile } from "../test/repository";
+import { deleteFile, writeFile } from "../test/repository";
 import { commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
 import { box, button, line, openFile } from "./panel";
@@ -59,32 +59,33 @@ test("a comment that can't be posted says why as it's written, and under what it
   await expect(pending(page, "Too loud")).not.toContainText(why);
 });
 
-test("the box of an edit says where the comment goes while its line is in the diffs, and in the review, that it's no longer in them once it isn't", async ({
+test("the box of an edit says where the comment goes while its line is in the diffs, and in the review, that it's no longer in them once its file's gone", async ({
   app,
   page,
   repository,
 }) => {
   changeA(repository);
+  writeFile(repository, "b.txt", "one\ntwo\n");
 
   const pull = await onPull(page);
 
   await app.openPanel();
-  await openFile(page, "MODIFIED FILES (1)", "a.txt");
-  await comment(page, "BRAVO", "Why uppercase?");
-  await buttonIn(pending(page, "Why uppercase?"), "Edit review comment").click();
+  await openFile(page, "UNTRACKED FILES (1)", "b.txt");
+  await comment(page, "two", "Why two?");
+  await buttonIn(pending(page, "Why two?"), "Edit review comment").click();
 
   await expect(editor(page)).toBeFocused();
   await expect(page.getByText(goes, { exact: true })).toBeVisible();
 
   await page.keyboard.press("Escape");
   pull.change({ placeOf: () => ({ kind: "not", why: "gone" }) });
-  writeFile(repository, "a.txt", "kept\nalpha\nBravo\ncharlie\ndelta\n");
-  await expect(line(page, "Bravo")).toBeVisible();
+  deleteFile(repository, "b.txt");
+  await expect(line(page, "BRAVO")).toBeVisible();
 
   const opened = await openReview(page, 1);
 
-  await expect(pending(opened, "Why uppercase?")).toContainText(gone);
-  await buttonIn(pending(opened, "Why uppercase?"), "Edit review comment").click();
+  await expect(pending(opened, "Why two?")).toContainText(gone);
+  await buttonIn(pending(opened, "Why two?"), "Edit review comment").click();
 
   await expect(editor(opened)).toBeFocused();
   await expect(opened.getByText(gone, { exact: true })).toBeVisible();

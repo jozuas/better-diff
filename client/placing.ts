@@ -1,12 +1,12 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { diffRpc } from "../shared/diff";
-import { isRead, placedIn } from "../shared/placing";
-import type { Versions } from "../shared/placing";
+import { isRead, placedIn, placeOf, remembered } from "../shared/placing";
+import type { LineChange, Versions } from "../shared/placing";
 import { versionsOf } from "./anchors";
 import { mergeBaseLines } from "./branch-review";
 import type { Branch } from "./branch-review";
-import type { Editing, ReviewComment } from "./comments";
+import type { CommentTarget, Editing, ReviewComment } from "./comments";
 import type { CommentedFile } from "./numbering";
 import { pullThreadsOf, threadsOf } from "./under-line";
 import type { FileComments, ThreadOnLines } from "./under-line";
@@ -74,6 +74,16 @@ function onceEach<Found extends object>(find: (path: string) => Found): (path: s
   };
 }
 
+// The comment on the lines its lines are on in the versions of its file, if it's on any.
+export function placedComment(
+  comment: ReviewComment,
+  versions: Versions | undefined,
+): ReviewComment | undefined {
+  const target = placedIn(comment, versions);
+
+  return target && { ...target, id: comment.id, body: comment.body };
+}
+
 function editingOn(
   editing: Editing | undefined,
   path: string,
@@ -121,10 +131,48 @@ export function threadsByPath(
   return onceEach((path) =>
     threadsOf(
       comments.flatMap((comment) =>
-        comment.path === path ? (placedIn(comment, versions.get(path)) ?? []) : [],
+        comment.path === path ? (placedComment(comment, versions.get(path)) ?? []) : [],
       ),
     ),
   );
+}
+
+// The comment being written, with what tells more of the lines around its own, once the versions of its
+// file are read: the same one where nothing more does.
+export function rememberedIn(editing: Editing, versions: ReadonlyMap<string, Versions>): Editing {
+  const { target } = editing;
+  const now = remembered(target, versions.get(target.path));
+
+  return now === target ? editing : { ...editing, target: now };
+}
+
+// How the lines have changed that the comments pending were made on, by their ids, and the one being
+// written, where they have.
+export interface LineChanges {
+  pending: ReadonlyMap<number, LineChange>;
+  written: LineChange | undefined;
+}
+
+// The same, by the versions of their files, by path.
+export function changesOf(
+  comments: readonly ReviewComment[],
+  editing: Editing | undefined,
+  versions: ReadonlyMap<string, Versions>,
+): LineChanges {
+  function changeOf(target: CommentTarget): LineChange | undefined {
+    return placeOf(target, versions.get(target.path))?.change;
+  }
+
+  return {
+    pending: new Map(
+      comments.flatMap((comment) => {
+        const change = changeOf(comment);
+
+        return change === undefined ? [] : [[comment.id, change] as const];
+      }),
+    ),
+    written: editing && changeOf(editing.target),
+  };
 }
 
 // What shows under the lines of each file's diffs, by its path, of the pull request's threads, as

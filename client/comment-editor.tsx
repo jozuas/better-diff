@@ -1,6 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { TextInput } from "@getpaseo/plugin/client/ui";
-import type { ReactElement, RefObject } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
 import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
@@ -38,6 +38,8 @@ export interface CommentEditorProps {
   target?: CommentTarget;
   // What's said of the box after what it's called, of one without lines of its own.
   described?: string | undefined;
+  // That those lines have changed since it was started, or made, where they have.
+  changed?: ReactNode;
   // What it said as it was kept, of one that's edited rather than new.
   kept?: string | undefined;
   // What it's called, and its buttons, of what isn't a comment.
@@ -162,6 +164,7 @@ export function CommentEditor({
   review,
   target,
   described,
+  changed,
   kept,
   said: given,
   otherwise: another,
@@ -230,6 +233,7 @@ export function CommentEditor({
         {target === undefined ? described : commentDescribed(target)}
       </Description>
       <RangeLabel target={target} theme={theme} />
+      {changed}
       <TextInput
         ref={input}
         accessibilityLabel={said.label}
@@ -238,9 +242,9 @@ export function CommentEditor({
         placeholderTextColor={theme.colors.foregroundMuted}
         multiline
         value={text}
-        onChangeText={(changed) => {
-          setText(changed);
-          review.onWrite(changed);
+        onChangeText={(written) => {
+          setText(written);
+          review.onWrite(written);
         }}
         onFocus={() => {
           setFocused(true);

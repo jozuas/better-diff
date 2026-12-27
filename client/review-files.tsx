@@ -10,16 +10,17 @@ import { CommentEditor } from "./comment-editor";
 import { editedIn } from "./comments";
 import type { ReviewComment } from "./comments";
 import { Hoverable } from "./hoverable";
+import { LinesChanged } from "./lines-changed";
 import type { ListFocus, ListPlace } from "./list-focus";
 import { ListedPending } from "./listed-pending";
 import { paseoMonospace, useListedStyles } from "./listed-styles";
 import type { ListedStyles } from "./listed-styles";
 import { commentDescribed } from "./pending-said";
-import { placeNote } from "./place-said";
 import { plainText } from "./plain-text";
+import { quotesAll } from "./quoted-lines";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
-import { fileOf, lineLabel, lineNote, lineTag, linkLabel } from "./review-list";
+import { fileOf, lineLabel, lineNote, lineTag, linkLabel, notesOn } from "./review-list";
 import type { ListedComment, ListedFile, ShownFile } from "./review-list";
 import { unsavedId } from "./unsaved";
 import { UnsavedRow } from "./unsaved-row";
@@ -63,13 +64,13 @@ function LineTag({
   return tag === undefined ? null : <Text style={styles.quiet}>{tag}</Text>;
 }
 
-type PlaceNoteProps = Pick<CommentLinkProps, "isQuiet" | "styles"> & {
+type NotesProps = Pick<CommentLinkProps, "listed" | "isQuiet" | "styles"> & {
   at: CommentPlace | undefined;
 };
 
-// What there is to say of where a comment goes on the pull request, if anything.
-function PlaceNote({ at, isQuiet, styles }: PlaceNoteProps): ReactElement | null {
-  const note = placeNote(at, isQuiet);
+// What there is to say of a comment's lines, and of where it goes on the pull request, if anything.
+function Notes({ listed, at, isQuiet, styles }: NotesProps): ReactElement | null {
+  const note = notesOn(listed, at, isQuiet);
 
   return note === undefined ? null : (
     <Text style={isQuiet ? styles.quiet : styles.note}>{note}</Text>
@@ -126,7 +127,7 @@ function CommentLink({
       {({ hovered }) => (
         <View style={[styles.content, hovered && styles.hovered]}>
           <CommentSaid listed={listed} numbers={numbers} styles={styles} />
-          <PlaceNote at={places?.get(comment.id)} isQuiet={isQuiet} styles={styles} />
+          <Notes listed={listed} at={places?.get(comment.id)} isQuiet={isQuiet} styles={styles} />
         </View>
       )}
     </Hoverable>
@@ -171,6 +172,7 @@ function ListedEditor({
       <CommentEditor
         review={review}
         target={target}
+        changed={<LinesChanged change={review.changes.written} quotes={quotesAll} theme={theme} />}
         kept={review.editing?.said}
         onLeave={() => {
           focus.backTo(comment.id);

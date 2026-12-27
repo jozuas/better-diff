@@ -2,12 +2,14 @@ import type { RpcOutput } from "@getpaseo/plugin";
 import type { PluginCommandCapabilities } from "@getpaseo/plugin/client";
 
 import type { diffRpc } from "../shared/diff";
+import type { LineChange } from "../shared/placing";
 import { rangeLabel } from "./comments";
 import type { CommentTarget, NumberedFile, ReviewComment } from "./comments";
 import { numberLines, unchangedLines } from "./lines";
 import type { NumberedLine } from "./lines";
 import { numbered, versionOf } from "./numbering";
 import type { Numbering, UncommittedVersion } from "./numbering";
+import { changeSaid } from "./review-text";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -208,23 +210,37 @@ function contextOf({ hunk, lines, at, line, from, numbering }: Located): ReviewC
   };
 }
 
-// What a comment sent says: for a comment on several lines, which they are first, since the agent
-// reads it as on the last of them, the one marked among the lines around it.
-function sentBody(comment: ReviewComment): string {
-  const lines = rangeLabel(comment);
+// What a comment on what's in the place of the lines it was made on says after what it says: what those
+// said, as Markdown's code, where nothing that's sent with it has them.
+function madeOn(change: LineChange | undefined): string {
+  if (change === undefined || change.was.length === 0) {
+    return "";
+  }
 
-  return lines === undefined ? comment.body : `${lines}: ${comment.body}`;
+  const were = change.was.map(({ text }) => `    ${text}`).join("\n");
+
+  return `\n\n${changeSaid(change)}. It was made on:\n\n${were}`;
 }
 
-// What the review sends of the comment whose line is there.
-export function sentOf(located: Located): SentComment {
+// What a comment sent says: for a comment on several lines, which they are first, since the agent
+// reads it as on the last of them, the one marked among the lines around it.
+function sentBody(comment: ReviewComment, change: LineChange | undefined): string {
+  const lines = rangeLabel(comment);
+  const body = comment.body + madeOn(change);
+
+  return lines === undefined ? body : `${lines}: ${body}`;
+}
+
+// What the review sends of the comment whose line is there, and how the lines it was made on have
+// changed since, if they have.
+export function sentOf(located: Located, change?: LineChange): SentComment {
   const { target } = located;
 
   return {
     filePath: target.path,
     side: target.side,
     lineNumber: target.line,
-    body: sentBody(target),
+    body: sentBody(target, change),
     context: contextOf(located),
   };
 }

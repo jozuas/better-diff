@@ -48,7 +48,14 @@ function rangeOf(first: LineHere, last: LineHere): RangeHere {
   return { first, last, target: { ...last.target, start } };
 }
 
-// Every two of the lines, in either order, as the first and the last a comment's on.
+// Every two of the lines as the first and the last a comment's on, those of one version in their order,
+// and those of two in either.
 export function rangesOf(lines: readonly LineHere[]): RangeHere[] {
-  return lines.flatMap((first) => lines.map((last) => rangeOf(first, last)));
+  return lines.flatMap((first) =>
+    lines.flatMap((last) =>
+      first.version === last.version && first.target.line >= last.target.line
+        ? []
+        : [rangeOf(first, last)],
+    ),
+  );
 }

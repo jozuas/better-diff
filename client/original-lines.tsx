@@ -7,14 +7,12 @@ import { useStyles } from "./diff-styles";
 import { paseoMonospace } from "./listed-styles";
 
 interface OriginalLinesProps {
-  lines: ThreadChange["was"] | undefined;
+  lines: ThreadChange["was"];
   theme: PluginTheme;
 }
 
-const none: ThreadChange["was"] = [];
-
-// The lines a thread was on, those that have changed since as a diff has the lines it removes.
-export function OriginalLines({ lines = none, theme }: OriginalLinesProps): ReactElement | null {
+// The lines a thread, or a comment, was on, those that have changed since as a diff has the lines it removes.
+export function OriginalLines({ lines, theme }: OriginalLinesProps): ReactElement | null {
   const styles = useStyles(theme);
 
   return lines.length === 0 ? null : (

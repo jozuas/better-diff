@@ -30,7 +30,15 @@ const line: NumberedLine = {
 function on([path, id, placed]: readonly [string, number, ListedComment["placed"]]): ListedComment {
   const target = { path, side: "new" as const, line: 1 };
 
-  return { comment: { ...target, id, body: "" }, target, placed, text: "", order: id, base: null };
+  return {
+    comment: { ...target, id, body: "" },
+    target,
+    placed,
+    text: "",
+    order: id,
+    base: null,
+    change: undefined,
+  };
 }
 
 // The key of a comment, a thread or a reply, of a few IDs, so that one of each often has the same.

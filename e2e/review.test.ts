@@ -1,7 +1,8 @@
-import { commitAll, runGit, worktreeFile, writeFile } from "../test/repository";
+import { commitAll, deleteFile, runGit, worktreeFile, writeFile } from "../test/repository";
 import { branchOff, commitOnto, comparisonBar, pickerRow, showTab } from "./commits";
 import { expect, test } from "./fixtures";
-import { button, line, openFile } from "./panel";
+import { heading } from "./keyboard";
+import { button, openFile } from "./panel";
 import {
   agentItem,
   agentMenu,
@@ -183,29 +184,33 @@ test("a comment on a file of the uncommitted changes can't be pressed in the rev
   expect(runGit(repository, ["status", "--porcelain"])).toBe(" M a.txt\n");
 });
 
-test("comments on lines their file's diffs no longer have stay pending, listed as no longer there, and aren't sent", async ({
+test("comments on a file that's gone stay pending, listed as no longer in its diffs, with what's left to do with them, and aren't sent", async ({
   agents,
   app,
   page,
   repository,
 }) => {
   changeA(repository);
+  writeFile(repository, "b.txt", "one\ntwo\n");
 
   await app.openPanel();
+  await openFile(page, "UNTRACKED FILES (1)", "b.txt");
+  await comment(page, "two", "Not needed");
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
   await comment(page, "BRAVO", "Why uppercase?");
-  await comment(page, "delta", "Not needed");
 
   const reviewer = await agents.start("Reviewer");
 
-  writeFile(repository, "a.txt", "kept\nalpha\nBRAVO\ncharlie\n");
+  deleteFile(repository, "b.txt");
 
-  await expect(line(page, "delta")).toBeHidden();
+  await expect(heading(page, "UNTRACKED FILES (1)")).toBeHidden();
 
   const opened = await openReview(page, 2);
 
-  await expect(pending(opened, "Not needed")).toContainText("No longer in its diffs");
-  await expect(opened.getByRole("button", { name: "Show line 5 of a.txt" })).toBeDisabled();
+  await expect(pending(opened, "Not needed")).toContainText(
+    "No longer in its diffs: delete it, as it can't be sent",
+  );
+  await expect(opened.getByRole("button", { name: "Show line 2 of b.txt" })).toBeDisabled();
 
   await sendTo(page, opened, "Reviewer");
 

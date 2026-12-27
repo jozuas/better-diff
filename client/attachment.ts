@@ -1,8 +1,8 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { diffRpc } from "../shared/diff";
-import { isRead, placedIn } from "../shared/placing";
-import type { Versions } from "../shared/placing";
+import { isRead, placeOf } from "../shared/placing";
+import type { LineChange, Versions } from "../shared/placing";
 import {
   branchDiff,
   inWorktreeBy,
@@ -15,10 +15,10 @@ import type { NumberedFile, ReviewComment } from "./comments";
 import { placeAmong, placeOfLine } from "./file-place";
 import { everyLine } from "./lines";
 import { locate, sentOf } from "./located";
-import type { Located, ReviewAttachment, SentComment } from "./located";
+import type { Located, ReviewAttachment } from "./located";
 import { reviewedFile } from "./numbering";
 import type { CommentedFile } from "./numbering";
-import { fileVersions } from "./placing";
+import { fileVersions, placedComment } from "./placing";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -48,18 +48,16 @@ type DiffOf = (file: CommentedFile) => ReadDiff | undefined;
 export type ShownIn = { diff: CommentedFile["diff"] } | { diff: "committed"; from: string };
 
 // Where a pending comment's line is, which diff has it, where that comes among the file's lines in the
-// worktree, and what the review sends of it, and of what: of the uncommitted changes, where one of
-// their diffs has the line, or of the branch against the base, by its name, where the branch's has it.
+// worktree, and what the review sends it of: of the uncommitted changes, where one of their diffs has
+// the line, or of the branch against the base, by its name, where the branch's has it.
 interface Sent {
   located: Located;
   shownIn: ShownIn;
   order: number;
   base: string | null;
-  sent: SentComment;
 }
 
-// Where a pending comment's line is, and what's sent of it, if one of its file's diffs has it, or why
-// it isn't sent.
+// Where a pending comment's line is, if one of its file's diffs has it, or why it isn't sent.
 type Placement = Sent | { located: undefined; base: null; unsent: Unsent };
 
 // The file's diff as read now, and how the review numbers its lines, unless it can't be read, or was
@@ -116,7 +114,7 @@ function sentOfBranch(
   shown: Pick<Sent, "shownIn" | "order">,
   base: string,
 ): Placement | undefined {
-  return located && { located, ...shown, base, sent: sentOf(located) };
+  return located && { located, ...shown, base };
 }
 
 // Where the comment, on the lines its lines are in its file's versions now, one of them the merge
@@ -143,7 +141,7 @@ function committedPlacement(
     newNumber === undefined ? undefined : ofHead.get(newNumber),
   );
 
-  return { located, shownIn: { diff: "committed", from }, order, base, sent: sentOf(located) };
+  return { located, shownIn: { diff: "committed", from }, order, base };
 }
 
 // Where the comment, on the lines its lines are in its file's versions now, is in the file's
@@ -179,7 +177,7 @@ function uncommittedPlacement(
       ? undefined
       : sentOfBranch(locatedInBranch(committed, located, inWorktree), shown, committed.base);
 
-  return ofBranch ?? { located, ...shown, base: null, sent: sentOf(located) };
+  return ofBranch ?? { located, ...shown, base: null };
 }
 
 // Where the comment's line is in the diffs of its file, its lines placed on those their lines are in
@@ -189,7 +187,7 @@ function placementOf(comment: ReviewComment, file: FileRead): Placement {
     return unsentFor("unread");
   }
 
-  const target = placedIn(comment, file.versions);
+  const target = placedComment(comment, file.versions);
 
   if (target === undefined) {
     return unsentFor("gone");
@@ -200,10 +198,12 @@ function placementOf(comment: ReviewComment, file: FileRead): Placement {
     : uncommittedPlacement(target, file);
 }
 
-// A comment pending, and where its line is in its file's diffs.
+// A comment pending, where its line is in its file's diffs, and how the lines it was made on have
+// changed, if they have.
 export interface PlacedComment {
   comment: ReviewComment;
   placement: Placement;
+  change: LineChange | undefined;
 }
 
 // A file comments pending are on, with those sent of the uncommitted changes, or that aren't sent, or
@@ -265,7 +265,15 @@ export function placedByFile(
     const read = fileRead(diffOf, branch, path);
 
     const placed = comments.flatMap((comment) =>
-      comment.path === path ? [{ comment, placement: placementOf(comment, read) }] : [],
+      comment.path === path
+        ? [
+            {
+              comment,
+              placement: placementOf(comment, read),
+              change: placeOf(comment, read.versions)?.change,
+            },
+          ]
+        : [],
     );
 
     return {
@@ -307,8 +315,8 @@ export function reviewOf(
 ): Reviewed {
   const placed = placedByFile(comments, diffOf, branch).flatMap((file) => file.comments);
 
-  const reviewed = placed.flatMap(({ comment, placement }) =>
-    "sent" in placement ? [{ comment, ...placement }] : [],
+  const reviewed = placed.flatMap(({ comment, placement: { located, base }, change }) =>
+    located === undefined ? [] : [{ comment, base, sent: sentOf(located, change) }],
   );
 
   return {

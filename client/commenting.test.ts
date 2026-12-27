@@ -14,6 +14,7 @@ import type { NumberedLine } from "./lines";
 import { markedLines } from "./marked-lines";
 import { pointedLine } from "./pointed";
 import type { LineAt } from "./pointed";
+import { quotesAll } from "./quoted-lines";
 import type { Review } from "./review-context";
 import { rowsOf, shows } from "./side-by-side";
 import type { Side } from "./side-by-side";
@@ -200,6 +201,7 @@ test("lines that can't be commented on, or aren't there, have nothing to comment
     place: undefined,
     onLines: undefined,
     linesOn: undefined,
+    quotes: quotesAll,
   };
 
   expect(commentsOn(undefined, { index: 0, line })).toStrictEqual(nothing);

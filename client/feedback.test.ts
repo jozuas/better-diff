@@ -254,7 +254,7 @@ test("comments are sent with the message, or what Paseo's own diff asks, on the 
           { message, starts: true },
         );
 
-        const review = reviewOf("/repository", comments, diffIn(diffs));
+        const review = reviewOf("/repository", comments, diffIn(diffs), null);
 
         expect(result).toMatchObject(toldOf(review));
         expect(asked.sends).toStrictEqual(sendsOf(review, prompt));

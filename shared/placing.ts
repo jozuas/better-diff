@@ -1,4 +1,10 @@
+import { followed, nearbyOf } from "./following";
+import type { Followed } from "./following";
+import type { ThreadChange } from "./pull-threads";
 import type { Anchor, CommentTarget, MergeBase } from "./review";
+import type { Between } from "./versions";
+
+export { squeezed } from "./following";
 
 // A line of a version, as the review numbers it, on the side a comment on it is kept on, and for one
 // of a merge base, with which that is.
@@ -44,153 +50,285 @@ export interface Versions {
 // many as git shows around a change.
 export const around = 3;
 
-// The text without the whitespace git's --ignore-all-space ignores, which Hide whitespace diffs with:
-// spaces, tabs, and `\r` and `\n`, but not other spaces, as a non-breaking one, whose change it shows.
-export function squeezed(text: string): string {
-  return text.replaceAll(/[\t\n\r ]/gu, "");
-}
+// The versions a line kept in one can be in: that, and then those before it, which the diffs show it
+// removed from once none after them has it.
+const inTurn: Record<Version, readonly Version[]> = {
+  worktree: ["worktree", "head", "mergeBase"],
+  head: ["head", "mergeBase"],
+  mergeBase: ["mergeBase"],
+};
 
-// How many of the lines next to a line of the version at the index are the anchor's.
-function aroundIn(anchor: Anchor, lines: readonly string[], index: number): number {
-  const before = anchor.before.filter(
-    (text, at) => lines[index - anchor.before.length + at] === squeezed(text),
-  );
-
-  const after = anchor.after.filter((text, at) => lines[index + 1 + at] === squeezed(text));
-
-  return before.length + after.length;
-}
-
-// A line of a version with the anchor's text: its number, how many of the lines next to it are the
-// anchor's, and how far it is from the line the anchor was on.
-interface Candidate {
-  line: number;
-  around: number;
-  distance: number;
-}
-
-function isBetter(candidate: Candidate, best: Candidate | undefined): boolean {
-  return (
-    best === undefined ||
-    candidate.around > best.around ||
-    (candidate.around === best.around && candidate.distance < best.distance)
-  );
-}
-
-// Whether the anchor has none of the lines next to its line, as of a line alone in the part of the
-// diff its comment was started in, which nothing but its number then tells apart from others with
-// its text.
-function isAlone({ before, after }: Anchor): boolean {
-  return before.length === 0 && after.length === 0;
-}
-
-// The number of the line of the version that the anchor is of: the one line with its text, or of
-// several, the one with most of the lines next to it as the anchor has them, and of those, the
-// nearest the number it had, the first of two as near. Undefined where none has its text, or
-// several do, and none has any of the lines next to it as the anchor has them, unless it has none.
-function placedLine(anchor: Anchor, number: number, lines: readonly string[]): number | undefined {
-  const text = squeezed(anchor.text);
-  let best: Candidate | undefined;
-  let found = 0;
-
-  for (const [index, each] of lines.entries()) {
-    if (each === text) {
-      const candidate = {
-        line: index + 1,
-        around: aroundIn(anchor, lines, index),
-        distance: Math.abs(index + 1 - number),
-      };
-
-      found += 1;
-      best = isBetter(candidate, best) ? candidate : best;
-    }
-  }
-
-  return best !== undefined && (best.around > 0 || found === 1 || isAlone(anchor))
-    ? best.line
-    : undefined;
-}
-
-// The lines of the version the line is in. One of a merge base is in the one the branch has now, as
-// where it's rebased, or merges its base, while its base is the same one, or while it leaves another
-// base at the same commit, and else in none.
-function linesIn({ side, base }: LineOnSide, { mergeBase, ...versions }: Versions): VersionLines {
-  if (base === undefined) {
-    return versions[uncommitted[side]];
+// The lines of the version, for a line kept with the merge base, if it's of one. A merge base's are
+// those of the one the branch has now, as where it's rebased, or merges its base, while its base is the
+// same one, or while it leaves another base at the same commit, and else none.
+function linesIn(
+  version: Version,
+  base: MergeBase | undefined,
+  { mergeBase, ...versions }: Versions,
+): VersionLines {
+  if (version !== "mergeBase") {
+    return versions[version];
   }
 
   if (!mergeBase) {
     return mergeBase;
   }
 
-  return mergeBase.base.ref === base.ref || mergeBase.base.commit === base.commit
+  return base === undefined ||
+    mergeBase.base.ref === base.ref ||
+    mergeBase.base.commit === base.commit
     ? mergeBase.lines
     : null;
-}
-
-// The number of the line in its version, as the review has it now: by its anchor, or where it has
-// none, as one kept from before comments had them, its own. None where the review has no lines of
-// the version, as of a binary file, or they aren't read.
-function placedOn(on: LineOnSide, versions: Versions): number | undefined {
-  const lines = linesIn(on, versions);
-
-  if (!lines) {
-    return undefined;
-  }
-
-  return on.anchor === undefined ? on.line : placedLine(on.anchor, on.line, lines);
 }
 
 // Whether the versions the target's lines are in are read, which tells where they are now.
 export function isRead(target: CommentTarget, versions: Versions | undefined): boolean {
   return (
     versions !== undefined &&
-    [target, target.start ?? target].every((on) => linesIn(on, versions) !== undefined)
+    [target, target.start ?? target].every(
+      (on) => linesIn(versionOf(on), on.base, versions) !== undefined,
+    )
   );
 }
 
-// Whether the first of a comment's lines, on the line `first` now, comes before its last, on the
-// line `last` now, or after it, as it did where they were, in the version both are in. Lines of
-// different versions come in no order.
-function inOrder(start: LineOnSide, target: LineOnSide, first: number, last: number): boolean {
-  return (
-    versionOf(start) !== versionOf(target) ||
-    Math.sign(first - last) === Math.sign(start.line - target.line)
-  );
+// Where a line is now, in a version, and whether that's the line itself, not what's in its place.
+interface Found {
+  version: Version;
+  line: number;
+  isIt: boolean;
 }
 
-// The target on the lines its lines are in the versions of its file, the same target where they're
-// where they were, or undefined where the versions they're in aren't read, or one of its lines isn't
-// in them, the last, or the first of several, as once it's changed or removed, or the first of
-// several is no longer before its last, as once the last is removed, and the one line with its text
-// is before the first.
-export function placedIn<Target extends CommentTarget>(
-  target: Target,
+// What a line was between, among the lines of the version, by its anchor. Undefined for a version that
+// has none, or isn't read.
+function betweenIn(
+  { line, anchor, base }: LineOnSide,
+  version: Version,
+  versions: Versions,
+): Between | undefined {
+  const lines = linesIn(version, base, versions);
+
+  return lines && lines.length > 0 && anchor ? followed(anchor, line, lines).between : undefined;
+}
+
+// The line in the first of the versions that has it, of those the review has lines of, and has read: by
+// its anchor, or where it has none, as one kept from before comments had them, by its own number, in its
+// own version alone.
+function foundIn(on: LineOnSide, among: readonly Version[], versions: Versions): Found | undefined {
+  const { line, anchor, base } = on;
+
+  const [found] = among.flatMap((version) => {
+    const lines = linesIn(version, base, versions);
+
+    if (!lines) {
+      return [];
+    }
+
+    const own = version === versionOf(on) ? line : undefined;
+    const now = anchor === undefined ? own : followed(anchor, line, lines).line;
+
+    return now === undefined ? [] : [{ version, line: now, isIt: true }];
+  });
+
+  return found;
+}
+
+// The last of the lines that have the place of one its version no longer has, or where none do, the one
+// before it, or at the start of the file, its first.
+function lastInstead(on: LineOnSide, versions: Versions): Found | undefined {
+  const version = versionOf(on);
+  const between = betweenIn(on, version, versions);
+
+  return between && { version, line: Math.max(1, between.after - 1), isIt: false };
+}
+
+// The first of the lines that have the place of the first of a comment's lines, in the version its last
+// is in.
+function firstInstead(
+  { version }: Found,
+  start: LineOnSide,
+  versions: Versions,
+): Found | undefined {
+  const between = betweenIn(start, version, versions);
+
+  return between && { version, line: Math.min(between.before + 1, between.after), isIt: false };
+}
+
+// Where the first of a comment's lines is, by where its last is: in a version that has it, that the last
+// is in before others where the last is no longer in its own, or where none does, on what's in its
+// place in that. Undefined where that isn't before the last.
+function firstFor(
+  last: Found,
+  target: CommentTarget,
+  start: LineOnSide,
+  versions: Versions,
+): Found | undefined {
+  const among = inTurn[versionOf(start)];
+
+  const moved =
+    last.version === versionOf(target) ? [] : among.filter((each) => each === last.version);
+
+  const first =
+    foundIn(start, [...moved, ...among], versions) ?? firstInstead(last, start, versions);
+
+  return first?.version === last.version && first.line >= last.line ? undefined : first;
+}
+
+// The line, as a comment on it is kept, at the one it is now.
+function keptAt(on: LineOnSide, { version, line }: Found, { mergeBase }: Versions): LineOnSide {
+  if (version === versionOf(on)) {
+    return line === on.line ? on : { ...on, line };
+  }
+
+  return {
+    side: version === "worktree" ? "new" : "old",
+    line,
+    ...(on.anchor && { anchor: on.anchor }),
+    ...(version === "mergeBase" && mergeBase && { base: mergeBase.base }),
+  };
+}
+
+// How the lines a comment was on have changed since it was made: whether anything's in their place,
+// whether they're several, and where it's on what is, the last of its own, and whether each is there.
+export interface LineChange extends Pick<ThreadChange, "how" | "was"> {
+  isSeveral: boolean;
+}
+
+// The last of the lines a comment was on, as many as are kept with it, and whether each is still there.
+function linesThen(
+  { start, ...on }: CommentTarget,
+  { text, before }: Anchor,
+  { line, above }: Followed,
+): LineChange["was"] {
+  const others = start && versionOf(start) === versionOf(on) ? on.line - start.line : 0;
+  const from = Math.max(0, before.length - others);
+
+  return [
+    ...before.slice(from).map((each, at) => ({
+      text: each,
+      isKept: above.at(from + at - before.length) !== undefined,
+    })),
+    { text, isKept: line !== undefined },
+  ];
+}
+
+// Whether the line's where it was made a comment on, in the version it's kept in, or once a commit has
+// removed it from HEAD too, in the one before that, as it was removed already.
+function isAsItWas(on: LineOnSide, now: Found | undefined): boolean {
+  const version = versionOf(on);
+
+  return now?.isIt === true && (now.version === version || version === "head");
+}
+
+// How the lines the comment was on have changed, if they have, by where the last of them is now, and the
+// first.
+function changeOf(
+  { anchor, ...on }: CommentTarget,
+  [last, first]: readonly [Found, Found | undefined],
+  versions: Versions,
+): LineChange | undefined {
+  const lines = linesIn(versionOf(on), on.base, versions);
+
+  if (!lines || anchor === undefined) {
+    return undefined;
+  }
+
+  const found = followed(anchor, on.line, lines);
+  const isOnOwn = last.version === versionOf(on);
+  const was = isOnOwn ? linesThen(on, anchor, found) : [];
+
+  if (
+    isAsItWas(on, last) &&
+    (on.start === undefined || isAsItWas(on.start, first)) &&
+    was.every(({ isKept }) => isKept)
+  ) {
+    return undefined;
+  }
+
+  const { before, after } = found.between;
+  const start = on.start && betweenIn(on.start, versionOf(on), versions);
+
+  return {
+    how: after - before === 1 && (start ?? found.between).before === before ? "removed" : "changed",
+    isSeveral: on.start !== undefined,
+    was,
+  };
+}
+
+// Where a comment is in the versions of its file now: on which lines, and how those it was on have
+// changed, if they have.
+export interface Placed {
+  target: CommentTarget;
+  change: LineChange | undefined;
+}
+
+// Where the target's lines are in the versions of its file: the lines themselves, in the version
+// they were in, or once that hasn't the last of them, in one before it, as a diff shows it removed, or
+// else what's in their place. The same target where they're where they were, and undefined where the
+// versions they're in aren't read, or there's no place for the last of them, as once its file's gone.
+export function placeOf(target: CommentTarget, versions: Versions | undefined): Placed | undefined {
+  if (versions === undefined || !isRead(target, versions)) {
+    return undefined;
+  }
+
+  const last =
+    foundIn(target, inTurn[versionOf(target)], versions) ?? lastInstead(target, versions);
+
+  if (last === undefined) {
+    return undefined;
+  }
+
+  const { path, start, ...on } = target;
+  const first = start && firstFor(last, target, start, versions);
+  const change = changeOf(target, [last, first], versions);
+  const line = keptAt(on, last, versions);
+  const from = start && first && keptAt(start, first, versions);
+
+  if (line === on && from === start) {
+    return { target, change };
+  }
+
+  return { target: { path, ...line, ...(from && { start: from }) }, change };
+}
+
+// The target on the lines placeOf has its lines on.
+export function placedIn(
+  target: CommentTarget,
   versions: Versions | undefined,
-): Target | undefined {
+): CommentTarget | undefined {
+  return placeOf(target, versions)?.target;
+}
+
+// The line with what tells more of the lines around it in its version than was kept as a comment was
+// started on it, once that's read, and has it.
+function rememberedOn<On extends LineOnSide>(on: On, versions: Versions): On {
+  const { anchor, line, base } = on;
+  const lines = linesIn(versionOf(on), base, versions);
+
+  if (!lines || anchor === undefined || anchor.nearby !== undefined) {
+    return on;
+  }
+
+  const now = followed(anchor, line, lines).line;
+
+  return now === undefined
+    ? on
+    : { ...on, line: now, anchor: { ...anchor, nearby: nearbyOf(lines, now - 1) } };
+}
+
+// The target with what tells more of the lines around each of its lines, in the versions of its file,
+// as they're read once a comment's started on it, the same one where nothing more does.
+export function remembered(target: CommentTarget, versions: Versions | undefined): CommentTarget {
   if (versions === undefined) {
-    return undefined;
+    return target;
   }
 
-  const line = placedOn(target, versions);
+  const { start, ...on } = target;
+  const last = rememberedOn(on, versions);
+  const first = start && rememberedOn(start, versions);
 
-  if (line === undefined) {
-    return undefined;
+  if (last === on && first === start) {
+    return target;
   }
 
-  const { start } = target;
-
-  if (start === undefined) {
-    return line === target.line ? target : { ...target, line };
-  }
-
-  const first = placedOn(start, versions);
-
-  if (first === undefined || !inOrder(start, target, first, line)) {
-    return undefined;
-  }
-
-  return line === target.line && first === start.line
-    ? target
-    : { ...target, line, start: { ...start, line: first } };
+  return first === undefined ? last : { ...last, start: first };
 }

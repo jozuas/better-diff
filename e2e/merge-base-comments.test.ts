@@ -93,7 +93,7 @@ test("a line the branch removed is commented on as a line of where it left its b
   ]);
 });
 
-test("a comment on a line the branch removed follows it as the branch is rebased, and is no longer in its diffs once the base has it changed too", async ({
+test("a comment on a line the branch removed follows it as the branch is rebased, and is on the line in its place once the base has it changed too", async ({
   app,
   page,
   repository,
@@ -111,7 +111,8 @@ test("a comment on a line the branch removed follows it as the branch is rebased
 
   rebaseOnto(repository, "first\nkept\nalpha\nBRAVO\ncharlie\n");
 
-  await expect(pending(opened, body)).toContainText(/^3\s*No longer in its diffs/u);
+  await expect(pending(opened, body)).toContainText(/^4\s*BRAVO\s*on origin\/main/u);
+  await expect(pending(opened, body)).toContainText("Its line's changed since");
 });
 
 test("a comment on a line the branch removed stays on it whichever base a tab picks for itself, and once another is kept for the branch, while the branch left that at the same commit, and else says it's no longer in its diffs", async ({

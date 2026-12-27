@@ -3,7 +3,11 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
+import { remembered } from "../shared/placing";
+import type { Versions } from "../shared/placing";
 import { rewritten } from "../test/comments";
+import { lineAt } from "../test/line-at";
+import { squeezed } from "../test/squeezed";
 import { reviewOf } from "./attachment";
 import type { ReviewComment } from "./comments";
 import type { CommentedFile } from "./numbering";
@@ -27,37 +31,51 @@ function readOf({ versions, diffs }: File) {
       : { ...diffs.staged, contents: contentsOf(versions.index) };
 }
 
-// A comment on the line at the index of the worktree's lines, with what tells it apart there.
-function commentOn(worktree: readonly string[], index: number): ReviewComment {
-  return {
-    path: "a.txt",
-    side: "new",
-    line: index + 1,
-    anchor: {
-      text: worktree[index] ?? "",
-      before: worktree.slice(Math.max(0, index - 3), index),
-      after: worktree.slice(index + 1, index + 4),
-    },
-    id: 1,
-    body: "",
-  };
+// The versions as comments are placed in them.
+function squeezedOf({ head, worktree }: File["versions"]): Versions {
+  return { head: head.map(squeezed), worktree: worktree.map(squeezed) };
+}
+
+// A comment on the line at the index of the worktree's lines, with what tells its place there.
+function commentOn(versions: File["versions"], index: number): ReviewComment {
+  const on = { path: "a.txt", side: "new", ...lineAt(versions.worktree, index) } as const;
+
+  return { ...remembered(on, squeezedOf(versions)), id: 1, body: "" };
+}
+
+// The line a comment on the one at the index of the worktree's lines is on once they're the others: the
+// one with its text, or else HEAD's with it, as the diffs then show it removed, or else the last of
+// those in its place, or the one before it, by its side, number and text, or none where there's none.
+function expectedOn(lines: readonly string[], at: number, { head, worktree }: File["versions"]) {
+  const text = lines[at] ?? "";
+  const next = lines.slice(at + 1).find((line) => worktree.includes(line));
+  const before = next === undefined ? worktree.length : worktree.indexOf(next);
+  const instead = worktree[Math.max(0, before - 1)];
+
+  const [found] = [
+    { side: "new", text, among: worktree },
+    { side: "old", text, among: head },
+    { side: "new", text: instead, among: worktree },
+  ].flatMap(({ side, text: said, among }) =>
+    said !== undefined && among.includes(said) ? [[side, among.indexOf(said) + 1, said]] : [],
+  );
+
+  return found;
 }
 
 // What a review of a comment on the line picked of the worktree's lines sends of it once the
-// worktree's changed, and what it's expected to: the comment on the line with its text, unless
-// that's gone, when it isn't sent, as it's no longer in its diffs. Neither where the worktree has
-// no lines.
+// worktree's changed, and what it's expected to, or that it's not sent, as it's no longer in its diffs,
+// where there's no line for it. Neither where the worktree had no lines.
 function sentAndExpected({ before, after }: Rewritten, picked: number) {
   const { worktree } = before.versions;
-  const at = picked % Math.max(1, worktree.length);
-  const text = worktree[at];
 
-  if (text === undefined) {
+  if (worktree.length === 0) {
     return { sent: undefined, expected: undefined };
   }
 
-  const review = reviewOf("/repository", [commentOn(worktree, at)], readOf(after));
-  const now = after.versions.worktree.indexOf(text);
+  const at = picked % worktree.length;
+  const review = reviewOf("/repository", [commentOn(before.versions, at)], readOf(after));
+  const on = expectedOn(worktree, at, after.versions);
 
   return {
     sent: {
@@ -68,14 +86,11 @@ function sentAndExpected({ before, after }: Rewritten, picked: number) {
       ]),
       unsent: review.unsent,
     },
-    expected:
-      now === -1
-        ? { on: undefined, unsent: ["gone"] }
-        : { on: [["new", now + 1, text]], unsent: [] },
+    expected: on === undefined ? { on, unsent: ["gone"] } : { on: [on], unsent: [] },
   };
 }
 
-test("a comment on a line of the worktree is sent on the line it's on once the worktree changes, as lines are added and removed around it, and not once it's removed, as it's no longer in its diffs", () => {
+test("a comment on a line of the worktree is sent on the line it's on once the worktree changes, as lines are added and removed around it, and once it's removed, on that in HEAD, or on what's in its place", () => {
   fc.assert(
     fc.property(rewritten, fc.nat(), (files, picked) => {
       const { sent, expected } = sentAndExpected(files, picked);

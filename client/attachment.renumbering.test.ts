@@ -11,6 +11,7 @@ import { shownOn, targetOf } from "./comments";
 import type { CommentTarget, NumberedFile, ReviewComment } from "./comments";
 import { numberLines } from "./lines";
 import type { NumberedLine } from "./lines";
+import { sentOf } from "./located";
 import { numberIn, reviewedFile } from "./numbering";
 import type { CommentedFile } from "./numbering";
 import type { Side } from "./side-by-side";
@@ -271,7 +272,8 @@ function misnumbered(
   placement: PlacedComment["placement"] | undefined,
   { head, worktree }: Versions,
 ): unknown[] {
-  const lines = placement !== undefined && "sent" in placement ? placement.sent.context.lines : [];
+  const located = placement?.located;
+  const lines = located === undefined ? [] : sentOf(located).context.lines;
 
   return lines.filter(
     ({ oldLineNumber, newLineNumber, content }) =>
@@ -314,8 +316,7 @@ test("a comment on a partly staged file is on the line of HEAD or the worktree t
         const placement = placementIn(target, diffs);
 
         expect(placement).toMatchObject({
-          located: { line: { text: line.text } },
-          sent: { side: target.side, lineNumber: target.line },
+          located: { line: { text: line.text }, target },
         });
         expect(misnumbered(placement, versions)).toStrictEqual([]);
       }
@@ -341,7 +342,7 @@ function sameLines(diffs: Diffs, line: NumberedLine, target: CommentTarget) {
 function placedAmong(same: readonly unknown[], line: NumberedLine, target: CommentTarget) {
   return same.length === 0
     ? { unsent: "gone" }
-    : { located: { line: { text: line.text } }, sent: { lineNumber: target.line } };
+    : { located: { line: { text: line.text }, target } };
 }
 
 test("a comment stays on its line as the file's index changes, as its hunks are staged and unstaged, and shows under it, and is sent on it, in whichever of the file's diffs has it", () => {

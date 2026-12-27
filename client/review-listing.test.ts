@@ -31,7 +31,9 @@ const threads = [
 const comment = commentOn({ id: 5, line: 3 });
 
 function listed(each: ReviewComment): ListedFile["comments"][number] {
-  return { comment: each, target: each, placed: "gone", text: "", order: 3, base: null };
+  const { change } = { change: undefined };
+
+  return { comment: each, target: each, placed: "gone", text: "", order: 3, base: null, change };
 }
 
 const files: ListedFile[] = [{ path: "a.txt", committed: false, comments: [listed(comment)] }];

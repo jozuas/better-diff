@@ -10,6 +10,7 @@ export function idleReview(): Omit<Review, "commentsIn" | "commentedOn" | "editi
 
   return {
     base: undefined,
+    changes: { pending: new Map(), written: undefined },
     onStart: vi.fn<Review["onStart"]>(),
     onEdit: vi.fn<Review["onEdit"]>(),
     written: vi.fn<Review["written"]>(),

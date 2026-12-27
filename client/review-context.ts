@@ -3,6 +3,7 @@ import { createContext } from "react";
 import type { CommentTarget, Editing, MergeBase, ReviewComment } from "./comments";
 import type { Between } from "./committed-files";
 import type { DraftBox } from "./drafts";
+import type { LineChanges } from "./placing";
 import type { Questions } from "./questions";
 import type { FileComments } from "./under-line";
 import type { Revealing, Visiting } from "./visiting";
@@ -21,6 +22,8 @@ export interface Review extends Visiting, DraftBox {
   commentsIn: (path: string) => FileComments;
   commentedOn: (path: string) => boolean;
   editing: Editing | undefined;
+  // How the lines have changed that those were made on.
+  changes: LineChanges;
   revealing: Revealing | undefined;
   // With its key, focus goes back to the lines once the comment's saved or left, and else to the
   // comment, or once it's left, to its hunk.

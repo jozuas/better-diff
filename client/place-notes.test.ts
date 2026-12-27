@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import type { CommentPlace, Unpostable } from "../shared/posting";
 import { commentOn, place } from "../test/posting";
 import type { Editing } from "./comments";
-import { lastStarted, placeNotes, startedOf } from "./place-notes";
+import { isAsked, lastStarted, placeNotes, startedOf } from "./place-notes";
 import type { PlaceNotes } from "./place-notes";
 
 const { nothing } = { nothing: undefined };
@@ -128,6 +128,21 @@ test("the comment started last stays that as it's saved, as another's edited, an
   expect(lastStarted(started, nothing)).toBe(started);
   expect(lastStarted(started, { target: commentOn(), id: 1, where: "line" })).toBe(started);
   expect(lastStarted(started, other)).toBe(other);
+});
+
+test("where the comment started goes is asked while it's written, once what tells its line's place is known, and not once it's saved, nor of an edit", () => {
+  const anchor = { text: "a", before: [], after: [] };
+  const read = { ...anchor, nearby: { before: "", after: "" } };
+  const told: Editing = { ...started, target: { ...target, anchor: read } };
+
+  expect(isAsked(told, told)).toBe(true);
+  expect(isAsked({ ...started, target: { ...target, anchor } }, told)).toBe(false);
+  expect(isAsked(told, nothing)).toBe(false);
+  expect(isAsked(nothing, nothing)).toBe(false);
+
+  const untold: Editing = { ...started, target: { ...target, anchor } };
+
+  expect(isAsked(untold, untold)).toBe(false);
 });
 
 test("a comment started is asked about as one pending on its lines, and none is until one's started", () => {

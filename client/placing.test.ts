@@ -144,16 +144,17 @@ function shownIn(
   return commentsByPath([], threadsByPath(comments, versions), written, versions);
 }
 
-test("the comments on a file show under the lines theirs are in its versions, and not while those aren't known, or their lines are removed", () => {
+test("the comments on a file show under the lines theirs are in its versions, or on what's in their place once their lines are removed, and not while those aren't known", () => {
   const onB = commentOn(lines, 1);
   const onD = commentOn(lines, 3, 2);
-  const gone = { ...commentOn(["x", "y"], 1, 3) };
+  const gone = commentOn(["a", "x", "b"], 1, 3);
   const elsewhere = { ...commentOn(lines, 1, 4), path: "b.txt" };
   const shown = shownIn([onB, onD, gone, elsewhere], undefined, new Map([["a.txt", added]]));
 
   expect(shown("a.txt")).toStrictEqual(
     underLines({
       comments: [
+        { ...gone, line: 2 },
         { ...onB, line: 3 },
         { ...onD, line: 5 },
       ],
@@ -163,6 +164,10 @@ test("the comments on a file show under the lines theirs are in its versions, an
 });
 
 const target = commentOn(lines, 1);
+
+// The versions of the file once it's deleted, which HEAD hasn't either.
+const removed: Versions = { head: [], worktree: [] };
+
 const editing: Editing = { target, id: undefined, where: "line" };
 
 // What shows under the lines of `a.txt`'s diffs, of what's being written, in the versions.
@@ -170,14 +175,18 @@ function writtenIn(versions: Versions, written: Editing = editing) {
   return shownIn([], written, new Map([["a.txt", versions]]));
 }
 
-test("the comment being written shows under the line its line is in its file's versions, and under none while it's removed", () => {
+test("the comment being written shows under the line its line is in its file's versions, and under what's in its place while it's removed", () => {
   expect(writtenIn(added)("a.txt").editing).toStrictEqual({
     ...editing,
     target: { ...target, line: 3 },
   });
   expect(writtenIn({ ...added, worktree: lines })("a.txt").editing).toBe(editing);
-  expect(writtenIn({ ...added, worktree: ["a"] })("a.txt").editing).toBeUndefined();
-  expect(writtenIn(added)("b.txt").editing).toBeUndefined();
+  expect(writtenIn({ ...added, worktree: ["a"] })("a.txt").editing?.target).toMatchObject({
+    side: "old",
+    line: 2,
+  });
+  expect(writtenIn({ head: ["a"], worktree: ["a"] })("a.txt").editing?.target.line).toBe(1);
+  expect(writtenIn(removed)("a.txt").editing).toBeUndefined();
 });
 
 test("the comment being written shows under the line it was started on while its file's versions aren't known", () => {
@@ -185,9 +194,10 @@ test("the comment being written shows under the line it was started on while its
 
   expect(unknown("a.txt")).toStrictEqual(underLines({ editing }));
   expect(unknown("a.txt").editing).toBe(editing);
+  expect(writtenIn(added)("b.txt").editing).toBeUndefined();
 });
 
-test("a comment being written on a line of the merge base shows under it until the branch is read, and then while that still has it", () => {
+test("a comment being written on a line of the merge base shows under it until the branch is read, and then under where that has it", () => {
   const onBase = { ...target, side: "old", base: mergeBase } as const;
   const written = { ...editing, target: onBase };
 
@@ -198,15 +208,12 @@ test("a comment being written on a line of the merge base shows under it until t
       written,
     )("a.txt").editing,
   ).toStrictEqual({ ...written, target: { ...onBase, line: 3 } });
-  expect(
-    writtenIn({ ...added, mergeBase: { base: mergeBase, lines: ["a"] } }, written)("a.txt").editing,
-  ).toBeUndefined();
+  expect(writtenIn({ ...added, mergeBase: null }, written)("a.txt").editing).toBeUndefined();
 });
 
-const removed: Versions = { ...added, worktree: ["a"] };
 const edit: Editing = { target, id: 1, where: "line" };
 
-test("what's being written under a line shows under none while its line is removed from its file's versions, a new comment or an edit of one saved", () => {
+test("what's being written under a line shows under none once its file's gone, a new comment or an edit of one saved", () => {
   expect(writtenNowhere(editing, writtenIn(removed))).toBe("comment");
   expect(writtenNowhere(edit, writtenIn(removed, edit))).toBe("edit");
 });

@@ -24,6 +24,7 @@ import { PullApartContext, isBehind } from "./pull-apart";
 import { PullThreadsContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import { threadKey } from "./pull-threads";
+import type { Quotes } from "./quoted-lines";
 import { isReplying, RepliesContext, replyKey, showsFolded, startedInRow } from "./replying";
 import type { Replies } from "./replying";
 import type { Review } from "./review-context";
@@ -50,6 +51,8 @@ interface CardProps {
   // Moves focus back to the lines it's on.
   onLines: ((target: CommentTarget) => void) | undefined;
   linesOn: LineComments["linesOn"];
+  // Which of the lines it was on, as they were, show with it.
+  quotes: Quotes;
   theme: PluginTheme;
 }
 
@@ -168,7 +171,7 @@ function Unfolded({
 
   return (
     <>
-      <OriginalLines lines={shown.on.original} theme={theme} />
+      <OriginalLines lines={shown.quotes(shown.on.original ?? [])} theme={theme} />
       <ThreadComments thread={thread} unfolding={unfolding} theme={theme}>
         <Marks on={shown.on} link={link} theme={theme} />
       </ThreadComments>

@@ -5,15 +5,16 @@ import { View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
 import { CommentEditor } from "./comment-editor";
-import type { CommentEditorProps } from "./comment-editor";
 import { useCommentStyles } from "./comment-styles";
 import type { LineComments } from "./commenting";
 import type { CommentTarget, Editing, ReviewComment } from "./comments";
 import { KeyboardFocusContext } from "./focus";
 import { commentsMark, usePageMenu } from "./keyboard";
+import { LinesChanged } from "./lines-changed";
 import { lineMark } from "./marked";
 import { PendingComment } from "./pending-comment";
 import { PullThreadCard } from "./pull-thread";
+import type { Quotes } from "./quoted-lines";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
 import { LineAboveContext } from "./show-box";
@@ -22,13 +23,20 @@ import type { Thread } from "./under-line";
 interface EditedCommentProps {
   comment: number;
   editing: Editing;
+  quotes: Quotes;
   review: Review;
   theme: PluginTheme;
 }
 
 // Where the comment with the ID is edited, under its line, which keys that move focus to it move
 // focus into. Focus goes back to the comment once it's saved or left.
-function EditedComment({ comment, editing, review, theme }: EditedCommentProps): ReactElement {
+function EditedComment({
+  comment,
+  editing,
+  quotes,
+  review,
+  theme,
+}: EditedCommentProps): ReactElement {
   const input = useRef<NativeTextInput>(null);
   const focus = useContext(KeyboardFocusContext);
 
@@ -46,6 +54,7 @@ function EditedComment({ comment, editing, review, theme }: EditedCommentProps):
     <CommentEditor
       review={review}
       target={editing.target}
+      changed={<LinesChanged change={review.changes.written} quotes={quotes} theme={theme} />}
       kept={editing.said}
       onLeave={() => {
         focus.backToComment(comment);
@@ -56,9 +65,9 @@ function EditedComment({ comment, editing, review, theme }: EditedCommentProps):
   );
 }
 
-// What moves focus back to the lines a comment's on, or without one, to their hunk's bar, and what
-// gives those lines, to mark them.
-type OnLines = Pick<LineComments, "onLines" | "linesOn">;
+// What moves focus back to the lines a comment's on, or without one, to their hunk's bar, what gives
+// those lines, to mark them, and which of those something was on, as they were, show with it.
+type OnLines = Pick<LineComments, "onLines" | "linesOn" | "quotes">;
 
 interface ThreadCommentProps extends OnLines {
   comment: ReviewComment;
@@ -74,6 +83,7 @@ function ThreadComment({ comment, editing, ...shown }: ThreadCommentProps): Reac
     <EditedComment
       comment={comment.id}
       editing={editing}
+      quotes={shown.quotes}
       review={shown.review}
       theme={shown.theme}
     />
@@ -82,7 +92,7 @@ function ThreadComment({ comment, editing, ...shown }: ThreadCommentProps): Reac
   );
 }
 
-interface NewCommentProps extends Pick<CommentEditorProps, "review" | "theme"> {
+interface NewCommentProps extends Pick<EditedCommentProps, "quotes" | "review" | "theme"> {
   editing: Editing | undefined;
   // Moves focus back to the lines the comment's on, or without it, to their hunk's bar.
   onLines: ((comment?: CommentTarget) => void) | undefined;
@@ -90,14 +100,22 @@ interface NewCommentProps extends Pick<CommentEditorProps, "review" | "theme"> {
 
 // Where a new comment is written on the line, while one is. Focus goes back to its lines from one
 // their key started, and else to their hunk's bar, from where it moves on to the comment once saved.
-function NewComment({ editing, onLines, ...shown }: NewCommentProps): ReactElement | null {
+function NewComment({
+  editing,
+  onLines,
+  quotes,
+  review,
+  theme,
+}: NewCommentProps): ReactElement | null {
   return editing === undefined || editing.id !== undefined ? null : (
     <CommentEditor
+      review={review}
       target={editing.target}
+      changed={<LinesChanged change={review.changes.written} quotes={quotes} theme={theme} />}
       onLeave={() => {
         onLines?.(editing.keyed === true ? editing.target : undefined);
       }}
-      {...shown}
+      theme={theme}
     />
   );
 }
@@ -127,13 +145,14 @@ function ShownThread({
   place = 0,
   onLines,
   linesOn,
+  quotes,
   review,
   indent,
   theme,
 }: ShownThreadProps): ReactElement {
   const styles = useCommentStyles(theme);
   const id = useId();
-  const shown = { review, onLines, linesOn, theme };
+  const shown = { review, onLines, linesOn, quotes, theme };
 
   usePageMenu(id);
 
@@ -151,7 +170,13 @@ function ShownThread({
           <ThreadComment key={comment.id} comment={comment} editing={thread.editing} {...shown} />
         ))}
       </LineAboveContext>
-      <NewComment editing={thread.editing} onLines={onLines} review={review} theme={theme} />
+      <NewComment
+        editing={thread.editing}
+        onLines={onLines}
+        quotes={quotes}
+        review={review}
+        theme={theme}
+      />
     </View>
   );
 }

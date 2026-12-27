@@ -7,7 +7,7 @@ import { commentPlacesRpc } from "../shared/posting";
 import { reviewBaseOf } from "./branch-review";
 import type { Branch } from "./branch-review";
 import type { Editing, ReviewComment } from "./comments";
-import { lastStarted, placeNotes, PlaceNotesContext, startedOf } from "./place-notes";
+import { PlaceNotesContext, isAsked, lastStarted, placeNotes, startedOf } from "./place-notes";
 import { commentPlacesQuery } from "./posting-queries";
 import { PullReadContext } from "./pull-context";
 
@@ -65,7 +65,7 @@ export function NotedPlaces({
     ask,
   );
 
-  const { data: started } = useQuery({ ...query, enabled: last !== undefined && last === writing });
+  const { data: started } = useQuery({ ...query, enabled: isAsked(last, writing) });
   const { data: places } = pending;
 
   const notes = useMemo(

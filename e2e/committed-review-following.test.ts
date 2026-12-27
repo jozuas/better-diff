@@ -9,6 +9,7 @@ import {
   expectBetween,
   isBetween,
   openReview,
+  originalLines,
   pending,
   prompt,
   review,
@@ -192,7 +193,7 @@ test("a comment shows under its committed line as the uncommitted changes change
     ]);
 });
 
-test("a comment on an unchanged line of a file whose uncommitted changes are discarded stays in the review, shows under its committed line, and is still sent, while one on a line they added is no longer in its diffs", async ({
+test("a comment on an unchanged line of a file whose uncommitted changes are discarded stays in the review, shows under its committed line, and is still sent, while one on a line they added is on the line before it, as that's been removed since", async ({
   agents,
   app,
   page,
@@ -217,7 +218,8 @@ test("a comment on an unchanged line of a file whose uncommitted changes are dis
   const opened = await openReview(page, 2);
 
   await expect(pending(opened, "Keep charlie")).toContainText(/^4\s*charlie/u);
-  await expect(pending(opened, "Why echo?")).toContainText("No longer in its diffs");
+  await expect(pending(opened, "Why echo?")).toContainText(/^\+5\s*delta/u);
+  await expect(pending(opened, "Why echo?")).toContainText("Its line's been removed since");
 
   await page.keyboard.press("Escape");
   await showTab(page, "Commits");
@@ -225,16 +227,10 @@ test("a comment on an unchanged line of a file whose uncommitted changes are dis
 
   await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
   await expectBetween(page, "Keep charlie", "charlie", "delta");
-  await expect(pending(page, "Why echo?")).toHaveCount(0);
+  await expect(originalLines(pending(page, "Why echo?"))).toHaveText("echo");
 
   await sendTo(page, await openReview(page, 2), "Reviewer");
 
-  await expect(
-    saying(
-      page,
-      "Feedback sent to Reviewer. 1 comment wasn't, as its line is no longer in its diffs.",
-    ),
-  ).toBeVisible();
   await expect.poll(reviewer.sent).toMatchObject([
     [
       prompt,
@@ -250,6 +246,12 @@ test("a comment on an unchanged line of a file whose uncommitted changes are dis
               targetLine: unchangedLines[3],
               lines: unchangedLines,
             },
+          },
+          {
+            filePath: "a.txt",
+            side: "new",
+            lineNumber: 5,
+            body: "Why echo?\n\nIts line's been removed since. It was made on:\n\n    echo",
           },
         ],
       },

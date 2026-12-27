@@ -64,6 +64,7 @@ function on(path: string, placed: ListedComment["placed"]): ListedComment {
     text: "",
     order: 1,
     base: null,
+    change: undefined,
   };
 }
 

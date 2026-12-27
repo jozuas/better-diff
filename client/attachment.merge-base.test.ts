@@ -248,14 +248,21 @@ function unsentWith(diffs: Parameters<typeof reviewOf>[2], read?: Branch | null)
   return reviewOf("/", [onLine(2)], diffs, read).unsent;
 }
 
-test("a comment on a line of the merge base isn't sent while the branch isn't read of its file, nor once the merge base hasn't its line, the branch has no base, or its diff goes to another HEAD than the uncommitted changes are of", () => {
-  const moved = branchOf({ path: "a.txt", hunks: [hunkOf(1, 1, [" one", " TWO"])], head });
-
+test("a comment on a line of the merge base isn't sent while the branch isn't read of its file, nor once the branch has no base, or its diff goes to another HEAD than the uncommitted changes are of", () => {
   expect(unsentWith(uncommitted(head))).toStrictEqual(["unread"]);
   expect(unsentWith(uncommitted(head), branchOf())).toStrictEqual(["unread"]);
   expect(unsentWith(uncommitted(head), null)).toStrictEqual(["gone"]);
-  expect(unsentWith(uncommitted(head), moved)).toStrictEqual(["gone"]);
   expect(unsentWith(uncommitted(["ONE", "TWO"]), branch)).toStrictEqual(["gone"]);
+});
+
+test("a comment on a line of the merge base is sent on what's in its place once the merge base hasn't it", () => {
+  const moved = branchOf({ path: "a.txt", hunks: [hunkOf(1, 1, [" one", " TWO"])], head });
+  const { attachments, unsent } = reviewOf("/", [onLine(2)], uncommitted(head), moved);
+
+  expect(unsent).toStrictEqual([]);
+  expect(attachments).toMatchObject([
+    { comments: [{ side: "old", lineNumber: 2, context: { targetLine: { content: "TWO" } } }] },
+  ]);
 });
 
 test("a comment on a line of the merge base of a file the branch deletes is sent, though its uncommitted diffs can't be read", () => {

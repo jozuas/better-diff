@@ -1,14 +1,14 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 import * as fc from "fast-check";
 
-import { saved } from "../client/comments";
-import type { CommentTarget, Editing, NumberedFile, ReviewComment } from "../client/comments";
+import type { CommentTarget, NumberedFile, ReviewComment } from "../client/comments";
 import { numberLines } from "../client/lines";
 import type { NumberedLine } from "../client/lines";
+import { versionOf } from "../client/numbering";
 import type { Numbering } from "../client/numbering";
 import type { diffRpc } from "../shared/diff";
-import { changedBy, noReview, review } from "../shared/review";
 import type { Addressee, Mark, ReviewChange } from "../shared/review";
+import { review } from "../shared/review";
 import { filePath } from "./file-names";
 import { hunkLines } from "./hunk-lines";
 import { mergeBase } from "./merge-base";
@@ -43,9 +43,13 @@ const lineOnSide = {
   base: fc.constant(mergeBase),
 } as const;
 
-// Whether a line can be as generated: a merge base's lines are kept on the old side only.
-function canBe({ side, base }: Pick<CommentTarget, "side" | "base">): boolean {
-  return base === undefined || side === "old";
+// Whether a line, or a comment's lines, can be as generated: a merge base's lines are kept on the old
+// side only, and the first of several is of another version than the last, or before it.
+function canBe({ start, ...on }: Omit<CommentTarget, "path">): boolean {
+  return (
+    (on.base === undefined || on.side === "old") &&
+    (start === undefined || versionOf(start) !== versionOf(on) || start.line < on.line)
+  );
 }
 
 // A comment's lines: one, or several, from a first of any version.
@@ -147,26 +151,6 @@ export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
 export const reviewComments = fc
   .uniqueArray(reviewComment, { selector: ({ id }) => id, maxLength: 8 })
   .map((comments) => comments.toSorted((comment, other) => comment.id - other.id));
-
-// The comments once what's written is saved, as saving it changes them, and the comments themselves
-// where it changes nothing.
-export function savedIn(
-  comments: readonly ReviewComment[],
-  editing: Pick<Editing, "target" | "id" | "said">,
-  text: string,
-  pick?: () => number,
-): readonly ReviewComment[] {
-  const change = saved(comments, editing, text, pick);
-
-  return change === undefined
-    ? comments
-    : changedBy({ ...noReview, comments: [...comments] }, [change]).comments;
-}
-
-// What a comment is but its id.
-export function withoutId({ id: _id, ...comment }: ReviewComment): Omit<ReviewComment, "id"> {
-  return comment;
-}
 
 // What kind of diff git prints one with the hunks as: a text one, or where it has none, one
 // without changes.

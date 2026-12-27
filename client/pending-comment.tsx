@@ -5,10 +5,12 @@ import { useContext } from "react";
 import { deleteComment } from "./actions";
 import type { LineComments } from "./commenting";
 import type { CommentTarget, ReviewComment } from "./comments";
+import { LinesChanged } from "./lines-changed";
 import { PendingCard } from "./pending-card";
 import { commentDescribed } from "./pending-said";
 import { PlaceNotesContext } from "./place-notes";
 import { PullThreadsContext } from "./pull-context";
+import type { Quotes } from "./quoted-lines";
 import type { Review } from "./review-context";
 
 interface PendingCommentProps {
@@ -17,6 +19,7 @@ interface PendingCommentProps {
   // Moves focus back to the lines the comment's on, or without it, to their hunk's bar.
   onLines: ((comment?: CommentTarget) => void) | undefined;
   linesOn: LineComments["linesOn"];
+  quotes: Quotes;
   theme: PluginTheme;
 }
 
@@ -27,6 +30,7 @@ export function PendingComment({
   review,
   onLines,
   linesOn,
+  quotes,
   theme,
 }: PendingCommentProps): ReactElement {
   const threads = useContext(PullThreadsContext);
@@ -44,6 +48,13 @@ export function PendingComment({
       label="Pending review comment"
       target={comment}
       on={linesOn?.(comment)}
+      changed={
+        <LinesChanged
+          change={review.changes.pending.get(comment.id)}
+          quotes={quotes}
+          theme={theme}
+        />
+      }
       body={comment.body}
       described={commentDescribed(comment, note)}
       note={note}

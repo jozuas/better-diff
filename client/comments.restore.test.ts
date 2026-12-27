@@ -3,7 +3,8 @@ import { expect, test } from "vitest";
 import { z } from "zod";
 
 import { changedBy, noReview } from "../shared/review";
-import { addressee, commentBody, keptComment, reviewComments, withoutId } from "../test/comments";
+import { addressee, commentBody, keptComment, reviewComments } from "../test/comments";
+import { withoutId } from "../test/saved";
 import { messageTyped, restored } from "./comments";
 import type { ReviewComment } from "./comments";
 

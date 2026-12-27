@@ -1,6 +1,8 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { diffRpc } from "../shared/diff";
+import type { LineChange } from "../shared/placing";
+import type { CommentPlace } from "../shared/posting";
 import { placedByFile } from "./attachment";
 import type { PlacedComment, ShownIn, Unsent } from "./attachment";
 import type { Branch } from "./branch-review";
@@ -11,7 +13,8 @@ import type { GroupName, OpenFile } from "./groups";
 import type { NumberedLine } from "./lines";
 import { numberIn } from "./numbering";
 import type { CommentedFile } from "./numbering";
-import { goneSaid } from "./review-text";
+import { placeNote } from "./place-said";
+import { changeSaid, goneFor } from "./review-text";
 import type { Selected } from "./tab-state";
 
 type Diff = RpcOutput<typeof diffRpc>;
@@ -31,7 +34,8 @@ function placedLine(placed: Placed): PlacedLine | undefined {
 // A comment the review lists, the lines it's on now, as its file's diffs place it, or where they
 // don't, as it was made, where its line is in them, what the first of its lines says there, and where
 // its line is among its file's lines in the worktree, and for one sent as of the branch, by its lines
-// where that left its base, or in HEAD, the base, by its name, and else null.
+// where that left its base, or in HEAD, the base, by its name, and else null. And how the lines it was
+// made on have changed since, if they have.
 export interface ListedComment {
   comment: ReviewComment;
   target: CommentTarget;
@@ -39,6 +43,7 @@ export interface ListedComment {
   text: string;
   order: number;
   base: string | null;
+  change: LineChange | undefined;
 }
 
 // A file the review lists comments under: those sent as of the branch, or the others.
@@ -50,7 +55,7 @@ export interface ListedFile {
 
 // What the review lists of a comment: where its line is in the diff that has it, or why it isn't
 // sent.
-function listedOf({ comment, placement }: PlacedComment): ListedComment {
+function listedOf({ comment, placement, change }: PlacedComment): ListedComment {
   const { base } = placement;
 
   if (placement.located === undefined) {
@@ -61,6 +66,7 @@ function listedOf({ comment, placement }: PlacedComment): ListedComment {
       text: "",
       order: comment.line,
       base,
+      change,
     };
   }
 
@@ -68,7 +74,7 @@ function listedOf({ comment, placement }: PlacedComment): ListedComment {
   const { target, line, lines, from } = located;
   const { text } = lines[from] ?? line;
 
-  return { comment, target, placed: { line, ...shownIn }, text, order, base };
+  return { comment, target, placed: { line, ...shownIn }, text, order, base, change };
 }
 
 // The diff of a file, as read now, if it is, with what the review numbers its lines by, unless it was
@@ -228,12 +234,26 @@ interface LineNote {
 // diffs has it now, or that it's blank. Nothing while they aren't read.
 export function lineNote({ placed, text }: Pick<ListedComment, "placed" | "text">): LineNote {
   if (placed === "gone") {
-    return { note: goneSaid, isText: false };
+    return { note: goneFor, isText: false };
   }
 
   return placed !== "unread" && text.trim() === ""
     ? { note: "Blank line", isText: false }
     : { note: text, isText: true };
+}
+
+// What there is to say of a comment under what it says, if anything: that the lines it was made on have
+// changed since, and of where it goes on the pull request, the viewer's own or not.
+export function notesOn(
+  { change }: Pick<ListedComment, "change">,
+  at: CommentPlace | undefined,
+  isOwn: boolean,
+): string | undefined {
+  const notes = [change && changeSaid(change), placeNote(at, isOwn)].filter(
+    (note) => note !== undefined,
+  );
+
+  return notes.length === 0 ? undefined : notes.join(" \u00B7 ");
 }
 
 // What the sidebar says of a file's comments pending.

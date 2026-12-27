@@ -7,6 +7,7 @@ import {
   editor,
   expectBetween,
   openReview,
+  originalLines,
   pending,
   prompt,
   review,
@@ -63,7 +64,7 @@ test("a comment follows its line as lines are removed above it, as by discarding
   ]);
 });
 
-test("a comment whose line is changed is no longer in its diffs, and isn't sent, while one below it follows its line as lines are added above it, as by an agent", async ({
+test("a comment whose line is changed stays in its line's place, where it says so with the line as it was, and is listed and sent there, while one below it follows its line as lines are added above it, as by an agent", async ({
   agents,
   app,
   page,
@@ -80,26 +81,29 @@ test("a comment whose line is changed is no longer in its diffs, and isn't sent,
 
   await expect(line(page, "first")).toBeVisible();
   await expectBetween(page, "Keep it", "charlie", "delta");
-  await expect(pending(page, "Why uppercase?")).toBeHidden();
+  await expectBetween(page, "Why uppercase?", "Bravo", "charlie");
+  await expect(pending(page, "Why uppercase?")).toContainText("Its line's changed since");
+  await expect(originalLines(pending(page, "Why uppercase?"))).toHaveText("BRAVO");
 
   const reviewer = await agents.start("Reviewer");
   const opened = await openReview(page, 2);
 
-  await expect(pending(opened, "Why uppercase?")).toContainText("No longer in its diffs");
+  await expect(pending(opened, "Why uppercase?")).toContainText(/^\+4\s*Bravo/u);
+  await expect(pending(opened, "Why uppercase?")).toContainText("Its line's changed since");
 
   await sendTo(page, opened, "Reviewer");
 
-  await expect(
-    page.getByText(
-      "Feedback sent to Reviewer. 1 comment wasn't, as its line is no longer in its diffs.",
-      { exact: true },
-    ),
-  ).toBeVisible();
   await expect.poll(reviewer.sent).toMatchObject([
     [
       prompt,
       {
         comments: [
+          {
+            side: "new",
+            lineNumber: 4,
+            body: "Why uppercase?\n\nIts line's changed since. It was made on:\n\n    BRAVO",
+            context: { targetLine: { newLineNumber: 4, content: "Bravo" } },
+          },
           {
             side: "new",
             lineNumber: 5,
@@ -318,7 +322,7 @@ test("a comment that follows its line while the review's being sent is no longer
     .toMatchObject([[prompt, { comments: [{ side: "new", lineNumber: 4, body: "Keep it" }] }]]);
 });
 
-test("a comment on several lines is no longer in its diffs once its last is removed, and the one line left with its text is before its first", async ({
+test("a comment on several lines is on the first of them once the last is removed, though a line before it has the last's text, and says what they were", async ({
   app,
   page,
   repository,
@@ -339,8 +343,7 @@ test("a comment on several lines is no longer in its diffs once its last is remo
   writeFile(repository, "a.txt", "charlie\nkept\nalpha\nBRAVO\ndelta\n");
 
   await expect(line(page, "charlie")).toHaveCount(2);
-  await expect(pending(page, "Why both?")).toBeHidden();
-  await expect(pending(await openReview(page, 1), "Why both?")).toContainText(
-    "No longer in its diffs",
-  );
+  await expectBetween(page, "Why both?", "BRAVO", "delta");
+  await expect(pending(page, "Why both?")).toContainText("Its lines have changed since");
+  await expect(originalLines(pending(page, "Why both?"))).toHaveText("BRAVOcharlie");
 });

@@ -2,8 +2,9 @@ import { expect, test } from "vitest";
 
 import type { CommentTarget } from "./comments";
 import type { NumberedLine } from "./lines";
-import { lineLabel, lineNote, lineTag, linkLabel } from "./review-list";
+import { lineLabel, lineNote, lineTag, linkLabel, notesOn } from "./review-list";
 import type { ListedComment } from "./review-list";
+import { goneFor } from "./review-text";
 
 const line: NumberedLine = {
   kind: "context",
@@ -21,7 +22,15 @@ const made = { path: "a.txt", side: "new", line: 1, id: 1, body: "" } as const;
 
 // A comment listed on the target's lines, as its file's diffs place it, where its line is.
 function listedOn(target: CommentTarget, placed: ListedComment["placed"]): ListedComment {
-  return { comment: made, target, placed, text: "\tkept é", order: 1, base: null };
+  return {
+    comment: made,
+    target,
+    placed,
+    text: "\tkept é",
+    order: 1,
+    base: null,
+    change: undefined,
+  };
 }
 
 // The comment is on line 7 of HEAD, and the line is numbered 2 in the old version of the diff that
@@ -36,7 +45,7 @@ const placings: [ListedComment["placed"], string, string | undefined, string, bo
     true,
   ],
   [{ line: { ...line, kind: "added" }, diff: "staged" }, "+2", "uncommitted", "\tkept é", true],
-  ["gone", "7", undefined, "No longer in its diffs", false],
+  ["gone", "7", undefined, goneFor, false],
   ["unread", "7", undefined, "\tkept é", true],
 ];
 
@@ -87,4 +96,19 @@ test("what shows a comment in its diff is named by its line, or its lines", () =
   expect(linkLabel(listedOn({ ...onSeveral, start: { side: "new", line: 5 } }, placed))).toBe(
     "Show lines +5 to \u22127 of a.txt",
   );
+});
+
+test("a comment says under what it says that its lines have changed since, and where it goes where that's to be said", () => {
+  const change: ListedComment["change"] = { how: "changed", isSeveral: false, was: [] };
+  const unpushed = { kind: "not", why: "unpushed" } as const;
+  const { nowhere } = { nowhere: undefined };
+  const said = "Its line's changed since";
+
+  expect(notesOn({ change }, nowhere, false)).toBe(said);
+  expect(notesOn({ change }, unpushed, false)).toBe(`${said} \u00B7 Push its line to post it`);
+  expect(notesOn({ change: nowhere }, unpushed, false)).toBe("Push its line to post it");
+  expect(notesOn({ change: nowhere }, unpushed, true)).toBe(
+    "Sent to an agent with your review. To post it, push its line",
+  );
+  expect(notesOn({ change: nowhere }, nowhere, false)).toBeUndefined();
 });

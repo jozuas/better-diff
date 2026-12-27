@@ -1,3 +1,4 @@
+import type { LineChange } from "../shared/placing";
 import type { PullRequest } from "../shared/pull-request";
 import type { ThreadsRead } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
@@ -18,8 +19,17 @@ export interface Note {
   isWarning: boolean;
 }
 
-// What's said of a comment whose line none of its file's diffs has now.
+// What's said of a comment whose line none of its file's diffs has now, nor anything in its place, as it's
+// written, and of one pending, with what's left to do with it.
 export const goneSaid = "No longer in its diffs";
+export const goneFor = `${goneSaid}: delete it, as it can't be sent`;
+
+// What's said of a comment on what's in the place of the lines it was made on.
+export function changeSaid({ how, isSeveral }: Pick<LineChange, "how" | "isSeveral">): string {
+  const lines = isSeveral ? "lines have" : "line's";
+
+  return how === "removed" ? `Its ${lines} been removed since` : `Its ${lines} changed since`;
+}
 
 // How many comments and replies are pending.
 export function pendingCount({ comments, replies }: PendingContents): number {

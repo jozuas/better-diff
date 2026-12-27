@@ -39,6 +39,12 @@ function noteOf(at: CommentPlace | undefined, isOwn: boolean): Note | undefined 
   return said === undefined ? undefined : { said, isWarning: false };
 }
 
+// Whether where that one goes is asked: while it's written, once what tells its line's place is known, as
+// where it goes is told by that.
+export function isAsked(last: Editing | undefined, writing: Editing | undefined): boolean {
+  return last === writing && last?.target.anchor?.nearby !== undefined;
+}
+
 // What there is to say of it in the box of the comment being written: of one whose line is gone, that
 // too, as the review only says so of a comment whose box doesn't show.
 function writtenNote(at: CommentPlace | undefined, isOwn: boolean): Note | undefined {

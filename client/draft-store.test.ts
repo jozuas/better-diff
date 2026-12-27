@@ -86,6 +86,25 @@ test("an edit goes on as a new one once what it's of isn't pending", () => {
   expect(store.now().writing).toStrictEqual({ ...replyEdit, id: undefined, said: "" });
 });
 
+test("a draft goes on as what's given while it's written, with what's written of it, and nothing does while nothing is", () => {
+  const { store, times } = heard();
+  const moved: Editing = { ...comment, target: { ...comment.target, line: 4 } };
+
+  store.keepAs(moved);
+
+  expect(store.now()).toBe(nothingWritten);
+
+  store.put(writtenOf(comment, "Half a thought"));
+  store.keepAs(comment);
+
+  expect(times()).toBe(1);
+
+  store.keepAs(moved);
+
+  expect(store.now()).toStrictEqual(writtenOf(moved, "Half a thought"));
+  expect([times(), store.shown().writing]).toStrictEqual([2, moved]);
+});
+
 test("a view goes on with what another left as it went, and else with what it has", () => {
   const storage = pageStorage();
   const { store } = heard(storage);

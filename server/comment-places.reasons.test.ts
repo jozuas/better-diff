@@ -49,10 +49,25 @@ test("where a comment goes isn't known while either of the pull request's commit
   });
 });
 
-test("a comment goes nowhere once its line's gone, or its file has no lines, as once it's binary, has merge conflicts, or the merge base it's on isn't the review's", async () => {
+test("a comment whose line has changed goes on the line in its place, or on HEAD's, where only uncommitted changes change it", async () => {
+  await inRepository(async (repository) => {
+    const pull = pulled(repository, { [path]: lines(9) }, { [path]: lines(10, { 3: "now" }) });
+    const [then, others] = [lineAt(["1", "2", "then", "4", "5"], 2), lineAt(["9", "10"], 1)];
+
+    writeFile(repository, path, lines(10, { 3: "now", 10: "changed" }));
+
+    await expect(
+      commentPlaces(repository, pull, [
+        { ...inWorktree, ...then },
+        { ...inWorktree, ...others },
+      ]),
+    ).resolves.toStrictEqual([right(3), right(10)]);
+  });
+});
+
+test("a comment goes nowhere where its file has no lines, as once it's binary, or has merge conflicts, or the merge base it's on isn't the review's", async () => {
   await inRepository(async (repository) => {
     const files = {
-      [path]: lines(3),
       "b.bin": lines(3),
       "staged.bin": lines(3),
       "conflicted.txt": lines(3),
@@ -67,15 +82,13 @@ test("a comment goes nowhere once its line's gone, or its file has no lines, as 
     const head = commit(repository, "Ours");
 
     expect(() => runGit(repository, ["merge", "--quiet", theirs])).toThrow("merge");
-    put(repository, { [path]: lines(3, { 2: "changed" }), "staged.bin": binary });
+    put(repository, { "staged.bin": binary });
     runGit(repository, ["add", "staged.bin"]);
     writeFile(repository, "b.bin", binary);
 
-    const anchored = lineAt(["1", "2", "3"], 1);
     const elsewhere = { ...inHead, line: 1, base: { ref: "refs/heads/next", commit: base } };
 
     const comments = [
-      { ...inWorktree, ...anchored },
       { ...inWorktree, line: 1, path: "b.bin" },
       { ...inHead, line: 1, path: "staged.bin" },
       { ...inWorktree, line: 1, path: "conflicted.txt" },

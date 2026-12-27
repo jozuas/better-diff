@@ -1,5 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useId, useRef } from "react";
 import { Text, View } from "react-native";
 
@@ -48,6 +48,8 @@ interface PendingCardProps {
   // The lines it's on, where it has lines of its own, as a reply hasn't.
   target?: CommentTarget;
   on?: LinesOn | undefined;
+  // That its lines have changed since, where they have.
+  changed?: ReactNode;
   body: string;
   // What's said of it after what it's called.
   described: string | undefined;
@@ -76,6 +78,7 @@ export function PendingCard({
   label,
   target,
   on,
+  changed,
   body,
   described,
   note,
@@ -145,6 +148,7 @@ export function PendingCard({
           theme={theme}
         />
       </View>
+      {changed}
       <CommentText id={String(shown)} theme={theme}>
         {body}
       </CommentText>

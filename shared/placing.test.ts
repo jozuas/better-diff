@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { lineText, uniqueLines } from "../test/line-texts";
 import { squeezed } from "../test/squeezed";
-import { isRead, placedIn } from "./placing";
+import { isRead, placeOf, placedIn, remembered } from "./placing";
 import type { Versions } from "./placing";
 import type { Anchor, CommentTarget } from "./review";
 
@@ -51,24 +51,34 @@ const changedAround = uniqueLines("line", { minLength: 1 }).chain((lines) =>
 
 type ChangedAround = typeof changedAround extends fc.Arbitrary<infer Changed> ? Changed : never;
 
+// The number of the last line before the first of those from the index on that are still there, or of
+// the last, but never less than the first.
+function lineBefore(changed: readonly string[], from: readonly string[]): number {
+  const next = from.map((line) => changed.indexOf(line)).find((index) => index !== -1);
+
+  return Math.max(1, next ?? changed.length);
+}
+
 // The version's lines once lines are added and removed around the one commented on, and where the
-// comment is then: on the line with its text, or on none, once that's removed.
+// comment is then: on the line with its text, or once that's removed, on the last of those in its
+// place, or the one before it, or on none, once they're all removed.
 function changedAndExpected({ lines, at, added, kept, side }: ChangedAround) {
   const changed = lines.flatMap((line, index) => [
     ...(added[index] ?? []).map((text) => `${String(index)} ${text}`),
     ...(kept[index] === true ? [line] : []),
   ]);
 
-  const now = changed.indexOf(lines[at] ?? "");
-  const comment = commentOn(lines, at, side);
+  const now = changed.indexOf(lines[at] ?? "") + 1;
+  const comment = remembered(commentOn(lines, at, side), versionsWith(lines, side));
+  const line = now === 0 ? lineBefore(changed, lines.slice(at + 1)) : now;
 
   return {
     placed: placedIn(comment, versionsWith(changed, side)),
-    expected: now === -1 ? undefined : { ...comment, line: now + 1 },
+    expected: changed.length === 0 ? undefined : { ...comment, line },
   };
 }
 
-test("a comment follows its line, whose text no other line has, as lines are added and removed around it, and while its line is removed it's on none", () => {
+test("a comment follows its line, whose text no other line has, as lines are added and removed around it, and while its line is removed it's on what's in its place", () => {
   fc.assert(
     fc.property(changedAround, (changed) => {
       const { placed, expected } = changedAndExpected(changed);
@@ -108,23 +118,19 @@ test("a comment's line is told apart from others with its text by the lines next
   ).toBe(2);
 });
 
-test("of lines with a comment's line's text and as many of the lines next to it, the comment's on the one nearest where it was, or the first of two as near", () => {
+test("of lines with a comment's line's text and as many of the lines next to it, the comment's on the one nearest where it was", () => {
   const twice = versionsWith(["a", "x", "b", "c", "a", "x", "b"]);
 
-  expect(placedIn(onX, versionsWith(["a", "x", "d", "c", "x", "b"]))?.line).toBe(2);
   expect(placedIn(onX, versionsWith(["a", "x", "c", "c", "a", "x", "c"]))?.line).toBe(2);
-  expect(placedIn({ ...onX, line: 4 }, twice)?.line).toBe(2);
+  expect(placedIn({ ...onX, line: 3 }, twice)?.line).toBe(2);
   expect(placedIn({ ...onX, line: 5 }, twice)?.line).toBe(6);
 });
 
-test("a comment whose line's text several lines have, none of them with any of the lines next to it, is on none, but on the one line with its text, whatever's next to it", () => {
-  const comment = commentOn(["a", "}", "b"], 1);
+test("a comment whose line's gone from between those next to it isn't on another with its text, further on", () => {
+  const comment = commentOn(["a", "}", "b", "c"], 1);
 
-  expect(placedIn(comment, versionsWith(["c", "}", "d", "}"]))).toBeUndefined();
-  expect(placedIn(comment, versionsWith(["c", "d", "}"]))).toStrictEqual({ ...comment, line: 3 });
-  expect(placedIn(comment, versionsWith(["c", "d"]))).toBeUndefined();
-  expect(placedIn(commentOn(["a", "}"], 1), versionsWith(["c", "}", "d", "}"]))).toBeUndefined();
-  expect(placedIn(commentOn(["}", "b"], 0), versionsWith(["c", "}", "d", "}"]))).toBeUndefined();
+  expect(placedIn(comment, versionsWith(["a", "b", "c", "}"]))?.line).toBe(1);
+  expect(placedIn(comment, versionsWith(["a", "x", "y", "b", "c", "}"]))?.line).toBe(3);
 });
 
 // A comment on the line at the index of the lines, started where none of the lines next to it
@@ -153,12 +159,13 @@ test("a comment started where none of the lines next to its line showed is on it
   );
 });
 
-test("a comment started where none of the lines next to its line showed is on the line with its text nearest where it was, or the first of two as near, and on none while none has it", () => {
+test("a comment started where none of the lines next to its line showed is on the line with its text nearest where it was, or while none has it, on the one at its number, or the last", () => {
   const comment = commentAlone(["a", "b", "}"], 2);
 
   expect(placedIn(comment, versionsWith(["}", "a", "b", "}"]))?.line).toBe(4);
-  expect(placedIn(comment, versionsWith(["}", "a", "b", "c", "}"]))?.line).toBe(1);
-  expect(placedIn(comment, versionsWith(["a", "b"]))).toBeUndefined();
+  expect(placedIn(comment, versionsWith(["}", "a", "b", "c", "d", "}"]))?.line).toBe(1);
+  expect(placedIn(comment, versionsWith(["a", "b", "c", "d"]))?.line).toBe(3);
+  expect(placedIn(comment, versionsWith(["a", "b"]))?.line).toBe(2);
 });
 
 // A version's lines, each with text no other has, without whitespace, with whitespace around each.
@@ -190,11 +197,11 @@ test.each([
   ["a vertical tab", "\v"],
   ["a form feed", "\f"],
 ])(
-  "a comment is on no line once %s in its line becomes a space, as git's --ignore-all-space doesn't ignore it, so Hide whitespace has the line changed",
+  "a comment's line has changed once %s in it becomes a space, as git's --ignore-all-space doesn't ignore it, so Hide whitespace has it changed",
   (_, space) => {
     const comment = commentOn(["a", `x${space}y`, "b"], 1);
 
-    expect(placedIn(comment, versionsWith(["a", "x y", "b"]))).toBeUndefined();
+    expect(placeOf(comment, versionsWith(["a", "x y", "b"]))?.change?.how).toBe("changed");
   },
 );
 
@@ -228,9 +235,18 @@ test("a comment on several lines is on the line its last is, though its first ha
   });
 });
 
-test("a comment on several lines is on none while its first or its last is removed", () => {
-  expect(placedIn(onSeveral, { head: ["b", "c", "d"], worktree: lines })).toBeUndefined();
-  expect(placedIn(onSeveral, { head: lines, worktree: ["a", "b", "d"] })).toBeUndefined();
+test("a comment on several lines is on what's in the place of its first, or its last, while that's removed", () => {
+  const { start: _, ...last } = onSeveral;
+
+  expect(placedIn(onSeveral, { head: ["b", "c", "d"], worktree: lines })).toStrictEqual({
+    ...last,
+    start: { side: "new", line: 1, anchor: onSeveral.start.anchor },
+  });
+  expect(placedIn(onSeveral, { head: null, worktree: ["a", "b", "x", "y", "d"] })).toStrictEqual({
+    ...last,
+    line: 4,
+    start: { side: "new", line: 1, anchor: onSeveral.start.anchor },
+  });
 });
 
 // A comment on the worktree's lines from the one at the index `from` of the lines to the one at the
@@ -252,9 +268,13 @@ test("a comment on several lines of one version follows them, its first before i
   });
 });
 
-test("a comment on several lines of one version is on none while its first is no longer before its last, as once its last is removed, and the one line with its text is before its first, or is its first", () => {
-  expect(placedIn(commentFrom(["y", "x", "y"], 1, 2), versionsWith(["y", "x"]))).toBeUndefined();
-  expect(placedIn(commentFrom(["}", "a", "}"], 0, 2), versionsWith(["a", "}"]))).toBeUndefined();
+test("a comment on several lines of one version is on the last alone while nothing before that has the place of its first", () => {
+  const { start: _, ...last } = commentFrom(lines, 1, 2);
+
+  expect(placedIn(commentFrom(lines, 1, 2), versionsWith(["a", "c"]))).toStrictEqual({
+    ...last,
+    line: 2,
+  });
 });
 
 const fewTexts = fc.constantFrom("x", "y", "}");
@@ -299,8 +319,10 @@ test("a comment from a line of HEAD to one of the worktree is on them whichever'
   });
 });
 
+const path = "a.txt";
+
 const plain: CommentTarget = {
-  path: "a.txt",
+  path,
   side: "new",
   line: 3,
   start: { side: "old", line: 1 },
@@ -310,11 +332,12 @@ test("a comment kept from before comments had what tells their lines apart stays
   expect(placedIn(plain, { head: ["x"], worktree: ["x"] })).toBe(plain);
 });
 
-test("a comment on a version none of whose lines are known, as a binary file, or from one, is on none", () => {
+test("a comment on a version none of whose lines are known, as a binary file, or from one, is on none, or on the last of its lines alone where only that's known", () => {
   const comment = commentOn(["a", "b"], 1, "old");
 
   expect(placedIn(comment, versionsWith(["a", "b"], "new"))).toBeUndefined();
-  expect(placedIn(plain, versionsWith(["x"]))).toBeUndefined();
+  expect(placedIn(plain, { head: ["x"], worktree: null })).toBeUndefined();
+  expect(placedIn(plain, versionsWith(["x"]))).toStrictEqual({ path, side: "new", line: 3 });
 });
 
 // No versions, as while a file's diffs aren't both read.

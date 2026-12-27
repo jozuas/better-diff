@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { writeFile } from "../test/repository";
+import { deleteFile, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { heading, hunkBar } from "./keyboard";
 import { button, line, openFile } from "./panel";
@@ -135,51 +135,54 @@ test("while a comment being written shows nowhere, a new one goes on with what's
   repository,
 }) => {
   changeA(repository);
+  writeFile(repository, "b.txt", "one\ntwo\n");
 
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
   await comment(page, "delta", "Not needed");
-  await startComment(page, "BRAVO");
-  await editor(page).fill("Why uppercase?");
-  writeFile(repository, "a.txt", "kept\nalpha\nBravo\ncharlie\ndelta\n");
+  await openFile(page, "UNTRACKED FILES (1)", "b.txt");
+  await startComment(page, "two");
+  await editor(page).fill("Why two?");
+  deleteFile(repository, "b.txt");
   await expect(button(page, "Discard comment")).toBeVisible();
   await buttonIn(pending(page, "Not needed"), "Edit review comment").click();
 
   await expect(button(page, discard)).toBeFocused();
   await expect(editor(page)).toHaveCount(0);
 
-  await startComment(page, "Bravo");
+  await startComment(page, "BRAVO");
 
-  await expect(editor(page)).toHaveValue("Why uppercase?");
+  await expect(editor(page)).toHaveValue("Why two?");
   await expect(editor(page)).toBeFocused();
   await expect(button(page, "Discard comment")).toHaveCount(0);
   await expect(button(page, discard)).toHaveCount(0);
 });
 
-test("an edit of a comment whose line is gone from the diffs goes on in the review, once another comment's started", async ({
+test("an edit of a comment whose file is gone goes on in the review, once another comment's started", async ({
   app,
   page,
   repository,
 }) => {
   changeA(repository);
+  writeFile(repository, "b.txt", "one\ntwo\n");
 
   await app.openPanel();
-  await openFile(page, "MODIFIED FILES (1)", "a.txt");
-  await comment(page, "BRAVO", "Why uppercase?");
-  await buttonIn(pending(page, "Why uppercase?"), "Edit review comment").click();
-  await editor(page).fill("Keep it lowercase.");
-  writeFile(repository, "a.txt", "kept\nalpha\nBravo\ncharlie\ndelta\n");
+  await openFile(page, "UNTRACKED FILES (1)", "b.txt");
+  await comment(page, "two", "Why two?");
+  await buttonIn(pending(page, "Why two?"), "Edit review comment").click();
+  await editor(page).fill("Three would do.");
+  deleteFile(repository, "b.txt");
   await expect(button(page, "Discard edit")).toBeVisible();
   await startComment(page, "delta");
 
   await expect(editor(review(page))).toBeFocused();
-  await expect(editor(page)).toHaveValue("Keep it lowercase.");
+  await expect(editor(page)).toHaveValue("Three would do.");
   await expect(buttonIn(review(page), discard)).toBeVisible();
 
   await page.keyboard.press("Shift+End");
   await page.keyboard.press("Enter");
 
-  await expect(pending(review(page), "Keep it lowercase.")).toBeVisible();
+  await expect(pending(review(page), "Three would do.")).toBeVisible();
 });
 
 test("an edit of a comment that's sent meanwhile, or deleted on another client, goes on as a new comment on its line", async ({

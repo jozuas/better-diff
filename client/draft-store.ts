@@ -1,6 +1,6 @@
 import type { Reply } from "../shared/replies";
 import { leftOrAsked, nothingWritten, stillWritten, writtenOf } from "./being-written";
-import type { HeldDraft } from "./being-written";
+import type { BeingWritten, HeldDraft } from "./being-written";
 import type { ReviewComment } from "./comments";
 import type { DraftBox } from "./drafts";
 import type { LeftDrafts } from "./left-drafts";
@@ -16,6 +16,8 @@ export interface DraftStore extends Omit<DraftBox, "asks"> {
   end: () => void;
   // Has it be as it is while the comments and the replies are those pending.
   keepTo: (comments: readonly ReviewComment[], replies: readonly Reply[]) => void;
+  // Has it be what's given, while the same is written of it.
+  keepAs: (writing: BeingWritten) => void;
   // Goes on with what a view of the workspace left, if any did, once what's pending is known.
   resume: () => void;
   // Leaves it for the workspace's next view, as this one goes.
@@ -64,6 +66,11 @@ export function draftStore(left: LeftDrafts): DraftStore {
     },
     keepTo: (comments, replies) => {
       put(stillWritten(now, { comments, replies }));
+    },
+    keepAs: (writing) => {
+      if (now.writing !== undefined && now.writing !== writing) {
+        put({ ...now, writing });
+      }
     },
     resume: () => {
       put(left.take() ?? now);

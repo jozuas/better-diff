@@ -8,9 +8,8 @@ import {
   commentTarget,
   keptComment,
   reviewComments,
-  savedIn,
-  withoutId,
 } from "../test/comments";
+import { savedIn, withoutId } from "../test/saved";
 import { rangeLabel, rangeNumbers, rangeOf, saved, targetOf } from "./comments";
 import type { CommentTarget, ReviewComment } from "./comments";
 import type { NumberedLine } from "./lines";
