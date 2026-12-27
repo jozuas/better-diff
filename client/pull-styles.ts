@@ -72,6 +72,7 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.surface1,
     },
+    since: { marginHorizontal: 10, marginBottom: 12 },
     noticeSaid: { fontSize: fonts.text, fontWeight: "600", color: theme.colors.statusWarning },
     advice: { fontSize: fonts.small, color: theme.colors.foreground },
     command: {

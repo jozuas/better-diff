@@ -107,13 +107,18 @@ export function failureSaid({ number, host }: Named, failure: GitHubFailure): Fa
       };
 }
 
-// The buttons of what says so, by their names, in their order.
-export function noticeButtons(failure?: Pick<FailureSaid, "command">): string[] {
-  if (failure === undefined) {
-    return [];
-  }
-
-  return failure.command === undefined ? ["retry"] : ["copy", "retry"];
+// The buttons of the notices over what the pull request's tab lists, by their names, in their order: those
+// of what says so, where it couldn't be read, and what shows the changes since the viewer's review, where
+// there are any.
+export function noticeButtons(
+  failure: Pick<FailureSaid, "command"> | undefined,
+  hasSince: boolean,
+): string[] {
+  return [
+    ...(failure?.command === undefined ? [] : ["copy"]),
+    ...(failure === undefined ? [] : ["retry"]),
+    ...(hasSince ? ["since"] : []),
+  ];
 }
 
 // Why something asked of GitHub of the pull request wasn't done: as GitHub says, where it refused that, and

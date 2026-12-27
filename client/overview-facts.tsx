@@ -12,6 +12,8 @@ import type { DiffQueriesOf } from "./diff-queries";
 import { EachMinute } from "./minutes";
 import { comparedSaid, commitsSaid, openedSaid, reviewsSaid, stateSaid } from "./overview-said";
 import { PullApartContext } from "./pull-apart";
+import { SinceYoursContext } from "./since-review";
+import { SinceYoursLink } from "./since-yours";
 
 export interface ChangedProps {
   branch: OfBranch;
@@ -63,6 +65,30 @@ function Said({ label, value, theme }: SaidProps): ReactElement | null {
   );
 }
 
+interface ReviewsProps {
+  read: ThreadsRead;
+  now: number;
+  theme: PluginTheme;
+}
+
+// Who reviewed it, and what's changed since the viewer did, if anything has, which it shows once pressed.
+function Reviews({ read, now, theme }: ReviewsProps): ReactElement {
+  const styles = useBarStyles(theme);
+  const isMore = useContext(SinceYoursContext) !== undefined;
+
+  return (
+    <Fact label="Reviews" styles={styles}>
+      <View style={styles.leads}>
+        <Text selectable style={styles.value}>
+          {reviewsSaid(read, now)}
+          {isMore ? " \u00B7 " : ""}
+        </Text>
+        <SinceYoursLink theme={theme} />
+      </View>
+    </Fact>
+  );
+}
+
 interface FactsProps extends ChangedProps {
   pullRequest: PullRequest;
   read: ThreadsRead;
@@ -82,7 +108,7 @@ export function Facts({ pullRequest, read, ...changed }: FactsProps): ReactEleme
             <Said label="State" value={stateSaid(read, pullRequest)} theme={theme} />
             <Changed {...changed} />
             <Said label="Compared" value={comparedSaid(pullRequest, branch.base)} theme={theme} />
-            <Said label="Reviews" value={reviewsSaid(read, now)} theme={theme} />
+            <Reviews read={read} now={now} theme={theme} />
           </>
         )}
       </EachMinute>

@@ -86,6 +86,15 @@ export function lastSince(
   return (data?.reviewed ?? reviews?.[0])?.how;
 }
 
+// What the pull request says of what's changed since the viewer's review of it, and what shows that.
+export interface SinceYours {
+  said: string;
+  onShow: () => void;
+}
+
+// The panel's, while there's any to say.
+export const SinceYoursContext = createContext<SinceYours | undefined>(undefined);
+
 // The panel's.
 export const LastSinceContext = createContext<ReviewMade["how"] | undefined>(undefined);
 

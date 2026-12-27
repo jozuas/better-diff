@@ -54,7 +54,7 @@ The Commits tab lists a branch's commits since it left its base, and the commits
 
 ### Read what changed since your review
 
-Mark each file as reviewed as you read it, and it folds away until it changes, whether it's then staged, committed or rebased. Once you've sent a review, to an agent or to GitHub, or a pull request's threads to an agent, the Commits tab has a row of the changes since: what's been done with it, committed or not, without what you'd read already.
+Mark each file as reviewed as you read it, and it folds away until it changes, whether it's then staged, committed or rebased. Once you've sent a review, to an agent or to GitHub, or a pull request's threads to an agent, the Commits tab has a row of the changes since: what's been done with it, committed or not, without what you'd read already, and the pull request you reviewed says how many files they change.
 
 ### Keyboard first
 

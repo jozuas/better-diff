@@ -14,7 +14,14 @@ import type { Controls } from "./actions";
 import { wasKeyed } from "./answering";
 import type { Server, Where } from "./apply";
 import { canStep } from "./commit-steps";
-import { committedIn, comparisonIn, listingIn, tabShown, tabTargets } from "./compared-model";
+import {
+  committedIn,
+  comparisonIn,
+  listingIn,
+  sinceReviewListed,
+  tabShown,
+  tabTargets,
+} from "./compared-model";
 import { compareTargets, comparesBy } from "./comparison";
 import { confirmation } from "./confirmation";
 import { applyAndTell, controlsStore, runBusy } from "./controls";
@@ -43,6 +50,7 @@ import type { MarkedRead } from "./reviewed-query";
 import { whileShown } from "./shown";
 import { shownFileKey } from "./shown-diffs";
 import { Sidebar } from "./sidebar";
+import { TellsSinceYours } from "./since-yours";
 import { clearSelection } from "./text-selection";
 import { RefreshOnChanges } from "./watching";
 import { useLatest } from "./web";
@@ -256,75 +264,77 @@ export function ChangesView({
       />
       <KeyboardFocusContext value={focus}>
         <ListShownContext value={tabShown(compared, sidebar.sidebarTab, hasPull)}>
-          <ReviewedFiles
-            {...where}
-            review={review}
-            read={marked}
-            committed={committedIn(compared)}
-            repositories={changes.data?.repositories}
-            shownDiffs={shownDiffs}
-            refresh={refreshNow}
-          >
-            <WithKeyStrip
-              panel={id}
-              questions={controls}
-              compares={{
-                ...comparesBy(comparisonIn(compared)),
-                steps: canStep(sidebar.selected, comparisonIn(compared)),
-              }}
-              sidebarHidden={sidebar.sidebarHidden}
-              hasPull={hasPull}
-              theme={theme}
+          <TellsSinceYours count={sinceReviewListed(compared)} onSelect={sidebar.onSelect}>
+            <ReviewedFiles
+              {...where}
+              review={review}
+              read={marked}
+              committed={committedIn(compared)}
+              repositories={changes.data?.repositories}
+              shownDiffs={shownDiffs}
+              refresh={refreshNow}
             >
-              <ReviewProvider
-                directory={directory}
-                workspace={workspace}
-                {...review}
-                compared={compared}
-                changes={changes.data}
-                open={sidebar.open}
-                onOpen={sidebar.onShowFile}
-                questions={controls}
-                keys={reviewing}
+              <WithKeyStrip
                 panel={id}
-                hideWhitespace={hideWhitespace}
-                given={given}
-                sidebar={
-                  <Sidebar
-                    {...sidebar}
-                    directory={directory}
-                    changes={changes}
-                    compared={compared}
-                    commits={commitsShown}
-                    seen={review.seen}
-                    controls={controls}
-                    refresh={refreshNow}
-                    panelWidth={panelWidth}
-                    pending={pendingShown(compared, pending)}
-                    theme={theme}
-                  />
-                }
-                sidebarHidden={sidebar.sidebarHidden}
-                onPull={() => {
-                  showing("pull")({ focus, sidebar: tabs });
+                questions={controls}
+                compares={{
+                  ...comparesBy(comparisonIn(compared)),
+                  steps: canStep(sidebar.selected, comparisonIn(compared)),
                 }}
+                sidebarHidden={sidebar.sidebarHidden}
+                hasPull={hasPull}
                 theme={theme}
               >
-                <OpenDiffs
-                  sidebar={sidebar}
-                  placeholder={placeholder}
+                <ReviewProvider
+                  directory={directory}
+                  workspace={workspace}
+                  {...review}
                   compared={compared}
-                  layout={layout}
-                  next={next}
-                  {...where}
-                  panelFind={findBar}
-                  shownDiffs={shownDiffs}
-                  controls={controls}
+                  changes={changes.data}
+                  open={sidebar.open}
+                  onOpen={sidebar.onShowFile}
+                  questions={controls}
+                  keys={reviewing}
+                  panel={id}
+                  hideWhitespace={hideWhitespace}
+                  given={given}
+                  sidebar={
+                    <Sidebar
+                      {...sidebar}
+                      directory={directory}
+                      changes={changes}
+                      compared={compared}
+                      commits={commitsShown}
+                      seen={review.seen}
+                      controls={controls}
+                      refresh={refreshNow}
+                      panelWidth={panelWidth}
+                      pending={pendingShown(compared, pending)}
+                      theme={theme}
+                    />
+                  }
+                  sidebarHidden={sidebar.sidebarHidden}
+                  onPull={() => {
+                    showing("pull")({ focus, sidebar: tabs });
+                  }}
                   theme={theme}
-                />
-              </ReviewProvider>
-            </WithKeyStrip>
-          </ReviewedFiles>
+                >
+                  <OpenDiffs
+                    sidebar={sidebar}
+                    placeholder={placeholder}
+                    compared={compared}
+                    layout={layout}
+                    next={next}
+                    {...where}
+                    panelFind={findBar}
+                    shownDiffs={shownDiffs}
+                    controls={controls}
+                    theme={theme}
+                  />
+                </ReviewProvider>
+              </WithKeyStrip>
+            </ReviewedFiles>
+          </TellsSinceYours>
         </ListShownContext>
       </KeyboardFocusContext>
     </View>

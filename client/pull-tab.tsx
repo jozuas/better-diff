@@ -22,7 +22,7 @@ import type { PullRead, PullThreads } from "./pull-context";
 import type { PullFocus } from "./pull-focus";
 import { pullMoving } from "./pull-moving";
 import type { PullMoving } from "./pull-moving";
-import { BehindNotice, PullNotice } from "./pull-notice";
+import { BehindNotice, PullNotice, SinceNotice } from "./pull-notice";
 import type { Folding } from "./pull-reviews";
 import { failureSaid, isReading, noticeButtons, pullTitle, readingSaid } from "./pull-said";
 import type { FailureSaid } from "./pull-said";
@@ -35,6 +35,7 @@ import { RepliesContext } from "./replying";
 import type { Replies } from "./replying";
 import { reviewersOf } from "./reviewers";
 import { SendsThreadsContext } from "./send-context";
+import { SinceYoursContext } from "./since-review";
 import { ThreadFocusContext } from "./thread-focus";
 import { newsOf, newsShown } from "./thread-news";
 import { pullPlaces, reachedAt, straysOf, threadsBySection } from "./thread-sections";
@@ -136,6 +137,7 @@ function useListed(
   const turns = useMemo(() => read && turnsOf(read, { notes, answered }), [read, notes, answered]);
   const news = useMemo(() => newsOf(read, seen, answered), [read, seen, answered]);
   const held = useHeld(tab, threads, news, turns);
+  const hasSince = useContext(SinceYoursContext) !== undefined;
 
   return useMemo(() => {
     const reviews = reviewersOf(read?.reviews ?? []);
@@ -144,13 +146,13 @@ function useListed(
       reviews,
       news: newsShown(read, seen, answered, held),
       listed: {
-        notice: noticeButtons(failure),
+        notice: noticeButtons(failure, hasSince),
         reviews: reviews.map(({ id }) => id),
         sections: threadsBySection(listed, turns, held),
         strays: straysOf(listed, pending),
       },
     };
-  }, [failure, read, listed, pending, seen, answered, turns, held]);
+  }, [failure, hasSince, read, listed, pending, seen, answered, turns, held]);
 }
 
 // What moves focus through the tab, showing each thread it reaches in its diff, once keys stop, or
@@ -188,7 +190,7 @@ interface ContentsProps extends ShownProps {
 }
 
 // What there is to say of the pull request: why it couldn't be read, if it couldn't, and which of its
-// commits aren't here, if any, over what was read of it, if anything was.
+// commits aren't here, if any, or else what's changed since the viewer's review of it, if anything, over what was read of it, if anything was.
 function Contents({ pull, wrong, ...props }: ContentsProps): ReactElement {
   const { read, asOf, onRefresh } = pull;
 
@@ -204,6 +206,7 @@ function Contents({ pull, wrong, ...props }: ContentsProps): ReactElement {
         />
       )}
       <BehindNotice theme={props.theme} />
+      <SinceNotice moving={props.moving} theme={props.theme} />
       {read === undefined ? null : <PullSections {...props} read={read} />}
     </>
   );

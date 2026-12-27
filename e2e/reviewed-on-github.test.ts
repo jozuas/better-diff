@@ -3,12 +3,12 @@ import { runGit, writeFile } from "../test/repository";
 import { fact, saying, showTab, sinceReviewBar, sinceReviewRow } from "./commits";
 import { askAbout, openDiscussed } from "./discussed";
 import { expect, test } from "./fixtures";
-import { heading } from "./keyboard";
+import { heading, hint } from "./keyboard";
 import { button, group, line } from "./panel";
 import { openOverview, openPullOf, pullBar } from "./pull-overview";
 import { agentItem } from "./review";
 import { changedBars, sendReview } from "./since-review";
-import { buttonIn, threadOf } from "./threads";
+import { buttonIn, showPull, threadOf } from "./threads";
 
 test("once the viewer has reviewed the pull request on GitHub, from wherever, Commits has a row of the changes since, without what its base has had meanwhile, though the branch is rebased onto that", async ({
   app,
@@ -47,6 +47,55 @@ test("once the viewer has reviewed the pull request on GitHub, from wherever, Co
   await showTab(page, "Files");
 
   await expect(group(page, "SINCE LAST REVIEW (1)")).toHaveText(["b.txt"]);
+});
+
+test("the pull request says what's changed since the viewer's review, in its overview and its tab, once its commits are here, and shows it", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await openPullOf(repository, pullRequest);
+  const said = "2 files changed since your review";
+
+  await pull.review({ author: viewer, state: "CHANGES_REQUESTED", body: "Say why" });
+  pull.push((clone) => {
+    writeFile(clone, "b.txt", "added b\nbecause\n");
+    writeFile(clone, "c.txt", "c\n");
+  });
+  await openOverview(page, app, pull);
+
+  const listed = await showPull(page);
+
+  await expect(listed.getByRole("status")).toContainText("1 commit on GitHub isn't here");
+  await expect(button(page, said)).toHaveCount(0);
+
+  runGit(repository, ["pull", "--quiet", "origin", "fix-login"]);
+
+  await expect(listed.getByRole("status")).toHaveText(said);
+  await expect(fact(pullBar(page), "Reviews")).toHaveText(
+    /^ReviewsYou requested changes .+ ago \u00B7 2 files changed since your review$/u,
+  );
+
+  await fact(pullBar(page), "Reviews").getByRole("button", { name: said }).click();
+
+  await expect(sinceReviewBar(page)).toHaveText(/^Since you requested changes /u);
+  await expect(changedBars(page)).toHaveText([/b\.txt/u, /c\.txt/u]);
+
+  await listed.getByRole("button", { name: /^#12 /u }).focus();
+  await page.keyboard.press("Enter");
+
+  await expect(pullBar(page)).toBeVisible();
+
+  await page.keyboard.press("ArrowDown");
+
+  await expect(listed.getByRole("button", { name: said })).toBeFocused();
+  await expect(hint(page, "\u21A9|Enter", "Show changes")).toBeVisible();
+
+  await page.keyboard.press("Enter");
+
+  await expect(sinceReviewBar(page)).toBeVisible();
+  await expect(listed).toBeVisible();
 });
 
 test("the changes since a review on GitHub go from its commit, though it was force-pushed away, and never here", async ({

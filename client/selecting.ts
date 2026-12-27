@@ -1,7 +1,9 @@
+import type { PullApart } from "../shared/pull-apart";
 import { headOf } from "./comparison";
 import type { Comparison } from "./comparison";
 import { worktreeGroups } from "./groups";
 import type { Changes, GroupName, WorktreeGroup } from "./groups";
+import { isBehind } from "./pull-apart";
 import { lastCalled } from "./review-starts";
 import type { ReviewMade } from "./review-starts";
 import type { Narrowed, RangeIn, Selected, SelectedIn } from "./tab-state";
@@ -61,6 +63,23 @@ export function sinceReviewText(
   return missing === undefined
     ? { label: `No changes ${since}`, files: undefined }
     : { label: `Changes ${since}`, files: undefined, missing };
+}
+
+// What the pull request says of what's changed since the viewer's last review of it on GitHub, where what's
+// changed since goes from that, given how many files have, while Commits has a row of them: nothing while
+// none has, or commits aren't here, which may have changed more, and are said to be missing then.
+export function sinceYoursSaid(
+  count: number | undefined,
+  how: ReviewMade["how"] | undefined,
+  apart: PullApart | null | undefined,
+): string | undefined {
+  const isYours = how !== undefined && how !== "review" && how !== "threads";
+
+  if (count === undefined || count === 0 || !isYours || isBehind(apart)) {
+    return undefined;
+  }
+
+  return `${filesCount(count)} changed since your review`;
 }
 
 // Whether there are uncommitted changes that Files doesn't list as such, as while something else is

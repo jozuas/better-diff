@@ -73,6 +73,16 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes, room: number) {
       lineHeight: factLine,
       color: theme.colors.foreground,
     },
+    // What's said, and what else shows that it leads to, after it, or under it.
+    leads: { flexShrink: 1, flexDirection: "row", flexWrap: "wrap" },
+    link: { borderRadius: 4 },
+    linkText: {
+      fontSize: fonts.small,
+      lineHeight: factLine,
+      color: theme.colors.foreground,
+      textDecorationLine: "underline",
+    },
+    linkOver: { color: theme.colors.foregroundMuted },
     copy: { marginVertical: (factLine - fonts.button) / 2 },
     copied: {
       fontSize: fonts.small,

@@ -17,6 +17,7 @@ import {
   seenOf,
   selectedOf,
   sinceReviewText,
+  sinceYoursSaid,
   uncommittedCount,
   uncommittedText,
   uncommittedUnlisted,
@@ -84,6 +85,29 @@ test("while commits are missing, the row of the changes since the last review ne
     { label: "Changes since last review", files: "3 files" },
     "Changes since last review",
   ]);
+});
+
+test("what's changed since the viewer's review on GitHub is said on the pull request, whatever that did, by how many files it changes", () => {
+  const given = ["approved", "changesRequested", "commented", "dismissed"] as const;
+
+  expect(given.map((how) => sinceYoursSaid(4, how, { behind: 0, ahead: 2 }))).toStrictEqual(
+    given.map(() => "4 files changed since your review"),
+  );
+  expect(sinceYoursSaid(1, "approved", here)).toBe("1 file changed since your review");
+});
+
+test("nothing's said on the pull request of what's changed since the viewer's review where nothing is, Commits has no row of it, that's of what was sent to an agent, or commits are missing", () => {
+  const said = [
+    sinceYoursSaid(0, "approved", { behind: 0, ahead: 0 }),
+    sinceYoursSaid(here, "approved", { behind: 0, ahead: 0 }),
+    sinceYoursSaid(4, "review", { behind: 0, ahead: 0 }),
+    sinceYoursSaid(4, "threads", { behind: 0, ahead: 0 }),
+    sinceYoursSaid(4, review, { behind: 0, ahead: 0 }),
+    sinceYoursSaid(4, "approved", { behind: 1, ahead: 0 }),
+    sinceYoursSaid(4, "approved", null),
+  ];
+
+  expect(said).toStrictEqual(said.map(() => here));
 });
 
 test.each<[number | undefined, Selected | undefined, boolean]>([

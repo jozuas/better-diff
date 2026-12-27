@@ -17,6 +17,7 @@ import { asOfSaid } from "./pull-said";
 import type { FailureSaid } from "./pull-said";
 import { usePullStyles } from "./pull-styles";
 import { SaidText } from "./said-text";
+import { SinceYoursContext } from "./since-review";
 import { pullItemCommand } from "./thread-keys";
 import type { PullPlace } from "./thread-sections";
 import { Told } from "./told";
@@ -24,9 +25,10 @@ import { onMac } from "./web";
 
 interface NoticeButtonProps {
   place: PullPlace;
-  // What it says, and what it's called.
+  // What it says, and what it's called, and what pressing it does, where that isn't what it's called.
   label: string;
   name: string;
+  does?: string;
   disabled?: boolean;
   onPress: () => void;
   moving: PullMoving;
@@ -38,6 +40,7 @@ function NoticeButton({
   place,
   label,
   name,
+  does = name,
   disabled = false,
   onPress,
   moving: { focus, movesFrom, leadsFrom },
@@ -60,7 +63,7 @@ function NoticeButton({
       label={name}
       hints={() =>
         pullHintsIn.item(
-          { enter: disabled ? undefined : name, onGitHub: false, ...leadsFrom(place) },
+          { enter: disabled ? undefined : does, onGitHub: false, ...leadsFrom(place) },
           onMac(),
         )
       }
@@ -188,6 +191,30 @@ export function BehindNotice({ theme }: { theme: PluginTheme }): ReactElement | 
       <Text selectable style={styles.advice}>
         Pull the branch to see what they change.
       </Text>
+    </View>
+  );
+}
+
+// What's changed since the viewer's review, while anything has and the pull request has no commits that
+// aren't here, which it shows once pressed.
+export function SinceNotice({
+  moving,
+  theme,
+}: Pick<NoticeButtonProps, "moving" | "theme">): ReactElement | null {
+  const styles = usePullStyles(theme);
+  const since = useContext(SinceYoursContext);
+
+  return since === undefined ? null : (
+    <View role="status" style={styles.since}>
+      <NoticeButton
+        place="notice:since"
+        label={since.said}
+        name={since.said}
+        does="Show changes"
+        onPress={since.onShow}
+        moving={moving}
+        theme={theme}
+      />
     </View>
   );
 }

@@ -77,12 +77,18 @@ test.each<[GitHubFailure, FailureSaid, string[]]>([
   "where the pull request can't be read, as %o, it's said why in the plugin's words, with what to do about it, and to try again",
   (failure, said, buttons) => {
     expect(failureSaid(pullRequest, failure)).toStrictEqual(said);
-    expect(noticeButtons(said)).toStrictEqual(buttons);
+    expect(noticeButtons(said, false)).toStrictEqual(buttons);
   },
 );
 
-test("nothing's to be tried again of a pull request that was read", () => {
-  expect(noticeButtons()).toStrictEqual([]);
+test("nothing's to be tried again of a pull request that was read, but what's changed since the viewer's review can be shown, as it can under why it couldn't be read since", () => {
+  expect(noticeButtons(undefined, false)).toStrictEqual([]);
+  expect(noticeButtons(undefined, true)).toStrictEqual(["since"]);
+  expect(noticeButtons({ command: "gh auth login" }, true)).toStrictEqual([
+    "copy",
+    "retry",
+    "since",
+  ]);
 });
 
 test("a pull request is named by its number, and by its title once it's read", () => {
