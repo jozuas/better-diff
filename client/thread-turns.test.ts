@@ -7,6 +7,7 @@ import { pullThread, pullThreads, threadComment } from "../test/pull-threads";
 import {
   isHidden,
   isNew,
+  isUnanswered,
   isUnresolved,
   isWaiting,
   lastSaid,
@@ -187,4 +188,29 @@ test("a thread the viewer resolved is new no more, and one someone else did stil
   expect(isNew(thread, viewer, 0)).toBe(false);
   expect(isNew({ ...thread, resolvedBy: "bob" }, viewer, 0)).toBe(true);
   expect(isNew({ ...thread, isResolved: false }, viewer, 0)).toBe(true);
+});
+
+test.each<[string[], Partial<PullThread>, boolean]>([
+  [["ada"], { resolvedBy: "grace" }, true],
+  [["ada", "grace", "ada"], { resolvedBy: "grace" }, true],
+  [["ada", "grace", "ada"], { resolvedBy: "bob" }, true],
+  [["ada", "grace"], { resolvedBy: "grace" }, false],
+  [["grace", "ada"], { resolvedBy: "grace" }, false],
+  [["ada"], { resolvedBy: "ada" }, false],
+  [["ada"], { resolvedBy: null }, false],
+  [["ada"], { resolvedBy: "grace", isResolved: false }, false],
+  [[], { resolvedBy: "grace" }, false],
+])(
+  "a thread %j wrote in, one after another, that's as %j, was resolved without a word after ada's, who started it: %s",
+  (authors, given, unanswered) => {
+    expect(isUnanswered(threadBy(authors, { isResolved: true, ...given }), viewer)).toBe(
+      unanswered,
+    );
+  },
+);
+
+test("a word GitHub hides answers nobody", () => {
+  const thread = threadBy(["ada", "grace"], { isResolved: true, resolvedBy: "grace" });
+
+  expect(isUnanswered(hiding(thread, 1), viewer)).toBe(true);
 });

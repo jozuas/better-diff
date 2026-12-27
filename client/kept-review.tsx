@@ -52,6 +52,7 @@ function ReviewShown({ shown, reviewed, onChange, children }: ReviewShownProps):
       messageTo: shown.messageTo,
       reviewed,
       marks: shown.marks,
+      seen: shown.seen ?? [],
       onChange: change,
     }),
     [shown, reviewed, change],

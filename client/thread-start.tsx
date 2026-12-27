@@ -18,8 +18,9 @@ import { starterOf, threadStart } from "./thread-said";
 // A thread, as the pull request's tab lists it.
 export interface ThreadProps {
   listed: ListedThread;
-  // The section it's listed in, and whether there's something in it the viewer hasn't answered yet.
+  // The section it's listed in, who reads it, and whether there's something new in it for them.
   section: ThreadSection;
+  viewer: string;
   isNew: boolean;
   theme: PluginTheme;
 }
@@ -56,9 +57,15 @@ export function Where({ listed, theme }: Pick<ThreadProps, "listed" | "theme">):
 }
 
 // What a thread's marked with, if anything.
-export function Marks({ listed, section, theme }: Omit<ThreadProps, "isNew">): ReactElement | null {
+export function Marks({
+  listed,
+  section,
+  viewer,
+  theme,
+}: Omit<ThreadProps, "isNew">): ReactElement | null {
   const styles = usePullStyles(theme);
-  const marks = marksOf(listed, section, isBehind(useContext(PullApartContext)));
+  const isBehindNow = isBehind(useContext(PullApartContext));
+  const marks = marksOf(listed, section, { viewer, isBehind: isBehindNow });
 
   return marks.length === 0 ? null : (
     <View style={styles.marks}>
@@ -76,7 +83,7 @@ interface SentProps {
   sentTo: string;
 }
 
-type ThreadStartProps = Omit<ThreadProps, "section"> & SentProps;
+type ThreadStartProps = Omit<ThreadProps, "section" | "viewer"> & SentProps;
 
 // How a thread starts, and of the answers to it, how the last does, and how many comments it has, and
 // which agent it was sent to.

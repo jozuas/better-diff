@@ -1,14 +1,8 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import {
-  addressee,
-  commentBody,
-  mark,
-  reviewChange,
-  reviewComments,
-  reviewedWorktree,
-} from "../test/comments";
+import { addressee, commentBody, mark, reviewChange, reviewComments } from "../test/comments";
+import { reviewedWorktree } from "../test/review-parts";
 import {
   changedBy,
   noReview,

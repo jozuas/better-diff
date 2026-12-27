@@ -86,17 +86,28 @@ const addressee = z.union([z.literal("agent"), z.int().positive()]);
 
 export type Addressee = z.infer<typeof addressee>;
 
+// A thread of a pull request, by GitHub's ID, that the viewer's been on since someone else resolved it,
+// and the ID of its last comment then, as one after it is news.
+const seenThread = z.object({ thread: z.string(), last: z.string() });
+
+export type SeenThread = z.infer<typeof seenThread>;
+
+// How many of those a workspace keeps, the latest.
+const seenKept = 200;
+
 // The review comments pending on a workspace, in the order of their ids, which is the order they
 // were made in, and the message they're to be sent with, with whom it was started for, while it says
 // anything, and that's known, and the worktree as the last review was sent of it: none before the
 // first, or where it couldn't be kept. And the files marked as reviewed, the latest last: none in what
-// a workspace kept before files could be marked.
+// a workspace kept before files could be marked. And the resolved
+// threads the viewer's been on, the latest last, once there are any.
 export const review = z.object({
   comments: z.array(reviewComment),
   message: z.string(),
   messageTo: addressee.exactOptional(),
   reviewed: reviewedWorktree.exactOptional(),
   marks: marks.default([]),
+  seen: z.array(seenThread).exactOptional(),
 });
 
 export type Review = z.infer<typeof review>;
@@ -155,6 +166,8 @@ export const reviewChange = z.discriminatedUnion("kind", [
   // Files marked as reviewed, as they are, and those at the paths unmarked, however they were.
   z.object({ kind: z.literal("mark"), marks }),
   z.object({ kind: z.literal("unmark"), paths: z.array(z.string()) }),
+  // A resolved thread the viewer's been on, as it is.
+  z.object({ kind: z.literal("seen"), thread: seenThread }),
 ]);
 
 export type ReviewChange = z.infer<typeof reviewChange>;
@@ -219,8 +232,8 @@ function added(comments: readonly ReviewComment[], comment: ReviewComment): Revi
 }
 
 // The review once the comments are sent, of the worktree as it was then, if it was kept. The files
-// marked stay so, but what's changed since then is read from the worktree reviewed, rather than from
-// how any was marked before, unless that's still the one it was.
+// marked stay so, and so do the threads the viewer's been on, but what's changed since then is read from
+// the worktree reviewed, rather than from how any was marked before, unless that's still the one it was.
 function sentFrom(
   current: Review,
   { comments: sent, reviewed }: Extract<ReviewChange, { kind: "sent" }>,
@@ -287,6 +300,11 @@ function withRestored(
   return bodyOf(current.message) === undefined ? saying(now, { ...to, text: message }) : now;
 }
 
+// The threads the viewer's been on with one after them, each once, as many as a workspace keeps.
+function seenAlso(before: readonly SeenThread[], now: SeenThread): SeenThread[] {
+  return [...before.filter(({ thread }) => thread !== now.thread), now].slice(-seenKept);
+}
+
 // The review once the change is made.
 function changed(current: Review, change: ReviewChange): Review {
   const { comments, message } = current;
@@ -313,6 +331,10 @@ function changed(current: Review, change: ReviewChange): Review {
 
   if (change.kind === "mark" || change.kind === "unmark") {
     return remarked(current, change);
+  }
+
+  if (change.kind === "seen") {
+    return { ...current, seen: seenAlso(current.seen ?? [], change.thread) };
   }
 
   return withRestored(current, change);

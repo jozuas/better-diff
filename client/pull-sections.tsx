@@ -16,9 +16,9 @@ import type { Folding } from "./pull-reviews";
 import { usePullStyles } from "./pull-styles";
 import { threadKey, unresolvedOf } from "./pull-threads";
 import { SendUnresolved } from "./send-buttons";
+import { freshIn } from "./thread-news";
 import { sectionHeading, threadSections, threadsShown } from "./thread-sections";
 import type { PullListed } from "./thread-sections";
-import { isNew, lastWordOf } from "./thread-turns";
 
 // Which sections are collapsed, and what collapses one, or expands it.
 export interface Collapsing {
@@ -29,6 +29,8 @@ export interface Collapsing {
 interface SectionProps extends Collapsing {
   section: PullSection;
   count: number;
+  // How many of them its heading says there's something new in.
+  fresh?: number;
   moving: PullMoving;
   theme: PluginTheme;
   children: ReactNode;
@@ -38,17 +40,20 @@ interface SectionProps extends Collapsing {
 function Section({
   section,
   count,
+  fresh,
   collapsed,
   onToggle,
   moving,
   theme,
   children,
 }: SectionProps): ReactElement | null {
+  const heading = sectionHeading(section, count, fresh);
+
   return count === 0 ? null : (
     <>
       <PullHeading
         section={section}
-        count={count}
+        heading={heading}
         expanded={!collapsed.includes(section)}
         onToggle={() => {
           onToggle(section);
@@ -56,7 +61,7 @@ function Section({
         moving={moving}
         theme={theme}
       />
-      <View role="list" accessibilityLabel={sectionHeading(section, count)}>
+      <View role="list" accessibilityLabel={heading}>
         {children}
       </View>
     </>
@@ -129,6 +134,8 @@ interface PullSectionsProps extends Omit<ListingProps, "threads">, Collapsing, F
   listed: PullListed;
   // The reviews to list, a reviewer's each.
   reviews: readonly PullReview[];
+  // The threads there's something new in, by their IDs.
+  news: ReadonlySet<string>;
   // The places keys move focus through, as they show.
   order: readonly ListPlace[];
 }
@@ -139,6 +146,7 @@ export function PullSections({
   threads: { listed: all, onShow, onReach, onResolve },
   read,
   reviews,
+  news,
   listed: { sections, strays },
   collapsed,
   onToggle,
@@ -150,7 +158,6 @@ export function PullSections({
   const { moving, theme, replies } = listing;
   const styles = usePullStyles(theme);
   const { viewer } = read;
-  const lastWord = useMemo(() => lastWordOf(read), [read]);
   const shared = { collapsed, onToggle, moving, theme };
 
   const threads = useMemo(() => ({ onShow, onReach, onResolve }), [onShow, onReach, onResolve]);
@@ -165,13 +172,20 @@ export function PullSections({
         </View>
       )}
       {threadSections.map((section) => (
-        <Section key={section} section={section} count={sections[section].length} {...shared}>
+        <Section
+          key={section}
+          section={section}
+          count={sections[section].length}
+          fresh={freshIn(section, sections[section], news)}
+          {...shared}
+        >
           {threadsShown(sections[section], collapsed.includes(section), replies).map((each) => (
             <ListedThreadItem
               key={each.thread.id}
               listed={each}
               section={section}
-              isNew={isNew(each.thread, viewer, lastWord)}
+              viewer={viewer}
+              isNew={news.has(each.thread.id)}
               isUnfolded={unfolded.has(threadKey(each.thread))}
               onFold={onFold}
               threads={threads}

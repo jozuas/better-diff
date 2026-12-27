@@ -10,13 +10,11 @@ import { PullItem } from "./pull-item";
 import type { PullMoving } from "./pull-moving";
 import { useStyles } from "./sidebar-styles";
 import { pullItemCommand } from "./thread-keys";
-import { sectionHeading } from "./thread-sections";
 import { onMac } from "./web";
 
 interface PullHeadingProps {
   section: PullSection;
-  // How many it lists.
-  count: number;
+  heading: string;
   expanded: boolean;
   onToggle: () => void;
   moving: PullMoving;
@@ -27,7 +25,7 @@ interface PullHeadingProps {
 // and ← do.
 export function PullHeading({
   section,
-  count,
+  heading,
   expanded,
   onToggle,
   moving: { focus, movesFrom, leadsFrom },
@@ -36,7 +34,6 @@ export function PullHeading({
   const styles = useStyles(theme);
   const place = `heading:${section}` as const;
   const id = useId();
-  const heading = sectionHeading(section, count);
 
   useCommands(id, "pullItem", (command) => {
     pullItemCommand(command, {

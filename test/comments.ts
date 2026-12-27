@@ -8,10 +8,11 @@ import type { NumberedLine } from "../client/lines";
 import type { Numbering } from "../client/numbering";
 import type { diffRpc } from "../shared/diff";
 import { changedBy, noReview, review } from "../shared/review";
-import type { Addressee, Mark, ReviewChange, ReviewedWorktree } from "../shared/review";
+import type { Addressee, Mark, ReviewChange } from "../shared/review";
 import { filePath } from "./file-names";
 import { hunkLines } from "./hunk-lines";
 import { mergeBase } from "./merge-base";
+import { reviewedWorktree, seenThread } from "./review-parts";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -82,12 +83,6 @@ export const keptComment = review.shape.comments.element;
 // A comment's id, few, so that changes are often of the same comment.
 const commentId = fc.integer({ min: 1, max: 20 });
 
-// The worktree as a review was sent of it.
-export const reviewedWorktree: fc.Arbitrary<ReviewedWorktree> = fc.record(
-  { tree: fc.constantFrom("7777aaaa", "8888bbbb"), sent: fc.integer({ min: 0, max: 3 }) },
-  { noNullPrototype: true },
-);
-
 // A file marked as reviewed, as one of few versions, so that a file's often marked as it was before,
 // or again as another.
 export const mark: fc.Arbitrary<Mark> = fc.record(
@@ -144,6 +139,7 @@ export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
     { kind: fc.constant("unmark" as const), paths: fc.array(path, { maxLength: 2 }) },
     { noNullPrototype: true },
   ),
+  fc.record({ kind: fc.constant("seen" as const), thread: seenThread }, { noNullPrototype: true }),
 );
 
 // Pending comments, each with an id of its own, in the order they were made, which is the order of

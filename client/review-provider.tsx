@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { useMemo } from "react";
+import { useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 
 import { commentIn, replyIn } from "./being-written";
 import { CommentedDiffs } from "./commented-diffs";
@@ -9,18 +9,40 @@ import { ListedFiles } from "./listed-files";
 import type { ListedFilesProps } from "./listed-files";
 import { NotedPlaces } from "./noted-places";
 import { PlacedThreads } from "./placed-threads";
+import { PullReadContext } from "./pull-context";
 import { Reviewing } from "./review";
 import type { ReviewProviderProps } from "./review";
 import { ThreadSending } from "./send-threads";
 import { markedThread, ThreadFocusContext, threadFocus } from "./thread-focus";
+import { seenOn } from "./thread-news";
+import type { ReviewState } from "./workspace-review";
+
+type SeenThreadsProps = Pick<ReviewState, "seen" | "onChange">;
+
+// Has the workspace keep the resolved threads the viewer goes to, where there's something new in them,
+// once what shows them has rendered with focus there.
+function SeenThreads({ seen, onChange }: SeenThreadsProps): null {
+  const { read } = useContext(PullReadContext);
+  const focused = useContext(ThreadFocusContext);
+  const id = useSyncExternalStore(focused.subscribe, focused.state);
+  const thread = useMemo(() => seenOn(id, read, seen), [id, read, seen]);
+
+  useEffect(() => {
+    if (thread !== undefined) {
+      onChange({ kind: "seen", thread });
+    }
+  }, [thread, onChange]);
+
+  return null;
+}
 
 interface ProvidedProps
-  extends ReviewProviderProps, Pick<ListedFilesProps, "compared" | "changes"> {}
+  extends ReviewProviderProps, SeenThreadsProps, Pick<ListedFilesProps, "compared" | "changes"> {}
 
 // The review, with the pull request's threads where they are here, which of them has focus, what sends
 // them to an agent, what's being written, what's read of the files that comments are on, and where
 // those go on the pull request.
-export function ReviewProvider({ compared, changes, ...props }: ProvidedProps): ReactElement {
+export function ReviewProvider({ compared, changes, seen, ...props }: ProvidedProps): ReactElement {
   const focused = useMemo(() => threadFocus(), []);
 
   useListener(props.panel, "focusin", ({ target }) => {
@@ -29,6 +51,7 @@ export function ReviewProvider({ compared, changes, ...props }: ProvidedProps): 
 
   return (
     <ThreadFocusContext value={focused}>
+      <SeenThreads seen={seen} onChange={props.onChange} />
       <Drafts {...props}>
         {(drafting) => (
           <ListedFiles

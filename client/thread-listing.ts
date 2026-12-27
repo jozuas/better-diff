@@ -3,7 +3,16 @@ import type { CommentTarget } from "./comments";
 import type { ThreadSection } from "./groups";
 import { unresolvedOf } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
-import { authorOf, commentStart, lastReply, markOf, starterOf, threadStart } from "./thread-said";
+import {
+  authorOf,
+  commentStart,
+  lastReply,
+  markOf,
+  resolvedSaid,
+  starterOf,
+  threadStart,
+} from "./thread-said";
+import { isUnanswered } from "./thread-turns";
 
 // Why a thread shows under no line here.
 const unplaced = {
@@ -39,21 +48,46 @@ export function wholeWhere(listed: Pick<ListedThread, "target" | "path">): strin
   return line === undefined ? listed.path : `${listed.path}:${line}`;
 }
 
-// What a thread's row is marked with, in the section it's in: that it's resolved, or no longer is, where
-// that section's threads aren't, or are, why it's on no line here, and what the thread's marked as there:
-// how its lines have changed, or that it's on none of the pull request's any more, by whether that has
-// commits that aren't here.
+// What a thread's marked with for being resolved, or no longer being, in the section it's in: who resolved
+// one the viewer started without answering them, and else nothing, where that section's threads all are,
+// or none is.
+function resolvingMark(
+  thread: ListedThread["thread"],
+  section: ThreadSection,
+  viewer: string,
+): string | undefined {
+  if (isUnanswered(thread, viewer)) {
+    return `${resolvedSaid(thread)}, no reply`;
+  }
+
+  const { isResolved } = thread;
+
+  if (isResolved === (section === "resolved")) {
+    return undefined;
+  }
+
+  return isResolved ? "Resolved" : "Unresolved";
+}
+
+// Who reads the threads, and whether the pull request has commits that aren't here.
+interface Reading {
+  viewer: string;
+  isBehind: boolean;
+}
+
+// What a thread's row is marked with, in the section it's in, as the viewer reads it: that it's resolved,
+// or no longer is, why it's on no line here, and what the thread's marked as there: how its lines have
+// changed, or that it's on none of the pull request's any more.
 export function marksOf(
   { thread, place }: Pick<ListedThread, "thread" | "place">,
   section: ThreadSection,
-  isBehind: boolean,
+  { viewer, isBehind }: Reading,
 ): string[] {
-  const { isResolved } = thread;
-  const inPlace = isResolved === (section === "resolved");
+  const resolving = resolvingMark(thread, section, viewer);
   const mark = markOf(thread, place, isBehind);
 
   return [
-    ...(inPlace ? [] : [isResolved ? "Resolved" : "Unresolved"]),
+    ...(resolving === undefined ? [] : [resolving]),
     ...(place?.kind === "nowhere" ? [unplaced[place.why]] : []),
     ...(mark === undefined ? [] : [mark]),
   ];
@@ -127,13 +161,11 @@ export function repliesSaid(
       };
 }
 
-// All that a thread's row says, as it's read aloud, by whether the pull request has commits that aren't
-// here.
+// All that a thread's row says, as it's read aloud.
 export function rowLabel(
   listed: Pick<ListedThread, "thread" | "target" | "path" | "place">,
   section: ThreadSection,
-  isNew: boolean,
-  isBehind: boolean,
+  { isNew, viewer, isBehind }: Reading & { isNew: boolean },
 ): string {
   const { thread } = listed;
   const replies = repliesSaid(thread);
@@ -142,7 +174,7 @@ export function rowLabel(
     `${starterOf(thread)} on ${whereRead(listed)}: ${threadStart(thread)}`,
     ...(replies === undefined ? [] : [`${replies.count}, the last by ${replies.author}`]),
     ...(isNew ? ["new"] : []),
-    ...marksOf(listed, section, isBehind),
+    ...marksOf(listed, section, { viewer, isBehind }),
   ].join(", ");
 }
 

@@ -28,9 +28,12 @@ const titles: Record<PullSection, string> = {
   hidden: "HIDDEN",
 };
 
-// A section's heading, with how many it lists.
-export function sectionHeading(section: PullSection, count: number): string {
-  return `${titles[section]} (${count})`;
+// A section's heading, with how many it lists, and how many of them there's something new in, where that's
+// said there.
+export function sectionHeading(section: PullSection, count: number, fresh = 0): string {
+  const heading = `${titles[section]} (${count})`;
+
+  return fresh === 0 ? heading : `${heading} · ${fresh} new`;
 }
 
 // The section a thread's in, by whose turn it is.
@@ -49,18 +52,20 @@ function sectionOf(thread: ListedThread["thread"], turns: Turns): ThreadSection 
 }
 
 // A thread kept in the section it was in as focus came to it, by its ID, until focus leaves it: in none
-// where it wasn't listed then.
+// where it wasn't listed then. And whether there was something new in it then.
 export interface HeldThread {
   id: string;
   section: ThreadSection | undefined;
+  isNew: boolean;
 }
 
-// The thread to hold while the one with the ID has focus, if one does, given the one held before: the
-// same while it's still that one.
+// The thread to hold while the one with the ID has focus, if one does, given the one held before, and
+// those there's something new in, by their IDs: the same while it's still that one.
 export function heldOf(
   held: HeldThread | undefined,
   focused: string | undefined,
   listed: readonly ListedThread[],
+  news: ReadonlySet<string>,
   turns?: Turns,
 ): HeldThread | undefined {
   if (held?.id === focused) {
@@ -74,6 +79,7 @@ export function heldOf(
     : {
         id: focused,
         section: thread === undefined || turns === undefined ? undefined : sectionOf(thread, turns),
+        isNew: news.has(focused),
       };
 }
 

@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { reviewedWorktree } from "../test/comments";
+import { reviewedWorktree } from "../test/review-parts";
 import { laterReview, reviewKey } from "../test/review-writes";
 import { isUnreadable, pendingIn, reviewedIn, sameReviewed, toldIn } from "./kept-review";
 import { noReview } from "./review";

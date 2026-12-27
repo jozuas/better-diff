@@ -1,0 +1,83 @@
+import type { PullThread, ThreadsRead } from "../shared/pull-threads";
+import type { SeenThread } from "../shared/review";
+import type { ThreadSection } from "./groups";
+import { lastOf } from "./handed";
+import type { ListedThread } from "./pull-threads";
+import type { HeldThread } from "./thread-sections";
+import { isNew, isUnanswered, isWaiting, lastWordOf } from "./thread-turns";
+import type { Reader } from "./thread-turns";
+
+type Read = Pick<ThreadsRead, "viewer" | "isOwn" | "threads" | "reviews">;
+
+// Whether a thread's resolved, and nobody waits in it for the viewer, so that all there is to do with
+// what's new in it is to go to it.
+function isOver(thread: PullThread, reader: Reader): boolean {
+  return thread.isResolved && !isWaiting(thread, reader);
+}
+
+function isSeen(thread: PullThread, seen: readonly SeenThread[]): boolean {
+  const last = lastOf(thread);
+
+  return seen.some((each) => each.thread === thread.id && each.last === last);
+}
+
+// The threads there's something new in for the viewer, by their IDs: a comment of someone else's since
+// the viewer's last word on the pull request, or that someone else resolved theirs without a word, but
+// for those that are over that the viewer's been on since.
+export function newsOf(read: Read | undefined, seen: readonly SeenThread[]): ReadonlySet<string> {
+  if (read === undefined) {
+    return new Set();
+  }
+
+  const { viewer, threads } = read;
+  const lastWord = lastWordOf(read);
+
+  const news = threads.filter(
+    (thread) =>
+      (isNew(thread, viewer, lastWord) || isUnanswered(thread, viewer)) &&
+      !(isOver(thread, read) && isSeen(thread, seen)),
+  );
+
+  return new Set(news.map(({ id }) => id));
+}
+
+// The same, while focus is on the thread held, which stays new until focus leaves it, where it was as
+// focus came to it.
+export function newsShown(
+  read: Read | undefined,
+  seen: readonly SeenThread[],
+  held?: HeldThread,
+): ReadonlySet<string> {
+  return newsOf(
+    read,
+    held?.isNew === true ? seen.filter(({ thread }) => thread !== held.id) : seen,
+  );
+}
+
+// What the workspace is to keep of the thread the viewer's on, by its ID, if it's one that's over with
+// something new in it.
+export function seenOn(
+  focused: string | undefined,
+  read: Read | undefined,
+  seen: readonly SeenThread[],
+): SeenThread | undefined {
+  if (read === undefined) {
+    return undefined;
+  }
+
+  const thread = read.threads.find(({ id }) => id === focused);
+
+  return thread !== undefined && isOver(thread, read) && newsOf(read, seen).has(thread.id)
+    ? { thread: thread.id, last: lastOf(thread) }
+    : undefined;
+}
+
+// How many of a section's threads its heading says there's something new in: of the resolved ones, which
+// are out of sight at first.
+export function freshIn(
+  section: ThreadSection,
+  threads: readonly Pick<ListedThread, "thread">[],
+  news: ReadonlySet<string>,
+): number {
+  return section === "resolved" ? threads.filter(({ thread }) => news.has(thread.id)).length : 0;
+}

@@ -196,6 +196,7 @@ interface ThreadRowProps extends ListedThreadProps {
 function ThreadRow({
   listed,
   section,
+  viewer,
   isNew,
   isUnfolded,
   onFold,
@@ -214,6 +215,7 @@ function ThreadRow({
   const sentTo = useId();
   const pending = useId();
   const { notes, onSend } = useContext(SendsThreadsContext);
+  const apart = useContext(PullApartContext);
   const unfolded = unfoldedIn(listed, isUnfolded);
 
   function reply(): void {
@@ -238,7 +240,7 @@ function ThreadRow({
   return (
     <PullRow
       label={threadLabel(thread)}
-      says={rowLabel(listed, section, isNew, isBehind(useContext(PullApartContext)))}
+      says={rowLabel(listed, section, { viewer, isNew, isBehind: isBehind(apart) })}
       place={place}
       keys="threadItem"
       onCommand={(command, own) =>
@@ -310,7 +312,7 @@ function ThreadRow({
       theme={theme}
     >
       <Where listed={listed} theme={theme} />
-      <Marks listed={listed} section={section} theme={theme} />
+      <Marks listed={listed} section={section} viewer={viewer} theme={theme} />
       {unfolded === true ? null : (
         <ThreadStart listed={listed} isNew={isNew} sentTo={sentTo} theme={theme} />
       )}

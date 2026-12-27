@@ -82,6 +82,23 @@ export function newIn(
     : said(thread).filter(({ author, written }) => author !== viewer && written > lastWord);
 }
 
+// Whether someone else resolved a thread the viewer started, with nothing said since the viewer's last
+// word in it, where GitHub says who did.
+export function isUnanswered(
+  thread: Pick<PullThread, "comments" | "isResolved" | "resolvedBy">,
+  viewer: string,
+): boolean {
+  const { comments, isResolved, resolvedBy } = thread;
+
+  return (
+    isResolved &&
+    resolvedBy !== null &&
+    resolvedBy !== viewer &&
+    comments[0]?.author === viewer &&
+    said(thread).at(-1)?.author === viewer
+  );
+}
+
 // Whether there are any.
 export function isNew(...read: Parameters<typeof newIn>): boolean {
   return newIn(...read).length > 0;

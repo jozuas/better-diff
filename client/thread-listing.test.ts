@@ -20,6 +20,9 @@ import { markOf } from "./thread-said";
 const target = { path: "src/a.txt", side: "new", line: 3 } as const;
 const lineRange = { ...target, start: { side: "new", line: 1 } } as const;
 
+// Ada reads them, with all of the pull request's commits here.
+const reading = { viewer: "ada", isBehind: false };
+
 // A thread of src/a.txt, on the line, or lines, or until it's known where it is, on none.
 function listedAt(at: ListedThread["target"], given: Partial<ListedThread> = {}): ListedThread {
   return {
@@ -61,7 +64,7 @@ test.each([
   ["missing", "Its commit couldn't be fetched"],
   ["unread", "Its file couldn't be read"],
 ] as const)("a thread without a line here, as for %s, says why", (why, said) => {
-  expect(marksOf(nowhere(why), "unresolved", false)).toStrictEqual([said]);
+  expect(marksOf(nowhere(why), "unresolved", reading)).toStrictEqual([said]);
 });
 
 test("a thread says whether it's resolved where the others of its section aren't as it is", () => {
@@ -69,16 +72,37 @@ test("a thread says whether it's resolved where the others of its section aren't
   const open = listedAt(target);
   const sections = ["waiting", "unresolved", "resolved"] as const;
 
-  expect(sections.map((section) => marksOf(resolved, section, false))).toStrictEqual([
+  expect(sections.map((section) => marksOf(resolved, section, reading))).toStrictEqual([
     ["Resolved"],
     ["Resolved"],
     [],
   ]);
-  expect(sections.map((section) => marksOf(open, section, false))).toStrictEqual([
+  expect(sections.map((section) => marksOf(open, section, reading))).toStrictEqual([
     [],
     [],
     ["Unresolved"],
   ]);
+});
+
+test("a thread the viewer started that someone else resolved without a word says who did, in any section, and one resolved with a word, or by the viewer, says nothing more", () => {
+  const silently = pullThread({ isResolved: true, resolvedBy: "grace" });
+  const reads = ["resolved", "unresolved"] as const;
+
+  expect(
+    reads.map((section) => marksOf(listedAt(target, { thread: silently }), section, reading)),
+  ).toStrictEqual([["Resolved by grace, no reply"], ["Resolved by grace, no reply"]]);
+
+  const others = [
+    { ...silently, comments: [threadComment(), threadComment({ author: "grace" })] },
+    { ...silently, resolvedBy: "ada" },
+  ];
+
+  expect(
+    others.flatMap((thread) => marksOf(listedAt(target, { thread }), "resolved", reading)),
+  ).toStrictEqual([]);
+  expect(
+    rowLabel(listedAt(target, { thread: silently }), "resolved", { ...reading, isNew: true }),
+  ).toBe("ada on line 3 of src/a.txt: Why?, new, Resolved by grace, no reply");
 });
 
 test("a thread the pull request has moved on from says it's outdated, after what else it says", () => {
@@ -90,11 +114,9 @@ test("a thread the pull request has moved on from says it's outdated, after what
     position: { ...position, now: null },
   });
 
-  expect(marksOf({ thread: gone, place: nowhere("gone").place }, "waiting", false)).toStrictEqual([
-    "Resolved",
-    "Its line is gone",
-    "Outdated",
-  ]);
+  expect(marksOf({ thread: gone, place: nowhere("gone").place }, "waiting", reading)).toStrictEqual(
+    ["Resolved", "Its line is gone", "Outdated"],
+  );
 });
 
 test("a thread whose lines have changed since says so in its row as it does under them, and beside that it's resolved", () => {
@@ -112,9 +134,11 @@ test("a thread whose lines have changed since says so in its row as it does unde
   const thread = pullThread();
 
   expect(markOf(thread, place, false)).toBe("Changed, not committed");
-  expect(marksOf({ thread, place }, "unresolved", false)).toStrictEqual(["Changed, not committed"]);
+  expect(marksOf({ thread, place }, "unresolved", reading)).toStrictEqual([
+    "Changed, not committed",
+  ]);
   expect(
-    marksOf({ thread: pullThread({ isResolved: true }), place }, "waiting", false),
+    marksOf({ thread: pullThread({ isResolved: true }), place }, "waiting", reading),
   ).toStrictEqual(["Resolved", "Changed, not committed"]);
 });
 
@@ -140,18 +164,18 @@ test("a row's read aloud as all that it shows, with its file's whole path", () =
     ],
   });
 
-  expect(rowLabel(listedAt(target, { thread }), "waiting", true, false)).toBe(
+  expect(rowLabel(listedAt(target, { thread }), "waiting", { ...reading, isNew: true })).toBe(
     "grace on line 3 of src/a.txt: Use SCAN, 2 comments, the last by ada, new, Resolved",
   );
 
   const one = pullThread({ comments: [threadComment({ author: "grace", body: "Why?" })] });
 
-  expect(rowLabel(listedAt(lineRange, { thread: one }), "unresolved", false, false)).toBe(
-    "grace on lines 1\u20133 of src/a.txt: Why?",
-  );
-  expect(rowLabel(listedAt(undefined, { thread: one }), "unresolved", false, false)).toBe(
-    "grace on src/a.txt: Why?",
-  );
+  expect(
+    rowLabel(listedAt(lineRange, { thread: one }), "unresolved", { ...reading, isNew: false }),
+  ).toBe("grace on lines 1\u20133 of src/a.txt: Why?");
+  expect(
+    rowLabel(listedAt(undefined, { thread: one }), "unresolved", { ...reading, isNew: false }),
+  ).toBe("grace on src/a.txt: Why?");
 });
 
 // An unresolved thread for each of who started it, on a line of its own.

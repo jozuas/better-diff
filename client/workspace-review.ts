@@ -8,6 +8,7 @@ import type {
   Review,
   ReviewChange,
   ReviewComment,
+  SeenThread,
   reviewChangeRpc,
 } from "../shared/review";
 import type { LeftWrites } from "./left-writes";
@@ -24,6 +25,8 @@ export interface ReviewState {
   reviewed: LastReviewed | undefined;
   // The files marked as reviewed.
   marks: readonly Mark[];
+  // The resolved threads the viewer's been on.
+  seen: readonly SeenThread[];
   onChange: (...changes: ReviewChange[]) => void;
 }
 

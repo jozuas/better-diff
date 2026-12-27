@@ -14,6 +14,7 @@ import { Text, View } from "react-native";
 
 import type { PullRequest } from "../shared/pull-request";
 import type { PullReview } from "../shared/pull-threads";
+import type { SeenThread } from "../shared/review";
 import { restingView, useKeyUp } from "./keyboard";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
 import type { PullRead, PullThreads } from "./pull-context";
@@ -34,6 +35,7 @@ import type { Replies } from "./replying";
 import { reviewersOf } from "./reviewers";
 import { SendsThreadsContext } from "./send-context";
 import { ThreadFocusContext } from "./thread-focus";
+import { newsOf, newsShown } from "./thread-news";
 import { heldOf, pullPlaces, reachedAt, straysOf, threadsBySection } from "./thread-sections";
 import type { HeldThread, PullListed, PullPlace } from "./thread-sections";
 import { useLatest } from "./web";
@@ -44,6 +46,8 @@ interface PullTabProps extends Collapsing, Folding {
   pullRequest: PullRequest;
   // Where keys move focus in it, which outlives it.
   focus: PullFocus;
+  // The resolved threads the viewer's been on.
+  seen: readonly SeenThread[];
   // Shows all of the pull request beside the sidebar.
   onOverview: () => void;
   questions: Questions;
@@ -57,12 +61,16 @@ interface ShownProps extends PullTabProps {
 }
 
 // The thread that has focus, in the section it was in as focus came to it, so that it's listed there
-// until focus leaves it.
-function useHeld({ listed }: PullThreads, turns: Turns | undefined): HeldThread | undefined {
+// until focus leaves it, given those there's something new in.
+function useHeld(
+  { listed }: PullThreads,
+  news: ReadonlySet<string>,
+  turns: Turns | undefined,
+): HeldThread | undefined {
   const focused = useContext(ThreadFocusContext);
   const id = useSyncExternalStore(focused.subscribe, focused.state);
   const [held, setHeld] = useState<HeldThread>();
-  const now = heldOf(held, id, listed, turns);
+  const now = heldOf(held, id, listed, news, turns);
 
   if (now !== held) {
     setHeld(now);
@@ -71,24 +79,26 @@ function useHeld({ listed }: PullThreads, turns: Turns | undefined): HeldThread 
   return now;
 }
 
-// What the tab lists, and the reviews among it.
+// What the tab lists, and the reviews among it, and which threads there's something new in, by their IDs.
 function useListed(
   shown: ShownProps,
   failure: FailureSaid | undefined,
-): { reviews: PullReview[]; listed: PullListed } {
-  const { pull, threads, replies } = shown;
+): { reviews: PullReview[]; news: ReadonlySet<string>; listed: PullListed } {
+  const { pull, threads, replies, seen } = shown;
   const { read } = pull;
   const { listed } = threads;
   const { pending } = replies;
   const { notes } = useContext(SendsThreadsContext);
   const turns = useMemo(() => read && turnsOf(read, notes), [read, notes]);
-  const held = useHeld(threads, turns);
+  const news = useMemo(() => newsOf(read, seen), [read, seen]);
+  const held = useHeld(threads, news, turns);
 
   return useMemo(() => {
     const reviews = reviewersOf(read?.reviews ?? []);
 
     return {
       reviews,
+      news: newsShown(read, seen, held),
       listed: {
         notice: noticeButtons(failure),
         reviews: reviews.map(({ id }) => id),
@@ -96,7 +106,7 @@ function useListed(
         strays: straysOf(listed, pending),
       },
     };
-  }, [failure, read, listed, pending, turns, held]);
+  }, [failure, read, listed, pending, seen, turns, held]);
 }
 
 // What moves focus through the tab, showing each thread it reaches in its diff, once keys stop, or
@@ -127,6 +137,7 @@ interface ContentsProps extends ShownProps {
   // What keeps the pull request from being read, if anything does.
   wrong: FailureSaid | undefined;
   reviews: readonly PullReview[];
+  news: ReadonlySet<string>;
   listed: PullListed;
   order: readonly PullPlace[];
   moving: PullMoving;
@@ -166,7 +177,7 @@ function Shown(props: ShownProps): ReactElement {
     [pullRequest, failure],
   );
 
-  const { reviews, listed } = useListed(props, wrong);
+  const { reviews, news, listed } = useListed(props, wrong);
   const order = useMemo(() => pullPlaces(listed, collapsed, replies), [listed, collapsed, replies]);
 
   useLayoutEffect(() => {
@@ -192,6 +203,7 @@ function Shown(props: ShownProps): ReactElement {
           {...props}
           wrong={wrong}
           reviews={reviews}
+          news={news}
           listed={listed}
           order={order}
           moving={moving}
