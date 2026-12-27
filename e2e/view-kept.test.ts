@@ -1,9 +1,9 @@
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { worktreeFile, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
-import { changeTwoTallHunks, hunkBar } from "./keyboard";
-import { box, button, line, openFile, scrollToTop } from "./panel";
+import { changeTwoTallHunks, hunkBar, writeLong } from "./keyboard";
+import { box, button, line, openFile, scrollToTop, selectionBar, selectLines } from "./panel";
 import { editor, pending, startComment } from "./review";
 import { answerGitHub, buttonIn, onSide, replyEditor, threadBy, threadOf } from "./threads";
 
@@ -114,6 +114,66 @@ test("what has focus in the diff stays where it is as threads show between it an
 
   await expect(threadOf(page, "grace")).toBeInViewport();
   expect(await topOf(bar)).toBe(y);
+});
+
+// How far above the line the bar over the selected lines is, each time it's called.
+function barOver(page: Page, text: string): () => Promise<number> {
+  return async () => {
+    const at = await topOf(line(page, text));
+
+    return at - (await topOf(selectionBar(page)));
+  };
+}
+
+test("the bar over the lines selected stays with them as threads show above them", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeTwoTallHunks(repository);
+
+  const github = await answerGitHub(page, [threadOn("grace", 3)]);
+  const answer = github.holdRead();
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await scrollToTop(page, "second 1");
+  await selectLines(page, "second 9");
+
+  const over = barOver(page, "second 9");
+
+  await expect.poll(over).toBeGreaterThan(20);
+
+  const before = await over();
+
+  answer();
+
+  await expect(threadOf(page, "grace")).toHaveCount(1);
+  await expect.poll(over).toBeCloseTo(before, 0);
+});
+
+test("in a group's view, the bar over the lines selected stays with them as an agent adds lines to the diff above", async ({
+  app,
+  page,
+  repository,
+}) => {
+  writeFile(repository, "a.txt", "one\n");
+  writeLong(repository, "b.txt", "b");
+
+  await app.openPanel();
+  await button(page, "UNTRACKED FILES (2)").click();
+  await selectLines(page, "b 9");
+
+  const over = barOver(page, "b 9");
+
+  await expect.poll(over).toBeGreaterThan(20);
+
+  const before = await over();
+
+  writeFile(repository, "a.txt", `one\n${"new\n".repeat(5)}`);
+
+  await expect(line(page, "new")).toHaveCount(5);
+  await expect.poll(over).toBeCloseTo(before, 0);
 });
 
 // Expects the box to have focus and show, whole, with the button under it, at the bottom of the view,

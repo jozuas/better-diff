@@ -75,7 +75,7 @@ export function nextTicket(): number {
 }
 
 // Where a view's lines show the bar over their selection: its layer, and the id of the element it
-// shows in, over the view's scrolling content.
+// shows in, over the view's scrolling content, and as large.
 export interface BarHost {
   layer: BarLayer<ShownBar>;
   id: string;

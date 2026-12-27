@@ -225,9 +225,9 @@ function SelectionBar({
 }
 
 const layerStyles = StyleSheet.create({
-  // Over all of the view's scrolling content, from its top left corner, its sticky bars included,
-  // taking no room and no presses but the bar's.
-  layer: { position: "absolute", top: 0, left: 0, right: 0, height: 0, zIndex: 20 },
+  // Over all of the view's scrolling content, its sticky bars included, and as large, taking no presses
+  // but the bar's.
+  layer: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 20 },
 });
 
 interface LayerProps {

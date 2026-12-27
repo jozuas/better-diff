@@ -32,7 +32,7 @@ import {
   selectedText,
   useSelectionChanges,
 } from "./text-selection";
-import { rectOf, rectsIn, useLatest } from "./web";
+import { rectOf, rectsIn, useLatest, useResized } from "./web";
 
 // Where the menu was opened, the text selected then, which pressing its item can unselect, and what
 // a comment started from it is on, if it can start one.
@@ -155,7 +155,8 @@ interface LinesAreaProps extends Pick<ViewProps, "dataSet"> {
 // keyboard selecting their lines shows it above the line the selection reaches. It goes once the
 // selection changes, but as the keyboard moves it, which moves the bar along, once the pointer's
 // pressed in them again, or once Comment is pressed. Where it went with the selection, it's back
-// with it, over the same lines, as once the review, which took focus, has given it back. Starting a
+// with it, over the same lines, as once the review, which took focus, has given it back. It goes with
+// them as what's above them in the view changes height, as once a thread shows there. Starting a
 // comment from either, or with its key, clears the selection.
 export function LinesArea({
   open,
@@ -192,25 +193,34 @@ export function LinesArea({
     setGone(undefined);
   }
 
-  // Shows the bar for the selection there is now, if there is one, from the point.
-  const showAt = useLatest((point: Point, centred: boolean) => {
+  // The bar over the selection there is now, if there is one, from the point.
+  function barFrom(point: Point, centred: boolean): Shown | undefined {
     const mark = selectionMark();
     const area = rectOf(id);
 
-    show(
-      mark === undefined
-        ? undefined
-        : {
-            point,
-            area,
-            origin: rectOf(host?.id),
-            ...roomAround(point, area, rectsIn(id, commentsMarked), ceiling()),
-            centred,
-            mark,
-            target: commentOn(false),
-            ticket: nextTicket(),
-          },
-    );
+    return mark === undefined
+      ? undefined
+      : {
+          point,
+          area,
+          origin: rectOf(host?.id),
+          ...roomAround(point, area, rectsIn(id, commentsMarked), ceiling()),
+          centred,
+          mark,
+          target: commentOn(false),
+          ticket: nextTicket(),
+        };
+  }
+
+  // The bar over the selection it was over, from where that is by now, if it's still there.
+  function barMoved({ point, centred, mark }: Shown): Shown | undefined {
+    const now = markedStill(mark);
+
+    return now === undefined ? undefined : barFrom(movedWith(point, mark.at, now.at), centred);
+  }
+
+  const showAt = useLatest((point: Point, centred: boolean) => {
+    show(barFrom(point, centred));
   });
 
   useContextMenu(id, (point) => {
@@ -244,17 +254,11 @@ export function LinesArea({
     }
   });
 
-  function bringBack({ point, centred, mark }: Shown): void {
-    const now = markedStill(mark);
-
-    if (now !== undefined) {
-      showAt.current(movedWith(point, mark.at, now.at), centred);
-    }
-  }
-
   useSelectionChanges(gone !== undefined, () => {
-    if (gone !== undefined) {
-      bringBack(gone);
+    const back = gone && barMoved(gone);
+
+    if (back !== undefined) {
+      show(back);
     }
   });
 
@@ -282,24 +286,39 @@ export function LinesArea({
     [onCommentAsked, startAsked],
   );
 
-  // Each time they render, the bar shows as they render it, until it doesn't.
-  useLayoutEffect(() => {
-    if (shown === undefined || host === undefined) {
-      return () => {};
-    }
-
-    host.layer.show(shown.ticket, {
-      at: shown,
+  function showInLayer(bar: Shown): void {
+    host?.layer.show(bar.ticket, {
+      at: bar,
       lines,
-      onComment: starter(shown.target, false),
+      onComment: starter(bar.target, false),
       onCopy: () => {
-        copy.mutate(shown.mark.text);
+        copy.mutate(bar.mark.text);
       },
       controls,
     });
+  }
+
+  // In the layer at once, rather than once they render, by when the page has shown it where it was, over
+  // other lines.
+  useResized(host?.id, shown !== undefined, () => {
+    const moved = shown && barMoved(shown);
+
+    if (moved !== undefined) {
+      show(moved);
+      showInLayer(moved);
+    }
+  });
+
+  // Each time they render, the bar shows as they render it, until it doesn't.
+  useLayoutEffect(() => {
+    if (shown === undefined) {
+      return () => {};
+    }
+
+    showInLayer(shown);
 
     return () => {
-      host.layer.hide(shown.ticket);
+      host?.layer.hide(shown.ticket);
     };
   });
 

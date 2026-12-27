@@ -6,13 +6,12 @@ import type { KeyboardFocus } from "./focus";
 import { focusedElement, returnerTo } from "./focus-return";
 import { useListener } from "./keyboard";
 import { isShown } from "./shown";
-import { keepsFocus, useLatest } from "./web";
+import { keepsFocus, rectOf, useResized } from "./web";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 interface PageElement {
   tabIndex: number;
   matches: (selectors: string) => boolean;
-  getBoundingClientRect: () => { readonly width: number; readonly height: number };
 }
 
 interface PageKeyEvent {
@@ -35,41 +34,20 @@ declare const document: {
 
 declare const CSS: { escape: (identifier: string) => string };
 
-declare const ResizeObserver: new (changed: () => void) => {
-  observe: (element: PageElement) => void;
-  disconnect: () => void;
-};
-
 // Calls the latest listener each time Paseo shows the panel with the id again, having hidden it, as
 // for another tab or another workspace.
 function useShownAgain(panel: string, listener: () => void): void {
-  const latest = useLatest(listener);
+  const hidden = useRef(false);
 
-  useEffect(() => {
-    const element = Platform.OS === "web" ? document.querySelector(`#${CSS.escape(panel)}`) : null;
+  useResized(panel, true, () => {
+    const shows = isShown(rectOf(panel));
 
-    if (element === null) {
-      return () => {};
+    if (hidden.current && shows) {
+      listener();
     }
 
-    let hidden = false;
-
-    const observer = new ResizeObserver(() => {
-      const shows = isShown(element.getBoundingClientRect());
-
-      if (hidden && shows) {
-        latest.current();
-      }
-
-      hidden = !shows;
-    });
-
-    observer.observe(element);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [panel, latest]);
+    hidden.current = !shows;
+  });
 }
 
 // Calls the latest listener as Tab, or Shift+Tab, moves focus to the element itself with the id, rather

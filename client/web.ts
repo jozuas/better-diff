@@ -1,5 +1,5 @@
 // Stryker disable all: this module imports react-native, which Vitest can't load.
-import { createContext, useContext, useLayoutEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { Platform } from "react-native";
 
 import { KeyboardFocusContext } from "./focus";
@@ -50,6 +50,11 @@ declare function queueMicrotask(task: () => void): void;
 declare const CSS: { escape: (identifier: string) => string };
 
 declare const navigator: { readonly platform: string };
+
+declare const ResizeObserver: new (changed: () => void) => {
+  observe: (element: PageElement) => void;
+  disconnect: () => void;
+};
 
 // Whether the page is on a Mac, whose keys have symbols of their own.
 export function onMac(): boolean {
@@ -270,6 +275,33 @@ export function useLatest<Value>(value: Value): { readonly current: Value } {
   });
 
   return latest;
+}
+
+// Calls the latest listener each time the element with the id changes size, while it's `listening`, and
+// once as that starts.
+export function useResized(id: string | undefined, listening: boolean, listener: () => void): void {
+  const latest = useLatest(listener);
+
+  useEffect(() => {
+    const element =
+      Platform.OS === "web" && listening && id !== undefined
+        ? document.querySelector(`#${CSS.escape(id)}`)
+        : null;
+
+    if (element === null) {
+      return () => {};
+    }
+
+    const observer = new ResizeObserver(() => {
+      latest.current();
+    });
+
+    observer.observe(element);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [id, listening, latest]);
 }
 
 // A view's, which its diffs keep its place with: until a view gives its own, one that keeps none.
