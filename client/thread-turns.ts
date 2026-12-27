@@ -1,5 +1,6 @@
 import type { PullReview, PullThread, ThreadComment, ThreadsRead } from "../shared/pull-threads";
 import type { SeenThread } from "../shared/review";
+import { mentions } from "./mentions";
 
 type Commented = Pick<PullThread, "comments">;
 
@@ -39,7 +40,7 @@ export function isUnresolved(thread: Pick<PullThread, "comments" | "isResolved">
 }
 
 // Whether a thread waits for the reader: someone else has the last word in it, and it's on their own
-// pull request, or they've written in it. Of one that's resolved, only where that's been written since,
+// pull request, or they've written in it, or that mentions them. Of one that's resolved, only where that's been written since,
 // as far as can be told, as GitHub doesn't say when it was resolved: where the reader resolved it, since
 // it was as the workspace keeps that they've seen it, and else, not by who resolved it, and after
 // something of the reader's, or on their own pull request, of someone else's.
@@ -58,7 +59,7 @@ export function isWaiting(
   const hasWritten = comments.some(({ author }) => author === viewer);
 
   if (!isResolved) {
-    return isOwn || hasWritten;
+    return isOwn || hasWritten || mentions(last.body, viewer);
   }
 
   if (resolvedBy === viewer) {

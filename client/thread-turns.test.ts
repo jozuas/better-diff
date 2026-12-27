@@ -65,6 +65,22 @@ test("an unresolved thread waits for the viewer while someone else has the last 
   );
 });
 
+test("an unresolved thread the viewer hasn't written in, on someone else's pull request, waits for them while its last comment that shows mentions them", () => {
+  const asked = threadComment({ author: "grace", body: "@ada, is it?" });
+  const said = threadComment({ author: "bob", body: "It is" });
+  const threads = [[asked], [said, asked], [asked, said], [asked, { ...said, hidden: "spam" }]];
+
+  expect(threads.map((comments) => isWaiting(pullThread({ comments }), reader))).toStrictEqual([
+    true,
+    true,
+    false,
+    true,
+  ]);
+  expect(
+    isWaiting(pullThread({ comments: [asked], isResolved: true, resolvedBy: "bob" }), reader),
+  ).toBe(false);
+});
+
 test("no thread waits for the viewer once they've had the last word in it, or resolved it", () => {
   const waited = pullThreads.map((threads) =>
     threads.map((thread) => ({

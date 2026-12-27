@@ -4,9 +4,14 @@ import { withOtherTags } from "./markdown";
 const read = 4000;
 
 // A block of code, up to its end, or that of the text.
-const fenced = /^ *(?<fence>```+|~~~+)[^`\n]*\n(?<code>[^]*?)(?:\n *\k<fence>.*|(?![^]))/gmu;
+export const fenced = /^ *(?<fence>```+|~~~+)[^`\n]*\n(?<code>[^]*?)(?:\n *\k<fence>.*|(?![^]))/gmu;
 
-const quoted = /^ *>.*/gmu;
+export const quoted = /^ *>.*/gmu;
+
+export const inTicks = /(?<ticks>`+)(?<code>[^`]|[^`][^]*?[^`])\k<ticks>(?!`)/gu;
+
+// What's in a comment of HTML's, which doesn't show.
+export const notShown = /<!--[^]*?-->/gu;
 
 // A line that's only a rule, or makes a heading of the one before it.
 const ruled = /^ *(?:[-*_=] *){3,}$/gmu;
@@ -18,9 +23,9 @@ const started = /^\s*(?:#+|[-*+]|\d+[.)])\s+(?:\[[ x]\]\s)?/gmu;
 // show, an address, a link or an image, and words that are stressed, with what those read as.
 const marked = new RegExp(
   [
-    /(?<ticks>`+)(?<code>[^`]|[^`][^]*?[^`])\k<ticks>(?!`)/u,
+    inTicks,
     /\\(?<escaped>[!-/:-@[-`{-~])/u,
-    /<!--[^]*?-->/u,
+    notShown,
     /<(?<address>https?:[^\s>]+)>/u,
     /<\/?[a-z][^<>]*>/u,
     /!?\[(?<label>(?:[^[\]\\]|\\[^]|\[[^[\]]*\])*)\](?:\([^()]*\)|\[[^[\]]*\])/u,
