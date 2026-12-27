@@ -82,7 +82,7 @@ test("a pull request closed without being merged stays, with its overview, its t
       author: viewer,
       state: "COMMENTED",
       body: "Good, but for this",
-      comments: [{ body: "And this?" }, { body: "Because" }],
+      comments: [{ body: "Because" }, { body: "And this?" }],
     },
   ]);
 });

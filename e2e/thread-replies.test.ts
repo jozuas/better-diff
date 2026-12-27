@@ -175,6 +175,6 @@ test("replies the workspace keeps show under their threads, but for those to ano
   await setMetadata({ "better-diff.replies": { replies: [kept, other], taken: [] } });
 
   await expect(pendingReply(threadOf(page, "grace"), "")).toHaveText(/So it's heard/u);
-  await expect(button(page, "Review (1)")).toBeVisible();
+  await expect(button(page, "Review (2)")).toBeVisible();
   await expect(page.getByLabel("Pending review: 2 replies", { exact: true })).toBeVisible();
 });

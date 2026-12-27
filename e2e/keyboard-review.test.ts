@@ -73,7 +73,7 @@ test("in the review, the arrow down from the end of the message moves focus into
 
   await expect(pending(opened, "Why uppercase?")).toBeFocused();
   await expect(strip(page)).toHaveText(
-    /^(?:↩|Enter) Edit(?:⌫|Backspace) Delete(?:(?:⌘↩|Ctrl\+Enter) Send to agent…)?↓ ↑ Move→ Diff(?:⇧⌫|Shift\+Backspace) Discard review$/u,
+    /^(?:↩|Enter) Edit(?:⌫|Backspace) Delete(?:(?:⌘↩|Ctrl\+Enter) Send to agent…)?↓ ↑ Move→ Diff(?:⇧⌫|Shift\+Backspace) Discard reviewEsc Close$/u,
   );
 
   await page.keyboard.press("ArrowDown");

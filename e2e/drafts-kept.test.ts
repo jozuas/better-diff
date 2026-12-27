@@ -88,7 +88,7 @@ test("a comment set aside is finished by saving it in its box, and an edit set a
 
   await expect(editor(page)).toBeFocused();
   await expect(editor(page)).toHaveValue("Half a thought");
-  await expect(button(page, "Save review comment")).toHaveText("Add comment");
+  await expect(button(page, "Save review comment")).toHaveText("Comment");
   await expect(unfinished(page, "Not needed")).toBeVisible();
 
   await page.keyboard.press("End");
