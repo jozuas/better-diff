@@ -53,13 +53,24 @@ function ownVerdict(reviews: readonly PullReview[], viewer: string): StandingPar
   });
 }
 
-// Which of the unresolved threads has focus, if one does, or how many are unresolved, where any is that
-// waits for neither the viewer nor an agent, as those are counted before, or once none's unresolved, that
-// they're resolved.
+// How many threads are unresolved, those that wait for the viewer and those agents have apart, given
+// whether any of those is counted before.
+function othersSaid(count: number, isAfter: boolean): string[] {
+  if (count === 0) {
+    return [];
+  }
+
+  return isAfter
+    ? [`${count} ${count === 1 ? "other" : "others"} unresolved`]
+    : [`${count} unresolved`];
+}
+
+// Which of the unresolved threads has focus, if one does, or how many are, those counted before apart,
+// given whether any is, or once none's unresolved, that they're resolved.
 function unresolvedSaid(
   threads: readonly ListedThread[],
   turns: Turns,
-  focused: string | undefined,
+  { focused, isAfter }: { focused: string | undefined; isAfter: boolean },
 ): string[] {
   const unresolved = unresolvedOf(threads);
   const at = unresolved.findIndex(({ thread }) => thread.id === focused);
@@ -69,9 +80,10 @@ function unresolvedSaid(
   }
 
   if (unresolved.length > 0) {
-    const isCounted = unresolved.every(({ thread }) => turnOn(thread, turns) !== "other");
-
-    return isCounted ? [] : [`${unresolved.length} unresolved`];
+    return othersSaid(
+      unresolved.filter(({ thread }) => turnOn(thread, turns) === "other").length,
+      isAfter,
+    );
   }
 
   const resolved = threads.filter(({ thread }) => !isHidden(thread)).length;
@@ -94,7 +106,7 @@ function threadsSaid(
   return [
     ...(waiting === 0 ? [] : [`${waiting} waiting for you`]),
     ...(withAgents === 0 ? [] : [`${withAgents} with ${withAgents === 1 ? "an agent" : "agents"}`]),
-    ...unresolvedSaid(threads, turns, focused),
+    ...unresolvedSaid(threads, turns, { focused, isAfter: waiting + withAgents > 0 }),
   ];
 }
 

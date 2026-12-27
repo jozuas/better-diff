@@ -8,6 +8,7 @@ import { pullThread, pullThreads, threadComment, threadsRead } from "../test/pul
 import type { HandedNote } from "./handed";
 import { standingLabel, standingOf } from "./pull-standing";
 import { listedThreads } from "./pull-threads";
+import { threadsBySection } from "./thread-sections";
 
 const pullRequest = {
   number: 12,
@@ -136,7 +137,7 @@ test("the viewer's own verdict is said as theirs, with since when, and their mer
   ]);
 });
 
-test("how many threads wait for the viewer is said, and how many are unresolved, or which of them has focus", () => {
+test("how many threads wait for the viewer is said, and how many others are unresolved, or which of all the unresolved ones has focus", () => {
   const threads = [
     thread("t1"),
     thread("t2", { isResolved: true }),
@@ -145,17 +146,38 @@ test("how many threads wait for the viewer is said, and how many are unresolved,
     }),
   ];
 
-  expect(saidOf({ threads })).toStrictEqual(["#12", "1 waiting for you", "2 unresolved"]);
+  expect(saidOf({ threads })).toStrictEqual(["#12", "1 waiting for you", "1 other unresolved"]);
   expect(saidOf({ threads }, "t3")).toStrictEqual([
     "#12",
     "1 waiting for you",
     "2 of 2 unresolved",
   ]);
   expect(saidOf({ threads }, "t1").at(-1)).toBe("1 of 2 unresolved");
-  expect(saidOf({ threads }, "t2").at(-1)).toBe("2 unresolved");
+  expect(saidOf({ threads }, "t2").at(-1)).toBe("1 other unresolved");
+  expect(saidOf({ threads: threads.slice(0, 2) }).at(-1)).toBe("1 unresolved");
 });
 
-test("on the viewer's own pull request, how many threads agents have is said after how many wait for the viewer, and how many are unresolved only where there are others", () => {
+// How many threads are said to be unresolved, beside those counted before them, if any.
+function othersIn(said: readonly string[]): number {
+  const count = /(?<count>\d+)(?: others?)? unresolved/u.exec(said.join(", "))?.groups?.["count"];
+
+  return Number(count ?? 0);
+}
+
+test("as many threads are said to be unresolved beside those that wait for the viewer, and those agents have, as the tab lists as neither", () => {
+  const sent = fc.constantFrom(notes, new Map([["t1", handedNote()]]));
+
+  fc.assert(
+    fc.property(pullThreads, fc.boolean(), sent, (threads, isOwn, given) => {
+      const turns = { viewer: "ada", isOwn, notes: given };
+      const { unresolved } = threadsBySection(listedThreads(threads, new Map()), turns);
+
+      expect(othersIn(saidOf({ threads, isOwn }, undefined, given))).toBe(unresolved.length);
+    }),
+  );
+});
+
+test("on the viewer's own pull request, how many threads agents have is said after how many wait for the viewer, and how many others are unresolved, if any is", () => {
   const threads = ["t1", "t2", "t3"].map((id) => thread(id));
   const with1 = new Map([["t2", handedNote()]]);
   const with2 = new Map([...with1, ["t3", handedNote({ standing: "queued" })]]);
@@ -173,14 +195,16 @@ test("on the viewer's own pull request, how many threads agents have is said aft
     "2 of 3 unresolved",
   ]);
 
-  const answered = thread("t4", { comments: [threadComment({ author: "ada" })] });
+  const answered = ["t4", "t5"].map((id) =>
+    thread(id, { comments: [threadComment({ author: "ada" })] }),
+  );
 
-  expect(saidOf({ threads: [...threads, answered], isOwn: true }, undefined, with2)).toStrictEqual([
-    "#12",
-    "1 waiting for you",
-    "2 with agents",
-    "4 unresolved",
-  ]);
+  expect(saidOf({ threads: [...threads, ...answered], isOwn: true }, undefined, with1).at(-1)).toBe(
+    "2 others unresolved",
+  );
+  expect(
+    saidOf({ threads: [...threads, ...answered.slice(1)], isOwn: true }, undefined, with2),
+  ).toStrictEqual(["#12", "1 waiting for you", "2 with agents", "1 other unresolved"]);
 });
 
 test("an agent that's stuck at a thread is said as something wrong, on anyone's pull request, before all but what keeps that from being read, and what waits for the viewer before what's been decided", () => {

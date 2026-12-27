@@ -141,5 +141,5 @@ test("an agent that needs permission to go on with a thread, or failed at it, sa
   ];
   await page.reload();
 
-  await expect(standingAt(page, "#12, 1 waiting for you, 1 unresolved")).toBeVisible();
+  await expect(standingAt(page, "#12, 1 waiting for you, 1 other unresolved")).toBeVisible();
 });
