@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { runGit, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { countSent, requestOf } from "./messages";
-import { box, button, openFile, row } from "./panel";
+import { box, button, line, openFile, row } from "./panel";
 import { changeAAndB } from "./review";
 import { lapsedDot, reviewedBox } from "./reviewed";
 
@@ -90,6 +90,27 @@ test("a file's name there's no room for is cut short in its middle", async ({
   expect(await isWhole(shown.getByText("a-name-that"))).toBe(false);
   expect(await isWhole(part(shown, ".test.ts"))).toBe(true);
   expect(end.x + end.width).toBeLessThanOrEqual(x);
+});
+
+test("a file's row hides its buttons once the pointer goes from its name to the diff in one move", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeAAndB(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (2)", "a.txt");
+
+  const stage = button(page, "Stage b.txt");
+  const name = await box(part(row(page, "MODIFIED FILES (2)", "b.txt"), "b.txt"));
+  const diff = await box(line(page, "alpha"));
+
+  await page.mouse.move(name.x + 2, name.y + 2);
+  await expect(stage).toHaveCSS("opacity", "1");
+  await page.mouse.move(name.x + 4, name.y + 4);
+  await page.mouse.move(diff.x + 4, diff.y + 4);
+  await expect(stage).toHaveCSS("opacity", "0");
 });
 
 // Rests the pointer on the file's row, and expects a tip to say that.
