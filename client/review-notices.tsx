@@ -200,7 +200,13 @@ function NoticeButtons({ onRetry, onDismiss, theme }: NoticeButtonsProps): React
       )}
       {onDismiss === undefined ? null : (
         <TabStop does="Dismiss">
-          <IconButton label="Dismiss" icon="X" onPress={onDismiss} theme={theme} />
+          <IconButton
+            label="Dismiss"
+            icon="X"
+            shortcut="Dismiss"
+            onPress={onDismiss}
+            theme={theme}
+          />
         </TabStop>
       )}
     </>

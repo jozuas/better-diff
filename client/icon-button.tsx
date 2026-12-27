@@ -40,7 +40,8 @@ interface IconButtonProps {
   // A Lucide icon's name, or an SVG.
   icon: PluginSerializableIcon;
   onPress: () => void;
-  // How its key is written, if it has one, which shows under it once the pointer rests on it.
+  // How its key is written, if it has one, which shows under it once the pointer rests on it, after what
+  // it does, where nothing near it says that.
   shortcut?: string | undefined;
   // Its name, if it shows above it once the pointer rests on it, as where nothing near it says what
   // it does.

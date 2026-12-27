@@ -49,7 +49,7 @@ interface DeleteButtonProps {
   button: string;
   // What it says and shows.
   face: IconFace;
-  // How its key is written, which shows under it once the pointer rests on it.
+  // How its key is written, after what it does, which show under it once the pointer rests on it.
   shortcut?: string | undefined;
   onDelete: () => void;
   questions: Questions;

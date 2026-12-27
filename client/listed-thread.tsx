@@ -28,13 +28,13 @@ import { replyKey } from "./replying";
 import type { Replies } from "./replying";
 import { SendListedThread } from "./send-buttons";
 import { SendsThreadsContext } from "./send-context";
-import { shortcutText } from "./shortcuts";
+import { nameTip, shortcutText } from "./shortcuts";
 import { ThreadFocusContext } from "./thread-focus";
 import { threadItemCommand } from "./thread-keys";
 import { ThreadLink } from "./thread-link";
 import { rowLabel, unfoldedIn } from "./thread-listing";
 import { resolveIcon, resolveLabel, threadLabel } from "./thread-said";
-import { ThreadStart, Where, WholeThread } from "./thread-start";
+import { Marks, ThreadStart, Where, WholeThread } from "./thread-start";
 import type { ThreadProps } from "./thread-start";
 import { onMac } from "./web";
 import { WithFolds } from "./with-folds";
@@ -73,7 +73,10 @@ function ThreadButtons({
         <IconButton
           label="Reply to thread"
           icon="Reply"
-          shortcut={shortcutText(chordOf("threadItem", "reply", onMac()), onMac())}
+          shortcut={nameTip(
+            "Reply",
+            shortcutText(chordOf("threadItem", "reply", onMac()), onMac()),
+          )}
           onPress={onReply}
           theme={theme}
         />
@@ -82,7 +85,10 @@ function ThreadButtons({
         <IconButton
           label={`${resolveLabel(thread)} thread`}
           icon={resolveIcon(thread)}
-          shortcut={shortcutText(chordOf("threadItem", "resolve", onMac()), onMac())}
+          shortcut={nameTip(
+            resolveLabel(thread),
+            shortcutText(chordOf("threadItem", "resolve", onMac()), onMac()),
+          )}
           onPress={onResolve}
           theme={theme}
         />
@@ -303,7 +309,8 @@ function ThreadRow({
       }
       theme={theme}
     >
-      <Where listed={listed} section={section} theme={theme} />
+      <Where listed={listed} theme={theme} />
+      <Marks listed={listed} section={section} theme={theme} />
       {unfolded === true ? null : (
         <ThreadStart listed={listed} isNew={isNew} sentTo={sentTo} theme={theme} />
       )}

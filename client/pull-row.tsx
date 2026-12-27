@@ -10,29 +10,31 @@ import type { CommandIn } from "./keymap";
 import type { PlaceMark } from "./marked";
 import type { PullFocus } from "./pull-focus";
 import { PullItem } from "./pull-item";
-import { usePullStyles } from "./pull-styles";
+import { rowEnd, usePullStyles } from "./pull-styles";
+import { RowEndContext } from "./row-end";
 import { rowTint } from "./thread-listing";
 import type { PullPlace } from "./thread-sections";
 import { onMac } from "./web";
 
-type Tint = ReturnType<typeof rowTint>;
-
 interface RowButtonsProps {
-  // Whether they show, and what the row they're over is tinted as.
   shown: boolean;
-  tint: Tint;
+  // Hears how much of the row's width they take, but for what's after its text.
+  onWidth: (width: number) => void;
   children: ReactNode;
   theme: PluginTheme;
 }
 
-// A row's buttons, over the end of its first line while the pointer is over it.
-function RowButtons({ shown, tint, children, theme }: RowButtonsProps): ReactElement {
+// A row's buttons, at the end of its first line while the pointer is over it.
+function RowButtons({ shown, onWidth, children, theme }: RowButtonsProps): ReactElement {
   const styles = usePullStyles(theme);
 
   return (
     <View
       pointerEvents={shown ? "auto" : "none"}
-      style={[styles.buttons, styles[tint], !shown && styles.unseen]}
+      style={[styles.buttons, !shown && styles.unseen]}
+      onLayout={({ nativeEvent: { layout } }) => {
+        onWidth(layout.width - rowEnd);
+      }}
     >
       {children}
     </View>
@@ -57,7 +59,8 @@ interface PullRowProps<In extends "pullItem" | "threadItem"> {
   // What it's marked with, if anything, and the ID of what else is said of it, if there's anything.
   marks?: PlaceMark;
   describedBy?: string | undefined;
-  // Its buttons, over its end while the pointer is over it, what it shows, and what's under that.
+  // Its buttons, at its end while the pointer is over it, what it shows, whose first line leaves them room,
+  // and what's under that.
   buttons: ReactNode;
   children: ReactNode;
   under?: ReactNode;
@@ -87,7 +90,7 @@ export function PullRow<In extends "pullItem" | "threadItem">({
   const row = useId();
   const id = useId();
   const [hovered, setHovered] = useState(false);
-  const tint = rowTint(current, hovered);
+  const [width, setWidth] = useState(0);
 
   useKeys(row, (event) =>
     handled(heard(keys, event, onMac()), (command) => onCommand(command, event.target?.id === id)),
@@ -116,12 +119,16 @@ export function PullRow<In extends "pullItem" | "threadItem">({
         accessibilityState={{ selected: current }}
         aria-expanded={unfolded}
         aria-describedby={describedBy}
-        style={[styles.row, styles[tint]]}
+        style={[styles.row, styles[rowTint(current, hovered)]]}
         onPress={onPress}
       >
-        {() => <View style={styles.face}>{children}</View>}
+        {() => (
+          <RowEndContext value={hovered ? width : 0}>
+            <View style={styles.face}>{children}</View>
+          </RowEndContext>
+        )}
       </PullItem>
-      <RowButtons shown={hovered} tint={tint} theme={theme}>
+      <RowButtons shown={hovered} onWidth={setWidth} theme={theme}>
         {buttons}
       </RowButtons>
       {under}

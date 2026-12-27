@@ -8,6 +8,7 @@ import { paseoMonospace } from "./listed-styles";
 import { isBehind, PullApartContext } from "./pull-apart";
 import { usePullStyles } from "./pull-styles";
 import type { ListedThread } from "./pull-threads";
+import { RowEndContext } from "./row-end";
 import { HandedTo } from "./send-buttons";
 import { WholeTip } from "./shortcut-tip";
 import { ThreadComments } from "./thread-comments";
@@ -23,12 +24,12 @@ export interface ThreadProps {
   theme: PluginTheme;
 }
 
-// Where a thread is, by its file's name and its line, with its whole path once the pointer rests there,
-// and what it's marked with.
-export function Where({ listed, section, theme }: Omit<ThreadProps, "isNew">): ReactElement {
+// Where a thread is, by its file's name and its line, cut short for the row's buttons, with its whole path
+// once the pointer rests there.
+export function Where({ listed, theme }: Pick<ThreadProps, "listed" | "theme">): ReactElement {
   const styles = usePullStyles(theme);
+  const taken = useContext(RowEndContext);
   const [hovered, setHovered] = useState(false);
-  const apart = useContext(PullApartContext);
 
   return (
     <View
@@ -40,14 +41,9 @@ export function Where({ listed, section, theme }: Omit<ThreadProps, "isNew">): R
         setHovered(false);
       }}
     >
-      <Text selectable={false} numberOfLines={1} style={styles.where}>
+      <Text selectable={false} numberOfLines={1} style={[styles.where, { marginRight: taken }]}>
         {whereSaid(listed)}
       </Text>
-      {marksOf(listed, section, isBehind(apart)).map((mark) => (
-        <Text key={mark} selectable={false} style={styles.mark}>
-          {mark}
-        </Text>
-      ))}
       <WholeTip
         text={wholeWhere(listed)}
         detail={undefined}
@@ -55,6 +51,22 @@ export function Where({ listed, section, theme }: Omit<ThreadProps, "isNew">): R
         style={styles.tip}
         theme={theme}
       />
+    </View>
+  );
+}
+
+// What a thread's marked with, if anything.
+export function Marks({ listed, section, theme }: Omit<ThreadProps, "isNew">): ReactElement | null {
+  const styles = usePullStyles(theme);
+  const marks = marksOf(listed, section, isBehind(useContext(PullApartContext)));
+
+  return marks.length === 0 ? null : (
+    <View style={styles.marks}>
+      {marks.map((mark) => (
+        <Text key={mark} selectable={false} style={styles.mark}>
+          {mark}
+        </Text>
+      ))}
     </View>
   );
 }

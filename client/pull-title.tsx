@@ -24,17 +24,22 @@ interface TitleLinkProps {
   id: string;
   page: string;
   shown: boolean;
+  // Hears how much of the title's line it takes.
+  onWidth: (width: number) => void;
   theme: PluginTheme;
 }
 
-// A link to the pull request on GitHub, over the title's end while the pointer is over it.
-function TitleLink({ id, page, shown, theme }: TitleLinkProps): ReactElement {
+// A link to the pull request on GitHub, at the title's end while the pointer is over it.
+function TitleLink({ id, page, shown, onWidth, theme }: TitleLinkProps): ReactElement {
   const styles = usePullStyles(theme);
 
   return (
     <View
       pointerEvents={shown ? "auto" : "none"}
       style={[styles.titleLink, !shown && styles.unseen]}
+      onLayout={({ nativeEvent: { layout } }) => {
+        onWidth(layout.width);
+      }}
     >
       <GitHubLink id={id} href={page} label="Open pull request on GitHub" bare theme={theme} />
     </View>
@@ -51,7 +56,8 @@ interface PullTitleProps {
 }
 
 // The bar at the top of the pull request's tab: its number, and its title once it's read, cut short at
-// its end, and whole once the pointer rests on it. Pressed, it shows all of the pull request, from its overview.
+// its end, for a link while the pointer is over it, and whole once the pointer rests on it. Pressed, it
+// shows all of the pull request, from its overview.
 export function PullTitle({
   pullRequest,
   read,
@@ -65,6 +71,7 @@ export function PullTitle({
   const link = useId();
   const keyboard = useContext(KeyboardFocusContext);
   const [hovered, setHovered] = useState(false);
+  const [width, setWidth] = useState(0);
   const { number, title, whole } = pullNamed(pullRequest, read);
 
   useCommands(bar, "pullItem", (command) => {
@@ -115,7 +122,11 @@ export function PullTitle({
               <Text selectable={false} style={styles.number}>
                 {number}
               </Text>
-              <Text selectable={false} numberOfLines={1} style={styles.titleText}>
+              <Text
+                selectable={false}
+                numberOfLines={1}
+                style={[styles.titleText, { marginRight: hovered ? width : 0 }]}
+              >
                 {title}
               </Text>
             </View>
@@ -130,7 +141,7 @@ export function PullTitle({
         )}
       </PullItem>
       {read === undefined ? null : (
-        <TitleLink id={link} page={read.url} shown={hovered} theme={theme} />
+        <TitleLink id={link} page={read.url} shown={hovered} onWidth={setWidth} theme={theme} />
       )}
     </View>
   );

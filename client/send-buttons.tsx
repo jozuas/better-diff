@@ -11,7 +11,7 @@ import type { HandedNote } from "./handed";
 import { IconButton } from "./icon-button";
 import { chordOf } from "./keymap";
 import { SendsThreadsContext } from "./send-context";
-import { shortcutText } from "./shortcuts";
+import { nameTip, shortcutText } from "./shortcuts";
 import { TextButton } from "./text-button";
 import { onMac } from "./web";
 
@@ -40,9 +40,11 @@ export function SendListedThread({ onSend, theme }: SendButtonProps): ReactEleme
   return (
     <IconButton
       label="Send to agent"
-      name="Send to agent"
       icon="Send"
-      shortcut={shortcutText(chordOf("threadItem", "send", onMac()), onMac())}
+      shortcut={nameTip(
+        "Send to agent",
+        shortcutText(chordOf("threadItem", "send", onMac()), onMac()),
+      )}
       onPress={onSend}
       theme={theme}
     />

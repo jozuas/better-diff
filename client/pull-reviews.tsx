@@ -1,6 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { useId } from "react";
+import { useContext, useId } from "react";
 import { Text, View } from "react-native";
 
 import type { PullReview } from "../shared/pull-threads";
@@ -13,6 +13,7 @@ import type { PullMoving } from "./pull-moving";
 import { PullRow } from "./pull-row";
 import { usePullStyles } from "./pull-styles";
 import { reviewShown } from "./reviewers";
+import { RowEndContext } from "./row-end";
 import { pullItemCommand } from "./thread-keys";
 import { authorOf } from "./thread-said";
 import type { PullPlace } from "./thread-sections";
@@ -22,6 +23,28 @@ import { onMac } from "./web";
 export interface Folding {
   unfolded: ReadonlySet<PullPlace>;
   onFold: (place: PullPlace, isFolded: boolean) => void;
+}
+
+interface VerdictProps extends Pick<ReturnType<typeof reviewShown>, "who" | "said"> {
+  since: number;
+  theme: PluginTheme;
+}
+
+// Who reviewed the pull request, what they did, and how long ago.
+function Verdict({ who, said, since, theme }: VerdictProps): ReactElement {
+  const styles = usePullStyles(theme);
+  const taken = useContext(RowEndContext);
+
+  return (
+    <View style={[styles.verdict, { marginRight: taken }]}>
+      <Text numberOfLines={1} selectable={false} style={styles.reviewer}>
+        {who}
+      </Text>
+      <Text numberOfLines={1} selectable={false} style={styles.said}>
+        {said} · <Ago since={since} isWithin theme={theme} />
+      </Text>
+    </View>
+  );
 }
 
 interface ReviewRowProps extends Folding {
@@ -86,14 +109,7 @@ export function ReviewRow({
       }
       theme={theme}
     >
-      <View style={styles.verdict}>
-        <Text numberOfLines={1} selectable={false} style={styles.reviewer}>
-          {shown.who}
-        </Text>
-        <Text numberOfLines={1} selectable={false} style={styles.said}>
-          {shown.said} · <Ago since={review.submitted} isWithin theme={theme} />
-        </Text>
-      </View>
+      <Verdict who={shown.who} said={shown.said} since={review.submitted} theme={theme} />
       {shown.unfolded === false ? (
         <Text numberOfLines={2} selectable={false} style={styles.body}>
           {shown.start}

@@ -19,7 +19,7 @@ import { deleteButton } from "./questions";
 import type { Review } from "./review-context";
 import { commentCommand } from "./review-keys";
 import type { Note } from "./review-text";
-import { shortcutText } from "./shortcuts";
+import { nameTip, shortcutText } from "./shortcuts";
 import { UnderLineBox } from "./under-line-box";
 import { onMac } from "./web";
 
@@ -129,14 +129,14 @@ export function PendingCard({
         <IconButton
           label={edit}
           icon="Pencil"
-          shortcut={shortcutText(chordOf("comment", "edit", onMac()), onMac())}
+          shortcut={nameTip("Edit", shortcutText(chordOf("comment", "edit", onMac()), onMac()))}
           onPress={onEdit}
           theme={theme}
         />
         <DeleteButton
           button={button}
           face={face}
-          shortcut={shortcutText(chordOf("comment", "delete", onMac()), onMac())}
+          shortcut={nameTip("Delete", shortcutText(chordOf("comment", "delete", onMac()), onMac()))}
           onDelete={() => {
             onDeleted(false);
             onDelete();

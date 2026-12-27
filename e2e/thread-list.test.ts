@@ -175,7 +175,7 @@ function changedAt(path: string, at: number): ThreadPlace {
   };
 }
 
-test("a thread's row says how its lines have changed beside where it is, or under that where there's no room for both", async ({
+test("a thread's row says how its lines have changed under where it is, however short that is", async ({
   app,
   page,
   repository,
@@ -191,15 +191,14 @@ test("a thread's row says how its lines have changed beside where it is, or unde
   await showPull(page);
 
   const mark = "Changed, not committed";
-  const near = await box(threadRow(page, "grace").getByText("a.txt:2", { exact: true }));
-  const beside = await box(threadRow(page, "grace").getByText(mark, { exact: true }));
+  const short = await box(threadRow(page, "grace").getByText("a.txt:2", { exact: true }));
+  const underShort = await box(threadRow(page, "grace").getByText(mark, { exact: true }));
   const far = await box(threadRow(page, "linus").getByText(`${long}:41`, { exact: true }));
-  const under = await box(threadRow(page, "linus").getByText(mark, { exact: true }));
+  const underFar = await box(threadRow(page, "linus").getByText(mark, { exact: true }));
 
-  expect(beside.y).toBe(near.y);
-  expect(beside.x).toBeGreaterThanOrEqual(near.x + near.width);
-  expect(under.x).toBe(far.x);
-  expect(under.y).toBeGreaterThanOrEqual(far.y + far.height);
+  expect([underShort.x, underFar.x]).toStrictEqual([short.x, far.x]);
+  expect(underShort.y).toBeGreaterThanOrEqual(short.y + short.height);
+  expect(underFar.y).toBeGreaterThanOrEqual(far.y + far.height);
 });
 
 test("a thread no diff here shows says why, and unfolds in its row, with the last four at most of the lines GitHub shows with it, and all it says", async ({

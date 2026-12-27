@@ -202,9 +202,9 @@ test("a press on a comment moves focus to it, and its buttons teach their keys o
 
   await button(page, "Edit review comment").hover();
 
-  await expect(page.getByRole("tooltip")).toHaveText(/^(?:↩|Enter)$/u);
+  await expect(page.getByRole("tooltip")).toHaveText(/^Edit\s+(?:↩|Enter)$/u);
 
   await deleteButton(pending(page, "Why uppercase?")).hover();
 
-  await expect(page.getByRole("tooltip")).toHaveText(/^(?:⌫|Backspace)$/u);
+  await expect(page.getByRole("tooltip")).toHaveText(/^Delete\s+(?:⌫|Backspace)$/u);
 });

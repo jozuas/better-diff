@@ -5,9 +5,8 @@ import { useContext, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { FontSizesContext } from "./fonts";
-import { chordOf } from "./keymap";
 import { ShortcutTip } from "./shortcut-tip";
-import { shortcutText } from "./shortcuts";
+import { gitHubTip } from "./shortcuts";
 import { onMac } from "./web";
 
 interface GitHubLinkProps {
@@ -57,11 +56,7 @@ export function GitHubLink({
       <ExternalLink href={href} accessibilityLabel={label}>
         {bare ? <View style={styles.beside} /> : <Text style={styles.text}>GitHub</Text>}
       </ExternalLink>
-      <ShortcutTip
-        shortcut={shortcutText(chordOf("thread", "onGitHub", onMac()), onMac())}
-        resting={resting}
-        theme={theme}
-      />
+      <ShortcutTip shortcut={gitHubTip(bare, onMac())} resting={resting} theme={theme} />
     </View>
   );
 }

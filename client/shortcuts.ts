@@ -136,7 +136,15 @@ export function buttonShortcut(
 }
 
 // What shows above a button that shows only an icon once the pointer rests on it: its name, and
-// its key after it, if it has one, to teach it.
+// its key after it, if it has one, to teach it, apart from it, by spaces a page doesn't join.
 export function nameTip(name: string, shortcut?: string): string {
-  return shortcut === undefined ? name : `${name}  ${shortcut}`;
+  return shortcut === undefined ? name : `${name}\u00A0\u00A0${shortcut}`;
+}
+
+// What shows under a link to GitHub once the pointer rests on it: its key, after what it does where it
+// shows only an arrow.
+export function gitHubTip(bare: boolean, mac: boolean): string | undefined {
+  const key = shortcutText(chordOf("thread", "onGitHub", mac), mac);
+
+  return bare ? nameTip("Open on GitHub", key) : key;
 }

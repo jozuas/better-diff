@@ -19,7 +19,7 @@ import type { ItemKeys, ListFocus } from "./list-focus";
 import { useListedStyles } from "./listed-styles";
 import { deleteButton } from "./questions";
 import type { Questions } from "./questions";
-import { shortcutText } from "./shortcuts";
+import { nameTip, shortcutText } from "./shortcuts";
 import { onMac, useInsetFocusRing } from "./web";
 
 interface ListedPendingProps extends Pick<ItemKeys, "order" | "onShow" | "onDiscard"> {
@@ -124,14 +124,17 @@ export function ListedPending({
       <IconButton
         label={edit}
         icon="Pencil"
-        shortcut={shortcutText(chordOf("reviewItem", "edit", onMac()), onMac())}
+        shortcut={nameTip("Edit", shortcutText(chordOf("reviewItem", "edit", onMac()), onMac()))}
         onPress={onEdit}
         theme={theme}
       />
       <DeleteButton
         button={button}
         face={face}
-        shortcut={shortcutText(chordOf("reviewItem", "delete", onMac()), onMac())}
+        shortcut={nameTip(
+          "Delete",
+          shortcutText(chordOf("reviewItem", "delete", onMac()), onMac()),
+        )}
         onDelete={onDelete}
         questions={questions}
         theme={theme}

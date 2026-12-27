@@ -9,6 +9,7 @@ import type { GroupName } from "./groups";
 import type { Place } from "./keymap";
 import {
   buttonShortcut,
+  gitHubTip,
   nameTip,
   runsAction,
   runShortcut,
@@ -269,6 +270,11 @@ test("once the pointer rests on a button, it teaches the key that runs its actio
 });
 
 test("a button that shows only an icon is named above it, with its key after its name, if it has one", () => {
-  expect(nameTip("Stage Lines", "\u21A9")).toBe("Stage Lines  \u21A9");
+  expect(nameTip("Stage Lines", "\u21A9")).toBe("Stage Lines\u00A0\u00A0\u21A9");
   expect(nameTip("Comment")).toBe("Comment");
+});
+
+test("a link to GitHub teaches its key, after what it does where it shows only an arrow", () => {
+  expect(gitHubTip(false, false)).toBe("O");
+  expect(gitHubTip(true, true)).toBe("Open on GitHub\u00A0\u00A0O");
 });

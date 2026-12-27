@@ -7,6 +7,12 @@ import { monospace } from "./diff-styles";
 import { FontSizesContext } from "./fonts";
 import type { FontSizes } from "./fonts";
 
+// How wide the space after a row's text is.
+export const rowEnd = 12;
+
+// How wide a focus ring is, inside what it's around.
+const ring = 2;
+
 function stylesOf(theme: PluginTheme, fonts: FontSizes) {
   return StyleSheet.create({
     tab: { flex: 1 },
@@ -38,7 +44,7 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       color: theme.colors.foreground,
     },
     tip: { left: 0, right: "auto" },
-    // Over the title's end, which it takes no room from, within its focus ring.
+    // At the title's end, which is cut short for it while it shows, within its focus ring.
     titleLink: {
       position: "absolute",
       top: 9,
@@ -46,7 +52,6 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       right: 13,
       justifyContent: "center",
       paddingHorizontal: 5,
-      backgroundColor: theme.colors.surface0,
     },
     // What there is to say in place of a list.
     instead: {
@@ -100,8 +105,14 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       color: theme.colors.foreground,
       textDecorationLine: "underline",
     },
-    // A row, of a thread or a review, from where the headings' text starts.
-    row: { paddingLeft: 16, paddingRight: 12, paddingVertical: 6 },
+    // A row, of a thread or a review, from where the headings' text starts, its first line level with the
+    // buttons at its end.
+    row: {
+      paddingLeft: 16,
+      paddingRight: rowEnd,
+      paddingTop: ring + Math.round((fonts.button - 1.25 * fonts.small) / 2),
+      paddingBottom: 6,
+    },
     face: { gap: 2 },
     // Over the rows after it, as its tip shows over them.
     over: { zIndex: 1 },
@@ -109,15 +120,9 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     hovered: { backgroundColor: theme.colors.surface1 },
     current: { backgroundColor: theme.colors.surface2 },
     line: { flexDirection: "row", alignItems: "center", gap: 8 },
-    // Over what's under it, as its tip is, with its marks under where it is once they'd cut that short.
-    place: {
-      zIndex: 1,
-      flexDirection: "row",
-      flexWrap: "wrap",
-      alignItems: "center",
-      columnGap: 8,
-      rowGap: 4,
-    },
+    // Over what's under it, as its tip is.
+    place: { zIndex: 1, flexDirection: "row" },
+    marks: { flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 4 },
     muted: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
     where: { flexShrink: 1, fontSize: fonts.small, color: theme.colors.foregroundMuted },
     mark: {
@@ -153,12 +158,12 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     },
     reply: { flex: 1, fontSize: fonts.small, color: theme.colors.foregroundMuted },
     count: { flexShrink: 0, fontSize: fonts.small, color: theme.colors.foregroundMuted },
-    // Over the end of a row's first line, which its buttons take no room from.
+    // At the end of a row's first line, which is cut short for them while they show, within its focus ring.
     buttons: {
       position: "absolute",
-      top: 1,
+      top: ring,
       right: 0,
-      height: fonts.small + 10,
+      height: fonts.button,
       flexDirection: "row",
       alignItems: "center",
       gap: 2,
