@@ -1,4 +1,5 @@
 import type { CommentPlace } from "../shared/posting";
+import { threadsRead } from "../test/pull-threads";
 import { writeFile } from "../test/repository";
 import { commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
@@ -88,6 +89,27 @@ test("the box of an edit says where the comment goes while its line is in the di
   await expect(editor(opened)).toBeFocused();
   await expect(opened.getByText(gone, { exact: true })).toBeVisible();
   await expect(page.getByText(goes, { exact: true })).toHaveCount(0);
+});
+
+test("on the viewer's own pull request, whose review goes to an agent first, only the review says why a comment can't be posted", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+  await onPull(page, { read: threadsRead({ threads: [], isOwn: true }), placeOf });
+
+  await app.openPanel();
+  await expect(line(page, "BRAVO")).toBeVisible();
+  await startComment(page, "delta");
+
+  await expect(page.getByText("Sent with your review", { exact: true })).toBeVisible();
+
+  await editor(page).fill("Not needed, is it?");
+  await button(page, "Save review comment").click();
+  await expect(pending(await openReview(page, 1), "Not needed, is it?")).toContainText(why);
+
+  await expect(page.getByText(why, { exact: true })).toHaveCount(1);
 });
 
 test("a comment on a branch without a pull request says nothing of posting it", async ({

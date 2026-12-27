@@ -1,6 +1,7 @@
 import { createContext } from "react";
 
 import type { CommentPlace } from "../shared/posting";
+import type { ThreadsRead } from "../shared/pull-threads";
 import { isOnSameLine } from "./being-written";
 import type { Editing, ReviewComment } from "./comments";
 import { placeNote } from "./posting-said";
@@ -12,12 +13,18 @@ import type { Note } from "./review-text";
 type Places = readonly (readonly [number, CommentPlace])[] | null | undefined;
 
 // What there is to say, with the comments under their lines, of where they go on the branch's pull
-// request, as the review says it.
+// request, as the review says it, where that's someone else's.
 export interface PlaceNotes {
   // Of those pending, by their IDs.
   pending: ReadonlyMap<number, Note>;
   // Of the one being written.
   written: Note | undefined;
+}
+
+// The pull request that comments say where they go on, once it's read: someone else's, as a review of
+// the viewer's own goes to an agent first, so that only the review says there what can't be posted.
+export function notedOn(read: ThreadsRead | undefined): ThreadsRead | undefined {
+  return read?.isOwn === false ? read : undefined;
 }
 
 // The new comment being written, or once it isn't, the last one that was.

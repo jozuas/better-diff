@@ -2,8 +2,9 @@ import { expect, test } from "vitest";
 
 import type { CommentPlace, Unpostable } from "../shared/posting";
 import { commentOn, place } from "../test/posting";
+import { threadsRead } from "../test/pull-threads";
 import type { Editing } from "./comments";
-import { lastStarted, placeNotes, startedOf } from "./place-notes";
+import { lastStarted, notedOn, placeNotes, startedOf } from "./place-notes";
 import type { PlaceNotes } from "./place-notes";
 
 const { nothing } = { nothing: undefined };
@@ -120,4 +121,12 @@ test("the comment started last stays that as it's saved, as another's edited, an
 test("a comment started is asked about as one pending on its lines, and none is until one's started", () => {
   expect(startedOf(started)).toStrictEqual([{ ...target, id: 1, body: "" }]);
   expect(startedOf(nothing)).toStrictEqual([]);
+});
+
+test("comments say where they go on someone else's pull request, once it's read, and not on the viewer's own, whose review goes to an agent", () => {
+  const theirs = threadsRead({ isOwn: false });
+
+  expect(notedOn(theirs)).toBe(theirs);
+  expect(notedOn(threadsRead({ isOwn: true }))).toBeUndefined();
+  expect(notedOn(nothing)).toBeUndefined();
 });
