@@ -2,23 +2,49 @@
 import { useLayoutEffect } from "react";
 import { Platform } from "react-native";
 
+import type { Caret } from "./box-focus";
+
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 interface PageTextArea {
   readonly value: string;
+  readonly selectionStart: number;
+  readonly selectionEnd: number;
   setSelectionRange: (start: number, end: number) => void;
 }
 
-declare const document: { querySelector: (selectors: string) => PageTextArea | null };
+declare const document: {
+  querySelector: (selectors: string) => PageTextArea | null;
+  readonly activeElement: object | null;
+};
 
 declare const CSS: { escape: (identifier: string) => string };
+
+// The text box in the element with the id.
+function boxIn(id: string): PageTextArea | null {
+  return Platform.OS === "web" ? document.querySelector(`#${CSS.escape(id)} textarea`) : null;
+}
+
+// Puts the caret of the text box in the element with the id where it's to be, or at its end.
+export function putCaret(id: string, caret?: Caret): void {
+  const box = boxIn(id);
+  const { start, end } = caret ?? { start: box?.value.length ?? 0, end: box?.value.length ?? 0 };
+
+  box?.setSelectionRange(start, end);
+}
+
+// Where the caret is in the text box in the element with the id, while that has focus.
+export function caretIn(id: string): Caret | undefined {
+  const box = boxIn(id);
+
+  return box === null || document.activeElement !== box
+    ? undefined
+    : { start: box.selectionStart, end: box.selectionEnd };
+}
 
 // Has the caret of the text box in the element with the id start at the end of what it's shown with,
 // rather than at its start, where a browser puts it.
 export function useCaretAtEnd(id: string): void {
   useLayoutEffect(() => {
-    const box =
-      Platform.OS === "web" ? document.querySelector(`#${CSS.escape(id)} textarea`) : null;
-
-    box?.setSelectionRange(box.value.length, box.value.length);
+    putCaret(id);
   }, [id]);
 }

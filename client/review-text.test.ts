@@ -114,21 +114,25 @@ test("the bar under the diff shows while comments or replies are pending, or the
   expect(barShows({ ...nothing, writtenNowhere: "comment" })).toBe(true);
 });
 
-test("while what's being written under a line shows under none, the bar says whether it's a new comment or reply or an edit of one saved, and what leaves it says which it discards", () => {
+test("while what's being written under a line shows under none, the bar says whether it's a new comment or reply or an edit of one saved, and what shows it and what leaves it say which it is", () => {
   expect(writtenNowhereSaid("comment")).toStrictEqual({
-    note: "The comment being written is no longer in its diffs",
+    note: "The comment being written is no longer in its diffs. Comment on another line to go on with it",
+    show: "Show comment",
     discard: "Discard comment",
   });
   expect(writtenNowhereSaid("edit")).toStrictEqual({
     note: "The comment being edited is no longer in its diffs",
+    show: "Show edit",
     discard: "Discard edit",
   });
   expect(writtenNowhereSaid("reply")).toStrictEqual({
     note: "The reply being written is no longer in its diffs",
+    show: "Show reply",
     discard: "Discard reply",
   });
   expect(writtenNowhereSaid("replyEdit")).toStrictEqual({
     note: "The reply being edited is no longer in its diffs",
+    show: "Show edit",
     discard: "Discard edit",
   });
 });

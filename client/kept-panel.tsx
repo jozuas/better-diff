@@ -5,7 +5,7 @@ import { useToast } from "@getpaseo/plugin/client/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import type { changesRpc } from "../shared/changes";
 import {
@@ -15,6 +15,7 @@ import {
   comparisonRpc,
   rangeRpc,
 } from "../shared/comparison";
+import { BoxFocusContext } from "./box-focus";
 import { commitStepper } from "./commit-steps";
 import { betweenRead, committedFilesQuery } from "./committed-files";
 import { commitsReadOf, comparedOf, narrowingReadOf, sectionsOf } from "./compared-model";
@@ -23,7 +24,7 @@ import { comparisonQuery, forgotten } from "./comparison";
 import type { Comparison, GivenBases, Picked } from "./comparison";
 import { toggled } from "./groups";
 import type { Hidden, Open } from "./groups";
-import { selecting, selectionNow, showing } from "./kept-selection";
+import { heldStill, selecting, selectionNow, showing } from "./kept-selection";
 import type { Selection, SelectionNow } from "./kept-selection";
 import { openedAs, openedNow, openingOf } from "./landing";
 import type { PullAwaited } from "./landing";
@@ -163,16 +164,18 @@ function useCompared(
   return [compared, commits, comparison];
 }
 
-// What's selected in Commits, of what the tab keeps selected, as selectionNow has it, with what the
-// tab is to keep selected told to `onKept`, and the worktree held as it was last seen.
+// What's selected in Commits, of what the tab keeps selected, as selectionNow has it, but while focus
+// is `held` in the box of what's being written, with what the tab is to keep selected told to `onKept`,
+// and the worktree held as it was last seen.
 function useSelection(
   kept: Selected | undefined,
   onKept: (selected: Selected) => void,
   compared: Compared | undefined,
   hidden: Hidden,
+  held: boolean,
 ): SelectionNow {
   const [before, setBefore] = useState<Seen>();
-  const now = selectionNow(compared, kept, before, hidden);
+  const now = heldStill(selectionNow(compared, kept, before, hidden), held);
 
   if (now.keep !== undefined) {
     onKept(now.keep);
@@ -209,7 +212,8 @@ export interface KeptPanelState {
 // nothing uncommitted while the uncommitted changes are selected, as once an agent commits them
 // all, COMMITS's heading is selected in their place, where the branch has commits, and the first
 // committed file opens, as when a tab starts. As a tab starts on a branch with someone else's pull
-// request, all of the committed files open.
+// request, all of the committed files open. What's open and selected stays while focus is in the box
+// of what's being written, until that goes.
 function useKeptState({
   tab,
   directory,
@@ -232,6 +236,8 @@ function useKeptState({
   // What was open in the uncommitted changes once something else was selected.
   const [uncommitted, setUncommitted] = useState<Open>();
   const hidden = { filter, collapsed };
+  const box = useContext(BoxFocusContext);
+  const held = useSyncExternalStore(box.subscribe, box.isHeld);
 
   const [compared, commits, comparison] = useCompared(directory, changes, sinceReview, {
     ...picked,
@@ -243,11 +249,11 @@ function useKeptState({
     },
   });
 
-  const selection = useSelection(keptSelection, setKeptSelection, compared, hidden);
+  const selection = useSelection(keptSelection, setKeptSelection, compared, hidden, held);
   const { selected } = selection;
   const [opened, setOpened] = useState(openedAs(started));
   const opening = openingOf(opened.starts, pull, compared, selection);
-  const now = openedNow(opened, opening, JSON.stringify(picked), hidden);
+  const now = openedNow(opened, opening, JSON.stringify(picked), hidden, held);
   const { open } = now;
 
   if (now !== opened) {

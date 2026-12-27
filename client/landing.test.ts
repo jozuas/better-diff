@@ -188,3 +188,37 @@ test("a tab someone has opened something in hasn't landed there, whatever's list
     listed: { changes: compared.listing, compared: "main" },
   });
 });
+
+test("what's open stays while focus is in the box of what's being written, though its group lists it no more, and moves on once it's let go of", () => {
+  const before = readCompared({
+    changes: { modified: ["a", "b"], untracked: [], staged: [], head: "aaaa1111" },
+  }).listing;
+
+  const after = readCompared({
+    changes: { modified: ["b"], untracked: [], staged: [], head: "aaaa1111" },
+  });
+
+  const was = {
+    open: { group: "modified", path: "a" },
+    listed: { changes: before, compared: "main" },
+    starts: false,
+    landed: true,
+  } as const;
+
+  const goesOn = openingOf(false, theirs, after, { ...uncommitted, keep: undefined });
+
+  expect(openedNow(was, goesOn, "main", hidden, true)).toBe(was);
+  expect(openedNow(was, goesOn, "main", hidden).open).toStrictEqual({
+    group: "modified",
+    path: "b",
+  });
+});
+
+test("a tab with nothing open opens what it starts with, wherever focus is", () => {
+  const started = openedAs({ open: undefined, selected: undefined });
+  const all = openingOf(true, theirs, compared, commits);
+
+  expect(openedNow(started, all, "main", hidden, true)).toStrictEqual(
+    openedNow(started, all, "main", hidden),
+  );
+});

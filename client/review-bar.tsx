@@ -162,6 +162,8 @@ type ReviewBarProps = Omit<ButtonProps, "attempts"> & {
   writtenNowhere: WrittenNowhere | undefined;
   asksDiscard: boolean;
   onDiscardWritten: () => void;
+  // Whether it goes on where it's listed.
+  goesOn: boolean;
 };
 
 type BarProps = Omit<ReviewBarProps, "onPosted"> & {
@@ -174,6 +176,9 @@ interface NowhereNoteProps {
   written: WrittenNowhere | undefined;
   asks: boolean;
   onDiscard: () => void;
+  // Whether it goes on where it's listed, and what goes on with it there.
+  goesOn: boolean;
+  onGoOn: () => void;
   theme: PluginTheme;
 }
 
@@ -184,7 +189,7 @@ function DiscardWritten({
   asks,
   onDiscard,
   theme,
-}: Omit<NowhereNoteProps, "written"> & { discard: string }): ReactElement {
+}: Omit<NowhereNoteProps, "written" | "goesOn" | "onGoOn"> & { discard: string }): ReactElement {
   const focus = useContext(KeyboardFocusContext);
   const button = useRef<View>(null);
   const { label, name, look } = leavesSaid(asks, { label: discard, name: discard, look: "plain" });
@@ -213,10 +218,15 @@ function DiscardWritten({
   );
 }
 
-// While what's being written under a line shows under none, what says it's no longer in its diffs,
-// and what discards it: a new comment, or an edit of one saved, which stays pending as it was
-// saved.
-function NowhereNote({ written, ...discarding }: NowhereNoteProps): ReactElement | null {
+// While what's being written under a line shows under none, what says it's no longer in its diffs, what
+// goes on with it where it's listed, and what discards it: a new comment, or an edit of one saved, which
+// stays pending as it was saved.
+function NowhereNote({
+  written,
+  goesOn,
+  onGoOn,
+  ...discarding
+}: NowhereNoteProps): ReactElement | null {
   const { theme } = discarding;
   const fonts = useContext(FontSizesContext);
 
@@ -229,11 +239,21 @@ function NowhereNote({ written, ...discarding }: NowhereNoteProps): ReactElement
     return null;
   }
 
-  const { note, discard } = writtenNowhereSaid(written);
+  const { note, show, discard } = writtenNowhereSaid(written);
 
   return (
     <>
       <Text style={style}>{note}</Text>
+      {goesOn ? (
+        <TextButton
+          label={show}
+          accessibilityLabel={show}
+          look="plain"
+          disabled={false}
+          onPress={onGoOn}
+          theme={theme}
+        />
+      ) : null}
       <DiscardWritten discard={discard} {...discarding} />
     </>
   );
@@ -252,6 +272,7 @@ function Bar({
   writtenNowhere,
   asksDiscard,
   onDiscardWritten,
+  goesOn,
   ...props
 }: BarProps): ReactElement {
   const { comments, replies, theme } = props;
@@ -291,6 +312,8 @@ function Bar({
         written={writtenNowhere}
         asks={asksDiscard}
         onDiscard={onDiscardWritten}
+        goesOn={goesOn}
+        onGoOn={props.onGoOn}
         theme={theme}
       />
       {restorable === undefined ? null : (

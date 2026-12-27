@@ -226,8 +226,10 @@ test("the review lists an edit of a comment, and the pull request's tab a reply 
   expect(draftList({ ...reply, thread: "t2" }, isFirst)).toBeUndefined();
 });
 
-test("a draft under a line shows nowhere while its line or its thread doesn't, or once it asks, while no file listed shows it", () => {
+test("a draft under a line shows nowhere while its line or its thread doesn't, or while no file listed shows it, where it has words to lose", () => {
   const shown = {
+    isShown: false,
+    isListed: true,
     commentsIn: () => ({ editing: comment }),
     onLines: [onLines(pullThread(), target)],
     isInTab: () => true,
@@ -243,13 +245,15 @@ test("a draft under a line shows nowhere while its line or its thread doesn't, o
   const none = [undefined, undefined, undefined, undefined];
 
   expect(drafts.map((draft) => shownNowhere(draft, gone))).toStrictEqual(kinds);
-  expect(drafts.map((draft) => shownNowhere(draft, unlisted))).toStrictEqual(none);
+  expect(drafts.map((draft) => shownNowhere(draft, unlisted))).toStrictEqual(kinds);
   expect(drafts.map((draft) => shownNowhere(leftOrAsked(draft), unlisted))).toStrictEqual(kinds);
   expect(drafts.map((draft) => shownNowhere(leftOrAsked(draft), shown))).toStrictEqual(none);
 });
 
 test("a draft that asks right after it's started isn't said to show nowhere while the diffs that show it are still being read", () => {
   const reading = {
+    isShown: false,
+    isListed: true,
     commentsIn: () => ({ editing: comment }),
     onLines: [onLines(pullThread(), target)],
     isInTab: () => true,
@@ -298,6 +302,8 @@ test("a reply isn't still being read for where another thread is", () => {
 
 test("a reply shows nowhere only once the pull request's threads are read", () => {
   const read = {
+    isShown: false,
+    isListed: true,
     commentsIn: () => ({ editing: undefined }),
     onLines: [],
     isInTab: () => false,
@@ -321,6 +327,8 @@ test("a reply shows nowhere only once the pull request's threads are read", () =
 
 test("while nothing's being written, neither a comment nor a reply is, and nothing shows nowhere", () => {
   const gone = {
+    isShown: false,
+    isListed: true,
     commentsIn: () => ({ editing: undefined }),
     onLines: [],
     isInTab: () => false,

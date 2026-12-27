@@ -281,6 +281,7 @@ export function ChangesView({
                 {...review}
                 compared={compared}
                 changes={changes.data}
+                open={sidebar.open}
                 onOpen={sidebar.onShowFile}
                 questions={controls}
                 keys={reviewing}

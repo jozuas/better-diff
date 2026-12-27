@@ -8,7 +8,8 @@ import type { TextInput as NativeTextInput } from "react-native";
 import { bodyOf } from "../shared/review";
 import { Description } from "./announcements";
 import { AnnouncerContext } from "./announcer";
-import { useCaretAtEnd } from "./caret";
+import { BoxFocusContext } from "./box-focus";
+import { caretIn, putCaret } from "./caret";
 import { useCommentStyles } from "./comment-styles";
 import { editorKeyUp } from "./comments";
 import type { CommentTarget } from "./comments";
@@ -52,29 +53,39 @@ export interface CommentEditorProps {
   theme: PluginTheme;
 }
 
-// Has the box take focus as it's started, and whenever focus moves to what's being written, and as
-// it shows where another was that had focus, as its line moves to another diff, but not as it comes
-// back while focus is elsewhere. Gives what's to have the box, as given, or else its own.
+// Has the box in the element with the id take focus as it's started, and whenever focus moves to what's
+// being written, and as it shows where another was that had focus, as its line moves to another diff,
+// with the caret where it was in that, but not as it comes back while focus is elsewhere. Gives what's to
+// have the box, as given, or else its own.
 function useDraftInput(
+  id: string,
   given: RefObject<NativeTextInput | null> | undefined,
 ): RefObject<NativeTextInput | null> {
   const own = useRef<NativeTextInput>(null);
   const input = given ?? own;
   const focus = useContext(KeyboardFocusContext);
+  const box = useContext(BoxFocusContext);
 
   useLayoutEffect(() => {
     function toInput(): void {
       input.current?.focus();
     }
 
+    const caret = box.caret();
     const remove = focus.addComment("draft", { focus: toInput });
 
-    if (nothingFocused()) {
+    if (caret !== undefined || nothingFocused()) {
       toInput();
     }
 
-    return remove;
-  }, [focus, input]);
+    putCaret(id, caret);
+    box.shows();
+
+    return () => {
+      remove();
+      box.goes(caretIn(id));
+    };
+  }, [focus, box, id, input]);
 
   return input;
 }
@@ -173,22 +184,26 @@ export function CommentEditor({
   theme,
 }: CommentEditorProps): ReactElement {
   const styles = useCommentStyles(theme);
-  const input = useDraftInput(inputRef);
+  const id = useId();
+  const input = useDraftInput(id, inputRef);
+  const box = useContext(BoxFocusContext);
   const said = useSaid(given);
   const [text, setText] = useState(review.written);
   const [focused, setFocused] = useState(false);
   const { asks } = review;
-  const id = useId();
   const on = useId();
   const { say } = useContext(AnnouncerContext);
   const saveable = bodyOf(text) !== undefined;
   const draft = { kept, text };
   const { saves, otherwise, leaves } = draftSaid(said, draft, asks, another);
 
-  useCaretAtEnd(id);
+  function leave(): void {
+    box.leave();
+    onLeave();
+  }
 
   function save(as: SavesOtherwise["save"]): void {
-    onLeave();
+    leave();
     as(text);
     say(savedSaid(said, resolvesOnce(as, otherwise)));
   }
@@ -196,7 +211,7 @@ export function CommentEditor({
   // Leaves it, once it's asked whether to discard what's written, where that would be lost.
   function cancel(): void {
     if (asks || !losesWords(draft)) {
-      onLeave();
+      leave();
     }
 
     review.onCancel();
@@ -248,9 +263,15 @@ export function CommentEditor({
         }}
         onFocus={() => {
           setFocused(true);
+          box.enter();
         }}
         onBlur={() => {
           setFocused(false);
+
+          // Not as the window loses focus, which is back in the box once that has it again.
+          if (caretIn(id) === undefined) {
+            box.leave();
+          }
         }}
         style={styles.input}
       />

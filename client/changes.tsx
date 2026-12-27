@@ -10,6 +10,7 @@ import type { PullThread } from "../shared/pull-threads";
 import { agentServer } from "./agent-server";
 import { agentsNowQueries } from "./agents-now";
 import { Announcing } from "./announcements";
+import { BoxFocusContext, boxFocus } from "./box-focus";
 import { ChangesView } from "./changes-panel";
 import type { ChangesProps } from "./changes-panel";
 import { agentsToRead, KeptHandedContext, withAgentsSince } from "./handed";
@@ -87,6 +88,7 @@ function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps
   const pull = useMemo<PullKnown>(() => ({ asked, read, failure }), [asked, read, failure]);
   const isLate = useLate(isAwaited(pull));
   const awaited = useMemo(() => ({ ...pull, isLate }), [pull, isLate]);
+  const box = useMemo(() => boxFocus(), []);
   const withAgents = useWithAgentsSince(workspace, read?.viewer, read?.threads);
 
   const reviews = useMemo(
@@ -104,20 +106,22 @@ function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps
       {(sinceReview, marked) => (
         <LastSinceContext value={lastSince(reviews, sinceReview.read)}>
           <SinceReadContext value={sinceReview.read.data}>
-            <KeptPanel
-              tab={tab}
-              directory={directory}
-              changes={changes.data}
-              sinceReview={sinceReview}
-              bases={bases}
-              pull={awaited}
-            >
-              {(kept) => (
-                <Announcing>
-                  <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />
-                </Announcing>
-              )}
-            </KeptPanel>
+            <BoxFocusContext value={box}>
+              <KeptPanel
+                tab={tab}
+                directory={directory}
+                changes={changes.data}
+                sinceReview={sinceReview}
+                bases={bases}
+                pull={awaited}
+              >
+                {(kept) => (
+                  <Announcing>
+                    <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />
+                  </Announcing>
+                )}
+              </KeptPanel>
+            </BoxFocusContext>
           </SinceReadContext>
         </LastSinceContext>
       )}

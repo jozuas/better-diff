@@ -173,9 +173,10 @@ test("while a comment being written shows nowhere, as its file's gone, the bar u
   await startComment(page, "two");
   await editor(page).fill("Why two?");
 
-  const note = page.getByText("The comment being written is no longer in its diffs", {
-    exact: true,
-  });
+  const note = page.getByText(
+    "The comment being written is no longer in its diffs. Comment on another line to go on with it",
+    { exact: true },
+  );
 
   await expect(note).toBeHidden();
 

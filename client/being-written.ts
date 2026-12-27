@@ -188,6 +188,10 @@ export function draftList(
 }
 
 interface ShownUnder {
+  // Whether its box shows, or is to, once the diff that has its line now is read.
+  isShown: boolean;
+  // Whether the files the groups list are known.
+  isListed: boolean;
   // What's being written on a line of the file at the path, as its diffs show it.
   commentsIn: (path: string) => Pick<FileComments, "editing">;
   // The pull request's threads that show under lines, and whether its tab lists one, by its ID.
@@ -199,20 +203,20 @@ interface ShownUnder {
   isReading: (writing: BeingWritten) => boolean;
 }
 
-// What's being written, if anything, while no box shows it, as while its line is changed or removed,
-// or its thread is on none now, or gone, or as it asks whether to discard it, while none of the files
-// listed shows it: the bar under the diff says so, and asks, as its box can't. Not while it's still
-// being read whether one does.
+// What's being written, if anything, while no box shows it, as once its line is gone from its file, or
+// its thread is on none now, or gone, or, where there are words to lose, while none of the files listed
+// shows it: the bar under the diff says so, and asks whether to discard it, as its box can't. Not while
+// it's still being read whether one does.
 export function shownNowhere(
   { writing, losing }: HeldDraft,
-  { commentsIn, onLines, isInTab, isReading, fileOf }: ShownUnder,
+  { isShown, isListed, commentsIn, onLines, isInTab, isReading, fileOf }: ShownUnder,
 ): WrittenNowhere | undefined {
-  if (writing === undefined) {
+  if (writing === undefined || isShown) {
     return undefined;
   }
 
-  const isKnown = !isReading(writing);
-  const isUnlisted = isKnown && losing === "asked" && fileOf(writing) === undefined;
+  const isKnown = isListed && !isReading(writing);
+  const isUnlisted = isKnown && losing !== "same" && fileOf(writing) === undefined;
   const reply = isKnown ? replyIn(writing) : undefined;
 
   return (

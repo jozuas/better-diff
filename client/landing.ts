@@ -106,8 +106,19 @@ export function openingOf(
 // they're listed of another base or head than the tab `compared`, the first file the sidebar lists,
 // as on opening Better Diff. What the opening opens is open in place of all that, once it opens
 // something. Whatever opens, or is opened, is as what's selected in Commits lists it. The same as it
-// was, until any of it changes.
-export function openedNow(was: Opened, opening: Started, compared: string, hidden: Hidden): Opened {
+// was, until any of it changes, and while focus is `held` in the box of what's being written, which
+// what's open shows, once something is.
+export function openedNow(
+  was: Opened,
+  opening: Started,
+  compared: string,
+  hidden: Hidden,
+  held = false,
+): Opened {
+  if (held && was.open !== undefined) {
+    return was;
+  }
+
   const { starts } = opening;
   const next = listedAnew(opening.listing, compared, was.listed);
   const open = openNow(was.open, was.listed, next, { hidden, ...opening });

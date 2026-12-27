@@ -94,6 +94,14 @@ export function selectionNow(
   return { selected, keep: selected === kept ? undefined : selected, seen, opens: undefined };
 }
 
+// The same while focus is `held` in the box of what's being written: nothing opens in place of what
+// shows the box, and as the worktree isn't taken as seen, what would does once focus is let go of.
+export function heldStill(now: SelectionNow, held: boolean): SelectionNow {
+  return held && now.opens !== undefined
+    ? { selected: now.selected, keep: undefined, seen: undefined, opens: undefined }
+    : now;
+}
+
 // What's selected in Commits, what's open, and what was open in the uncommitted changes as something
 // else was last selected.
 export interface Selection<Kept extends Selected | undefined = Selected | undefined> {

@@ -91,20 +91,40 @@ export function barShows({ hasPull, restorable, writtenNowhere, ...review }: Bar
   return hasPull || isReviewing(review) || restorable !== undefined || writtenNowhere !== undefined;
 }
 
-// What the bar says while what's being written under a line shows under none, and what the button
-// beside it that leaves it, as Cancel does, says: a new comment is discarded, and an edit of one
-// saved is, the comment staying pending as it was saved.
-const nowhereSaid: Record<WrittenNowhere, { note: string; discard: string }> = {
+// What the bar says while what's being written under a line shows under none, and what its buttons say:
+// the one that goes on with it where it's listed, where it is, and the one that leaves it, as Cancel
+// does. A new comment, which nothing lists, goes on once another line's commented on, and is discarded,
+// and an edit of one saved is, the comment staying pending as it was saved.
+interface NowhereSaid {
+  note: string;
+  show: string;
+  discard: string;
+}
+
+const nowhereSaid: Record<WrittenNowhere, NowhereSaid> = {
   comment: {
-    note: "The comment being written is no longer in its diffs",
+    note: "The comment being written is no longer in its diffs. Comment on another line to go on with it",
+    show: "Show comment",
     discard: "Discard comment",
   },
-  edit: { note: "The comment being edited is no longer in its diffs", discard: "Discard edit" },
-  reply: { note: "The reply being written is no longer in its diffs", discard: "Discard reply" },
-  replyEdit: { note: "The reply being edited is no longer in its diffs", discard: "Discard edit" },
+  edit: {
+    note: "The comment being edited is no longer in its diffs",
+    show: "Show edit",
+    discard: "Discard edit",
+  },
+  reply: {
+    note: "The reply being written is no longer in its diffs",
+    show: "Show reply",
+    discard: "Discard reply",
+  },
+  replyEdit: {
+    note: "The reply being edited is no longer in its diffs",
+    show: "Show edit",
+    discard: "Discard edit",
+  },
 };
 
-export function writtenNowhereSaid(written: WrittenNowhere): { note: string; discard: string } {
+export function writtenNowhereSaid(written: WrittenNowhere): NowhereSaid {
   return nowhereSaid[written];
 }
 
