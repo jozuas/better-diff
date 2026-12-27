@@ -1,9 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { pullReview } from "../test/pull-reviews";
 import { writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { box, button, line, openFile, row } from "./panel";
 import { changeA, comment, editor, openReview, pending, startComment } from "./review";
+import { answerGitHub, onLine, showPull, threadBy, threadOf } from "./threads";
 
 type Setting = "Diff font size" | "Panel font size";
 
@@ -258,4 +260,41 @@ test("a size chosen in a window of Paseo after another window on the device chos
 
   await expect(line(page, "alpha")).toHaveCSS("font-size", "16px");
   await expect(path(page, "a.txt")).toHaveCSS("font-size", "18px");
+});
+
+test("what a thread says is as large as what a comment does, by the diff font size, with its headings, lists and code sized to match, and so is a review's message", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const body = "# Loud\n\nIt's `BRAVO`.\n\n- once\n\n```\nrun()\n```";
+
+  changeA(repository);
+
+  const github = await answerGitHub(page, [
+    { thread: threadBy("grace", { body }), place: onLine(2) },
+  ]);
+
+  github.read.reviews = [pullReview({ body: "Two blockers." })];
+  await app.openSettings();
+  await choose(page, "Diff font size", 16);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+
+  const shown = threadOf(page, "grace");
+  const block = shown.getByText("run()", { exact: true });
+
+  await expect(shown.getByText("It's BRAVO.", { exact: true })).toHaveCSS("font-size", "17px");
+  await expect(shown.getByRole("listitem")).toHaveCSS("font-size", "17px");
+  await expect(shown.getByRole("heading", { name: "Loud" })).toHaveCSS("font-size", "21.25px");
+  await expect(block).toHaveCSS("font-size", "16px");
+
+  const pull = await showPull(page);
+
+  await pull.getByRole("button", { name: /^grace requested changes/u }).click();
+
+  await expect(pull.getByText("Two blockers.", { exact: true }).last()).toHaveCSS(
+    "font-size",
+    "17px",
+  );
 });

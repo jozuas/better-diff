@@ -21,15 +21,13 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     },
     // The box, rather than the input in it, shows it has focus.
     focused: { borderColor: theme.colors.accent },
-    header: { flexDirection: "row", alignItems: "center", gap: 4 },
-    // As GitHub marks a comment of a review not yet submitted, in a pill as large to its text.
+    // Its buttons, taller than what's beside them, take no more room than that.
+    header: { flexDirection: "row", alignItems: "center", gap: 4, marginVertical: -4 },
+    // The edge of what's not yet sent, by which it's told from what others see too, and what says so.
+    unsent: { borderLeftWidth: 3, borderLeftColor: theme.colors.statusWarning },
+    sent: {},
     pending: {
       marginRight: "auto",
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderWidth: 1,
-      borderRadius: fonts.button,
-      borderColor: theme.colors.statusWarning,
       fontSize: fonts.small,
       fontWeight: "600",
       color: theme.colors.statusWarning,
@@ -40,7 +38,7 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     // Which lines a comment on several is on.
     range: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
     // The comments of a thread on GitHub, each of them, and who wrote it.
-    comments: { gap: 10 },
+    comments: { gap: 12 },
     said: { gap: 2 },
     saidBy: {
       flexDirection: "row",
@@ -50,8 +48,22 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       rowGap: 2,
     },
     author: { fontSize: fonts.small, fontWeight: "600", color: theme.colors.foreground },
+    // What's written, of a line at least, as Markdown shows a moment after what has it.
+    text: { gap: 8, minHeight: fonts.codeLine },
+    details: { gap: 4 },
+    summary: { alignSelf: "flex-start", maxWidth: "100%", borderRadius: 4 },
+    summaryRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+    summaryText: {
+      flexShrink: 1,
+      fontSize: fonts.commentText,
+      lineHeight: fonts.codeLine,
+      fontWeight: "600",
+      color: theme.colors.foreground,
+    },
+    // Under its summary's text.
+    inDetails: { paddingLeft: fonts.buttonIcon + 4 },
     hidden: { fontSize: fonts.commentText, color: theme.colors.foregroundMuted },
-    // As a pending one's marked, but that nothing's to be done about it.
+    // How a thread's lines have changed, in a pill.
     outdated: {
       paddingHorizontal: 8,
       paddingVertical: 2,
@@ -71,7 +83,6 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     replies: { gap: 6 },
     // What replies to a thread, and resolves it, at its end.
     actions: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-    body: { fontSize: fonts.commentText, color: theme.colors.foreground },
     input: {
       minHeight: Math.round(3.5 * fonts.commentText),
       padding: 0,

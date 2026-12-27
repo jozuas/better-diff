@@ -5,6 +5,7 @@ import { Text, View } from "react-native";
 
 import type { IconFace } from "./actions";
 import { useCommentStyles } from "./comment-styles";
+import { CommentText } from "./comment-text";
 import { rangeLabel } from "./comments";
 import type { CommentTarget } from "./comments";
 import { DeleteButton } from "./delete-button";
@@ -133,9 +134,7 @@ export function PendingCard({
           theme={theme}
         />
       </View>
-      <Text selectable style={styles.body}>
-        {body}
-      </Text>
+      <CommentText theme={theme}>{body}</CommentText>
       {note === undefined ? null : (
         <Text style={note.isWarning ? styles.warning : styles.note}>{note.said}</Text>
       )}

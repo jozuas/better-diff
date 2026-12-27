@@ -116,6 +116,7 @@ test.each([
   ["marks alone", "* _ ~~ ` [ ] ( )"],
   ["a number that starts no list", "#12 fixes 3.5 of it"],
   ["a comparison", "a < b and c > d"],
+  ["a type's parameter", "Promise<void>"],
   ["a mark left open", "**bold and [link and `code"],
 ])("%s stay as they are", (_, text) => {
   expect(plainText(`Say ${text}`)).toBe(`Say ${text}`);

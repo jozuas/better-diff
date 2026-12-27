@@ -38,6 +38,9 @@ interface UnderLineBoxProps<In extends "comment" | "thread"> {
   theme: PluginTheme;
 }
 
+// What its box looks like, by where its keys are: a comment's, or a reply's, are pending.
+const edges = { comment: "unsent", thread: "sent" } as const;
+
 // Around a comment, a reply or a thread, under its line, which keys move focus to, and which has keys
 // of its own then. What the view's been asked to show stands out, and the view scrolls to show it.
 export function UnderLineBox<In extends "comment" | "thread">({
@@ -97,7 +100,7 @@ export function UnderLineBox<In extends "comment" | "thread">({
       role="group"
       accessibilityLabel={label}
       aria-describedby={describedBy}
-      style={[styles.box, revealed && styles.focused]}
+      style={[styles.box, styles[edges[place]], revealed && styles.focused]}
       onFocus={() => {
         handlers.onFocus();
         onVisit(shown);

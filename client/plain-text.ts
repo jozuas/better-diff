@@ -1,3 +1,5 @@
+import { withOtherTags } from "./markdown";
+
 // How much of Markdown is read, of which only the start shows.
 const read = 4000;
 
@@ -75,9 +77,10 @@ function onOneLine(markdown: string, outside: (text: string) => string): string 
 }
 
 // What Markdown says, on one line, without its marks: code as its text, a link as its own, and an image
-// as what it's said to be. What it quotes is someone else's, and left out, unless it says nothing else.
+// as what it's said to be, and what's only taken for a tag as it's written. What it quotes is someone
+// else's, and left out, unless it says nothing else.
 export function plainText(markdown: string): string {
-  const start = markdown.slice(0, read);
+  const start = withOtherTags(markdown.slice(0, read));
   const said = onOneLine(start, (text) => outsideCode(text.replaceAll(quoted, "")));
 
   return said === ""

@@ -56,11 +56,15 @@ export const committedLines = [
   { oldLineNumber: null, newLineNumber: 5, type: "add", content: "delta" },
 ];
 
-// The pending comment that says the body, under its line or in the review.
+// The pending comment that says each of the body's lines, under its line or in the review.
 export function pending(scope: Page | Locator, body: string): Locator {
-  return scope
-    .getByRole("group", { name: "Pending review comment", exact: true })
-    .filter({ hasText: body });
+  let shown = scope.getByRole("group", { name: "Pending review comment", exact: true });
+
+  for (const said of body.split("\n")) {
+    shown = shown.filter({ hasText: said });
+  }
+
+  return shown;
 }
 
 // Comments on the line, and waits for the comment to show, which is shorter than where it's written,

@@ -1,12 +1,11 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { Markdown } from "@getpaseo/plugin/client/ui";
 import type { ReactElement, ReactNode } from "react";
 import { Text, View } from "react-native";
 
 import type { PullThread, ThreadComment } from "../shared/pull-threads";
 import { Ago } from "./ago-label";
 import { useCommentStyles } from "./comment-styles";
-import { withoutImages } from "./markdown";
+import { CommentText } from "./comment-text";
 import { authorOf, hiddenSaid } from "./thread-said";
 
 interface BodyProps {
@@ -14,13 +13,12 @@ interface BodyProps {
   theme: PluginTheme;
 }
 
-// What the comment says, as Markdown, its images as links to them, as one shown would tell whoever
-// wrote it who's reading it. Of one hidden on GitHub, only that it is, and why.
+// What the comment says, or of one hidden on GitHub, only that it is, and why.
 function Body({ comment: { hidden, body }, theme }: BodyProps): ReactElement {
   const styles = useCommentStyles(theme);
 
   return hidden === null ? (
-    <Markdown>{withoutImages(body)}</Markdown>
+    <CommentText theme={theme}>{body}</CommentText>
   ) : (
     <Text style={styles.hidden}>{hiddenSaid(hidden)}</Text>
   );

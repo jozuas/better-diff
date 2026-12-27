@@ -1,14 +1,13 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { Markdown } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
 import { useId } from "react";
 import { Text, View } from "react-native";
 
 import type { PullReview } from "../shared/pull-threads";
 import { Ago } from "./ago-label";
+import { CommentText } from "./comment-text";
 import { followLink } from "./follow-link";
 import { GitHubLink } from "./github-link";
-import { withoutImages } from "./markdown";
 import { pullHintsIn } from "./pull-hints";
 import type { PullMoving } from "./pull-moving";
 import { PullRow } from "./pull-row";
@@ -79,7 +78,7 @@ export function ReviewRow({
       under={
         shown.unfolded === true ? (
           <View style={styles.unfolded}>
-            <Markdown>{withoutImages(review.body)}</Markdown>
+            <CommentText theme={theme}>{review.body}</CommentText>
           </View>
         ) : null
       }

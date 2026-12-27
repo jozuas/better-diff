@@ -2,6 +2,8 @@
 import { useLayoutEffect } from "react";
 import { Platform } from "react-native";
 
+import type { FontSizes } from "./fonts";
+
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 interface PageStyleElement {
   textContent: string | null;
@@ -53,4 +55,37 @@ export function useLeftOutOfSelection(container: string, elements: string, leave
       ? `#${CSS.escape(container)} ${elements}:not(:active) :not(input, textarea) { user-select: none !important; }`
       : undefined,
   );
+}
+
+// What marks what has Markdown in it that shows in the size comments do.
+export const commentTextMark = { commentText: "" };
+
+const inComments = "[data-comment-text] .enrm-text";
+
+// Has Paseo's Markdown in what's so marked show in the size of comments, and its code in the diff's
+// size, as Paseo gives it sizes of its own, which its Markdown takes no others for: its headings a
+// little larger, and what it has under each other as close as comments are.
+export function useCommentTextSize({ commentText, codeLine, code }: FontSizes): void {
+  useStyleRule(`
+${inComments} { gap: 8px; font-size: ${commentText}px; line-height: ${codeLine}px; }
+${inComments} :is(p, ul, ol, table, blockquote, h1, h2, h3, h4, h5, h6) {
+  margin-block: 0 !important;
+  font-size: 1em !important;
+  line-height: inherit !important;
+}
+${inComments} > h1 { font-size: 1.25em !important; line-height: 1.4 !important; }
+${inComments} > h2 { font-size: 1.15em !important; line-height: 1.4 !important; }
+${inComments} :is(div, hr) { margin-block: 0 !important; }
+${inComments} blockquote { padding-block: 0 !important; padding-inline: 10px 0 !important; }
+${inComments} blockquote > :not(:first-child, :nth-child(2)) { margin-top: 8px !important; }
+${inComments} li { margin-top: 2px !important; }
+${inComments} li > :not(:first-child) { margin-block: 2px !important; }
+${inComments} code { font-size: 0.9em !important; }
+${inComments} input { width: 1em !important; height: 1em !important; }
+${inComments} :is(th, td) { padding: 3px 8px !important; }
+${inComments} div[style*="contents"] > div { padding: 8px !important; }
+${inComments} div[style*="contents"] > div > div:first-child {
+  font-size: ${code}px !important;
+  line-height: 1.5 !important;
+}`);
 }

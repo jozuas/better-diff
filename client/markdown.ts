@@ -11,6 +11,8 @@ const fenced =
 
 const inLine = "(?<!`)(?<ticks>`+)(?!`)[^]*?[^`]\\k<ticks>(?!`)";
 
+export const code = `${fenced}|${inLine}`;
+
 // A link of an image alone, but for where it goes, and an image up to its text, or all of that where it
 // says nothing.
 const linked = "\\[!\\[(?<linked>[^[\\]]*)\\]\\([^()]*\\)\\](?=\\()";
@@ -19,11 +21,11 @@ const image = "(?<![\\\\!])!\\[(?<unsaid>\\s*\\])?";
 // The attributes of an HTML tag, and one that's an image, as GitHub writes those pasted into it, after
 // the start of a link of that alone, where it's in one.
 const value = "\"[^\"]*\"|'[^']*'|[^\\s\"'=<>`]+";
-const attributes = `(?:\\s+[\\w:.-]+(?:\\s*=\\s*(?:${value}))?)*\\s*`;
+export const attributes = `(?:\\s+[\\w:.-]+(?:\\s*=\\s*(?:${value}))?)*\\s*`;
 const tag = `<img${attributes}\\/?>`;
 const pasted = `(?<link><a${attributes}>\\s*(?=${tag}\\s*<\\/a\\s*>))?(?<pasted>${tag})`;
 
-const images = new RegExp(`${fenced}|${inLine}|${linked}|${image}|${pasted}`, "gimu");
+const images = new RegExp(`${code}|${linked}|${image}|${pasted}`, "gimu");
 
 const attribute = new RegExp(`\\s(?<name>[\\w:.-]+)\\s*=\\s*(?<value>${value})`, "gu");
 
@@ -93,4 +95,20 @@ export function withoutImages(markdown: string): string {
   }
 
   return (shown + markdown.slice(end)).replaceAll(starts, `$&${joiner}`);
+}
+
+// The elements of HTML that GitHub shows in what's written there, and those that only play something.
+const elements =
+  "a|abbr|audio|b|bdo|blockquote|br|caption|cite|code|dd|del|details|dfn|div|dl|dt|em|figcaption|figure|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|picture|pre|q|rp|rt|ruby|s|samp|small|source|span|strike|strong|sub|summary|sup|table|tbody|td|tfoot|th|thead|time|tr|tt|ul|var|video|wbr";
+
+// What starts a tag of any other, outside code, or code, in a line that's indented as such too.
+const otherTags = new RegExp(
+  `${code}|^(?: {4}|\\t).*|(?<!\\\\)<(?=/?(?!(?:${elements})[\\s/>])[a-z][\\w-]*${attributes}/?>)`,
+  "gimu",
+);
+
+// The Markdown with what's taken for a tag of no element GitHub shows as it's written, as a type's
+// parameter in Promise<void> is, rather than left out, as Paseo's Markdown leaves out any tag.
+export function withOtherTags(markdown: string): string {
+  return markdown.replaceAll(otherTags, (found) => (found === "<" ? "\\<" : found));
 }

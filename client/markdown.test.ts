@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { htmlAsMarkdown } from "../test/paseo-markdown";
-import { withoutImages } from "./markdown";
+import { withoutImages, withOtherTags } from "./markdown";
 
 // Parts of Markdown that start an image, or end one, or what can hide that one starts, and any text.
 const part = fc.oneof(
@@ -162,4 +162,26 @@ test("an image after code is a link to it", () => {
 test("an exclamation mark before an image, or one that's escaped, stays, and starts none", () => {
   expect(withoutImages("Look!![a](b)")).toBe("Look!!\u2060[a](b)");
   expect(withoutImages("\\![a](b)")).toBe("\\!\u2060[a](b)");
+});
+
+test.each([
+  [
+    "a type's parameter",
+    "A Promise<void> or Map<Key, Value<T>>.",
+    "A Promise\\<void> or Map<Key, Value\\<T>>.",
+  ],
+  ["a component", '<Foo bar="a" on /> and </Foo >', '\\<Foo bar="a" on /> and \\</Foo >'],
+  ["what starts as an element does", "<details-of> <br2> <Tab>", "\\<details-of> \\<br2> \\<Tab>"],
+])("%s that's taken for a tag shows as it's written", (_, text, shown) => {
+  expect(withOtherTags(text)).toBe(shown);
+});
+
+test.each([
+  ["an element GitHub shows", '<B>a</b><br/><h2 align="center">b</h2><kbd\n>c</kbd>'],
+  ["one that only plays something", '<video controls src="https://example.com/a.mp4"></video>'],
+  ["code", "`<T>` ``a`<T>``\n```ts\nPromise<void>\n```"],
+  ["what's indented as code is", "a\n\n    Promise<void>\n\tPromise<void>"],
+  ["what's no tag", "1 < 2 > 1, <3, <https://example.com>, <a@example.com>, \\<T>"],
+])("%s stays as it's written", (_, text) => {
+  expect(withOtherTags(text)).toBe(text);
 });

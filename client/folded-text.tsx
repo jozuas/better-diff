@@ -1,18 +1,15 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { Markdown } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
 import { useContext, useId, useLayoutEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { CommentText } from "./comment-text";
 import { FontSizesContext } from "./fonts";
-import { withoutImages } from "./markdown";
 import { whileShown } from "./shown";
 import { rectOf } from "./web";
 
-// How many lines of a text show while only its start does, and how tall each is, to the panel's font
-// size.
+// How many lines of a text show while only its start does.
 const lines = 6;
-const lineHeight = 1.5;
 
 // How far above where a text is cut it starts to fade, in steps, each a view over it.
 const steps = [0.25, 0.5, 0.75, 1] as const;
@@ -57,7 +54,7 @@ interface FoldedTextProps {
 export function FoldedText({ text, folded, onLong, theme }: FoldedTextProps): ReactElement {
   const id = useId();
   const fonts = useContext(FontSizesContext);
-  const most = Math.round(lines * lineHeight * fonts.text);
+  const most = lines * fonts.codeLine;
   // Whether it shows cut.
   const [isCut, setIsCut] = useState(false);
 
@@ -82,9 +79,9 @@ export function FoldedText({ text, folded, onLong, theme }: FoldedTextProps): Re
   return (
     <View style={[styles.text, folded && styles.folded]}>
       <View nativeID={id} onLayout={onSize}>
-        <Markdown>{withoutImages(text)}</Markdown>
+        <CommentText theme={theme}>{text}</CommentText>
       </View>
-      {isCut ? <Fade height={2 * fonts.text} theme={theme} /> : null}
+      {isCut ? <Fade height={2 * fonts.commentText} theme={theme} /> : null}
     </View>
   );
 }
