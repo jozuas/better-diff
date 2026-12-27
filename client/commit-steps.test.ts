@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 import { commitOf, comparisonOf, fixLogin, originMain } from "../test/compared";
 import { commitSections } from "./commit-lists";
 import type { CommitSection } from "./commit-lists";
-import { commitStepper } from "./commit-steps";
+import { canStep, commitStepper } from "./commit-steps";
 import type { CommitStep } from "./commit-steps";
 import type { Selected } from "./tab-state";
 
@@ -211,4 +211,41 @@ test("there's nothing to step through without commits", () => {
 
   expect(step(1, onSelected)).toBe(false);
   expect(list).not.toHaveBeenCalled();
+});
+
+const selectedOf = fc.oneof(
+  fc.constantFrom<Selected | undefined>(
+    undefined,
+    "commits",
+    "newOnBase",
+    "uncommitted",
+    "sinceReview",
+  ),
+  fc.record({ group: fc.constantFrom("commits", "newOnBase"), hash: fc.constant("c0") }),
+);
+
+test("there's a commit to step to exactly where one of the two steps selects one, from everything, or from one commit", async () => {
+  await fc.assert(
+    fc.asyncProperty(selectedOf, fc.integer({ min: 1, max: 3 }), async (selected, count) => {
+      const comparison = comparisonOf({ ahead: count, behind: count });
+      const given = { sections: commitSections(comparison) };
+      const older = await stepped(stepper(count, selected, given), 1);
+      const newer = await stepped(stepper(count, selected, given), -1);
+
+      expect(canStep(selected, comparison)).toBe([...older.selected, ...newer.selected].length > 0);
+    }),
+  );
+});
+
+// Nothing's read yet.
+const notRead: undefined[] = [];
+
+test("there's no commit to step to until what's compared is read, while the head has none, nor on a base with nothing new, and there is among the head's newest where it has none of its own", () => {
+  const worktree = { name: "new-branch", ref: "refs/heads/new-branch", commit: null };
+  const one = { group: "commits", hash: "c0" } as const;
+
+  expect(canStep("commits", notRead[0])).toBe(false);
+  expect(canStep("commits", comparisonOf({ worktree }))).toBe(false);
+  expect(canStep("newOnBase", comparisonOf({ behind: 0 }))).toBe(false);
+  expect(canStep(one, comparisonOf({ ahead: 0 }))).toBe(true);
 });

@@ -1,0 +1,201 @@
+import { expect, test } from "vitest";
+
+import { elsewhere, reviewing, said } from "../test/hints";
+import { fileActions, hunkActions, lineActions, modeActions } from "./actions";
+import type { IconAction } from "./actions";
+import { diffHintsIn } from "./diff-hints";
+import type { Acted } from "./key-hints";
+
+// The actions, on the buttons of a bar.
+function on(actions: Acted["actions"], bar = "bar"): Acted {
+  return { actions, bar };
+}
+
+// Files shows, and the file can be marked as reviewed, with others beside it.
+const shown = { list: "files", markable: true } as const;
+const beside = { ...shown, moves: true, files: true };
+const nothing = on([]);
+
+// A hunk with unchanged lines above it, and in its lines, others beside it, on both sides.
+const hunk = { ...shown, more: true, moreFile: true };
+const lines = { commentable: true, widens: true, moves: true, crosses: true };
+
+test("a file's bar has its actions' keys, once its diff is read, and E while it shows or hides the diff", () => {
+  const { untracked } = fileActions;
+  const rest = ["↓ ↑: Move", ...reviewing, "Alt+↓ Alt+↑: File", "←: File list", ...elsewhere];
+
+  expect(
+    said(diffHintsIn.fileBar({ part: on(untracked), more: "Show diff", ...beside }, false)),
+  ).toStrictEqual(["Enter: Stage", "Backspace: Delete", "V: Reviewed", "E: Show diff", ...rest]);
+  expect(
+    said(diffHintsIn.fileBar({ part: undefined, more: undefined, ...beside }, false)),
+  ).toStrictEqual(["V: Reviewed", ...rest]);
+});
+
+test("a file's bar has the keys that move focus to a bar, or a file, only where there's another", () => {
+  const bar = { part: undefined, more: undefined, ...beside };
+  const all = said(diffHintsIn.fileBar(bar, false));
+
+  expect(said(diffHintsIn.fileBar({ ...bar, moves: false }, false))).toStrictEqual(
+    all.filter((hint) => hint !== "↓ ↑: Move"),
+  );
+  expect(said(diffHintsIn.fileBar({ ...bar, files: false }, false))).toStrictEqual(
+    all.filter((hint) => hint !== "Alt+↓ Alt+↑: File"),
+  );
+});
+
+test("a mode change's bar has its actions' keys, and its file's with Shift, named as the file's", () => {
+  expect(
+    said(
+      diffHintsIn.modeBar(
+        { part: on(modeActions.staged), file: on(fileActions.staged), ...shown },
+        false,
+      ),
+    ),
+  ).toStrictEqual([
+    "Enter: Unstage Mode Change",
+    "↓ ↑: Move",
+    ...reviewing,
+    "V: Reviewed",
+    "Shift+Enter: Unstage File",
+    "Alt+↓ Alt+↑: File",
+    "←: File list",
+    ...elsewhere,
+  ]);
+});
+
+test("a hunk's bar has its actions' keys, those that select its lines and move focus, those a review goes on by, and then its file's with Shift, and those that show more of the file", () => {
+  expect(
+    said(
+      diffHintsIn.hunkBar(
+        { part: on(hunkActions.modified), file: on(fileActions.modified), ...hunk },
+        false,
+      ),
+    ),
+  ).toStrictEqual([
+    "Enter: Stage Hunk",
+    "Backspace: Discard Hunk",
+    "→: Lines",
+    "↓ ↑: Move",
+    ...reviewing,
+    "V: Reviewed",
+    "Shift+Enter: Stage File",
+    "Shift+Backspace: Discard File",
+    "E: Lines above",
+    "Shift+E: Entire file",
+    "Alt+↓ Alt+↑: File",
+    "←: File list",
+    ...elsewhere,
+  ]);
+});
+
+test("a hunk's selected lines have their actions' keys, and those that comment on them, move and widen the selection, cross sides and leave them, with those a review goes on by", () => {
+  const untracked: IconAction[] = lineActions.untracked;
+
+  expect(
+    said(
+      diffHintsIn.lines(
+        { part: on(untracked), file: on(fileActions.untracked), ...hunk },
+        lines,
+        false,
+      ),
+    ),
+  ).toStrictEqual([
+    "Enter: Stage Lines",
+    "Backspace: Discard Lines",
+    "M: Comment",
+    "↓ ↑: Move",
+    ...reviewing,
+    "Shift+↓ Shift+↑: Select",
+    "← →: Side",
+    "Esc: Hunk",
+    "V: Reviewed",
+    "Shift+Enter: Stage File",
+    "Shift+Backspace: Delete File",
+    "E: Lines above",
+    "Shift+E: Entire file",
+    ...elsewhere,
+  ]);
+});
+
+test.each([
+  ["commentable", "M: Comment"],
+  ["moves", "↓ ↑: Move"],
+  ["widens", "Shift+↓ Shift+↑: Select"],
+  ["crosses", "← →: Side"],
+])("a hunk's selected lines have the key that needs it only where they're %s: %s", (need, hint) => {
+  const keys = { part: nothing, file: undefined, ...hunk };
+  const all = said(diffHintsIn.lines(keys, lines, false));
+
+  expect(said(diffHintsIn.lines(keys, { ...lines, [need]: false }, false))).toStrictEqual(
+    all.filter((each) => each !== hint),
+  );
+});
+
+test("a hunk, and its lines, have E only with unchanged lines above it to show or hide, and ⇧E only with any in the file", () => {
+  const keys = { part: nothing, file: undefined, ...hunk };
+
+  for (const [unchanged, without] of [
+    [{ more: false }, ["E: Lines above"]],
+    [{ more: false, moreFile: false }, ["E: Lines above", "Shift+E: Entire file"]],
+  ] as const) {
+    const left = new Set<string>(without);
+
+    expect(said(diffHintsIn.hunkBar({ ...keys, ...unchanged }, false))).toStrictEqual(
+      said(diffHintsIn.hunkBar(keys, false)).filter((hint) => !left.has(hint)),
+    );
+    expect(said(diffHintsIn.lines({ ...keys, ...unchanged }, lines, false))).toStrictEqual(
+      said(diffHintsIn.lines(keys, lines, false)).filter((hint) => !left.has(hint)),
+    );
+  }
+});
+
+test("no place in a file that can't be marked as reviewed has the key that marks it", () => {
+  const acted = { part: nothing, file: nothing, ...hunk, markable: false };
+
+  for (const hints of [
+    diffHintsIn.fileBar({ part: undefined, more: undefined, ...beside, markable: false }, false),
+    diffHintsIn.modeBar(acted, false),
+    diffHintsIn.hunkBar(acted, false),
+    diffHintsIn.lines(acted, lines, false),
+  ]) {
+    expect(said(hints)).not.toContain("V: Reviewed");
+  }
+});
+
+test.each([
+  ["commits", "←: Commit list"],
+  ["pull", "←: Pull request"],
+  [undefined, "←: File list"],
+] as const)(
+  "the key that moves focus out of a bar, with %s in the sidebar, says what that lists: %s",
+  (list, hint) => {
+    const acted = { part: nothing, file: nothing, ...hunk, list };
+
+    for (const hints of [
+      diffHintsIn.fileBar({ part: undefined, more: undefined, ...beside, list }, false),
+      diffHintsIn.modeBar(acted, false),
+      diffHintsIn.hunkBar(acted, false),
+    ]) {
+      expect(said(hints).filter((each) => each.startsWith("←"))).toStrictEqual([hint]);
+    }
+  },
+);
+
+test("the keys of a hunk's actions, and its file's, say which buttons they press", () => {
+  const { modified } = hunkActions;
+
+  const hints = diffHintsIn.hunkBar(
+    { part: on(modified, "hunk"), file: on(fileActions.modified, "file"), ...hunk },
+    false,
+  );
+
+  expect(hints).toStrictEqual(
+    expect.arrayContaining([
+      { keys: "Enter", does: "Stage Hunk", button: "hunk:stage" },
+      { keys: "Backspace", does: "Discard Hunk", button: "hunk:discard" },
+      { keys: "Shift+Enter", does: "Stage File", button: "file:stage" },
+      { keys: "Shift+Backspace", does: "Discard File", button: "file:discard" },
+    ]),
+  );
+});

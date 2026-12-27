@@ -1,17 +1,34 @@
 import { expect, test } from "vitest";
 
+import { elsewhere, reviewing, said } from "../test/hints";
 import { overviewHints } from "./overview-hints";
 
-function said(more?: string, list?: "commits"): string[] {
-  return overviewHints({ more, list }, false).map(({ keys, does }) => `${keys}: ${does}`);
-}
+// In a part of an overview with others, over files, with Files in the sidebar.
+const part = { more: undefined, list: "files", moves: true, files: true } as const;
 
-test("a part of a pull request's overview has E while its text can fold, O, and the keys that move focus from it, and then those that work anywhere", () => {
-  const moves = ["O: GitHub", "↓ ↑: Move", "Alt+↓ Alt+↑: File"];
-  const both = said("Show more", "commits");
+test("a part of a pull request's overview has the keys that move focus from it, those a review goes on by, O, and then those that work anywhere", () => {
+  expect(said(overviewHints(part, false))).toStrictEqual([
+    "↓ ↑: Move",
+    ...reviewing,
+    "Alt+↓ Alt+↑: File",
+    "O: GitHub",
+    "←: File list",
+    ...elsewhere,
+  ]);
+  expect(said(overviewHints({ ...part, list: "commits" }, false))).toContain("←: Commit list");
+});
 
-  expect(both.slice(0, 5)).toStrictEqual(["E: Show more", ...moves, "←: Commit list"]);
-  expect(both).toContain("P: Pull request");
-  expect(said("Show less").slice(0, 5)).toStrictEqual(["E: Show less", ...moves, "←: File list"]);
-  expect(said().slice(0, 4)).toStrictEqual([...moves, "←: File list"]);
+test("a part of a pull request's overview has E, first, while its text can fold, and the keys that move focus only where there's anything to move it to", () => {
+  const all = said(overviewHints(part, false));
+
+  expect(said(overviewHints({ ...part, more: "Show more" }, false))).toStrictEqual([
+    "E: Show more",
+    ...all,
+  ]);
+  expect(said(overviewHints({ ...part, moves: false }, false))).toStrictEqual(
+    all.filter((hint) => hint !== "↓ ↑: Move"),
+  );
+  expect(said(overviewHints({ ...part, files: false }, false))).toStrictEqual(
+    all.filter((hint) => hint !== "Alt+↓ Alt+↑: File"),
+  );
 });

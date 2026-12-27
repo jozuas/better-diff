@@ -96,6 +96,26 @@ export function barNames(comparison: Comparison): BarNames {
   };
 }
 
+// The comparison, once it's read, while there's something to compare.
+function comparable(comparison: Comparison | undefined): Comparison | undefined {
+  return comparison === undefined || headOf(comparison).commit === null ? undefined : comparison;
+}
+
+// What the two are once they're swapped, while there's a base to swap with.
+function swapOf(comparison: Comparison | undefined): Picked | undefined {
+  const compared = comparable(comparison);
+
+  return compared && swapped(compared);
+}
+
+// Whether those keys open a picker, and swap the two, as compareTargets has them.
+export function comparesBy(comparison: Comparison | undefined): Record<"picks" | "swaps", boolean> {
+  return {
+    picks: comparable(comparison) !== undefined,
+    swaps: swapOf(comparison) !== undefined,
+  };
+}
+
 // What keys anywhere in the panel do to what's compared, once the comparison is read: a picker
 // opens while there's something to compare, and the two swap while there's a base to swap with.
 export function compareTargets(
@@ -103,16 +123,16 @@ export function compareTargets(
   onPicking: (picking: "base" | "head") => void,
   onPick: (picked: Picked) => void,
 ): CompareTargets {
-  const comparable = comparison !== undefined && headOf(comparison).commit !== null;
-  const swap = comparable ? swapped(comparison) : undefined;
+  const { picks } = comparesBy(comparison);
+  const swap = swapOf(comparison);
 
   return {
     pick: (picking) => {
-      if (comparable) {
+      if (picks) {
         onPicking(picking);
       }
 
-      return comparable;
+      return picks;
     },
     swap: () => {
       if (swap !== undefined) {

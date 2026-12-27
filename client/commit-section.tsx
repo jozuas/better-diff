@@ -33,6 +33,8 @@ interface CommitSectionProps extends ListedSection {
   selected: ReadonlySet<string>;
   expanded: boolean;
   onToggle: () => void;
+  // Whether another group of commits is listed.
+  others: boolean;
   stops: CommitStops;
   controls: Controls;
   theme: PluginTheme;
@@ -54,6 +56,7 @@ function CommitSection({
   selected,
   expanded,
   onToggle,
+  others,
   stops,
   controls,
   theme,
@@ -92,6 +95,7 @@ function CommitSection({
         }}
         expanded={expanded}
         onToggle={onToggle}
+        leadsOn={others}
         onHeadingKey={stops.onHeadingKey}
         onHold={stops.onHold}
         controls={controls}
@@ -108,6 +112,7 @@ function CommitSection({
             pushedTo={section.pushed?.name}
             selected={selected.has(commit.hash)}
             ranged={selected.size > 1 && selected.has(commit.hash)}
+            others={commits.length > 1}
             now={readAt}
             onSelect={stops.onCommitPress}
             onCommitKey={stops.onCommitKey}
@@ -243,6 +248,7 @@ export function CommitSections({
           onToggle={() => {
             onToggle(listed.section.group);
           }}
+          others={sections.length > 1}
           stops={stops}
           controls={controls}
           theme={theme}

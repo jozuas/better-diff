@@ -56,7 +56,7 @@ export function PullTitle({
   pullRequest,
   read,
   onOverview,
-  moving: { focus, movesFrom },
+  moving: { focus, movesFrom, leadsFrom },
   theme,
 }: PullTitleProps): ReactElement {
   const styles = usePullStyles(theme);
@@ -101,7 +101,7 @@ export function PullTitle({
         place="bar"
         focus={focus}
         label={whole}
-        hints={() => pullHintsIn.bar(read !== undefined, onMac())}
+        hints={() => pullHintsIn.bar({ isRead: read !== undefined, ...leadsFrom("bar") }, onMac())}
         style={styles.title}
         onPress={() => {
           onOverview();

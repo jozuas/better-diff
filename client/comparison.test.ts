@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 
 import { comparedCommit, comparisonOf, feature, fixLogin } from "../test/compared";
-import { barNames, compareTargets, forgotten, headOf, swapped } from "./comparison";
+import { barNames, comparesBy, compareTargets, forgotten, headOf, swapped } from "./comparison";
 import type { Picked } from "./comparison";
 
 const unborn = { name: "new-branch", ref: "refs/heads/new-branch", commit: null };
@@ -119,6 +119,22 @@ test.each([
   expect(targets.swap()).toBe(false);
   expect(onPicking).not.toHaveBeenCalled();
   expect(onPick).not.toHaveBeenCalled();
+});
+
+test("the keys pick what's compared, and swap the two, exactly while they say they do", () => {
+  for (const comparison of [
+    undefined,
+    comparisonOf(),
+    comparisonOf({ base: null }),
+    comparisonOf({ worktree: unborn }),
+  ]) {
+    const { targets } = targetsOf(comparison);
+
+    expect(comparesBy(comparison)).toStrictEqual({
+      picks: targets.pick("base"),
+      swaps: targets.swap(),
+    });
+  }
 });
 
 const pickedBoth = { base: "refs/remotes/origin/main", head: "refs/heads/feature" };

@@ -107,6 +107,18 @@ export function visitable(listed: readonly ListedComment[], files?: Opens): Visi
   }));
 }
 
+// Whether keys have any of those listed to visit, and another than the one with focus.
+interface ToVisit {
+  any: boolean;
+  others: boolean;
+}
+
+export function visitsOf(listed: readonly Visitable[]): ToVisit {
+  const shown = listed.filter(({ file }) => file !== undefined).length;
+
+  return { any: shown > 0, others: shown > 1 };
+}
+
 // Those keys visit, in the order they visit them: by file, by its path, and in the order of the file's
 // lines, and on one line as given.
 export function inPlaces(visitables: readonly Visitable[]): Visitable[] {

@@ -5,7 +5,7 @@ import { byPlace } from "./file-place";
 import type { FilePlace } from "./file-place";
 import type { CommentKey } from "./focus-into";
 import type { NumberedLine } from "./lines";
-import { inPlaces, visitAfter, visitFrom, visitOf, visitable } from "./review-keys";
+import { inPlaces, visitAfter, visitFrom, visitOf, visitable, visitsOf } from "./review-keys";
 import type { Visitable, Visited } from "./review-keys";
 import type { ListedComment } from "./review-list";
 
@@ -230,4 +230,17 @@ test("with focus in something under a line that isn't one of those listed, as in
 
 test("keys go nowhere from anywhere where none are listed", () => {
   expect(stepped([], { path: "a.txt", line: 2 }, 1)).toBeUndefined();
+});
+
+test("there's any to visit exactly where a key moves to one, and others exactly where a key moves on from that to another", () => {
+  fc.assert(
+    fc.property(listed, ({ all }) => {
+      const first = visitAfter(all, undefined, 1);
+
+      expect(visitsOf(all)).toStrictEqual({
+        any: first !== undefined,
+        others: visitAfter(all, first, 1)?.key !== first?.key,
+      });
+    }),
+  );
 });

@@ -12,8 +12,9 @@ import { changesRpc, versionRpc } from "../shared/changes";
 import { applyFileRpc, applyGroupRpc, applyLinesRpc, applyModeRpc, diffRpc } from "../shared/diff";
 import type { Controls } from "./actions";
 import type { Server, Where } from "./apply";
+import { canStep } from "./commit-steps";
 import { committedIn, comparisonIn, listingIn, tabShown, tabTargets } from "./compared-model";
-import { compareTargets } from "./comparison";
+import { compareTargets, comparesBy } from "./comparison";
 import { confirmation } from "./confirmation";
 import { applyAndTell, controlsStore, runBusy } from "./controls";
 import type { Layout } from "./diff-style";
@@ -265,6 +266,11 @@ export function ChangesView({
           >
             <WithKeyStrip
               panel={id}
+              questions={controls}
+              compares={{
+                ...comparesBy(comparisonIn(compared)),
+                steps: canStep(sidebar.selected, comparisonIn(compared)),
+              }}
               sidebarHidden={sidebar.sidebarHidden}
               hasPull={hasPull}
               theme={theme}

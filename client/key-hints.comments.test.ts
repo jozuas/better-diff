@@ -1,39 +1,27 @@
 import { expect, test } from "vitest";
 
+import { elsewhere, reviewing, said } from "../test/hints";
 import { hintsIn } from "./key-hints";
-import type { Hint } from "./key-hints";
-
-// Each hint as the strip shows it: its keys, and what they do.
-function said(hints: readonly Hint[]): string[] {
-  return hints.map(({ keys: written, does }) => `${written}: ${does}`);
-}
-
-// What every place but the filter and the find bar ends its hints with.
-const anywhere = [
-  "N: Comments",
-  "T: Threads",
-  "Shift+G: Send threads",
-  "A: Review",
-  "P: Pull request",
-  "/: Filter",
-  "Ctrl+F: Find",
-  "F: Files",
-  "C: Commits",
-  "[ ]: Commit",
-  "S: Sidebar",
-  "B: Base",
-  "H: Head",
-  "R: Swap",
-];
 
 test("a comment has the keys that edit it and delete it, and then those that move focus on from it, and back to its lines", () => {
-  expect(said(hintsIn.comment(false))).toStrictEqual([
+  expect(said(hintsIn.comment("delete it", false))).toStrictEqual([
     "Enter: Edit",
     "Backspace: Delete",
     "↓ ↑: Move",
+    ...reviewing,
     "←: Lines",
-    ...anywhere,
+    ...elsewhere,
   ]);
+});
+
+test("the keys that move focus on from a comment say there has to be another, and the one that deletes it, which button it presses", () => {
+  expect(hintsIn.comment("delete it", false)).toStrictEqual(
+    expect.arrayContaining([
+      { keys: "Backspace", does: "Delete", button: "delete it" },
+      { keys: "↓ ↑", does: "Move", needs: "otherComments" },
+      { keys: "N", does: "Comments", needs: "otherComments" },
+    ]),
+  );
 });
 
 test("where a comment's written, the keys save it, start a new line and leave it, or discard it once that's asked", () => {
@@ -62,7 +50,9 @@ test("where a reply that can resolve its thread is written, a key has it do, aft
 });
 
 test("a comment the review lists has the keys that edit it, delete it and discard the review, those that move focus on from it, and the one that posts or sends the review, and a reply the sidebar lists, neither of those that act on the review", () => {
-  expect(said(hintsIn.reviewItem({ discardable: true }, false))).toStrictEqual([
+  const item = { button: "delete it", shows: true };
+
+  expect(said(hintsIn.reviewItem({ ...item, discardable: true }, false))).toStrictEqual([
     "Enter: Edit",
     "Backspace: Delete",
     "Shift+Backspace: Discard review",
@@ -70,7 +60,7 @@ test("a comment the review lists has the keys that edit it, delete it and discar
     "→: Diff",
     "Ctrl+Enter: Post or send",
   ]);
-  expect(said(hintsIn.reviewItem({ discardable: false }, false))).toStrictEqual([
+  expect(said(hintsIn.reviewItem({ ...item, discardable: false }, false))).toStrictEqual([
     "Enter: Edit",
     "Backspace: Delete",
     "↓ ↑: Move",
@@ -78,18 +68,34 @@ test("a comment the review lists has the keys that edit it, delete it and discar
   ]);
 });
 
-test("the keys of the comments, the threads, the review and the sidebar's tabs say what the panel has to have for them, and no others do", () => {
+test("a comment or a reply that's listed has the key that moves into its diff only while one shows it, and those that lose anything say which button they press", () => {
+  const hints = hintsIn.reviewItem({ button: "delete it", shows: false, discardable: true }, false);
+
+  expect(said(hints)).not.toContain("→: Diff");
+  expect(hints).toStrictEqual(
+    expect.arrayContaining([
+      { keys: "Backspace", does: "Delete", button: "delete it" },
+      { keys: "Shift+Backspace", does: "Discard review", button: "review:discard" },
+    ]),
+  );
+});
+
+test("the keys of the comments, the threads, the review, what's compared and the sidebar's tabs say what the panel has to have for them, and no others do", () => {
   const nowhere = hintsIn.nowhere({ list: "files", hidden: false }, false);
 
   expect(
     nowhere.filter(({ needs }) => needs !== undefined).map(({ does, needs }) => [does, needs]),
   ).toStrictEqual([
-    ["Comments", "comments"],
-    ["Threads", "threads"],
-    ["Send threads", "unresolved"],
     ["Review", "review"],
+    ["Threads", "threads"],
+    ["Comments", "comments"],
+    ["Send threads", "unresolved"],
     ["Pull request", "pull"],
     ["Files", "files"],
     ["Commits", "commits"],
+    ["Commit", "steps"],
+    ["Base", "picks"],
+    ["Head", "picks"],
+    ["Swap", "swaps"],
   ]);
 });

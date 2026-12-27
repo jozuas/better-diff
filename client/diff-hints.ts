@@ -1,0 +1,107 @@
+import { acting, elsewhere, keyed, listOf, marking, reviewing } from "./key-hints";
+import type { Acted, BarKeys, Hint, MarkKeys } from "./key-hints";
+import type { SidebarTab } from "./tab-state";
+
+// What a file's bar's keys act on: its actions, once its diff is read, what E does there, if anything,
+// and whether there's a bar, or another file's, to move focus on to.
+interface FileBarKeys extends BarKeys, MarkKeys {
+  part: Acted | undefined;
+  more: string | undefined;
+  moves: boolean;
+  files: boolean;
+}
+
+// What a hunk's or a mode change's bar's keys act on: its actions, or its selected lines', and its
+// file's.
+interface PartKeys extends BarKeys, MarkKeys {
+  part: Acted;
+  file: Acted | undefined;
+}
+
+// What more a hunk's keys do: whether E shows or hides unchanged lines above it, and whether the file
+// has any, which ⇧E does.
+interface HunkKeys extends PartKeys {
+  more: boolean;
+  moreFile: boolean;
+}
+
+// What a hunk's selected lines' keys act on: whether a comment can be on any of them, whether there are
+// others in the hunk to select with them, or after them or before, in it or another, and whether the
+// other side has any, side by side.
+export interface LineKeys {
+  commentable: boolean;
+  widens: boolean;
+  moves: boolean;
+  crosses: boolean;
+}
+
+// The keys that move focus from a bar out of its file, and then those that work anywhere.
+function outOf(list: SidebarTab | undefined, mac: boolean): Hint[] {
+  return [...keyed("bar", ["out"], listOf(list), mac), ...elsewhere(mac)];
+}
+
+// The keys that show the unchanged lines around a hunk, or hide them, with focus in the hunk's bar, or
+// in its lines.
+function unchangedKeys(
+  place: "bar" | "lines",
+  { more, moreFile }: Pick<HunkKeys, "more" | "moreFile">,
+  mac: boolean,
+): Hint[] {
+  return [
+    ...(more ? keyed(place, ["more"], "Lines above", mac) : []),
+    ...(moreFile ? keyed(place, ["moreFile"], "Entire file", mac) : []),
+  ];
+}
+
+// The keys that work with focus in each place in a diff, as `hintsIn` has those of the others: those that
+// run its actions, and move focus through it, then those a review goes on by, and then those that act on
+// all of its file, with File after their name, and that show more of it.
+export const diffHintsIn = {
+  fileBar: ({ part, more, list, moves, files, ...file }: FileBarKeys, mac: boolean): Hint[] => [
+    ...acting("bar", "part", part, mac),
+    ...marking("bar", file, mac),
+    ...(more === undefined ? [] : keyed("bar", ["more"], more, mac)),
+    ...(moves ? keyed("bar", ["down", "up"], "Move", mac) : []),
+    ...reviewing(mac),
+    ...(files ? keyed("bar", ["fileDown", "fileUp"], "File", mac) : []),
+    ...outOf(list, mac),
+  ],
+  modeBar: ({ part, file, list, markable }: PartKeys, mac: boolean): Hint[] => [
+    ...acting("bar", "part", part, mac),
+    ...keyed("bar", ["down", "up"], "Move", mac),
+    ...reviewing(mac),
+    ...marking("bar", { markable }, mac),
+    ...acting("bar", "file", file, mac, " File"),
+    ...keyed("bar", ["fileDown", "fileUp"], "File", mac),
+    ...outOf(list, mac),
+  ],
+  hunkBar: ({ part, file, list, markable, ...unchanged }: HunkKeys, mac: boolean): Hint[] => [
+    ...acting("bar", "part", part, mac),
+    ...keyed("bar", ["into"], "Lines", mac),
+    ...keyed("bar", ["down", "up"], "Move", mac),
+    ...reviewing(mac),
+    ...marking("bar", { markable }, mac),
+    ...acting("bar", "file", file, mac, " File"),
+    ...unchangedKeys("bar", unchanged, mac),
+    ...keyed("bar", ["fileDown", "fileUp"], "File", mac),
+    ...outOf(list, mac),
+  ],
+  // A hunk's selected lines.
+  lines: (
+    { part, file, markable, ...unchanged }: Omit<HunkKeys, "list">,
+    { commentable, widens, moves, crosses }: LineKeys,
+    mac: boolean,
+  ): Hint[] => [
+    ...acting("lines", "part", part, mac),
+    ...(commentable ? keyed("lines", ["comment"], "Comment", mac) : []),
+    ...(moves ? keyed("lines", ["down", "up"], "Move", mac) : []),
+    ...reviewing(mac),
+    ...(widens ? keyed("lines", ["extendDown", "extendUp"], "Select", mac) : []),
+    ...(crosses ? keyed("lines", ["left", "right"], "Side", mac) : []),
+    ...keyed("lines", ["leave"], "Hunk", mac),
+    ...marking("lines", { markable }, mac),
+    ...acting("lines", "file", file, mac, " File"),
+    ...unchangedKeys("lines", unchanged, mac),
+    ...elsewhere(mac),
+  ],
+};

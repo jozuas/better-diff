@@ -29,3 +29,6 @@ type Shown = "line" | "list" | "review";
 export function deleteButton(where: Shown, id: CommentKey): string {
   return `comment:${where}:${String(id)}`;
 }
+
+// The review's button that discards it.
+export const discardReview = "review:discard";

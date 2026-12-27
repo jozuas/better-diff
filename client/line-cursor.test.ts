@@ -9,6 +9,7 @@ import {
   linesOn,
   moved,
   rangeOf,
+  reachOf,
   selectedCursor,
 } from "./line-cursor";
 import type { Cursor, Kind } from "./line-cursor";
@@ -175,4 +176,27 @@ test("no lines are selected in a hunk without a selection, or with one in anothe
   expect(selectedCursor(nothing[0], 1, 2, inline[0])).toBeUndefined();
   expect(selectedCursor({ range, backward: false }, 1, 3, inline[0])).toBeUndefined();
   expect(selectedCursor({ range, backward: false }, 0, 2, inline[0])).toBeUndefined();
+});
+
+test("a selection widens exactly where a key takes in another line on its side, and crosses exactly where the other side has a line", () => {
+  const others: Record<Side, Kind> = { old: "added", new: "removed" };
+
+  fc.assert(
+    fc.property(cursorIn, fc.constantFrom<Side>("old", "new"), ({ kinds, cursor }, side) => {
+      const one = at(cursor.head, cursor.side);
+      const wider = ([1, -1] as const).map((step) => extended(one, kinds, step).head);
+      const sideBySide = kinds.some((each) => ["context", others[side]].includes(each));
+
+      expect(reachOf(kinds, cursor.side).widens).toBe(wider.some((head) => head !== one.head));
+      expect(reachOf(kinds, side).crosses).toBe(sideBySide);
+    }),
+    {
+      examples: [
+        [{ kinds: ["added", "added"], cursor: at(0, "new") }, "new"],
+        [{ kinds: ["added", "removed"], cursor: at(0, "new") }, "old"],
+        [{ kinds: ["removed"], cursor: at(0, "old") }, "old"],
+      ],
+    },
+  );
+  expect(reachOf(["added", "removed"], nothing[0]).crosses).toBe(false);
 });

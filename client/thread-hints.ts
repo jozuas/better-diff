@@ -1,4 +1,4 @@
-import { anywhere, hinted, listOf, onThread } from "./key-hints";
+import { elsewhere, hinted, listOf, needing, onThread, reviewing } from "./key-hints";
 import type { BarKeys, Hint, ThreadActions } from "./key-hints";
 
 // What a thread's keys act on under its line: whether it's folded, where it's resolved, as only a
@@ -31,13 +31,17 @@ function folding({ isResolved, folded, list }: ThreadKeys, mac: boolean): Hint[]
 // The keys that work with focus on a thread of the pull request, under its line, as `hintsIn` has those of
 // other places.
 export function threadHints(thread: ThreadKeys, mac: boolean): Hint[] {
+  // From a resolved one, any unresolved one is another.
+  const others = thread.isResolved ? "threads" : "otherThreads";
+
   return [
     ...onThread("thread", thread, mac),
     ...unfolding(thread, mac),
     ...folding(thread, mac),
-    ...hinted("thread", ["onGitHub"], "GitHub", mac),
-    ...hinted("thread", ["nextThread", "previousThread"], "Move", mac),
+    ...needing(others, hinted("thread", ["nextThread", "previousThread"], "Move", mac)),
+    ...reviewing(mac, { threads: others }),
     ...hinted("thread", ["toLines"], "Lines", mac),
-    ...anywhere(mac),
+    ...hinted("thread", ["onGitHub"], "GitHub", mac),
+    ...elsewhere(mac),
   ];
 }

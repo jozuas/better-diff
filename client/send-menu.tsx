@@ -185,6 +185,7 @@ function Choosing(props: Omit<SendMenuProps, "of" | "onClose">): ReactElement {
   });
 
   const { highlighted, onPoint } = useHighlighted(menu, items.flat(), onEnter);
+  const choices = items.flat().filter(({ disabled }) => !disabled).length;
 
   useCaretAtEnd(menu);
 
@@ -192,7 +193,7 @@ function Choosing(props: Omit<SendMenuProps, "of" | "onClose">): ReactElement {
 
   return (
     <View nativeID={menu} style={styles.menu}>
-      <Hinted focused hints={() => pullHintsIn.sendNote(onMac())} />
+      <Hinted focused hints={() => pullHintsIn.sendNote(choices, onMac())} />
       <NoteField
         note={note}
         onNote={onNote}

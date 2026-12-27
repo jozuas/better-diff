@@ -10,12 +10,12 @@ import { barCommand, fileBarActions, fileBarKeys, shownBare, shownByMore } from 
 import type { Folded } from "./bar-commands";
 import { useBarFocus } from "./bar-focus";
 import { barLabel, countsOf } from "./counts";
+import { diffHintsIn } from "./diff-hints";
 import { fileBar, KeyboardFocusContext } from "./focus";
 import { FontSizesContext } from "./fonts";
 import { statusOf } from "./groups";
 import type { OpenFile } from "./groups";
 import { ListShownContext } from "./hint-store";
-import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import { fileMark } from "./marked";
@@ -267,12 +267,14 @@ export function FileBar(props: FileBarProps): ReactElement {
       <Hinted
         focused={focused}
         hints={() =>
-          hintsIn.fileBar(
+          diffHintsIn.fileBar(
             {
-              part: bar?.actions,
+              part: bar,
               more: shownByMore(diff, folded),
               list,
               markable: reviewed !== undefined,
+              moves: focus.leadsOn([index, fileBar], "bar"),
+              files: focus.leadsOn([index, fileBar], "file"),
             },
             onMac(),
           )

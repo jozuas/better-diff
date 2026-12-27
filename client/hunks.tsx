@@ -243,6 +243,7 @@ function HunksShown({
 }: HunksProps & { shown: UnchangedShown }): ReactElement {
   const { shownDiff, file: commented, shown: runs, window, showAround, unchanged, above } = around;
   const end = unchangedButton(around.below.unchanged, around.below.shown);
+  const hasUnchanged = [...above, around.below].some((run) => run.unchanged > 0);
   const pointed = useMemo(() => pointedHunk(), []);
   const requests = useMemo(() => barRequests(), []);
 
@@ -293,6 +294,7 @@ function HunksShown({
         unchanged={each.unchanged}
         unchangedShown={each.shown}
         separates={each.separates}
+        hasUnchanged={hasUnchanged}
         onToggleEntire={bars.onToggleEntire}
         onUnchanged={bars.onUnchanged}
         onHeight={bars.onHeight}

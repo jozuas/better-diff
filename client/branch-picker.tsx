@@ -288,7 +288,7 @@ export function BranchPicker({
 
   return (
     <View nativeID={id} style={styles.picker}>
-      <Hinted focused hints={() => hintsIn.picker(keepsActive, onMac())} />
+      <Hinted focused hints={() => hintsIn.picker(rows.length, keepsActive, onMac())} />
       <TextInput
         accessibilityLabel={pickerLabels[picking]}
         placeholder={pickerPlaceholders[picking]}

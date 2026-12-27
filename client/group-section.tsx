@@ -63,6 +63,7 @@ export function GroupSection({
         onOpen={onOpenGroup}
         expanded={expanded}
         onToggle={onToggle}
+        leadsOn
         onHeadingKey={stops.onHeadingKey}
         onHold={stops.onHold}
         controls={controls}
@@ -78,6 +79,7 @@ export function GroupSection({
             kind={kinds.get(path)}
             pending={pendingOn(pending, { group: group.name, path })}
             reviewed={reviewed.get(path)}
+            others={group.paths.length > 1}
             open={rowOpen(open, group.name, path)}
             {...stops}
             controls={controls}

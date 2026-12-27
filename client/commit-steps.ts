@@ -1,5 +1,7 @@
 import { pageQuery } from "./commit-lists";
 import type { CommitSection, ReadCommits } from "./commit-lists";
+import { headOf } from "./comparison";
+import type { Comparison } from "./comparison";
 import type { CommitGroup } from "./groups";
 import { commitsSelected, endsOf } from "./selecting";
 import type { RangeIn, Selected, SelectedIn } from "./tab-state";
@@ -63,6 +65,24 @@ function groupFrom(selected: Selected | undefined, step: CommitStep): CommitGrou
   }
 
   return commitsSelected(selected)?.group ?? "commits";
+}
+
+// Whether the group stepped through from what's selected has a commit to go to, that isn't the one
+// selected, as far as what's compared tells, once it's read.
+export function canStep(
+  selected: Selected | undefined,
+  comparison: Comparison | undefined,
+): boolean {
+  if (comparison === undefined || headOf(comparison).commit === null) {
+    return false;
+  }
+
+  const { ahead, behind } = comparison;
+  // Without any of the head's own, its newest are listed.
+  const commits = ahead === 0 ? Number.POSITIVE_INFINITY : ahead;
+  const listed = groupFrom(selected, 1) === "newOnBase" ? behind : commits;
+
+  return listed > (commitsSelected(selected) === undefined ? 0 : 1);
 }
 
 // What `find` finds among the group's commits, reading more pages of them until it has.

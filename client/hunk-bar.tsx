@@ -15,8 +15,8 @@ import type { HunkEnd } from "./focus";
 import { HunkBarContent } from "./hunk-buttons";
 import { HunkFocus } from "./hunk-focus";
 import type { FocusedHunk } from "./hunk-focus";
+import { HunkHints } from "./hunk-hints";
 import { handled, heard } from "./key-events";
-import { HunkHints } from "./key-strip";
 import { useKeys } from "./keyboard";
 import { rangeOf, selectedCursor } from "./line-cursor";
 import type { Cursor } from "./line-cursor";
@@ -78,6 +78,8 @@ interface HunkBarProps extends FocusedHunk {
   // separates it from: the first hunk's bar has none where it starts the file, as only its file's
   // bar is above it.
   separates: boolean;
+  // Whether the file has any lines its hunks haven't.
+  hasUnchanged: boolean;
   // Called with the hunk's index.
   onToggleEntire: (hunk: number) => void;
   // Shows or hides the run of unchanged lines above the hunk, as the action says, with the hunk's
@@ -239,6 +241,10 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
     onFileRun?.(fileIndex);
   });
 
+  function barOver(selected: LineRange | undefined) {
+    return lineBarOf(file, { version, index, hunk }, selected, holdFocus);
+  }
+
   // Keys act on the hunk's selected lines while it has any, and else on the hunk.
   useKeys(id, (event, own) => {
     const cursor = lines.now();
@@ -265,13 +271,6 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
       );
     }
 
-    const keyedBar = lineBarOf(
-      file,
-      { version, index, hunk },
-      rangeOf(cursor, fileIndex, index),
-      holdFocus,
-    );
-
     return handled(heard("lines", event, onMac()), (command) =>
       lineCommand(
         command,
@@ -279,7 +278,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
         {
           kinds: lines.kinds,
           cursor,
-          bars: { part: keyedBar, file: fileBar },
+          bars: { part: barOver(rangeOf(cursor, fileIndex, index)), file: fileBar },
           select: lines.select,
           onPast: (step) => {
             focus.toLinesBy([fileIndex, index], step);
@@ -319,7 +318,12 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
       {...handlers}
       {...pointed.pointer(index)}
     >
-      <HunkHints focused={focused} {...props} />
+      <HunkHints
+        focused={focused}
+        at={[fileIndex, index]}
+        bars={{ hunk: hunkBar, lines: barOver(selection), file: fileBar }}
+        {...props}
+      />
       <HunkBarContent
         entire={entire}
         revealed={revealed}

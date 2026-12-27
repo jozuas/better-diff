@@ -38,7 +38,7 @@ export function ReviewRow({
   viewer,
   unfolded,
   onFold,
-  moving: { focus, movesFrom },
+  moving: { focus, movesFrom, leadsFrom },
   theme,
 }: ReviewRowProps): ReactElement {
   const styles = usePullStyles(theme);
@@ -65,7 +65,9 @@ export function ReviewRow({
 
         return true;
       }}
-      hints={() => pullHintsIn.item({ unfolded: shown.unfolded, onGitHub: true }, onMac())}
+      hints={() =>
+        pullHintsIn.item({ unfolded: shown.unfolded, onGitHub: true, ...leadsFrom(place) }, onMac())
+      }
       focus={focus}
       current={false}
       unfolded={shown.unfolded}

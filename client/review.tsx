@@ -20,6 +20,7 @@ import type { Drafting } from "./drafting";
 import { KeyboardFocusContext } from "./focus";
 import type { FileInto } from "./focus-into";
 import type { OpenFile } from "./groups";
+import { KeyHintsContext } from "./hint-store";
 import { useVisits } from "./marked";
 import { commentsByPath, threadsByPath } from "./placing";
 import type { WrittenNowhere } from "./placing";
@@ -39,7 +40,7 @@ import type { Replies } from "./replying";
 import { ReviewBar } from "./review-bar";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
-import { visitable } from "./review-keys";
+import { visitable, visitsOf } from "./review-keys";
 import type { ReviewKeys } from "./review-keys";
 import { openFileOf, reviewList } from "./review-list";
 import type { Opens, ShownFile } from "./review-list";
@@ -240,8 +241,13 @@ export function Reviewing({
   );
 
   const visits = useVisits({ listed: inOrder, onOpen });
+  const hints = useContext(KeyHintsContext);
+  const { any, others } = visitsOf(inOrder);
 
   useLayoutEffect(() => keys.addSteps(visits.onStep), [keys, visits]);
+  useLayoutEffect(() => {
+    hints.having({ comments: any, otherComments: others });
+  }, [hints, any, others]);
 
   const base = branch?.mergeBase;
 

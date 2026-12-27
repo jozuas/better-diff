@@ -215,6 +215,52 @@ test("a store told that the panel has what it had tells its listeners nothing", 
   expect([store.state().length, changes()]).toStrictEqual([1, 2]);
 });
 
+const discard: Hint = { keys: "Backspace", does: "Discard Hunk", button: "hunk:discard" };
+const keep: Hint = { keys: "Esc", does: "Keep" };
+const lines: Hint = { keys: "→", does: "Lines" };
+const out: Hint = { keys: "Esc", does: "Hunk" };
+
+test("while a button asks its question, the key that presses it again shows first, and then what takes the question back, in place of what else that key does, until it no longer asks", () => {
+  const { store, changes } = heard();
+
+  store.show("a", [lines, discard, out]);
+  store.asking("hunk:discard", [keep]);
+
+  expect([store.state(), changes()]).toStrictEqual([[discard, keep, lines], 2]);
+
+  store.asking(undefined, [keep]);
+
+  expect([store.state(), changes()]).toStrictEqual([[lines, discard, out], 3]);
+});
+
+test("a question that a button elsewhere asks leaves the hints as they are, though some press no button", () => {
+  const { store, changes } = heard();
+
+  store.show("a", [lines, discard, out]);
+  store.asking("other:discard", [keep]);
+  store.asking(undefined, [keep]);
+
+  expect([store.state(), changes()]).toStrictEqual([[lines, discard, out], 1]);
+
+  store.asking("hunk:discard", [keep]);
+  store.show("b", [out]);
+
+  expect(store.state()).toStrictEqual([out]);
+
+  store.show("b", [out, discard]);
+
+  expect(store.state()).toStrictEqual([discard, keep]);
+});
+
+test("the same keys and words that press another button are other hints", () => {
+  const { store, changes } = heard();
+
+  store.show("a", [discard]);
+  store.show("a", [{ ...discard, button: "file:discard" }]);
+
+  expect(changes()).toBe(2);
+});
+
 // The tabs keys show, of the sidebar's.
 function toShow(...given: Parameters<typeof tabsToShow>): string[] {
   return Object.entries(tabsToShow(...given))

@@ -1,13 +1,7 @@
 import { expect, test } from "vitest";
 
-import { anywhere } from "./key-hints";
-import type { Hint } from "./key-hints";
+import { elsewhere, reviewing, said } from "../test/hints";
 import { threadHints } from "./thread-hints";
-
-// Each hint as the strip shows it: its keys, and what they do.
-function said(hints: readonly Hint[]): string[] {
-  return hints.map(({ keys, does }) => `${keys}: ${does}`);
-}
 
 // An unresolved thread, which the viewer can reply to and resolve.
 const unresolved = {
@@ -24,11 +18,30 @@ test("a thread has the keys that reply to it, resolve it, send it to an agent an
     "Enter: Reply",
     "D: Resolve",
     "G: Send to agent",
-    "O: GitHub",
     "↓ ↑: Move",
+    ...reviewing,
     "Esc: Lines",
-    ...said(anywhere(false)),
+    "O: GitHub",
+    ...elsewhere,
   ]);
+});
+
+test("the keys that move focus on from an unresolved thread say there has to be another, and from a resolved one, any", () => {
+  const move = { keys: "↓ ↑", does: "Move" };
+  const next = { keys: "T", does: "Threads" };
+
+  expect(threadHints(unresolved, false)).toStrictEqual(
+    expect.arrayContaining([
+      { ...move, needs: "otherThreads" },
+      { ...next, needs: "otherThreads" },
+    ]),
+  );
+  expect(threadHints({ ...unresolved, isResolved: true }, false)).toStrictEqual(
+    expect.arrayContaining([
+      { ...move, needs: "threads" },
+      { ...next, needs: "threads" },
+    ]),
+  );
 });
 
 test("a resolved thread has the key that unresolves it, and that unfolds it, or once it's unfolded, folds it", () => {
@@ -39,14 +52,14 @@ test("a resolved thread has the key that unresolves it, and that unfolds it, or 
     "D: Unresolve",
     "G: Send to agent",
     "→: Unfold",
-    "O: GitHub",
+    "↓ ↑: Move",
   ]);
   expect(said(threadHints(resolved, false)).slice(0, 5)).toStrictEqual([
     "Enter: Reply",
     "D: Unresolve",
     "G: Send to agent",
     "←: Fold",
-    "O: GitHub",
+    "↓ ↑: Move",
   ]);
 });
 
@@ -56,16 +69,16 @@ test("while the sidebar lists a thread, it has the key that moves back to its ro
 
   expect(said(threadHints(listed, false)).slice(3, 5)).toStrictEqual([
     "←: Pull request",
-    "O: GitHub",
+    "↓ ↑: Move",
   ]);
   expect(said(threadHints(resolved, false)).slice(3, 5)).toStrictEqual([
     "←: Pull request",
-    "O: GitHub",
+    "↓ ↑: Move",
   ]);
   expect(said(threadHints({ ...resolved, folded: true }, false)).slice(3, 6)).toStrictEqual([
     "→: Unfold",
     "←: Pull request",
-    "O: GitHub",
+    "↓ ↑: Move",
   ]);
 });
 
@@ -75,11 +88,11 @@ test("a thread that leaves some of it out has the key that shows it all, once it
   expect(said(threadHints(long, false)).slice(2, 5)).toStrictEqual([
     "G: Send to agent",
     "→: Show more",
-    "O: GitHub",
+    "↓ ↑: Move",
   ]);
   expect(
     said(threadHints({ ...long, isResolved: true, folded: true }, false)).slice(3, 5),
-  ).toStrictEqual(["→: Unfold", "O: GitHub"]);
+  ).toStrictEqual(["→: Unfold", "↓ ↑: Move"]);
 });
 
 test("a thread has no key that replies to it, nor one that resolves it, where GitHub doesn't let the viewer", () => {
@@ -87,7 +100,7 @@ test("a thread has no key that replies to it, nor one that resolves it, where Gi
 
   expect(said(threadHints(locked, false)).slice(0, 3)).toStrictEqual([
     "G: Send to agent",
-    "O: GitHub",
     "↓ ↑: Move",
+    "A: Review",
   ]);
 });

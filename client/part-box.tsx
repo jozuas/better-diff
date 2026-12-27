@@ -87,7 +87,20 @@ export function PartBox({
       style={styles.part}
       {...handlers}
     >
-      <Hinted focused={focused} hints={() => overviewHints({ more: more?.label, list }, onMac())} />
+      <Hinted
+        focused={focused}
+        hints={() =>
+          overviewHints(
+            {
+              more: more?.label,
+              list,
+              moves: focus.leadsOn([overDiffs, part], "bar"),
+              files: focus.leadsOn([overDiffs, part], "file"),
+            },
+            onMac(),
+          )
+        }
+      />
       {children}
     </View>
   );

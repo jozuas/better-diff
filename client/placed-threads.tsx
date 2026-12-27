@@ -24,7 +24,6 @@ import { inCommitsQuery, placesQuery } from "./pull-queries";
 import {
   foldedOf,
   hasChanged,
-  hasVisits,
   listedThreads,
   threadKey,
   threadsOnLines,
@@ -33,6 +32,7 @@ import {
 import type { InCommits, ListedThread } from "./pull-threads";
 import { KeptRepliesContext, repliedTo } from "./replying";
 import type { Replying } from "./replying";
+import { visitsOf } from "./review-keys";
 import type { ReviewKeys } from "./review-keys";
 import type { Opens } from "./review-list";
 import { SinceReadContext } from "./since-review";
@@ -149,12 +149,12 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
 
   const onGone = useTakenPlace(listed);
   const hints = useContext(KeyHintsContext);
-  const hasThreads = hasVisits(visitableThreads(listed));
+  const { any, others } = visitsOf(visitableThreads(listed));
 
   useLayoutEffect(() => keys.addThreadSteps(visits.onStep), [keys, visits]);
   useLayoutEffect(() => {
-    hints.having({ threads: hasThreads });
-  }, [hints, hasThreads]);
+    hints.having({ threads: any, otherThreads: others });
+  }, [hints, any, others]);
 
   const changes = useMemo<Changes>(() => {
     function onFold(thread: string, isFolded: boolean): void {

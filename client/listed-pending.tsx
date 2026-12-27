@@ -104,7 +104,12 @@ export function ListedPending({
     >
       <Hinted
         focused={focused}
-        hints={() => hintsIn.reviewItem({ discardable: onDiscard !== undefined }, onMac())}
+        hints={() =>
+          hintsIn.reviewItem(
+            { button, shows: onShow !== undefined, discardable: onDiscard !== undefined },
+            onMac(),
+          )
+        }
       />
       {children}
       <IconButton

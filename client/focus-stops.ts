@@ -41,8 +41,11 @@ export function inOrder(stops: Iterable<Stop>): Stop[] {
   return [...stops].toSorted((stop, other) => compared(stop.at, other.at));
 }
 
-export function indexIn(stops: readonly Stop[], at: BarAt): number {
-  return stops.findIndex((stop) => compared(stop.at, at) === 0);
+// The stop after the one at the place, 1, or before it, -1, of those in order, where they have it.
+export function after(stops: readonly Stop[], at: BarAt, step: 1 | -1): Stop | undefined {
+  const index = stops.findIndex((stop) => compared(stop.at, at) === 0);
+
+  return index === -1 ? undefined : stops[index + step];
 }
 
 export function isHunk({ file, at: [, bar] }: Stop): boolean {

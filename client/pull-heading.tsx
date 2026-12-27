@@ -30,7 +30,7 @@ export function PullHeading({
   count,
   expanded,
   onToggle,
-  moving: { focus, movesFrom },
+  moving: { focus, movesFrom, leadsFrom },
   theme,
 }: PullHeadingProps): ReactElement {
   const styles = useStyles(theme);
@@ -57,7 +57,7 @@ export function PullHeading({
       place={place}
       focus={focus}
       label={heading}
-      hints={() => pullHintsIn.heading(expanded, onMac())}
+      hints={() => pullHintsIn.heading({ expanded, ...leadsFrom(place) }, onMac())}
       aria-expanded={expanded}
       style={styles.headingRow}
       onPress={onToggle}

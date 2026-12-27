@@ -50,7 +50,7 @@ test("the arrows move focus through what the Pull request tab lists, each thread
   await expect(threadOf(page, "linus")).toBeInViewport();
   await expect(line(page, "TWO")).toBeVisible();
   await expect(strip(page)).toHaveText(
-    /^(?:↩|Enter) ReplyD ResolveG Send to agent→ DiffO GitHub↓ ↑ Move(?:⌥|Alt\+)↓ (?:⌥|Alt\+)↑ Section/u,
+    /^(?:↩|Enter) ReplyD ResolveG Send to agent→ Diff↓ ↑ Move(?:A Review)?T ThreadsO GitHub(?:⌥|Alt\+)↓ (?:⌥|Alt\+)↑ Section/u,
   );
 
   await page.keyboard.press("ArrowRight");

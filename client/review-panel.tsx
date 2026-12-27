@@ -16,6 +16,7 @@ import type { Rect } from "./menu";
 import type { CommentedFile } from "./numbering";
 import { PullThreadsContext } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
+import { discardReview } from "./questions";
 import type { Questions } from "./questions";
 import { RepliesContext } from "./replying";
 import { ReviewAsking } from "./review-asking";
@@ -151,7 +152,7 @@ function ReviewDialog(props: ReviewDialogProps): ReactElement {
 
   function discard(): void {
     if (!attempts.sending) {
-      questions.ask("review:discard", () => {
+      questions.ask(discardReview, () => {
         onChange(...discarded(comments));
         replies?.onDiscard();
         onClose();
@@ -268,7 +269,7 @@ function ReviewDialog(props: ReviewDialogProps): ReactElement {
           theme={theme}
         >
           <DiscardReview
-            armed={armed === "review:discard"}
+            armed={armed === discardReview}
             pending={props}
             onDiscard={discard}
             disabled={attempts.sending || !isDiscardable(props, message)}

@@ -23,12 +23,12 @@ const places: PullPlace[] = [
 ];
 
 // What moves focus through a tab that lists the places, with where it's moved to, and what's shown.
-function moving() {
+function moving(listed: readonly PullPlace[] = places) {
   const moved: ListPlace[] = [];
   const shown: ListPlace[] = [];
   const focus = pullFocus();
 
-  for (const place of places) {
+  for (const place of listed) {
     focus.add(place, {
       focus: () => {
         moved.push(place);
@@ -36,7 +36,7 @@ function moving() {
     });
   }
 
-  focus.lists({ shown: places, all: places });
+  focus.lists({ shown: listed, all: listed });
 
   return {
     moved,
@@ -97,4 +97,27 @@ test("nothing more shows once the tab's gone", () => {
   vi.runAllTimers();
 
   expect(shown).toStrictEqual([]);
+});
+
+// Whether keys move focus on from the place in a tab that lists the places, either way, and whether it's
+// said they do.
+function leading(listed: readonly PullPlace[], place: PullPlace, by: "onStep" | "onSection") {
+  const { moved, moves } = moving(listed);
+  const said = moves.leadsFrom(place);
+
+  moves.movesFrom(place)[by](1);
+  moves.movesFrom(place)[by](-1);
+
+  return { said, isMoved: moved.length > 0 };
+}
+
+test("focus leads on from a place, by one or by a section, exactly where one of the keys that move it so moves it", () => {
+  for (const listed of [places, places.slice(0, 1), places.slice(0, 2), places.slice(2, 4)]) {
+    for (const place of listed) {
+      const step = leading(listed, place, "onStep");
+      const section = leading(listed, place, "onSection");
+
+      expect(step.said).toStrictEqual({ moves: step.isMoved, sections: section.isMoved });
+    }
+  }
 });

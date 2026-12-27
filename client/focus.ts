@@ -4,7 +4,7 @@ import { added } from "./added";
 import { settled } from "./focus-held";
 import { crossing, isInto, isListing, isOf, sameFile } from "./focus-into";
 import type { CommentKey, FileInto, Into, IntoBar, Pending, Showing } from "./focus-into";
-import { compared, indexIn, inOrder, isHunk, landings, moveTo, toComment } from "./focus-stops";
+import { after, compared, inOrder, isHunk, landings, moveTo, toComment } from "./focus-stops";
 import type { ShownComment, Stop } from "./focus-stops";
 import type { GroupName, Open, OpenFile } from "./groups";
 import { rowFocus } from "./row-focus";
@@ -83,6 +83,9 @@ export interface KeyboardFocus extends TabFocus, RowFocus {
   // Moves focus on from the hunk at the place to the next, 1, selecting its first line, or to the
   // one before, -1, selecting its last. Nothing past either end.
   toLinesBy: (at: BarAt, step: 1 | -1) => void;
+  // Whether focus moves on from the bar at the place, either way, by a bar, a file or a hunk, as those
+  // move it.
+  leadsOn: (at: BarAt, by: "bar" | "file" | "hunk") => boolean;
   // Moves focus to the bar at the place, without scrolling the view to it, as once the pointer is
   // pressed on its hunk's lines.
   toBarAt: (at: BarAt) => void;
@@ -180,20 +183,24 @@ export function keyboardFocus(): KeyboardFocus {
     return true;
   }
 
-  // Opens the file listed after the file, or before it, with focus on the bar once it shows, while
-  // the view crosses files.
-  function cross(file: OpenFile, step: 1 | -1, bar: "file" | "last"): void {
-    for (const listing of crossings.size > 0 ? listings : []) {
-      const next = listing.listed(file, step);
+  // The file listed after the one of the bar at the place, or before it, while the view crosses files,
+  // with what opens it.
+  function across(at: BarAt, step: 1 | -1): (Pick<ListedFiles, "open"> & { next: OpenFile })[] {
+    const from = inOrder(stops).find((stop) => compared(stop.at, at) === 0)?.file;
 
-      if (next !== undefined) {
-        pending = { file: next, bar };
-        listing.open(next);
-      }
+    if (from === undefined || crossings.size === 0) {
+      return [];
     }
+
+    return [...listings].flatMap(({ listed, open }) => {
+      const next = listed(from, step);
+
+      return next === undefined ? [] : [{ next, open }];
+    });
   }
 
-  // Moves focus to the next bar, or past the view's ends from the one at the place, if there's none.
+  // Moves focus to the next bar, or past the view's ends from the one at the place, if there's none, with
+  // focus on the bar of the file opened then once it shows.
   function moveOn(next: Stop | undefined, at: BarAt, step: 1 | -1, bar: "file" | "last"): void {
     pending = undefined;
 
@@ -203,10 +210,9 @@ export function keyboardFocus(): KeyboardFocus {
       return;
     }
 
-    const from = inOrder(stops).find((stop) => compared(stop.at, at) === 0)?.file;
-
-    if (from !== undefined) {
-      cross(from, step, bar);
+    for (const { next: file, open } of across(at, step)) {
+      pending = { file, bar };
+      open(file);
     }
   }
 
@@ -223,6 +229,19 @@ export function keyboardFocus(): KeyboardFocus {
       comment.show?.();
     }
   }
+
+  // What's after the place, or before it, in the view.
+  const beside = {
+    bar: (at: BarAt, step: 1 | -1) => after(inOrder(stops), at, step),
+    file: (at: BarAt, step: 1 | -1) => {
+      const bars = inOrder(stops).filter((stop) => stop.at[1] === fileBar);
+
+      return step === 1
+        ? bars.find((stop) => compared(stop.at, at) > 0)
+        : bars.findLast((stop) => compared(stop.at, at) < 0);
+    },
+    hunk: (at: BarAt, step: 1 | -1) => after(inOrder(stops).filter(isHunk), at, step),
+  };
 
   // Moves focus into the view that shows, to its first hunk, or to its top.
   function enter(bar: IntoBar): void {
@@ -332,35 +351,23 @@ export function keyboardFocus(): KeyboardFocus {
     stayOnComment,
     isAwaited: (key) => pending?.bar === "comment" && pending.key === key,
     toBarBy: (at, step) => {
-      const shown = inOrder(stops);
-      const index = indexIn(shown, at);
-
-      moveOn(
-        index === -1 ? undefined : shown[index + step],
-        at,
-        step,
-        step === 1 ? "file" : "last",
-      );
+      moveOn(beside.bar(at, step), at, step, step === 1 ? "file" : "last");
     },
     toFileBy: (at, step) => {
-      const bars = inOrder(stops).filter((stop) => stop.at[1] === fileBar);
-
-      const next =
-        step === 1
-          ? bars.find((stop) => compared(stop.at, at) > 0)
-          : bars.findLast((stop) => compared(stop.at, at) < 0);
-
-      moveOn(next, at, step, "file");
+      moveOn(beside.file(at, step), at, step, "file");
     },
     toLinesBy: (at, step) => {
       pending = undefined;
-      const hunks = inOrder(stops).filter(isHunk);
-      const index = indexIn(hunks, at);
-      const next = index === -1 ? undefined : hunks[index + step];
+      const next = beside.hunk(at, step);
 
       next?.focus();
       next?.enter?.(step === 1 ? "first" : "last");
     },
+    leadsOn: (at, by) =>
+      ([1, -1] as const).some(
+        (step) =>
+          beside[by](at, step) !== undefined || (by !== "hunk" && across(at, step).length > 0),
+      ),
     toBarAt: (at) => {
       pending = undefined;
       inOrder(stops)

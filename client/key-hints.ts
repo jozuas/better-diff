@@ -1,17 +1,29 @@
-import { fileActions, hunkActions, lineActions } from "./actions";
+import { buttonOf } from "./actions";
 import type { Action } from "./actions";
-import type { GroupName } from "./groups";
 import { chordsOf, chordText } from "./keymap";
 import type { Command, CommandIn, Place } from "./keymap";
 import type { KeptBase } from "./picker";
+import { discardReview } from "./questions";
 import { actionCommand } from "./shortcuts";
-import type { Level } from "./shortcuts";
+import type { Bar, Level } from "./shortcuts";
 import type { SidebarTab } from "./tab-state";
 
-// What some keys act on, which the panel has or not: comments pending, threads of the pull request
-// that aren't resolved, with a line here, or wherever they are, a review, of either, and each of the
-// sidebar's tabs that a key shows, but for the one that shows already.
-export type Needed = "comments" | "threads" | "unresolved" | "review" | SidebarTab;
+// What some keys act on, which the panel has or not: a comment or a reply pending that a diff shows, or
+// another than the one with focus, a thread of the pull request that isn't resolved, with a line here,
+// or another than the one with focus, or such threads wherever they are, a review, of either, a commit
+// to go to, what the base and the head are picked of, and swapped, and each of the sidebar's tabs that
+// a key shows, but for the one that shows already.
+export type Needed =
+  | "comments"
+  | "otherComments"
+  | "threads"
+  | "otherThreads"
+  | "unresolved"
+  | "review"
+  | "steps"
+  | "picks"
+  | "swaps"
+  | SidebarTab;
 
 // Keys, as they're written, and what they do there, in a word or two.
 export interface Hint {
@@ -19,9 +31,14 @@ export interface Hint {
   does: string;
   // What the panel has while they do it, where they only do it then.
   needs?: Needed;
+  // The button they press, where they press one, which may ask before it does it.
+  button?: string;
 }
 
-type Actions = readonly Pick<Action, "operation" | "label">[];
+// The actions keys run, on a bar's buttons.
+export type Acted = Pick<Bar, "bar"> & {
+  actions: readonly Pick<Action, "operation" | "label">[];
+};
 
 // One hint, of what the first key of each of the commands does in the place, if any has a key
 // there.
@@ -53,52 +70,73 @@ export function keyed<In extends Place>(
   return hinted(place, commands, does, mac);
 }
 
+// The hints, of keys that press the button.
+function pressing(button: string, hints: readonly Hint[]): Hint[] {
+  return hints.map(({ keys, does }) => ({ keys, does, button }));
+}
+
 // The key of each of the actions at the level in the place, as its button teaches it, Enter's
 // before Backspace's, with what it acts on after its name where the name doesn't say.
-function acting(
+export function acting(
   place: Place,
   level: Level,
-  actions: Actions | undefined,
+  acted: Acted | undefined,
   mac: boolean,
   on = "",
 ): Hint[] {
-  return (actions ?? [])
-    .toSorted((action, other) => discards(action) - discards(other))
-    .flatMap((action) =>
-      hinted(place, [actionCommand(action, level)], `${action.label}${on}`, mac),
-    );
+  return (
+    acted?.actions
+      .toSorted((action, other) => discards(action) - discards(other))
+      .flatMap((action) =>
+        pressing(
+          buttonOf(acted.bar, action),
+          hinted(place, [actionCommand(action, level)], `${action.label}${on}`, mac),
+        ),
+      ) ?? []
+  );
 }
 
-// What the key does from anywhere in the panel, while the panel has what it acts on.
-function needing(needs: Needed, command: CommandIn<"panel">, does: string, mac: boolean): Hint[] {
-  return keyed("panel", [command], does, mac).map(({ keys, does: said }) => ({
-    keys,
-    does: said,
-    needs,
-  }));
+// The hints, of keys that do that while the panel has what they act on.
+export function needing(needs: Needed, hints: readonly Hint[]): Hint[] {
+  return hints.map(({ keys, does }) => ({ keys, does, needs }));
 }
 
-// The keys that work anywhere in the panel: while there are any, those that move through the
-// comments pending and the pull request's threads, send those to an agent, open the review of them,
-// and show the pull request, those that filter and find, those that show the sidebar's other tabs,
-// and hide the sidebar, and then those that pick what's compared.
-export function anywhere(mac: boolean): Hint[] {
+// The keys a review goes on by, from anywhere in the panel, while there's something to go to: the one
+// that opens it, and those that move through the pull request's threads and the comments pending, as
+// from one of either, to another.
+export function reviewing(
+  mac: boolean,
+  { threads = "threads", comments = "comments" }: { threads?: Needed; comments?: Needed } = {},
+): Hint[] {
   return [
-    ...needing("comments", "nextComment", "Comments", mac),
-    ...needing("threads", "nextThread", "Threads", mac),
-    ...needing("unresolved", "sendThreads", "Send threads", mac),
-    ...needing("review", "review", "Review", mac),
-    ...needing("pull", "pull", "Pull request", mac),
+    ...needing("review", keyed("panel", ["review"], "Review", mac)),
+    ...needing(threads, keyed("panel", ["nextThread"], "Threads", mac)),
+    ...needing(comments, keyed("panel", ["nextComment"], "Comments", mac)),
+  ];
+}
+
+// The other keys that work anywhere in the panel: while there are any, those that send the pull
+// request's threads to an agent, and show it, those that filter and find, those that show the sidebar's
+// other tabs, and hide the sidebar, and then those that pick what's compared.
+export function elsewhere(mac: boolean): Hint[] {
+  return [
+    ...needing("unresolved", keyed("panel", ["sendThreads"], "Send threads", mac)),
+    ...needing("pull", keyed("panel", ["pull"], "Pull request", mac)),
     ...keyed("panel", ["filter"], "Filter", mac),
     ...keyed("panel", ["find"], "Find", mac),
-    ...needing("files", "files", "Files", mac),
-    ...needing("commits", "commits", "Commits", mac),
-    ...keyed("panel", ["olderCommit", "newerCommit"], "Commit", mac),
+    ...needing("files", keyed("panel", ["files"], "Files", mac)),
+    ...needing("commits", keyed("panel", ["commits"], "Commits", mac)),
+    ...needing("steps", keyed("panel", ["olderCommit", "newerCommit"], "Commit", mac)),
     ...keyed("panel", ["sidebar"], "Sidebar", mac),
-    ...keyed("panel", ["base"], "Base", mac),
-    ...keyed("panel", ["head"], "Head", mac),
-    ...keyed("panel", ["swap"], "Swap", mac),
+    ...needing("picks", keyed("panel", ["base"], "Base", mac)),
+    ...needing("picks", keyed("panel", ["head"], "Head", mac)),
+    ...needing("swaps", keyed("panel", ["swap"], "Swap", mac)),
   ];
+}
+
+// The key that takes back the question a button asks.
+export function keeping(mac: boolean): Hint[] {
+  return keyed("question", ["cancel"], "Keep", mac);
 }
 
 const lists: Record<SidebarTab, string> = {
@@ -119,35 +157,8 @@ export interface BarKeys {
 }
 
 // Whether the file whose bar or row it is can be marked as reviewed.
-interface MarkKeys {
+export interface MarkKeys {
   markable: boolean;
-}
-
-// What a file's bar's keys act on: its actions, once its diff is read, and what E does there, if
-// anything.
-interface FileBarKeys extends BarKeys, MarkKeys {
-  part: Actions | undefined;
-  more: string | undefined;
-}
-
-// What a hunk's or a mode change's bar's keys act on: its actions, and its file's.
-interface PartKeys extends MarkKeys {
-  part: Actions;
-  file: Actions;
-}
-
-type PartBarKeys = PartKeys & BarKeys;
-
-// What a hunk's selected lines' keys act on: whether they show side by side, and whether a comment
-// can be on any of them.
-interface LineKeys {
-  sideBySide: boolean;
-  commentable: boolean;
-}
-
-// What a hunk's keys act on: whether lines in it are selected, and those.
-interface HunkKeys extends BarKeys, MarkKeys, LineKeys {
-  selected: boolean;
 }
 
 // What a thread's keys do, as GitHub lets the viewer: reply to it, and resolve it, or unresolve it.
@@ -172,37 +183,35 @@ export function onThread(
 }
 
 // The key that marks the file as reviewed, in the place, while it can be.
-function marking(place: "row" | "bar" | "lines", { markable }: MarkKeys, mac: boolean): Hint[] {
+export function marking(
+  place: "row" | "bar" | "lines",
+  { markable }: MarkKeys,
+  mac: boolean,
+): Hint[] {
   return markable ? hinted(place, ["reviewed"], "Reviewed", mac) : [];
-}
-
-// The keys that move focus from a bar.
-function fromBar(list: SidebarTab | undefined, mac: boolean): Hint[] {
-  return [
-    ...keyed("bar", ["down", "up"], "Move", mac),
-    ...keyed("bar", ["fileDown", "fileUp"], "File", mac),
-    ...keyed("bar", ["out"], listOf(list), mac),
-    ...anywhere(mac),
-  ];
 }
 
 // The keys that work with focus in each place, on a Mac or another computer, and what each does
 // there: those that run its actions, as its buttons name them, with File after the name of one on
 // all of a file where others act on a part of it, and then those that move focus from it.
 export const hintsIn = {
-  // A file's row, with its actions.
-  row: ({ part, ...file }: { part: Actions } & MarkKeys, mac: boolean): Hint[] => [
+  // A file's row, with its actions, where its group lists others to select with it or not.
+  row: (
+    { part, others, ...file }: { part: Acted; others: boolean } & MarkKeys,
+    mac: boolean,
+  ): Hint[] => [
     ...acting("row", "part", part, mac),
     ...marking("row", file, mac),
     ...keyed("row", ["down", "up"], "Move", mac),
     ...keyed("row", ["into"], "Diff", mac),
-    ...keyed("row", ["selectDown", "selectUp"], "Select", mac),
+    ...reviewing(mac),
+    ...(others ? keyed("row", ["selectDown", "selectUp"], "Select", mac) : []),
     ...keyed("row", ["groupDown", "groupUp"], "Group", mac),
-    ...anywhere(mac),
+    ...elsewhere(mac),
   ],
-  // A group's heading, with its actions, while it has any.
+  // A group's heading, with its actions, while it has any, where the sidebar lists other groups or not.
   heading: (
-    { file, expanded }: { file: Actions | undefined; expanded: boolean },
+    { file, expanded, others }: { file: Acted | undefined; expanded: boolean; others: boolean },
     mac: boolean,
   ): Hint[] => [
     { keys: chordText({ key: "Enter" }, mac), does: "Open" },
@@ -214,98 +223,51 @@ export const hintsIn = {
         ]
       : keyed("heading", ["expand"], "Expand", mac)),
     ...keyed("heading", ["down", "up"], "Move", mac),
-    ...keyed("heading", ["groupDown", "groupUp"], "Group", mac),
-    ...anywhere(mac),
+    ...reviewing(mac),
+    ...(others ? keyed("heading", ["groupDown", "groupUp"], "Group", mac) : []),
+    ...elsewhere(mac),
   ],
-  // A commit's row, which a range of commits selected has or not.
-  commit: (ranged: boolean, mac: boolean): Hint[] => [
+  // A commit's row, which a range of commits selected has or not, where its group lists others to select
+  // with it or not.
+  commit: ({ ranged, others }: { ranged: boolean; others: boolean }, mac: boolean): Hint[] => [
     ...keyed("commit", ["down", "up"], "Move", mac),
     ...keyed("commit", ["into"], "Diff", mac),
-    ...keyed("commit", ["selectDown", "selectUp"], "Select", mac),
+    ...(others ? keyed("commit", ["selectDown", "selectUp"], "Select", mac) : []),
     ...keyed("commit", ["none"], ranged ? "One commit" : "All commits", mac),
+    ...reviewing(mac),
     ...keyed("commit", ["groupDown", "groupUp"], "Group", mac),
-    ...anywhere(mac),
+    ...elsewhere(mac),
   ],
   // The row of the uncommitted changes, at the top of Commits.
   uncommitted: (mac: boolean): Hint[] => [
     ...keyed("commit", ["down", "up"], "Move", mac),
     ...keyed("commit", ["into"], "Diff", mac),
+    ...reviewing(mac),
     ...keyed("commit", ["groupDown", "groupUp"], "Group", mac),
-    ...anywhere(mac),
+    ...elsewhere(mac),
   ],
   // The row that lists more of a group's commits.
   moreCommits: (mac: boolean): Hint[] => [
     { keys: chordText({ key: "Enter" }, mac), does: "Show more" },
     ...keyed("commit", ["down", "up"], "Move", mac),
+    ...reviewing(mac),
     ...keyed("commit", ["groupDown", "groupUp"], "Group", mac),
-    ...anywhere(mac),
+    ...elsewhere(mac),
   ],
-  // The filter, empty or not.
-  filterInput: (empty: boolean, mac: boolean): Hint[] => [
-    ...keyed("filter", ["first"], "First file", mac),
+  // The filter, empty or not, whose list has a first file to move to or not.
+  filterInput: ({ empty, first }: { empty: boolean; first: boolean }, mac: boolean): Hint[] => [
+    ...(first ? keyed("filter", ["first"], "First file", mac) : []),
     ...keyed("filter", ["clear"], empty ? "File list" : "Clear", mac),
     ...keyed("panel", ["find"], "Find", mac),
   ],
-  fileBar: ({ part, more, list, markable }: FileBarKeys, mac: boolean): Hint[] => [
-    ...acting("bar", "part", part, mac),
-    ...marking("bar", { markable }, mac),
-    ...(more === undefined ? [] : keyed("bar", ["more"], more, mac)),
-    ...fromBar(list, mac),
-  ],
-  modeBar: ({ part, file, list, markable }: PartBarKeys, mac: boolean): Hint[] => [
-    ...acting("bar", "part", part, mac),
-    ...acting("bar", "file", file, mac, " File"),
-    ...marking("bar", { markable }, mac),
-    ...fromBar(list, mac),
-  ],
-  // A hunk's bar, or its selected lines while it has any, by its file's group.
-  hunk: (
-    group: GroupName,
-    { selected, list, markable, ...lines }: HunkKeys,
-    mac: boolean,
-  ): Hint[] =>
-    selected
-      ? hintsIn.lines(
-          { part: lineActions[group], file: fileActions[group], markable, ...lines },
-          mac,
-        )
-      : hintsIn.hunkBar(
-          { part: hunkActions[group], file: fileActions[group], list, markable },
-          mac,
-        ),
-  hunkBar: ({ part, file, list, markable }: PartBarKeys, mac: boolean): Hint[] => [
-    ...acting("bar", "part", part, mac),
-    ...acting("bar", "file", file, mac, " File"),
-    ...marking("bar", { markable }, mac),
-    ...keyed("bar", ["into"], "Lines", mac),
-    ...keyed("bar", ["more"], "Lines above", mac),
-    ...keyed("bar", ["moreFile"], "Entire file", mac),
-    ...fromBar(list, mac),
-  ],
-  // A hunk's selected lines, side by side or inline, which a comment can be on or not.
-  lines: (
-    { part, file, sideBySide, markable, commentable }: PartKeys & LineKeys,
-    mac: boolean,
-  ): Hint[] => [
-    ...acting("lines", "part", part, mac),
-    ...(commentable ? keyed("lines", ["comment"], "Comment", mac) : []),
-    ...keyed("lines", ["extendDown", "extendUp"], "Select", mac),
-    ...keyed("lines", ["down", "up"], "Move", mac),
-    ...(sideBySide ? keyed("lines", ["left", "right"], "Side", mac) : []),
-    ...keyed("lines", ["leave"], "Hunk", mac),
-    ...acting("lines", "file", file, mac, " File"),
-    ...marking("lines", { markable }, mac),
-    ...keyed("lines", ["more"], "Lines above", mac),
-    ...keyed("lines", ["moreFile"], "Entire file", mac),
-    ...anywhere(mac),
-  ],
-  // A comment pending under its line.
-  comment: (mac: boolean): Hint[] => [
+  // A comment pending under its line, whose button deletes it.
+  comment: (button: string, mac: boolean): Hint[] => [
     ...keyed("comment", ["edit"], "Edit", mac),
-    ...keyed("comment", ["delete"], "Delete", mac),
-    ...keyed("comment", ["nextComment", "previousComment"], "Move", mac),
+    ...pressing(button, keyed("comment", ["delete"], "Delete", mac)),
+    ...needing("otherComments", keyed("comment", ["nextComment", "previousComment"], "Move", mac)),
+    ...reviewing(mac, { comments: "otherComments" }),
     ...keyed("comment", ["toLines"], "Lines", mac),
-    ...anywhere(mac),
+    ...elsewhere(mac),
   ],
   // Where a comment or a reply is written, by what its button that saves it says, and whether it asks
   // before it's left, and by what the one says that has a reply resolve its thread too, where it can.
@@ -315,27 +277,34 @@ export const hintsIn = {
     { keys: chordText({ key: "Enter", shift: true }, mac), does: "New line" },
     { keys: chordText({ key: "Escape" }, mac), does: asks ? "Discard draft" : "Cancel" },
   ],
-  // A comment or a reply that's listed: in the review, whose keys that discard it, and post or send it,
-  // work there too, or in the sidebar.
-  reviewItem: ({ discardable }: { discardable: boolean }, mac: boolean): Hint[] => [
+  // A comment or a reply that's listed, whose button deletes it, which a diff shows or not: in the review,
+  // whose keys that discard it, and post or send it, work there too, or in the sidebar.
+  reviewItem: (
+    { button, shows, discardable }: { button: string; shows: boolean; discardable: boolean },
+    mac: boolean,
+  ): Hint[] => [
     ...keyed("reviewItem", ["edit"], "Edit", mac),
-    ...keyed("reviewItem", ["delete"], "Delete", mac),
-    ...(discardable ? keyed("reviewItem", ["discardReview"], "Discard review", mac) : []),
+    ...pressing(button, keyed("reviewItem", ["delete"], "Delete", mac)),
+    ...(discardable
+      ? pressing(discardReview, keyed("reviewItem", ["discardReview"], "Discard review", mac))
+      : []),
     ...keyed("reviewItem", ["down", "up"], "Move", mac),
-    ...keyed("reviewItem", ["show"], "Diff", mac),
+    ...(shows ? keyed("reviewItem", ["show"], "Diff", mac) : []),
     ...(discardable ? keyed("review", ["submit"], "Post or send", mac) : []),
   ],
-  findBar: (mac: boolean): Hint[] => [
-    ...keyed("find", ["next"], "Next", mac),
-    ...keyed("find", ["previous"], "Previous", mac),
+  // The find bar, by whether what it finds has any match.
+  findBar: (matches: boolean, mac: boolean): Hint[] => [
+    ...(matches
+      ? [...keyed("find", ["next"], "Next", mac), ...keyed("find", ["previous"], "Previous", mac)]
+      : []),
     ...keyed("find", ["matchCase"], "Match case", mac),
     ...keyed("find", ["close"], "Close", mac),
   ],
-  // A picker of the base or the head, with focus in its field, by what keeping the active row's
-  // branch as the base does, if it can be kept.
-  picker: (kept: KeptBase | undefined, mac: boolean): Hint[] => [
-    ...keyed("picker", ["down", "up"], "Move", mac),
-    { keys: chordText({ key: "Enter" }, mac), does: "Pick" },
+  // A picker of the base or the head, with focus in its field, by how many rows it has, and what keeping
+  // the active one's branch as the base does, if it can be kept.
+  picker: (rows: number, kept: KeptBase | undefined, mac: boolean): Hint[] => [
+    ...(rows > 1 ? keyed("picker", ["down", "up"], "Move", mac) : []),
+    ...(rows > 0 ? [{ keys: chordText({ key: "Enter" }, mac), does: "Pick" }] : []),
     ...(kept === undefined
       ? []
       : keyed("picker", ["keep"], kept.base === null ? "Forget" : "Keep for branch", mac)),
@@ -348,6 +317,7 @@ export const hintsIn = {
     mac: boolean,
   ): Hint[] => [
     ...keyed("nowhere", ["open"], hidden ? "Diff" : listOf(list), mac),
-    ...anywhere(mac),
+    ...reviewing(mac),
+    ...elsewhere(mac),
   ],
 };

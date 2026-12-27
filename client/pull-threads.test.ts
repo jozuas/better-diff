@@ -8,7 +8,6 @@ import type { CommentTarget } from "./comments";
 import type { FileInto } from "./focus-into";
 import {
   foldedOf,
-  hasVisits,
   holdsLinesOf,
   likelyFile,
   listedThreads,
@@ -280,8 +279,6 @@ test("keys visit the threads that aren't resolved, each by its ID on GitHub, whe
   ]);
   expect(threadKey({ id: "t1" })).toBe("thread:t1");
   expect(unresolvedOf(listed).map(({ thread }) => thread.id)).toStrictEqual(["t1", "t2"]);
-  expect(hasVisits(visitableThreads(listed))).toBe(true);
-  expect(hasVisits(visitableThreads(listed.slice(1)))).toBe(false);
 });
 
 test("a thread GitHub hides all of isn't one that's still to resolve, nor that keys visit", () => {

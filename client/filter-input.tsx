@@ -17,6 +17,8 @@ import { onMac } from "./web";
 interface FilterInputProps {
   filter: string;
   onFilter: (filter: string) => void;
+  // Whether the list has any file to move focus to.
+  lists: boolean;
   // Hears each command a key gives with focus in it, and says whether it did anything with it.
   onKey: (command: CommandIn<"filter">) => boolean;
   theme: PluginTheme;
@@ -24,7 +26,13 @@ interface FilterInputProps {
 
 // What the file list's files are filtered by, with a button on its right that clears it, while it
 // has something to clear. Keys move focus to it.
-export function FilterInput({ filter, onFilter, onKey, theme }: FilterInputProps): ReactElement {
+export function FilterInput({
+  filter,
+  onFilter,
+  lists,
+  onKey,
+  theme,
+}: FilterInputProps): ReactElement {
   const input = useRef<NativeTextInput>(null);
   const [focused, setFocused] = useState(false);
   const fonts = useContext(FontSizesContext);
@@ -86,7 +94,10 @@ export function FilterInput({ filter, onFilter, onKey, theme }: FilterInputProps
 
   return (
     <View nativeID={id} style={[styles.box, focused && styles.focused]}>
-      <Hinted focused={focused} hints={() => hintsIn.filterInput(filter === "", onMac())} />
+      <Hinted
+        focused={focused}
+        hints={() => hintsIn.filterInput({ empty: filter === "", first: lists }, onMac())}
+      />
       <TextInput
         ref={input}
         tabIndex={-1}

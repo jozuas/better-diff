@@ -62,7 +62,13 @@ export function FilesPane({
 }: FilesPaneProps): ReactElement {
   return (
     <>
-      <FilterInput filter={filter} onFilter={onFilter} onKey={onFilterKey} theme={theme} />
+      <FilterInput
+        filter={filter}
+        onFilter={onFilter}
+        lists={groups.some(({ name, paths }) => !collapsed.includes(name) && paths.length > 0)}
+        onKey={onFilterKey}
+        theme={theme}
+      />
       <ScrollView {...restingView} style={styles.files} contentContainerStyle={styles.list}>
         {groups.map((group) => (
           <GroupSection

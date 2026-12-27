@@ -111,7 +111,7 @@ export function PendingCard({
         })
       }
       onGone={onGone}
-      hints={() => hintsIn.comment(onMac())}
+      hints={() => hintsIn.comment(button, onMac())}
       theme={theme}
     >
       <View style={styles.header}>

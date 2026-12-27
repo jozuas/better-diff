@@ -1,12 +1,7 @@
 import { expect, test } from "vitest";
 
+import { said } from "../test/hints";
 import { hintsIn } from "./key-hints";
-import type { Hint } from "./key-hints";
-
-// Each hint as the strip shows it: its keys, and what they do.
-function said(hints: readonly Hint[]): string[] {
-  return hints.map(({ keys: written, does }) => `${written}: ${does}`);
-}
 
 test.each([
   [true, ["↓ ↑: Move", "↩: Pick", "Esc: Close"]],
@@ -14,7 +9,7 @@ test.each([
 ])(
   "a picker, on a Mac: %s, has the keys that move through its rows, pick one and close it",
   (mac, hints) => {
-    expect(said(hintsIn.picker(undefined, mac))).toStrictEqual(hints);
+    expect(said(hintsIn.picker(2, undefined, mac))).toStrictEqual(hints);
   },
 );
 
@@ -24,10 +19,15 @@ test.each([
 ])("a picker whose active row can be kept has the key that %s", (_, base, hint) => {
   const kept = { branch: "refs/heads/fix-login", base };
 
-  expect(said(hintsIn.picker(kept, false))).toStrictEqual([
+  expect(said(hintsIn.picker(2, kept, false))).toStrictEqual([
     "↓ ↑: Move",
     "Enter: Pick",
     hint,
     "Esc: Close",
   ]);
+});
+
+test("a picker has the keys that move through its rows only with several, and that picks one only with any", () => {
+  expect(said(hintsIn.picker(1, undefined, false))).toStrictEqual(["Enter: Pick", "Esc: Close"]);
+  expect(said(hintsIn.picker(0, undefined, false))).toStrictEqual(["Esc: Close"]);
 });

@@ -82,6 +82,8 @@ interface FileRowProps extends Omit<StopHandlers, "onHeadingKey"> {
   pending: number;
   // How far its review is, if it can be marked as reviewed.
   reviewed: Reviewed | undefined;
+  // Whether its group lists other files, to select with it.
+  others: boolean;
   // What's open, as the row shows it.
   open: Open | undefined;
   controls: Controls;
@@ -97,6 +99,7 @@ function RowOfFile({
   kind,
   pending,
   reviewed,
+  others,
   open,
   onPress,
   onRowKey,
@@ -159,9 +162,7 @@ function RowOfFile({
     <View role="listitem" nativeID={id} dataSet={fileMark(path)}>
       <Hinted
         focused={focused}
-        hints={() =>
-          hintsIn.row({ part: actions.actions, markable: reviewed !== undefined }, onMac())
-        }
+        hints={() => hintsIn.row({ part: bar, others, markable: reviewed !== undefined }, onMac())}
       />
       <Pressable
         ref={buttonRef}
@@ -216,6 +217,8 @@ interface GroupHeadingProps extends Pick<StopHandlers, "onHeadingKey" | "onHold"
   onOpen: () => void;
   expanded: boolean;
   onToggle: () => void;
+  // Whether there's another heading, or the filter, for keys to move focus to.
+  leadsOn: boolean;
   controls: Controls;
   styles: Styles;
   theme: PluginTheme;
@@ -235,6 +238,7 @@ export function GroupHeading({
   onOpen,
   expanded,
   onToggle,
+  leadsOn,
   onHeadingKey,
   onHold,
   controls,
@@ -277,7 +281,7 @@ export function GroupHeading({
     <View nativeID={id}>
       <Hinted
         focused={focused}
-        hints={() => hintsIn.heading({ file: bar?.actions, expanded }, onMac())}
+        hints={() => hintsIn.heading({ file: bar, expanded, others: leadsOn }, onMac())}
       />
       <Pressable tabIndex={-1} style={[styles.headingRow, styles[look]]} {...reveal}>
         <Hoverable

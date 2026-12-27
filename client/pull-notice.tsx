@@ -40,7 +40,7 @@ function NoticeButton({
   name,
   disabled = false,
   onPress,
-  moving: { focus, movesFrom },
+  moving: { focus, movesFrom, leadsFrom },
   theme,
 }: NoticeButtonProps): ReactElement {
   const styles = usePullStyles(theme);
@@ -58,7 +58,12 @@ function NoticeButton({
       place={place}
       focus={focus}
       label={name}
-      hints={() => pullHintsIn.item({ enter: name, onGitHub: false }, onMac())}
+      hints={() =>
+        pullHintsIn.item(
+          { enter: disabled ? undefined : name, onGitHub: false, ...leadsFrom(place) },
+          onMac(),
+        )
+      }
       accessibilityState={{ disabled }}
       style={styles.noticeButton}
       onPress={() => {

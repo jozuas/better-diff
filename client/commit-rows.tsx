@@ -71,9 +71,10 @@ interface CommitRowProps {
   // The name of the remote branch the head is pushed to, if there's one.
   pushedTo: string | undefined;
   // Whether it's what's selected in Commits, or one of the commits that are, and whether there are
-  // others.
+  // others, and whether its group lists others.
   selected: boolean;
   ranged: boolean;
+  others: boolean;
   // When the rows were rendered, in milliseconds since 1970.
   now: number;
   onSelect: OnCommitPress;
@@ -97,6 +98,7 @@ function RowOfCommit({
   pushedTo,
   selected,
   ranged,
+  others,
   now,
   onSelect,
   onCommitKey,
@@ -126,7 +128,7 @@ function RowOfCommit({
 
   return (
     <View role="listitem" nativeID={id}>
-      <Hinted focused={focused} hints={() => hintsIn.commit(ranged, onMac())} />
+      <Hinted focused={focused} hints={() => hintsIn.commit({ ranged, others }, onMac())} />
       <Pressable
         ref={buttonRef}
         tabIndex={-1}

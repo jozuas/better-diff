@@ -237,11 +237,6 @@ export function hasChanged(places: ReadonlyMap<string, ThreadPlace>): boolean {
   return [...places.values()].some((place) => place.kind === "lines" && place.change !== undefined);
 }
 
-// Whether keys have a thread to visit.
-export function hasVisits(visits: readonly Visitable[]): boolean {
-  return visits.some(({ file }) => file !== undefined);
-}
-
 // Those of the threads that are still to be resolved.
 export function unresolvedOf(listed: readonly ListedThread[]): ListedThread[] {
   return listed.filter(({ thread }) => isUnresolved(thread));

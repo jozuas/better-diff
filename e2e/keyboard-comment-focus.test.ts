@@ -111,9 +111,7 @@ test("with focus on a comment, Enter edits it, and focus goes back to it once th
   await page.keyboard.press("n");
 
   await expect(pending(page, "Why uppercase?")).toBeFocused();
-  await expect(strip(page)).toHaveText(
-    /^(?:↩|Enter) Edit(?:⌫|Backspace) Delete↓ ↑ Move← LinesN CommentsA Review/u,
-  );
+  await expect(strip(page)).toHaveText(/^(?:↩|Enter) Edit(?:⌫|Backspace) DeleteA Review← Lines/u);
 
   await page.keyboard.press("Enter");
 

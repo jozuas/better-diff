@@ -246,7 +246,12 @@ function ThreadRow({
           },
         })
       }
-      hints={() => pullHintsIn.thread({ canReply, canResolve, isResolved, unfolded }, onMac())}
+      hints={() =>
+        pullHintsIn.thread(
+          { canReply, canResolve, isResolved, unfolded, ...moving.leadsFrom(place) },
+          onMac(),
+        )
+      }
       focus={moving.focus}
       current={current}
       unfolded={unfolded}

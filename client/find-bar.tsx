@@ -174,7 +174,7 @@ function FindBar({ find, input, onClose, theme }: FindBarProps): ReactElement {
 
   return (
     <View nativeID={bar} style={styles.bar}>
-      <Hinted focused={focused} hints={() => hintsIn.findBar(onMac())} />
+      <Hinted focused={focused} hints={() => hintsIn.findBar(state.count > 0, onMac())} />
       <View style={[styles.box, focused && styles.focused]}>
         <TextInput
           nativeID={input}

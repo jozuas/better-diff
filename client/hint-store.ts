@@ -16,6 +16,9 @@ export interface KeyHints {
   hide: (owner: string) => void;
   // Tells whether the panel has some of what some keys act on now: none of it until it's told.
   having: (now: Having) => void;
+  // Tells which button asks its question now, if one does, and the hints of what takes that back, which
+  // show after that of the key that presses the button again, before the others, while they've one.
+  asking: (button: string | undefined, keeping: readonly Hint[]) => void;
   // The hints shown, the same list until they change.
   state: () => readonly Hint[];
   // Calls the listener each time the hints change, until the returned function is called.
@@ -30,14 +33,35 @@ function holding(hints: readonly Hint[], having: Having): readonly Hint[] {
 }
 
 function written(shown: readonly Hint[]): string {
-  return JSON.stringify(shown.map(({ keys, does, needs }) => [keys, does, needs]));
+  return JSON.stringify(shown.map(({ keys, does, needs, button }) => [keys, does, needs, button]));
+}
+
+// The hints while the button asks its question: first the one of the key that presses it again, if it's
+// among them, and then what takes the question back, in place of what else its keys do.
+function answering(
+  hints: readonly Hint[],
+  asking: string | undefined,
+  keeping: readonly Hint[],
+): readonly Hint[] {
+  const again = hints.filter(({ button }) => button !== undefined && button === asking);
+
+  if (again.length === 0) {
+    return hints;
+  }
+
+  const first = [...again, ...keeping];
+
+  return [...first, ...hints.filter(({ keys }) => first.every((each) => each.keys !== keys))];
 }
 
 export function keyHints(): KeyHints {
   let shownBy: string | undefined;
   let hints = none;
   let has: Having = {};
-  // Those of the hints that hold.
+  // The button that asks its question, and what takes that back.
+  let armed: string | undefined;
+  let keeps = none;
+  // Those of the hints that hold, as they show.
   let shown = none;
   const listeners = new Set<() => void>();
 
@@ -49,12 +73,25 @@ export function keyHints(): KeyHints {
     }
   }
 
+  function shownNow(): readonly Hint[] {
+    return answering(holding(hints, has), armed, keeps);
+  }
+
+  // Shows those that hold now, if they aren't the ones shown.
+  function settle(): void {
+    const now = shownNow();
+
+    if (written(now) !== written(shown)) {
+      change(now);
+    }
+  }
+
   return {
     show: (owner, next) => {
       if (shownBy !== owner || written(hints) !== written(next)) {
         shownBy = owner;
         hints = next;
-        change(holding(next, has));
+        change(shownNow());
       }
     },
     hide: (owner) => {
@@ -66,12 +103,12 @@ export function keyHints(): KeyHints {
     },
     having: (now) => {
       has = { ...has, ...now };
-
-      const held = holding(hints, has);
-
-      if (written(held) !== written(shown)) {
-        change(held);
-      }
+      settle();
+    },
+    asking: (button, keeping) => {
+      armed = button;
+      keeps = keeping;
+      settle();
     },
     state: () => shown,
     subscribe: (listener) => {

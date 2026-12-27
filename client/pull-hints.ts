@@ -1,16 +1,23 @@
-import { anywhere, hinted, keyed, onThread } from "./key-hints";
+import { elsewhere, hinted, keyed, onThread, reviewing } from "./key-hints";
 import type { Hint, ThreadActions } from "./key-hints";
 import { chordText } from "./keymap";
 
+// What keys move focus on to from what the sidebar lists of the pull request, if anything: to what's after
+// it or before it, and to a section's heading there.
+interface Beside {
+  moves: boolean;
+  sections: boolean;
+}
+
 // What a listed thread's keys act on: whether it's unfolded, where it unfolds there, as no diff shows it.
-interface ThreadItemKeys extends ThreadActions {
+interface ThreadItemKeys extends ThreadActions, Beside {
   unfolded: boolean | undefined;
 }
 
 // What else the sidebar lists of a pull request: what Enter does on it, if anything, whether it's
 // unfolded, where it unfolds, and whether it has a page on GitHub.
-interface PullItemKeys {
-  enter?: string;
+interface PullItemKeys extends Beside {
+  enter?: string | undefined;
   unfolded?: boolean | undefined;
   onGitHub: boolean;
 }
@@ -30,17 +37,20 @@ function folding(place: Listed, unfolded: boolean | undefined, mac: boolean): Hi
     : hinted(place, [unfolds[place]], "Unfold", mac);
 }
 
-// The key that opens it on GitHub.
-function onGitHub(place: Listed, mac: boolean): Hint[] {
-  return hinted(place, ["onGitHub"], "GitHub", mac);
-}
-
-// The keys that move focus through what the sidebar lists of the pull request.
-function through(place: Listed, mac: boolean): Hint[] {
+// The keys that move focus through what the sidebar lists of the pull request, those that a review goes on
+// by, that open what's listed on GitHub, where it has a page there, and those that work anywhere.
+function through(
+  place: Listed,
+  { moves, sections }: Beside,
+  hasPage: boolean,
+  mac: boolean,
+): Hint[] {
   return [
-    ...hinted(place, ["down", "up"], "Move", mac),
-    ...hinted(place, ["groupDown", "groupUp"], "Section", mac),
-    ...anywhere(mac),
+    ...(moves ? hinted(place, ["down", "up"], "Move", mac) : []),
+    ...reviewing(mac),
+    ...(hasPage ? hinted(place, ["onGitHub"], "GitHub", mac) : []),
+    ...(sections ? hinted(place, ["groupDown", "groupUp"], "Section", mac) : []),
+    ...elsewhere(mac),
   ];
 }
 
@@ -53,35 +63,31 @@ export const pullHintsIn = {
     ...(thread.unfolded === undefined
       ? hinted("threadItem", ["show"], "Diff", mac)
       : folding("threadItem", thread.unfolded, mac)),
-    ...onGitHub("threadItem", mac),
-    ...through("threadItem", mac),
+    ...through("threadItem", thread, true, mac),
   ],
   // A section's heading.
-  heading: (expanded: boolean, mac: boolean): Hint[] => [
+  heading: ({ expanded, ...beside }: { expanded: boolean } & Beside, mac: boolean): Hint[] => [
     ...(expanded
       ? hinted("pullItem", ["fold"], "Collapse", mac)
       : hinted("pullItem", ["unfold"], "Expand", mac)),
-    ...through("pullItem", mac),
+    ...through("pullItem", beside, false, mac),
   ],
   // The pull request's bar, whose overview has parts to move focus to, and a page to open, once it's read.
-  bar: (isRead: boolean, mac: boolean): Hint[] => [
+  bar: ({ isRead, ...beside }: { isRead: boolean } & Beside, mac: boolean): Hint[] => [
     { keys: chordText({ key: "Enter" }, mac), does: "Open" },
-    ...(isRead
-      ? [...hinted("pullItem", ["unfold"], "Overview", mac), ...onGitHub("pullItem", mac)]
-      : []),
-    ...through("pullItem", mac),
+    ...(isRead ? hinted("pullItem", ["unfold"], "Overview", mac) : []),
+    ...through("pullItem", beside, isRead, mac),
   ],
   // What else there is.
-  item: ({ enter, unfolded, onGitHub: linked }: PullItemKeys, mac: boolean): Hint[] => [
+  item: ({ enter, unfolded, onGitHub, ...beside }: PullItemKeys, mac: boolean): Hint[] => [
     ...(enter === undefined ? [] : [{ keys: chordText({ key: "Enter" }, mac), does: enter }]),
     ...folding("pullItem", unfolded, mac),
-    ...(linked ? onGitHub("pullItem", mac) : []),
-    ...through("pullItem", mac),
+    ...through("pullItem", beside, onGitHub, mac),
   ],
-  // The note threads are sent to an agent with, over the agents to choose from.
-  sendNote: (mac: boolean): Hint[] => [
+  // The note threads are sent to an agent with, over the agents to choose from, by how many they are.
+  sendNote: (agents: number, mac: boolean): Hint[] => [
     { keys: chordText({ key: "Enter" }, mac), does: "Send" },
-    ...keyed("sendNote", ["down", "up"], "Agent", mac),
+    ...(agents > 1 ? keyed("sendNote", ["down", "up"], "Agent", mac) : []),
     { keys: chordText({ key: "Enter", shift: true }, mac), does: "New line" },
     { keys: chordText({ key: "Escape" }, mac), does: "Close" },
   ],

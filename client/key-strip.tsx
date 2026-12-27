@@ -3,10 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { useContext, useEffect, useId, useMemo, useRef, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { startedOn } from "./commenting";
-import type { NumberedFile } from "./comments";
 import { FontSizesContext } from "./fonts";
-import type { OpenFile } from "./groups";
 import {
   KeyHintsContext,
   keyHints,
@@ -16,12 +13,10 @@ import {
 } from "./hint-store";
 import type { KeyHints } from "./hint-store";
 import { atRest } from "./key-events";
-import { hintsIn } from "./key-hints";
+import { hintsIn, keeping } from "./key-hints";
 import type { Hint } from "./key-hints";
 import { useListener } from "./keyboard";
-import { numberLines } from "./lines";
-import type { LineRange } from "./selection";
-import type { Focus } from "./side-by-side";
+import type { Questions } from "./questions";
 import type { SidebarTab } from "./tab-state";
 import { onMac } from "./web";
 
@@ -53,56 +48,6 @@ export function Hinted({ focused, hints }: HintedProps): null {
   );
 
   return null;
-}
-
-interface HunkHintsProps {
-  focused: boolean;
-  file: OpenFile;
-  // The hunk's index in its file's diff.
-  index: number;
-  // The lines selected in its file's diff, if any.
-  selection: LineRange | undefined;
-  // Which side has focus, side by side.
-  sides: Focus | undefined;
-  // What marks its file as reviewed, while it can be marked.
-  onReviewed: (() => void) | undefined;
-  // The hunk, and its file, with how the review numbers its lines, or undefined while they can't be
-  // commented on.
-  hunk: Parameters<typeof numberLines>[0];
-  commented: NumberedFile | undefined;
-}
-
-// A hunk's bar's hints, or its selected lines' while it has any.
-export function HunkHints({
-  focused,
-  file,
-  index,
-  selection,
-  sides,
-  onReviewed,
-  hunk,
-  commented,
-}: HunkHintsProps): ReactElement {
-  const list = useContext(ListShownContext);
-
-  return (
-    <Hinted
-      focused={focused}
-      hints={() =>
-        hintsIn.hunk(
-          file.group,
-          {
-            selected: selection?.hunk === index,
-            sideBySide: sides !== undefined,
-            commentable: startedOn(commented, numberLines(hunk), selection) !== undefined,
-            list,
-            markable: onReviewed !== undefined,
-          },
-          onMac(),
-        )
-      }
-    />
-  );
 }
 
 interface KeyStripProps {
@@ -197,6 +142,9 @@ function useRestingHints(id: string, hints: KeyHints, { list, hidden }: Resting)
 interface WithKeyStripProps {
   // The panel's id.
   panel: string;
+  // What its buttons ask, and what the keys that act on what's compared have to act on.
+  questions: Pick<Questions, "state" | "subscribe">;
+  compares: Record<"picks" | "swaps" | "steps", boolean>;
   // Whether the sidebar is hidden, and has a tab for the branch's pull request.
   sidebarHidden: boolean;
   hasPull: boolean;
@@ -211,6 +159,8 @@ const styles = StyleSheet.create({ columns: { flex: 1, flexDirection: "row" } })
 // places in it show their hints with, while the settings say to show it.
 export function WithKeyStrip({
   panel,
+  questions,
+  compares: { picks, swaps, steps },
   sidebarHidden,
   hasPull,
   theme,
@@ -225,6 +175,20 @@ export function WithKeyStrip({
   useEffect(() => {
     hints.having(tabsToShow({ list, hidden: sidebarHidden }, hasPull));
   }, [hints, list, sidebarHidden, hasPull]);
+
+  useEffect(() => {
+    hints.having({ picks, swaps, steps });
+  }, [hints, picks, swaps, steps]);
+
+  useEffect(() => {
+    function tell(): void {
+      hints.asking(questions.state().armed, keeping(onMac()));
+    }
+
+    tell();
+
+    return questions.subscribe(tell);
+  }, [hints, questions]);
 
   return (
     <KeyHintsContext value={hints}>

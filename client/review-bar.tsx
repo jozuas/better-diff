@@ -306,16 +306,14 @@ function Bar({
   );
 }
 
-// Tells the strip of keys whether comments or replies are pending, and whether there's a review to
-// open, which some keys act on.
+// Tells the strip of keys whether there's a review to open, which a key does.
 function useReviewHints(props: Pick<BarProps, "comments" | "replies" | "reviewable">): void {
   const hints = useContext(KeyHintsContext);
-  const pending = pendingCount(props) > 0;
   const review = isReviewing(props);
 
   useLayoutEffect(() => {
-    hints.having({ comments: pending, review });
-  }, [hints, pending, review]);
+    hints.having({ review });
+  }, [hints, review]);
 }
 
 // While it has anything, as barShows has it, a bar under the diff that says what the branch's pull

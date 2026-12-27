@@ -9,11 +9,11 @@ import { fileActions, fileBarOf, modeActions } from "./actions";
 import type { Controls } from "./actions";
 import { barCommand } from "./bar-commands";
 import { useBarFocus } from "./bar-focus";
+import { diffHintsIn } from "./diff-hints";
 import { fileBar, KeyboardFocusContext, modeBar } from "./focus";
 import { FontSizesContext } from "./fonts";
 import type { OpenFile } from "./groups";
 import { ListShownContext } from "./hint-store";
-import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import type { Bar } from "./shortcuts";
@@ -144,10 +144,9 @@ export function ModeBar({
       <Hinted
         focused={focused}
         hints={() =>
-          hintsIn.modeBar(
+          diffHintsIn.modeBar(
             {
-              part: bars.part.actions,
-              file: bars.file.actions,
+              ...bars,
               list,
               markable: onReviewed !== undefined,
             },
