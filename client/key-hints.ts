@@ -125,7 +125,7 @@ export function reviewing(
 export function elsewhere(mac: boolean): Hint[] {
   return [
     ...needing("unresolved", keyed("panel", ["sendThreads"], "Send threads", mac)),
-    ...needing("sent", keyed("panel", ["restore"], "Restore review", mac)),
+    ...needing("sent", keyed("panel", ["restore"], "Restore", mac)),
     ...needing("pull", keyed("panel", ["pull"], "Pull request", mac)),
     ...keyed("panel", ["filter"], "Filter", mac),
     ...keyed("panel", ["find"], "Find", mac),
@@ -300,10 +300,15 @@ export const hintsIn = {
     ...keyed("filter", ["clear"], empty ? "File list" : "Clear", mac),
     ...keyed("panel", ["find"], "Find", mac),
   ],
-  // A comment pending under its line, whose button deletes it.
-  comment: ({ button, ...file }: { button: string } & MarkKeys, mac: boolean): Hint[] => [
+  // A comment or a reply pending under its line, whose button deletes it, and whether it goes to an agent by
+  // itself.
+  comment: (
+    { button, sends, ...file }: { button: string; sends: boolean } & MarkKeys,
+    mac: boolean,
+  ): Hint[] => [
     ...keyed("comment", ["edit"], "Edit", mac),
     ...pressing(button, keyed("comment", ["delete"], "Delete", mac)),
+    ...(sends ? keyed("comment", ["send"], "Send to agent", mac) : []),
     ...needing("otherComments", keyed("comment", ["nextComment", "previousComment"], "Move", mac)),
     ...reviewing(mac, { comments: "otherComments" }),
     ...onItsFile(file, mac),

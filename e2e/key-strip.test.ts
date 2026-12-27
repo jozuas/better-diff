@@ -255,12 +255,14 @@ test("while a comment asks before it's deleted, the strip names first the key th
   await page.keyboard.press("Backspace");
 
   await expect(strip(page)).toHaveText(
-    /^(?:⌫|Backspace) DeleteEsc Keep(?:↩|Enter) EditA Review← Lines/u,
+    /^(?:⌫|Backspace) DeleteEsc Keep(?:↩|Enter) EditG Send to agentA Review← Lines/u,
   );
 
   await page.keyboard.press("Escape");
 
-  await expect(strip(page)).toHaveText(/^(?:↩|Enter) Edit(?:⌫|Backspace) DeleteA Review← Lines/u);
+  await expect(strip(page)).toHaveText(
+    /^(?:↩|Enter) Edit(?:⌫|Backspace) DeleteG Send to agentA Review← Lines/u,
+  );
   await expect(pending(page, "Why uppercase?")).toBeFocused();
 });
 

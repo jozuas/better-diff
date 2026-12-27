@@ -47,7 +47,7 @@ test("feedback sent to a new agent starts one in the workspace as the template s
     "/repository",
     [comment],
     { template },
-    { message: "Fix it.", starts: true },
+    { message: "Fix it.", starts: true, what: "review" },
   );
 
   const { attachments } = reviewOf("/repository", [comment], ({ diff }) => everyDiff(diff));

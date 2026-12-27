@@ -115,12 +115,12 @@ test("U restores the review sent from anywhere in the panel, as the strip of key
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
   await comment(page, "BRAVO", "Why uppercase?");
   await agents.start("Reviewer");
-  await expect(hint(page, "U", "Restore review")).toHaveCount(0);
+  await expect(hint(page, "U", "Restore")).toHaveCount(0);
   await sendTo(page, await openReview(page, 1), "Reviewer");
   await expect(restoreButton(page)).toBeVisible();
   await button(page, "a.txt").focus();
 
-  await expect(hint(page, "U", "Restore review")).toBeAttached();
+  await expect(hint(page, "U", "Restore")).toBeAttached();
 
   await restoreButton(page).hover();
 
@@ -130,7 +130,7 @@ test("U restores the review sent from anywhere in the panel, as the strip of key
 
   await expect(pending(page, "Why uppercase?")).toBeVisible();
   await expect(restoreButton(page)).toHaveCount(0);
-  await expect(hint(page, "U", "Restore review")).toHaveCount(0);
+  await expect(hint(page, "U", "Restore")).toHaveCount(0);
 
   await page.keyboard.press("u");
 

@@ -1,6 +1,7 @@
-import { useRpc } from "@getpaseo/plugin/client";
+import type { PluginTheme } from "@getpaseo/plugin";
+import { usePaseo, useRpc } from "@getpaseo/plugin/client";
 import type { ReactElement, ReactNode, RefObject } from "react";
-import { useContext, useMemo, useRef } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { View } from "react-native";
 
 import { branchReviewRpc } from "../shared/branch-review";
@@ -11,15 +12,26 @@ import { fileVersionsRpc, keepReviewedRpc, keepWorktreeRpc } from "../shared/sna
 import { finishedOf } from "../shared/unfinished";
 import { AgentChoosing } from "./agent-choosing";
 import type { AgentChoice } from "./agent-choosing";
+import { agentServer } from "./agent-server";
 import { branchInput } from "./branch-query";
 import type { ReviewComment, SentReview } from "./comments";
 import type { GivenBases } from "./comparison";
+import { leavesSaid, whoseOf } from "./destinations";
 import { calledTo, changesAfter, feedbackTo } from "./feedback";
 import type { AgentServer, Destination, FeedbackServer } from "./feedback";
+import { focusAround, focusedRect, useFocusReturn } from "./focus-return";
+import { commentGoing, reviewGoing, sentOf } from "./going";
+import type { Going } from "./going";
+import type { Rect } from "./menu";
 import type { Attempts } from "./post-attempts";
 import { agentTold } from "./posting-told";
+import { PullReadContext } from "./pull-context";
+import type { ReviewKeys } from "./review-keys";
+import { cornerOf } from "./send-choice";
 import { SendsThreadsContext } from "./send-context";
-import { useLatest } from "./web";
+import { SendMenu } from "./send-menu";
+import { whereSaid } from "./thread-listing";
+import { rectOf, useLatest } from "./web";
 import { worktreeKeeper } from "./worktree-keeper";
 
 // What the review is sent with.
@@ -47,6 +59,9 @@ export interface SendingProps {
   onAllSent: () => void;
 }
 
+// What anything of it is sent with, whether or not that's all.
+type Sent = Omit<SendingProps, "onAllSent">;
+
 // What feedback reaches the daemon with, besides agents: the diffs of the worktree in the directory,
 // with every line of their files, as the unchanged lines around the hunks can be commented on, as
 // shown with whitespace changes hidden or not, how the branch changes files, read the same way, and
@@ -55,7 +70,7 @@ function useReviewServer({
   directory,
   hideWhitespace,
   given,
-}: SendingProps): Omit<FeedbackServer, keyof AgentServer> {
+}: Sent): Omit<FeedbackServer, keyof AgentServer> {
   const readDiff = useRpc(diffRpc);
   const readBranch = useRpc(branchReviewRpc);
   const keepWorktree = useRpc(keepWorktreeRpc);
@@ -98,36 +113,39 @@ function useReviewServer({
   );
 }
 
-// Sends the review to the agent chosen, with the message, unless it's being sent already, while the
-// review says it's being sent, and says what came of it. The comments sent no longer pend, and once
-// some are, the message is empty again, unless it's changed since, and the review sent is kept. Once
-// all those finished are, the review closes.
-function useSend(review: SendingProps): (agents: AgentServer, to: Destination) => Promise<void> {
+// Sends the review, or a comment of it, to the agent chosen, with what goes with it, unless it's being
+// sent already, while the review says it's being sent, and says what came of it. The comments sent no
+// longer pend, and once some are, the message that went with them is empty again, unless it's changed
+// since, and what was sent is kept. Calls `onAllSent` once all of it is.
+function useSend(
+  review: Sent,
+): (agents: AgentServer, to: Destination, going: Going, onAllSent: () => void) => Promise<void> {
   const server = useReviewServer(review);
   const { startsAnew: starts, onReviewed } = useContext(SendsThreadsContext);
   const latest = useLatest({ ...review, starts, onReviewed });
 
-  return async (agents, to) => {
-    const { message, messageTo, directory, onChange, starts: isAnew } = latest.current;
-    const comments = finishedOf(latest.current.comments);
+  return async (agents, to, going, onAllSent) => {
+    const { directory, onChange, starts: isAnew } = latest.current;
+    const { comments, asks, message, what } = going;
 
     await latest.current.attempts.onSending(async () => {
       const told = await feedbackTo({ ...agents, ...server }, directory, comments, to, {
-        message,
+        message: asks,
         starts: isAnew,
+        what,
       });
 
       onChange(...changesAfter(told, message));
 
       if (told.handing !== undefined) {
-        latest.current.onSent({ to: calledTo(to), comments: told.sent, message, messageTo });
+        latest.current.onSent(sentOf(going, calledTo(to), told.sent));
         latest.current.onReviewed(told.sent, told.handing);
       }
 
       const isAll = told.sent.length === comments.length;
 
       if (isAll) {
-        latest.current.onAllSent();
+        onAllSent();
       }
 
       return { told: agentTold(told), isOver: isAll };
@@ -151,7 +169,11 @@ interface FeedbackSendingProps extends SendingProps {
 
 // What sends the review to an agent, chosen from those in the workspace as they are once the menu
 // opens, while a comment that's finished is pending.
-export function FeedbackSending({ children, ...review }: FeedbackSendingProps): ReactElement {
+export function FeedbackSending({
+  onAllSent,
+  children,
+  ...review
+}: FeedbackSendingProps): ReactElement {
   const { workspace, comments, attempts } = review;
   const send = useSend(review);
   const button = useRef<View>(null);
@@ -174,12 +196,107 @@ export function FeedbackSending({ children, ...review }: FeedbackSendingProps): 
             },
             onSend: (to) => {
               if (!choice.unsendable) {
-                void send(choice.server, to);
+                void send(choice.server, to, reviewGoing(review), onAllSent);
               }
             },
           })}
         </>
       )}
     </AgentChoosing>
+  );
+}
+
+interface CommentSendingProps extends Sent {
+  // What its key and its button ask with, and the panel's ID.
+  keys: Pick<ReviewKeys, "addCommentSending">;
+  panel: string;
+  theme: PluginTheme;
+}
+
+// The comment that an agent's to be chosen for, by its ID, since when, in milliseconds since 1970, and
+// where on the page it is.
+interface Asked {
+  id: number;
+  at: number;
+  of: Rect;
+}
+
+// The comment that an agent's to be chosen for, while it's pending, asked for with its key or its
+// button, unless anything's being sent or posted, and the notes to agents, by the IDs of the comments.
+function useAskedComment({ keys, panel, comments, attempts }: CommentSendingProps) {
+  const [asked, setAsked] = useState<Asked>();
+  const [notes, setNotes] = useState<ReadonlyMap<number, string>>(new Map());
+  const comment = comments.find(({ id }) => id === asked?.id);
+  const { keep } = useFocusReturn(comment !== undefined, panel);
+
+  const latest = useLatest((id: number) => {
+    if (!attempts.sending) {
+      focusAround();
+      keep();
+      setAsked({ id, at: Date.now(), of: focusedRect() ?? cornerOf(rectOf(panel)) });
+    }
+  });
+
+  useLayoutEffect(
+    () =>
+      keys.addCommentSending((id) => {
+        latest.current(id);
+      }),
+    [keys, latest],
+  );
+
+  return {
+    asked,
+    comment,
+    noteOn: (id: number) => notes.get(id) ?? "",
+    onNote: (id: number, note: string) => {
+      setNotes((before) => new Map([...before, [id, note]]));
+    },
+    onClose: () => {
+      setAsked(undefined);
+    },
+  };
+}
+
+// Asks which agent to send a comment that's pending to, by itself, beside it, with a note to the agent,
+// which stays as it's written until the comment's sent, though the menu's closed. The rest of the review
+// stays pending.
+export function CommentSending(props: CommentSendingProps): ReactElement | null {
+  const { workspace, theme } = props;
+  const paseo = usePaseo();
+  const server = useMemo(() => agentServer(paseo, workspace), [paseo, workspace]);
+  const send = useSend(props);
+  const whose = whoseOf(useContext(PullReadContext));
+  const { asked, comment, noteOn, onNote, onClose } = useAskedComment(props);
+
+  if (asked === undefined || comment === undefined) {
+    return null;
+  }
+
+  const { id } = comment;
+  const note = noteOn(id);
+
+  return (
+    <SendMenu
+      what={whereSaid({ target: comment, path: comment.path })}
+      goesOn={undefined}
+      leaves={leavesSaid(1, whose)}
+      of={asked.of}
+      at={asked.at}
+      server={server}
+      workspace={workspace}
+      note={note}
+      onNote={(text) => {
+        onNote(id, text);
+      }}
+      onSend={(to) => {
+        onClose();
+        void send(server, to, commentGoing(comment, note), () => {
+          onNote(id, "");
+        });
+      }}
+      onClose={onClose}
+      theme={theme}
+    />
   );
 }

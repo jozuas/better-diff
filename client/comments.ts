@@ -245,10 +245,11 @@ export function messageTyped(text: string, messageTo: Addressee | undefined): Re
   return { kind: "message", text, ...addressed(messageTo) };
 }
 
-// A review sent, which can be restored: the comments sent, and the message they were sent with, and whom
-// that was for, and what it was sent to is called.
+// A review sent, or one comment of it by itself, which can be restored: the comments sent, and the review's
+// message, if they were sent with it, and whom that was for, and what it was sent to is called.
 export interface SentReview {
   to: string;
+  what: "review" | "comment";
   comments: readonly ReviewComment[];
   message: string;
   messageTo: Addressee | undefined;
@@ -259,7 +260,7 @@ export interface SentReview {
 // it was sent with.
 export function restored(
   comments: readonly ReviewComment[],
-  { comments: sent, message, messageTo }: Omit<SentReview, "to">,
+  { comments: sent, message, messageTo }: Omit<SentReview, "to" | "what">,
   pick: Picker = Math.random,
 ): ReviewChange {
   const first = stepAfter(comments);

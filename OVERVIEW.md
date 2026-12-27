@@ -4,7 +4,7 @@ Diffs are syntax highlighted, and the words that changed within a line stand out
 
 Stage, unstage or discard a whole file, a hunk, or only the lines you select, with the pointer or the keyboard. The arrows move between files, hunks and lines, Enter stages and Backspace discards, and a strip along the bottom shows the keys that work where you are.
 
-Comment on lines as you read, in uncommitted changes or in a branch's commits. Comments stay pending, kept with the workspace, and follow their lines as the files change. When you're ready, send them with a message of your own to an agent in the workspace, or to a new one. Mark each file as reviewed as you read it, and it folds away until it changes.
+Comment on lines as you read, in uncommitted changes or in a branch's commits. Comments stay pending, kept with the workspace, and follow their lines as the files change. When you're ready, send them with a message of your own to an agent in the workspace, or to a new one. Or send any one by itself. Mark each file as reviewed as you read it, and it folds away until it changes.
 
 Where the branch has a pull request on GitHub, what it's for and who's reviewed it show over its diffs, and its review threads show under their lines. Reply to them, resolve them, or send them to an agent to address, and post your own comments as one review that comments, approves or requests changes.
 

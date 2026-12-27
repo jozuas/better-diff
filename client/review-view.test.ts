@@ -203,11 +203,13 @@ test("a message kept without whom it's for, as 2.0 kept each, is for an agent, w
 test("before it goes to an agent, the review says what the agent gets that's not for it, and what stays", () => {
   const replies = [replyOf(), replyOf({ id: 2 })];
 
-  expect(viewOf().agentNotes).toStrictEqual([]);
-  expect(viewOf({ replies: [replyOf()] }).agentNotes).toStrictEqual([
+  expect(viewOf({ whose: own }).agentNotes).toStrictEqual([]);
+  expect(viewOf({ whose: own, replies: [replyOf()] }).agentNotes).toStrictEqual([
     "1 reply stays pending for #12",
   ]);
   expect(viewOf({ replies, messageTo: 12, unsaved: written }).agentNotes).toStrictEqual([
+    "Send 1 comment to",
+    "It leaves your review of #12",
     "With your message to #12",
     "2 replies stay pending for #12",
     "1 comment you haven't finished isn't part of it",
@@ -215,6 +217,17 @@ test("before it goes to an agent, the review says what the agent gets that's not
   expect(viewOf({ whose: { kind: "none" }, replies, messageTo: "agent" }).agentNotes).toStrictEqual(
     [],
   );
+});
+
+test("before comments on someone else's pull request go to an agent, the review says what they leave, however many they are", () => {
+  const comments = [{ id: 1 }, { id: 2 }, { id: 3, unfinished: true as const }];
+
+  expect(viewOf({ comments }).agentNotes).toStrictEqual([
+    "Send 2 comments to",
+    "They leave your review of #12",
+    "1 comment you haven't finished isn't part of it",
+  ]);
+  expect(viewOf({ comments: [] }).agentNotes).toStrictEqual([]);
 });
 
 test("a review goes without the comments and replies that aren't finished, which it says, and isn't sent to an agent with those alone", () => {
@@ -227,6 +240,8 @@ test("a review goes without the comments and replies that aren't finished, which
     title: "REVIEW OF #12 · 1 comment, 1 reply, 3 unfinished",
     hasComments: true,
     agentNotes: [
+      "Send 1 comment to",
+      "It leaves your review of #12",
       "1 reply stays pending for #12",
       "2 comments and 1 reply you haven't finished aren't part of it",
     ],

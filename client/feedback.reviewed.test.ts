@@ -71,7 +71,12 @@ async function told(
   starts = true,
 ): Promise<Told> {
   const to = { agent: reviewer };
-  const said = await feedbackTo(daemon, "/repository", comments, to, { message: "", starts });
+
+  const said = await feedbackTo(daemon, "/repository", comments, to, {
+    message: "",
+    starts,
+    what: "review",
+  });
 
   return said;
 }

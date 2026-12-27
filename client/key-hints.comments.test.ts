@@ -3,10 +3,13 @@ import { expect, test } from "vitest";
 import { elsewhere, reviewing, said } from "../test/hints";
 import { hintsIn } from "./key-hints";
 
-test("a comment has the keys that edit it and delete it, then those that move focus on from it, those that act on its file, and the one that moves back to its lines", () => {
-  expect(said(hintsIn.comment({ button: "delete it", mark: "Reviewed" }, false))).toStrictEqual([
+test("a comment has the keys that edit it, delete it and send it to an agent, then those that move focus on from it, those that act on its file, and the one that moves back to its lines", () => {
+  expect(
+    said(hintsIn.comment({ button: "delete it", sends: true, mark: "Reviewed" }, false)),
+  ).toStrictEqual([
     "Enter: Edit",
     "Backspace: Delete",
+    "G: Send to agent",
     "↓ ↑: Move",
     ...reviewing,
     "V: Reviewed",
@@ -18,16 +21,27 @@ test("a comment has the keys that edit it and delete it, then those that move fo
 
 test("a comment in a file that can't be marked as reviewed has all its keys but the one that marks it", () => {
   const button = "delete it";
-  const all = said(hintsIn.comment({ button, mark: "Unmark" }, false));
+  const all = said(hintsIn.comment({ button, sends: false, mark: "Unmark" }, false));
 
-  expect(said(hintsIn.comment({ button, mark: undefined }, false))).toStrictEqual(
+  expect(said(hintsIn.comment({ button, sends: false, mark: undefined }, false))).toStrictEqual(
     all.filter((hint) => hint !== "V: Unmark"),
   );
   expect(all).toContain("V: Unmark");
 });
 
+test("a reply, and a comment that isn't finished, have all a comment's keys but the one that sends it to an agent", () => {
+  const button = "delete it";
+  const all = said(hintsIn.comment({ button, sends: true, mark: "Reviewed" }, false));
+
+  expect(said(hintsIn.comment({ button, sends: false, mark: "Reviewed" }, false))).toStrictEqual(
+    all.filter((hint) => hint !== "G: Send to agent"),
+  );
+});
+
 test("the keys that move focus on from a comment say there has to be another, and the one that deletes it, which button it presses", () => {
-  expect(hintsIn.comment({ button: "delete it", mark: undefined }, false)).toStrictEqual(
+  expect(
+    hintsIn.comment({ button: "delete it", sends: true, mark: undefined }, false),
+  ).toStrictEqual(
     expect.arrayContaining([
       { keys: "Backspace", does: "Delete", button: "delete it" },
       { keys: "↓ ↑", does: "Move", needs: "otherComments" },
@@ -143,7 +157,7 @@ test("the keys of the comments, the threads, the review, the one sent, what's co
     ["Threads", "threads"],
     ["Comments", "comments"],
     ["Send threads", "unresolved"],
-    ["Restore review", "sent"],
+    ["Restore", "sent"],
     ["Pull request", "pull"],
     ["Files", "files"],
     ["Commits", "commits"],

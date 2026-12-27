@@ -93,6 +93,7 @@ test.each([
     const told = await feedbackTo(daemon, "/repository", comments, to, {
       message: "",
       starts: true,
+      what: "review",
     });
 
     expect(asked.paths).toStrictEqual([["a.txt", "b.txt"]]);
@@ -114,7 +115,13 @@ test("where the branch can't be read, all the comments are sent as of the uncomm
   });
 
   await expect(
-    feedbackTo(daemon, "/repository", comments, { agent }, { message: "", starts: true }),
+    feedbackTo(
+      daemon,
+      "/repository",
+      comments,
+      { agent },
+      { message: "", starts: true, what: "review" },
+    ),
   ).resolves.toMatchObject({
     message: "Feedback sent to Reviewer.",
     variant: "success",

@@ -41,6 +41,25 @@ export function RangeLabel({ target, theme }: RangeLabelProps): ReactElement | n
   );
 }
 
+// Asks which agent to send the comment to, by itself, where it goes to one so.
+function SendButton({
+  onSend,
+  theme,
+}: Pick<PendingCardProps, "onSend" | "theme">): ReactElement | null {
+  return onSend === undefined ? null : (
+    <IconButton
+      label="Send review comment to agent"
+      icon="Send"
+      shortcut={nameTip(
+        "Send to agent",
+        shortcutText(chordOf("comment", "send", onMac()), onMac()),
+      )}
+      onPress={onSend}
+      theme={theme}
+    />
+  );
+}
+
 interface PendingCardProps {
   // What it takes focus as, and is shown as.
   shown: CommentKey;
@@ -64,6 +83,8 @@ interface PendingCardProps {
   // Edits it, with its key or its button.
   onEdit: () => void;
   onDelete: () => void;
+  // Asks which agent to send it to, by itself, where it goes to one so.
+  onSend?: (() => void) | undefined;
   // Moves focus on from it, as its key deletes it, or its button.
   onDeleted: (keyed: boolean) => void;
   // Moves focus on from it once it's gone otherwise, as once it's posted.
@@ -89,6 +110,7 @@ export function PendingCard({
   onLines,
   onEdit,
   onDelete,
+  onSend,
   onDeleted,
   onGone,
   theme,
@@ -118,10 +140,11 @@ export function PendingCard({
               onDelete();
             });
           },
+          onSend,
         })
       }
       onGone={onGone}
-      hints={(file) => hintsIn.comment({ button, ...file }, onMac())}
+      hints={(file) => hintsIn.comment({ button, sends: onSend !== undefined, ...file }, onMac())}
       theme={theme}
     >
       <Description id={description}>{described}</Description>
@@ -132,6 +155,7 @@ export function PendingCard({
             {mark}
           </Text>
         </View>
+        <SendButton onSend={onSend} theme={theme} />
         <IconButton
           label={`Edit ${kind}`}
           icon="Pencil"

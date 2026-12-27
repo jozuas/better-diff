@@ -12,6 +12,7 @@ import {
 import { Dimensions, StyleSheet, View } from "react-native";
 
 import type { SentReview } from "./comments";
+import { CommentSending } from "./feedback-sending";
 import { useFocusReturn } from "./focus-return";
 import { FontSizesContext } from "./fonts";
 import { KeyHintsContext } from "./hint-store";
@@ -199,7 +200,7 @@ function Bar({ reviewable, onPull, restorable, onRestore, ...props }: BarProps):
         <PostingNote attempts={props.attempts} theme={theme} />
       </View>
       {restorable === undefined ? null : (
-        <RestoreButton keys={props.keys} to={restorable.to} onRestore={onRestore} theme={theme} />
+        <RestoreButton keys={props.keys} sent={restorable} onRestore={onRestore} theme={theme} />
       )}
       {isReviewing({ comments, replies, left, messageTo, reviewable }) ? (
         <ReviewButton {...props} />
@@ -227,7 +228,8 @@ function useReviewHints(
 // While it has anything, as barShows has it, a bar under the diff that says what the branch's pull
 // request stands at, whose button, which says how many comments are pending, opens the review, as
 // GitHub's opens a review being written, and whose other button restores the review sent. The review is
-// sent, or posted, once at a time, though it's closed and opened again while it is.
+// sent, or posted, once at a time, though it's closed and opened again while it is, as is a comment of it
+// that's sent by itself.
 export function ReviewBar({ onPosted, ...props }: ReviewBarProps): ReactElement {
   const pull = useContext(PullReadContext);
   const left = useContext(LeftBehindContext);
@@ -245,7 +247,12 @@ export function ReviewBar({ onPosted, ...props }: ReviewBarProps): ReactElement 
 
   return (
     <PostAttempts workspace={props.workspace} pending={props} onPosted={onPosted}>
-      {(attempts) => (shows ? <Bar {...bar} attempts={attempts} /> : null)}
+      {(attempts) => (
+        <>
+          {shows ? <Bar {...bar} attempts={attempts} /> : null}
+          <CommentSending {...props} attempts={attempts} />
+        </>
+      )}
     </PostAttempts>
   );
 }

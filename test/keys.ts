@@ -131,6 +131,7 @@ export const keys: [Place, Chord, Command][] = [
   ["comment", escape, "toLines"],
   ["comment", enter, "edit"],
   ["comment", backspace, "delete"],
+  ["comment", { key: "g" }, "send"],
   ["thread", down, "nextThread"],
   ["thread", up, "previousThread"],
   ["thread", enter, "reply"],

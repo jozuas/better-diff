@@ -123,7 +123,13 @@ test("the bar under the diff shows while comments or replies are pending, or the
   expect(
     barShows({
       ...nothing,
-      restorable: { to: "Reviewer", comments: [], message: "", messageTo: undefined },
+      restorable: {
+        what: "review",
+        to: "Reviewer",
+        comments: [],
+        message: "",
+        messageTo: undefined,
+      },
     }),
   ).toBe(true);
 });

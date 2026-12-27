@@ -111,10 +111,26 @@ test("a key sends the unresolved threads with what does, and does nothing while 
   expect(send).toHaveBeenCalledTimes(2);
 });
 
+test("a key sends the comment it's pressed on with what does, by its ID, and does nothing once nothing does", () => {
+  const keys = reviewKeys();
+  const send = vi.fn<(id: number) => void>();
+  const remove = keys.addCommentSending(send);
+
+  keys.sendComment(3);
+  remove();
+  keys.sendComment(4);
+
+  expect(send.mock.calls).toStrictEqual([[3]]);
+});
+
 // What each command does with focus on a comment, or on one of its buttons, and whether it's said to
 // do anything.
-function commanded(command: Parameters<typeof commentCommand>[0], own: boolean) {
+function commanded(command: Parameters<typeof commentCommand>[0], own: boolean, sends = true) {
   const done: string[] = [];
+
+  function onSend(): void {
+    done.push("send");
+  }
 
   const handled = commentCommand(command, own, {
     onStep: (by) => {
@@ -131,6 +147,7 @@ function commanded(command: Parameters<typeof commentCommand>[0], own: boolean) 
     onDelete: () => {
       done.push("delete");
     },
+    onSend: sends ? onSend : undefined,
   });
 
   return { done, handled };
@@ -142,8 +159,13 @@ test.each([
   ["toLines", "lines"],
   ["edit", "edit"],
   ["delete", "delete"],
+  ["send", "send"],
 ] as const)("with focus on a comment, its key for %s does that: %s", (command, does) => {
   expect(commanded(command, true)).toStrictEqual({ done: [does], handled: true });
+});
+
+test("the key that sends a comment does nothing on one that goes to no agent by itself", () => {
+  expect(commanded("send", true, false).done).toStrictEqual([]);
 });
 
 test("pressing Enter on one of a comment's buttons presses the button, rather than edit the comment, and its other keys do as they do on the comment", () => {

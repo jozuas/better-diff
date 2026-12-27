@@ -32,7 +32,7 @@ Stage, unstage or discard a whole file, a hunk, or only the lines you select, wi
 
 ### Send agents your review
 
-Comment on lines as you read, in uncommitted changes or in a branch's commits. Comments stay pending, kept with the workspace, and follow their lines as the files change. When you're ready, send them with a message of your own to an agent in the workspace, or to a new one.
+Comment on lines as you read, in uncommitted changes or in a branch's commits. Comments stay pending, kept with the workspace, and follow their lines as the files change. When you're ready, send them with a message of your own to an agent in the workspace, or to a new one. Or send any one by itself.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-dark.png">

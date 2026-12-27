@@ -31,6 +31,8 @@ export interface Review extends Visiting, DraftBox {
   onEdit: (comment: ReviewComment, where: Editing["where"]) => void;
   onSave: (text: string) => void;
   onDelete: (id: number) => void;
+  // Asks which agent to send the one with the ID to, by itself.
+  onSend: (id: number) => void;
   questions: Questions;
 }
 

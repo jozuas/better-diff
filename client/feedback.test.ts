@@ -8,7 +8,7 @@ import { diffHunks, reviewComments } from "../test/comments";
 import { everyDiff, feedbackServer, startedAgent } from "../test/feedback-server";
 import { agentNow } from "../test/handed";
 import { reviewOf } from "./attachment";
-import type { ListedAgent, NewAgent, Recipient, ReviewComment } from "./comments";
+import type { ListedAgent, NewAgent, Recipient, ReviewComment, SentReview } from "./comments";
 import { agentsIn, changesAfter, feedbackTo } from "./feedback";
 import type { FeedbackServer, Told } from "./feedback";
 import type { ReviewAttachment } from "./located";
@@ -251,7 +251,7 @@ test("comments are sent with the message, or what Paseo's own diff asks, on the 
           "/repository",
           comments,
           { agent: reviewer },
-          { message, starts: true },
+          { message, starts: true, what: "review" },
         );
 
         const review = reviewOf("/repository", comments, diffIn(diffs), null);
@@ -265,11 +265,12 @@ test("comments are sent with the message, or what Paseo's own diff asks, on the 
 });
 
 // What sending the comments to the reviewer says, by the diffs of their files, where they're not
-// ofEvery's, with what sends it, if not one that does nothing.
+// ofEvery's, with what sends it, if not one that does nothing, and as the review, or one of it.
 async function told(
   comments: readonly ReviewComment[],
   send?: FeedbackServer["send"],
   diffs: Diffs = ofEvery,
+  what: SentReview["what"] = "review",
 ): Promise<Told> {
   const daemon = server({ pages: [], last: lastPageOf(), diffs, send }, asking());
 
@@ -278,7 +279,7 @@ async function told(
     "/repository",
     comments,
     { agent: reviewer },
-    { message: "", starts: true },
+    { message: "", starts: true, what },
   );
 
   return sent;
@@ -338,6 +339,28 @@ test("a send that fails says why, and has sent nothing", async () => {
   });
   await expect(told([comment], other)).resolves.toMatchObject({
     message: "Couldn't send feedback: gone",
+  });
+});
+
+test("a comment sent by itself is said to be, and to have failed, as one", async () => {
+  const gone = vi.fn<FeedbackServer["send"]>().mockRejectedValue(new Error("Refused."));
+
+  await expect(told([comment], undefined, ofEvery, "comment")).resolves.toMatchObject({
+    message: "Comment sent to Reviewer.",
+  });
+  await expect(told([comment], gone, ofEvery, "comment")).resolves.toMatchObject({
+    message: "Couldn't send the comment: Refused.",
+  });
+});
+
+test("once a comment's been sent without the message, it no longer pends, and the message stays as it is", () => {
+  const sent = { message: "", variant: "success", sent: [comment], reviewed: undefined } as const;
+  const pending = { ...noReview, comments: [comment, offDiff], message: "Fix these." };
+  const { sentWith } = { sentWith: undefined };
+
+  expect(changedBy(pending, changesAfter(sent, sentWith))).toStrictEqual({
+    ...pending,
+    comments: [offDiff],
   });
 });
 

@@ -4,7 +4,7 @@ import type { Reply } from "../shared/replies";
 import type { Addressee, ReviewComment } from "../shared/review";
 import { finishedOf } from "../shared/unfinished";
 import { reviewPrompt } from "./comments";
-import { destinationsOf, destinationsTo, keptFor, startsTo } from "./destinations";
+import { destinationsOf, destinationsTo, keptFor, leavesSaid, startsTo } from "./destinations";
 import type { Destinations, Whose } from "./destinations";
 import { refusalIn, toAsk } from "./post-question";
 import type { PostedFrom, ToAsk } from "./post-question";
@@ -17,7 +17,7 @@ import type { MessageText } from "./posting-said";
 import type { ReviewNotice } from "./posting-told";
 import type { Replies } from "./replying";
 import type { Review } from "./review-context";
-import { reviewTitle } from "./review-text";
+import { counted, reviewTitle } from "./review-text";
 import { agentNeedsSaid, unfinishedCount, unfinishedNote, unfinishedOf } from "./unfinished";
 import type { Unsaved } from "./unsaved";
 
@@ -104,6 +104,15 @@ function noticesNow({ whose, state, trying }: Shown): ReviewNotice[] {
   return noticesOf(state, last);
 }
 
+// How many comments go to an agent, and what they leave as they do, where they leave anything.
+function commentsLeave(comments: number, whose: Whose): string[] {
+  const leaves = leavesSaid(comments, whose);
+
+  return leaves === undefined || comments === 0
+    ? []
+    : [`Send ${counted(comments, "comment", "comments").join("")} to`, leaves];
+}
+
 // That the replies pending aren't sent to an agent, but stay so for the pull request.
 function repliesStay(replies: number, pullRequest: PullRequest | undefined): string[] {
   if (replies === 0 || pullRequest === undefined) {
@@ -183,6 +192,7 @@ export function reviewView({ unsaved, message, ...pending }: Given): ReviewView 
     refused,
     needs: trying.sending ? undefined : needsNow(shown, goes.primary, refused),
     agentNotes: [
+      ...commentsLeave(comments.length, whose),
       ...misaddressed(given, "agent"),
       ...repliesStay(replies.length, pullRequest),
       ...unfinishedNote(unfinished),

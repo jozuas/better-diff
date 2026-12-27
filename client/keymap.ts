@@ -139,6 +139,7 @@ const bindings = [
   { place: "comment", command: "toLines", chords: [left, escape] },
   { place: "comment", command: "edit", chords: [enter] },
   { place: "comment", command: "delete", chords: [backspace] },
+  { place: "comment", command: "send", chords: [send] },
   { place: "thread", command: "nextThread", chords: [down] },
   { place: "thread", command: "previousThread", chords: [up] },
   { place: "thread", command: "reply", chords: [enter] },

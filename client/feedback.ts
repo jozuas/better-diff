@@ -18,6 +18,7 @@ import type {
   NewAgent,
   Recipient,
   ReviewComment,
+  SentReview,
 } from "./comments";
 import { versionsAt } from "./file-versions";
 import type { VersionReader } from "./file-versions";
@@ -344,11 +345,18 @@ async function reviewedSince(
 }
 
 // What comments are sent with: what the user asks, and whether what changes from now on is what's
-// changed since, as startsAnew says.
+// changed since, as startsAnew says. And whether they're the review, or one of its comments by itself.
 interface AskedWith {
   message: string;
   starts: boolean;
+  what: SentReview["what"];
 }
+
+// What's said to have been sent, and what couldn't be.
+const called = {
+  review: { sent: "Feedback", unsent: "feedback" },
+  comment: { sent: "Comment", unsent: "the comment" },
+} as const;
 
 // Sends the comments to the agent, or a new one, asking it what the message says, or what Paseo's own
 // diff asks where it says nothing, and says what came of it: who they were sent or queued for, or
@@ -360,7 +368,7 @@ export async function feedbackTo(
   directory: string,
   comments: readonly ReviewComment[],
   to: Destination,
-  { message, starts }: AskedWith,
+  { message, starts, what }: AskedWith,
 ): Promise<Told> {
   const prompt = bodyOf(message) ?? reviewPrompt;
 
@@ -379,7 +387,7 @@ export async function feedbackTo(
     const went =
       attachments.length === 0 ? undefined : await sentTo(server, to, prompt, attachments);
 
-    const said = went === undefined ? "Nothing was sent." : wentTo("Feedback", to, went);
+    const said = went === undefined ? "Nothing was sent." : wentTo(called[what].sent, to, went);
 
     return {
       message: [said, ...leftSaid(unsent, ["gone", "unread"], why)].join(" "),
@@ -392,7 +400,7 @@ export async function feedbackTo(
     const reason = error instanceof Error ? error.message : String(error);
 
     return {
-      message: `Couldn't send feedback: ${reason}`,
+      message: `Couldn't send ${called[what].unsent}: ${reason}`,
       variant: "error",
       sent: [],
       reviewed: undefined,
@@ -401,13 +409,13 @@ export async function feedbackTo(
   }
 }
 
-// What changes the review once its comments have been sent with the message, or haven't: those sent
-// no longer pend, but for those changed since, the worktree they were sent of, if it was kept, is the
-// one last reviewed, unless the one before still is, and once some are, the message is empty again,
-// unless it's changed since.
+// What changes the review once its comments have been sent, with its message or without, or haven't:
+// those sent no longer pend, but for those changed since, the worktree they were sent of, if it was
+// kept, is the one last reviewed, unless the one before still is, and once some are, the message they
+// went with is empty again, unless it's changed since.
 export function changesAfter(
   { sent, reviewed }: Pick<Told, "sent" | "reviewed">,
-  sentWith: string,
+  sentWith: string | undefined,
 ): ReviewChange[] {
   if (sent.length === 0) {
     return [];
@@ -417,7 +425,7 @@ export function changesAfter(
 
   return [
     reviewed === undefined ? { kind: "sent", comments } : { kind: "sent", comments, reviewed },
-    { kind: "message", text: "", said: sentWith },
+    ...(sentWith === undefined ? [] : [{ kind: "message" as const, text: "", said: sentWith }]),
   ];
 }
 

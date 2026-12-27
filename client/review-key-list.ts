@@ -11,7 +11,7 @@ export const reviewKeyLines: readonly KeyLine[] = [
   {
     place: "panel",
     commands: ["restore"],
-    does: "Restore the review last sent to an agent, from anywhere in the panel, while the bar under the diff can",
+    does: "Restore the review last sent to an agent, or the comment, from anywhere in the panel, while the bar under the diff can",
   },
   {
     place: "panel",
@@ -26,6 +26,7 @@ export const reviewKeyLines: readonly KeyLine[] = [
   { place: "comment", commands: ["toLines"], does: "Move back to a comment's lines" },
   { place: "comment", commands: ["edit"], does: "Edit the comment" },
   { place: "comment", commands: ["delete"], does: "Delete the comment" },
+  { place: "comment", commands: ["send"], does: "Send the comment to an agent, by itself" },
   {
     place: "underLine",
     commands: ["reviewed"],

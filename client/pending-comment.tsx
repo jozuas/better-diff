@@ -5,6 +5,7 @@ import { useContext } from "react";
 import { deleteComment } from "./actions";
 import type { LineComments } from "./commenting";
 import type { CommentTarget, ReviewComment } from "./comments";
+import { sendsAlone } from "./going";
 import { LinesChanged } from "./lines-changed";
 import { PendingCard } from "./pending-card";
 import { commentDescribed } from "./pending-said";
@@ -72,6 +73,7 @@ export function PendingComment({
       onDelete={() => {
         review.onDelete(comment.id);
       }}
+      onSend={sendsAlone(comment, review.onSend)}
       onDeleted={(keyed) => {
         onLines?.(keyed ? comment : undefined);
       }}

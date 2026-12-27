@@ -145,12 +145,13 @@ function useHighlighted(
 
 interface HeadingProps {
   goesOn: string | undefined;
+  leaves: string | undefined;
   styles: SendMenuStyles;
   children: string;
 }
 
-// What's over the agents, after which of them still have what's sent.
-function Heading({ goesOn, styles, children }: HeadingProps): ReactElement {
+// What's over the agents, after which of them still have what's sent, and before what it leaves.
+function Heading({ goesOn, leaves, styles, children }: HeadingProps): ReactElement {
   return (
     <>
       {goesOn === undefined ? null : (
@@ -161,6 +162,11 @@ function Heading({ goesOn, styles, children }: HeadingProps): ReactElement {
       <Text selectable={false} style={styles.muted}>
         {children}
       </Text>
+      {leaves === undefined ? null : (
+        <Text selectable={false} style={styles.muted}>
+          {leaves}
+        </Text>
+      )}
     </>
   );
 }
@@ -171,6 +177,8 @@ interface SendMenuProps {
   of: Rect;
   // Which agents still have it, and go on with it, if any does.
   goesOn: string | undefined;
+  // What it leaves as it's sent, where that's to be said.
+  leaves?: string | undefined;
   // When it was opened, in milliseconds since 1970.
   at: number;
   server: AgentServer;
@@ -186,7 +194,7 @@ interface SendMenuProps {
 
 // What's in the menu.
 function Choosing(props: Omit<SendMenuProps, "of" | "onClose">): ReactElement {
-  const { what, goesOn, at, server, workspace, note, onNote, onSend, theme } = props;
+  const { what, goesOn, leaves, at, server, workspace, note, onNote, onSend, theme } = props;
   const styles = useSendMenuStyles(theme);
   const menu = useId();
   const agents = useId();
@@ -227,7 +235,7 @@ function Choosing(props: Omit<SendMenuProps, "of" | "onClose">): ReactElement {
         placeholderColor={theme.colors.foregroundMuted}
         styles={styles}
       />
-      <Heading goesOn={goesOn} styles={styles}>
+      <Heading goesOn={goesOn} leaves={leaves} styles={styles}>
         {notice ?? `Send ${what} to`}
       </Heading>
       <Agents

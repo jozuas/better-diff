@@ -32,6 +32,9 @@ export interface ReviewKeys extends ReviewTargets {
   addSteps: (step: ReviewTargets["step"]) => () => void;
   addThreadSteps: (step: ReviewTargets["stepThread"]) => () => void;
   addThreadSending: (send: ReviewTargets["sendThreads"]) => () => void;
+  // Asks which agent to send the comment with the ID to, by itself.
+  sendComment: (id: number) => void;
+  addCommentSending: (send: (id: number) => void) => () => void;
 }
 
 // What was last added, until the function adding it returned is called.
@@ -59,6 +62,7 @@ export function reviewKeys(): ReviewKeys {
   const steps = latest<ReviewTargets["step"]>();
   const threadSteps = latest<ReviewTargets["stepThread"]>();
   const threadSending = latest<ReviewTargets["sendThreads"]>();
+  const commentSending = latest<(id: number) => void>();
 
   function run(added: Pick<typeof opener, "now">): boolean {
     const does = added.now();
@@ -77,12 +81,16 @@ export function reviewKeys(): ReviewKeys {
     step: (by) => steps.now()?.(by) === true,
     stepThread: (by) => threadSteps.now()?.(by) === true,
     sendThreads: () => threadSending.now()?.() === true,
+    sendComment: (id) => {
+      commentSending.now()?.(id);
+    },
     addOpener: opener.add,
     addCloser: closer.add,
     addRestorer: restorer.add,
     addSteps: steps.add,
     addThreadSteps: threadSteps.add,
     addThreadSending: threadSending.add,
+    addCommentSending: commentSending.add,
   };
 }
 
@@ -201,6 +209,8 @@ export interface CommentKeys {
   onEdit: () => void;
   // Deletes it, once confirmed.
   onDelete: () => void;
+  // Asks which agent to send it to, by itself, where it goes to one so.
+  onSend: (() => void) | undefined;
 }
 
 const commentCommands: Record<CommandIn<"comment">, (keys: CommentKeys) => void> = {
@@ -218,6 +228,9 @@ const commentCommands: Record<CommandIn<"comment">, (keys: CommentKeys) => void>
   },
   delete: ({ onDelete }) => {
     onDelete();
+  },
+  send: ({ onSend }) => {
+    onSend?.();
   },
 };
 

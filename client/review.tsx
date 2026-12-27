@@ -291,6 +291,7 @@ export function Reviewing({
         visits.onVisit(id);
         onChange({ kind: "delete", id });
       },
+      onSend: keys.sendComment,
       questions,
     }),
     [
@@ -307,6 +308,7 @@ export function Reviewing({
       visits,
       focus,
       questions,
+      keys,
       start,
       drafts,
     ],

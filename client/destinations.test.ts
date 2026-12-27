@@ -2,10 +2,11 @@ import { expect, test } from "vitest";
 
 import { pullRequest } from "../test/posting";
 import { threadsRead } from "../test/pull-threads";
-import { destinationsOf, destinationsTo, startsTo, whoseOf } from "./destinations";
+import { destinationsOf, destinationsTo, leavesSaid, startsTo, whoseOf } from "./destinations";
 import type { Whose } from "./destinations";
 
 const { read: unknown } = { read: undefined };
+const { said: none } = { said: undefined };
 
 test("whose pull request the branch has is unknown until it's asked for, and then read from GitHub", () => {
   const own = threadsRead({ isOwn: true });
@@ -112,4 +113,22 @@ test("a message for a pull request never has the review go to an agent first, th
     alone,
     alone,
   ]);
+});
+
+test("comments sent to an agent are said to leave the review of someone else's pull request alone, by whether they're several", () => {
+  const other: Whose = { kind: "other", pullRequest, read: threadsRead() };
+
+  expect([1, 2].map((comments) => leavesSaid(comments, other))).toStrictEqual([
+    "It leaves your review of #12",
+    "They leave your review of #12",
+  ]);
+
+  const whoseElse: Whose[] = [
+    { kind: "unknown" },
+    { kind: "none" },
+    { kind: "unread", pullRequest },
+    { kind: "own", pullRequest, read: threadsRead({ isOwn: true }) },
+  ];
+
+  expect(whoseElse.map((whose) => leavesSaid(2, whose))).toStrictEqual(whoseElse.map(() => none));
 });
