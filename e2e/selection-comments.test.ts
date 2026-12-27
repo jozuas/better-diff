@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { runGit } from "../test/repository";
 import { expect, test } from "./fixtures";
-import { box, button, line, openFile, selectLines } from "./panel";
+import { box, button, clipboardOf, line, openFile, selectLines } from "./panel";
 import {
   changeA,
   changeOnlyInIndex,
@@ -241,4 +241,30 @@ test.describe("side by side", () => {
       .poll(reviewer.sent)
       .toMatchObject([[{}, { comments: [{ side: "old", lineNumber: 3, body: "Old bravo" }] }]]);
   });
+});
+
+test("a comment between the lines selected isn't selected with them, nor copied, but its text can be selected on its own", async ({
+  app,
+  context,
+  page,
+  repository,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await line(page, "BRAVO").hover();
+  await button(page, "Add review comment").click();
+  await save(page, "Why uppercase?");
+  await expect(pending(page, "Why uppercase?")).toBeVisible();
+  await selectLines(page, "BRAVO", "charlie");
+  await selectionBar(page).getByRole("button", { name: "Copy", exact: true }).click();
+
+  await expect.poll(clipboardOf(page)).toMatch(/^BRAVO\n+charlie$/u);
+
+  await line(page, "delta").click();
+  await selectLines(page, "Why uppercase?");
+
+  expect(await selectedText(page)).toBe("Why uppercase?");
 });

@@ -5,10 +5,11 @@ import { Platform } from "react-native";
 import { lineId, selectedLines, selectedRange, stillSelected } from "./selection";
 import type { LineRange, SelectedLines, ShownFiles } from "./selection";
 import type { Focus, Side } from "./side-by-side";
+import { useLeftOutOfSelection } from "./style-rules";
 import { useLatest } from "./web";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
-interface PageNode {
+export interface PageNode {
   readonly nodeType: number;
   readonly parentElement: PageElement | null;
 }
@@ -19,7 +20,7 @@ interface PageElement extends PageNode {
   getBoundingClientRect: () => { readonly top: number };
 }
 
-interface PageRange {
+export interface PageRange {
   readonly startContainer: PageNode;
   readonly startOffset: number;
   readonly endContainer: PageNode;
@@ -29,6 +30,10 @@ interface PageRange {
   setEnd: (node: PageNode, offset: number) => void;
   setStartBefore: (node: PageNode) => void;
   setEndAfter: (node: PageNode) => void;
+  selectNode: (node: PageNode) => void;
+  // Whether the range's start, or its end, by `ends`, is before the other's, below 0, the same, 0, or
+  // after it, above 0.
+  compareBoundaryPoints: (ends: number, other: PageRange) => number;
   // Whether the point is before the range, -1, in it, 0, or after it, 1.
   comparePoint: (node: PageNode, offset: number) => number;
   toString: () => string;
@@ -40,7 +45,7 @@ interface PageTreeWalker {
   nextNode: () => PageElement | null;
 }
 
-interface PageSelection {
+export interface PageSelection {
   readonly isCollapsed: boolean;
   readonly rangeCount: number;
   readonly anchorNode: PageNode | null;
@@ -72,6 +77,11 @@ declare const CSS: { escape: (identifier: string) => string };
 
 declare const NodeFilter: { readonly SHOW_ELEMENT: number };
 
+declare const Range: { readonly START_TO_START: number; readonly END_TO_END: number };
+
+// What a line's comments are inside of, among the lines.
+export const commentsMarked = "[data-comments]";
+
 // What an element's nodeType is.
 const elementNode = 1;
 
@@ -79,11 +89,26 @@ function isElement(node: PageNode): node is PageElement {
   return node.nodeType === elementNode;
 }
 
+// Whether the range has all of the element, as the page's selection doesn't say it has of an empty
+// one, as a blank line's text is.
+function spans(range: PageRange, element: PageElement): boolean {
+  const whole = document.createRange();
+
+  whole.selectNode(element);
+
+  return (
+    range.compareBoundaryPoints(Range.START_TO_START, whole) <= 0 &&
+    range.compareBoundaryPoints(Range.END_TO_END, whole) >= 0
+  );
+}
+
 // Whether the selection has some of the element's text, or all of it, as it has of an empty
 // element it spans. A selection can end at the start of an element, as a triple click's does at
 // the start of the next line's, or start at its end, and then has none of its text.
 function touches(selection: PageSelection, element: PageElement): boolean {
-  if (selection.containsNode(element, false)) {
+  const range = selection.getRangeAt(0);
+
+  if (spans(range, element)) {
     return true;
   }
 
@@ -91,7 +116,6 @@ function touches(selection: PageSelection, element: PageElement): boolean {
     return false;
   }
 
-  const range = selection.getRangeAt(0);
   const part = document.createRange();
 
   part.selectNodeContents(element);
@@ -105,6 +129,11 @@ function touches(selection: PageSelection, element: PageElement): boolean {
   }
 
   return part.toString() !== "";
+}
+
+// Whether the page's text selection was made from its end back to its start.
+export function isBackward({ anchorNode, anchorOffset }: PageSelection, range: PageRange): boolean {
+  return anchorNode === range.endContainer && anchorOffset === range.endOffset;
 }
 
 // The elements inside the root with ids that the node is in, or is, from the outermost.
@@ -174,8 +203,7 @@ function touchedIn(container: string): Touched {
   return {
     touched: elements.flatMap((element) => (touches(selection, element) ? [element.id] : [])),
     anchor: anchor[0]?.id ?? "",
-    backward:
-      selection.anchorNode === range.endContainer && selection.anchorOffset === range.endOffset,
+    backward: isBackward(selection, range),
   };
 }
 
@@ -232,44 +260,18 @@ export function selectedText(): string {
   return Platform.OS === "web" ? (document.getSelection()?.toString() ?? "") : "";
 }
 
-// The page's text selection as it is, which tells it apart from another, as of lines that say the
-// same: the text it has, as copying it copies it, and where it starts and ends.
-export interface SelectionMark {
-  readonly text: string;
-  readonly anchor: PageNode | null;
-  readonly anchorOffset: number;
-  readonly focus: PageNode | null;
-  readonly focusOffset: number;
-}
+// Selects what the range has, from its end back to its start if it's `backward`.
+export function selectRange(
+  { startContainer, startOffset, endContainer, endOffset }: PageRange,
+  backward: boolean,
+): void {
+  const selection = document.getSelection();
 
-// The page's text selection as it is now, if it has any, though it can have no text, as one of
-// empty lines has none.
-export function selectionMark(): SelectionMark | undefined {
-  const selection = Platform.OS === "web" ? document.getSelection() : null;
-
-  return selection === null || selection.isCollapsed || selection.rangeCount === 0
-    ? undefined
-    : {
-        text: selection.toString(),
-        anchor: selection.anchorNode,
-        anchorOffset: selection.anchorOffset,
-        focus: selection.focusNode,
-        focusOffset: selection.focusOffset,
-      };
-}
-
-// Whether the page's text selection is still as it was when marked.
-export function stillMarked(mark: SelectionMark): boolean {
-  const now = selectionMark();
-
-  return (
-    now !== undefined &&
-    now.text === mark.text &&
-    now.anchor === mark.anchor &&
-    now.anchorOffset === mark.anchorOffset &&
-    now.focus === mark.focus &&
-    now.focusOffset === mark.focusOffset
-  );
+  if (backward) {
+    selection?.setBaseAndExtent(endContainer, endOffset, startContainer, startOffset);
+  } else {
+    selection?.setBaseAndExtent(startContainer, startOffset, endContainer, endOffset);
+  }
 }
 
 function lineElement(container: string, hunk: number, line: number): PageElement | null {
@@ -286,9 +288,8 @@ export function selectLines(container: string, hunk: number, anchor: number, hea
 
   const start = lineElement(container, hunk, Math.min(anchor, head));
   const end = lineElement(container, hunk, Math.max(anchor, head));
-  const selection = document.getSelection();
 
-  if (start === null || end === null || selection === null) {
+  if (start === null || end === null) {
     return;
   }
 
@@ -296,14 +297,7 @@ export function selectLines(container: string, hunk: number, anchor: number, hea
 
   range.setStartBefore(start);
   range.setEndAfter(end);
-
-  const { startContainer, startOffset, endContainer, endOffset } = range;
-
-  if (anchor > head) {
-    selection.setBaseAndExtent(endContainer, endOffset, startContainer, startOffset);
-  } else {
-    selection.setBaseAndExtent(startContainer, startOffset, endContainer, endOffset);
-  }
+  selectRange(range, anchor > head);
 }
 
 // Of the lines of the hunk of the file with the id `container` at the indices, which shows nearest
@@ -373,7 +367,8 @@ export function useFocus(sideBySide: boolean): Focus | undefined {
 // The lines of the diffs in the element with the id `view` that the page's text selection touches,
 // while the file they're in shows what it did when they were selected, as `shown` says. Once it
 // shows something else, the selection is cleared, since the lines it touches then can be others,
-// which an action on the lines would act on.
+// which an action on the lines would act on. It hasn't the comments between the lines it touches, which
+// are neither highlighted nor copied with them.
 export function useSelectedLines(view: string, shown: ShownFiles): LineRange | undefined {
   const [selected, setSelected] = useState<SelectedLines>();
   const latest = useLatest(shown);
@@ -396,6 +391,8 @@ export function useSelectedLines(view: string, shown: ShownFiles): LineRange | u
       clearSelection();
     }
   }, [moved]);
+
+  useLeftOutOfSelection(view, commentsMarked, range !== undefined);
 
   return range;
 }

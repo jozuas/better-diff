@@ -9,7 +9,8 @@ import { selectionColorOf } from "./diff-styles";
 import { FontSizesContext } from "./fonts";
 import { keptPlace } from "./place";
 import { whileShown } from "./shown";
-import { afterRender, KeptPlaceContext, useScrolled, useSelectionColor, viewPage } from "./web";
+import { useSelectionColor } from "./style-rules";
+import { afterRender, KeptPlaceContext, useScrolled, viewPage } from "./web";
 
 interface DiffLayoutProps {
   layout: Layout;

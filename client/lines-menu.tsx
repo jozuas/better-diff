@@ -22,15 +22,10 @@ import type { LetGo, Point } from "./menu";
 import { actionItems, commentItems } from "./menu-items";
 import { Menu } from "./popup";
 import { ReviewContext } from "./review-context";
+import { selectionMark, stillMarked } from "./selection-mark";
+import type { SelectionMark } from "./selection-mark";
 import type { Bar } from "./shortcuts";
-import {
-  clearSelection,
-  selectedText,
-  selectionMark,
-  stillMarked,
-  useSelectionChanges,
-} from "./text-selection";
-import type { SelectionMark } from "./text-selection";
+import { clearSelection, selectedText, useSelectionChanges } from "./text-selection";
 import { rectOf, useLatest } from "./web";
 
 // Where the menu was opened, the text selected then, which pressing its item can unselect, and what

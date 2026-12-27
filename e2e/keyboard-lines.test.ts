@@ -56,6 +56,46 @@ test("→ in a hunk's bar selects the hunk's first changed line, ↓ and ↑ the
   await expect(hunkBar(page, "a.txt")).toBeFocused();
 });
 
+test("↓ and ↑ go on to blank lines, and past them, and Shift+↓ across them, and Enter stages just the blank line selected", async ({
+  app,
+  page,
+  repository,
+}) => {
+  writeFile(repository, "a.txt", "1\n2\n");
+  commitAll(repository);
+  writeFile(repository, "a.txt", "1\nx\n\n\ny\n2\n");
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await hunkBar(page, "a.txt").focus();
+  await page.keyboard.press("ArrowRight");
+
+  await expect.poll(selectionOf(page)).toStrictEqual(["x"]);
+
+  await pressTimes(page, "ArrowDown", 3);
+
+  await expect.poll(selectionOf(page)).toStrictEqual(["y"]);
+
+  await pressTimes(page, "ArrowUp", 3);
+
+  await expect.poll(selectionOf(page)).toStrictEqual(["x"]);
+
+  await pressTimes(page, "Shift+ArrowDown", 4);
+
+  await expect.poll(selectionOf(page)).toStrictEqual(["x", "y", "2"]);
+
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+
+  await expect.poll(selectionOf(page)).toStrictEqual([]);
+  await expect(button(page, "Stage Lines")).toBeVisible();
+
+  await page.keyboard.press("Enter");
+
+  await expect.poll(() => staged(repository)).toMatch(/^\+$/mu);
+  expect(staged(repository)).not.toMatch(/^\+[xy]$/mu);
+});
+
 test("Shift+↓ and Shift+↑ select one more line or one fewer, and Backspace discards the selected lines once pressed again to confirm", async ({
   app,
   page,

@@ -40,7 +40,7 @@ Replicates Sublime Merge as much as possible:
 
 ### Selecting lines
 
-- Click and drag selects text as usual, so it can still be copied. The lines the selection touches are the selected lines.
+- Click and drag selects text as usual, so it can still be copied. The lines the selection touches are the selected lines, blank ones it reaches across, or all of, among them. Comments and threads under lines it reaches across aren't highlighted with them, nor copied, while text in one can still be selected on its own.
 - Selected text is highlighted in a faint tint of the theme's text colour, rather than in the browser's own colour, which suits no theme in particular, and so are the selected lines' numbers, in the theme's text colour.
 - A selection stays within one hunk.
 - In side-by-side, the selection is in whichever side has focus: removals or additions.
@@ -90,7 +90,7 @@ Tab reaches nothing in the panel: every action has a key of its own, and Tab mov
 #### Lines
 
 - → on a hunk's bar selects the hunk's first changed line, on the side it's on, side by side.
-- ↓ and ↑ then select the next line or the one before instead, and past either end of the hunk, the first line of the next hunk or the last of the one before. Shift+↓ and Shift+↑ select one more line or one fewer, within the hunk. The view scrolls to show the line moved to.
+- ↓ and ↑ then select the next line or the one before instead, blank or not, and past either end of the hunk, the first line of the next hunk or the last of the one before. Shift+↓ and Shift+↑ select one more line or one fewer, within the hunk. The view scrolls to show the line moved to.
 - Side by side, → and ← move the selection to the line level with it on the other side, or the nearest one there.
 - ←, from the removals' side or inline, and Escape clear the selection and move focus back to the hunk's bar.
 - M starts a comment on the selected lines, as Comment in the bar over them does (see Review comments), and does nothing where none of them can be commented on. Once the comment's saved or left, focus goes back to the lines it's on, selected again.

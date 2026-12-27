@@ -14,7 +14,7 @@ import { openCommand, panelCommand } from "./panel-keys";
 import type { CompareTargets, FindTargets, SidebarTargets } from "./panel-keys";
 import { markedHunk, pressedBar } from "./reveal";
 import type { ReviewTargets } from "./review-keys";
-import { selectedNow } from "./text-selection";
+import { commentsMarked, selectedNow } from "./text-selection";
 import { keepsFocus, onMac, useLatest } from "./web";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
@@ -245,10 +245,9 @@ export function usePanelKeys(
 // What a hunk's lines are inside of, marked with the hunk, where the pointer can press them.
 const hunkMarked = "[data-hunk]";
 
-// What a line's comments are inside of, among the lines, where a press is the comments', as in a
-// comment being written.
+// What a line's comments are inside of is marked with, as commentsMarked has it, where a press is the
+// comments', as in a comment being written.
 export const commentsMark = { comments: "thread" };
-const commentsMarked = "[data-comments]";
 
 // What takes focus itself once the pointer is pressed on it or in it, as a bar does: not a view
 // that scrolls, which a press on its lines is in.
