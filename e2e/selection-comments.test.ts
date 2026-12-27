@@ -1,9 +1,9 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { z } from "zod";
 
 import { runGit } from "../test/repository";
 import { expect, test } from "./fixtures";
-import { box, button, clipboardOf, line, openFile, selectLines } from "./panel";
+import { box, button, clipboardOf, line, openFile, selectLines, selectionBar } from "./panel";
 import {
   changeA,
   changeOnlyInIndex,
@@ -13,10 +13,6 @@ import {
   pending,
   sendTo,
 } from "./review";
-
-function selectionBar(page: Page): Locator {
-  return page.getByRole("toolbar", { name: "Selection", exact: true });
-}
 
 // What the page's text selection has. A string, since the tests typecheck without the DOM library.
 async function selectedText(page: Page): Promise<string> {

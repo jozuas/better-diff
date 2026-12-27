@@ -18,11 +18,12 @@ import { BarHostContext, nextTicket } from "./bar-layer";
 import type { CommentTarget } from "./comments";
 import type { OpenFile } from "./groups";
 import { useContextMenu, useSelecting } from "./keyboard";
+import { movedWith } from "./menu";
 import type { LetGo, Point } from "./menu";
 import { actionItems, commentItems } from "./menu-items";
 import { Menu } from "./popup";
 import { ReviewContext } from "./review-context";
-import { selectionMark, stillMarked } from "./selection-mark";
+import { markedStill, selectionMark } from "./selection-mark";
 import type { SelectionMark } from "./selection-mark";
 import type { Bar } from "./shortcuts";
 import { clearSelection, selectedText, useSelectionChanges } from "./text-selection";
@@ -147,8 +148,9 @@ interface LinesAreaProps extends Pick<ViewProps, "dataSet"> {
 // view's layer for it, or over the hunk whose lines it selected, if that's another's, and the
 // keyboard selecting their lines shows it above the line the selection reaches. It goes once the
 // selection changes, but as the keyboard moves it, which moves the bar along, once the pointer's
-// pressed in them again, or once Comment is pressed. Starting a comment from either, or with its
-// key, clears the selection.
+// pressed in them again, or once Comment is pressed. Where it went with the selection, it's back
+// with it, over the same lines, as once the review, which took focus, has given it back. Starting a
+// comment from either, or with its key, clears the selection.
 export function LinesArea({
   open,
   commentOn,
@@ -169,6 +171,8 @@ export function LinesArea({
   const host = useContext(BarHostContext);
   const [opened, setOpened] = useState<Opened>();
   const [shown, setShown] = useState<Shown>();
+  // The bar that last went with its selection.
+  const [gone, setGone] = useState<Shown>();
 
   const copy = useMutation({
     mutationFn: copyText,
@@ -177,11 +181,16 @@ export function LinesArea({
     },
   });
 
+  function show(bar?: Shown): void {
+    setShown(bar);
+    setGone(undefined);
+  }
+
   // Shows the bar for the selection there is now, if there is one, from the point.
   const showAt = useLatest((point: Point, centred: boolean) => {
     const mark = selectionMark();
 
-    setShown(
+    show(
       mark === undefined
         ? undefined
         : {
@@ -204,7 +213,7 @@ export function LinesArea({
   useSelecting(
     id,
     () => {
-      setShown(undefined);
+      show();
     },
     (point) => {
       if (!passOn(point)) {
@@ -222,8 +231,23 @@ export function LinesArea({
   );
 
   useSelectionChanges(shown !== undefined, () => {
-    if (shown !== undefined && !stillMarked(shown.mark)) {
+    if (shown !== undefined && markedStill(shown.mark) === undefined) {
       setShown(undefined);
+      setGone(shown);
+    }
+  });
+
+  function bringBack({ point, centred, mark }: Shown): void {
+    const now = markedStill(mark);
+
+    if (now !== undefined) {
+      showAt.current(movedWith(point, mark.at, now.at), centred);
+    }
+  }
+
+  useSelectionChanges(gone !== undefined, () => {
+    if (gone !== undefined) {
+      bringBack(gone);
     }
   });
 
@@ -233,7 +257,7 @@ export function LinesArea({
     return review === undefined || target === undefined
       ? undefined
       : () => {
-          setShown(undefined);
+          show();
           clearSelection();
           review.onStart(target, keyed);
         };

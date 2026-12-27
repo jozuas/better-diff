@@ -4,7 +4,7 @@ import { commitAll, deleteFile, writeFile } from "../test/repository";
 import { branchOff, commitFile, saying, sidebarTab, uncommittedRow } from "./commits";
 import { expect, test } from "./fixtures";
 import { fileBar, hint, hunkBar, selectionOf, status } from "./keyboard";
-import { box, button, group, line, openFile } from "./panel";
+import { box, button, group, line, openFile, selectionBar } from "./panel";
 import { changeA, editor } from "./review";
 import { answerGitHub, onLine, threadBy, threadOf } from "./threads";
 
@@ -190,7 +190,7 @@ test("Tab reaches nothing of a thread's either: not its link to GitHub, those in
   expect(await page.evaluate(tabbing)).toStrictEqual({ focused: false, reached: 0 });
 });
 
-test("coming back to the panel from another tab moves focus back to where it was in it, with the lines selected then, so that its keys work at once", async ({
+test("coming back to the panel from another tab moves focus back to where it was in it, with the lines selected then, and the bar over them, so that its keys work at once", async ({
   app,
   page,
   repository,
@@ -207,6 +207,7 @@ test("coming back to the panel from another tab moves focus back to where it was
 
   await expect(hunkBar(page, "a.txt")).toBeFocused();
   await expect.poll(selectionOf(page)).toStrictEqual(["bravo", "BRAVO"]);
+  await expect(selectionBar(page)).toBeVisible();
   await expect(hint(page, "M", "Comment")).toBeVisible();
 
   await page.keyboard.press("m");

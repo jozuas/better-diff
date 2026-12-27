@@ -8,7 +8,7 @@ import type { Rect } from "./menu";
 import { moveOnFrom, movesOnWith } from "./moving-on";
 import type { Contained } from "./moving-on";
 import type { ListedThread } from "./pull-threads";
-import { selectionMark, selectionReturner, stillMarked } from "./selection-mark";
+import { markedStill, selectionMark, selectionReturner } from "./selection-mark";
 import { takenPlace } from "./taken-place";
 import { clearSelection } from "./text-selection";
 import { useLatest } from "./web";
@@ -89,7 +89,7 @@ function restingNow(): () => boolean {
 
   return () =>
     focusedElement() === focused &&
-    (mark === undefined ? selectionMark() === undefined : stillMarked(mark));
+    (mark === undefined ? selectionMark() === undefined : markedStill(mark) !== undefined);
 }
 
 // Where focus goes back to once what took it from the panel closes.

@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 import { hint, hunkBar, selectionOf, staged } from "./keyboard";
-import { button, openFile } from "./panel";
+import { button, openFile, selectionBar } from "./panel";
 import {
   changeA,
   confirmDelete,
@@ -104,7 +104,7 @@ test("focus goes to the thread once a reply started with its button is saved, or
   await expect(hint(page, "D", "Resolve")).toHaveCount(0);
 });
 
-test("closing the review gives focus back with the lines selected before it was opened, with its key or its button", async ({
+test("closing the review gives focus back with the lines selected before it was opened, and the bar over them, with its key or its button", async ({
   app,
   page,
   repository,
@@ -122,11 +122,13 @@ test("closing the review gives focus back with the lines selected before it was 
   await page.keyboard.press("Shift+ArrowDown");
   await page.keyboard.press("a");
   await expect(review(page)).toBeVisible();
+  await expect(selectionBar(page)).toBeHidden();
   await page.keyboard.press("Escape");
 
   await expect(review(page)).toHaveCount(0);
   await expect(hunkBar(page, "a.txt")).toBeFocused();
   await expect.poll(selectionOf(page)).toStrictEqual(["bravo", "BRAVO"]);
+  await expect(selectionBar(page)).toBeVisible();
 
   await openReview(page, 1);
   await page.keyboard.press("Escape");
@@ -134,6 +136,7 @@ test("closing the review gives focus back with the lines selected before it was 
   await expect(review(page)).toHaveCount(0);
   await expect(hunkBar(page, "a.txt")).toBeFocused();
   await expect.poll(selectionOf(page)).toStrictEqual(["bravo", "BRAVO"]);
+  await expect(selectionBar(page)).toBeVisible();
 
   await page.keyboard.press("Enter");
 

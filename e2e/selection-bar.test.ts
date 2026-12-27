@@ -2,12 +2,8 @@ import type { Locator, Page } from "@playwright/test";
 
 import { runGit, worktreeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
-import { changeTwoHunks, hunkBar, staged } from "./keyboard";
-import { box, line, openFile, selectLines } from "./panel";
-
-function selectionBar(page: Page): Locator {
-  return page.getByRole("toolbar", { name: "Selection", exact: true });
-}
+import { changeTwoHunks, changeTwoTallHunks, hunkBar, staged } from "./keyboard";
+import { box, findInput, line, openFile, selectLines, selectionBar } from "./panel";
 
 // What the file at the path in the worktree says.
 function inWorktree(repository: string, path: string): () => string {
@@ -21,6 +17,17 @@ function barBottom(page: Page): () => Promise<number> {
     const shown = await box(selectionBar(page));
 
     return shown.y + shown.height;
+  };
+}
+
+// How far the bar's bottom is above the top of the line, each time it's called.
+function aboveLine(page: Page, text: string): () => Promise<number> {
+  const bottom = barBottom(page);
+
+  return async () => {
+    const shown = await box(line(page, text));
+
+    return shown.y - (await bottom());
   };
 }
 
@@ -122,6 +129,55 @@ test("lines the keyboard selects show the bar just above the start of the line t
   await page.keyboard.press("Backspace");
 
   await expect.poll(inWorktree(repository, "a.txt")).not.toContain("last");
+  await expect(selectionBar(page)).toBeHidden();
+});
+
+test("the bar is back over the lines selected, where they're by then, once the find bar closes, but not once they're no longer selected", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeTwoTallHunks(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await selectLines(page, "first 10", "first 12");
+
+  const beside = aboveLine(page, "first 12");
+
+  await expect.poll(beside).toBeGreaterThan(0);
+
+  const shown = await beside();
+  const from = await box(line(page, "first 12"));
+
+  await page.keyboard.press("ControlOrMeta+f");
+
+  await expect(findInput(page)).toBeFocused();
+  await expect(selectionBar(page)).toBeHidden();
+
+  await line(page, "first 12").hover();
+  await page.mouse.wheel(0, 60);
+  await expect
+    .poll(async () => {
+      const now = await box(line(page, "first 12"));
+
+      return now.y;
+    })
+    .toBeLessThan(from.y - 40);
+  await page.keyboard.press("Escape");
+
+  await expect.poll(beside).toBeCloseTo(shown, 0);
+
+  await barButton(page, "Stage Lines").click();
+
+  await expect.poll(() => staged(repository)).toContain("+first 10\n+first 11\n+first 12\n");
+  await expect(selectionBar(page)).toBeHidden();
+
+  await page.keyboard.press("ControlOrMeta+f");
+  await expect(findInput(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  await expect(findInput(page)).toBeHidden();
   await expect(selectionBar(page)).toBeHidden();
 });
 

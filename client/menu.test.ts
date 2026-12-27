@@ -8,11 +8,14 @@ import {
   menuEndingAt,
   menuPosition,
   menuStep,
+  movedWith,
   panelPosition,
   sectionsShown,
 } from "./menu";
 
 const length = fc.integer({ min: 0, max: 2000 });
+
+const anywhere = fc.record({ x: fc.integer(), y: fc.integer() });
 
 // A window, a menu that fits in it, and a point in it.
 const opened = fc.record({ width: length, height: length }).chain((window) =>
@@ -135,6 +138,19 @@ test("a menu too wide and tall to end at a point goes to the window's top left c
     left: 0,
     top: 0,
   });
+});
+
+test("a point beside what moved keeps its place beside it", () => {
+  fc.assert(
+    fc.property(anywhere, anywhere, anywhere, (beside, from, to) => {
+      const moved = movedWith(beside, from, to);
+
+      expect([moved.x - to.x, moved.y - to.y]).toStrictEqual([
+        beside.x - from.x,
+        beside.y - from.y,
+      ]);
+    }),
+  );
 });
 
 test("a menu's item is highlighted while the pointer is over it, unless it's disabled, which dims it", () => {

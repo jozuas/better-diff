@@ -1,6 +1,7 @@
 // Stryker disable all: this module imports react-native, which Vitest can't load.
 import { Platform } from "react-native";
 
+import type { Point } from "./menu";
 import { commentsMarked, isBackward, selectRange } from "./text-selection";
 import type { PageNode, PageRange, PageSelection } from "./text-selection";
 
@@ -14,6 +15,7 @@ interface HeldRange extends PageRange {
   readonly collapsed: boolean;
   cloneRange: () => HeldRange;
   cloneContents: () => PageFragment;
+  getBoundingClientRect: () => { readonly left: number; readonly top: number };
 }
 
 interface HeldSelection extends PageSelection {
@@ -32,13 +34,15 @@ function someSelected(): HeldSelection | undefined {
 }
 
 // The page's text selection as it is, which tells it apart from another, as of lines that say the
-// same: the text it has, as copying it copies it, and where it starts and ends.
+// same: the text it has, as copying it copies it, and where it starts and ends. And where it is on
+// the page, from which it can have moved by the time it's looked for again.
 export interface SelectionMark {
   readonly text: string;
   readonly anchor: PageNode | null;
   readonly anchorOffset: number;
   readonly focus: PageNode | null;
   readonly focusOffset: number;
+  readonly at: Point;
 }
 
 // The page's text selection as it is now, if it has any, though it can have no text, as one of
@@ -46,29 +50,35 @@ export interface SelectionMark {
 export function selectionMark(): SelectionMark | undefined {
   const selection = someSelected();
 
-  return selection === undefined
-    ? undefined
-    : {
-        text: selection.toString(),
-        anchor: selection.anchorNode,
-        anchorOffset: selection.anchorOffset,
-        focus: selection.focusNode,
-        focusOffset: selection.focusOffset,
-      };
+  if (selection === undefined) {
+    return undefined;
+  }
+
+  const { left, top } = selection.getRangeAt(0).getBoundingClientRect();
+
+  return {
+    text: selection.toString(),
+    anchor: selection.anchorNode,
+    anchorOffset: selection.anchorOffset,
+    focus: selection.focusNode,
+    focusOffset: selection.focusOffset,
+    at: { x: left, y: top },
+  };
 }
 
-// Whether the page's text selection is still as it was when marked.
-export function stillMarked(mark: SelectionMark): boolean {
+// The mark of the page's text selection as it is now, if it's still as it was when marked, but for
+// where on the page it is.
+export function markedStill(mark: SelectionMark): SelectionMark | undefined {
   const now = selectionMark();
 
-  return (
-    now !== undefined &&
+  return now !== undefined &&
     now.text === mark.text &&
     now.anchor === mark.anchor &&
     now.anchorOffset === mark.anchorOffset &&
     now.focus === mark.focus &&
     now.focusOffset === mark.focusOffset
-  );
+    ? now
+    : undefined;
 }
 
 // What the lines in the range say, with their numbers, but for the comments under them.

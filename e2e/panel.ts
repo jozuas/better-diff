@@ -25,6 +25,11 @@ export function button(page: Page, name: string): Locator {
   return page.getByRole("button", { name, exact: true });
 }
 
+// The bar over selected lines, with their actions.
+export function selectionBar(page: Page): Locator {
+  return page.getByRole("toolbar", { name: "Selection", exact: true });
+}
+
 // An element on the page, which the tests typecheck without the DOM library to describe.
 interface Scrollable {
   scrollIntoView: (options: { block: "start" }) => void;
