@@ -112,6 +112,34 @@ test("a word too long for a line goes on on the next, in a pull request's descri
   expect(await Promise.all(said.map(isCut))).toStrictEqual(said.map(() => false));
 });
 
+// How far in from where the paragraph starts each of those shown does, to the pixel.
+async function insetsOf(shown: readonly Locator[], paragraph: Locator): Promise<number[]> {
+  const start = await box(paragraph);
+  const boxes = await Promise.all(shown.map(box));
+
+  return boxes.map(({ x }) => Math.round(x - start.x));
+}
+
+test("a list with checkboxes has room for the bullets of its other items, as one without has, and its checkboxes in their place", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await openPullOf(repository, pullRequest, {
+    body: "Before merging:\n\n- needs the flag\n- [ ] changelog\n\nIt also:\n\n- counts requests",
+  });
+
+  await openOverview(page, app, pull);
+
+  const start = page.getByText("Before merging:", { exact: true });
+  const items = page.getByRole("listitem").filter({ hasText: /^(?:needs|changelog|counts)/u });
+  const check = page.getByRole("checkbox", { name: "Task: changelog", exact: true });
+
+  await expect(items).toHaveText(["needs the flag", "changelog", "counts requests"]);
+  expect(await insetsOf([...(await items.all()), check], start)).toStrictEqual([20, 20, 20, 1]);
+});
+
 test.describe("in Paseo's dark theme", () => {
   test.use({ colorScheme: "dark" });
 

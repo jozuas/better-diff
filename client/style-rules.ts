@@ -65,7 +65,8 @@ const inComments = "[data-comment-text] .enrm-text";
 // Has Paseo's Markdown in what's so marked show in the size of comments, and its code in the diff's
 // size, as Paseo gives it sizes of its own, which its Markdown takes no others for: its headings a
 // little larger, and what it has under each other as close as comments are. A word too long for a line
-// goes on on the next, but in a table, which scrolls instead.
+// goes on on the next, but in a table, which scrolls instead. Checkboxes are where bullets are, since
+// it gives a list with one no room for the bullets of the rest.
 export function useCommentTextSize({ commentText, codeLine, code }: FontSizes): void {
   useStyleRule(`
 ${inComments} {
@@ -88,7 +89,12 @@ ${inComments} blockquote > :not(:first-child, :nth-child(2)) { margin-top: 8px !
 ${inComments} li { margin-top: 2px !important; }
 ${inComments} li > :not(:first-child) { margin-block: 2px !important; }
 ${inComments} code { font-size: 0.9em !important; }
-${inComments} input { width: 1em !important; height: 1em !important; }
+${inComments} :is(ul, ol) { padding-inline-start: 20px !important; }
+${inComments} input {
+  width: 1em !important;
+  height: 1em !important;
+  margin-inline-start: calc(-1em - 6px) !important;
+}
 ${inComments} :is(th, td) { padding: 3px 8px !important; }
 ${inComments} div[style*="contents"] > div { padding: 8px !important; }
 ${inComments} div[style*="contents"] > div > div:first-child {
