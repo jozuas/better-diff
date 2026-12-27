@@ -11,6 +11,7 @@ import { confirmButton, onPull, postButton, postQuestion } from "./posting";
 import {
   agentItem,
   agentMenu,
+  answerWith,
   changeA,
   comment,
   confirmDelete,
@@ -152,7 +153,7 @@ test("N goes to a comment set aside, where Enter edits it and Backspace deletes 
 
   await page.keyboard.press("Backspace");
   await expect(confirmDelete(unfinished(page, "Half a thought"))).toBeVisible();
-  await page.keyboard.press("Backspace");
+  await answerWith(page, "Backspace");
 
   await expect(unfinished(page, "Half a thought")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Review/u })).toHaveCount(0);

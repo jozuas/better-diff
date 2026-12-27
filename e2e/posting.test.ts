@@ -269,7 +269,7 @@ test("what's typed on as the review closes, once it's posted, does nothing", asy
   await page.keyboard.press("Enter");
   await expect.poll(pull.posted).toBe(1);
 
-  const typed = page.keyboard.type("m".repeat(20), { delay: 100 });
+  const typed = page.keyboard.type("some more some more ", { delay: 100 });
 
   pull.answer();
   await typed;
