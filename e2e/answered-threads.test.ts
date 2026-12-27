@@ -20,6 +20,7 @@ import {
   standingAt,
   threadBy,
   threadOf,
+  threadRow,
   unfinishedReply,
 } from "./threads";
 
@@ -142,4 +143,29 @@ test("a reply set aside unfinished leaves its thread waiting for the viewer, unt
   await expect(pendingReply(grace, "It's done, but")).toBeVisible();
   await leaveThread(page);
   await expect(standingAt(page, "#12, 1 waiting for you, 1 other unresolved")).toBeVisible();
+});
+
+test("a thread an agent failed at goes to an agent with the rest until the viewer has answered it, though in a reply that's pending", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  const github = await answerGitHub(page, threads());
+
+  github.read = { isOwn: true };
+  await openA(page, app);
+  await agents.start("Reviewer");
+  await send(page, "grace", "Reviewer", "Fail");
+  await showPull(page);
+
+  await expect(threadRow(page, "grace")).toContainText("Reviewer failed", { timeout: 15_000 });
+  await expect(buttonIn(pullIn(page), "Send 2 to agent")).toBeVisible();
+
+  await reply(page, "grace", "I'll do it");
+
+  await expect(buttonIn(pullIn(page), "Send 1 to agent")).toBeVisible();
+  await expect(threadRow(page, "grace")).toContainText("Reviewer failed");
 });

@@ -330,7 +330,7 @@ test("Shift+G anywhere in the panel sends the unresolved threads, to a new agent
   await page.keyboard.press("Escape");
   await expect(hint(page, "Shift\\+G|⇧G", "Send threads")).toBeVisible();
   await page.keyboard.press("Shift+G");
-  await expect(page.getByText("Send 2 threads to", { exact: true })).toBeVisible();
+  await expect(page.getByText("Send a.txt:2 and a.txt:5 to", { exact: true })).toBeVisible();
   await expect(noteField(page)).toBeFocused();
   await page.keyboard.press("Shift+G");
   await expect(noteField(page)).toHaveValue("G");

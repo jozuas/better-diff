@@ -77,11 +77,11 @@ export function noteKey({ threads }: Pick<ThreadsToSend, "threads">): string {
   return JSON.stringify(threads.map(({ thread }) => thread.id));
 }
 
-// The threads, as a menu says of what it sends: one by where it is.
+// The threads, as a menu says of what it sends: one or two by where they are.
 export function threadsSaid({ threads }: Pick<ThreadsToSend, "threads">): string {
-  const [first, ...others] = threads.map((each) => whereSaid(each));
-
-  return first !== undefined && others.length === 0 ? first : `${threads.length} threads`;
+  return threads.length > 2
+    ? `${threads.length} threads`
+    : threads.map((each) => whereSaid(each)).join(" and ");
 }
 
 // Which agents still have any of the threads, before they're sent to another, and go on with them, by what
