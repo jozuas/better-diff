@@ -5,6 +5,7 @@ import { handedChangedBy } from "../shared/kept-handed";
 import type { PullThread, ThreadsRead } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import type { TextLook } from "./actions";
+import type { AgentSaid } from "./agent-said";
 import { answeredIn } from "./answered";
 import type { Answered } from "./answered";
 import { stateOf } from "./comments";
@@ -25,19 +26,14 @@ export interface KeptHanded {
 // Stryker disable next-line ObjectLiteral,ArrayDeclaration: what shows threads shows in the panel, which gives its own.
 export const KeptHandedContext = createContext<KeptHanded>({ threads: [], onChange: () => {} });
 
-// How far an agent has got with a thread: it's being sent it, or it has it waiting for another turn
-// to end, or has it, or whichever of those turns it's taking goes no further without permission, its
-// turn on it ended, or failed, or it has neither it nor a turn it could wait for, as once what waits
-// is dropped, or the host no longer has the agent, so there's no telling.
-type Standing =
-  | "sending"
-  | "queued"
-  | "with"
-  | "permission"
-  | "finished"
-  | "failed"
-  | "dropped"
-  | "unknown";
+// How far an agent has got with a thread it was sent: it has it waiting for another turn to end, or has
+// it, or whichever of those turns it's taking goes no further without permission, its turn on it ended,
+// or failed, or it has neither it nor a turn it could wait for, as once what waits is dropped, or the
+// host no longer has the agent, so there's no telling.
+type Got = "queued" | "with" | "permission" | "finished" | "failed" | "dropped" | "unknown";
+
+// The same, or that it's being sent it.
+type Standing = "sending" | Got;
 
 // Agents as last read, by their IDs: null for one the host no longer has.
 export type AgentsNow = ReadonlyMap<string, AgentNow | null>;
@@ -50,7 +46,7 @@ function hasIt({ after }: HandedThread, agent: AgentNow): boolean {
 
 // How far the agent has got with what it was sent, by what it's doing. By when it has it, it's taking
 // a turn, so that one that then isn't has ended it.
-function standingNow(sent: HandedThread, agent: AgentNow): Standing {
+function standingNow(sent: HandedThread, agent: AgentNow): Got {
   if (stateOf(agent) === "permission") {
     return "permission";
   }
@@ -69,7 +65,7 @@ function standingNow(sent: HandedThread, agent: AgentNow): Standing {
 }
 
 // The same, as it's kept, or by the agent, or until that's read, as it was sent it.
-function standingOf(sent: HandedThread, agent: AgentNow | null | undefined): Standing {
+function standingOf(sent: HandedThread, agent: AgentNow | null | undefined): Got {
   const { ended, queued } = sent;
 
   if (ended !== undefined) {
@@ -87,23 +83,22 @@ function standingOf(sent: HandedThread, agent: AgentNow | null | undefined): Sta
   return standingNow(sent, agent);
 }
 
-// What a thread says of the agent it was sent to, called the title.
-const said: Record<Standing, (title: string) => string> = {
-  sending: (title) => `Sending to ${title}…`,
-  queued: (title) => `Queued for ${title}`,
-  with: (title) => `With ${title}`,
-  permission: (title) => `${title} needs permission`,
-  finished: (title) => `${title} finished`,
-  failed: (title) => `${title} failed`,
-  dropped: (title) => `Not started by ${title}`,
-  unknown: (title) => `Sent to ${title}`,
+// What a thread says of the agent it was sent to, before and after what it's called.
+const around: Record<Got, Omit<AgentSaid, "title">> = {
+  queued: { before: "Queued for ", after: "" },
+  with: { before: "With ", after: "" },
+  permission: { before: "", after: " needs permission" },
+  finished: { before: "", after: " finished" },
+  failed: { before: "", after: " failed" },
+  dropped: { before: "Not started by ", after: "" },
+  unknown: { before: "Sent to ", after: "" },
 };
 
 // What a thread says of the agent it was last sent to, and since when that's so, in milliseconds
 // since 1970, where it's told how long ago that was.
 export interface HandedNote {
   standing: Standing;
-  says: string;
+  says: AgentSaid;
   since: number | undefined;
   // The thread's last comment as it was sent, by its ID, and when that was, in milliseconds since 1970.
   last: string;
@@ -146,7 +141,7 @@ function noteOf(sent: HandedThread, agent: AgentNow | null | undefined): HandedN
 
   return {
     standing,
-    says: said[standing](agent?.title ?? sent.title),
+    says: { ...around[standing], title: agent?.title ?? sent.title },
     since: waits ? undefined : (sent.ended?.at ?? sent.sent),
     last: sent.last,
     sent: sent.sent,
@@ -167,7 +162,8 @@ function notesOf(
       const sent = sentOf(each, kept, reader?.viewer);
 
       if (to !== undefined) {
-        const now = { says: said.sending(to), since: undefined, sent: Infinity };
+        const says = { before: "Sending to ", title: `${to}…`, after: "" };
+        const now = { says, since: undefined, sent: Infinity };
 
         return [[id, { ...now, standing: "sending", last: lastOf(each.thread) }]];
       }

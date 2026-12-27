@@ -44,12 +44,23 @@ export function agentNow({
 export function handedNote(given: Partial<HandedNote> = {}): HandedNote {
   return {
     standing: "with",
-    says: "With Docs pass",
+    says: { before: "With ", title: "Docs pass", after: "" },
     since: undefined,
     last: "c1",
     sent: 1000,
     ...given,
   };
+}
+
+// What a thread says of an agent called that, that's stuck at it, but for what's given.
+export function stuckNote(
+  standing: "permission" | "failed",
+  title: string,
+  given: Partial<HandedNote> = {},
+): HandedNote {
+  const after = standing === "failed" ? " failed" : " needs permission";
+
+  return handedNote({ standing, says: { before: "", title, after }, ...given });
 }
 
 // Three threads, the last of them resolved.

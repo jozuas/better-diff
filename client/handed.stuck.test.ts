@@ -26,7 +26,7 @@ test.each<[string, Partial<HandedThread>, AgentNow]>([
 
     expect(notes.get("t1")).toStrictEqual({
       standing: "permission",
-      says: "Docs pass needs permission",
+      says: { before: "", title: "Docs pass", after: " needs permission" },
       since: undefined,
       last: "c1",
       sent: 1000,
@@ -39,7 +39,7 @@ test.each<[string, Partial<HandedThread>, AgentNow]>([
 test("once an agent has finished with a thread, or failed at it, that stays so though it needs permission for what it does next", () => {
   const { notes } = knownOf({ ended: { at: 2000, failed: true } }, asking(3000));
 
-  expect(notes.get("t1")?.says).toBe("Docs pass failed");
+  expect(notes.get("t1")).toMatchObject({ says: { title: "Docs pass", after: " failed" } });
 });
 
 test("an agent's stuck once it needs permission, or failed", () => {

@@ -82,7 +82,8 @@ function useNoteStyles(theme: PluginTheme) {
       StyleSheet.create({
         note: { flexDirection: "row", alignItems: "center", flexShrink: 1, gap: 4 },
         text: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
-        says: { flexShrink: 1 },
+        says: { flexDirection: "row", flexShrink: 1, minWidth: 0 },
+        title: { flexShrink: 1 },
         warning: { color: theme.colors.statusWarning },
       }),
     [theme, fonts],
@@ -98,12 +99,17 @@ interface NoteProps {
 function Note({ id, note, theme }: NoteProps): ReactElement {
   const styles = useNoteStyles(theme);
   const { says, since } = note;
+  const text = [styles.text, isStuck(note) && styles.warning];
 
   return (
     <View nativeID={id} style={styles.note}>
-      <Text numberOfLines={2} style={[styles.text, styles.says, isStuck(note) && styles.warning]}>
-        {says}
-      </Text>
+      <View style={styles.says}>
+        <Text style={text}>{says.before}</Text>
+        <Text numberOfLines={1} style={[text, styles.title]}>
+          {says.title}
+        </Text>
+        <Text style={text}>{says.after}</Text>
+      </View>
       {since === undefined ? null : (
         <>
           <Text style={styles.text}>·</Text>

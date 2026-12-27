@@ -1,5 +1,7 @@
 import type { PullApart } from "../shared/pull-apart";
 import type { PullReview, ThreadsRead } from "../shared/pull-threads";
+import { saidShort, saidWhole } from "./agent-said";
+import type { AgentSaid } from "./agent-said";
 import { behindSaid } from "./pull-apart";
 import type { PullRead } from "./pull-context";
 import { failureSaid, readingSaid } from "./pull-said";
@@ -15,6 +17,8 @@ import type { Turns, TurnsHere } from "./whose-turn";
 // milliseconds since 1970, where that's told too, and whether it's something wrong.
 export interface StandingPart {
   said: string;
+  // The same, as the bar has it, where it cuts some of that.
+  short?: string;
   since: number | undefined;
   isWarning: boolean;
 }
@@ -124,6 +128,17 @@ function plain(said: readonly (string | undefined)[]): StandingPart[] {
   return parts(said, false);
 }
 
+// What's said of the agents that are stuck, as what's wrong, each with no more of a long title than leaves
+// room for the rest.
+function stuckSaid(said: readonly AgentSaid[]): StandingPart[] {
+  return said.map((each) => ({
+    said: saidWhole(each),
+    short: saidShort(each),
+    since: undefined,
+    isWarning: true,
+  }));
+}
+
 // What else than the pull request as it's read tells what it stands at: how far its commits and those here
 // are apart, and its threads, as they're listed, with what tells whose turn each is, and the one with
 // focus, by its ID.
@@ -157,7 +172,8 @@ export function standingOf(
 
   return [
     ...plain([`#${pullRequest.number}`]),
-    ...warnings([wrong, behindSaid(apart), ...stuckOn(listed, here)]),
+    ...warnings([wrong, behindSaid(apart)]),
+    ...stuckSaid(stuckOn(listed, here)),
     ...plain([
       becomeOf(read),
       ...threadsSaid(listed, turnsOf(read, here), focused),
@@ -166,6 +182,11 @@ export function standingOf(
     ]),
     ...ownVerdict(verdicts, viewer),
   ];
+}
+
+// What the bar shows of a part.
+export function shownOf({ said, short }: Pick<StandingPart, "said" | "short">): string {
+  return short ?? said;
 }
 
 // The same, as it's read aloud.

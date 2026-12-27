@@ -10,7 +10,7 @@ import { restMark } from "./key-events";
 import { chordOf } from "./keymap";
 import { PullApartContext } from "./pull-apart";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
-import { standingLabel, standingOf } from "./pull-standing";
+import { shownOf, standingLabel, standingOf } from "./pull-standing";
 import type { StandingPart } from "./pull-standing";
 import { SendsThreadsContext } from "./send-context";
 import { ShortcutTip } from "./shortcut-tip";
@@ -53,12 +53,13 @@ interface PartProps {
   theme: PluginTheme;
 }
 
-function Part({ part: { said, since, isWarning }, theme }: PartProps): ReactElement {
+function Part({ part, theme }: PartProps): ReactElement {
   const styles = useStyles(theme);
+  const { since, isWarning } = part;
 
   return (
     <>
-      <Text style={isWarning && styles.warning}>{said}</Text>
+      <Text style={isWarning && styles.warning}>{shownOf(part)}</Text>
       {since === undefined ? null : (
         <>
           {" · "}

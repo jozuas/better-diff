@@ -1,4 +1,6 @@
 import type { PullThread } from "../shared/pull-threads";
+import { saidWhole } from "./agent-said";
+import type { AgentSaid } from "./agent-said";
 import type { Answered } from "./answered";
 import { isStuck } from "./handed";
 import type { HandedNote } from "./handed";
@@ -79,12 +81,14 @@ export function turnsOn(
 export function stuckOn(
   threads: readonly ListedThread[],
   { notes, answered }: TurnsHere,
-): string[] {
-  const said = threads.flatMap(({ thread }) => {
+): AgentSaid[] {
+  const said = threads.flatMap(({ thread }): [string, AgentSaid][] => {
     const note = notes.get(thread.id);
 
-    return note !== undefined && isStuck(note) && isBack(thread, note, answered) ? [note.says] : [];
+    return note !== undefined && isStuck(note) && isBack(thread, note, answered)
+      ? [[saidWhole(note.says), note.says]]
+      : [];
   });
 
-  return [...new Set(said)];
+  return [...new Map(said).values()];
 }

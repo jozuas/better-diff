@@ -2,8 +2,9 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import type { PullThread } from "../shared/pull-threads";
-import { handedNote } from "../test/handed";
+import { handedNote, stuckNote } from "../test/handed";
 import { pullThread, pullThreads, threadComment } from "../test/pull-threads";
+import { saidWhole } from "./agent-said";
 import type { HandedNote } from "./handed";
 import { listedThreads } from "./pull-threads";
 import { isHidden, isWaiting } from "./thread-turns";
@@ -168,8 +169,8 @@ test("an agent that failed at a thread is told of until the viewer has answered 
   );
 
   const failed = new Map([
-    ["t1", handedNote({ standing: "failed", says: "Tests failed" })],
-    ["t2", handedNote({ standing: "permission", says: "Docs needs permission" })],
+    ["t1", stuckNote("failed", "Tests")],
+    ["t2", stuckNote("permission", "Docs")],
   ]);
 
   expect(
@@ -180,7 +181,7 @@ test("an agent that failed at a thread is told of until the viewer has answered 
           ["t1", at],
           ["t2", at],
         ]),
-      }),
+      }).map(saidWhole),
     ),
   ).toStrictEqual([["Tests failed", "Docs needs permission"], ["Docs needs permission"]]);
 });
@@ -192,14 +193,14 @@ test("agents stuck at threads are each told of once, until someone's written the
   );
 
   const said = new Map([
-    ["t1", handedNote({ standing: "permission", says: "Docs needs permission", last: "c1" })],
-    ["t2", handedNote({ standing: "failed", says: "Tests failed", last: "c2" })],
-    ["t3", handedNote({ standing: "permission", says: "Docs needs permission", last: "c2" })],
-    ["t4", handedNote({ standing: "failed", says: "Lint failed", last: "c1" })],
-    ["gone", handedNote({ standing: "failed", says: "Build failed" })],
+    ["t1", stuckNote("permission", "Docs", { last: "c1" })],
+    ["t2", stuckNote("failed", "Tests", { last: "c2" })],
+    ["t3", stuckNote("permission", "Docs", { last: "c2" })],
+    ["t4", stuckNote("failed", "Lint", { last: "c1" })],
+    ["gone", stuckNote("failed", "Build")],
   ]);
 
-  expect(stuckOn(listed, { ...nothing, notes: said })).toStrictEqual([
+  expect(stuckOn(listed, { ...nothing, notes: said }).map(saidWhole)).toStrictEqual([
     "Docs needs permission",
     "Tests failed",
   ]);

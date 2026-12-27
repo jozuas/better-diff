@@ -6,6 +6,7 @@ import { handedChangedBy } from "../shared/kept-handed";
 import type { PullThread } from "../shared/pull-threads";
 import { agentNow, handedOne, known, knownOf, listed, reader } from "../test/handed";
 import { pullThread, threadComment } from "../test/pull-threads";
+import { saidWhole } from "./agent-said";
 import type { AgentNow } from "./comments";
 import { agentsRead, agentsToRead, describedBy, handedOf, withAgentsSince } from "./handed";
 import type { AgentsNow } from "./handed";
@@ -22,7 +23,7 @@ const unread: AgentsNow = new Map();
 function says(given: Partial<HandedThread>, agent?: AgentNow | null): unknown[] {
   const note = knownOf(given, agent).notes.get("t1");
 
-  return [note?.says, note?.since];
+  return [note && saidWhole(note.says), note?.since];
 }
 
 const { never } = { never: undefined };
@@ -103,7 +104,7 @@ test("a turn that ended stays so, whatever the agent does next, and is kept once
 
   expect(later.notes.get("t2")).toStrictEqual({
     standing: "finished",
-    says: "Docs finished",
+    says: { before: "", title: "Docs", after: " finished" },
     since: 9000,
     last: "c1",
     sent: 1000,
@@ -186,7 +187,7 @@ test("a thread being sent says so, whatever it said before, and since no time", 
 
   expect(known([handedOne()], {}, sending).notes.get("t1")).toStrictEqual({
     standing: "sending",
-    says: "Sending to Reviewer…",
+    says: { before: "Sending to ", title: "Reviewer…", after: "" },
     since: never,
     last: "c1",
     sent: Infinity,
