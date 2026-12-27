@@ -103,10 +103,10 @@ export async function openReview(page: Page, count: number): Promise<Locator> {
 }
 
 export function sendButton(scope: Locator): Locator {
-  return scope.getByRole("button", { name: "Send feedback", exact: true });
+  return scope.getByRole("button", { name: "Send to agent\u2026", exact: true });
 }
 
-// The menu of agents to send the review to, which Send feedback opens.
+// The menu of agents to send the review to, which Send to agent… opens.
 export function agentMenu(page: Page): Locator {
   return page.getByRole("menu", { name: "Choose an agent", exact: true });
 }
@@ -118,7 +118,7 @@ export function agentItem(page: Page, agent: string): Locator {
     .filter({ has: page.getByText(agent, { exact: true }) });
 }
 
-// Sends the review to the agent with the title, chosen from the menu Send feedback opens, once the
+// Sends the review to the agent with the title, chosen from the menu Send to agent… opens, once the
 // review has found the workspace's agents.
 export async function sendTo(page: Page, opened: Locator, agent: string): Promise<void> {
   await sendButton(opened).click();
@@ -126,7 +126,7 @@ export async function sendTo(page: Page, opened: Locator, agent: string): Promis
 }
 
 export function messageBox(scope: Locator): Locator {
-  return scope.getByRole("textbox", { name: /^Message for the agent/u });
+  return scope.getByRole("textbox", { name: /^Message for/u });
 }
 
 // Expects the pending comment that says the body to be under the line with the text, and above the

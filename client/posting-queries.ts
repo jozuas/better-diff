@@ -2,7 +2,7 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { keepPreviousData, skipToken } from "@tanstack/react-query";
 import type { QueryClient, SkipToken } from "@tanstack/react-query";
 
-import type { CommentPlace, commentPlacesRpc, settlePostingRpc } from "../shared/posting";
+import type { Came, CommentPlace, commentPlacesRpc, settlePostingRpc } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import type { ThreadsRead } from "../shared/pull-threads";
 import type { MergeBase, ReviewComment } from "./comments";
@@ -34,20 +34,26 @@ interface CommentPlacesQuery {
 // a commit that couldn't be fetched may be here, once it's known where the branch left the base the
 // review has it against, if it did. It's asked though there's no comment, as it says whether the pull
 // request's commits are here, without which nothing's posted. Until it's answered, they go where they
-// did.
+// did, and until the pull request's read, nowhere.
 export function commentPlacesQuery(
   directory: string,
-  read: Pick<ThreadsRead, "head" | "base" | "unfetched">,
+  read: Pick<ThreadsRead, "head" | "base" | "unfetched"> | undefined,
   reviewBase: MergeBase | null | undefined,
   hideWhitespace: boolean,
   comments: readonly ReviewComment[],
   ask: AskPlaces,
 ): CommentPlacesQuery {
-  const { head, base, unfetched } = read;
-  const asked = reviewBase === undefined ? undefined : { head, base, reviewBase, comments };
+  const asked =
+    read === undefined || reviewBase === undefined
+      ? undefined
+      : { head: read.head, base: read.base, reviewBase, comments };
 
   return {
-    queryKey: [...commentPlacesOf(directory), hideWhitespace, JSON.stringify([asked, unfetched])],
+    queryKey: [
+      ...commentPlacesOf(directory),
+      hideWhitespace,
+      JSON.stringify([asked, read?.unfetched]),
+    ],
     queryFn:
       asked === undefined
         ? skipToken
@@ -69,26 +75,36 @@ type AskSettled = (
 // How many milliseconds apart it's asked for again whether posting is settled, while it isn't.
 const askedEvery = 15_000;
 
-// The query of whether posting is settled, as TanStack Query takes it.
+// Whether what posting reviews left where it stopped in between is settled, and if not, the attempt to ask
+// about next, by its ID, if it's known.
+export interface Settling {
+  isSettled: boolean;
+  attempt: string | null;
+}
+
+// The query of that, as TanStack Query takes it.
 interface SettledQuery {
   queryKey: (string | number | null)[];
-  queryFn: (context: { client: QueryClient }) => Promise<boolean>;
+  queryFn: (context: { client: QueryClient }) => Promise<Settling>;
   enabled: boolean;
   staleTime: number;
-  refetchInterval: (query: { state: { data: boolean | undefined } }) => number | false;
+  refetchInterval: (query: { state: { data: Settling | undefined } }) => number | false;
   retry: false;
 }
 
+const nothingLeft: Settling = { isSettled: true, attempt: null };
+
 // The query of whether what posting reviews of the workspace to its pull request left where it
 // stopped in between is settled, which asking settles where it can be, asked as the panel `shows`,
-// and again while it isn't, or couldn't be asked. Once it is, having not been, it says so, as what's
-// pending may have been posted after all.
+// and again while it isn't, or couldn't be asked. Once it is, having not been, or where that's what
+// settled it, it says what came of it, as far as that's known: what's pending may have been posted
+// after all.
 export function settledQuery(
   workspace: string,
   pullRequest: PullRequest | undefined,
   shows: boolean,
   ask: AskSettled,
-  onSettled: () => void,
+  onSettled: (came: Came | null, pullRequest: PullRequest) => void,
 ): SettledQuery {
   const queryKey = [
     "review settled",
@@ -102,34 +118,45 @@ export function settledQuery(
     queryKey,
     queryFn: async ({ client }) => {
       if (pullRequest === undefined) {
-        return true;
+        return nothingLeft;
       }
 
-      const { isSettled } = await ask({ workspace, pullRequest, attempt: null });
+      const before = client.getQueryData<Settling>(queryKey) ?? nothingLeft;
+      const answer = await ask({ workspace, pullRequest, attempt: before.attempt });
 
-      if (isSettled && client.getQueryData(queryKey) === false) {
-        onSettled();
+      if (!answer.isSettled) {
+        return answer;
       }
 
-      return isSettled;
+      if (!before.isSettled || answer.came !== null) {
+        onSettled(answer.came, pullRequest);
+      }
+
+      return nothingLeft;
     },
     enabled: shows && pullRequest !== undefined,
     staleTime: 0,
-    refetchInterval: ({ state: { data } }) => (data === true ? false : askedEvery),
+    refetchInterval: ({ state: { data } }) => (data?.isSettled === true ? false : askedEvery),
     retry: false,
   };
 }
 
-// Whether posting is settled, as the query has it: undefined until it's been asked, and not where it
-// couldn't be, as it isn't known to be.
+// Whether that's settled, as the query has it: not, while it's being found out what came of a try, or
+// where it couldn't be asked, and `asking` until it has been.
+export type Settled = "settled" | "checking" | "unasked" | "asking";
+
 export function settledAsked({
   data,
   error,
 }: {
-  data: boolean | undefined;
+  data: Settling | undefined;
   error: Error | null;
-}): boolean | undefined {
-  return data ?? (error === null ? undefined : false);
+}): Settled {
+  if (data === undefined) {
+    return error === null ? "asking" : "unasked";
+  }
+
+  return data.isSettled ? "settled" : "checking";
 }
 
 // Where the comments go, as the review shows it, which is where they went until it's answered, what

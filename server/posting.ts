@@ -338,8 +338,8 @@ async function settleLeft(
   }
 
   const { attempts } = await on.read();
-  const isOver = first !== null && attempts.get(first)?.state !== "started";
-  const about = asked ?? (isOver ? first : null);
+  const isKept = startedIn(attempts).some(([id]) => id === first);
+  const about = asked ?? (isKept ? null : first);
 
   return { isSettled: true, came: about === null ? null : cameOf(attempts, about) };
 }

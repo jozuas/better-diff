@@ -7,9 +7,9 @@ interface Focusable {
   focus: () => void;
 }
 
-// Where focus is in a list: the review's message, a comment or reply it lists, or a place of the pull
-// request's tab.
-export type ListPlace = "message" | CommentKey | PullPlace;
+// Where focus is in a list: the review's message, its verdict, a comment or reply it lists, or the button
+// that asks to post it, or a place of the pull request's tab.
+export type ListPlace = "message" | "verdict" | "post" | CommentKey | PullPlace;
 
 // Where keys move focus to in the review, its message and what it lists, or in the pull request's tab,
 // as they're added until the functions adding them return are called.
@@ -58,8 +58,9 @@ export function afterDeleted(order: readonly ListPlace[], place: ListPlace): Lis
   return order[at + 1] ?? order[at - 1] ?? "message";
 }
 
-// Where a comment is in the review, or a reply in the pull request's tab, which keys move focus through.
-interface ItemMoves {
+// Where the verdict, a comment or a reply is in the review, or a reply in the pull request's tab, which
+// keys move focus through.
+export interface ItemMoves {
   place: ListPlace;
   // The places in the review after its message, in its order.
   order: readonly ListPlace[];
@@ -68,7 +69,7 @@ interface ItemMoves {
 
 // Moves focus to the place in the review after the one given, 1, or before it, -1, of those after its
 // message, in their order: from the first back to the message, and from the last nowhere.
-function moveIn({ place, order, focus }: ItemMoves, by: 1 | -1): void {
+export function moveIn({ place, order, focus }: ItemMoves, by: 1 | -1): void {
   const at = order.indexOf(place);
 
   focus.to(by === 1 ? (order[at + 1] ?? place) : (order[at - 1] ?? "message"));

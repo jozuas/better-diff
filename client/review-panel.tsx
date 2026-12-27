@@ -1,62 +1,79 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
-import { ScrollView } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
-import { useContext, useEffect, useId, useMemo, useSyncExternalStore } from "react";
+import { useContext, useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import type { diffRpc } from "../shared/diff";
 import { discarded, editorKeyUp } from "./comments";
-import type { ReviewComment } from "./comments";
 import { FeedbackSending } from "./feedback-sending";
 import type { Sending } from "./feedback-sending";
-import { useContextMenu, useKeyUp } from "./keyboard";
+import { isHeldEnter } from "./key-events";
+import { useCommands, useContextMenu, useKeys, useKeyUp } from "./keyboard";
 import { listFocus } from "./list-focus";
 import { panelPosition } from "./menu";
 import type { Rect } from "./menu";
 import type { CommentedFile } from "./numbering";
-import { PostNotice } from "./post-notice";
-import { messageText } from "./posting-said";
+import { PullThreadsContext } from "./pull-context";
 import type { Questions } from "./questions";
 import { RepliesContext } from "./replying";
+import { ReviewAsking } from "./review-asking";
+import type { PostAsking } from "./review-asking";
 import { DiscardReview, MessageBox } from "./review-controls";
-import { ReviewFiles } from "./review-files";
+import { ReviewFooter } from "./review-footer";
 import { reviewList } from "./review-list";
-import type { ShownFile } from "./review-list";
+import { reviewListing } from "./review-listing";
+import type { ReviewListing } from "./review-listing";
+import { ReviewLists } from "./review-lists";
+import type { Showing } from "./review-lists";
+import { Notices } from "./review-notices";
 import { ReviewPosting } from "./review-posting";
 import type { Posting, PostingProps } from "./review-posting";
 import { useReviewStyles } from "./review-styles";
-import { isDiscardable, pendingCount, reviewTitle } from "./review-text";
-import { SendFeedback } from "./send-feedback";
+import { isDiscardable, reviewTitle } from "./review-text";
+import { orderOf, submitHints, submitReview } from "./review-view";
+import type { ReviewView } from "./review-view";
+import { VerdictChoice } from "./verdict-choice";
+import { onMac } from "./web";
 
-type Diff = RpcOutput<typeof diffRpc>;
-
-export interface ReviewPanelProps extends PostingProps {
-  // The button it's opened from, above which it goes.
+export interface ReviewPanelProps extends PostingProps, Showing {
+  // The button it's opened from, above which it goes, and the top of the panel, which it stays under.
   anchor: Rect;
+  top: number;
   // Both diffs of each file comments are on, as read now, if they are.
-  diffOf: (file: CommentedFile) => Diff | undefined;
-  // Opens the file's diff, and shows the comment in it, and whether it can open it.
-  onShow: (comment: ReviewComment, file: ShownFile) => void;
-  canShow: (file: ShownFile) => boolean;
+  diffOf: (file: CommentedFile) => RpcOutput<typeof diffRpc> | undefined;
+  onClose: () => void;
   theme: PluginTheme;
 }
 
-// What tells Discard review apart from the panel's other buttons.
-const discardButton = "review:discard";
-
-// Whether Discard review asks for confirmation now.
-function useDiscardArmed({ subscribe, state }: Questions): boolean {
-  return useSyncExternalStore(subscribe, () => state().armed === discardButton);
+// Which button asks for confirmation now, before something's deleted, if one does.
+function useArmed({ subscribe, state }: Questions): string | undefined {
+  return useSyncExternalStore(subscribe, () => state().armed);
 }
 
-// Has Escape in the review with the id take back the question one of its buttons asks, if one does,
-// rather than close the review, as the panel's does, and closing the review take it back.
-function useReviewQuestions(id: string, { cancel }: Questions): void {
+// Has one question asked at a time in the review with the id, of those its buttons ask before they
+// delete something and the one asked before it's posted, and Escape take that back rather than close the
+// review, as the panel's does, and closing the review take it back.
+function useReviewQuestions(
+  id: string,
+  { cancel }: Questions,
+  { cancel: cancelPosting }: PostAsking,
+  armed: string | undefined,
+): void {
+  function takeBack(): boolean {
+    return cancelPosting() || cancel();
+  }
+
   useKeyUp(id, (event) => {
-    if (editorKeyUp(event) === "cancel" && cancel()) {
+    if (editorKeyUp(event) === "cancel" && takeBack()) {
       event.stopPropagation();
     }
   });
+
+  useEffect(() => {
+    if (armed !== undefined) {
+      cancelPosting();
+    }
+  }, [armed, cancelPosting]);
 
   useEffect(
     () => () => {
@@ -66,32 +83,73 @@ function useReviewQuestions(id: string, { cancel }: Questions): void {
   );
 }
 
+// What the review lists.
+function useReviewListing({
+  comments,
+  replies,
+  diffOf,
+  branch,
+}: Pick<ReviewPanelProps, "comments" | "replies" | "diffOf" | "branch">): ReviewListing {
+  const threads = useContext(PullThreadsContext)?.listed;
+  const files = useMemo(() => reviewList(comments, diffOf, branch), [comments, diffOf, branch]);
+
+  return useMemo(() => reviewListing(files, replies, threads ?? []), [files, replies, threads]);
+}
+
+interface ReviewDialogProps extends ReviewPanelProps {
+  sent: Sending;
+  posting: Posting;
+  view: ReviewView;
+  asking: PostAsking;
+}
+
 // The review, with what sends it, and what posts it.
-function ReviewDialog(props: ReviewPanelProps & { sent: Sending; posting: Posting }): ReactElement {
-  const { anchor, onClose, comments, onChange, sent, posting, theme } = props;
+function ReviewDialog(props: ReviewDialogProps): ReactElement {
+  const { anchor, top, onClose, comments, message, onChange, sent, posting, theme } = props;
+  const { view, asking } = props;
+  const { attempts, questions } = props;
+  const { onOpen } = attempts;
   const styles = useReviewStyles(theme);
   const window = useWindowDimensions();
   const dialog = useId();
   const backdrop = useId();
-  const { attempts, questions } = props;
-  const { sending } = attempts;
   const focus = useMemo(() => listFocus(), []);
-  const armed = useDiscardArmed(questions);
+  const armed = useArmed(questions);
+  const listing = useReviewListing(props);
+  const [takesFocus, setTakesFocus] = useState(false);
   const replies = useContext(RepliesContext);
-  const { diffOf, branch } = props;
-  const files = useMemo(() => reviewList(comments, diffOf, branch), [comments, diffOf, branch]);
+
+  const { takesVerdict } = view;
+  const { asked, cancel: cancelPosting } = asking;
 
   const order = useMemo(
-    () => files.flatMap((file) => file.comments.map(({ comment }) => comment.id)),
-    [files],
+    () => orderOf(takesVerdict, listing.places),
+    [takesVerdict, listing.places],
   );
 
-  useContextMenu(backdrop, onClose);
-  useReviewQuestions(dialog, questions);
+  function press(byButton: boolean): void {
+    questions.cancel();
+    setTakesFocus(byButton);
+    asking.press();
+  }
+
+  function chooseAgent(): void {
+    cancelPosting();
+    sent.onChoose();
+  }
+
+  function submit(): void {
+    submitReview(view, asked, {
+      onPost: () => {
+        press(false);
+      },
+      onAgent: chooseAgent,
+    });
+  }
 
   function discard(): void {
-    if (!sending) {
-      questions.ask(discardButton, () => {
+    if (!attempts.sending) {
+      questions.ask("review:discard", () => {
         onChange(...discarded(comments));
         replies?.onDiscard();
         onClose();
@@ -99,62 +157,119 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending; posting: Postin
     }
   }
 
+  const now = { asked, isSendable: !sent.choice.unsendable };
+
+  useEffect(() => onOpen(), [onOpen]);
+  useContextMenu(backdrop, onClose);
+  useReviewQuestions(dialog, questions, asking, armed);
+  useKeys(dialog, isHeldEnter, true);
+  useCommands(dialog, "review", () => {
+    submit();
+
+    return true;
+  });
+
   return (
     <Modal transparent visible onRequestClose={onClose}>
       <View
         nativeID={dialog}
         role="dialog"
         accessibilityLabel="Review"
-        style={[styles.panel, panelPosition(anchor, window, 560)]}
+        style={[styles.panel, panelPosition(anchor, window, 560, top)]}
       >
-        <Text style={styles.title}>{reviewTitle(pendingCount(props))}</Text>
+        <Text style={styles.title}>{reviewTitle(props, view.pullRequest)}</Text>
+        <Notices
+          notices={view.notices}
+          last={attempts.last}
+          onRetry={posting.onRetry}
+          onDismiss={attempts.onDismiss}
+          theme={theme}
+        />
         <MessageBox
-          {...messageText(posting.pullRequest, comments.length > 0)}
-          message={props.message}
+          {...view.message}
+          message={message}
           onMessage={(text) => {
+            cancelPosting();
             onChange({ kind: "message", text });
           }}
-          onSend={sent.onChoose}
+          onSubmit={submit}
           onList={() => {
             focus.to(order[0] ?? "message");
           }}
           focus={focus}
+          hints={() => submitHints("message", view, { ...now, next: order[0] }, onMac())}
           theme={theme}
         />
-        <ScrollView style={styles.list}>
-          <ReviewFiles
-            files={files}
+        {takesVerdict ? (
+          <VerdictChoice
+            verdict={view.verdict}
+            onVerdict={(verdict) => {
+              cancelPosting();
+              attempts.onVerdict(verdict);
+            }}
+            refusals={view.refusals}
+            onSubmit={submit}
             order={order}
             focus={focus}
-            onDiscard={discard}
-            onShow={(comment, file) => {
-              onClose();
-              props.onShow(comment, file);
-            }}
-            canShow={props.canShow}
-            places={posting.places}
+            hints={() => submitHints("verdict", view, { ...now, next: order[1] }, onMac())}
             theme={theme}
           />
-        </ScrollView>
-        <PostNotice notice={posting.notice} theme={theme} />
-        <View style={styles.footer}>
+        ) : null}
+        <ReviewLists
+          listing={listing}
+          order={order}
+          focus={focus}
+          questions={questions}
+          onShow={(comment, file) => {
+            onClose();
+            props.onShow(comment, file);
+          }}
+          canShow={props.canShow}
+          onShowThread={(thread, reply) => {
+            onClose();
+            props.onShowThread(thread, reply);
+          }}
+          onDiscard={discard}
+          places={posting.places}
+          isQuiet={view.primary === "agent"}
+          theme={theme}
+        />
+        <ReviewFooter
+          primary={view.primary}
+          secondary={view.secondary}
+          sent={{ ...sent, onChoose: chooseAgent }}
+          hasComments={comments.length > 0}
+          post={{
+            label: view.postSays,
+            disabled: view.asks === "never",
+            onPress: () => {
+              press(true);
+            },
+          }}
+          question={{
+            asked,
+            isReadable: asking.isReadable,
+            takesFocus,
+            onAnswer: () => {
+              focus.to("message");
+              press(false);
+            },
+            onCancel: () => {
+              cancelPosting();
+            },
+          }}
+          isFinding={asking.isFinding}
+          focus={focus}
+          theme={theme}
+        >
           <DiscardReview
-            armed={armed}
+            armed={armed === "review:discard"}
             pending={props}
             onDiscard={discard}
-            disabled={sending || !isDiscardable(props, props.message)}
+            disabled={attempts.sending || !isDiscardable(props, message)}
             theme={theme}
           />
-          <View style={styles.spacer} />
-          <SendFeedback
-            {...sent}
-            sendable={comments.length > 0}
-            posting={posting}
-            attempts={attempts}
-            questions={questions}
-            theme={theme}
-          />
-        </View>
+        </ReviewFooter>
       </View>
       <Pressable
         nativeID={backdrop}
@@ -168,17 +283,29 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending; posting: Postin
   );
 }
 
-// The review of the comments pending, over the page above the button it's opened from, until it's
-// closed, with Escape or a click outside it, or once it's sent or discarded: what the agent's asked,
-// the comments under their files, each of which shows it in its file's diff, and what sends it, to an
-// agent chosen from those in the workspace as they are then, or posts it to the branch's pull request,
-// or discards it.
+// The review of what's pending, over the page above the button it's opened from, until it's closed, with
+// Escape or a click outside it, or once it's sent, posted or discarded: its message, the verdict it's
+// posted with to a pull request of someone else's, the comments under their files, each of which shows
+// it in its file's diff, and the replies under theirs, and what posts it to the branch's pull request,
+// sends it to an agent chosen from those in the workspace as they are then, or discards it.
 export function ReviewPanel(props: ReviewPanelProps): ReactElement {
   return (
     <ReviewPosting {...props}>
-      {(posting, postable) => (
-        <FeedbackSending {...props} postable={postable}>
-          {(sent) => <ReviewDialog {...props} sent={sent} posting={posting} />}
+      {(posting) => (
+        <FeedbackSending {...props}>
+          {(sent) => (
+            <ReviewAsking {...props} posting={posting}>
+              {(view, asking) => (
+                <ReviewDialog
+                  {...props}
+                  sent={sent}
+                  posting={posting}
+                  view={view}
+                  asking={asking}
+                />
+              )}
+            </ReviewAsking>
+          )}
         </FeedbackSending>
       )}
     </ReviewPosting>

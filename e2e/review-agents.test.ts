@@ -20,7 +20,7 @@ const reviewSent = expect.objectContaining({
   comments: [expect.objectContaining({ filePath: "a.txt", body: "Not needed" })],
 });
 
-test("Send feedback asks which agent to send the review to, from a menu of the workspace's agents, those active most recently first, which Escape leaves for the review, and sends it to none but the one chosen", async ({
+test("Send to agent… asks which agent to send the review to, from a menu of the workspace's agents, those active most recently first, which Escape leaves for the review, and sends it to none but the one chosen", async ({
   agents,
   app,
   page,

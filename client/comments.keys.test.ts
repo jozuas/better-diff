@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { editorKey, editorKeyUp } from "./comments";
+import { editorKey, editorKeyUp, isComposing } from "./comments";
 
 const plain = { shiftKey: false, altKey: false, ctrlKey: false, metaKey: false };
 
@@ -74,5 +74,14 @@ test("other keys do as they do in any text box", () => {
         expect(editorKey({ ...held, ...typed, key })).toBeUndefined();
       },
     ),
+  );
+});
+
+test("an input method takes a key while it composes text, or by the code browsers give one then", () => {
+  fc.assert(
+    fc.property(composing, typing, (composed, typed) => {
+      expect(isComposing(composed)).toBe(true);
+      expect(isComposing(typed)).toBe(false);
+    }),
   );
 });

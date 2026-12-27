@@ -1,7 +1,16 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Dimensions, StyleSheet, Text, View } from "react-native";
 
 import type { SentReview } from "./comments";
 import { useFocusReturn } from "./focus-return";
@@ -14,7 +23,8 @@ import type { Rect } from "./menu";
 import type { WrittenNowhere } from "./placing";
 import { PostAttempts } from "./post-attempts";
 import type { Attempts } from "./post-attempts";
-import { PullReadContext } from "./pull-context";
+import { PostingNote } from "./posting-note";
+import { PullReadContext, PullThreadsContext } from "./pull-context";
 import { isReviewable } from "./pull-said";
 import type { ReviewKeys } from "./review-keys";
 import { ReviewPanel } from "./review-panel";
@@ -29,9 +39,13 @@ import {
 import { shortcutText } from "./shortcuts";
 import { StandingButton } from "./standing-button";
 import { TextButton } from "./text-button";
-import { onMac } from "./web";
+import { ignoreTypedOn } from "./typed-keys";
+import { onMac, rectOf, useLatest } from "./web";
 
-type PanelProps = Omit<ReviewPanelProps, "anchor" | "onClose">;
+type PanelProps = Omit<
+  ReviewPanelProps,
+  "anchor" | "top" | "onClose" | "onAllSent" | "onShowThread"
+>;
 
 type ButtonProps = PanelProps & {
   // What keys anywhere in the panel open the review with, and the panel's ID.
@@ -41,24 +55,53 @@ type ButtonProps = PanelProps & {
 
 // The button that opens the review, as its key does, which says how many comments and replies are
 // pending, and the review, above it, until it's closed. Focus then goes back where it was, with the
-// lines selected then, but once the review shows a comment in its diff.
+// lines selected then, but once the review shows a comment, or a reply, in its diff.
 function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
   const { theme } = props;
   const label = reviewLabel(pendingCount(props));
   const button = useRef<View>(null);
-  const [anchor, setAnchor] = useState<Rect>();
-  const { keep, leave } = useFocusReturn(anchor !== undefined, panel);
+  const [at, setAt] = useState<{ anchor: Rect; top: number }>();
+  const isOpen = at !== undefined;
+  const shown = useLatest(isOpen);
+  const { keep, leave } = useFocusReturn(isOpen, panel);
   const { onOpened } = useContext(PullReadContext);
+  const threads = useContext(PullThreadsContext);
+
+  const place = useCallback(() => {
+    button.current?.measureInWindow((x, y, width, height) => {
+      setAt({ anchor: { x, y, width, height }, top: rectOf(panel).y });
+    });
+  }, [panel]);
 
   const open = useCallback(() => {
     keep();
     onOpened();
-    button.current?.measureInWindow((x, y, width, height) => {
-      setAnchor({ x, y, width, height });
-    });
-  }, [keep, onOpened, setAnchor]);
+    place();
+  }, [keep, onOpened, place]);
+
+  // What's typed on as it closes isn't for what gets focus back.
+  function closeItself(): void {
+    if (shown.current) {
+      ignoreTypedOn();
+    }
+
+    setAt(undefined);
+  }
 
   useLayoutEffect(() => keys.addOpener(open), [keys, open]);
+
+  // The button moves as the window's size changes.
+  useEffect(() => {
+    if (!isOpen) {
+      return () => {};
+    }
+
+    const heard = Dimensions.addEventListener("change", place);
+
+    return () => {
+      heard.remove();
+    };
+  }, [isOpen, place]);
 
   return (
     <>
@@ -73,16 +116,21 @@ function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
         dataSet={restMark}
         theme={theme}
       />
-      {anchor === undefined ? null : (
+      {at === undefined ? null : (
         <ReviewPanel
-          anchor={anchor}
+          {...at}
           onClose={() => {
-            setAnchor(undefined);
+            setAt(undefined);
           }}
+          onAllSent={closeItself}
           {...props}
           onShow={(comment, file) => {
             leave();
             props.onShow(comment, file);
+          }}
+          onShowThread={(thread, reply) => {
+            leave();
+            threads?.onShow(thread, reply);
           }}
         />
       )}
@@ -146,7 +194,8 @@ function NowhereNote({ written, onDiscard, theme }: NowhereNoteProps): ReactElem
   );
 }
 
-// The bar's parts: at its left, what the pull request stands at, and at its right, while what's being
+// The bar's parts: at its left, what the pull request stands at, and that the review's being posted, while
+// it is, and at its right, while what's being
 // written under a line shows under none, what says so, and what discards it, what restores the review
 // last sent, while it can be, and while there's a review, what opens it. Pressing the pointer on it
 // leaves focus, and the lines selected, as they are in the panel, for the review to give back.
@@ -181,7 +230,7 @@ function Bar({
           borderColor: theme.colors.border,
           backgroundColor: theme.colors.surface1,
         },
-        standing: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" },
+        standing: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 6 },
       }),
     [theme, fonts],
   );
@@ -190,6 +239,7 @@ function Bar({
     <View nativeID={id} style={styles.bar}>
       <View style={styles.standing}>
         <StandingButton onPull={onPull} theme={theme} />
+        <PostingNote attempts={props.attempts} theme={theme} />
       </View>
       <NowhereNote written={writtenNowhere} onDiscard={onDiscardWritten} theme={theme} />
       {restorable === undefined ? null : (

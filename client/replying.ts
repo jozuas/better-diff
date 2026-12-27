@@ -21,12 +21,13 @@ export interface KeptReplies {
 export const KeptRepliesContext = createContext<KeptReplies | undefined>(undefined);
 
 // A reply being written to a thread, by its ID on GitHub: a new one, or an edit of the one with the id,
-// with what that said as it started, at the thread's end, under its line, or where the sidebar lists it.
+// with what that said as it started, at the thread's end, under its line, or where the sidebar lists it,
+// or an edit where the review lists the reply.
 export interface Replying {
   thread: string;
   id: number | undefined;
   said: string;
-  where: "line" | "list";
+  where: "line" | "list" | "review";
   // Whether it was started with focus on the thread's row in the sidebar, which focus goes back to once
   // it's saved or left.
   fromRow?: boolean;
@@ -64,8 +65,8 @@ export function repliesOn(replies: readonly Reply[], page: string | undefined): 
   return replies.filter(({ pullRequest }) => pullRequest === page);
 }
 
-// What's being written there to the thread with the ID, if anything: under its line, or where the
-// sidebar lists it.
+// What's being written there to the thread with the ID, if anything: under its line, where the sidebar
+// lists it, or in the review.
 export function writtenThere(
   replying: Replying | undefined,
   thread: string,

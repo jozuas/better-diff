@@ -10,7 +10,7 @@ import { pullRequestRpc } from "../shared/pull-request";
 import type { GivenBases, Picked } from "./comparison";
 import { isTold, onceTold } from "./keeping-base";
 import type { Keeping } from "./keeping-base";
-import { pullRequestAsked, pullRequestQuery } from "./pull-request";
+import { isPullRequestKnown, pullRequestAsked, pullRequestQuery } from "./pull-request";
 
 // Changes what a tab picked, from what it has picked then.
 type ChangePicked = (change: (picked: Picked) => Picked) => void;
@@ -20,6 +20,8 @@ type ChangePicked = (change: (picked: Picked) => Picked) => void;
 // why it couldn't.
 export interface BasesState {
   given: GivenBases;
+  // Whether it's known which pull request the branch has, or that it has none.
+  isPullRequestKnown: boolean;
   onKeep: (keeping: Keeping, onPicked: ChangePicked) => void;
 }
 
@@ -67,6 +69,7 @@ export function WorkspaceBases({ workspace, directory, children }: WorkspaceBase
     <>
       {children({
         given: { bases, pullRequest: pullRequestAsked(pullRequest) },
+        isPullRequestKnown: isPullRequestKnown(pullRequest),
         onKeep: (keeping, onPicked) => {
           mutate({ keeping, onPicked });
         },

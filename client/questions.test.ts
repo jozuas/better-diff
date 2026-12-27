@@ -90,7 +90,11 @@ test("each comment and each reply has a button of its own that deletes it, under
     fc.property(fc.uniqueArray(fc.nat()), (ids) => {
       const buttons = ids
         .flatMap((id) => [id, replyKey(id)])
-        .flatMap((id) => [deleteButton("line", id), deleteButton("list", id)]);
+        .flatMap((id) => [
+          deleteButton("line", id),
+          deleteButton("list", id),
+          deleteButton("review", id),
+        ]);
 
       expect(new Set(buttons).size).toBe(buttons.length);
     }),

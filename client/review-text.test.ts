@@ -10,22 +10,31 @@ import {
   pendingSaid,
   reviewLabel,
   reviewTitle,
-  sendLabel,
   writtenNowhereSaid,
 } from "./review-text";
 
 const pendingOne = { path: "a.txt", side: "new", line: 1, id: 1, body: "Why?" } as const;
 
-test("the buttons say how many comments are pending, and whether they're being sent, or posted", () => {
-  expect([reviewLabel(3), reviewTitle(3)]).toStrictEqual(["Review (3)", "REVIEW · 3 PENDING"]);
-  expect([reviewLabel(0), reviewTitle(0)]).toStrictEqual(["Review", "REVIEW"]);
-  expect(
-    [
-      { sending: false, isPosting: false },
-      { sending: true, isPosting: false },
-      { sending: true, isPosting: true },
-    ].map(sendLabel),
-  ).toStrictEqual(["Send feedback", "Sending feedback", "Posting review"]);
+test("the button that opens the review says how many are pending, if any is", () => {
+  expect([reviewLabel(3), reviewLabel(0)]).toStrictEqual(["Review (3)", "Review"]);
+});
+
+test("the review's headed with the pull request it's of, if any, and what's pending", () => {
+  const { pullRequest: none } = { pullRequest: undefined };
+  const nothing = { comments: [], replies: [] };
+  const two = { comments: [pendingOne, pendingOne], replies: [replyOf()] };
+
+  expect([
+    reviewTitle(nothing, none),
+    reviewTitle(nothing, { number: 12 }),
+    reviewTitle(two, none),
+    reviewTitle(two, { number: 12 }),
+  ]).toStrictEqual([
+    "REVIEW",
+    "REVIEW OF #12",
+    "REVIEW · 2 comments, 1 reply",
+    "REVIEW OF #12 · 2 comments, 1 reply",
+  ]);
 });
 
 test("replies are pending beside the comments, and each are counted by what they're called", () => {

@@ -14,10 +14,11 @@ import type { ListFocus, ListPlace } from "./list-focus";
 import { ListedPending } from "./listed-pending";
 import { paseoMonospace, useListedStyles } from "./listed-styles";
 import type { ListedStyles } from "./listed-styles";
+import { plainText } from "./plain-text";
 import { placeNote } from "./posting-said";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
-import { fileOf, lineLabel, lineNote, linkLabel } from "./review-list";
+import { fileOf, lineLabel, lineNote, lineTag, linkLabel } from "./review-list";
 import type { ListedComment, ListedFile, ShownFile } from "./review-list";
 
 interface Showing {
@@ -28,18 +29,52 @@ interface Showing {
 
 interface CommentLinkProps extends Showing {
   listed: ListedComment;
-  // Where each comment goes on the branch's pull request, by its id, as far as it's known.
+  // Where each comment goes on the branch's pull request, by its id, as far as it's known, and whether
+  // that matters less than what else there is to do with them.
   places: ReadonlyMap<number, CommentPlace> | undefined;
+  isQuiet: boolean;
+  // How wide the column of the lines' numbers is.
+  numbers: number;
   styles: ListedStyles;
 }
 
-// The comment's line, its number, marked as removed or added, and as staged or committed, and its
-// text, or what's said of it, and what the comment says, which shows the comment in the diff that
-// has its line where it can, and what there is to say of where it goes on the pull request.
-function CommentLink({ listed, places, onShow, canShow, styles }: CommentLinkProps): ReactElement {
+// What there is to say after a comment's line, if anything.
+function LineTag({
+  listed,
+  styles,
+}: Pick<CommentLinkProps, "listed" | "styles">): ReactElement | null {
+  const tag = lineTag(listed);
+
+  return tag === undefined ? null : <Text style={styles.quiet}>{tag}</Text>;
+}
+
+type PlaceNoteProps = Pick<CommentLinkProps, "isQuiet" | "styles"> & {
+  at: CommentPlace | undefined;
+};
+
+// What there is to say of where a comment goes on the pull request, if anything.
+function PlaceNote({ at, isQuiet, styles }: PlaceNoteProps): ReactElement | null {
+  const note = placeNote(at);
+
+  return note === undefined ? null : (
+    <Text style={isQuiet ? styles.quiet : styles.note}>{note}</Text>
+  );
+}
+
+// The comment's line, its number, marked as removed or added, and its text, or what's said of it, and
+// what else has it, and what the comment says, as text, which shows the comment in the diff that has its
+// line where it can, and what there is to say of where it goes on the pull request.
+function CommentLink({
+  listed,
+  places,
+  isQuiet,
+  numbers,
+  onShow,
+  canShow,
+  styles,
+}: CommentLinkProps): ReactElement {
   const { comment } = listed;
   const file = fileOf(listed);
-  const note = placeNote(places?.get(comment.id));
 
   return (
     <Hoverable
@@ -56,15 +91,16 @@ function CommentLink({ listed, places, onShow, canShow, styles }: CommentLinkPro
       {({ hovered }) => (
         <View style={[styles.content, hovered && styles.hovered]}>
           <View dataSet={paseoMonospace} style={styles.line}>
-            <Text style={styles.number}>{lineLabel(listed)}</Text>
+            <Text style={[styles.number, { minWidth: numbers }]}>{lineLabel(listed)}</Text>
             <Text numberOfLines={1} style={styles.code}>
-              {lineNote(listed.placed)}
+              {lineNote(listed)}
             </Text>
+            <LineTag listed={listed} styles={styles} />
           </View>
           <Text numberOfLines={3} style={styles.body}>
-            {comment.body}
+            {plainText(comment.body)}
           </Text>
-          {note === undefined ? null : <Text style={styles.note}>{note}</Text>}
+          <PlaceNote at={places?.get(comment.id)} isQuiet={isQuiet} styles={styles} />
         </View>
       )}
     </Hoverable>
@@ -84,7 +120,7 @@ interface ReviewedCommentProps extends CommentLinkProps, Listing {
   theme: PluginTheme;
 }
 
-// Where a comment is edited, there in the list. Focus goes back to it from an edit its key started.
+// Where a comment is edited, there in the list. Focus goes back to it once it's saved or left.
 function ListedEditor({
   listed: { comment, target },
   review,
@@ -135,6 +171,7 @@ function ListedRow({
   return (
     <ListedPending
       place={comment.id}
+      where="review"
       label="Pending review comment"
       edit="Edit review comment"
       face={deleteComment}
@@ -160,6 +197,8 @@ function ListedRow({
       <CommentLink
         listed={listed}
         places={props.places}
+        isQuiet={props.isQuiet}
+        numbers={props.numbers}
         onShow={onShow}
         canShow={canShow}
         styles={styles}

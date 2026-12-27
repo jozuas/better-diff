@@ -54,11 +54,13 @@ const find = { key: "f", primary: true } as const;
 const findNext = { key: "g", primary: true, mac: true } as const;
 const findPrevious = { ...findNext, shift: true } as const;
 const f3 = { key: "F3", mac: false } as const;
+const primaryEnter = { ...enter, primary: true } as const;
 const shiftF3 = { ...f3, shift: true } as const;
 
 // Every key the panel hears, by the place focus is in and the command it gives there. None takes
 // Cmd or Ctrl, which Paseo's own shortcuts take, but the find bar's ⌘F and ⌘G, or Ctrl+F
-// elsewhere, which Paseo leaves free and other apps find with. None takes `?` either, which shows
+// elsewhere, which Paseo leaves free and other apps find with, and ⌘↩, or Ctrl+Enter, in the review,
+// which is open over the rest of Paseo. None takes `?` either, which shows
 // Paseo's list of its shortcuts.
 const bindings = [
   { place: "row", command: "down", chords: [down] },
@@ -127,7 +129,14 @@ const bindings = [
   { place: "thread", command: "fold", chords: [left] },
   { place: "thread", command: "toLines", chords: [escape] },
   { place: "thread", command: "onGitHub", chords: [onGitHub] },
+  { place: "review", command: "submit", chords: [primaryEnter] },
+  { place: "message", command: "submit", chords: [enter] },
   { place: "message", command: "intoList", chords: [down] },
+  { place: "verdict", command: "nextVerdict", chords: [right] },
+  { place: "verdict", command: "previousVerdict", chords: [left] },
+  { place: "verdict", command: "submit", chords: [enter] },
+  { place: "verdict", command: "down", chords: [down] },
+  { place: "verdict", command: "up", chords: [up] },
   { place: "reviewItem", command: "down", chords: [down] },
   { place: "reviewItem", command: "up", chords: [up] },
   { place: "reviewItem", command: "show", chords: [right] },
@@ -195,11 +204,11 @@ type Binding = (typeof bindings)[number];
 
 // Where focus is: a file's row, a commit's or a group's heading in the sidebar, the filter, a bar in
 // the diff, or a hunk's selected lines, a comment pending on some of them, or a thread of the pull
-// request's, the review's message, a comment or a reply that's listed, a thread the sidebar lists, or
-// what else it does of the pull request, a file's menu, the note threads are sent to an agent with, a
-// picker of the base or the head, the find bar, or anywhere in the panel, nowhere in it that keys act
-// on, as on the panel itself after a click on empty space in it, and anywhere in it while a button asks
-// its question, before anything in it hears the key.
+// request's, anywhere in the review, its message, its verdict, a comment or a reply that's listed, a
+// thread the sidebar lists, or what else it does of the pull request, a menu, the note threads are sent
+// to an agent with, a picker of the base or the head, the find bar, or anywhere in the panel, nowhere
+// in it that keys act on, as on the panel itself after a click on empty space in it, and anywhere in it
+// while a button asks its question, before anything in it hears the key.
 export type Place = Binding["place"];
 
 export type Command = Binding["command"];
@@ -238,6 +247,9 @@ const once: ReadonlySet<Command | undefined> = new Set<Command | undefined>([
   "more",
   "moreFile",
   "keep",
+  "submit",
+  "nextVerdict",
+  "previousVerdict",
 ]);
 
 // Whether the key types letters, none of them Latin, as a key of a Cyrillic keyboard does.

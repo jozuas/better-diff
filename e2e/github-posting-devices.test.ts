@@ -5,8 +5,8 @@ import { showTab } from "./commits";
 import { askAbout, openDiscussed, threadSaying } from "./discussed";
 import { expect, test } from "./fixtures";
 import { button } from "./panel";
-import { confirmPost, openMenu, postNotice, pullItem } from "./posting";
-import { comment, editor, openReview, pending } from "./review";
+import { confirmButton, notice, postAs, postButton, postQuestion } from "./posting";
+import { comment, editor, openReview, pending, review } from "./review";
 import { buttonIn } from "./threads";
 
 test("two devices that post the same review at once post it once", async ({
@@ -24,13 +24,15 @@ test("two devices that post the same review at once post it once", async ({
   await otherDevice.app.openPanel();
   await Promise.all(
     pages.map(async (each) => {
-      await openMenu(each, await openReview(each, 1));
-      await pullItem(each, "Comment").click();
+      await postButton(await openReview(each, 1)).click();
+      await expect(postQuestion(review(each))).toHaveText(
+        `Post 1 comment to ${pull.repository} #12, as ${viewer}?`,
+      );
     }),
   );
   await Promise.all(
     pages.map(async (each) => {
-      await pullItem(each, `Confirm: post 1 comment as ${viewer}?`).click();
+      await confirmButton(review(each)).click();
     }),
   );
 
@@ -72,15 +74,14 @@ test("a review isn't posted where another device has edited a comment of it mean
   const release = await pull.hold("addPullRequestReview");
   const opened = await openReview(page, 1);
 
-  await openMenu(page, opened);
-  await confirmPost(page, "Comment", `Confirm: post 1 comment as ${viewer}?`);
+  await postAs(opened, "Comment", `Post 1 comment to ${pull.repository} #12, as ${viewer}?`);
   await pull.askedFor("addPullRequestReview");
   await edit(other, "Not needed", "Needed after all");
   await button(other, "Save review comment").click();
   await expect(pending(opened, "Needed after all")).toBeVisible();
   await release();
 
-  await expect(postNotice(opened)).toContainText("changed meanwhile");
+  await expect(notice(opened, "changed meanwhile")).toBeVisible();
   await expect(pending(opened, "Needed after all")).toBeVisible();
   expect(await pull.reviews()).toMatchObject([{ author: "bob" }]);
 });
@@ -100,8 +101,11 @@ test("an edit another device has started of a comment that's posted since is ove
   await otherDevice.app.openPanel();
   await showTab(other, "Commits");
   await edit(other, "Not needed", "Said too late");
-  await openMenu(page, await openReview(page, 1));
-  await confirmPost(page, "Comment", `Confirm: post 1 comment as ${viewer}?`);
+  await postAs(
+    await openReview(page, 1),
+    "Comment",
+    `Post 1 comment to ${pull.repository} #12, as ${viewer}?`,
+  );
   await expect(threadSaying(page, viewer, "Not needed")).toBeVisible();
 
   await expect(editor(other)).toHaveCount(0);

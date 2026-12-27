@@ -20,6 +20,8 @@ interface PullRequestReadProps {
   directory: string;
   // The pull request of the branch checked out, if it has one, once it's been asked for.
   pullRequest: PullRequest | null | undefined;
+  // Whether that's known, rather than not yet read, or the last branch's.
+  isKnown: boolean;
   // What shows it.
   children: ReactNode;
 }
@@ -56,6 +58,7 @@ function useResolving(refresh: () => Promise<void>): Resolving {
 export function PullRequestRead({
   directory,
   pullRequest: asked,
+  isKnown,
   children,
 }: PullRequestReadProps): ReactElement {
   const pullRequest = onGitHub(asked);
@@ -82,8 +85,9 @@ export function PullRequestRead({
   const resolved = useSyncExternalStore(subscribe, state);
 
   const read = useMemo(
-    () => pullRead(pullRequest, data, resolved, { onRefresh, onOpened, onResolve: resolve }),
-    [pullRequest, data, resolved, onRefresh, onOpened, resolve],
+    () =>
+      pullRead(pullRequest, data, resolved, { isKnown, onRefresh, onOpened, onResolve: resolve }),
+    [pullRequest, data, resolved, isKnown, onRefresh, onOpened, resolve],
   );
 
   return (

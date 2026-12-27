@@ -239,7 +239,7 @@ test("a committed file the uncommitted changes rename is commented on as they ha
   const opened = await openReview(page, 1);
 
   await expect(opened.getByRole("list")).toHaveAccessibleName("b.txt");
-  await expect(pending(opened, "Why uppercase?")).toContainText(/^3 staged\s*BRAVO/u);
+  await expect(pending(opened, "Why uppercase?")).toContainText(/^3\s*BRAVO\s*Why/u);
   expect(status(repository)).toBe("R  a.txt -> b.txt\n");
 });
 

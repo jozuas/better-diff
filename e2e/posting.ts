@@ -11,7 +11,7 @@ import { answerInPage } from "./answering";
 import { expect } from "./fixtures";
 import { button } from "./panel";
 import { answerPullRequest } from "./pull-request";
-import { agentMenu, review, sendButton } from "./review";
+import { review } from "./review";
 
 type Posted = RpcInput<typeof postReviewRpc>;
 
@@ -26,8 +26,9 @@ interface Pull {
   placeOf: ((comment: ReviewComment) => CommentPlace) | null;
   // What comes of posting a review to it: by default, all of it's posted.
   post: (posted: Posted) => Posting | Promise<Posting>;
-  // Whether what posting left where it stopped in between is settled.
-  isSettled: boolean;
+  // What came of the attempt to post that stopped in between, once that's settled: by default, there's
+  // none.
+  settled: RpcOutput<typeof settlePostingRpc>;
 }
 
 // What a test sees of the pull request, and changes of it.
@@ -39,10 +40,6 @@ export interface OnPull {
   // posting to be settled.
   asked: () => Record<"reads" | "places" | "settles", number>;
 }
-
-const settled = { isSettled: true, came: null } as const;
-
-const unsettled = { isSettled: false, attempt: null } as const;
 
 // An answer that never comes.
 async function never(): Promise<never> {
@@ -86,7 +83,7 @@ export async function onPull(page: Page, given: Partial<Pull> = {}): Promise<OnP
     threadPlaces: [],
     placeOf: onItsLine,
     post: allPosted,
-    isSettled: true,
+    settled: { isSettled: true, came: null },
     ...given,
   };
 
@@ -118,7 +115,7 @@ export async function onPull(page: Page, given: Partial<Pull> = {}): Promise<OnP
   await answerInPage(page, settlePostingRpc, () => {
     asked.settles += 1;
 
-    return pull.isSettled ? settled : unsettled;
+    return pull.settled;
   });
   await answerInPage(page, postReviewRpc, async (posted) => {
     posts.push(posted);
@@ -137,22 +134,6 @@ export async function onPull(page: Page, given: Partial<Pull> = {}): Promise<OnP
   };
 }
 
-// The part of the menu Send feedback opens that posts the review.
-export function pullMenu(page: Page): Locator {
-  return agentMenu(page).getByRole("group", { name: "Pull request #12", exact: true });
-}
-
-// Its item with the name, as `Comment`, or what it asks once it's chosen.
-export function pullItem(page: Page, name: string): Locator {
-  return pullMenu(page).getByRole("menuitem", { name, exact: true });
-}
-
-// Posts the review from its open menu, with the verdict, by what it asks then.
-export async function confirmPost(page: Page, verdict: string, question: string): Promise<void> {
-  await pullItem(page, verdict).click();
-  await pullItem(page, question).click();
-}
-
 // Opens the review while nothing's pending, from the bar under the diff.
 export async function openEmptyReview(page: Page): Promise<Locator> {
   await button(page, "Review").click();
@@ -161,13 +142,53 @@ export async function openEmptyReview(page: Page): Promise<Locator> {
   return review(page);
 }
 
-// Opens the menu Send feedback opens, once it can be.
-export async function openMenu(page: Page, opened: Locator): Promise<void> {
-  await sendButton(opened).click();
-  await expect(agentMenu(page)).toBeVisible();
+type VerdictName = "Comment" | "Approve" | "Request changes";
+
+// What the button that asks to post a review with each verdict says, and the one that confirms it.
+const verdictButtons: Record<VerdictName, { asks: string; confirms: string }> = {
+  Comment: { asks: "Post comment\u2026", confirms: "Post" },
+  Approve: { asks: "Approve\u2026", confirms: "Approve" },
+  "Request changes": { asks: "Request changes\u2026", confirms: "Request changes" },
+};
+
+function named(opened: Locator, name: string): Locator {
+  return opened.getByRole("button", { name, exact: true });
 }
 
-// What the review says of posting it, over the buttons that send it.
-export function postNotice(opened: Locator): Locator {
-  return opened.getByRole("status");
+// The review's button that asks to post it with the verdict.
+export function postButton(opened: Locator, verdict: VerdictName = "Comment"): Locator {
+  return named(opened, verdictButtons[verdict].asks);
+}
+
+// The button that confirms it, once that's asked.
+export function confirmButton(opened: Locator, verdict: VerdictName = "Comment"): Locator {
+  return named(opened, verdictButtons[verdict].confirms);
+}
+
+export function verdictOption(opened: Locator, verdict: VerdictName): Locator {
+  return opened
+    .getByRole("radiogroup", { name: "Verdict", exact: true })
+    .getByRole("radio", { name: verdict, exact: true });
+}
+
+// What's asked before the review's posted, in place of its buttons, whatever it asks.
+export function postQuestion(opened: Locator): Locator {
+  return opened.getByRole("alert").filter({ hasText: /, as \w+\?/u });
+}
+
+// Posts the review with the verdict, once it asks what's to be asked then.
+export async function postAs(
+  opened: Locator,
+  verdict: VerdictName,
+  question: string,
+): Promise<void> {
+  await verdictOption(opened, verdict).click();
+  await postButton(opened, verdict).click();
+  await expect(postQuestion(opened)).toContainText(question);
+  await confirmButton(opened, verdict).click();
+}
+
+// What the review says at its top, of those things the one that says the words.
+export function notice(opened: Locator, said: RegExp | string): Locator {
+  return opened.getByRole("status").or(opened.getByRole("alert")).filter({ hasText: said });
 }

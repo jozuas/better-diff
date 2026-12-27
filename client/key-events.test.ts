@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { atRest, caretAtEnd, handled, heard, restMark, takesText } from "./key-events";
+import { atRest, caretAtEnd, handled, heard, isHeldEnter, restMark, takesText } from "./key-events";
 import type { KeyEvent } from "./key-events";
 import type { Place } from "./keymap";
 
@@ -55,6 +55,21 @@ test("a key gives the command it does in the place", () => {
 test("a key held down whose command runs once is held, and one whose command runs again isn't", () => {
   expect(heard("bar", keyed("Backspace", { repeat: true }), false)).toBe("held");
   expect(heard("bar", keyed("ArrowDown", { repeat: true }), false)).toBe("down");
+  expect([
+    heard("message", keyed("Enter", { repeat: true }), false),
+    heard("verdict", keyed("Enter", { repeat: true }), false),
+    heard("verdict", keyed("ArrowRight", { repeat: true }), false),
+    heard("verdict", keyed("ArrowLeft", { repeat: true }), false),
+  ]).toStrictEqual(["held", "held", "held", "held"]);
+});
+
+test("holding Enter down is told apart from other keys, from its first press, and from Shift+Enter, which goes on typing new lines", () => {
+  expect([
+    isHeldEnter(keyed("Enter", { repeat: true })),
+    isHeldEnter(keyed("Enter")),
+    isHeldEnter(keyed("Enter", { repeat: true, shiftKey: true })),
+    isHeldEnter(keyed("ArrowDown", { repeat: true })),
+  ]).toStrictEqual([true, false, false, false]);
 });
 
 test("keys typed into a text field give no command, but in the filter, the find bar, a picker of the base or the head, the review's message, and the note to an agent", () => {
@@ -78,7 +93,8 @@ test("keys typed into a text field give no command, but in the filter, the find 
     heard("picker", keyed("ArrowUp", input), false),
     heard("message", keyed("ArrowDown", input), false),
     heard("sendNote", keyed("ArrowDown", input), false),
-  ]).toStrictEqual(["first", "next", "down", "up", "intoList", "down"]);
+    heard("message", keyed("Enter", input), false),
+  ]).toStrictEqual(["first", "next", "down", "up", "intoList", "down", "submit"]);
 });
 
 test("a key with Cmd or Ctrl, which types nothing, gives its command in a text field too", () => {
@@ -88,7 +104,10 @@ test("a key with Cmd or Ctrl, which types nothing, gives its command in a text f
     heard("panel", keyed("f", { ...input, metaKey: true }), true),
     heard("panel", keyed("f", { ...input, ctrlKey: true }), false),
     heard("panel", keyed("f", input), true),
-  ]).toStrictEqual(["find", "find", undefined]);
+    heard("review", keyed("Enter", { ...input, metaKey: true }), true),
+    heard("review", keyed("Enter", { ...input, ctrlKey: true }), false),
+    heard("review", keyed("Enter", input), false),
+  ]).toStrictEqual(["find", "find", undefined, "submit", "submit", undefined]);
 });
 
 test("the find bar's keys give their commands as they are on a Mac, or elsewhere", () => {

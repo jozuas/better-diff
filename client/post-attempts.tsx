@@ -1,31 +1,50 @@
 import { useRpc } from "@getpaseo/plugin/client";
+import { useToast } from "@getpaseo/plugin/client/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
-import { useContext, useMemo, useState } from "react";
+import { useCallback, useContext, useMemo, useState } from "react";
 import { View } from "react-native";
 
 import { settlePostingRpc } from "../shared/posting";
+import type { Verdict } from "../shared/posting";
 import { oneAtATime } from "./one-at-a-time";
 import { settledAsked, settledQuery } from "./posting-queries";
-import type { Notice } from "./posting-said";
+import type { Settled, Settling } from "./posting-queries";
+import { cameSaid } from "./posting-said";
+import { openness, sayingOf, toastOptions } from "./posting-told";
+import type { ReviewNotice, Told } from "./posting-told";
 import { PullReadContext } from "./pull-context";
+import { pullKey } from "./pull-request";
+import type { Trying } from "./review-view";
 import { isShown } from "./shown";
 
+// What an attempt to send or post the review came to: what to say of it, if anything yet, and whether
+// that was all of it, so that the review closes.
+interface AttemptEnd {
+  told: Told | undefined;
+  isOver: boolean;
+}
+
 // The attempts to send a workspace's review to an agent, or post it to its pull request, which outlive
-// the review's panel, each made alone.
-export interface Attempts {
-  // Whether one's being made, and what makes one, unless another is.
-  sending: boolean;
-  onSending: (send: () => Promise<void>) => Promise<void>;
-  // Whether it posts the review, and what makes one that does.
-  isPosting: boolean;
-  onPosting: (post: () => Promise<Notice | undefined>) => Promise<void>;
-  // What there is to say of the last that posted it, until the next.
-  last: Notice | undefined;
-  // Whether what they left where they stopped in between is settled: undefined until it's been asked.
-  isSettled: boolean | undefined;
-  // Has it not be settled until it's asked again, as once the review may have been posted.
-  onUnsettled: () => void;
+// the review's panel, each made alone, with what else of it does.
+export interface Attempts extends Trying {
+  // What makes one that sends it, unless another's being made.
+  onSending: (send: () => Promise<AttemptEnd>) => Promise<void>;
+  // What makes one that posts it.
+  onPosting: (post: () => Promise<AttemptEnd>) => Promise<void>;
+  // Says it in the review while that's open, and else in a toast.
+  tell: (told: Told) => void;
+  // Has nothing more be said of the last.
+  onDismiss: () => void;
+  // Has what's told be told in the review until the function it returns is called.
+  onOpen: () => () => void;
+  // Whether what they left where they stopped in between is settled.
+  settled: Settled;
+  // Has it not be until it's asked again what came of the attempt with the ID, or with none, of the
+  // first there is, as once the review may have been posted.
+  onUnsettled: (attempt: string | null) => void;
+  // Changes the verdict to post it with, or has it be what it starts as.
+  onVerdict: (verdict?: Verdict) => void;
 }
 
 interface PostAttemptsProps {
@@ -34,24 +53,75 @@ interface PostAttemptsProps {
   children: (attempts: Attempts) => ReactNode;
 }
 
+// A value of the pull request the branch has now, which is none once it has another.
+function useOf<Value>(pull: string): [Value | undefined, (value?: Value) => void] {
+  const [kept, setKept] = useState<{ pull: string; value: Value | undefined }>();
+
+  const keep = useCallback(
+    (value?: Value) => {
+      setKept({ pull, value });
+    },
+    [pull],
+  );
+
+  return [kept?.pull === pull ? kept.value : undefined, keep];
+}
+
 // The attempts made in the panel. As it opens, what those before left where they stopped in between is
 // settled, once the workspace's pull request is known, and while it can't be, it's tried again, but
-// while Paseo hides the panel. Once it can, the pull request's threads are read again.
+// while Paseo hides the panel. Once it can, what came of it is said, and the pull request's threads are
+// read again.
 export function PostAttempts({ workspace, children }: PostAttemptsProps): ReactElement {
   const { pullRequest, onRefresh } = useContext(PullReadContext);
   const client = useQueryClient();
+  const toast = useToast();
   const settle = useRpc(settlePostingRpc);
   const [shows, setShows] = useState(false);
   const [sending, setSending] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
-  const [last, setLast] = useState<Notice>();
+  const { isOpen, open: onOpen } = useMemo(() => openness(), []);
   const attempts = useMemo(() => oneAtATime(setSending), []);
+  const pull = pullKey(pullRequest);
+  const [last, setLast] = useOf<ReviewNotice>(pull);
+  const [verdict, onVerdict] = useOf<Verdict>(pull);
 
-  const query = settledQuery(workspace, pullRequest, shows, settle, () => {
+  function tellIn(told: Told, showsReview: boolean): void {
+    const { toasts, last: kept } = sayingOf(told, showsReview);
+
+    for (const toasted of toasts) {
+      toast.show(toasted.toast, toastOptions(toasted));
+    }
+
+    setLast(kept);
+  }
+
+  function tell(told: Told): void {
+    tellIn(told, isOpen());
+  }
+
+  const query = settledQuery(workspace, pullRequest, shows, settle, (came, of) => {
+    tell(cameSaid(came, of));
+
+    if (came?.kind === "posted") {
+      onVerdict();
+    }
+
     void onRefresh();
   });
 
   const settled = useQuery(query);
+
+  async function run(attempt: () => Promise<AttemptEnd>): Promise<void> {
+    await attempts.run(async () => {
+      setLast();
+
+      const { told, isOver } = await attempt();
+
+      if (told !== undefined) {
+        tellIn(told, isOpen() && !isOver);
+      }
+    });
+  }
 
   return (
     <View
@@ -61,26 +131,34 @@ export function PostAttempts({ workspace, children }: PostAttemptsProps): ReactE
     >
       {children({
         sending,
-        onSending: attempts.run,
+        onSending: run,
         isPosting,
         onPosting: async (post) => {
-          await attempts.run(async () => {
+          await run(async () => {
             setIsPosting(true);
-            setLast(undefined);
 
             try {
-              setLast(await post());
+              return await post();
             } finally {
               setIsPosting(false);
             }
           });
         },
+        tell,
         last,
-        isSettled: settledAsked(settled),
-        onUnsettled: () => {
-          client.setQueryData(query.queryKey, false);
+        onDismiss: () => {
+          setLast();
+        },
+        onOpen,
+        settled: settledAsked(settled),
+        onUnsettled: (attempt) => {
+          const left: Settling = { isSettled: false, attempt };
+
+          client.setQueryData(query.queryKey, left);
           void client.invalidateQueries({ queryKey: query.queryKey });
         },
+        verdict: verdict ?? "COMMENT",
+        onVerdict,
       })}
     </View>
   );

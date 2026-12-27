@@ -1,3 +1,4 @@
+import type { PullRequest } from "../shared/pull-request";
 import type { Reply } from "../shared/replies";
 import type { ReviewComment, SentReview } from "./comments";
 import type { WrittenNowhere } from "./placing";
@@ -18,12 +19,14 @@ function counted(count: number, one: string, several: string): string[] {
   return count === 0 ? [] : [`${count} ${count === 1 ? one : several}`];
 }
 
+// That many comments and replies.
+function pendingParts(comments: number, replies: number): string[] {
+  return [...counted(comments, "comment", "comments"), ...counted(replies, "reply", "replies")];
+}
+
 // What's said of that many comments and replies pending, as on a workspace's row in Paseo's sidebar.
 export function pendingSaid(comments: number, replies: number): string {
-  return [
-    ...counted(comments, "comment", "comments"),
-    ...counted(replies, "reply", "replies"),
-  ].join(" and ");
+  return pendingParts(comments, replies).join(" and ");
 }
 
 // What the button that opens the review says: how many are pending, if any is.
@@ -31,9 +34,15 @@ export function reviewLabel(pending: number): string {
   return pending === 0 ? "Review" : `Review (${pending})`;
 }
 
-// What the review's headed with: the same.
-export function reviewTitle(pending: number): string {
-  return pending === 0 ? "REVIEW" : `REVIEW · ${pending} PENDING`;
+// What the review's headed with: which pull request it's of, if any, and what's pending.
+export function reviewTitle(
+  { comments, replies }: PendingContents,
+  pullRequest: Pick<PullRequest, "number"> | undefined,
+): string {
+  const title = pullRequest === undefined ? "REVIEW" : `REVIEW OF #${pullRequest.number}`;
+  const pending = pendingParts(comments.length, replies.length).join(", ");
+
+  return pending === "" ? title : `${title} · ${pending}`;
 }
 
 // Whether there's a review to open: something pending, or a pull request that can be reviewed.
@@ -103,21 +112,6 @@ export const editorSaid: Record<"comment" | "reply", EditorSaid> = {
     button: "Reply",
   },
 };
-
-// What the button that sends feedback says, and while it's being sent, or posted to the pull request.
-export function sendLabel({
-  sending,
-  isPosting,
-}: {
-  sending: boolean;
-  isPosting: boolean;
-}): string {
-  if (isPosting) {
-    return "Posting review";
-  }
-
-  return sending ? "Sending feedback" : "Send feedback";
-}
 
 // What the button that discards the review says, or asks once it's pressed: where replies are pending,
 // with how many of each it deletes, as those show under the pull request's threads rather than among

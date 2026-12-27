@@ -80,34 +80,18 @@ export interface MenuItem {
   stays?: boolean;
 }
 
-// A section of a menu with a title, which says what its items are of, and under it, what there is to
-// say of them all, if anything.
-export interface TitledSection {
-  title: string;
-  note: string | undefined;
-  items: readonly MenuItem[];
-}
-
-export type MenuSection = readonly MenuItem[] | TitledSection;
-
-// A section as a menu shows it: its items, the index of the first of them among all the menu's, and
-// its title and what's said under that, if it has them.
+// A section as a menu shows it: its items, and the index of the first of them among all the menu's.
 interface ShownSection {
-  title: string | undefined;
-  note: string | undefined;
   items: readonly MenuItem[];
   start: number;
 }
 
 // The sections a menu shows: those that have an item.
-export function sectionsShown(sections: readonly MenuSection[]): ShownSection[] {
+export function sectionsShown(sections: readonly (readonly MenuItem[])[]): ShownSection[] {
   let start = 0;
 
-  return sections.flatMap((section) => {
-    const { title, note, items } =
-      "items" in section ? section : { title: undefined, note: undefined, items: section };
-
-    const shown = { title, note, items, start };
+  return sections.flatMap((items) => {
+    const shown = { items, start };
 
     start += items.length;
 
@@ -159,17 +143,25 @@ interface PanelPlacement {
   maxHeight: number;
 }
 
-// Where a panel opened from a button goes: above the button, its right edge at the button's, as wide as `width` where the window
-// leaves room for that, and no taller than the room above the button, with a margin to the window's
-// edges, and a gap to the button.
-export function panelPosition(button: Rect, window: Size, width: number): PanelPlacement {
+// Where a panel opened from a button goes: above the button, its right edge at the button's, or further
+// right where it would go past the window's left edge, as wide as `width` where the window leaves room
+// for that, and no taller than the room above the button, down from `top`, with a margin to that and to
+// the window's edges, and a gap to the button.
+export function panelPosition(
+  button: Rect,
+  window: Size,
+  width: number,
+  top: number,
+): PanelPlacement {
   const margin = 8;
   const gap = 6;
+  const wide = Math.min(width, window.width - 2 * margin);
+  const right = window.width - button.x - button.width;
 
   return {
-    right: Math.max(margin, window.width - button.x - button.width),
+    right: Math.max(margin, Math.min(right, window.width - margin - wide)),
     bottom: window.height - button.y + gap,
-    width: Math.min(width, window.width - 2 * margin),
-    maxHeight: Math.max(0, button.y - gap - margin),
+    width: wide,
+    maxHeight: Math.max(0, button.y - gap - margin - top),
   };
 }

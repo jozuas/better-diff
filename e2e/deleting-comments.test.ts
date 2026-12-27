@@ -80,7 +80,7 @@ test("deleting a comment in the review asks for confirmation, which Escape takes
 
   await expect(pending(opened, "Not needed")).toHaveCount(0);
   await expect(first).toBeVisible();
-  await expect(opened.getByText("REVIEW · 1 PENDING", { exact: true })).toBeVisible();
+  await expect(opened.getByText("REVIEW · 1 comment", { exact: true })).toBeVisible();
 });
 
 test("closing the review takes back what one of its buttons asks", async ({

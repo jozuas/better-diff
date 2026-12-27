@@ -22,6 +22,8 @@ import { onMac, useInsetFocusRing } from "./web";
 
 interface ListedPendingProps extends Pick<ItemKeys, "order" | "onShow" | "onDiscard"> {
   place: CommentKey;
+  // Whether it's by a thread's row in the sidebar, or in the review.
+  where: "list" | "review";
   label: string;
   // What its buttons are called.
   edit: string;
@@ -42,6 +44,7 @@ interface ListedPendingProps extends Pick<ItemKeys, "order" | "onShow" | "onDisc
 // on to what takes its place.
 export function ListedPending({
   place,
+  where,
   label,
   edit,
   face,
@@ -59,7 +62,7 @@ export function ListedPending({
   const id = useId();
   const element = useRef<View>(null);
   const { focused, handlers } = useBarFocus(id);
-  const button = deleteButton("list", place);
+  const button = deleteButton(where, place);
 
   useLayoutEffect(
     () =>

@@ -62,7 +62,7 @@ test("a line the branch removed is commented on as a line of where it left its b
 
   const opened = await openReview(page, 1);
 
-  await expect(pending(opened, body)).toContainText(/^−3 on origin\/main\s*bravo/u);
+  await expect(pending(opened, body)).toContainText(/^−3\s*bravo\s*on origin\/main/u);
 
   await button(page, "Show line 3 of a.txt").click();
 
@@ -107,7 +107,7 @@ test("a comment on a line the branch removed follows it as the branch is rebased
 
   const opened = await openReview(page, 1);
 
-  await expect(pending(opened, body)).toContainText(/^−4 on origin\/main\s*bravo/u);
+  await expect(pending(opened, body)).toContainText(/^−4\s*bravo\s*on origin\/main/u);
 
   rebaseOnto(repository, "first\nkept\nalpha\nBRAVO\ncharlie\n");
 
@@ -130,7 +130,7 @@ test("a comment on a line the branch removed stays on it whichever base a tab pi
 
   await expect(comparisonBar(page, "later...fix-login")).toBeVisible();
   await expect(pending(page, body)).toHaveCount(0);
-  await expect(pending(await openReview(page, 1), body)).toContainText(/^−3 on origin\/main/u);
+  await expect(pending(await openReview(page, 1), body)).toContainText(/^−3.*on origin\/main/u);
 
   await page.keyboard.press("Escape");
   await pressOn(page, "later", "later", "Shift+Enter");
@@ -143,7 +143,7 @@ test("a comment on a line the branch removed stays on it whichever base a tab pi
   await pressOn(page, "later", "same", "Shift+Enter");
   await expectBetween(page, body, "bravo", "BRAVO");
 
-  await expect(pending(await openReview(page, 1), body)).toContainText(/^−3 on same/u);
+  await expect(pending(await openReview(page, 1), body)).toContainText(/^−3.*on same/u);
 });
 
 test("a removed line of a comparison with a base picked for the tab has no comment button until that's the base kept for the branch, which the review is then against", async ({

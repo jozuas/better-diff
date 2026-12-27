@@ -20,9 +20,9 @@ export function askWith({ press }: Pick<Confirmation, "press">): Questions["ask"
   };
 }
 
-// Where a comment's shown, with its own button that deletes it: under its line, or in the review's
-// list.
-type Shown = "line" | "list";
+// Where a comment's shown, or a reply, with its own button that deletes it: under its line, by its
+// thread's row in the sidebar, or in the review.
+type Shown = "line" | "list" | "review";
 
 // What tells the button that deletes the comment, or the reply, where it's shown, apart from the
 // panel's other buttons.

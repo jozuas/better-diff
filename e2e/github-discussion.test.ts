@@ -5,7 +5,7 @@ import { showTab } from "./commits";
 import { askAbout, openDiscussed } from "./discussed";
 import { expect, test } from "./fixtures";
 import { button, line } from "./panel";
-import { confirmPost, openMenu } from "./posting";
+import { postAs } from "./posting";
 import { openReview } from "./review";
 import { buttonIn, expectDown, pendingReply, reply, threadOf } from "./threads";
 
@@ -105,8 +105,11 @@ test("a thread someone else resolves shows a reply pending to it still, which is
   await expect(buttonIn(bobs, "Resolved by ada")).toBeVisible();
   await expect(pendingReply(bobs, "So it's heard")).toBeVisible();
 
-  await openMenu(page, await openReview(page, 1));
-  await confirmPost(page, "Comment", `Confirm: post 1 reply as ${viewer}?`);
+  await postAs(
+    await openReview(page, 1),
+    "Comment",
+    `Post 1 reply to ${pull.repository} #12, as ${viewer}?`,
+  );
 
   await expect(bobs).toContainText("So it's heard");
   await expect(pendingReply(page, "So it's heard")).toHaveCount(0);

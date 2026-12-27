@@ -116,7 +116,7 @@ test("a comment on a committed line of a file whose uncommitted changes only cha
   const opened = await openReview(page, 1);
 
   await expect(opened.getByRole("list")).toHaveAccessibleName("a.txt");
-  await expect(pending(opened, "Why uppercase?")).toContainText(/^\+3 committed\s*BRAVO/u);
+  await expect(pending(opened, "Why uppercase?")).toContainText(/^\+3\s*BRAVO/u);
 
   await sendTo(page, opened, "Reviewer");
 

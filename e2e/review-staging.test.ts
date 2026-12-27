@@ -104,7 +104,7 @@ test("a staged line of a file the worktree has as a binary file since, of which 
 
   const opened = await openReview(page, 1);
 
-  await expect(pending(opened, "Keep three")).toContainText(/^3 staged\s*three/u);
+  await expect(pending(opened, "Keep three")).toContainText(/^3\s*three\s*Keep/u);
   expect(runGit(repository, ["show", ":a.txt"])).toBe("one\nTWO\nthree\n");
 });
 

@@ -26,16 +26,6 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       color: theme.colors.foregroundMuted,
     },
     list: { flexShrink: 1 },
-    footer: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-      padding: 8,
-      paddingLeft: 12,
-      borderTopWidth: 1,
-      borderColor: theme.colors.border,
-    },
-    spacer: { flex: 1 },
   });
 }
 

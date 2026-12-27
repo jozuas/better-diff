@@ -2,25 +2,10 @@ import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
 
 import type { Posting, Verdict } from "../shared/posting";
-import {
-  commentOn,
-  place,
-  placedComments,
-  placedPending,
-  placesOf,
-  postable,
-} from "../test/posting";
+import { placedComments, placedPending, placesOf, postable } from "../test/posting";
 import { threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
-import {
-  attemptId,
-  isAllPosted,
-  isUnsettled,
-  outcomeOf,
-  postableOf,
-  postButton,
-  refusalOf,
-} from "./posting";
+import { attemptId, endPosting, outcomeOf, postableOf, refusalOf } from "./posting";
 import type { Outcome, PostableReview } from "./posting";
 
 const { url } = threadsRead();
@@ -56,15 +41,15 @@ test("only the replies to the pull request's own threads are posted with it", ()
 
 const verdicts: readonly Verdict[] = ["COMMENT", "APPROVE", "REQUEST_CHANGES"];
 
-function refusals(review: PostableReview, isOwn: boolean): unknown[] {
-  return verdicts.map((verdict) => refusalOf(verdict, review, { isOwn }));
+function refusals(review: PostableReview, isLocked = false): unknown[] {
+  return verdicts.map((verdict) => refusalOf(verdict, review, { isLocked }));
 }
 
 test("a review with nothing in it can only approve, though it has comments that can't be posted, or a message of whitespace", () => {
   const nothing = ["nothing", undefined, "nothing"];
 
-  expect(refusals(postable(), false)).toStrictEqual(nothing);
-  expect(refusals(postable({ left: ["unpushed"], message: " \n" }), false)).toStrictEqual(nothing);
+  expect(refusals(postable())).toStrictEqual(nothing);
+  expect(refusals(postable({ left: ["unpushed"], message: " \n" }))).toStrictEqual(nothing);
 });
 
 test("a review with a comment, a reply or a message can be posted with any verdict", () => {
@@ -74,42 +59,16 @@ test("a review with a comment, a reply or a message can be posted with any verdi
     postable({ message: "Hello" }),
   ];
 
-  expect(each.map((review) => refusals(review, false))).toStrictEqual(
+  expect(each.map((review) => refusals(review))).toStrictEqual(
     each.map(() => [undefined, undefined, undefined]),
   );
 });
 
-test("the viewer's own pull request can only be commented on, once there's something to post", () => {
-  expect(refusals(postable({ message: "Hello" }), true)).toStrictEqual([undefined, "own", "own"]);
-  expect(refusals(postable(), true)).toStrictEqual(["nothing", "own", "own"]);
-});
+test("a pull request whose conversation is locked takes no verdict, whatever there is to post", () => {
+  const locked = ["locked", "locked", "locked"];
 
-test("what's confirmed is the review as it was asked: another verdict, viewer, comment, place, reply or message, or one more left, asks again", () => {
-  const review = postable({ comments: placedComments(1), replies: [replyOf()], message: "Hello" });
-
-  const buttons = [
-    postButton("COMMENT", review, "ada"),
-    postButton("APPROVE", review, "ada"),
-    postButton("COMMENT", review, "grace"),
-    postButton("COMMENT", { ...review, comments: placedComments(2) }, "ada"),
-    postButton(
-      "COMMENT",
-      { ...review, comments: [{ comment: commentOn({ body: "How?" }), place }] },
-      "ada",
-    ),
-    postButton(
-      "COMMENT",
-      { ...review, comments: [{ comment: commentOn(), place: { ...place, line: 2 } }] },
-      "ada",
-    ),
-    postButton("COMMENT", { ...review, replies: [replyOf({ body: "Not yet" })] }, "ada"),
-    postButton("COMMENT", { ...review, message: "Hello again" }, "ada"),
-    postButton("COMMENT", { ...review, left: ["unpushed"] }, "ada"),
-  ];
-
-  expect(new Set(buttons).size).toBe(buttons.length);
-  expect(postButton("COMMENT", structuredClone(review), "ada")).toBe(buttons[0]);
-  expect(buttons[0]).toMatch(/^review:post:/u);
+  expect(refusals(postable({ message: "Hello" }), true)).toStrictEqual(locked);
+  expect(refusals(postable(), true)).toStrictEqual(locked);
 });
 
 const posted: Posting = { kind: "posted", url, comments: 1, replies: 0, left: [] };
@@ -136,11 +95,40 @@ function stopped(why: Extract<Posting, { kind: "stopped" }>["why"]): Posting {
   return { kind: "stopped", why, url: null };
 }
 
-test("a review may have been posted only where no answer came of it, or the server can't tell yet", () => {
-  const unsettled: Outcome[] = [{ kind: "lost", reason: "Disconnected" }, stopped("unsettled")];
+const review = postable({ comments: placedComments(1) });
 
+// What's done once an attempt to post the review comes to that, in order.
+function doneAfter(outcome: Outcome, given = review): unknown[] {
+  const done: unknown[] = [];
+
+  const isOver = endPosting(
+    outcome,
+    { attempt: "a1", review: given },
+    {
+      onUnsettled: (attempt) => {
+        done.push(["unsettled", attempt]);
+      },
+      onPosted: () => {
+        done.push("posted");
+      },
+      onClose: () => {
+        done.push("closed");
+      },
+    },
+  );
+
+  expect(isOver).toBe(done.includes("closed"));
+
+  return done;
+}
+
+test("a review that may have been posted is asked about, by its attempt where no answer came of that, and else by the one the server found", () => {
+  expect(doneAfter({ kind: "lost", reason: "Disconnected" })).toStrictEqual([["unsettled", "a1"]]);
+  expect(doneAfter(stopped("unsettled"))).toStrictEqual([["unsettled", null]]);
+});
+
+test("a review that wasn't posted stays open as it is", () => {
   const settled: Outcome[] = [
-    posted,
     stopped("pending"),
     stopped("elsewhere"),
     stopped("missing"),
@@ -152,17 +140,13 @@ test("a review may have been posted only where no answer came of it, or the serv
     { kind: "unanswered", reason: "Offline" },
   ];
 
-  expect(unsettled.map(isUnsettled)).toStrictEqual(unsettled.map(() => true));
-  expect(settled.map(isUnsettled)).toStrictEqual(settled.map(() => false));
+  expect(settled.map((outcome) => doneAfter(outcome))).toStrictEqual(settled.map(() => []));
 });
 
-test("all of a review is posted once it is, with none of its comments left, by the server or before", () => {
-  const review = postable({ comments: placedComments(1) });
-
-  expect(isAllPosted(posted, review)).toBe(true);
-  expect(isAllPosted(posted, { ...review, left: ["gone"] })).toBe(false);
-  expect(isAllPosted({ ...posted, left: ["posted"] }, review)).toBe(false);
-  expect(isAllPosted(stopped("changed"), review)).toBe(false);
+test("the review closes once it's posted, with none of its comments left, by the server or before", () => {
+  expect(doneAfter(posted)).toStrictEqual(["posted", "closed"]);
+  expect(doneAfter(posted, { ...review, left: ["gone"] })).toStrictEqual(["posted"]);
+  expect(doneAfter({ ...posted, left: ["posted"] })).toStrictEqual(["posted"]);
 });
 
 test("each attempt has an ID of its own, of digits its RPC takes", () => {

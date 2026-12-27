@@ -55,6 +55,16 @@ export function caretAtEnd(element: KeyTarget | null): boolean {
   return value !== undefined && selectionStart === value.length;
 }
 
+// Whether the key is Enter held down, which would press what's been opened, or asked, since it was
+// pressed. With Shift, it types new lines.
+export function isHeldEnter({
+  key,
+  repeat,
+  shiftKey,
+}: Pick<KeyEvent, "key" | "repeat" | "shiftKey">): boolean {
+  return key === "Enter" && repeat && !shiftKey;
+}
+
 // Whether the key, pressed with Cmd or Ctrl, types nothing in a text field.
 function typesNothing({ ctrlKey, metaKey }: KeyEvent): boolean {
   return ctrlKey || metaKey;

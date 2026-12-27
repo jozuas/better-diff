@@ -6,9 +6,10 @@ import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "r
 
 import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
-import { useCommands, useContextMenu } from "./keyboard";
+import { isHeldEnter } from "./key-events";
+import { useCommands, useContextMenu, useKeys } from "./keyboard";
 import { itemLook, itemName, menuPosition, menuStep, sectionsShown } from "./menu";
-import type { MenuItem, MenuSection, Point, Position, Size } from "./menu";
+import type { MenuItem, Point, Position, Size } from "./menu";
 
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
@@ -49,9 +50,6 @@ function useStyles(theme: PluginTheme) {
           fontSize: fonts.small,
           color: theme.colors.foregroundMuted,
         },
-        titled: { gap: 2, paddingHorizontal: 12, paddingVertical: 4 },
-        title: { fontSize: fonts.small, fontWeight: "600", color: theme.colors.foregroundMuted },
-        note: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
         separator: { height: 1, marginVertical: 4, backgroundColor: theme.colors.border },
       }),
       // An item's background, and its label's colour, by how it looks.
@@ -193,30 +191,6 @@ function Item({
   );
 }
 
-interface SectionProps {
-  title: string | undefined;
-  note: string | undefined;
-  styles: Styles;
-  children: ReactNode;
-}
-
-// A section's items, under its title and what's said of them, if it has them.
-function Section({ title, note, styles, children }: SectionProps): ReactNode {
-  return title === undefined ? (
-    children
-  ) : (
-    <View role="group" accessibilityLabel={title}>
-      <View style={styles.titled}>
-        <Text selectable={false} style={styles.title}>
-          {title}
-        </Text>
-        {note === undefined ? null : <Text style={styles.note}>{note}</Text>}
-      </View>
-      {children}
-    </View>
-  );
-}
-
 interface MenuProps {
   // Its accessible name.
   label: string;
@@ -226,7 +200,7 @@ interface MenuProps {
   // How wide it can be, its items' labels cut short to fit, if it can't be as wide as they are.
   maxWidth?: number;
   // Its items, in sections with a line between each. An empty section is left out.
-  sections: readonly MenuSection[];
+  sections: readonly (readonly MenuItem[])[];
   onClose: () => void;
   theme: PluginTheme;
 }
@@ -234,7 +208,7 @@ interface MenuProps {
 // A menu, at the point as a right-click menu is unless it's placed otherwise, which closes once an
 // item is chosen, before the item runs, but for one that stays open for it to ask to be chosen
 // again. ↓ and ↑ move focus from one item to the next or the one before, round from the last to
-// the first and back.
+// the first and back, and Enter held down since before it opened chooses none.
 export function Menu({
   label,
   point,
@@ -251,6 +225,7 @@ export function Menu({
   const items = useRef<(View | null)[]>([]);
   const focused = useRef(0);
 
+  useKeys(id, isHeldEnter, true);
   useCommands(id, "menu", (command) => {
     const next = menuStep(command, focused.current, count);
 
@@ -270,35 +245,33 @@ export function Menu({
       onClose={onClose}
       theme={theme}
     >
-      {shown.map(({ title, note, items: all, start }) => (
+      {shown.map(({ items: all, start }) => (
         <Fragment key={start}>
           {start === 0 ? null : <View role="separator" style={styles.separator} />}
-          <Section title={title} note={note} styles={styles}>
-            {all.map((item, position) => {
-              const at = start + position;
+          {all.map((item, position) => {
+            const at = start + position;
 
-              return (
-                <Item
-                  key={at}
-                  {...item}
-                  onPress={() => {
-                    if (item.stays !== true) {
-                      onClose();
-                    }
+            return (
+              <Item
+                key={at}
+                {...item}
+                onPress={() => {
+                  if (item.stays !== true) {
+                    onClose();
+                  }
 
-                    item.onPress();
-                  }}
-                  onFocus={() => {
-                    focused.current = at;
-                  }}
-                  itemRef={(element) => {
-                    items.current[at] = element;
-                  }}
-                  styles={styles}
-                />
-              );
-            })}
-          </Section>
+                  item.onPress();
+                }}
+                onFocus={() => {
+                  focused.current = at;
+                }}
+                itemRef={(element) => {
+                  items.current[at] = element;
+                }}
+                styles={styles}
+              />
+            );
+          })}
         </Fragment>
       ))}
     </Popup>

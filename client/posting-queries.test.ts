@@ -58,7 +58,7 @@ test("where the comments go is asked of git, by the pull request's commits, wher
   ]);
 });
 
-test("where the comments go is asked again as the worktree or its commits change, staying as it was until it's answered, and not until it's known whether the branch left a base", () => {
+test("where the comments go is asked again as the worktree or its commits change, staying as it was until it's answered, and not until the pull request's read, and it's known whether the branch left a base", () => {
   const ask = vi.fn<AskPlaces>();
   const query = commentPlacesQuery(directory, read, null, false, comments, ask);
 
@@ -69,6 +69,9 @@ test("where the comments go is asked again as the worktree or its commits change
   });
   expect(query.queryFn).not.toBe(skipToken);
   expect(commentPlacesQuery(directory, read, unknown, false, comments, ask).queryFn).toBe(
+    skipToken,
+  );
+  expect(commentPlacesQuery(directory, unknown, null, false, comments, ask).queryFn).toBe(
     skipToken,
   );
 });
@@ -101,6 +104,7 @@ test("where the comments go is another question once anything it's asked by chan
     keyOf(read, null, true, comments),
     keyOf(read, mergeBase, false, comments),
     keyOf(read, unknown, false, comments),
+    keyOf({ ...read, unfetched: "Offline" }, unknown, false, comments),
     keyOf({ ...read, head: "3333cccc" }, null, false, comments),
     keyOf({ ...read, base: "3333cccc" }, null, false, comments),
     keyOf({ ...read, unfetched: "Offline" }, null, false, comments),
@@ -145,15 +149,12 @@ test("where the comments go is nowhere without the pull request's commits, and u
 
 const workspace = "wks_1";
 
-const settled = { isSettled: true, came: null } as const;
-
-const unsettled = { isSettled: false, attempt: null } as const;
-
 test("whether posting is settled is asked for by the workspace and its pull request", async () => {
-  const ask = vi.fn<AskSettled>().mockResolvedValue(unsettled);
+  const left = { isSettled: false, attempt: "a1" } as const;
+  const ask = vi.fn<AskSettled>().mockResolvedValue(left);
   const query = settledQuery(workspace, pullRequest, true, ask, () => {});
 
-  await expect(new QueryClient().fetchQuery(query)).resolves.toBe(false);
+  await expect(new QueryClient().fetchQuery(query)).resolves.toStrictEqual(left);
   expect(ask.mock.calls).toStrictEqual([[{ workspace, pullRequest, attempt: null }]]);
 });
 
@@ -166,7 +167,9 @@ test("whether posting is settled is asked for each time the panel shows, once it
   expect(settledQuery(workspace, pullRequest, false, ask, () => {}).enabled).toBe(false);
   expect(settledQuery(workspace, none, true, ask, () => {}).enabled).toBe(false);
   expect(
-    [true, false, unknown].map((data) => query.refetchInterval({ state: { data } })),
+    [{ isSettled: true, attempt: null }, { isSettled: false, attempt: "a1" }, unknown].map((data) =>
+      query.refetchInterval({ state: { data } }),
+    ),
   ).toStrictEqual([false, 15_000, 15_000]);
 });
 
@@ -175,7 +178,10 @@ test("without a pull request, nothing's left of posting to one", async () => {
   const ask = vi.fn<AskSettled>();
   const query = settledQuery(workspace, none, true, ask, () => {});
 
-  await expect(new QueryClient().fetchQuery(query)).resolves.toBe(true);
+  await expect(new QueryClient().fetchQuery(query)).resolves.toStrictEqual({
+    isSettled: true,
+    attempt: null,
+  });
   expect(ask).not.toHaveBeenCalled();
 });
 
@@ -198,33 +204,75 @@ test("whether posting is settled is one workspace's and pull request's alone", (
   expect(each[0]).toContain("review settled");
 });
 
-test("once posting is settled after it wasn't, it's said to be, once, and not where it was from the start", async () => {
-  const onSettled = vi.fn<() => void>();
+const nothing = { kind: "nothing" } as const;
+
+type Answer = Awaited<ReturnType<AskSettled>>;
+
+// What's asked, and what's said to have come of a try, as it's asked again and answered so in turn.
+async function saidAfter(
+  ...answers: readonly Answer[]
+): Promise<{ asked: unknown[]; said: unknown[] }> {
   const client = new QueryClient();
+  const asked: unknown[] = [];
+  const said: unknown[] = [];
 
-  // How often it's been said once it's asked again, and answered so.
-  async function saidOnce(answer: Awaited<ReturnType<AskSettled>>): Promise<number> {
-    const ask = vi.fn<AskSettled>().mockResolvedValue(answer);
+  async function askNext([answer, ...rest]: readonly Answer[]): Promise<void> {
+    if (answer === undefined) {
+      return;
+    }
 
-    await client.fetchQuery(settledQuery(workspace, pullRequest, true, ask, onSettled));
+    const query = settledQuery(
+      workspace,
+      pullRequest,
+      true,
+      async ({ attempt }) => {
+        asked.push(attempt);
+        await Promise.resolve();
 
-    return onSettled.mock.calls.length;
+        return answer;
+      },
+      (came, of) => {
+        said.push([came, of.number]);
+      },
+    );
+
+    await client.fetchQuery(query);
+    await askNext(rest);
   }
 
-  await expect(saidOnce(settled)).resolves.toBe(0);
-  await expect(saidOnce(unsettled)).resolves.toBe(0);
-  await expect(saidOnce(unsettled)).resolves.toBe(0);
-  await expect(saidOnce(settled)).resolves.toBe(1);
-  await expect(saidOnce(settled)).resolves.toBe(1);
+  await askNext(answers);
+
+  return { asked, said };
+}
+
+test("what came of a try is asked by the ID of the one that's left, and said once it's settled, once", async () => {
+  await expect(
+    saidAfter(
+      { isSettled: true, came: null },
+      { isSettled: false, attempt: "a1" },
+      { isSettled: false, attempt: "a1" },
+      { isSettled: true, came: nothing },
+      { isSettled: true, came: null },
+    ),
+  ).resolves.toStrictEqual({ asked: [null, null, "a1", "a1", null], said: [[nothing, 12]] });
 });
 
-test("posting isn't settled where it couldn't be asked whether it is, and unknown until it's been asked", () => {
+test("what came of a try is said where asking settles it at once, and that it's settled where it isn't known what", async () => {
+  await expect(saidAfter({ isSettled: true, came: nothing })).resolves.toMatchObject({
+    said: [[nothing, 12]],
+  });
+  await expect(
+    saidAfter({ isSettled: false, attempt: null }, { isSettled: true, came: null }),
+  ).resolves.toMatchObject({ said: [[null, 12]] });
+});
+
+test("it's being found out whether posting is settled while it isn't, and is unknown until it's been asked, or where it couldn't be", () => {
   const { data } = { data: undefined };
 
   expect([
-    settledAsked({ data: true, error: null }),
-    settledAsked({ data: false, error: null }),
+    settledAsked({ data: { isSettled: true, attempt: null }, error: null }),
+    settledAsked({ data: { isSettled: false, attempt: "a1" }, error: null }),
     settledAsked({ data, error: new Error("Disconnected") }),
     settledAsked({ data, error: null }),
-  ]).toStrictEqual([true, false, false, undefined]);
+  ]).toStrictEqual(["settled", "checking", "unasked", "asking"]);
 });

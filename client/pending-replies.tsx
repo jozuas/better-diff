@@ -34,7 +34,13 @@ interface EditedReplyProps extends EditorProps {
 
 // Where the reply with the ID is edited, in its place, which keys that move focus to it move focus
 // into. Focus goes back to the reply once it's saved or left.
-function EditedReply({ reply, replying, replies, focus, theme }: EditedReplyProps): ReactElement {
+export function EditedReply({
+  reply,
+  replying,
+  replies,
+  focus,
+  theme,
+}: EditedReplyProps): ReactElement {
   const input = useRef<NativeTextInput>(null);
 
   useLayoutEffect(
@@ -77,7 +83,7 @@ function NewReply({ replying, replies, onThread, theme }: NewReplyProps): ReactE
 const places = { line: "thread", list: "threadItem" } as const;
 
 interface OwnKeysProps {
-  where: Replying["where"];
+  where: keyof typeof places;
   children: ReactNode;
   theme: PluginTheme;
 }
@@ -107,7 +113,7 @@ function OwnKeys({ where, children, theme }: OwnKeysProps): ReactElement {
 interface PendingRepliesProps extends EditorProps {
   // The thread's, by its ID, and where it shows.
   thread: string;
-  where: Replying["where"];
+  where: keyof typeof places;
   // Moves focus to the thread.
   onThread: () => void;
   // What shows one that isn't being edited.

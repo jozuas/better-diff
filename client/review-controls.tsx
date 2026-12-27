@@ -5,12 +5,16 @@ import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "r
 import { StyleSheet, View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
-import { editorKey } from "./comments";
+import { useCaretAtEnd } from "./caret";
+import { isComposing } from "./comments";
 import { FontSizesContext } from "./fonts";
 import { caretAtEnd, handled, heard } from "./key-events";
+import type { Hint } from "./key-hints";
+import { Hinted } from "./key-strip";
 import { useKeys } from "./keyboard";
 import { chordOf } from "./keymap";
 import type { ListFocus } from "./list-focus";
+import { messageCommand } from "./review-commands";
 import { discardLabel } from "./review-text";
 import type { PendingContents } from "./review-text";
 import { shortcutText } from "./shortcuts";
@@ -52,24 +56,28 @@ interface MessageBoxProps {
   label: string;
   hint: string;
   onMessage: (text: string) => void;
-  onSend: () => void;
-  // Moves focus into the comments the review lists.
+  // Presses the review's first button, or answers what it asks.
+  onSubmit: () => void;
+  // Moves focus on to what's under it.
   onList: () => void;
   focus: Pick<ListFocus, "add">;
+  hints: () => Hint[];
   theme: PluginTheme;
 }
 
-// What the agent's asked with the review, which Paseo's own diff asks where it's left empty, or the
-// text the review has on the pull request it's posted to, with focus once the review opens. Enter does what Send feedback does, as Paseo's message box sends a
-// message, and ↓ with the caret at its end moves focus on into the review's list.
+// The review's message: what an agent's asked with it, which Paseo's own diff asks where it's left
+// empty, or the text it has on the pull request it's posted to, with focus, and the caret at its end,
+// once the review opens. Enter presses the review's first button, as Paseo's message box sends a
+// message, and leaves focus here, and ↓ with the caret at its end moves focus on under it.
 export function MessageBox({
   message,
   label,
   hint,
   onMessage,
-  onSend,
+  onSubmit,
   onList,
   focus,
+  hints,
   theme,
 }: MessageBoxProps): ReactElement {
   const styles = useStyles(theme);
@@ -77,6 +85,7 @@ export function MessageBox({
   const input = useRef<NativeTextInput>(null);
   const [focused, setFocused] = useState(false);
 
+  useCaretAtEnd(id);
   useLayoutEffect(
     () =>
       focus.add("message", {
@@ -87,29 +96,18 @@ export function MessageBox({
     [focus],
   );
 
-  useKeys(id, (event) => {
-    if (editorKey(event) !== "save") {
-      return false;
-    }
-
-    onSend();
-
-    return true;
-  });
   useKeys(
     id,
     (event) =>
-      caretAtEnd(event.target) &&
-      !event.isComposing &&
-      handled(heard("message", event, onMac()), () => {
-        onList();
-
-        return true;
-      }),
+      !isComposing(event) &&
+      handled(heard("message", event, onMac()), (command) =>
+        messageCommand(command, { isAtEnd: caretAtEnd(event.target), onSubmit, onList }),
+      ),
   );
 
   return (
     <View nativeID={id} style={[styles.message, focused && styles.focused]}>
+      <Hinted focused={focused} hints={hints} />
       <TextInput
         ref={input}
         accessibilityLabel={label}

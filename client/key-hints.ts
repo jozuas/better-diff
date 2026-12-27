@@ -44,7 +44,7 @@ function discards({ operation }: Pick<Action, "operation">): number {
 }
 
 // What the first key of each of the place's commands does there.
-function keyed<In extends Place>(
+export function keyed<In extends Place>(
   place: In,
   commands: readonly CommandIn<In>[],
   does: string,
@@ -331,13 +331,15 @@ export const hintsIn = {
     { keys: chordText({ key: "Enter", shift: true }, mac), does: "New line" },
     { keys: chordText({ key: "Escape" }, mac), does: asks ? "Discard draft" : "Cancel" },
   ],
-  // A comment the review lists, or a reply that's listed, where the review can be discarded or not.
+  // A comment or a reply that's listed: in the review, whose keys that discard it, and post or send it,
+  // work there too, or in the sidebar.
   reviewItem: ({ discardable }: { discardable: boolean }, mac: boolean): Hint[] => [
     ...keyed("reviewItem", ["edit"], "Edit", mac),
     ...keyed("reviewItem", ["delete"], "Delete", mac),
     ...(discardable ? keyed("reviewItem", ["discardReview"], "Discard review", mac) : []),
     ...keyed("reviewItem", ["down", "up"], "Move", mac),
     ...keyed("reviewItem", ["show"], "Diff", mac),
+    ...(discardable ? keyed("review", ["submit"], "Post or send", mac) : []),
   ],
   // A thread of the pull request, under its line.
   thread: (thread: ThreadKeys, mac: boolean): Hint[] => [

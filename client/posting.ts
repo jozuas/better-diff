@@ -53,28 +53,21 @@ function isEmpty({ comments, replies, message }: PostableReview): boolean {
   return comments.length === 0 && replies.length === 0 && bodyOf(message) === undefined;
 }
 
-// Why a verdict can't be chosen: as the pull request is the viewer's own, or there's nothing to post.
-export type Refusal = "own" | "nothing";
+// Why the review can't be posted with a verdict: as the pull request takes none, or there's nothing to
+// post.
+export type Refusal = "locked" | "nothing";
 
-// Why the review can't be posted with the verdict, if it can't: GitHub lets nobody approve a pull
-// request of their own, nor request changes to it, and only an approval says anything by itself.
+// Why the review can't be posted with the verdict, if it can't: only an approval says anything by itself.
 export function refusalOf(
   verdict: Verdict,
   review: PostableReview,
-  { isOwn }: Pick<ThreadsRead, "isOwn">,
+  { isLocked }: Pick<ThreadsRead, "isLocked">,
 ): Refusal | undefined {
-  if (isOwn && verdict !== "COMMENT") {
-    return "own";
+  if (isLocked) {
+    return "locked";
   }
 
   return verdict !== "APPROVE" && isEmpty(review) ? "nothing" : undefined;
-}
-
-// What tells the menu's item that posts the review with the verdict apart from the panel's other
-// buttons, by all that it posts, and who as, so that what's confirmed is what was asked: once any of
-// it changes, it asks again.
-export function postButton(verdict: Verdict, review: PostableReview, viewer: string): string {
-  return `review:post:${JSON.stringify([verdict, viewer, review])}`;
 }
 
 // What came of asking for the review to be posted: an answer, or that none came, as where the host
@@ -90,13 +83,48 @@ export async function outcomeOf(post: () => Promise<Posting>): Promise<Outcome> 
 }
 
 // Whether the review may have been posted though nothing says so, until which is found out.
-export function isUnsettled(outcome: Outcome): boolean {
+function isUnsettled(outcome: Outcome): boolean {
   return outcome.kind === "stopped" ? outcome.why === "unsettled" : outcome.kind === "lost";
 }
 
 // Whether all of the review was posted, so that nothing's left to look over.
-export function isAllPosted(outcome: Outcome, { left }: PostableReview): boolean {
+function isAllPosted(outcome: Outcome, { left }: PostableReview): boolean {
   return outcome.kind === "posted" && outcome.left.length === 0 && left.length === 0;
+}
+
+interface Posters {
+  // Has it be found out what came of the attempt with the ID, or with none, of the first there is.
+  onUnsettled: (attempt: string | null) => void;
+  // Has the verdict it was posted with be chosen no longer.
+  onPosted: () => void;
+  // Closes the review.
+  onClose: () => void;
+}
+
+// Does what's to be done once an attempt to post the review has ended, and says whether that was all of
+// it.
+export function endPosting(
+  outcome: Outcome,
+  { attempt, review }: { attempt: string; review: PostableReview },
+  { onUnsettled, onPosted, onClose }: Posters,
+): boolean {
+  const isOver = isAllPosted(outcome, review);
+
+  if (outcome.kind === "lost") {
+    onUnsettled(attempt);
+  } else if (isUnsettled(outcome)) {
+    onUnsettled(null);
+  }
+
+  if (outcome.kind === "posted") {
+    onPosted();
+  }
+
+  if (isOver) {
+    onClose();
+  }
+
+  return isOver;
 }
 
 // A new attempt's ID, which no other's is: random digits, as a page that isn't served over HTTPS has no

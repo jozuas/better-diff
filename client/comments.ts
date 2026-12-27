@@ -197,12 +197,16 @@ export interface TypedKey extends Pick<Keys, "key" | "shiftKey"> {
   keyCode: number;
 }
 
-// What the key pressed while a comment or the review's message is written does, as in Paseo's
-// message box with its default send shortcut, which plugins can't read: Enter, with Cmd or Ctrl or
-// without, saves the comment or sends the review, and with Shift starts a new line. Enter that picks
-// what an input method composes only picks it.
-export function editorKey({ key, shiftKey, isComposing, keyCode }: TypedKey): "save" | undefined {
-  return key === "Enter" && !shiftKey && !isComposing && keyCode !== 229 ? "save" : undefined;
+// Whether the key is an input method's, which composes text with it, as Enter then only picks some.
+export function isComposing(typed: Pick<TypedKey, "isComposing" | "keyCode">): boolean {
+  return typed.isComposing || typed.keyCode === 229;
+}
+
+// What the key pressed while a comment is written does, as in Paseo's message box with its default send
+// shortcut, which plugins can't read: Enter, with Cmd or Ctrl or without, saves the comment, and with
+// Shift starts a new line.
+export function editorKey({ key, shiftKey, ...typed }: TypedKey): "save" | undefined {
+  return key === "Enter" && !shiftKey && !isComposing(typed) ? "save" : undefined;
 }
 
 // What the key released while a comment is written does, or while a button in the review asks for

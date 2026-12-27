@@ -11,7 +11,6 @@ import {
   panelPosition,
   sectionsShown,
 } from "./menu";
-import type { MenuSection } from "./menu";
 
 const length = fc.integer({ min: 0, max: 2000 });
 
@@ -171,21 +170,45 @@ test("↓ and ↑ move focus to a menu's next item or the one before, round from
   );
 });
 
-test("a panel opens above its button, its right edge at the button's, as wide as asked where the window has room, and no taller than the room above", () => {
+test("a panel opens above its button, its right edge at the button's, as wide as asked where the window has room, and no taller than the room above, under the top given", () => {
   const window = { width: 1280, height: 720 };
 
-  expect(panelPosition({ x: 1100, y: 690, width: 100, height: 24 }, window, 560)).toStrictEqual({
+  expect(panelPosition({ x: 1100, y: 690, width: 100, height: 24 }, window, 560, 0)).toStrictEqual({
     right: 80,
     bottom: 36,
     width: 560,
     maxHeight: 676,
   });
+  expect(panelPosition({ x: 1100, y: 690, width: 100, height: 24 }, window, 560, 70)).toMatchObject(
+    {
+      maxHeight: 606,
+    },
+  );
   expect(
-    panelPosition({ x: 300, y: 400, width: 100, height: 24 }, { width: 400, height: 500 }, 560),
+    panelPosition({ x: 300, y: 400, width: 100, height: 24 }, { width: 400, height: 500 }, 560, 0),
   ).toStrictEqual({ right: 8, bottom: 106, width: 384, maxHeight: 386 });
-  expect(panelPosition({ x: 0, y: 4, width: 10, height: 10 }, window, 100)).toMatchObject({
+  expect(panelPosition({ x: 0, y: 4, width: 10, height: 10 }, window, 100, 0)).toMatchObject({
     maxHeight: 0,
   });
+});
+
+test("a panel keeps off the window's edges, however near them its button is", () => {
+  fc.assert(
+    fc.property(
+      fc.record({
+        width: fc.integer({ min: 100, max: 2000 }),
+        height: fc.integer({ min: 100, max: 2000 }),
+      }),
+      fc.nat(2000),
+      fc.integer({ min: 1, max: 900 }),
+      (window, x, width) => {
+        const at = panelPosition({ x, y: 90, width: 60, height: 24 }, window, width, 0);
+
+        expect(at.right).toBeGreaterThanOrEqual(8);
+        expect(window.width - at.right - at.width).toBeGreaterThanOrEqual(8);
+      },
+    ),
+  );
 });
 
 // An area on the page, a bar no wider than it, where the pointer let go in it, the highest the page
@@ -284,24 +307,17 @@ function itemsOf(...labels: readonly string[]) {
   return labels.map((label) => ({ label, icon: "Bot", disabled: false, onPress: () => {} }));
 }
 
-test("a menu shows the sections that have items, those with a title under it, with what's said of them", () => {
-  const titled = { title: "Pull request #12", note: "Not yet", items: itemsOf("Comment") };
-
-  expect(sectionsShown([[], itemsOf("Reviewer"), { ...titled, items: [] }, titled])).toMatchObject([
-    { title: undefined, note: undefined, items: [{ label: "Reviewer" }], start: 0 },
-    { title: "Pull request #12", note: "Not yet", items: [{ label: "Comment" }], start: 1 },
+test("a menu shows the sections that have items", () => {
+  expect(sectionsShown([[], itemsOf("Reviewer"), [], itemsOf("New agent")])).toMatchObject([
+    { items: [{ label: "Reviewer" }], start: 0 },
+    { items: [{ label: "New agent" }], start: 1 },
   ]);
 });
 
 test("each item of a menu is counted from its section's start as it's counted among all the menu's", () => {
-  const items = fc
-    .array(fc.constantFrom("Comment", "Approve"), { maxLength: 3 })
+  const section = fc
+    .array(fc.constantFrom("Reviewer", "New agent"), { maxLength: 3 })
     .map((labels) => itemsOf(...labels));
-
-  const section = fc.oneof<fc.Arbitrary<MenuSection>[]>(
-    items,
-    items.map((titled) => ({ title: "Title", note: undefined, items: titled })),
-  );
 
   fc.assert(
     fc.property(fc.array(section, { maxLength: 5 }), (sections) => {

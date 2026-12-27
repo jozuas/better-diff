@@ -1,15 +1,14 @@
 import { usePaseo } from "@getpaseo/plugin/client";
-import { useToast } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement, ReactNode, RefObject } from "react";
 import { useMemo, useState } from "react";
 import type { View } from "react-native";
 
-import { keepsShut, nothingOffered, offeredBy } from "./agent-items";
-import type { AgentsShown, MenuFor } from "./agent-items";
+import { nothingOffered } from "./agent-items";
+import type { AgentsShown } from "./agent-items";
 import { agentServer } from "./agent-server";
-import { agentsIn } from "./feedback";
+import { agentsIn, canSendTo } from "./feedback";
 import type { Agents, AgentServer } from "./feedback";
 
 // What opens the menu of agents to send something to, and the menu while it's open.
@@ -18,34 +17,32 @@ export interface AgentChoice {
   // The workspace's, as listed, if they are.
   agents: UseQueryResult<Agents>;
   shown: AgentsShown | undefined;
-  // Whether it can't be opened: while what it's for can't be done, or there's nothing to choose.
+  // Whether it can't be opened: while what it's for can't be done, or there's no agent to choose.
   unsendable: boolean;
   // Opens it above the button, unless it can't be.
   choose: (button: RefObject<View | null>) => Promise<void>;
   close: () => void;
 }
 
-interface AgentChoosingProps extends MenuFor {
+interface AgentChoosingProps {
   // The workspace's ID, whose agents they are.
   workspace: string;
-  // Whether they're listed before the menu's opened, so that it can't be while there's none.
-  listsFirst: boolean;
-  // Whether nothing can be chosen now, as while something's being sent.
+  // Whether nothing can be sent now, as while something's being sent, or there's nothing to send.
   disabled: boolean;
+  // Hears why there's no menu, where it finds no agent as it's opened.
+  onNothing: (said: string) => void;
   // What sends to the one chosen.
   children: (choice: AgentChoice) => ReactNode;
 }
 
-// The menu of the workspace's agents, which lists them again as it's opened, so that it says which are
+// The menu of the workspace's agents, which can't be opened while there's none, and lists them again as it's opened, so that it says which are
 // at work now, and where there's nothing to choose then, says so instead.
 export function AgentChoosing({
   workspace,
-  listsFirst,
   disabled,
+  onNothing,
   children,
-  ...menu
 }: AgentChoosingProps): ReactElement {
-  const toast = useToast();
   const paseo = usePaseo();
   const server = useMemo(() => agentServer(paseo, workspace), [paseo, workspace]);
   const [shown, setShown] = useState<AgentsShown>();
@@ -57,25 +54,23 @@ export function AgentChoosing({
 
       return listed;
     },
-    enabled: listsFirst,
   });
 
-  const unsendable = keepsShut({ disabled, listsFirst }, offeredBy(menu, agents.data));
+  const unsendable = disabled || !canSendTo(agents.data);
 
   // Opens the menu above the button, its right edge at the button's, with the agents as they are.
   async function open(button: RefObject<View | null>): Promise<void> {
     const { data, error } = await agents.refetch();
-    const offered = offeredBy(menu, data);
-    const nothing = nothingOffered(offered, error);
+    const nothing = nothingOffered(data, error);
 
     if (nothing !== undefined) {
-      toast.show(nothing, { variant: "warning" });
+      onNothing(nothing);
 
       return;
     }
 
     button.current?.measureInWindow((x, y, width) => {
-      setShown({ point: { x: x + width, y }, now: Date.now(), ...offered });
+      setShown({ point: { x: x + width, y }, now: Date.now(), agents: data });
     });
   }
 

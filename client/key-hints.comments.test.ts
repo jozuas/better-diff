@@ -48,13 +48,14 @@ test("where a comment's written, the keys save it, start a new line and leave it
   ]);
 });
 
-test("a comment the review lists has the keys that edit it, delete it and discard the review, and then those that move focus on from it, and a reply the sidebar lists, the same but for discarding the review", () => {
+test("a comment the review lists has the keys that edit it, delete it and discard the review, those that move focus on from it, and the one that posts or sends the review, and a reply the sidebar lists, neither of those that act on the review", () => {
   expect(said(hintsIn.reviewItem({ discardable: true }, false))).toStrictEqual([
     "Enter: Edit",
     "Backspace: Delete",
     "Shift+Backspace: Discard review",
     "↓ ↑: Move",
     "→: Diff",
+    "Ctrl+Enter: Post or send",
   ]);
   expect(said(hintsIn.reviewItem({ discardable: false }, false))).toStrictEqual([
     "Enter: Edit",

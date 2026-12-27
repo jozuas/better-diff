@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 
-import { agentItems, keepsShut, nothingOffered, offeredBy } from "./agent-items";
+import { agentItems, nothingOffered, unsendableSaid } from "./agent-items";
 import type { Agents, Destination } from "./feedback";
 
 const now = Date.UTC(2026, 0, 1, 12);
@@ -19,52 +19,27 @@ const none = { recipients: [], template: undefined };
 
 const { agents: unread } = { agents: undefined };
 
-test("a menu of agents offers those listed only where there's something to send them", () => {
-  expect(offeredBy({ sendable: true, others: false }, listed)).toStrictEqual({
-    agents: listed,
-    others: false,
-  });
-  expect(offeredBy({ sendable: false, others: true }, listed)).toStrictEqual({
-    agents: undefined,
-    others: true,
-  });
-});
-
-const first = { disabled: false, listsFirst: true };
-
-test("a menu of agents can't be opened where there's none to send to, unless it has something else, or they're listed only as it opens", () => {
-  expect(
-    [listed, { recipients: [], template }, none, unread].map((agents) =>
-      keepsShut(first, { agents, others: false }),
-    ),
-  ).toStrictEqual([false, false, true, true]);
-  expect(keepsShut(first, { agents: none, others: true })).toBe(false);
-  expect(keepsShut({ disabled: false, listsFirst: false }, { agents: unread, others: false })).toBe(
-    false,
-  );
-});
-
-test("a menu of agents can't be opened while something's being sent", () => {
-  expect(
-    [first, { ...first, listsFirst: false }].map((each) =>
-      keepsShut({ ...each, disabled: true }, { agents: listed, others: true }),
-    ),
-  ).toStrictEqual([true, true]);
-});
+const startOne = "Start an agent in this workspace to send it feedback.";
 
 test("in place of a menu with nothing to choose, it's said why", () => {
   const { error } = { error: null };
 
-  expect(nothingOffered({ agents: none, others: false }, error)).toBe(
-    "Start an agent in this workspace to send it feedback.",
-  );
-  expect(nothingOffered({ agents: unread, others: false }, new Error("Timed out"))).toBe(
+  expect(nothingOffered(none, error)).toBe(startOne);
+  expect(nothingOffered(unread, new Error("Timed out"))).toBe(
     "Couldn't list the workspace's agents: Timed out",
   );
+  expect(nothingOffered(listed, new Error("Timed out"))).toBeUndefined();
+});
+
+test("the review says why its comments can't be sent to an agent, once the agents have been asked for, and nothing without any", () => {
+  const asked = { isPending: false, error: null };
+
+  expect(unsendableSaid({ ...asked, data: none }, true)).toBe(startOne);
   expect([
-    nothingOffered({ agents: listed, others: false }, new Error("Timed out")),
-    nothingOffered({ agents: none, others: true }, error),
-  ]).toStrictEqual([undefined, undefined]);
+    unsendableSaid({ ...asked, data: none }, false),
+    unsendableSaid({ ...asked, data: listed }, true),
+    unsendableSaid({ isPending: true, error: null, data: unread }, true),
+  ]).toStrictEqual([undefined, undefined, undefined]);
 });
 
 test("a menu of agents that aren't listed has none", () => {

@@ -123,6 +123,32 @@ test.each<[string, number, string | null, Settled, string[]]>([
   expect(keptOn(host)).toStrictEqual(kept);
 });
 
+test("what came of the first attempt left is said once it's over, though a later one's still kept", async () => {
+  const host = reviewHost();
+  const on = postingOn(host.paseo, "w", inTurns());
+
+  host.add("w");
+  await on.keep("one", startedAt(0));
+  await on.keep("two", startedAt(1));
+
+  await expect(settled(host, 86_400_001, null)).resolves.toStrictEqual(
+    isSettled({ kind: "nothing" }),
+  );
+  expect(keptOn(host)).toStrictEqual(["two"]);
+});
+
+test("an attempt that an earlier version of the plugin started is read as one that comments", async () => {
+  const host = reviewHost();
+  const { verdict: _verdict, ...earlier } = startedAt(1);
+
+  host.add("w");
+  await host.paseo.workspaces.ref("w").setMetadata({ [`${prefix}earlier`]: earlier });
+
+  const { attempts } = await postingOn(host.paseo, "w", inTurns()).read();
+
+  expect(attempts.get("earlier")).toStrictEqual(startedAt(1));
+});
+
 test("what came of an attempt is what it posted, and isn't said where an earlier version of the plugin kept it", async () => {
   const host = reviewHost();
   const on = postingOn(host.paseo, "w", inTurns());

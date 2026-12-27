@@ -12,6 +12,7 @@ import type { CommentedFile } from "./numbering";
 import {
   lineLabel,
   lineNote,
+  lineTag,
   linkLabel,
   openFileOf,
   pendingCounts,
@@ -19,7 +20,7 @@ import {
   pendingOn,
   reviewList,
 } from "./review-list";
-import type { ListedComment, ListedFile, Placed } from "./review-list";
+import type { ListedComment, ListedFile } from "./review-list";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -72,7 +73,7 @@ function placeIn(
 // Where the comment's line is, as the diff of its file that changes it, if it can be read, has it:
 // the line and the diff, or that it's gone, or unread, as one of a merge base is, since the branch
 // isn't.
-function expectedPlace(diffs: Diffs, comment: ReviewComment): Placed {
+function expectedPlace(diffs: Diffs, comment: ReviewComment): ListedComment["placed"] {
   const numbered = needsBranch(comment) ? undefined : numberedIn(diffs, comment.path);
   const place = numbered === undefined ? undefined : placeIn(numbered, comment);
   const line = place === undefined ? undefined : numbered?.[place[0]]?.[place[1]];
@@ -193,7 +194,7 @@ test("a file's comments in one of its diffs are listed in the order of its hunks
   ).toMatchObject([{ comments: [{ comment: onX }, { comment: onY }, { comment: onZ }] }]);
 });
 
-test("a file's comments are listed in the order of their lines in its unstaged diff and then its staged one, those on staged lines saying so", () => {
+test("a file's comments are listed in the order of their lines in its unstaged diff and then its staged one", () => {
   // HEAD hasn't the file, the index has s, and the worktree s and then u.
   const diffs: Record<CommentedFile["diff"], Pick<Diff, "hunks">> = {
     staged: { hunks: [hunkOf(0, 1, ["s"])] },
@@ -224,9 +225,30 @@ test("a file's comments are listed in the order of their lines in its unstaged d
       ],
     },
   ]);
-  expect(files.flatMap(({ comments }) => comments.map(lineLabel))).toStrictEqual([
-    "+2",
-    "+1 staged",
+  expect(files.flatMap(({ comments }) => comments.map(lineLabel))).toStrictEqual(["+2", "+1"]);
+});
+
+test("a comment on several lines is shown by the first of them, and one whose line is gone by none", () => {
+  const diffs: Record<CommentedFile["diff"], Pick<Diff, "hunks">> = {
+    staged: { hunks: [] },
+    unstaged: { hunks: [hunkOf(0, 1, ["x", "y", "z"])] },
+  };
+
+  const onLine = { path: "a.txt", side: "new", line: 3, id: 1, body: "" } as const;
+
+  const [file] = reviewList(
+    [
+      { ...onLine, start: { side: "new", line: 2 } },
+      { ...onLine, id: 2 },
+      { ...onLine, line: 9, id: 3 },
+    ],
+    readWith(({ diff }) => diffs[diff]),
+  );
+
+  expect(file?.comments.map(({ comment: { id }, text }) => [id, text])).toStrictEqual([
+    [1, "y"],
+    [2, "z"],
+    [3, ""],
   ]);
 });
 
@@ -284,49 +306,50 @@ const comment = { path: "a.txt", side: "old", line: 7, id: 1, body: "" } as cons
 const made = { path: "a.txt", side: "new", line: 1, id: 1, body: "" } as const;
 
 // A comment listed on the target's lines, as its file's diffs place it, where its line is.
-function listedOn(target: CommentTarget, placed: Placed): ListedComment {
-  return { comment: made, target, placed, order: 1, base: null };
+function listedOn(target: CommentTarget, placed: ListedComment["placed"]): ListedComment {
+  return { comment: made, target, placed, text: "\tkept é", order: 1, base: null };
 }
 
 // The comment is on line 7 of HEAD, and the line is numbered 2 in the old version of the diff that
 // has it, as a partly staged file's unstaged diff numbers HEAD's lines as the index does.
-const placings: [Placed, string, string][] = [
-  [{ line, diff: "unstaged" }, "2", "\tkept é"],
-  [{ line: { ...line, kind: "removed" }, diff: "unstaged" }, "\u22122", "\tkept é"],
-  [{ line: { ...line, kind: "added" }, diff: "staged" }, "+2 staged", "\tkept é"],
-  ["gone", "7", "No longer in its diffs"],
-  ["unread", "7", ""],
+const placings: [ListedComment["placed"], string, string | undefined, string][] = [
+  [{ line, diff: "unstaged" }, "2", undefined, "\tkept é"],
+  [{ line: { ...line, kind: "removed" }, diff: "unstaged" }, "\u22122", "uncommitted", "\tkept é"],
+  [{ line: { ...line, kind: "added" }, diff: "staged" }, "+2", "uncommitted", "\tkept é"],
+  ["gone", "7", undefined, "No longer in its diffs"],
+  ["unread", "7", undefined, "\tkept é"],
 ];
 
 test.each(placings)(
-  "a comment's line in the review is labelled with its number where it's shown, marked as removed, added or neither, and as staged, or else the review's, and shown, or as gone or not yet read: %o",
-  (placed, label, note) => {
+  "a comment's line in the review is labelled with its number where it's shown, marked as removed, added or neither, or else the review's, and shown, or as gone, and one that's changed is uncommitted: %o",
+  (placed, label, tag, note) => {
     expect(lineLabel(listedOn(comment, placed))).toBe(label);
+    expect(lineTag(listedOn(comment, placed))).toBe(tag);
     expect(linkLabel(listedOn(comment, placed))).toBe(
       `Show line ${label.replaceAll(/\D+/gu, "")} of a.txt`,
     );
-    expect(lineNote(placed)).toBe(note);
+    expect(lineNote(listedOn(comment, placed))).toBe(note);
   },
 );
 
 // A comment on lines 4 to 7 of HEAD.
 const onSeveral = { ...comment, start: { side: "old", line: 4 } } as const;
 
-const rangePlacings: [Placed, string][] = [
+const rangePlacings: [ListedComment["placed"], string][] = [
   [{ line, diff: "unstaged" }, "4\u20137"],
-  [{ line: { ...line, kind: "removed" }, diff: "staged" }, "4\u20137 staged"],
+  [{ line: { ...line, kind: "removed" }, diff: "staged" }, "4\u20137"],
   ["gone", "4\u20137"],
 ];
 
 test.each(rangePlacings)(
-  "a comment on several lines is labelled in the review with their numbers as the review has them, and as staged: %o",
+  "a comment on several lines is labelled in the review with their numbers as the review has them: %o",
   (placed, label) => {
     expect(lineLabel(listedOn(onSeveral, placed))).toBe(label);
   },
 );
 
 test("what shows a comment in its diff is named by its line, or its lines", () => {
-  const placed: Placed = { line, diff: "unstaged" };
+  const placed: ListedComment["placed"] = { line, diff: "unstaged" };
 
   expect(linkLabel(listedOn(comment, placed))).toBe("Show line 2 of a.txt");
   expect(linkLabel(listedOn(comment, "gone"))).toBe("Show line 7 of a.txt");

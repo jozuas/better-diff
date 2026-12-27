@@ -10,7 +10,7 @@ import { expect, test } from "./fixtures";
 import type { PullOnGitHub } from "./github";
 import { heading } from "./keyboard";
 import { button, line, selectLines } from "./panel";
-import { confirmPost, openMenu, postNotice, pullItem } from "./posting";
+import { notice, postAs, postButton } from "./posting";
 import { comment, editor, messageBox, openReview, pending, sendTo } from "./review";
 import { expectDown, openedBy, pendingReply, reply, threadOf } from "./threads";
 
@@ -55,13 +55,23 @@ function saidBy(repository: string, author: string, reviews: Reviews): (string |
     );
 }
 
+const contents = "6 comments, 1 reply and the message";
+
 const verdicts = [
-  { verdict: "Comment", state: "COMMENTED", asked: "post" },
-  { verdict: "Approve", state: "APPROVED", asked: "approve with" },
-  { verdict: "Request changes", state: "CHANGES_REQUESTED", asked: "request changes with" },
+  { verdict: "Comment", state: "COMMENTED", asks: (pull: string) => `Post ${contents} to ${pull}` },
+  {
+    verdict: "Approve",
+    state: "APPROVED",
+    asks: (pull: string) => `Approve ${pull} with ${contents}`,
+  },
+  {
+    verdict: "Request changes",
+    state: "CHANGES_REQUESTED",
+    asks: (pull: string) => `Request changes to ${pull} with ${contents}`,
+  },
 ] as const;
 
-for (const { verdict, state, asked } of verdicts) {
+for (const { verdict, state, asks } of verdicts) {
   test.describe(`with ${verdict}`, () => {
     test("the comments are posted on the lines they were made on, and each shows under its own as a thread, with the reply and the message, and nothing's pending any more", async ({
       app,
@@ -86,12 +96,7 @@ for (const { verdict, state, asked } of verdicts) {
       const opened = await openReview(page, 7);
 
       await messageBox(opened).fill("All in all");
-      await openMenu(page, opened);
-      await confirmPost(
-        page,
-        verdict,
-        `Confirm: ${asked} 6 comments, 1 reply and the message as ${viewer}?`,
-      );
+      await postAs(opened, verdict, `${asks(`${pull.repository} #12`)}, as ${viewer}?`);
 
       await expect(opened).toBeHidden();
       await expectDown(
@@ -149,8 +154,7 @@ test("once a comment with focus is posted, focus moves to its thread, in its pla
 
   const opened = await openReview(page, 1);
 
-  await openMenu(page, opened);
-  await confirmPost(page, "Comment", `Confirm: post 1 comment as ${viewer}?`);
+  await postAs(opened, "Comment", `Post 1 comment to ${pull.repository} #12, as ${viewer}?`);
 
   await expect(opened).toBeHidden();
   await expect(threadSaying(page, viewer, "Why at all?")).toBeFocused();
@@ -180,20 +184,22 @@ test("the comments GitHub can't have stay pending as the others are posted, with
 
   const opened = await openReview(page, 3);
 
-  await openMenu(page, opened);
-  await confirmPost(page, "Comment", `Confirm: post 1 comment as ${viewer}?`);
+  await postAs(
+    opened,
+    "Comment",
+    `Post 1 comment to ${pull.repository} #12, as ${viewer}?2 comments can't be posted and stay pending`,
+  );
 
   await expect(
-    page.getByText(
-      "Posted 1 comment to pull request #12. 1 comment wasn't, as its line isn't committed. 1 comment wasn't, as the pull request's diff doesn't show its line.",
-      { exact: true },
-    ),
+    opened.getByText("Posted 1 comment. 2 comments are still pending: each says why below.", {
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(pending(opened, "Not committed")).toContainText(
-    "Can't be posted, as its line isn't committed",
+    "Commit and push its line to post it",
   );
   await expect(pending(opened, "Not shown there")).toContainText(
-    "Can't be posted, as the pull request's diff doesn't show its line",
+    "GitHub takes comments only within three lines of a change",
   );
   await expect(pending(opened, "Too loud")).toHaveCount(0);
 
@@ -222,12 +228,11 @@ test("a review posted once someone else has pushed is on the commit it was made 
 
   const opened = await openReview(page, 1);
 
-  await openMenu(page, opened);
-  await expect(pullItem(page, "Comment")).toBeEnabled();
+  await expect(postButton(opened)).toBeEnabled();
   pull.push((clone) => {
     writeFile(clone, "a.txt", "kept\nalpha\nBRAVO\ncharlie\necho\n");
   });
-  await confirmPost(page, "Comment", `Confirm: post 1 comment as ${viewer}?`);
+  await postAs(opened, "Comment", `Post 1 comment to ${pull.repository} #12, as ${viewer}?`);
 
   await expect(opened).toBeHidden();
   await expectDown(line(page, "delta"), threadSaying(page, viewer, "Not needed"));
@@ -251,8 +256,7 @@ test("nothing's posted where the viewer has started a review on GitHub meanwhile
 
   const opened = await openReview(page, 1);
 
-  await openMenu(page, opened);
-  await expect(pullItem(page, "Comment")).toBeEnabled();
+  await expect(postButton(opened)).toBeEnabled();
   await pull.review({
     author: viewer,
     state: "PENDING",
@@ -262,14 +266,16 @@ test("nothing's posted where the viewer has started a review on GitHub meanwhile
 
   const before = await pull.reviews();
 
-  await confirmPost(page, "Comment", `Confirm: post 1 comment as ${viewer}?`);
+  await postAs(opened, "Comment", `Post 1 comment to ${pull.repository} #12, as ${viewer}?`);
 
-  await expect(postNotice(opened)).toContainText(/you have a review pending on pull request #12/iu);
+  const said = notice(opened, /you have a review pending on pull request #12/iu);
+
+  await expect(said).toBeVisible();
   expect(
     await openedBy(
       page,
       async () => {
-        await postNotice(opened).getByRole("link", { name: "Open on GitHub", exact: true }).click();
+        await said.getByRole("link", { name: "Open on GitHub", exact: true }).click();
       },
       pull.url,
     ),

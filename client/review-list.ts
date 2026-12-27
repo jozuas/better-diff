@@ -20,7 +20,7 @@ type PlacedLine = ShownIn & { line: NumberedLine };
 
 // Where a pending comment's line is in its file's diffs as read now: as one has it, or that none has
 // it, or that they aren't read yet, or can't be.
-export type Placed = PlacedLine | Unsent;
+type Placed = PlacedLine | Unsent;
 
 // The comment's line as one of its file's diffs has it, if one does.
 function placedLine(placed: Placed): PlacedLine | undefined {
@@ -28,13 +28,14 @@ function placedLine(placed: Placed): PlacedLine | undefined {
 }
 
 // A comment the review lists, the lines it's on now, as its file's diffs place it, or where they
-// don't, as it was made, where its line is in them, and among its file's lines in the worktree, and
-// for one sent as of the branch, by its lines where that left its base, or in HEAD, the base, by its
-// name, and else null.
+// don't, as it was made, where its line is in them, what the first of its lines says there, and where
+// its line is among its file's lines in the worktree, and for one sent as of the branch, by its lines
+// where that left its base, or in HEAD, the base, by its name, and else null.
 export interface ListedComment {
   comment: ReviewComment;
   target: CommentTarget;
   placed: Placed;
+  text: string;
   order: number;
   base: string | null;
 }
@@ -52,13 +53,21 @@ function listedOf({ comment, placement }: PlacedComment): ListedComment {
   const { base } = placement;
 
   if (placement.located === undefined) {
-    return { comment, target: comment, placed: placement.unsent, order: comment.line, base };
+    return {
+      comment,
+      target: comment,
+      placed: placement.unsent,
+      text: "",
+      order: comment.line,
+      base,
+    };
   }
 
   const { located, shownIn, order } = placement;
-  const { target, line } = located;
+  const { target, line, lines, from } = located;
+  const { text } = lines[from] ?? line;
 
-  return { comment, target, placed: { line, ...shownIn }, order, base };
+  return { comment, target, placed: { line, ...shownIn }, text, order, base };
 }
 
 // The diff of a file, as read now, if it is, with what the review numbers its lines by, unless it was
@@ -175,31 +184,27 @@ export function pendingOn(counts: ReadonlyMap<string, number>, { path }: OpenFil
 
 const marks = { context: "", removed: "\u2212", added: "+" };
 
-// What says, after a comment's lines in the review, what has them, where it's not the unstaged diff:
-// for one sent as of the branch, the base, by its name, where the last of them is one the branch left
-// it with, or else the branch, and for another, the staged diff.
-function markOf({ target, base }: ListedComment, { diff }: PlacedLine): string {
-  if (base !== null) {
-    return target.side === "old" ? ` on ${base}` : " committed";
-  }
-
-  return diff === "staged" ? " staged" : "";
-}
-
 // What a comment's line is labelled with in the review: its number in the diff that has it, marked
 // as removed or added there, or else the number the review has it at, or for a comment on several
-// lines, their numbers as the review has them, and whether the branch has them, or its base, or the
-// staged diff.
+// lines, their numbers as the review has them.
 export function lineLabel(listed: ListedComment): string {
   const placed = placedLine(listed.placed);
-  const range = rangeNumbers(listed.target);
-  const number = String(lineNumberOf(listed));
+  const mark = placed === undefined ? "" : marks[placed.line.kind];
 
-  if (placed === undefined) {
-    return range ?? number;
+  return rangeNumbers(listed.target) ?? mark + String(lineNumberOf(listed));
+}
+
+// What's said after a comment's line of what has it, where it isn't simply one of the branch's: that a
+// line uncommitted changes changed isn't committed, or the base, by its name, of a line the branch left
+// it with.
+export function lineTag({ target, base, placed }: ListedComment): string | undefined {
+  if (base !== null) {
+    return target.side === "old" ? `on ${base}` : undefined;
   }
 
-  return `${range ?? marks[placed.line.kind] + number}${markOf(listed, placed)}`;
+  const line = placedLine(placed)?.line;
+
+  return line === undefined || line.kind === "context" ? undefined : "uncommitted";
 }
 
 // What the button that shows a comment in its diff is called: by its line, or its lines.
@@ -210,14 +215,10 @@ export function linkLabel(listed: ListedComment): string {
   return `Show ${lines} of ${listed.comment.path}`;
 }
 
-// What's said of a comment's line in the review, after its label: the line, as its diff has it, or
-// that neither of its file's diffs has it now, or nothing while they aren't read.
-export function lineNote(placed: Placed): string {
-  if (placed === "gone") {
-    return "No longer in its diffs";
-  }
-
-  return placed === "unread" ? "" : placed.line.text;
+// What's said of a comment's line in the review, after its label: the line, the first of several, as its
+// diff has it, or that neither of its file's diffs has it now, or nothing while they aren't read.
+export function lineNote({ placed, text }: Pick<ListedComment, "placed" | "text">): string {
+  return placed === "gone" ? "No longer in its diffs" : text;
 }
 
 // What the sidebar says of a file's comments pending.

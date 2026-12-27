@@ -2,11 +2,22 @@ import * as fc from "fast-check";
 
 import type { ReviewComment } from "../client/comments";
 import type { PostableReview } from "../client/posting";
-import { unpostable } from "../shared/posting";
 import type { CommentPlace, PullPlace, Unpostable } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import { reviewComments } from "./comments";
 import { filePath } from "./file-names";
+
+// Every reason a comment can't be posted.
+export const unpostables = [
+  "gone",
+  "unread",
+  "uncommitted",
+  "unpushed",
+  "changed",
+  "notInBase",
+  "outside",
+  "posted",
+] as const satisfies readonly Unpostable[];
 
 // The pull request that threadsRead reads.
 export const pullRequest: PullRequest = {
@@ -60,7 +71,7 @@ const commentAt: fc.Arbitrary<CommentAt> = fc.oneof(
       })),
     ),
   fc
-    .constantFrom(...unpostable.options)
+    .constantFrom(...unpostables)
     .map((why): CommentAt => ({ at: { kind: "not", why }, posted: [], left: [why] })),
   fc.constant<CommentAt>({ at: undefined, posted: [], left: ["unread"] }),
 );

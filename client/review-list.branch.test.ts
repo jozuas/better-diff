@@ -5,7 +5,7 @@ import { branchOf, mergeBase } from "../test/merge-base";
 import { reviewOf } from "./attachment";
 import type { ReviewComment } from "./comments";
 import type { CommentedFile } from "./numbering";
-import { lineLabel, linkLabel, reviewList } from "./review-list";
+import { lineLabel, lineTag, linkLabel, reviewList } from "./review-list";
 
 const lines = ["one", "two", "three", "four", "five", "six"];
 
@@ -41,27 +41,27 @@ const comments = [
   commentOn("a.txt", 5, 2),
 ];
 
-test("comments on lines the branch added are listed after the others, under their files again, by their lines in HEAD, marked as committed", () => {
+test("comments on lines the branch added are listed after the others, under their files again, by their lines in HEAD, and only the others are uncommitted, where their lines are changed", () => {
   const files = reviewList(comments, diffOf, branch);
 
   expect(
     files.map(({ path, committed, comments: listed }) => [
       path,
       committed,
-      listed.map((each) => [lineLabel(each), linkLabel(each)]),
+      listed.map((each) => [lineLabel(each), lineTag(each), linkLabel(each)]),
     ]),
   ).toStrictEqual([
-    ["a.txt", false, [["2 staged", "Show line 2 of a.txt"]]],
-    ["b.txt", false, [["+1 staged", "Show line 1 of b.txt"]]],
+    ["a.txt", false, [["2", undefined, "Show line 2 of a.txt"]]],
+    ["b.txt", false, [["+1", "uncommitted", "Show line 1 of b.txt"]]],
     [
       "a.txt",
       true,
       [
-        ["+3 committed", "Show line 3 of a.txt"],
-        ["4–5 committed", "Show lines 4–5 of a.txt"],
+        ["+3", undefined, "Show line 3 of a.txt"],
+        ["4–5", undefined, "Show lines 4–5 of a.txt"],
       ],
     ],
-    ["b.txt", true, [["+4 committed", "Show line 4 of b.txt"]]],
+    ["b.txt", true, [["+4", undefined, "Show line 4 of b.txt"]]],
   ]);
 });
 
@@ -83,7 +83,7 @@ test("without the branch, as while it isn't read, or without a base, comments on
   expect(reviewList(comments, diffOf, null)).toStrictEqual(files);
 });
 
-test("a comment whose line is one of the merge base is marked as on the base, by its name, and one from there to a line the branch has as committed", () => {
+test("a comment whose line is one of the merge base is marked as on the base, by its name, and one from there to a line the branch has isn't", () => {
   const inBase = { side: "old", base: mergeBase } as const;
   const onBase = { path: "a.txt", ...inBase, body: "Why?" };
 
@@ -106,13 +106,13 @@ test("a comment whose line is one of the merge base is marked as on the base, by
 
   expect(
     files.flatMap(({ comments: listed }) =>
-      listed.map((each) => [lineLabel(each), linkLabel(each)]),
+      listed.map((each) => [lineLabel(each), lineTag(each), linkLabel(each)]),
     ),
   ).toStrictEqual([
-    ["\u22122 on origin/main", "Show line 2 of a.txt"],
-    ["\u22122 to +2 committed", "Show lines \u22122 to +2 of a.txt"],
-    ["3 on origin/main", "Show line 3 of a.txt"],
-    ["2\u20133 on origin/main", "Show lines 2\u20133 of a.txt"],
+    ["\u22122", "on origin/main", "Show line 2 of a.txt"],
+    ["\u22122 to +2", undefined, "Show lines \u22122 to +2 of a.txt"],
+    ["3", "on origin/main", "Show line 3 of a.txt"],
+    ["2\u20133", "on origin/main", "Show lines 2\u20133 of a.txt"],
   ]);
 });
 

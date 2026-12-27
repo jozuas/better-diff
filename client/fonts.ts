@@ -33,9 +33,16 @@ export interface FontSizes {
   // What a comment says, in the panel's font: a little larger than the diff's lines, as that font's
   // letters are narrower than the monospace font's, so it looks as large as they do.
   commentText: number;
-  // The width of a line number's column: five digits, each a little over 0.6 of the size wide in a
-  // monospace font, as Menlo's are 0.602, and a gap.
+  // The width of a line number's column: five digits, and a gap.
   number: number;
+}
+
+// How wide a character of a monospace font is to its size: Menlo's are 0.602.
+const characterWidth = 0.61;
+
+// How wide the longest of the labels is, in a monospace font of the size.
+export function widthOf(labels: readonly string[], size: number): number {
+  return Math.ceil(Math.max(0, ...labels.map(({ length }) => length)) * characterWidth * size);
 }
 
 // The room either side of a diff line's text.
@@ -64,7 +71,7 @@ export function fontSizes({
     codeLine: Math.round(1.5 * diffFontSize),
     codeIcon: Math.round((16 * diffFontSize) / 14),
     commentText: Math.round((15 * diffFontSize) / 14),
-    number: Math.ceil(5 * 0.61 * diffFontSize) + 8,
+    number: Math.ceil(5 * characterWidth * diffFontSize) + 8,
   };
 }
 

@@ -122,7 +122,7 @@ test("the review sends the comments in the order it lists them, each file's toge
   ]);
 });
 
-test("the review is sent with the message written for the agent, Enter in it asking which agent to send it to as Send feedback does, Shift+Enter starting a new line in it, and the message is empty again after", async ({
+test("the review is sent with the message written for the agent, Enter in it asking which agent to send it to as Send to agent… does, Shift+Enter starting a new line in it, and the message is empty again after", async ({
   agents,
   app,
   page,
@@ -231,7 +231,7 @@ test("comments on lines their file's diffs no longer have stay pending, listed a
   expect(reviewer.sent()).toHaveLength(1);
 });
 
-test("the review is sent once at a time: while it's sent, Send feedback is disabled, and Enter does nothing, though the review is closed and opened again, and a message changed meanwhile stays", async ({
+test("the review is sent once at a time: while it's sent, which the review says, Send to agent… is disabled, and Enter does nothing, though the review is closed and opened again, and a message changed meanwhile stays", async ({
   agents,
   app,
   page,
@@ -268,9 +268,8 @@ test("the review is sent once at a time: while it's sent, Send feedback is disab
 
   const reopened = await openReview(page, 1);
 
-  await expect(
-    reopened.getByRole("button", { name: "Sending feedback", exact: true }),
-  ).toBeDisabled();
+  await expect(reopened.getByText("Sending to the agent…", { exact: true })).toBeVisible();
+  await expect(sendButton(reopened)).toBeDisabled();
 
   sends.release();
 

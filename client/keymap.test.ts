@@ -168,10 +168,10 @@ test("a key gives a command in a place only as one of the place's keys", () => {
   );
 });
 
-test("no key but the find bar's gives a command with Cmd or Ctrl, which Paseo's own shortcuts take", () => {
+test("no key but the find bar's and the review's gives a command with Cmd or Ctrl, which Paseo's own shortcuts take", () => {
   fc.assert(
     fc.property(
-      fc.constantFrom(...places),
+      fc.constantFrom(...places.filter((place) => place !== "review")),
       anyPress,
       fc.constantFrom({ ctrlKey: true }, { metaKey: true }),
       fc.boolean(),
@@ -293,6 +293,9 @@ test.each<Command>([
   "more",
   "moreFile",
   "keep",
+  "submit",
+  "nextVerdict",
+  "previousVerdict",
 ])("%s runs once however long its key is held down", (command) => {
   expect(isHeld(command, { ...plain, key: "x", code: "KeyX", repeat: true })).toBe(true);
   expect(isHeld(command, { ...plain, key: "x", code: "KeyX", repeat: false })).toBe(false);

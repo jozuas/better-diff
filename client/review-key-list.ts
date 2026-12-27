@@ -23,13 +23,34 @@ export const reviewKeyLines: readonly KeyLine[] = [
   { place: "comment", commands: ["delete"], does: "Delete the comment" },
   {
     place: "message",
+    commands: ["submit"],
+    does: "In the review's message, press the review's first button, and once more to answer what that asks",
+  },
+  { place: "review", commands: ["submit"], does: "Do the same from anywhere in the review" },
+  {
+    place: "message",
     commands: ["intoList"],
-    does: "Move from the end of the review's message to the comments it lists",
+    does: "Move from the end of the review's message to its verdict, or without one, to what it lists",
+  },
+  {
+    place: "verdict",
+    commands: ["previousVerdict", "nextVerdict"],
+    does: "Choose the review's verdict",
+  },
+  {
+    place: "verdict",
+    commands: ["down", "up"],
+    does: "Move from the verdict to what the review lists, or back to the message",
+  },
+  {
+    place: "verdict",
+    commands: ["submit"],
+    does: "On the verdict, do what Enter does in the review's message",
   },
   {
     place: "reviewItem",
     commands: ["down", "up"],
-    does: "Move to the next comment the review lists, or the one before, or from the first back to the message",
+    does: "Move to the next comment or reply the review lists, or the one before, or from the first back to the verdict, or the message",
   },
   { place: "reviewItem", commands: ["show"], does: "Show the listed comment in its diff" },
   { place: "reviewItem", commands: ["edit"], does: "Edit the listed comment there" },

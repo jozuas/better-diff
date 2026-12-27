@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { fontSizes, sizeOptions } from "./fonts";
+import { fontSizes, sizeOptions, widthOf } from "./fonts";
 
 const panelFontSize = fc.integer({ min: 10, max: 21 });
 const diffFontSize = fc.integer({ min: 9, max: 22 });
@@ -23,6 +23,12 @@ test("at Paseo's default font sizes, the panel's text is Paseo's sizes, and its 
     commentText: 13,
     number: 45,
   });
+});
+
+test("a column of labels is as wide as the longest of them, in a monospace font whose characters are at most 0.61 of its size", () => {
+  expect(widthOf(["7", "\u22122 to +2", "41"], 12)).toBe(59);
+  expect(widthOf(["7", "\u22122 to +2", "41"], 10)).toBe(49);
+  expect(widthOf([], 12)).toBe(0);
 });
 
 test.each([

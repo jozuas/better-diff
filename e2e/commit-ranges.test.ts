@@ -170,9 +170,7 @@ test("a line of a range of commits that HEAD still has is commented on as HEAD's
   await comment(page, "BRAVO", "Why uppercase?");
 
   await expectUnder(page, "Why uppercase?", "BRAVO");
-  await expect(pending(await openReview(page, 1), "Why uppercase?")).toContainText(
-    /^\+4 committed\s*BRAVO/u,
-  );
+  await expect(pending(await openReview(page, 1), "Why uppercase?")).toContainText(/^\+4\s*BRAVO/u);
 
   await page.keyboard.press("Escape");
   await commitRow(page, "COMMITS (3)", "Shout delta").click({ modifiers: ["Shift"] });
@@ -216,7 +214,7 @@ test("a line removed by a range of commits from the branch's first is commented 
 
   await expect(button(page, "Add review comment")).toHaveCount(0);
   await expect(pending(await openReview(page, 1), "Why not this?")).toContainText(
-    /^−3 on origin\/main\s*bravo/u,
+    /^−3\s*bravo\s*on origin\/main/u,
   );
 });
 

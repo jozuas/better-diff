@@ -58,7 +58,7 @@ test("once an edit of a comment in the review ends, focus moves back to the comm
 const listed = fc.uniqueArray(
   fc.oneof(
     fc.integer({ min: 1, max: 50 }),
-    fc.constantFrom<ListPlace>("thread:1", "thread:2", "reply:1", "heading:resolved"),
+    fc.constantFrom<ListPlace>("verdict", "thread:1", "thread:2", "reply:1", "heading:resolved"),
   ),
   { minLength: 1, maxLength: 6 },
 );

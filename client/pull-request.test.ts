@@ -3,7 +3,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import type { pullRequestRpc } from "../shared/pull-request";
-import { pullRequestAsked, pullRequestQuery } from "./pull-request";
+import { isPullRequestKnown, pullKey, pullRequestAsked, pullRequestQuery } from "./pull-request";
 
 type Read = RpcOutput<typeof pullRequestRpc>;
 
@@ -84,4 +84,38 @@ test.each([
   ["whose last read failed", { data: found, error: new Error("Gone.") }, pullRequest],
 ])("a pull request %s", (_, query, asked) => {
   expect(pullRequestAsked(query)).toStrictEqual(asked);
+});
+
+test("it's known which pull request the branch has, or that it has none, once Paseo has read the worktree, and while it's not the last branch's", () => {
+  const { data: unasked } = { data: undefined };
+
+  expect(
+    [found, none, unread, unasked].map((data) => [
+      isPullRequestKnown({ data, isPlaceholderData: false }),
+      isPullRequestKnown({ data, isPlaceholderData: true }),
+    ]),
+  ).toStrictEqual([
+    [true, false],
+    [true, false],
+    [false, false],
+    [false, false],
+  ]);
+});
+
+test("a pull request is told apart from another, and from none", () => {
+  const { other } = { other: undefined };
+
+  expect([
+    pullKey(pullRequest),
+    pullKey({ ...pullRequest, number: 13 }),
+    pullKey({ ...pullRequest, repository: "ada/other" }),
+    pullKey({ ...pullRequest, host: "github.example.com" }),
+    pullKey(other),
+  ]).toStrictEqual([
+    "github.com/ada/app#12",
+    "github.com/ada/app#13",
+    "github.com/ada/other#12",
+    "github.example.com/ada/app#12",
+    "",
+  ]);
 });

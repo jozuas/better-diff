@@ -1,49 +1,34 @@
-import type { CommentPlace, Unpostable, Verdict } from "../shared/posting";
-import { unpostable } from "../shared/posting";
+import type { Came, CommentPlace, Unpostable, Verdict } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import { bodyOf } from "../shared/review";
-import { reviewPrompt } from "./comments";
-import { leftSaid } from "./left-said";
-import type { LeftWords } from "./left-said";
-import { isUnsettled } from "./posting";
 import type { Outcome, PostableReview, Refusal } from "./posting";
+import type { Settled } from "./posting-queries";
+import type { ReviewNotice, Severity, Told } from "./posting-told";
 
 type Named = Pick<PullRequest, "number" | "host">;
 
-// Why comments can't be posted, as said of one and of several.
-const words: LeftWords<Unpostable> = {
-  gone: ["its line is no longer in its diffs", "their lines are no longer in their diffs"],
-  unread: ["its diffs couldn't be read", "their diffs couldn't be read"],
-  uncommitted: ["its line isn't committed", "their lines aren't committed"],
-  unpushed: ["its line isn't pushed", "their lines aren't pushed"],
-  changed: [
-    "the pull request has changed its line since",
-    "the pull request has changed their lines since",
-  ],
-  notInBase: [
-    "the pull request's base doesn't have its line",
-    "the pull request's base doesn't have their lines",
-  ],
-  outside: [
-    "the pull request's diff doesn't show its line",
-    "the pull request's diff doesn't show their lines",
-  ],
-  posted: ["it's posted already", "they're posted already"],
+// Why a comment can't be posted, as what to do about it, where there's something: nothing of one whose
+// line is gone, as the review says so where its line would be.
+const reasons: Record<Unpostable, string | undefined> = {
+  gone: undefined,
+  unread: "Its diffs couldn't be read, so it can't be posted",
+  uncommitted: "Commit and push its line to post it",
+  unpushed: "Push its line to post it",
+  changed: "Its line was changed on GitHub: pull to post it",
+  notInBase: "The pull request's base doesn't have its line",
+  outside: "GitHub takes comments only within three lines of a change",
+  posted: "It's posted already",
 };
 
-// What the review says beside a comment of where it goes on the pull request: why it can't be posted,
-// or that it's posted on the last of its lines alone, or nothing where it goes on all of them, or
-// that's not known.
+// What the review says under a comment of where it goes on the pull request: why it can't be posted, or
+// that it's posted on the last of its lines alone, or nothing where it goes on all of them, or that's
+// not known.
 export function placeNote(at: CommentPlace | undefined): string | undefined {
-  if (at === undefined) {
-    return undefined;
+  if (at?.kind === "not") {
+    return reasons[at.why];
   }
 
-  if (at.kind === "not") {
-    return `Can't be posted, as ${words[at.why][0]}`;
-  }
-
-  return at.isWhole ? undefined : "Goes on the last of its lines alone";
+  return at === undefined || at.isWhole ? undefined : "Goes on the last of its lines alone";
 }
 
 // How many there are of what, as "1 reply" or "3 replies": none of none.
@@ -51,19 +36,19 @@ function counted(count: number, one: string, several: string): string[] {
   return count === 0 ? [] : [`${count} ${count === 1 ? one : several}`];
 }
 
-interface Counts {
+// What a review has: how many comments and replies, and what its message is called, if it has one.
+interface Contents {
   comments: number;
   replies: number;
-  message: string;
+  message: string | undefined;
 }
 
-// What a review of that many comments and replies, with the message, has, as "3 comments, 1 reply and
-// the message": nothing where it has none of them.
-function contentsOf({ comments, replies, message }: Counts): string {
+// The same, as "3 comments, 1 reply and the message": nothing where it has none of them.
+function contentsOf({ comments, replies, message }: Contents): string {
   const parts = [
     ...counted(comments, "comment", "comments"),
     ...counted(replies, "reply", "replies"),
-    ...(bodyOf(message) === undefined ? [] : ["the message"]),
+    ...(message === undefined ? [] : [message]),
   ];
 
   const last = parts.pop() ?? "";
@@ -76,27 +61,39 @@ function withContents(contents: string): string {
   return contents === "" ? "" : ` with ${contents}`;
 }
 
-// What the menu calls posting the review with each verdict, what it asks once that's chosen, of who,
-// and what's said once it's posted, of the pull request, each by what the review has.
-const verdicts: Record<
-  Verdict,
-  { label: string; asked: (contents: string) => string; done: (to: string, all: string) => string }
-> = {
+// What a verdict's called where it's chosen, what the button that posts the review with it says, and
+// the one that confirms it, and what's asked before, and said after, of the pull request, by what the
+// review has.
+interface VerdictWords {
+  label: string;
+  button: string;
+  confirm: string;
+  asks: (to: string, contents: string) => string;
+  did: (contents: string, to?: string) => string;
+}
+
+const verdicts: Record<Verdict, VerdictWords> = {
   COMMENT: {
     label: "Comment",
-    asked: (contents) => `post ${contents}`,
-    done: (to, contents) =>
-      contents === "" ? "Nothing was posted" : `Posted ${contents} to ${to}`,
+    button: "Post comment\u2026",
+    confirm: "Post",
+    asks: (to, contents) => `Post ${contents} to ${to}`,
+    did: (contents, to) => `Posted ${contents}${to === undefined ? "" : ` to ${to}`}`,
   },
   APPROVE: {
     label: "Approve",
-    asked: (contents) => `approve${withContents(contents)}`,
-    done: (to, contents) => `Approved ${to}${withContents(contents)}`,
+    button: "Approve\u2026",
+    confirm: "Approve",
+    asks: (to, contents) => `Approve ${to}${withContents(contents)}`,
+    did: (contents, to) => `Approved${to === undefined ? "" : ` ${to}`}${withContents(contents)}`,
   },
   REQUEST_CHANGES: {
     label: "Request changes",
-    asked: (contents) => `request changes${withContents(contents)}`,
-    done: (to, contents) => `Requested changes to ${to}${withContents(contents)}`,
+    button: "Request changes\u2026",
+    confirm: "Request changes",
+    asks: (to, contents) => `Request changes to ${to}${withContents(contents)}`,
+    did: (contents, to) =>
+      `Requested changes${to === undefined ? "" : ` to ${to}`}${withContents(contents)}`,
   },
 };
 
@@ -104,79 +101,55 @@ export function verdictLabel(verdict: Verdict): string {
   return verdicts[verdict].label;
 }
 
-// What the menu asks before it posts the review, in the place of the verdict chosen: what's posted,
-// and who as, as everyone sees it.
-export function postQuestion(verdict: Verdict, review: PostableReview, viewer: string): string {
-  const { comments, replies, message } = review;
-  const contents = contentsOf({ comments: comments.length, replies: replies.length, message });
-
-  return `Confirm: ${verdicts[verdict].asked(contents)} as ${viewer}?`;
-}
-
-// What the menu says after a verdict that can't be chosen.
+// What the review says beside the verdicts of one it can't be posted with.
 export function refusalSaid(refusal: Refusal): string {
-  return refusal === "own" ? "It's your own" : "Nothing to post";
+  return refusal === "locked" ? "The conversation is locked" : "Needs a comment or a message";
 }
 
-// How many of the comments can't be posted, as the menu says it, if any can't.
-export function leftLabel(left: number): string | undefined {
-  if (left === 0) {
-    return undefined;
-  }
-
-  return left === 1 ? "1 comment can't be posted" : `${left} comments can't be posted`;
+// What the button that asks to post the review says: the verdict, where it takes one, or where it goes.
+export function postLabel({ number }: Pick<Named, "number">, verdict: Verdict | undefined): string {
+  return verdict === undefined ? `Post to #${number}\u2026` : verdicts[verdict].button;
 }
 
-interface MessageText {
-  label: string;
-  hint: string;
+// What the button that confirms it says.
+export function confirmLabel(verdict: Verdict): string {
+  return verdicts[verdict].confirm;
 }
 
-// What the box for the review's message is called, and what it says while it's empty: who it's for, as
-// it's both what an agent's asked and the text of the review on the pull request, where there's one
-// to post it to, and what an agent's asked without one, unless there's no comment to send an agent.
-export function messageText(
-  pullRequest: Pick<PullRequest, "number"> | undefined,
-  hasComments: boolean,
-): MessageText {
-  if (pullRequest === undefined) {
-    return { label: "Message for the agent", hint: reviewPrompt };
-  }
+// What's asked before the review's posted: what's posted, where, and who as, as everyone sees it.
+export function postQuestion(
+  verdict: Verdict,
+  { comments, replies, message }: PostableReview,
+  { repository, number }: Pick<PullRequest, "repository" | "number">,
+  viewer: string,
+): string {
+  const contents = contentsOf({
+    comments: comments.length,
+    replies: replies.length,
+    message: bodyOf(message) === undefined ? undefined : "the message",
+  });
 
-  const to = `pull request #${pullRequest.number}`;
-
-  return {
-    label: `Message for the agent or ${to}`,
-    hint: hasComments ? reviewPrompt : `Message for ${to}`,
-  };
+  return `${verdicts[verdict].asks(`${repository} #${number}`, contents)}, as ${viewer}?`;
 }
 
-// What's said of posting a review, with the page to go to for it, if there's one.
-export interface Notice {
-  said: string;
-  url: string | undefined;
-}
-
-// What's said where that may have been posted.
-function mayBePosted(what: string): string {
-  return `It isn't known yet whether ${what} was posted. Better Diff is finding out, and posts nothing twice.`;
+function toPull({ number }: Pick<Named, "number">): string {
+  return `pull request #${number}`;
 }
 
 type Stopped = Extract<Outcome, { kind: "stopped" }>["why"];
 
-// Why nothing was posted, where something stopped it, and what to do about it, or that it may have been.
-const stops: Record<Stopped, (named: Named) => string> = {
-  pending: ({ number }) =>
-    `Nothing was posted, as you have a review pending on pull request #${number} on GitHub. Submit or discard it there first.`,
+// Why nothing was posted, where something stopped it, and what to do about it.
+const stops: Record<Exclude<Stopped, "unsettled">, (to: string) => string> = {
+  pending: (to) =>
+    `Nothing was posted, as you have a review pending on ${to} on GitHub. Submit or discard it there first.`,
   elsewhere: () =>
     "Nothing was posted from here, as another client, or copy of Better Diff, is posting the review.",
-  missing: ({ number }) =>
-    `Nothing was posted, as the commits of pull request #${number} aren't here, and couldn't be fetched. Try again once GitHub can be reached.`,
-  changed: ({ number }) =>
-    `Nothing was posted, as pull request #${number}, or the files here, changed meanwhile. Look at where the comments go now, and post them again.`,
-  unsettled: () => mayBePosted("the review, or one before it,"),
+  missing: (to) =>
+    `Nothing was posted, as the commits of ${to} aren't here, and couldn't be fetched. Try again once GitHub can be reached.`,
+  changed: (to) =>
+    `Nothing was posted, as ${to}, or the files here, changed meanwhile. Look at where the comments go now, and post them again.`,
   tooFast: () =>
-    "Nothing was posted, as GitHub refuses reviews that follow each other this fast. Try again in a few minutes.",
+    "GitHub is limiting how fast you post. Nothing was posted: try again in a few minutes.",
 };
 
 // What's posted, and with what.
@@ -186,70 +159,185 @@ export interface Posted {
   review: PostableReview;
 }
 
-// What the panel says once it's tried to post a review: what was posted, and how many of its comments
-// weren't, and why, or why it wasn't, and what to do about it.
-export interface PostTold extends Notice {
-  variant: "success" | "warning" | "error";
+function same(severity: Severity, said: string): Told {
+  return { severity, said, toast: said };
 }
 
-function warned(said: string, url?: string): PostTold {
-  return { said, url, variant: "warning" };
-}
-
-function refused(said: string): PostTold {
-  return { said, url: undefined, variant: "error" };
+// How many comments a try left pending, if any, and what says why.
+function leftSaid(left: number, why: string): string[] {
+  return counted(left, "comment is", "comments are").map(
+    (said) => `${said} still pending: ${why}.`,
+  );
 }
 
 function postedSaid(
-  { pullRequest: { number }, verdict, review }: Posted,
+  { pullRequest, verdict, review }: Posted,
   { comments, replies, left, url }: Extract<Outcome, { kind: "posted" }>,
-): PostTold {
-  const contents = contentsOf({ comments, replies, message: review.message });
-  const done = verdicts[verdict].done(`pull request #${number}`, contents);
-  const others = leftSaid([...review.left, ...left], unpostable.options, words);
+): Told {
+  const message = bodyOf(review.message) === undefined ? undefined : "your message";
+  const contents = contentsOf({ comments, replies, message });
+  const { did } = verdicts[verdict];
+  const pending = review.left.length + left.length;
 
-  return { said: [`${done}.`, ...others].join(" "), url, variant: "success" };
+  return {
+    severity: pending === 0 ? "done" : "warning",
+    said: [
+      `${did(contents)}.`,
+      ...leftSaid(pending, pending === 1 ? "it says why below" : "each says why below"),
+    ].join(" "),
+    toast: [
+      `${did(contents, toPull(pullRequest))}.`,
+      ...leftSaid(pending, "the review says why"),
+    ].join(" "),
+    url,
+    left: pending,
+  };
 }
+
+// What GitHub says of a comment's line, or its file, that it has no place for, though git does.
+const lineRefused = /\b(?:line|path) could not be resolved/iu;
 
 type Unanswered = Extract<Outcome, { reason: string }>["kind"];
 
-// Why the review wasn't posted, or may not have been, where GitHub refused it, or it or the host didn't
-// answer, by the reason that gives.
-const unanswered: Record<Unanswered, (reason: string) => PostTold> = {
-  refused: (reason) => refused(`Nothing was posted, as GitHub refused the review: ${reason}`),
-  unanswered: (reason) => refused(`Nothing was posted, as GitHub couldn't be reached: ${reason}`),
-  lost: (reason) => warned(`${mayBePosted("the review")} The host didn't answer: ${reason}`),
+// Why the review wasn't posted, where GitHub refused it, or couldn't be asked, by the reason that gives.
+const unanswered: Record<Exclude<Unanswered, "lost">, (reason: string) => string> = {
+  refused: (reason) =>
+    lineRefused.test(reason)
+      ? "GitHub refused the line of one of the comments, and doesn't say which. Nothing was posted."
+      : `Nothing was posted, as GitHub refused the review: ${reason}`,
+  unanswered: (reason) => `Nothing was posted, as GitHub couldn't be reached: ${reason}`,
 };
-
-type Unasked = Exclude<Outcome["kind"], "posted" | "stopped" | Unanswered>;
 
 // What to do for a review to be posted, where GitHub couldn't be asked to.
-const unasked: Record<Unasked, (named: Named) => string> = {
-  missing: ({ number }) =>
-    `Nothing was posted. Install GitHub's CLI, \`gh\`, to post to pull request #${number}.`,
-  signedOut: ({ number, host }) =>
-    `Nothing was posted. Sign in with \`gh auth login --hostname ${host}\` to post to pull request #${number}.`,
+const unasked: Record<"missing" | "signedOut", (to: string, host: string) => string> = {
+  missing: (to) => `Nothing was posted. Install GitHub's CLI, \`gh\`, to post to ${to}.`,
+  signedOut: (to, host) =>
+    `Nothing was posted. Sign in with \`gh auth login --hostname ${host}\` to post to ${to}.`,
 };
 
-export function toldOf(outcome: Outcome, posted: Posted): PostTold {
+// What stopped the review from being posted, but where an earlier one isn't settled, which the review says
+// for as long as it isn't.
+function stoppedSaid(
+  { why, url }: Extract<Outcome, { kind: "stopped" }>,
+  to: string,
+): Told | undefined {
+  return why === "unsettled"
+    ? undefined
+    : {
+        ...same("warning", stops[why](to)),
+        url: url ?? undefined,
+        isOfPending: why === "pending",
+      };
+}
+
+// What's said once posting a review is over: what was posted, and how many of its comments weren't, or
+// why it wasn't, and what to do about it. Nothing where it isn't known whether it was, which the review
+// says for as long as it's being found out.
+export function toldOf(outcome: Outcome, posted: Posted): Told | undefined {
   const { pullRequest } = posted;
+  const to = toPull(pullRequest);
+
+  if (outcome.kind === "lost") {
+    return undefined;
+  }
 
   if (outcome.kind === "posted") {
     return postedSaid(posted, outcome);
   }
 
   if (outcome.kind === "stopped") {
-    return warned(stops[outcome.why](pullRequest), outcome.url ?? undefined);
+    return stoppedSaid(outcome, to);
   }
 
-  return "reason" in outcome
-    ? unanswered[outcome.kind](outcome.reason)
-    : refused(unasked[outcome.kind](pullRequest));
+  return same(
+    "error",
+    "reason" in outcome
+      ? unanswered[outcome.kind](outcome.reason)
+      : unasked[outcome.kind](to, pullRequest.host),
+  );
 }
 
-// What the review goes on saying of the try until the next: why it wasn't posted, with the page to go
-// to for it, but not where some of it was, as those left say why themselves, nor where it may have
-// been, which is said until it's settled.
-export function noticeAfter(outcome: Outcome, told: Notice): Notice | undefined {
-  return outcome.kind === "posted" || isUnsettled(outcome) ? undefined : told;
+function lowered(said: string): string {
+  return said.slice(0, 1).toLowerCase() + said.slice(1);
+}
+
+// What's said once it's known what came of a try GitHub didn't answer: what got there, or that nothing
+// did, or where that isn't known either, that it's over.
+export function cameSaid(came: Came | null, pullRequest: Pick<Named, "number">): Told {
+  const to = toPull(pullRequest);
+
+  if (came === null) {
+    return same("warning", "It's settled: what's still pending here wasn't posted.");
+  }
+
+  if (came.kind === "nothing") {
+    return {
+      severity: "warning",
+      said: "It didn't get there, and nothing was posted.",
+      toast: `Your review didn't get to ${to}, and nothing was posted.`,
+    };
+  }
+
+  const { comments, replies, hasMessage, verdict } = came;
+  const message = hasMessage ? "your message" : undefined;
+  const contents = contentsOf({ comments, replies, message });
+  const did = lowered(verdicts[verdict].did(contents));
+
+  return {
+    severity: "done",
+    said: `It got there: ${did}.`,
+    toast: `Your review got to ${to}: ${did}.`,
+  };
+}
+
+export interface MessageText {
+  label: string;
+  hint: string;
+}
+
+// What the review says while it's being found out whether what was posted got there.
+export const checking: ReviewNotice = {
+  severity: "waiting",
+  said: "GitHub didn't answer. Checking whether your review got there: this can take two minutes.",
+};
+
+// What the review says while it's being posted, as the bar does, though the branch checked out since has
+// no pull request.
+export function postingSaid(pullRequest: Pick<Named, "number"> | undefined): string {
+  return `Posting${pullRequest === undefined ? "" : ` to #${pullRequest.number}`}\u2026`;
+}
+
+// What the bar says, though the review's closed: that it's being posted, or being found out whether it
+// was.
+export function progressSaid(
+  pullRequest: Pick<Named, "number"> | undefined,
+  { isPosting, settled }: { isPosting: boolean; settled: Settled },
+): string | undefined {
+  if (pullRequest === undefined) {
+    return undefined;
+  }
+
+  if (isPosting) {
+    return postingSaid(pullRequest);
+  }
+
+  return settled === "checking"
+    ? `Checking whether your review got to #${pullRequest.number}\u2026`
+    : undefined;
+}
+
+// What the box for the review's message is called, and what it says while it's empty, by what Enter does
+// with it: posts it to the pull request, or has an agent chosen to send it to, which is asked that where
+// it's left empty.
+export function messageText(
+  pullRequest: Pick<Named, "number"> | undefined,
+  prompt: string,
+): MessageText {
+  if (pullRequest === undefined) {
+    return { label: "Message for the agent", hint: prompt };
+  }
+
+  const label = `Message for ${toPull(pullRequest)}`;
+
+  return { label, hint: label };
 }

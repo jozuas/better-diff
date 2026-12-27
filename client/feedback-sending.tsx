@@ -1,5 +1,4 @@
 import { useRpc } from "@getpaseo/plugin/client";
-import { useToast } from "@getpaseo/plugin/client/ui";
 import type { ReactElement, ReactNode, RefObject } from "react";
 import { useMemo, useRef } from "react";
 import type { View } from "react-native";
@@ -17,6 +16,7 @@ import type { GivenBases } from "./comparison";
 import { changesAfter, feedbackTo } from "./feedback";
 import type { AgentServer, Destination, FeedbackServer } from "./feedback";
 import type { Attempts } from "./post-attempts";
+import { agentTold } from "./posting-told";
 import { useLatest } from "./web";
 import { worktreeKeeper } from "./worktree-keeper";
 
@@ -40,8 +40,8 @@ export interface SendingProps {
   attempts: Attempts;
   // Keeps the review sent, once some of its comments have been, so it can be restored.
   onSent: (sent: SentReview) => void;
-  // Closes the review.
-  onClose: () => void;
+  // Closes the review, as all of it has been sent, or posted.
+  onAllSent: () => void;
 }
 
 // What feedback reaches the daemon with, besides agents: the diffs of the worktree in the directory,
@@ -90,7 +90,6 @@ function useReviewServer({
 // some are, the message is empty again, unless it's changed since, and the review sent is kept. Once
 // they all are, the review closes.
 function useSend(review: SendingProps): (agents: AgentServer, to: Destination) => Promise<void> {
-  const toast = useToast();
   const server = useReviewServer(review);
   const latest = useLatest(review);
 
@@ -100,16 +99,19 @@ function useSend(review: SendingProps): (agents: AgentServer, to: Destination) =
     await latest.current.attempts.onSending(async () => {
       const told = await feedbackTo({ ...agents, ...server }, directory, comments, to, message);
 
-      toast.show(told.message, { variant: told.variant });
       onChange(...changesAfter(told, message));
 
       if (told.sent.length > 0) {
         latest.current.onSent({ comments: told.sent, message });
       }
 
-      if (told.sent.length === comments.length) {
-        latest.current.onClose();
+      const isAll = told.sent.length === comments.length;
+
+      if (isAll) {
+        latest.current.onAllSent();
       }
+
+      return { told: agentTold(told), isOver: isAll };
     });
   };
 }
@@ -124,29 +126,24 @@ export interface Sending {
 }
 
 interface FeedbackSendingProps extends SendingProps {
-  // Whether there's a pull request that the review can be posted to instead.
-  postable: boolean;
   // What sends the review with it.
   children: (sending: Sending) => ReactNode;
 }
 
 // What sends the review to an agent, chosen from those in the workspace as they are once the menu
-// opens, which has none while no comment's pending.
-export function FeedbackSending({
-  postable,
-  children,
-  ...review
-}: FeedbackSendingProps): ReactElement {
+// opens, while a comment's pending.
+export function FeedbackSending({ children, ...review }: FeedbackSendingProps): ReactElement {
+  const { workspace, comments, attempts } = review;
   const send = useSend(review);
   const button = useRef<View>(null);
 
   return (
     <AgentChoosing
-      workspace={review.workspace}
-      listsFirst
-      sendable={review.comments.length > 0}
-      others={postable}
-      disabled={review.attempts.sending}
+      workspace={workspace}
+      disabled={attempts.sending || comments.length === 0}
+      onNothing={(said) => {
+        attempts.tell(agentTold({ message: said, variant: "warning" }));
+      }}
     >
       {(choice) => (
         <>

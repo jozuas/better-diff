@@ -10,14 +10,18 @@ import type { PullOnGitHub } from "./github";
 import { button } from "./panel";
 import { paseoUi, pluginId } from "./paseo";
 import type { Daemon } from "./paseo";
-import { confirmPost, openMenu, postNotice } from "./posting";
-import { comment, openReview, pending } from "./review";
+import { notice, postAs } from "./posting";
+import { comment, openReview, pending, review } from "./review";
 import { metadataSetter } from "./workspace-metadata";
 
 // For a daemon whose plugin no other test uses as it stops.
 changesSettings();
 
 test.slow();
+
+function questionOf({ repository }: PullOnGitHub): string {
+  return `Post 1 comment to ${repository} #12, as ${viewer}?`;
+}
 
 // Comments on the pull request's last line, and has the review be posted by a server that stops as
 // it's submitted, and starts again.
@@ -27,8 +31,7 @@ async function postAndStop(
 ): Promise<void> {
   await openDiscussed(page, app, pull);
   await comment(page, "delta", "Not needed");
-  await openMenu(page, await openReview(page, 1));
-  await confirmPost(page, "Comment", `Confirm: post 1 comment as ${viewer}?`);
+  await postAs(await openReview(page, 1), "Comment", questionOf(pull));
   await pull.askedFor("submitPullRequestReview");
   // As one who's left, whose page would say the plugin's gone.
   await page.goto("about:blank");
@@ -53,8 +56,8 @@ async function letTimePass(set: Awaited<ReturnType<typeof metadataSetter>>): Pro
   await set(Object.fromEntries(kept));
 }
 
-const finding =
-  "Nothing can be posted until it's known whether the review last posted reached GitHub. Better Diff is finding out.";
+const checking =
+  "GitHub didn't answer. Checking whether your review got there: this can take two minutes.";
 
 test("a review the host stopped posting before GitHub had it submitted isn't there, and its comments are still pending", async ({
   app,
@@ -72,17 +75,18 @@ test("a review the host stopped posting before GitHub had it submitted isn't the
 
   const opened = await openReview(page, 1);
 
-  await expect(postNotice(opened)).toHaveText(finding);
+  await expect(opened.getByText(checking, { exact: true })).toBeVisible();
   expect(await pull.reviews()).toMatchObject([{ author: "bob" }, { state: "PENDING" }]);
 
   await letTimePass(set);
 
-  await expect(postNotice(opened)).toHaveCount(0, { timeout: 20_000 });
+  await expect(
+    opened.getByText("It didn't get there, and nothing was posted.", { exact: true }),
+  ).toBeVisible({ timeout: 20_000 });
   await expect(pending(opened, "Not needed")).toBeVisible();
   expect(await pull.reviews()).toMatchObject([{ author: "bob" }]);
 
-  await openMenu(page, opened);
-  await confirmPost(page, "Comment", `Confirm: post 1 comment as ${viewer}?`);
+  await postAs(opened, "Comment", questionOf(pull));
 
   await expect(threadSaying(page, viewer, "Not needed")).toBeVisible();
   expect(await pull.reviews()).toMatchObject([
@@ -104,10 +108,13 @@ test("a review the host stopped posting once GitHub had it submitted is there on
 
   await pull.fail({ of: "submitPullRequestReview", isDone: true, answer: "hang" });
   await postAndStop({ app, page, daemon }, pull);
-  await expect(postNotice(await openReview(page, 1))).toHaveText(finding);
+  await expect(notice(await openReview(page, 1), checking)).toBeVisible();
   await letTimePass(set);
 
-  await expect(pending(page, "Not needed")).toHaveCount(0, { timeout: 20_000 });
+  await expect(notice(review(page), "It got there: posted 1 comment.")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(pending(page, "Not needed")).toHaveCount(0);
   await expect(button(page, "Review")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(threadSaying(page, viewer, "Not needed")).toBeVisible();

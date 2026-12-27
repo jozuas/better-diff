@@ -2,50 +2,28 @@ import { agentSections, agentsNotice, agentState, canSendTo, newAgentLabel } fro
 import type { Agents, Destination } from "./feedback";
 import type { MenuItem, Point } from "./menu";
 
-// What a menu of agents has to choose from: the agents something can be sent to, where there's
-// something to send them, and whether it has something else.
-interface Offered {
-  agents: Agents | undefined;
-  others: boolean;
+// What's said in place of the menu, once the agents are listed for it, or couldn't be, while there's none
+// to choose.
+export function nothingOffered(
+  agents: Agents | undefined,
+  error: Error | null,
+): string | undefined {
+  return canSendTo(agents) ? undefined : agentsNotice({ pending: false, error, agents });
 }
 
-// What a menu of agents is opened for: whether there's something to send them, and something else to
-// choose.
-export interface MenuFor {
-  sendable: boolean;
-  others: boolean;
-}
-
-// What the menu has to choose from, by the agents as listed, if they are.
-export function offeredBy({ sendable, others }: MenuFor, agents: Agents | undefined): Offered {
-  return { agents: sendable ? agents : undefined, others };
-}
-
-// Whether the menu has nothing to choose from.
-function offersNothing({ agents, others }: Offered): boolean {
-  return !others && !canSendTo(agents);
-}
-
-// Whether the menu can't be opened: while nothing can be chosen now, as while something's being sent,
-// or where the agents are listed before it is, there's nothing to choose.
-export function keepsShut(
-  { disabled, listsFirst }: { disabled: boolean; listsFirst: boolean },
-  offered: Offered,
-): boolean {
-  return disabled || (listsFirst && offersNothing(offered));
-}
-
-// What's said in place of the menu, once the agents are listed for it, or couldn't be, while it has
-// nothing to choose from.
-export function nothingOffered(offered: Offered, error: Error | null): string | undefined {
-  return offersNothing(offered)
-    ? agentsNotice({ pending: false, error, agents: offered.agents })
-    : undefined;
+// Why the review can't be sent to an agent, while it has comments to send one, once the workspace's have
+// been asked for: nothing where it can be.
+export function unsendableSaid(
+  { isPending, error, data }: { isPending: boolean; error: Error | null; data: Agents | undefined },
+  hasComments: boolean,
+): string | undefined {
+  return hasComments && !isPending ? nothingOffered(data, error) : undefined;
 }
 
 // A menu of agents, while it's open: where it goes, the agents it lists, as they were when it opened,
 // and when that was, in milliseconds since 1970.
-export interface AgentsShown extends Offered {
+export interface AgentsShown {
+  agents: Agents | undefined;
   point: Point;
   now: number;
 }

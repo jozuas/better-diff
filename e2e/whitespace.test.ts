@@ -304,6 +304,6 @@ test('with whitespace changes hidden, a comment on a committed line of a file wh
   const opened = await openReview(page, 1);
 
   await expect(opened.getByRole("list")).toHaveAccessibleName("a.txt");
-  await expect(pending(opened, "Why uppercase?")).toContainText(/^\+3 committed\s*BRAVO/u);
+  await expect(pending(opened, "Why uppercase?")).toContainText(/^\+3\s*BRAVO/u);
   expect(status(repository)).toBe(" M a.txt\n");
 });

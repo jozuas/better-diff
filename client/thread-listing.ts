@@ -14,7 +14,7 @@ const unplaced = {
 
 // The number of a thread's line, or the numbers of its lines, or until it's placed, and where it's on
 // none, none.
-function lineSaid({ target }: Pick<ListedThread, "target">): string | undefined {
+export function lineSaid({ target }: Pick<ListedThread, "target">): string | undefined {
   return target === undefined ? undefined : (rangeNumbers(target) ?? String(target.line));
 }
 

@@ -26,7 +26,7 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     link: { flex: 1, borderRadius: 4, overflow: "hidden" },
     content: { gap: 2, paddingLeft: 12, paddingRight: 4, paddingVertical: 4 },
     hovered: { backgroundColor: theme.colors.surface2 },
-    line: { flexDirection: "row", gap: 8 },
+    line: { flexDirection: "row", alignItems: "baseline", gap: 8 },
     number: {
       minWidth: fonts.number - 8,
       fontFamily: monospace,
@@ -42,6 +42,11 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     body: { fontSize: fonts.commentText, color: theme.colors.foreground },
     // What there is to say of where a comment goes on the pull request.
     note: { fontSize: fonts.small, color: theme.colors.statusWarning },
+    // The same, where the review's to go to an agent first, and what has a line, after it.
+    quiet: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
+    // What a reply's to, before what it says.
+    start: { flex: 1, fontSize: fonts.small, color: theme.colors.foregroundMuted },
+    author: { fontWeight: "600" },
     editor: { paddingHorizontal: 8, paddingVertical: 4 },
     pending: { fontSize: fonts.small, fontWeight: "600", color: theme.colors.statusWarning },
   });

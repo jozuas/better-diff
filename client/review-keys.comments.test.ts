@@ -7,7 +7,7 @@ import type { CommentKey } from "./focus-into";
 import type { NumberedLine } from "./lines";
 import { inPlaces, visitAfter, visitFrom, visitOf, visitable } from "./review-keys";
 import type { Visitable, Visited } from "./review-keys";
-import type { ListedComment, Placed } from "./review-list";
+import type { ListedComment } from "./review-list";
 
 const files = {
   modified: ["a.txt"],
@@ -27,10 +27,10 @@ const line: NumberedLine = {
 
 // The comment with the ID on the file at the path, and where its line is in the file's diffs, and
 // among the file's lines, which is at its ID.
-function on([path, id, placed]: readonly [string, number, Placed]): ListedComment {
+function on([path, id, placed]: readonly [string, number, ListedComment["placed"]]): ListedComment {
   const target = { path, side: "new" as const, line: 1 };
 
-  return { comment: { ...target, id, body: "" }, target, placed, order: id, base: null };
+  return { comment: { ...target, id, body: "" }, target, placed, text: "", order: id, base: null };
 }
 
 // The key of a comment, a thread or a reply, of a few IDs, so that one of each often has the same.

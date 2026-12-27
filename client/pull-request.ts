@@ -47,3 +47,22 @@ export function pullRequestAsked({
 }): PullRequest | null | undefined {
   return data === undefined && error === null ? undefined : (data?.pullRequest ?? null);
 }
+
+// Whether it's known which pull request the branch checked out has, or that it has none: not until Paseo
+// has read the worktree, nor while what's known is the last branch's.
+export function isPullRequestKnown({
+  data,
+  isPlaceholderData,
+}: {
+  data: Read | undefined;
+  isPlaceholderData: boolean;
+}): boolean {
+  return data?.read === true && !isPlaceholderData;
+}
+
+// What tells the pull request apart from the others the workspace's branch may have had, or from none.
+export function pullKey(pullRequest: PullRequest | undefined): string {
+  return pullRequest === undefined
+    ? ""
+    : `${pullRequest.host}/${pullRequest.repository}#${pullRequest.number}`;
+}

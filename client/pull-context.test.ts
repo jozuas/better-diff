@@ -12,7 +12,12 @@ const pullRequest = {
   isGitHub: true,
 };
 
-const changes = { onRefresh: async () => {}, onOpened: () => {}, onResolve: async () => {} };
+const changes = {
+  isKnown: true,
+  onRefresh: async () => {},
+  onOpened: () => {},
+  onResolve: async () => {},
+};
 
 test("a pull request is known by what asking for it answered, as of when it was asked for, and until it's answered, by itself alone", () => {
   const { known } = { known: undefined };

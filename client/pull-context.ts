@@ -14,8 +14,10 @@ import type { Revealing, Visiting } from "./visiting";
 
 // The pull request of the branch checked out, as the panel reads it from GitHub.
 export interface PullRead {
-  // Undefined where the branch has none, or until it's been asked for.
+  // Undefined where the branch has none, or until it's known.
   pullRequest: PullRequest | undefined;
+  // Whether it's known which the branch has, or that it has none.
+  isKnown: boolean;
   // It and its threads, as last read, though they couldn't be read since: undefined until they are.
   read: ThreadsRead | undefined;
   // When GitHub was asked for that, in milliseconds since 1970.
@@ -31,12 +33,12 @@ export interface PullRead {
 }
 
 // The pull request, if the branch has one, as it's known from what asking for it last answered, if it
-// has, with the threads resolved since as they've been asked to be, and what changes it.
+// has, with the threads resolved since as they've been asked to be, and what's given of it.
 export function pullRead(
   pullRequest: PullRequest | undefined,
   known: ThreadsKnown | undefined,
   asked: AskedOf,
-  changes: Pick<PullRead, "onRefresh" | "onOpened" | "onResolve">,
+  given: Pick<PullRead, "isKnown" | "onRefresh" | "onOpened" | "onResolve">,
 ): PullRead {
   const read = known?.read;
 
@@ -45,7 +47,7 @@ export function pullRead(
     read: read === undefined ? undefined : asAsked(read.threads, read.asked, asked),
     asOf: read?.asked,
     failure: known?.failure,
-    ...changes,
+    ...given,
   };
 }
 
@@ -53,6 +55,8 @@ export function pullRead(
 export const PullReadContext = createContext(
   // Stryker disable next-line ObjectLiteral: what resolves threads shows in the panel, which gives its own.
   pullRead(undefined, undefined, new Map(), {
+    // Stryker disable next-line BooleanLiteral: so does what shows the review.
+    isKnown: false,
     onRefresh: async () => {},
     onOpened: () => {},
     onResolve: async () => {},

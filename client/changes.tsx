@@ -47,7 +47,11 @@ export function Changes({ tab, ...panel }: ChangesProps): ReactElement {
                 bases={bases}
               >
                 {(kept) => (
-                  <PullRequestRead directory={directory} pullRequest={bases.given.pullRequest}>
+                  <PullRequestRead
+                    directory={directory}
+                    pullRequest={bases.given.pullRequest}
+                    isKnown={bases.isPullRequestKnown}
+                  >
                     <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />
                   </PullRequestRead>
                 )}

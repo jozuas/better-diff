@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { mergeBase } from "../test/merge-base";
 import type { NumberedLine } from "./lines";
 import { fileOf, fileShowing, openFileOf } from "./review-list";
-import type { ListedComment, Placed } from "./review-list";
+import type { ListedComment } from "./review-list";
 
 const partly = {
   modified: ["m.txt"],
@@ -54,10 +54,17 @@ const line: NumberedLine = {
 };
 
 // A comment on the file at the path, with where its line is in the file's diffs.
-function on(path: string, placed: Placed): ListedComment {
+function on(path: string, placed: ListedComment["placed"]): ListedComment {
   const target = { path, side: "new", line: 1 } as const;
 
-  return { comment: { ...target, id: 1, body: "" }, target, placed, order: 1, base: null };
+  return {
+    comment: { ...target, id: 1, body: "" },
+    target,
+    placed,
+    text: "",
+    order: 1,
+    base: null,
+  };
 }
 
 test("the file that shows a comment is the one whose diff has its line, as a group lists it, and none where neither diff has it, or no group lists it", () => {

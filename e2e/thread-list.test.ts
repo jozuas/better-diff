@@ -258,7 +258,7 @@ test("the buttons a thread's row has while the pointer is over it reply under it
   ).toBe(`${pullPage}#discussion_grace`);
 });
 
-test("a reply pending to a thread is listed under its row, in a collapsed section too, and shows in its diff once pressed", async ({
+test("a reply pending to a thread is listed under its row, in a collapsed section too, shows in its diff once pressed, and once its thread is gone, is still listed, and edited there", async ({
   app,
   page,
   repository,
@@ -293,7 +293,12 @@ test("a reply pending to a thread is listed under its row, in a collapsed sectio
   github.threads = github.threads.filter(({ id }) => id !== "grace");
   await page.clock.fastForward(60_000);
 
-  await expect(pullIn(page).getByRole("list", { name: "Its thread is gone" })).toContainText(
-    "So it's heard",
-  );
+  const stray = pullIn(page).getByRole("list", { name: "Its thread is gone" });
+
+  await buttonIn(pendingReply(stray, "So it's heard"), "Edit reply").click();
+  await expect(replyEditor(stray)).toHaveValue("So it's heard");
+  await replyEditor(stray).fill("So it's seen");
+  await buttonIn(stray, "Save reply").click();
+
+  await expect(pendingReply(stray, "So it's seen")).toBeVisible();
 });
