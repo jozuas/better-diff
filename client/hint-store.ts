@@ -84,6 +84,22 @@ export function keyHints(): KeyHints {
   };
 }
 
+// Which of the sidebar's tabs keys show, of those it has, by which shows, if it has them: the others,
+// and while it's hidden, that one too. Without tabs, it lists what Files does.
+export function tabsToShow(
+  { list, hidden }: { list: SidebarTab | undefined; hidden: boolean },
+  hasPull: boolean,
+): Record<SidebarTab, boolean> {
+  const hasTabs = list !== undefined;
+  const shows = hidden ? undefined : (list ?? "files");
+
+  return {
+    files: shows !== "files",
+    commits: hasTabs && shows !== "commits",
+    pull: hasTabs && hasPull && shows !== "pull",
+  };
+}
+
 // The panel's, which the places focus is in show their hints with.
 export const KeyHintsContext = createContext(keyHints());
 

@@ -1,6 +1,8 @@
 import { expect, test } from "./fixtures";
 import { changeTwoHunks, heading, hint, hunkBar, strip } from "./keyboard";
 import { box, button, line, openFile } from "./panel";
+import { changeA } from "./review";
+import { answerGitHub, onLine, threadBy, threadOf } from "./threads";
 
 test("a strip along the bottom of the panel shows the keys that work where focus is, and what each does there, the keys of its actions first", async ({
   app,
@@ -119,4 +121,32 @@ test("the strip is one line, as tall with hints as without, leaves out whole the
 
   await expect(hint(page, "↓", "File list")).toBeVisible();
   await expect(hint(page, "/", "Filter")).toBeVisible();
+});
+
+test("the strip names the keys of the sidebar's other tabs, whole in a window 1440 wide, and of the one that shows only while the sidebar's hidden", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(2) }]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await expect(threadOf(page, "grace")).toBeVisible();
+  await page.keyboard.press("t");
+  await expect(threadOf(page, "grace")).toBeFocused();
+
+  await expect(hint(page, "P", "Pull request")).toBeInViewport({ ratio: 1 });
+  await expect(hint(page, "C", "Commits")).toBeInViewport({ ratio: 1 });
+  await expect(hint(page, "F", "Files")).toHaveCount(0);
+
+  await page.keyboard.press("p");
+
+  await expect(hint(page, "F", "Files")).toBeInViewport({ ratio: 1 });
+  await expect(hint(page, "P", "Pull request")).toHaveCount(0);
+
+  await page.keyboard.press("s");
+
+  await expect(hint(page, "P", "Pull request")).toBeInViewport({ ratio: 1 });
 });

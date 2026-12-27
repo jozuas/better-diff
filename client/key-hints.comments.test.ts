@@ -14,11 +14,11 @@ const anywhere = [
   "T: Threads",
   "Shift+G: Send threads",
   "A: Review",
+  "P: Pull request",
   "/: Filter",
   "Ctrl+F: Find",
   "F: Files",
   "C: Commits",
-  "P: Pull request",
   "[ ]: Commit",
   "S: Sidebar",
   "B: Base",
@@ -78,18 +78,20 @@ test("a comment the review lists has the keys that edit it, delete it and discar
   ]);
 });
 
-test("the keys of the comments, the threads, the review and the pull request say what the panel has to have for them, and no others do", () => {
+test("the keys of the comments, the threads, the review and the sidebar's tabs say what the panel has to have for them, and no others do", () => {
   const nowhere = hintsIn.nowhere({ list: "files", hidden: false }, false);
 
-  expect(nowhere.map(({ does, needs }) => [does, needs]).slice(1, 6)).toStrictEqual([
+  expect(
+    nowhere.filter(({ needs }) => needs !== undefined).map(({ does, needs }) => [does, needs]),
+  ).toStrictEqual([
     ["Comments", "comments"],
     ["Threads", "threads"],
     ["Send threads", "unresolved"],
     ["Review", "review"],
-    ["Filter", undefined],
+    ["Pull request", "pull"],
+    ["Files", "files"],
+    ["Commits", "commits"],
   ]);
-  expect(nowhere.find(({ needs }) => needs === "pull")?.does).toBe("Pull request");
-  expect(nowhere.filter(({ needs }) => needs !== undefined)).toHaveLength(5);
 });
 
 // An unresolved thread, which the viewer can reply to and resolve.

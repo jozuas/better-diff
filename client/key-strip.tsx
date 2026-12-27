@@ -7,7 +7,13 @@ import { startedOn } from "./commenting";
 import type { NumberedFile } from "./comments";
 import { FontSizesContext } from "./fonts";
 import type { OpenFile } from "./groups";
-import { KeyHintsContext, keyHints, KeysShownContext, ListShownContext } from "./hint-store";
+import {
+  KeyHintsContext,
+  keyHints,
+  KeysShownContext,
+  ListShownContext,
+  tabsToShow,
+} from "./hint-store";
 import type { KeyHints } from "./hint-store";
 import { atRest } from "./key-events";
 import { hintsIn } from "./key-hints";
@@ -191,8 +197,9 @@ function useRestingHints(id: string, hints: KeyHints, { list, hidden }: Resting)
 interface WithKeyStripProps {
   // The panel's id.
   panel: string;
-  // Whether the sidebar is hidden.
+  // Whether the sidebar is hidden, and has a tab for the branch's pull request.
   sidebarHidden: boolean;
+  hasPull: boolean;
   theme: PluginTheme;
   // The panel's file list and diff, side by side.
   children: ReactNode;
@@ -205,6 +212,7 @@ const styles = StyleSheet.create({ columns: { flex: 1, flexDirection: "row" } })
 export function WithKeyStrip({
   panel,
   sidebarHidden,
+  hasPull,
   theme,
   children,
 }: WithKeyStripProps): ReactElement {
@@ -213,6 +221,10 @@ export function WithKeyStrip({
   const list = useContext(ListShownContext);
 
   useRestingHints(panel, hints, { list, hidden: sidebarHidden });
+
+  useEffect(() => {
+    hints.having(tabsToShow({ list, hidden: sidebarHidden }, hasPull));
+  }, [hints, list, sidebarHidden, hasPull]);
 
   return (
     <KeyHintsContext value={hints}>

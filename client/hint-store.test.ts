@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { keyHints } from "./hint-store";
+import { keyHints, tabsToShow } from "./hint-store";
 import type { KeyHints } from "./hint-store";
 import type { Hint, Needed } from "./key-hints";
 
@@ -213,4 +213,30 @@ test("a store told that the panel has what it had tells its listeners nothing", 
   store.having({ comments: false, threads: true, review: false });
 
   expect([store.state().length, changes()]).toStrictEqual([1, 2]);
+});
+
+// The tabs keys show, of the sidebar's.
+function toShow(...given: Parameters<typeof tabsToShow>): string[] {
+  return Object.entries(tabsToShow(...given))
+    .filter(([, isShown]) => isShown)
+    .map(([tab]) => tab);
+}
+
+test("keys show the sidebar's other tabs, and the one that shows too while the sidebar's hidden", () => {
+  expect(toShow({ list: "files", hidden: false }, true)).toStrictEqual(["commits", "pull"]);
+  expect(toShow({ list: "commits", hidden: false }, true)).toStrictEqual(["files", "pull"]);
+  expect(toShow({ list: "pull", hidden: false }, true)).toStrictEqual(["files", "commits"]);
+  expect(toShow({ list: "files", hidden: true }, true)).toStrictEqual(["files", "commits", "pull"]);
+  expect(toShow({ list: "commits", hidden: true }, true)).toStrictEqual([
+    "files",
+    "commits",
+    "pull",
+  ]);
+});
+
+test("keys show no tab the sidebar hasn't: the pull request's without one, and without tabs only its files, while it's hidden", () => {
+  expect(toShow({ list: "files", hidden: false }, false)).toStrictEqual(["commits"]);
+  expect(toShow({ list: "commits", hidden: true }, false)).toStrictEqual(["files", "commits"]);
+  expect(toShow({ list: undefined, hidden: false }, true)).toStrictEqual([]);
+  expect(toShow({ list: undefined, hidden: true }, true)).toStrictEqual(["files"]);
 });

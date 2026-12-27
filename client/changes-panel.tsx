@@ -263,7 +263,12 @@ export function ChangesView({
             shownDiffs={shownDiffs}
             refresh={refreshNow}
           >
-            <WithKeyStrip panel={id} sidebarHidden={sidebar.sidebarHidden} theme={theme}>
+            <WithKeyStrip
+              panel={id}
+              sidebarHidden={sidebar.sidebarHidden}
+              hasPull={hasPull}
+              theme={theme}
+            >
               <ReviewProvider
                 directory={directory}
                 workspace={workspace}

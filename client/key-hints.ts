@@ -9,9 +9,9 @@ import type { Level } from "./shortcuts";
 import type { SidebarTab } from "./tab-state";
 
 // What some keys act on, which the panel has or not: comments pending, threads of the pull request
-// that aren't resolved, with a line here, or wherever they are, a review, of either, and a pull
-// request.
-export type Needed = "comments" | "threads" | "unresolved" | "review" | "pull";
+// that aren't resolved, with a line here, or wherever they are, a review, of either, and each of the
+// sidebar's tabs that a key shows, but for the one that shows already.
+export type Needed = "comments" | "threads" | "unresolved" | "review" | SidebarTab;
 
 // Keys, as they're written, and what they do there, in a word or two.
 export interface Hint {
@@ -79,20 +79,20 @@ function needing(needs: Needed, command: CommandIn<"panel">, does: string, mac: 
 }
 
 // The keys that work anywhere in the panel: while there are any, those that move through the
-// comments pending and the pull request's threads, send those to an agent, and open the review of
-// them, those that filter and find, those that show the sidebar's tabs, and hide the sidebar, and
-// then those that pick what's compared.
+// comments pending and the pull request's threads, send those to an agent, open the review of them,
+// and show the pull request, those that filter and find, those that show the sidebar's other tabs,
+// and hide the sidebar, and then those that pick what's compared.
 export function anywhere(mac: boolean): Hint[] {
   return [
     ...needing("comments", "nextComment", "Comments", mac),
     ...needing("threads", "nextThread", "Threads", mac),
     ...needing("unresolved", "sendThreads", "Send threads", mac),
     ...needing("review", "review", "Review", mac),
+    ...needing("pull", "pull", "Pull request", mac),
     ...keyed("panel", ["filter"], "Filter", mac),
     ...keyed("panel", ["find"], "Find", mac),
-    ...keyed("panel", ["files"], "Files", mac),
-    ...keyed("panel", ["commits"], "Commits", mac),
-    ...needing("pull", "pull", "Pull request", mac),
+    ...needing("files", "files", "Files", mac),
+    ...needing("commits", "commits", "Commits", mac),
     ...keyed("panel", ["olderCommit", "newerCommit"], "Commit", mac),
     ...keyed("panel", ["sidebar"], "Sidebar", mac),
     ...keyed("panel", ["base"], "Base", mac),
