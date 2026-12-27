@@ -260,6 +260,9 @@ test("a review sent to another agent while one has threads leaves what's changed
   const second = await agents.start("Second");
 
   await send(page, "grace", "Reviewer");
+  await showTab(page, "Commits");
+  await expect(sinceSentRow(page, true)).toBeVisible();
+
   writeFile(repository, "new.txt", "new\n");
   await comment(page, "delta", "Not needed");
   await sendTo(page, await openReview(page, 1), "Second");
