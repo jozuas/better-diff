@@ -18,8 +18,10 @@ export interface Row {
 export interface FakePage extends ViewPage {
   // What the view shows, one under the other from its top, scrolled as far as they go.
   rows: Row[];
-  // The id of the element that has focus, if one in the view does.
+  // The id of the element that has focus, if one in the view does, and which that is, of those with the
+  // id, each in place of the one before.
   focused: string | undefined;
+  element: number;
   // How that shows, as the page's view tells it.
   shows: NonNullable<ReturnType<ViewPage["inFocus"]>>["shows"];
 }
@@ -36,6 +38,7 @@ export function fakePage(): FakePage {
   const page: FakePage = {
     rows: [],
     focused: undefined,
+    element: 0,
     shows: "placed",
     ids: () => page.rows.flatMap(({ id }) => (id === undefined ? [] : [id])),
     offsetOf: (id) => {
@@ -58,7 +61,13 @@ export function fakePage(): FakePage {
 
       return offset === undefined || row === undefined
         ? undefined
-        : { what: page.focused, offset, end: offset + row.height, shows: page.shows };
+        : {
+            what: page.focused,
+            element: page.element,
+            offset,
+            end: offset + row.height,
+            shows: page.shows,
+          };
     },
   };
 

@@ -62,6 +62,8 @@ interface InFocus {
   // The same while that has it: its element, or for a text box, whatever element that is, as the box of
   // what's being written is another once its line is in another hunk.
   what: unknown;
+  // Its element, all the same.
+  element: unknown;
   // How far below the view's top its top is, and its end.
   offset: number;
   end: number;
@@ -80,12 +82,14 @@ interface Mark {
   line?: { lines: readonly string[]; index: number };
 }
 
-// Where what an element marks was, and what had focus, while the view was scrolled down as far as
-// `scrollTop` says, and showed the starts of the files' diffs that `starts` says.
+// Where what an element marks was, and what had focus, and the element that had it last, while the view
+// was scrolled down as far as `scrollTop` says, and showed the starts of the files' diffs that `starts`
+// says.
 interface Anchor {
   mark: Mark;
   offset: number;
   inFocus: InFocus | undefined;
+  element: unknown;
   scrollTop: number;
   starts: ReadonlyMap<string, string>;
 }
@@ -230,7 +234,14 @@ export function keptPlace(page: ViewPage, schedule: Schedule, nextFrame: Schedul
 
     return mark === undefined
       ? undefined
-      : { mark, offset: page.offsetOf(id) ?? 0, inFocus, scrollTop: page.scrollTop(), starts };
+      : {
+          mark,
+          offset: page.offsetOf(id) ?? 0,
+          inFocus,
+          element: inFocus?.element,
+          scrollTop: page.scrollTop(),
+          starts,
+        };
   }
 
   function scrollTo(id: string | undefined, offset: number): void {
@@ -241,12 +252,20 @@ export function keptPlace(page: ViewPage, schedule: Schedule, nextFrame: Schedul
     }
   }
 
+  // Whether what had focus as the anchor was found has it, but as another element, as a box shown anew.
+  function isAnew({ inFocus, element }: Anchor): boolean {
+    const now = page.inFocus();
+
+    return now !== undefined && now.what === inFocus?.what && now.element !== element;
+  }
+
   // Whether the view is scrolled down as far as it was when the anchor was found, or up from there
-  // only as far as it goes now.
-  function unscrolled({ scrollTop }: Anchor): boolean {
+  // only as far as it goes now, or as it went once the element that had focus was off the page, before
+  // all of what the view shows now was on it.
+  function unscrolled(from: Anchor): boolean {
     const now = page.scrollTop();
 
-    return now <= scrollTop && (now === scrollTop || page.atEnd());
+    return now <= from.scrollTop && (now === from.scrollTop || page.atEnd() || isAnew(from));
   }
 
   // The id of the element of what the anchor marks, as the view shows it now, or once the view shows
@@ -292,6 +311,7 @@ export function keptPlace(page: ViewPage, schedule: Schedule, nextFrame: Schedul
     return {
       ...from,
       inFocus: hasMoved ? page.inFocus() : inFocus,
+      element: now?.element,
       scrollTop: page.scrollTop(),
     };
   }

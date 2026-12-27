@@ -215,6 +215,71 @@ test("a box that's gone and then back, as its line shows in another diff, is bac
   expect(page.offsetOf("box")).toBe(before);
 });
 
+test("a box shown anew stays in place, though the view was scrolled up as the one before it went from the page", () => {
+  fc.assert(
+    fc.property(
+      fc.record({
+        added: uniqueLines("added"),
+        into: fc.integer({ min: 1, max: 80 }),
+        up: fc.integer({ min: 1, max: 80 }),
+      }),
+      ({ added, into, up }) => {
+        const { page, before, put, settle } = boxed(["first", ...lines[0]], lines[1], into);
+
+        put(["first", ...added, ...lines[0]], lines[1]);
+        page.element += 1;
+        page.scrollBy(-up);
+        settle();
+
+        expect(page.offsetOf("box")).toBe(before);
+      },
+    ),
+  );
+});
+
+test("a box that's gone and then shown anew stays in place, though the view was scrolled up meanwhile", () => {
+  const { page, before, put, settle } = boxed(...lines, 50);
+
+  page.focused = undefined;
+  settle();
+  page.focused = "box";
+  put(["a", "x", "b", "c"], ["d"]);
+  page.element += 1;
+  page.scrollBy(-20);
+  settle();
+
+  expect(page.offsetOf("box")).toBe(before);
+});
+
+test("a view that keeps a box shown anew in place lets go of it once it's scrolled up", () => {
+  const { page, before, put, settle, frame } = boxed(...lines, 50);
+
+  put(["a", "x", "b", "c"], ["d"]);
+  page.element += 1;
+  settle();
+  page.scrollBy(-10);
+  frame();
+
+  expect(page.offsetOf("box")).toBe(before + 10);
+});
+
+test("a view scrolled up to show a box that opens stays there", () => {
+  const { page, put, kept, settle } = boxed(...lines, 50);
+
+  page.focused = "bar of a.txt";
+  kept.moved();
+  put(["a", "x", "b", "c"], ["d"]);
+  page.element += 1;
+  page.focused = "box";
+  page.scrollBy(-20);
+
+  const shown = page.offsetOf("box");
+
+  settle();
+
+  expect(page.offsetOf("box")).toBe(shown);
+});
+
 test("a view rendered again while it keeps the box in place goes on doing so, in one frame at a time", () => {
   const { page, before, put, settle, frame } = boxed(...lines, 0);
   const scrolled = page.scrollTop();

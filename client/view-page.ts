@@ -56,6 +56,7 @@ function focusIn(view: PageElement, focused: PageElement): ReturnType<ViewPage["
 
   return {
     what: takesText(focused) ? "text" : focused,
+    element: focused,
     offset: top - shown.top,
     end: bottom - shown.top,
     shows: bottom > shown.top && top < shown.bottom ? placed : "hidden",

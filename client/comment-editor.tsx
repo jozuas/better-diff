@@ -39,6 +39,7 @@ import { shortcutText } from "./shortcuts";
 import { ShowBoxContext } from "./show-box";
 import { TextButton } from "./text-button";
 import { ignoreTypedOn } from "./typed-keys";
+import { nextFrame } from "./view-page";
 import { nothingFocused, onMac } from "./web";
 
 // The box of what's being written, which shows whole as it takes focus.
@@ -71,7 +72,8 @@ export interface CommentEditorProps {
 // Has the box in the element with the id take focus as it's started, and whenever focus moves to what's
 // being written, or to what's given it, and as it shows where another was that had focus, as its line
 // moves to another diff, with the caret where it was in that, but not as it comes back while focus is
-// elsewhere. As it takes it, all of the box shows, with its buttons. Gives what's to have it.
+// elsewhere. As it takes it, all of the box shows, with its buttons, or where another was, once the view
+// has it where that was. Gives what's to have it.
 function useDraftInput(
   id: string,
   given: Ref<DraftInput> | undefined,
@@ -81,10 +83,14 @@ function useDraftInput(
   const box = useContext(BoxFocusContext);
   const show = useContext(ShowBoxContext);
 
-  const toInput = useCallback(() => {
-    focusText(id, input.current);
+  const showWhole = useCallback(() => {
     show({ box: id, line: undefined, isNear: true });
   }, [show, id]);
+
+  const toInput = useCallback(() => {
+    focusText(id, input.current);
+    showWhole();
+  }, [showWhole, id]);
 
   useImperativeHandle(given, () => ({ focus: toInput }), [toInput]);
 
@@ -92,7 +98,10 @@ function useDraftInput(
     const caret = box.caret();
     const remove = focus.addComment("draft", { focus: toInput });
 
-    if (caret !== undefined || nothingFocused()) {
+    if (caret !== undefined) {
+      focusText(id, input.current);
+      nextFrame(showWhole);
+    } else if (nothingFocused()) {
       toInput();
     }
 
@@ -103,7 +112,7 @@ function useDraftInput(
       remove();
       box.goes(caretIn(id));
     };
-  }, [focus, box, id, toInput]);
+  }, [focus, box, id, toInput, showWhole]);
 
   return input;
 }
