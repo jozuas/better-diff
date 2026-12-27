@@ -14,6 +14,7 @@ test.each([
   "ねえ@octocatさん",
   "> Why?\n\n@octocat why?",
   "`limit` is @octocat's",
+  "cc`limit`@octocat",
   "```ts\nlimit();\n```\n@octocat?",
   "See https://example.com/a @octocat",
 ])("%j mentions octocat", (body) => {
