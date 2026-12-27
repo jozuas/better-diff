@@ -59,6 +59,7 @@ const findNext = { key: "g", primary: true, mac: true } as const;
 const findPrevious = { ...findNext, shift: true } as const;
 const f3 = { key: "F3", mac: false } as const;
 const primaryEnter = { ...enter, primary: true } as const;
+const primaryShiftEnter = { ...primaryEnter, shift: true } as const;
 const shiftF3 = { ...f3, shift: true } as const;
 
 // Every key the panel hears, by the place focus is in and the command it gives there. None takes
@@ -145,6 +146,7 @@ const bindings = [
   { place: "message", command: "submit", chords: [enter] },
   { place: "message", command: "intoList", chords: [down] },
   { place: "reply", command: "saveAndResolve", chords: [primaryEnter] },
+  { place: "reply", command: "saveUnresolving", chords: [primaryShiftEnter] },
   { place: "verdict", command: "nextVerdict", chords: [right] },
   { place: "verdict", command: "previousVerdict", chords: [left] },
   { place: "verdict", command: "submit", chords: [enter] },

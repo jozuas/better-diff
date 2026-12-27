@@ -98,6 +98,7 @@ export const keys: [Place, Chord, Command][] = [
   ["review", { ...enter, primary: true }, "submit"],
   ["message", enter, "submit"],
   ["reply", { ...enter, primary: true }, "saveAndResolve"],
+  ["reply", { ...enter, primary: true, shift: true }, "saveUnresolving"],
   ["message", down, "intoList"],
   ["sendNote", down, "down"],
   ["sendNote", up, "up"],

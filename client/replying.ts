@@ -4,12 +4,12 @@ import type { PullThread, ThreadsRead } from "../shared/pull-threads";
 import type { Reply, ReplyChange } from "../shared/replies";
 import { bodyOf } from "../shared/review";
 import { idAfter } from "./comments";
-import type { DraftBox } from "./drafts";
+import type { DraftBox, SavesOtherwise } from "./drafts";
 import type { ListedKey } from "./focus-into";
 import type { WrittenNowhere } from "./placing";
 import { placeOf } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
-import { isResolvable, resolvesNote } from "./resolves";
+import { isResolvable, isToResolve, resolvesNote } from "./resolves";
 import type { Visitable } from "./review-keys";
 import type { Note } from "./review-text";
 import type { ThreadOnLines } from "./under-line";
@@ -49,10 +49,11 @@ export interface Replies extends DraftBox {
   replying: Replying | undefined;
   onReply: (thread: string, where: Replying["where"], fromRow?: boolean) => void;
   onEdit: (reply: Reply, where: Replying["where"]) => void;
-  // Saves it, an edited one so that it no longer resolves its thread.
+  // Saves it, an edited one with what was chosen of its thread, so that it resolves that, or doesn't.
   onSave: (text: string) => void;
-  // What saves one to the thread, by its ID, so that it resolves that once it's posted, where it can.
-  savesResolving: (thread: string) => ((text: string) => void) | undefined;
+  // How else what's being written can be saved: so that it resolves its thread once it's posted, where it
+  // can, or doesn't any more, where it's to.
+  otherwise: SavesOtherwise | undefined;
   // What one that's to resolve its thread says of that.
   noteOf: (reply: Reply) => Note | undefined;
   onDelete: (id: number) => void;
@@ -121,14 +122,14 @@ export function showsFolded(
 }
 
 // What saves what's written as a reply on the page's pull request, if it says anything: a new one,
-// after all those pending on the workspace, or an edit, which `resolves` its thread, as it has just the
-// comments given, by their IDs, or doesn't.
+// after all those pending on the workspace, or an edit, which `resolves` its thread, while it has just
+// the comments given, by their IDs, or doesn't.
 function replySaved(
   replies: readonly Reply[],
   page: string,
   { thread, id, said }: Pick<Replying, "thread" | "id" | "said">,
   text: string,
-  resolves: string[] | undefined,
+  resolves: Reply["resolves"],
 ): ReplyChange | undefined {
   const body = bodyOf(text);
 
@@ -166,28 +167,45 @@ export function repliesOf(
   const page = pull?.url;
   const pending = repliesOn(kept, page);
 
-  function threadOf(id: string): PullThread | undefined {
+  function threadOf(id: string | undefined): PullThread | undefined {
     return pull?.threads.find((thread) => thread.id === id);
   }
 
   // Saves what's written, which resolves its thread where it's given the comments that has.
-  function save(text: string, seen?: PullThread["comments"]): void {
+  function save(text: string, resolves?: Reply["resolves"]): void {
     const change =
       kept === undefined || page === undefined || replying === undefined
         ? undefined
-        : replySaved(
-            kept.replies,
-            page,
-            replying,
-            text,
-            seen?.map(({ id }) => id),
-          );
+        : replySaved(kept.replies, page, replying, text, resolves);
 
     onEnd();
 
     if (change !== undefined) {
       kept?.onChange(change);
     }
+  }
+
+  // The reply being edited, as it's pending.
+  const edited = pending.find(({ id }) => id === replying?.id);
+
+  function savesOtherwise(): SavesOtherwise | undefined {
+    if (pull !== undefined && edited !== undefined && isToResolve(edited, pull)) {
+      return { command: "saveUnresolving", save };
+    }
+
+    const thread = threadOf(replying?.thread);
+
+    return isResolvable(thread)
+      ? {
+          command: "saveAndResolve",
+          save: (text) => {
+            save(
+              text,
+              thread?.comments.map(({ id }) => id),
+            );
+          },
+        }
+      : undefined;
   }
 
   return {
@@ -201,19 +219,10 @@ export function repliesOf(
     onEdit: ({ thread, id, body }, where) => {
       onStart({ thread, id, said: body, where });
     },
-    savesResolving: (id) => {
-      const thread = threadOf(id);
-      const seen = thread?.comments;
-
-      return isResolvable(thread)
-        ? (text) => {
-            save(text, seen);
-          }
-        : undefined;
-    },
+    otherwise: savesOtherwise(),
     noteOf: (reply) => (pull === undefined ? undefined : resolvesNote(reply, pull)),
     onSave: (text) => {
-      save(text);
+      save(text, edited?.resolves);
     },
     onDelete: (id) => {
       kept?.onChange({ kind: "delete", id });

@@ -270,10 +270,15 @@ export const hintsIn = {
     ...elsewhere(mac),
   ],
   // Where a comment or a reply is written, by what its button that saves it says, and whether it asks
-  // before it's left, and by what the one says that has a reply resolve its thread too, where it can.
-  editor: (saves: string, asks: boolean, mac: boolean, resolves?: string): Hint[] => [
+  // before it's left, and by the one that saves a reply otherwise, where there's one.
+  editor: (
+    saves: string,
+    asks: boolean,
+    mac: boolean,
+    otherwise?: { command: CommandIn<"reply">; does: string },
+  ): Hint[] => [
     { keys: chordText({ key: "Enter" }, mac), does: saves },
-    ...(resolves === undefined ? [] : keyed("reply", ["saveAndResolve"], resolves, mac)),
+    ...(otherwise === undefined ? [] : keyed("reply", [otherwise.command], otherwise.does, mac)),
     { keys: chordText({ key: "Enter", shift: true }, mac), does: "New line" },
     { keys: chordText({ key: "Escape" }, mac), does: asks ? "Discard draft" : "Cancel" },
   ],

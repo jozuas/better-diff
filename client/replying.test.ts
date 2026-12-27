@@ -75,14 +75,14 @@ function viewOf(having: readonly Reply[], isRead = true) {
 }
 
 // What's done in a view: a reply to a thread started, or the one at an index of all those pending to
-// the threads edited, or deleted, with what's typed, and whether it's saved, on its own or to resolve its
-// thread, left, or left for the next.
+// the threads edited, or deleted, with what's typed, and whether it's saved, with what was chosen of its
+// thread or otherwise, left, or left for the next.
 interface Step {
   kind: "reply" | "edit" | "delete";
   thread: string;
   at: number;
   text: string;
-  ends: "save" | "resolve" | "cancel" | "neither";
+  ends: "save" | "otherwise" | "cancel" | "neither";
 }
 
 const step: fc.Arbitrary<Step> = fc.record({
@@ -93,15 +93,15 @@ const step: fc.Arbitrary<Step> = fc.record({
     fc.constantFrom(" ", "Done.", "  Why?\r\n\tNot é? "),
     fc.string({ unit: "binary" }),
   ),
-  ends: fc.constantFrom("save", "save", "resolve", "resolve", "cancel", "neither"),
+  ends: fc.constantFrom("save", "save", "otherwise", "otherwise", "cancel", "neither"),
 });
 
 // What the view's to show of the replies, in the order they were made.
 type Shown = Pick<Reply, "thread" | "body" | "resolves">;
 
 // Does the step in the view, and gives what it's then to show, of what it was: what was typed,
-// without whitespace at either end, where it's saved and says anything, which resolves its thread only
-// where that was asked, and can be.
+// without whitespace at either end, where it's saved and says anything, which resolves its thread where
+// that was asked, and can be, until that's taken back.
 function shownAfter(
   view: ReturnType<typeof viewOf>,
   shown: readonly Shown[],
@@ -129,15 +129,16 @@ function shownAfter(
     view.now().onCancel();
   } else if (ends === "save") {
     view.now().onSave(view.now().written());
-  } else if (ends === "resolve") {
-    (view.now().savesResolving(thread) ?? view.now().onSave)(view.now().written());
+  } else if (ends === "otherwise") {
+    (view.now().otherwise?.save ?? view.now().onSave)(view.now().written());
   }
 
   if (ends === "cancel" || ends === "neither" || body === "") {
     return shown;
   }
 
-  const resolves = ends === "resolve" && thread === "t1";
+  const did = kind === "edit" && its?.resolves !== undefined;
+  const resolves = ends === "otherwise" ? thread === "t1" && !did : did;
   const now = { thread, body, ...(resolves && { resolves: ["c1", "c2"] }) };
 
   return kind === "reply" ? [...shown, now] : shown.map((each) => (each === its ? now : each));
@@ -230,7 +231,6 @@ test("while the pull request isn't read, or nothing's written, saving changes no
 
   unread.now().onReply("t1", "line");
   unread.now().onSave("Done.");
-  idle.now().savesResolving("t1")?.("Done.");
   idle.now().onSave("Done.");
 
   expect([unread.now().pending, unread.now().to("t1")]).toStrictEqual([[], []]);
@@ -253,16 +253,11 @@ test("while the pull request isn't read, or nothing's written, saving changes no
   expect(onEnd.mock.calls).toStrictEqual([[]]);
 });
 
-test("only a reply to a thread that can be resolved can resolve it, and one that's to says so, while the pull request's read", () => {
+test("a reply that's to resolve its thread says so, while the pull request's read", () => {
   const resolving = replyOf({ resolves: ["c1", "c2"] });
-  const { noteOf, savesResolving } = viewOf([resolving]).now();
+  const { noteOf } = viewOf([resolving]).now();
   const unread = viewOf([resolving], false).now();
 
-  expect([savesResolving("t2"), savesResolving("t3"), unread.savesResolving("t1")]).toStrictEqual([
-    undefined,
-    undefined,
-    undefined,
-  ]);
   expect(noteOf(resolving)).toStrictEqual({ said: "Resolves once posted", isWarning: false });
   expect([noteOf(replyOf()), unread.noteOf(resolving)]).toStrictEqual([undefined, undefined]);
 });

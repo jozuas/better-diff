@@ -37,15 +37,18 @@ test("where a comment's written, the keys save it, start a new line and leave it
   ]);
 });
 
-test("where a reply that can resolve its thread is written, a key has it do, after the one that saves it", () => {
-  expect(said(hintsIn.editor("Reply", false, true, "Reply and resolve"))).toStrictEqual([
+test("where a reply that can be saved another way is written, that one's key does, after the one that saves it", () => {
+  const resolving = { command: "saveAndResolve", does: "Reply and resolve" } as const;
+  const unresolving = { command: "saveUnresolving", does: "Save, don't resolve" } as const;
+
+  expect(said(hintsIn.editor("Reply", false, true, resolving))).toStrictEqual([
     "↩: Reply",
     "⌘↩: Reply and resolve",
     "⇧↩: New line",
     "Esc: Cancel",
   ]);
-  expect(said(hintsIn.editor("Save", false, false, "Save and resolve"))[1]).toBe(
-    "Ctrl+Enter: Save and resolve",
+  expect(said(hintsIn.editor("Save", false, false, unresolving))[1]).toBe(
+    "Ctrl+Shift+Enter: Save, don't resolve",
   );
 });
 

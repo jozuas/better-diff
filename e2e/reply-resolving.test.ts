@@ -28,7 +28,7 @@ async function writeReply(page: Page, author: string, body: string): Promise<voi
   await replyEditor(page).fill(body);
 }
 
-test("a reply saved with Reply and resolve, or ⌘Enter, says that it resolves its thread once it's posted, under the thread, in its row and in the review, until it's saved again with Enter", async ({
+test("a reply saved with Reply and resolve, or ⌘Enter, says that it resolves its thread once it's posted, under the thread, in its row and in the review", async ({
   app,
   page,
   repository,
@@ -58,28 +58,63 @@ test("a reply saved with Reply and resolve, or ⌘Enter, says that it resolves i
   await showPull(page);
   await expect(pendingReply(listedThread(page, "grace"), "Renamed it")).toContainText(resolves);
 
-  await buttonIn(shown, "Edit reply").click();
+  await expect
+    .poll(() => github.replies)
+    .toMatchObject([
+      { kind: "add", reply: { thread: "grace", body: "Renamed it", resolves: ["grace's"] } },
+    ]);
+  expect(github.asked).toStrictEqual([]);
+});
+
+test("an edit of a reply saved with Save, or Enter, keeps whether it resolves its thread, and the button beside it, or its key, changes that", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+
+  const github = await answerGitHub(page, [{ thread: threadBy("grace"), place: onSide("new", 3) }]);
+
+  await app.openPanel();
+  await writeReply(page, "grace", "Renamed it");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await buttonIn(pendingReply(page, "Renamed it"), "Edit reply").click();
   await replyEditor(page).fill("Renamed both");
+
+  await expect(hint(page, "⇧⌘↩|Ctrl\\+Shift\\+Enter", "Save, don't resolve")).toBeVisible();
+  await expect(buttonIn(threadOf(page, "grace"), "Save and resolve")).toHaveCount(0);
+
   await page.keyboard.press("Enter");
 
   const edited = pendingReply(threadOf(page, "grace"), "Renamed both");
 
+  await expect(edited).toContainText(resolves);
+
+  await buttonIn(edited, "Edit reply").click();
+  await buttonIn(threadOf(page, "grace"), "Save, don't resolve").click();
+
   await expect(edited).toBeVisible();
+  await expect(edited).not.toContainText(resolves);
+
+  await buttonIn(edited, "Edit reply").click();
+  await page.keyboard.press("ControlOrMeta+Shift+Enter");
+  await expect(replyEditor(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+
   await expect(edited).not.toContainText(resolves);
 
   await buttonIn(edited, "Edit reply").click();
   await page.keyboard.press("ControlOrMeta+Enter");
 
   await expect(edited).toContainText(resolves);
+
+  await buttonIn(edited, "Edit reply").click();
+  await page.keyboard.press("ControlOrMeta+Shift+Enter");
+
+  await expect(edited).not.toContainText(resolves);
   await expect
-    .poll(() => github.replies)
-    .toMatchObject([
-      { kind: "add", reply: { thread: "grace", body: "Renamed it", resolves: ["grace's"] } },
-      { kind: "edit", body: "Renamed both" },
-      { kind: "edit", body: "Renamed both", resolves: ["grace's"] },
-    ]);
-  expect(github.replies[1]).not.toHaveProperty("resolves");
-  expect(github.asked).toStrictEqual([]);
+    .poll(() => github.replies.map((change) => "resolves" in change))
+    .toStrictEqual([false, true, false, false, true, false]);
 });
 
 test("a reply to a thread the viewer can't resolve, or that's resolved, has no Reply and resolve, and ⌘Enter saves it as Enter does", async ({

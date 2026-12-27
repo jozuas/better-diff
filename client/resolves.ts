@@ -40,6 +40,11 @@ export function toResolveBy(replies: readonly Reply[], read: Read): ToResolve[] 
   return [...new Map(each.map((resolving) => [resolving.thread, resolving])).values()];
 }
 
+// Whether the reply's to resolve its thread, which nobody else has written in since that was asked for.
+export function isToResolve(reply: Reply, read: Read): boolean {
+  return resolvedBy(reply, read).some(({ by }) => by === undefined);
+}
+
 // Who has written in a thread since a reply to it was, for which it isn't resolved.
 export function writtenSaid(by: string): string {
   return `${by} has written since`;

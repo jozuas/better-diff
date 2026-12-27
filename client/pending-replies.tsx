@@ -62,7 +62,7 @@ export function EditedReply({
       kept={replying.said}
       said={editorSaid.reply}
       described={replyDescribed(threads, replying.thread)}
-      onSaveResolving={replies.savesResolving(replying.thread)}
+      otherwise={replies.otherwise}
       onLeave={() => {
         focus.backTo(replyKey(reply));
       }}
@@ -86,7 +86,7 @@ function NewReply({ replying, replies, onThread, theme }: NewReplyProps): ReactE
       review={replies}
       said={editorSaid.reply}
       described={replyDescribed(threads, replying.thread)}
-      onSaveResolving={replies.savesResolving(replying.thread)}
+      otherwise={replies.otherwise}
       onLeave={onThread}
       theme={theme}
     />

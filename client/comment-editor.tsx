@@ -10,15 +10,15 @@ import { Description } from "./announcements";
 import { AnnouncerContext } from "./announcer";
 import { useCaretAtEnd } from "./caret";
 import { useCommentStyles } from "./comment-styles";
-import { editorKey, editorKeyUp } from "./comments";
+import { editorKeyUp } from "./comments";
 import type { CommentTarget } from "./comments";
-import { draftSaid, losesWords, saving } from "./drafts";
-import type { DraftBox, DraftSaid } from "./drafts";
+import { draftSaid, losesWords, resolvesOnce, savedBy } from "./drafts";
+import type { DraftBox, DraftSaid, SavesOtherwise } from "./drafts";
 import { KeyboardFocusContext } from "./focus";
 import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useKeyUp, useKeys } from "./keyboard";
-import { chordOf, chordText, commandOf } from "./keymap";
+import { chordOf, chordText } from "./keymap";
 import { RangeLabel } from "./pending-card";
 import { commentDescribed } from "./pending-said";
 import { PlaceNotesContext } from "./place-notes";
@@ -42,8 +42,8 @@ export interface CommentEditorProps {
   kept?: string | undefined;
   // What it's called, and its buttons, of what isn't a comment.
   said?: EditorSaid;
-  // Saves a reply that's to resolve its thread once it's posted, where it can.
-  onSaveResolving?: ((text: string) => void) | undefined;
+  // How else a reply can be saved.
+  otherwise?: SavesOtherwise | undefined;
   // Moves focus on from it, before it's saved or left, as it's gone then.
   onLeave: () => void;
   inputRef?: RefObject<NativeTextInput | null>;
@@ -77,35 +77,37 @@ function useDraftInput(
   return input;
 }
 
-interface SaveButtonsProps extends Pick<DraftSaid, "saves" | "resolves"> {
-  // What the first is called.
+interface SaveButtonsProps extends Pick<DraftSaid, "saves" | "otherwise"> {
+  // What the first is called, and does.
   name: string;
+  plainly: SavesOtherwise["save"];
   disabled: boolean;
-  onSave: (resolving: boolean) => void;
+  onSave: (save: SavesOtherwise["save"]) => void;
   theme: PluginTheme;
 }
 
-// What saves what's written, and what saves a reply so that it resolves its thread too, where it can.
+// What saves what's written, and what saves a reply otherwise, where there's another way.
 function SaveButtons({
   saves,
-  resolves,
+  otherwise,
   name,
+  plainly,
   disabled,
   onSave,
   theme,
 }: SaveButtonsProps): ReactElement {
   return (
     <>
-      {resolves === undefined ? null : (
+      {otherwise === undefined ? null : (
         <TextButton
-          label={resolves}
-          accessibilityLabel={resolves}
+          label={otherwise.does}
+          accessibilityLabel={otherwise.does}
           look="plain"
           disabled={disabled}
           onPress={() => {
-            onSave(true);
+            onSave(otherwise.save);
           }}
-          shortcut={shortcutText(chordOf("reply", "saveAndResolve", onMac()), onMac())}
+          shortcut={shortcutText(chordOf("reply", otherwise.command, onMac()), onMac())}
           theme={theme}
         />
       )}
@@ -115,7 +117,7 @@ function SaveButtons({
         look="primary"
         disabled={disabled}
         onPress={() => {
-          onSave(false);
+          onSave(plainly);
         }}
         shortcut={chordText({ key: "Enter" }, onMac())}
         theme={theme}
@@ -151,8 +153,8 @@ function useSaid(given: EditorSaid | undefined): EditorSaid {
 }
 
 // Where a comment, or a reply, is written, with focus once it's started: its button, or Enter, as
-// in Paseo's message box, saves it, unless it's only whitespace, as another of a reply's, or ⌘↩, or
-// Ctrl+Enter, does to have it resolve its thread too, where it can, and Cancel, or Escape, as in
+// in Paseo's message box, saves it, unless it's only whitespace, as another of a reply's, or its key,
+// does otherwise, so that it resolves its thread too, or doesn't any more, and Cancel, or Escape, as in
 // Paseo's own diff, leaves it, once it's asked whether to discard what's written, where that would
 // be lost, which writing more takes back. It starts with what's written of the comment, which is
 // what the comment edited says, or nothing for a new one, until something else is written.
@@ -162,7 +164,7 @@ export function CommentEditor({
   described,
   kept,
   said: given,
-  onSaveResolving,
+  otherwise: another,
   onLeave,
   inputRef,
   theme,
@@ -178,14 +180,14 @@ export function CommentEditor({
   const { say } = useContext(AnnouncerContext);
   const saveable = bodyOf(text) !== undefined;
   const draft = { kept, text };
-  const { saves, resolves, leaves } = draftSaid(said, draft, asks, onSaveResolving !== undefined);
+  const { saves, otherwise, leaves } = draftSaid(said, draft, asks, another);
 
   useCaretAtEnd(id);
 
-  function save(resolving: boolean): void {
+  function save(as: SavesOtherwise["save"]): void {
     onLeave();
-    saving(review.onSave, onSaveResolving, resolving)(text);
-    say(savedSaid(said, resolving));
+    as(text);
+    say(savedSaid(said, resolvesOnce(as, otherwise)));
   }
 
   // Leaves it, once it's asked whether to discard what's written, where that would be lost.
@@ -198,12 +200,14 @@ export function CommentEditor({
   }
 
   useKeys(id, (event) => {
-    if (editorKey(event) !== "save") {
+    const pressed = savedBy(event, onMac(), { plainly: review.onSave, otherwise, saveable });
+
+    if (pressed === undefined) {
       return false;
     }
 
-    if (saveable) {
-      save(commandOf("reply", event, onMac()) === "saveAndResolve");
+    if (pressed.save !== undefined) {
+      save(pressed.save);
       ignoreTypedOn(event.timeStamp);
     }
 
@@ -221,7 +225,7 @@ export function CommentEditor({
 
   return (
     <View nativeID={id} style={[styles.box, focused && styles.focused]}>
-      <Hinted focused={focused} hints={() => hintsIn.editor(saves, asks, onMac(), resolves)} />
+      <Hinted focused={focused} hints={() => hintsIn.editor(saves, asks, onMac(), otherwise)} />
       <Description id={on}>
         {target === undefined ? described : commentDescribed(target)}
       </Description>
@@ -259,8 +263,9 @@ export function CommentEditor({
         />
         <SaveButtons
           saves={saves}
-          resolves={resolves}
+          otherwise={otherwise}
           name={said.save}
+          plainly={review.onSave}
           disabled={!saveable}
           onSave={save}
           theme={theme}
