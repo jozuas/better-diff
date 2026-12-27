@@ -70,7 +70,7 @@ Tab stops at the panel once, and so does Shift+Tab: where focus last was in it, 
 
 #### Moving
 
-- ↓ and ↑ move focus to the next place or the one before in the pane it's in: in the sidebar from one group to the next, and in the diff from one file to the next. Alt+↓ and Alt+↑ take bigger steps: to the next group's heading or the one before, or to the next file's bar or the one before.
+- ↓ and ↑ move focus to the next place or the one before in the pane it's in: in the sidebar from one group to the next, and in the diff from one file to the next. Alt+↓ and Alt+↑ take bigger steps: to the next group's heading or the one before, or to the next file's bar or the one before, from a hunk's selected lines, a comment or a thread too, where the one before is their own file's.
 - ↓ or ↑ moving focus to a file's row opens the file. Focus reaching a group's heading opens nothing: Enter opens the group.
 - Holding ↓ or ↑ in the sidebar moves focus on without opening each file it passes: the file of the row focus stops at opens once the key is let go.
 - Shift+↓ and Shift+↑ in a file's row select one more file or one fewer, and focus moves along with them. Escape in a selected file's row opens just that file.
@@ -84,7 +84,7 @@ Tab stops at the panel once, and so does Shift+Tab: where focus last was in it, 
 
 - Enter and Backspace act on the place with focus as its buttons do: Enter stages, or unstages in STAGED, and Backspace discards, or unstages in STAGED. In a hunk's bar they act on the hunk, or on its selected lines while it has any; in a mode change's bar, on the mode change; in a file's bar, on the file; and in a file's row, as the row's buttons do, on the file, or on the selected files in one of their rows.
 - Shift+Enter and Shift+Backspace act on whole files: in any of a file's bars or lines, on the file, as its file bar's buttons do; in a file's row, as they do without Shift; and in a group's heading, as its buttons do, on all its files.
-- V marks the file as reviewed, or unmarks it (see Files marked as reviewed): in any of its bars or lines, the file, and in its row, the file, or the selected files in one of their rows.
+- V marks the file as reviewed, or unmarks it (see Files marked as reviewed): in any of its bars or lines, or on a comment or a thread in its diff, the file, and in its row, the file, or the selected files in one of their rows.
 - Enter in a heading opens its group: only Shift+Enter stages its files. With focus on one of a bar's or a row's buttons, as after a click on it, Enter presses that button, as it does anywhere, rather than act on the bar or row.
 - Once an action on a hunk, its lines or its mode change runs with focus in its bar, focus moves on to the hunk the view moves to: the one that takes its place, or else the last, or the next file's first once the file has none left, or that file's bar if it has no hunks. So Enter stages one hunk after another. Once an action on a file runs from one of its bars, focus moves the same way to the next file's first hunk. Once one runs from a row or a heading, focus moves to the row of the file the view moves on to, or while it moves on to none, as once no file is left or in a group's view, which stays on its group, to the row or heading that takes its place in the sidebar. So Enter stages one file after another from the sidebar too.
 - A discard asks for confirmation as its button does (see Confirmation), and Escape takes the question back.

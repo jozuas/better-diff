@@ -289,7 +289,9 @@ function ShownThread(props: ShownProps): ReactElement {
         })
       }
       onGone={toLines}
-      hints={() => threadHints({ ...thread, ...folding, folded, hasMore, list }, onMac())}
+      hints={(file) =>
+        threadHints({ ...thread, ...folding, ...file, folded, hasMore, list }, onMac())
+      }
       theme={theme}
     >
       <Description id={description}>

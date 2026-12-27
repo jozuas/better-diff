@@ -3,19 +3,31 @@ import { expect, test } from "vitest";
 import { elsewhere, reviewing, said } from "../test/hints";
 import { hintsIn } from "./key-hints";
 
-test("a comment has the keys that edit it and delete it, and then those that move focus on from it, and back to its lines", () => {
-  expect(said(hintsIn.comment("delete it", false))).toStrictEqual([
+test("a comment has the keys that edit it and delete it, then those that move focus on from it, those that act on its file, and the one that moves back to its lines", () => {
+  expect(said(hintsIn.comment({ button: "delete it", mark: "Reviewed" }, false))).toStrictEqual([
     "Enter: Edit",
     "Backspace: Delete",
     "↓ ↑: Move",
     ...reviewing,
+    "V: Reviewed",
+    "Alt+↓ Alt+↑: File",
     "←: Lines",
     ...elsewhere,
   ]);
 });
 
+test("a comment in a file that can't be marked as reviewed has all its keys but the one that marks it", () => {
+  const button = "delete it";
+  const all = said(hintsIn.comment({ button, mark: "Unmark" }, false));
+
+  expect(said(hintsIn.comment({ button, mark: undefined }, false))).toStrictEqual(
+    all.filter((hint) => hint !== "V: Unmark"),
+  );
+  expect(all).toContain("V: Unmark");
+});
+
 test("the keys that move focus on from a comment say there has to be another, and the one that deletes it, which button it presses", () => {
-  expect(hintsIn.comment("delete it", false)).toStrictEqual(
+  expect(hintsIn.comment({ button: "delete it", mark: undefined }, false)).toStrictEqual(
     expect.arrayContaining([
       { keys: "Backspace", does: "Delete", button: "delete it" },
       { keys: "↓ ↑", does: "Move", needs: "otherComments" },

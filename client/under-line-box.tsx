@@ -10,13 +10,14 @@ import {
 } from "react";
 import { View } from "react-native";
 
+import { ItsFileContext, underLineCommand } from "./bar-commands";
 import { useBarFocus } from "./bar-focus";
 import { BoxFocusContext } from "./box-focus";
 import { useCommentStyles } from "./comment-styles";
 import { KeyboardFocusContext } from "./focus";
 import type { CommentKey } from "./focus-into";
 import { isOnUnderLine, useMovesOn } from "./focus-return";
-import type { Hint } from "./key-hints";
+import type { Hint, MarkKeys } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import type { CommandIn } from "./keymap";
@@ -42,13 +43,13 @@ interface UnderLineBoxProps<In extends "comment" | "thread"> {
   // The lines it's on, where they're several, to mark.
   on?: LinesOn | undefined;
   // Where its keys are, what does what one gives there, and says whether it did anything, and what
-  // the strip of keys says of them.
+  // the strip of keys says of them, and of those that act on its file.
   place: In;
   onCommand: (command: CommandIn<In>, own: boolean) => boolean;
   // Moves focus on from it, where it had it as it went, as once it's posted, unless a diff still shows
   // it, as in another place.
   onGone: () => void;
-  hints: () => Hint[];
+  hints: (file: MarkKeys) => Hint[];
   children: ReactNode;
   theme: PluginTheme;
 }
@@ -107,7 +108,7 @@ function Marking({ on, shown, stands }: MarkingProps): ReactElement | null {
 const edges = { comment: "unsent", thread: "sent" } as const;
 
 // Around a comment, a reply or a thread, under its line, which keys move focus to, and which has keys
-// of its own then. What the view's been asked to show stands out.
+// of its own then, and those that act on its file. What the view's been asked to show stands out.
 export function UnderLineBox<In extends "comment" | "thread">({
   shown,
   label,
@@ -128,6 +129,7 @@ export function UnderLineBox<In extends "comment" | "thread">({
   const boxes = useContext(BoxFocusContext);
   const showBox = useContext(ShowBoxContext);
   const line = useContext(LineAboveContext);
+  const file = useContext(ItsFileContext);
   const { focused, handlers } = useBarFocus(id);
   const revealed = revealing?.key === shown;
   const { stands, pointer } = useStanding(focused);
@@ -163,6 +165,7 @@ export function UnderLineBox<In extends "comment" | "thread">({
   });
 
   useCommands(id, place, onCommand);
+  useCommands(id, "underLine", (command) => underLineCommand(command, file, focus));
 
   return (
     <View
@@ -186,7 +189,7 @@ export function UnderLineBox<In extends "comment" | "thread">({
       {...pointer}
     >
       <Marking on={on} shown={shown} stands={stands} />
-      <Hinted focused={focused} hints={hints} />
+      <Hinted focused={focused} hints={() => hints(file)} />
       {children}
     </View>
   );

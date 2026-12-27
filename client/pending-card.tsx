@@ -121,7 +121,7 @@ export function PendingCard({
         })
       }
       onGone={onGone}
-      hints={() => hintsIn.comment(button, onMac())}
+      hints={(file) => hintsIn.comment({ button, ...file }, onMac())}
       theme={theme}
     >
       <Description id={description}>{described}</Description>

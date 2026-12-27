@@ -27,6 +27,16 @@ export const reviewKeyLines: readonly KeyLine[] = [
   { place: "comment", commands: ["edit"], does: "Edit the comment" },
   { place: "comment", commands: ["delete"], does: "Delete the comment" },
   {
+    place: "underLine",
+    commands: ["reviewed"],
+    does: "Mark the file a comment or a thread is in as reviewed, or take that back",
+  },
+  {
+    place: "underLine",
+    commands: ["fileDown", "fileUp"],
+    does: "Move from a comment or a thread to the next file's bar, or to its own file's",
+  },
+  {
     place: "message",
     commands: ["submit"],
     does: "In the review's message, press the review's first button, and once more to answer what that asks",

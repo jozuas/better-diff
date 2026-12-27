@@ -140,6 +140,7 @@ function lineKeys(
   level?: number,
 ): LineKeys {
   return {
+    at: barAt,
     kinds,
     cursor,
     bars,
@@ -181,30 +182,34 @@ test.each<[CommandIn<"lines">, Cursor, string[]]>([
   ["more", at(1), ["more"]],
   ["moreFile", at(1), ["moreFile"]],
   ["reviewed", at(1), ["reviewed"]],
+  ["fileDown", at(1), ["file 0,1 1"]],
+  ["fileUp", at(1), ["file 0,1 -1"]],
   ["comment", at(1), ["comment"]],
   ["stage", at(1), ["press 1:hunk 1:stage"]],
   ["discard", at(1), ["press 1:hunk 1:discard"]],
   ["stageFile", at(1), ["press 1:file:stage"]],
   ["discardFile", at(1), ["press 1:file:discard"]],
 ])("with lines selected, %s from %o does %o", (command, cursor, did) => {
-  const { done, controls, record } = recorder();
+  const { done, focus, controls, record } = recorder();
 
-  expect(lineCommand(command, true, lineKeys(cursor, record, done, 2), controls)).toBe(true);
+  expect(lineCommand(command, true, lineKeys(cursor, record, done, 2), focus, controls)).toBe(true);
   expect(done).toStrictEqual(did);
 });
 
 test("with lines selected in a file that can't be marked as reviewed, V does nothing", () => {
-  const { done, controls, record } = recorder();
+  const { done, focus, controls, record } = recorder();
   const keys = { ...lineKeys(at(1), record, done), onReviewed: undefined };
 
-  expect(lineCommand("reviewed", true, keys, controls)).toBe(false);
+  expect(lineCommand("reviewed", true, keys, focus, controls)).toBe(false);
   expect(done).toStrictEqual([]);
 });
 
 test("side by side, ← and → select nothing on the other side while it has no line level with the one selected", () => {
-  const { done, controls, record } = recorder();
+  const { done, focus, controls, record } = recorder();
 
-  expect(lineCommand("right", true, lineKeys(at(1, "old"), record, done), controls)).toBe(true);
+  expect(lineCommand("right", true, lineKeys(at(1, "old"), record, done), focus, controls)).toBe(
+    true,
+  );
   expect(done).toStrictEqual(["level of 0,2,3"]);
 });
 
@@ -222,6 +227,8 @@ test("with lines selected, Enter presses a button with focus inside the bar rath
         "more",
         "moreFile",
         "reviewed",
+        "fileDown",
+        "fileUp",
         "comment",
         "discard",
         "stageFile",
@@ -237,17 +244,26 @@ test("with lines selected, Enter presses a button with focus inside the bar rath
             command,
             false,
             lineKeys(cursor, inside.record, inside.done, 2),
+            inside.focus,
             inside.controls,
           ),
-        ).toBe(lineCommand(command, true, lineKeys(cursor, own.record, own.done, 2), own.controls));
+        ).toBe(
+          lineCommand(
+            command,
+            true,
+            lineKeys(cursor, own.record, own.done, 2),
+            own.focus,
+            own.controls,
+          ),
+        );
         expect(inside.done).toStrictEqual(own.done);
       },
     ),
   );
 
-  const { done, controls, record } = recorder();
+  const { done, focus, controls, record } = recorder();
 
-  expect(lineCommand("stage", false, lineKeys(at(1), record, done), controls)).toBe(false);
+  expect(lineCommand("stage", false, lineKeys(at(1), record, done), focus, controls)).toBe(false);
   expect(done).toStrictEqual([]);
 });
 

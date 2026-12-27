@@ -128,6 +128,11 @@ const bindings = [
   { place: "lines", command: "leave", chords: [escape] },
   { place: "lines", command: "more", chords: [more] },
   { place: "lines", command: "moreFile", chords: [moreFile] },
+  { place: "lines", command: "fileDown", chords: [altDown] },
+  { place: "lines", command: "fileUp", chords: [altUp] },
+  { place: "underLine", command: "fileDown", chords: [altDown] },
+  { place: "underLine", command: "fileUp", chords: [altUp] },
+  { place: "underLine", command: "reviewed", chords: [reviewed] },
   { place: "comment", command: "nextComment", chords: [down] },
   { place: "comment", command: "previousComment", chords: [up] },
   { place: "comment", command: "toLines", chords: [left, escape] },
@@ -228,8 +233,8 @@ const bindings = [
 type Binding = (typeof bindings)[number];
 
 // Where focus is: a file's row, a commit's or a group's heading in the sidebar, the filter, a bar in
-// the diff, a part of a pull request's overview, or a hunk's selected lines, a comment pending on some
-// of them, or a thread of the pull request's, a reply being written, anywhere in the review, its
+// the diff, a part of a pull request's overview, or a hunk's selected lines, what's under a line,
+// whichever it is, a comment pending or a thread of the pull request's, a reply being written, anywhere in the review, its
 // message, its verdict, a comment or a reply that's listed, a thread the sidebar lists, or what else it
 // does of the pull request, a menu, the note threads are sent to an agent with, a picker of the base or the head, the
 // find bar, or anywhere in the panel, nowhere in it that keys act on, as on the panel itself after a

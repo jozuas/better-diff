@@ -118,6 +118,7 @@ export const diffHintsIn = {
     ...marking("lines", { mark }, mac),
     ...acting("lines", "file", file, mac, " File"),
     ...unchangedKeys("lines", unchanged, mac),
+    ...keyed("lines", ["fileDown", "fileUp"], "File", mac),
     ...elsewhere(mac),
   ],
 };

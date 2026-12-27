@@ -222,6 +222,11 @@ export const keyList: readonly KeySection[] = [
         commands: ["reviewed"],
         does: "Mark the file as reviewed, or take that back",
       },
+      {
+        place: "lines",
+        commands: ["fileDown", "fileUp"],
+        does: "Move to the next file's bar, or to this one's",
+      },
       { place: "lines", commands: ["leave"], does: "Clear the selection" },
       {
         place: "lines",

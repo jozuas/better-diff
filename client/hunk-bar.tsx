@@ -284,6 +284,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
         command,
         own,
         {
+          at: [fileIndex, index],
           kinds: lines.kinds,
           cursor,
           bars: { part: barOver(rangeOf(cursor, fileIndex, index)), file: fileBar },
@@ -300,6 +301,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
             requests.comment(index, true);
           },
         },
+        focus,
         controls,
       ),
     );

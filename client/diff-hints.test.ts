@@ -114,6 +114,7 @@ test("a hunk's selected lines have their actions' keys, and those that comment o
     "Shift+Backspace: Delete File",
     "E: Lines above",
     "Shift+E: Entire file",
+    "Alt+↓ Alt+↑: File",
     ...elsewhere,
   ]);
 });

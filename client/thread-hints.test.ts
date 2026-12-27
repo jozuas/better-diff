@@ -13,15 +13,18 @@ const unresolved = {
   hasFolded: false,
   hasUnfolded: false,
   list: "files",
+  mark: "Reviewed",
 } as const;
 
-test("a thread has the keys that reply to it, resolve it, send it to an agent and open it on GitHub, and then those that move focus on from it, and back to its lines", () => {
+test("a thread has the keys that reply to it, resolve it, send it to an agent and open it on GitHub, then those that move focus on from it, those that act on its file, and the one that moves back to its lines", () => {
   expect(said(threadHints(unresolved, false))).toStrictEqual([
     "Enter: Reply",
     "D: Resolve",
     "G: Send to agent",
     "↓ ↑: Move",
     ...reviewing,
+    "V: Reviewed",
+    "Alt+↓ Alt+↑: File",
     "Esc: Lines",
     "O: GitHub",
     ...elsewhere,

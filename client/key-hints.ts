@@ -189,8 +189,20 @@ export function onThread(
 }
 
 // The key that marks the file as reviewed, or unmarks it, in the place, while it can be.
-export function marking(place: "row" | "bar" | "lines", { mark }: MarkKeys, mac: boolean): Hint[] {
+export function marking(
+  place: "row" | "bar" | "lines" | "underLine",
+  { mark }: MarkKeys,
+  mac: boolean,
+): Hint[] {
   return mark === undefined ? [] : hinted(place, ["reviewed"], mark, mac);
+}
+
+// The keys that act on the file whose diff has what focus is on under a line.
+export function onItsFile(file: MarkKeys, mac: boolean): Hint[] {
+  return [
+    ...marking("underLine", file, mac),
+    ...keyed("underLine", ["fileDown", "fileUp"], "File", mac),
+  ];
 }
 
 // The keys that work from anywhere in the review: those that press its buttons, and Escape, by what it does.
@@ -286,11 +298,12 @@ export const hintsIn = {
     ...keyed("panel", ["find"], "Find", mac),
   ],
   // A comment pending under its line, whose button deletes it.
-  comment: (button: string, mac: boolean): Hint[] => [
+  comment: ({ button, ...file }: { button: string } & MarkKeys, mac: boolean): Hint[] => [
     ...keyed("comment", ["edit"], "Edit", mac),
     ...pressing(button, keyed("comment", ["delete"], "Delete", mac)),
     ...needing("otherComments", keyed("comment", ["nextComment", "previousComment"], "Move", mac)),
     ...reviewing(mac, { comments: "otherComments" }),
+    ...onItsFile(file, mac),
     ...keyed("comment", ["toLines"], "Lines", mac),
     ...elsewhere(mac),
   ],

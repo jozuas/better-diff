@@ -1,4 +1,5 @@
 import type { RpcOutput } from "@getpaseo/plugin";
+import { createContext } from "react";
 
 import type { diffRpc } from "../shared/diff";
 import { fileActionsOf, fileBarOf, hunkActions, hunkLines, lineActions } from "./actions";
@@ -6,6 +7,7 @@ import type { Controls, IconAction } from "./actions";
 import { fileBar } from "./focus";
 import type { BarAt, KeyboardFocus } from "./focus";
 import type { OpenFile } from "./groups";
+import type { MarkKeys } from "./key-hints";
 import type { CommandIn } from "./keymap";
 import { at, extended, linesOn, moved } from "./line-cursor";
 import type { Cursor } from "./line-cursor";
@@ -147,8 +149,17 @@ export function fileBarKeys(
   };
 }
 
+// What keys act with on the file whose diff focus is in: where it is there, and what marks the file as
+// reviewed, or unmarks it, while it can be marked.
+type FileKeys = Pick<BarKeys, "at" | "onReviewed">;
+
+interface FileContext {
+  keys: FileKeys;
+  focus: Pick<KeyboardFocus, "toFileBy">;
+}
+
 // What keys in a bar act with.
-interface BarContext {
+interface BarContext extends FileContext {
   // Whether focus is on the bar itself, rather than on something inside it.
   own: boolean;
   keys: BarKeys;
@@ -156,17 +167,59 @@ interface BarContext {
   controls: Pick<Controls, "press">;
 }
 
-// Moves focus on through the view's bars, a bar or a file at a time.
-function moving(by: "toBarBy" | "toFileBy", step: 1 | -1) {
+// Moves focus to the next file's bar, 1, or the one before, -1.
+function movingByFile(step: 1 | -1) {
+  return ({ keys, focus }: FileContext): boolean => {
+    focus.toFileBy(keys.at, step);
+
+    return true;
+  };
+}
+
+// What each command that acts on the file does from anywhere in its diff, and whether it does anything.
+const fileCommands: Record<CommandIn<"underLine">, (file: FileContext) => boolean> = {
+  fileDown: movingByFile(1),
+  fileUp: movingByFile(-1),
+  reviewed: ({ keys }) => {
+    keys.onReviewed?.();
+
+    return keys.onReviewed !== undefined;
+  },
+};
+
+// The file whose diff something is in, under a line: its index in the view, what marks it as reviewed, or
+// unmarks it, while it can be marked, and which of those that does.
+export interface ItsFile extends Pick<FileKeys, "onReviewed">, MarkKeys {
+  fileIndex: number;
+}
+
+export const ItsFileContext = createContext<ItsFile>({
+  fileIndex: 0,
+  onReviewed: undefined,
+  mark: undefined,
+});
+
+// Does what the command does with focus in what's under a line of the file, and says whether it did
+// anything.
+export function underLineCommand(
+  command: CommandIn<"underLine">,
+  { fileIndex, onReviewed }: Pick<ItsFile, "fileIndex" | "onReviewed">,
+  focus: FileContext["focus"],
+): boolean {
+  return fileCommands[command]({ keys: { at: [fileIndex, 0], onReviewed }, focus });
+}
+
+// Moves focus to the view's next bar, 1, or the one before, -1.
+function movingByBar(step: 1 | -1) {
   return ({ keys, focus }: BarContext): boolean => {
-    focus[by](keys.at, step);
+    focus.toBarBy(keys.at, step);
 
     return true;
   };
 }
 
 // Does what the bar does with the handler, if it does anything.
-function calling(handler: "onInto" | "onMore" | "onMoreFile" | "onReviewed") {
+function calling(handler: "onInto" | "onMore" | "onMoreFile") {
   return ({ keys }: BarContext): boolean => {
     keys[handler]?.();
 
@@ -182,10 +235,9 @@ function running(command: ActionCommand) {
 
 // What each command does with focus in a bar, and whether it does anything.
 const barCommands: Record<CommandIn<"bar">, (bar: BarContext) => boolean> = {
-  down: moving("toBarBy", 1),
-  up: moving("toBarBy", -1),
-  fileDown: moving("toFileBy", 1),
-  fileUp: moving("toFileBy", -1),
+  ...fileCommands,
+  down: movingByBar(1),
+  up: movingByBar(-1),
   out: ({ keys, focus }) => {
     focus.toSidebarFrom(keys.file);
 
@@ -194,7 +246,6 @@ const barCommands: Record<CommandIn<"bar">, (bar: BarContext) => boolean> = {
   into: calling("onInto"),
   more: calling("onMore"),
   moreFile: calling("onMoreFile"),
-  reviewed: calling("onReviewed"),
   stage: running("stage"),
   discard: running("discard"),
   stageFile: running("stageFile"),
@@ -215,7 +266,7 @@ export function barCommand(
 }
 
 // What a hunk's selected lines do with keys.
-export interface LineKeys {
+export interface LineKeys extends FileKeys {
   kinds: readonly Kind[];
   // The lines selected.
   cursor: Cursor;
@@ -233,14 +284,12 @@ export interface LineKeys {
   // hunks.
   onMore: () => void;
   onMoreFile: () => void;
-  // Marks the file as reviewed, or unmarks it, while it can be marked.
-  onReviewed: (() => void) | undefined;
   // Starts a comment on the lines, where one can be on them.
   onComment: () => void;
 }
 
 // What keys in a hunk's selected lines act with.
-interface LineContext {
+interface LineContext extends FileContext {
   // Whether focus is on the hunk's bar itself, rather than on something inside it.
   own: boolean;
   keys: LineKeys;
@@ -305,6 +354,7 @@ function runningOnLines(command: ActionCommand) {
 // What each command does with focus in a hunk's bar while lines in it are selected, and whether it
 // does anything.
 const lineCommands: Record<CommandIn<"lines">, (lines: LineContext) => boolean> = {
+  ...fileCommands,
   down: movingLines(1),
   up: movingLines(-1),
   extendDown: extending(1),
@@ -326,11 +376,6 @@ const lineCommands: Record<CommandIn<"lines">, (lines: LineContext) => boolean> 
 
     return true;
   },
-  reviewed: ({ keys }) => {
-    keys.onReviewed?.();
-
-    return keys.onReviewed !== undefined;
-  },
   comment: ({ keys }) => {
     keys.onComment();
 
@@ -344,13 +389,14 @@ const lineCommands: Record<CommandIn<"lines">, (lines: LineContext) => boolean> 
 
 // Does what the command does with focus in a hunk's bar while lines in it are selected, and says
 // whether it did anything: moves the selection on, or extends it, crosses sides, clears it, shows
-// more of the file, marks it as reviewed, comments on the lines, or runs the actions on them or on
-// their file.
+// more of the file, moves on from it, marks it as reviewed, comments on the lines, or runs the actions
+// on them or on their file.
 export function lineCommand(
   command: CommandIn<"lines">,
   own: boolean,
   keys: LineKeys,
+  focus: LineContext["focus"],
   controls: LineContext["controls"],
 ): boolean {
-  return lineCommands[command]({ own, keys, controls });
+  return lineCommands[command]({ own, keys, focus, controls });
 }

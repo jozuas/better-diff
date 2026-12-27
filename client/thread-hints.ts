@@ -1,11 +1,11 @@
 import type { FoldedNow } from "./folds";
-import { elsewhere, hinted, listOf, needing, onThread, reviewing } from "./key-hints";
-import type { BarKeys, Hint, ThreadActions } from "./key-hints";
+import { elsewhere, hinted, listOf, needing, onItsFile, onThread, reviewing } from "./key-hints";
+import type { BarKeys, Hint, MarkKeys, ThreadActions } from "./key-hints";
 
 // What a thread's keys act on under its line: whether it's folded, where it's resolved, as only a
 // resolved one can be, whether it's long, and leaves some of it out, what its comments have folded, and
 // which of the sidebar's tabs shows, if it has them.
-interface ThreadKeys extends ThreadActions, BarKeys, FoldedNow {
+interface ThreadKeys extends ThreadActions, BarKeys, MarkKeys, FoldedNow {
   folded: boolean;
   hasMore: boolean;
 }
@@ -45,6 +45,7 @@ export function threadHints(thread: ThreadKeys, mac: boolean): Hint[] {
     ...folding(thread, mac),
     ...needing(others, hinted("thread", ["nextThread", "previousThread"], "Move", mac)),
     ...reviewing(mac, { threads: others }),
+    ...onItsFile(thread, mac),
     ...hinted("thread", ["toLines"], "Lines", mac),
     ...hinted("thread", ["onGitHub"], "GitHub", mac),
     ...elsewhere(mac),
