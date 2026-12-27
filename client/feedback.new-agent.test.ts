@@ -41,7 +41,15 @@ function server(asked: Asked): FeedbackServer {
 
 test("feedback sent to a new agent starts one in the workspace as the template says, with the message and the review, and says so", async () => {
   const asked: Asked = { doing: [], sends: [], starts: [] };
-  const told = await feedbackTo(server(asked), "/repository", [comment], { template }, "Fix it.");
+
+  const told = await feedbackTo(
+    server(asked),
+    "/repository",
+    [comment],
+    { template },
+    { message: "Fix it.", starts: true },
+  );
+
   const { attachments } = reviewOf("/repository", [comment], ({ diff }) => everyDiff(diff));
 
   expect(told).toMatchObject({

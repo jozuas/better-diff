@@ -65,8 +65,13 @@ async function failing(): Promise<never> {
 
 const reviewer = { id: "a", label: "Reviewer", state: "idle", active: 0 } as const;
 
-async function told(daemon: FeedbackServer, comments: readonly ReviewComment[]): Promise<Told> {
-  const said = await feedbackTo(daemon, "/repository", comments, { agent: reviewer }, "");
+async function told(
+  daemon: FeedbackServer,
+  comments: readonly ReviewComment[],
+  starts = true,
+): Promise<Told> {
+  const to = { agent: reviewer };
+  const said = await feedbackTo(daemon, "/repository", comments, to, { message: "", starts });
 
   return said;
 }
@@ -85,6 +90,14 @@ const sentAlone: Told = {
   sent: [comment],
   reviewed: undefined,
 };
+
+test("a review sent while an agent still has threads sent before is sent all the same, and leaves what's changed since as it was", async () => {
+  const { done, daemon } = server();
+  const said = await told(daemon, [comment], false);
+
+  expect(said).toStrictEqual({ ...sentAlone, reviewed: "still" });
+  expect(done).toStrictEqual(["sent"]);
+});
 
 test("a worktree that can't be kept keeps no review from being sent, and leaves none to tell the changes since by", async () => {
   const { done, daemon } = server({ keepWorktree: failing });
@@ -129,6 +142,7 @@ const reviewed = { tree: "7777aaaa", sent: sentAt };
 test.each([
   ["sent, is the worktree reviewed, in place of the one before", [comment], reviewed, { reviewed }],
   ["sent, but couldn't be kept, leaves none reviewed", [comment], undefined, {}],
+  ["sent while the one before still is, leaves that", [comment], "still", { reviewed: before }],
 ] as const)("the worktree, as comments on it were %s", (_, sent, of, left) => {
   const said: Told = { message: "", variant: "success", sent, reviewed: of };
   const pending = { ...noReview, comments: [comment], message: "Fix it.", reviewed: before };

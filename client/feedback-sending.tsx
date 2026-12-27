@@ -1,6 +1,6 @@
 import { useRpc } from "@getpaseo/plugin/client";
 import type { ReactElement, ReactNode, RefObject } from "react";
-import { useMemo, useRef } from "react";
+import { useContext, useMemo, useRef } from "react";
 import type { View } from "react-native";
 
 import { branchReviewRpc } from "../shared/branch-review";
@@ -17,6 +17,7 @@ import { changesAfter, feedbackTo } from "./feedback";
 import type { AgentServer, Destination, FeedbackServer } from "./feedback";
 import type { Attempts } from "./post-attempts";
 import { agentTold } from "./posting-told";
+import { SendsThreadsContext } from "./send-context";
 import { useLatest } from "./web";
 import { worktreeKeeper } from "./worktree-keeper";
 
@@ -91,13 +92,17 @@ function useReviewServer({
 // they all are, the review closes.
 function useSend(review: SendingProps): (agents: AgentServer, to: Destination) => Promise<void> {
   const server = useReviewServer(review);
-  const latest = useLatest(review);
+  const { startsAnew: starts } = useContext(SendsThreadsContext);
+  const latest = useLatest({ ...review, starts });
 
   return async (agents, to) => {
-    const { comments, message, directory, onChange } = latest.current;
+    const { comments, message, directory, onChange, starts: isAnew } = latest.current;
 
     await latest.current.attempts.onSending(async () => {
-      const told = await feedbackTo({ ...agents, ...server }, directory, comments, to, message);
+      const told = await feedbackTo({ ...agents, ...server }, directory, comments, to, {
+        message,
+        starts: isAnew,
+      });
 
       onChange(...changesAfter(told, message));
 

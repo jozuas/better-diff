@@ -251,7 +251,7 @@ test("comments are sent with the message, or what Paseo's own diff asks, on the 
           "/repository",
           comments,
           { agent: reviewer },
-          message,
+          { message, starts: true },
         );
 
         const review = reviewOf("/repository", comments, diffIn(diffs));
@@ -272,7 +272,14 @@ async function told(
   diffs: Diffs = ofEvery,
 ): Promise<Told> {
   const daemon = server({ pages: [], last: lastPageOf(), diffs, send }, asking());
-  const sent = await feedbackTo(daemon, "/repository", comments, { agent: reviewer }, "");
+
+  const sent = await feedbackTo(
+    daemon,
+    "/repository",
+    comments,
+    { agent: reviewer },
+    { message: "", starts: true },
+  );
 
   return sent;
 }

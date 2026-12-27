@@ -14,16 +14,20 @@ export interface SendsThreads {
   onSend: (thread: Pick<PullThread, "id">) => void;
   // The same, of those that aren't resolved.
   onSendAll: () => void;
+  // Whether what changes from when anything's sent to an agent is what's changed since, as it isn't
+  // while one still has threads sent before.
+  startsAnew: boolean;
 }
 
 // Stryker disable next-line ObjectLiteral,ArrayDeclaration,BooleanLiteral,StringLiteral: never read, as said below.
 const none: SendAll = { threads: [], isAgain: false, label: "" };
 
 // The panel's, around all that shows threads, and none outside it.
-// Stryker disable next-line ObjectLiteral: what shows threads shows in the panel, which gives its own.
+// Stryker disable next-line ObjectLiteral,BooleanLiteral: what shows threads shows in the panel, which gives its own.
 export const SendsThreadsContext = createContext<SendsThreads>({
   notes: new Map(),
   all: none,
   onSend: () => {},
   onSendAll: () => {},
+  startsAnew: true,
 });

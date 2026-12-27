@@ -274,12 +274,13 @@ const why: LeftWords<Unsent> = {
 };
 
 // What the panel says once it's tried to send feedback, and the comments that no longer pend, with
-// the worktree as they were sent of it, where it could be kept.
+// the worktree as they were sent of it, where it could be kept, or that the one before is still the one
+// that what's changed since is told from.
 export interface Told {
   message: string;
   variant: "success" | "warning" | "error";
   sent: readonly ReviewComment[];
-  reviewed: ReviewedWorktree | undefined;
+  reviewed: ReviewedWorktree | "still" | undefined;
 }
 
 // The worktree as it is, kept for the changes since to be read from, or undefined where it can't
@@ -311,24 +312,45 @@ export async function reviewedOf(
   return reviewed.kept ? worktree : undefined;
 }
 
+// The same, but where the one before still is.
+async function reviewedSince(
+  server: WorktreeKeeper,
+  worktree: Told["reviewed"],
+): Promise<Told["reviewed"]> {
+  if (worktree === "still") {
+    return worktree;
+  }
+
+  const reviewed = await reviewedOf(server, worktree);
+
+  return reviewed;
+}
+
+// What comments are sent with: what the user asks, and whether what changes from now on is what's
+// changed since, as it isn't while an agent still has threads sent before.
+interface AskedWith {
+  message: string;
+  starts: boolean;
+}
+
 // Sends the comments to the agent, or a new one, asking it what the message says, or what Paseo's own
 // diff asks where it says nothing, and says what came of it: who they were sent or queued for, or
-// that nothing was, and how many weren't, and why. The worktree's kept before they're sent, so that
-// what the agent then changes is among the changes since, and is the one reviewed only once they
-// have been.
+// that nothing was, and how many weren't, and why. Where what changes from then on is what's changed
+// since, the worktree's kept before they're sent, so that what the agent then changes is among that,
+// and is the one reviewed only once they have been.
 export async function feedbackTo(
   server: FeedbackServer,
   directory: string,
   comments: readonly ReviewComment[],
   to: Destination,
-  message: string,
+  { message, starts }: AskedWith,
 ): Promise<Told> {
   const prompt = bodyOf(message) ?? reviewPrompt;
 
   try {
     const [{ attachments, sent, unsent }, worktree] = await Promise.all([
       reviewNow(server, directory, comments),
-      worktreeKept(server),
+      starts ? worktreeKept(server) : ("still" as const),
     ]);
 
     const went =
@@ -340,7 +362,7 @@ export async function feedbackTo(
       message: [said, ...leftSaid(unsent, ["gone", "unread"], why)].join(" "),
       variant: went === undefined ? "warning" : "success",
       sent,
-      reviewed: went === undefined ? undefined : await reviewedOf(server, worktree),
+      reviewed: went === undefined ? undefined : await reviewedSince(server, worktree),
     };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -356,7 +378,8 @@ export async function feedbackTo(
 
 // What changes the review once its comments have been sent with the message, or haven't: those sent
 // no longer pend, but for those changed since, the worktree they were sent of, if it was kept, is the
-// one last reviewed, and once some are, the message is empty again, unless it's changed since.
+// one last reviewed, unless the one before still is, and once some are, the message is empty again,
+// unless it's changed since.
 export function changesAfter({ sent, reviewed }: Told, sentWith: string): ReviewChange[] {
   if (sent.length === 0) {
     return [];

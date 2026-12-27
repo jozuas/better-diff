@@ -123,7 +123,7 @@ export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
     {
       kind: fc.constant("sent" as const),
       comments: fc.array(reviewComment, { maxLength: 3 }),
-      reviewed: reviewedWorktree,
+      reviewed: fc.oneof(reviewedWorktree, fc.constant("still" as const)),
     },
     { requiredKeys: ["kind", "comments"], noNullPrototype: true },
   ),

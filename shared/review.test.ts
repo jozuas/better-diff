@@ -200,6 +200,18 @@ test("a review sent without the worktree it was of leaves the review without one
   expect(changedBy(review, [{ kind: "sent", comments: [comment] }])).toStrictEqual(noReview);
 });
 
+test("a review sent while what's changed since is still told from the one before only has its comments pend no more", () => {
+  fc.assert(
+    fc.property(reviewBefore, (before) => {
+      const sent = before.comments.slice(1);
+
+      expect(
+        changedBy(before, [{ kind: "sent", comments: sent, reviewed: "still" }]),
+      ).toStrictEqual({ ...before, comments: before.comments.slice(0, 1) });
+    }),
+  );
+});
+
 // What tells a file marked as one version from the same file marked as another.
 function markedAs({ path, version }: Mark): string {
   return JSON.stringify([path, version]);

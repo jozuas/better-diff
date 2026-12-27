@@ -5,7 +5,7 @@ import { writeFile } from "../test/repository";
 import { showTab } from "./commits";
 import { expect, test } from "./fixtures";
 import { button, openFile } from "./panel";
-import { agentItem, changeA } from "./review";
+import { agentItem, changeA, comment, openReview, sendTo } from "./review";
 import {
   answerGitHub,
   buttonIn,
@@ -251,6 +251,39 @@ test("once threads are sent, what's changed since is told from then, but while a
   await showTab(page, "Commits");
 
   await expect(sinceSentRow(page, true)).toBeVisible();
+});
+
+test("a review sent to another agent while one has threads leaves what's changed since they were sent as it is", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, threads());
+  await openA(page, app);
+
+  const reviewer = await agents.startWorking("Reviewer");
+  const second = await agents.start("Second");
+
+  await send(page, "grace", "Reviewer");
+  writeFile(repository, "new.txt", "new\n");
+  await comment(page, "delta", "Not needed");
+  await sendTo(page, await openReview(page, 1), "Second");
+
+  await expect.poll(second.sent).toHaveLength(1);
+  await showTab(page, "Commits");
+  await expect(sinceSentRow(page)).toHaveText(/1 file$/u);
+
+  reviewer.finish();
+  await expect(threadOf(page, "grace")).toContainText("Reviewer finished", { timeout: 15_000 });
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "delta", "Nor this");
+  await sendTo(page, await openReview(page, 1), "Second");
+  await expect.poll(second.sent).toHaveLength(2);
+  await showTab(page, "Commits");
+
+  await expect(button(page, "No changes since last review")).toBeVisible();
 });
 
 test("on the viewer's own pull request, a thread they've answered still says what the agent did, and isn't among those sent together", async ({

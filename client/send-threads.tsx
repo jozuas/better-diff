@@ -97,6 +97,7 @@ function useHanded(
   );
 
   const { endings, isWith } = handed;
+  const starts = startsAnew(reviewed, isWith);
 
   useEffect(() => {
     if (endings.length > 0) {
@@ -107,14 +108,14 @@ function useHanded(
   const latest = useLatest({
     toast,
     server: { ...server, ...worktreeKeeper(directory, { keepWorktree, keepReviewed }) },
-    starts: startsAnew(reviewed, isWith),
+    starts,
     onChange,
     onHanded,
   });
 
   async function send(sent: ThreadsToSend, to: Destination, note: string): Promise<boolean> {
-    const { starts } = latest.current;
-    const told = await threadsTo(latest.current.server, sent, to, { note, starts });
+    const { server: now, starts: isAnew } = latest.current;
+    const told = await threadsTo(now, sent, to, { note, starts: isAnew });
 
     latest.current.toast.show(told.message, { variant: told.variant });
     latest.current.onChange(...reviewAfter(told));
@@ -137,6 +138,7 @@ function useHanded(
 
   return {
     ...handed,
+    starts,
     sending,
     // Calls `onSent` once they are.
     onSend: (sent: ThreadsToSend, to: Destination, note: string, onSent: () => void) => {
@@ -209,7 +211,7 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
   const paseo = usePaseo();
   const server = useMemo(() => agentServer(paseo, workspace), [paseo, workspace]);
   const [shows, setShows] = useState(false);
-  const { notes, all, sending, onSend } = useHanded(server, props, shows);
+  const { notes, all, starts, sending, onSend } = useHanded(server, props, shows);
   const { asked, note, onAsk, onNote, onSent, onClose } = useAsking(sending, panel);
   const hints = useContext(KeyHintsContext);
   const hasUnresolved = all.threads.length > 0;
@@ -228,8 +230,9 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
       onSendAll: () => {
         onAsk(all.threads, besideFocus());
       },
+      startsAnew: starts,
     };
-  }, [notes, all, listed, onAsk, panel]);
+  }, [notes, all, starts, listed, onAsk, panel]);
 
   useLayoutEffect(
     () => keys.addThreadSending(() => onAsk(all.threads, cornerOf(rectOf(panel)))),

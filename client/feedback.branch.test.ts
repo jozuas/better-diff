@@ -90,7 +90,10 @@ test.each([
       return branch;
     });
 
-    const told = await feedbackTo(daemon, "/repository", comments, to, "");
+    const told = await feedbackTo(daemon, "/repository", comments, to, {
+      message: "",
+      starts: true,
+    });
 
     expect(asked.paths).toStrictEqual([["a.txt", "b.txt"]]);
     expect(asked.sent.map(attached)).toStrictEqual([
@@ -110,7 +113,9 @@ test("where the branch can't be read, all the comments are sent as of the uncomm
     throw new Error("The host is unreachable.");
   });
 
-  await expect(feedbackTo(daemon, "/repository", comments, { agent }, "")).resolves.toMatchObject({
+  await expect(
+    feedbackTo(daemon, "/repository", comments, { agent }, { message: "", starts: true }),
+  ).resolves.toMatchObject({
     message: "Feedback sent to Reviewer.",
     variant: "success",
   });

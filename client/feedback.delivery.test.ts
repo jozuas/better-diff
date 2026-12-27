@@ -74,7 +74,13 @@ test("an agent at work as it's sent the review, whatever the menu listed it as, 
       const asked: Asked = { doing: [], sends: [] };
       const agent: Recipient = { id: "a", label: "Reviewer", state: listed, active: 0 };
 
-      const told = await feedbackTo(server(doing, asked), "/repository", [comment], { agent }, "");
+      const told = await feedbackTo(
+        server(doing, asked),
+        "/repository",
+        [comment],
+        { agent },
+        { message: "", starts: true },
+      );
 
       expect(told).toMatchObject({ message, variant: "success", sent: [comment] });
       expect(asked.doing).toStrictEqual(["a"]);

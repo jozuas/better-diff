@@ -121,11 +121,12 @@ export const reviewChange = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("delete"), id: commentId }),
   // Comments sent to an agent, which no longer pend, but for those changed since, and the worktree
   // as they were sent of it, which takes the place of the one the review before was sent of, and
-  // where it couldn't be kept, leaves none. None of them, where threads of a pull request were sent.
+  // where it couldn't be kept, leaves none, or that one still, as while an agent has threads sent
+  // before, whose changes are told since. None of them, where threads of a pull request were sent.
   z.object({
     kind: z.literal("sent"),
     comments: z.array(reviewComment),
-    reviewed: reviewedWorktree.exactOptional(),
+    reviewed: z.union([reviewedWorktree, z.literal("still")]).exactOptional(),
   }),
   // The message as it's typed, or where the change says what it said, only while it still does.
   z.object({
@@ -205,11 +206,17 @@ function added(comments: readonly ReviewComment[], comment: ReviewComment): Revi
 
 // The review once the comments are sent, of the worktree as it was then, if it was kept. The files
 // marked stay so, but what's changed since then is read from the worktree reviewed, rather than from
-// how any was marked before.
+// how any was marked before, unless that's still the one it was.
 function sentFrom(
-  { comments, message, marks: marked }: Review,
+  current: Review,
   { comments: sent, reviewed }: Extract<ReviewChange, { kind: "sent" }>,
 ): Review {
+  const { comments, message, marks: marked } = current;
+
+  if (reviewed === "still") {
+    return { ...current, comments: unsent(comments, sent) };
+  }
+
   const left = {
     comments: unsent(comments, sent),
     message,
