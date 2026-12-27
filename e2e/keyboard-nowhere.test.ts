@@ -113,7 +113,7 @@ test("Tab from the file list doesn't stop at a diff taller than the view, which 
   await expect(hunkBar(page, "a.txt")).not.toBeFocused();
   expect(
     await page.evaluate(
-      `document.querySelector('[aria-label="Filter files"]').closest('[tabindex="-1"]:has([role="note"])').contains(document.activeElement)`,
+      `document.querySelector('[aria-label="Filter files"]').closest('[tabindex]:has([role="note"])').contains(document.activeElement)`,
     ),
   ).toBe(false);
 });

@@ -20,8 +20,8 @@ import { applyAndTell, controlsStore, runBusy } from "./controls";
 import type { Layout } from "./diff-style";
 import { usePanelFind } from "./find-page";
 import { KeyboardFocusContext, keyboardFocus } from "./focus";
+import { useFocusBack } from "./focus-back";
 import { useFocusFallback } from "./focus-fallback";
-import { useFocusWhenShown } from "./focus-shown";
 import { fileAfter } from "./groups";
 import { ListShownContext } from "./hint-store";
 import type { KeptPanelState } from "./kept-panel";
@@ -221,7 +221,7 @@ export function ChangesView({
   );
   useFocusFallback(id, focus, controls);
   useFocusOnOpen(requests, { workspace, panel: id }, focus, kept);
-  useFocusWhenShown(id, focus);
+  useFocusBack(id, focus);
 
   const styles = useMemo(
     () =>

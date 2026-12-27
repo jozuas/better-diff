@@ -223,6 +223,65 @@ test("coming back to the panel from another tab moves focus back to where it was
   await expect(editor(page)).toHaveValue("Why uppercase?");
 });
 
+test("Tab and Shift+Tab stop at the panel once, where focus last was in it, with the lines selected then, or in a comment, where its caret was", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await hunkBar(page, "a.txt").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("Tab");
+
+  expect(await page.evaluate(tabbing)).toStrictEqual({ focused: false, reached: 0 });
+
+  await page.keyboard.press("Shift+Tab");
+
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+  await expect.poll(selectionOf(page)).toStrictEqual(["bravo", "BRAVO"]);
+  await expect(hint(page, "M", "Comment")).toBeVisible();
+
+  await page.keyboard.press("m");
+  await page.keyboard.type("Why");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Shift+Tab");
+
+  expect(await page.evaluate(tabbing)).toStrictEqual({ focused: false, reached: 0 });
+
+  await page.keyboard.press("Tab");
+  await expect(editor(page)).toBeFocused();
+  await page.keyboard.type("..");
+
+  await expect(editor(page)).toHaveValue("Wh..y");
+});
+
+test("Tab stops at a panel focus hasn't been in, as one opened while it was in a text field, at the open file's row", async ({
+  app,
+  page,
+  repository,
+}) => {
+  writeFile(repository, "a.txt", "a\n");
+
+  const list = await app.holdList();
+
+  await app.openPanel();
+  await page.keyboard.press("ControlOrMeta+K");
+  await expect(page.locator("input:focus")).toHaveCount(1);
+  list();
+  await expect(button(page, "a.txt")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("input:focus")).toHaveCount(0);
+  await button(page, "More actions").last().focus();
+  await expect(button(page, "a.txt")).not.toBeFocused();
+  await page.keyboard.press("Tab");
+
+  await expect(button(page, "a.txt")).toBeFocused();
+});
+
 test("coming back to the panel once what had focus in it is gone moves focus to what's open in the sidebar", async ({
   app,
   page,
