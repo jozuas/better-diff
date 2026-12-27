@@ -92,7 +92,7 @@ test("the viewer's comments in a thread are marked as theirs, and no one else's"
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
 
   await expect(threadOf(page, "grace")).toContainText(
-    /^grace\s*2h ago.*Comment 1\.\s*ada \(you\)\s*1h ago\s*Comment 2\./su,
+    /^“Comment 1\.”grace\s*2h ago.*Comment 1\.\s*ada \(you\)\s*1h ago\s*Comment 2\./su,
   );
 });
 

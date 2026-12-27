@@ -90,7 +90,7 @@ test("a comment whose line is changed stays in its line's place, where it says s
   const opened = await openReview(page, 2);
 
   await expect(pending(opened, "Why uppercase?")).toContainText(
-    /^On line 4 of a\.txt: “.+”\+4\s*Bravo/u,
+    /^On line 4 of a\.txt: “Why uppercase\?”\. Its line's changed since\+4\s*Bravo/u,
   );
   await expect(pending(opened, "Why uppercase?")).toContainText("Its line's changed since");
 

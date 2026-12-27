@@ -116,7 +116,7 @@ test("a comment on a line the branch removed follows it as the branch is rebased
   rebaseOnto(repository, "first\nkept\nalpha\nBRAVO\ncharlie\n");
 
   await expect(pending(opened, body)).toContainText(
-    /^On line 4 of a\.txt: “.+”4\s*BRAVO\s*on origin\/main/u,
+    /^On line 4 of a\.txt: “.+”\. Its line's changed since4\s*BRAVO\s*on origin\/main/u,
   );
   await expect(pending(opened, body)).toContainText("Its line's changed since");
 });

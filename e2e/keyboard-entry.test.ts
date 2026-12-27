@@ -180,7 +180,7 @@ test("Tab reaches nothing of a thread's either: not its link to GitHub, those in
   const shown = threadOf(page, "grace");
 
   await expect(shown.getByRole("link", { name: "the docs" })).toBeVisible();
-  await expect(shown.getByText("run()")).toBeVisible();
+  await expect(shown.getByText("run()", { exact: true })).toBeVisible();
   await shown.focus();
 
   expect(await page.evaluate(tabbing)).toStrictEqual({ focused: true, reached: 0 });

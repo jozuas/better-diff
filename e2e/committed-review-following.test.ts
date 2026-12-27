@@ -227,7 +227,7 @@ test("a comment on an unchanged line of a file whose uncommitted changes are dis
     /^On line 4 of a\.txt: “.+”4\s*charlie/u,
   );
   await expect(pending(opened, "Why echo?")).toContainText(
-    /^On line 5 of a\.txt: “.+”\+5\s*delta/u,
+    /^On line 5 of a\.txt: “Why echo\?”\. Its line's been removed since\+5\s*delta/u,
   );
   await expect(pending(opened, "Why echo?")).toContainText("Its line's been removed since");
 
