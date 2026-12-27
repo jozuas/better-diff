@@ -2,11 +2,11 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
 import { useContext, useLayoutEffect, useRef } from "react";
 import { Text, View } from "react-native";
-import type { TextInput as NativeTextInput } from "react-native";
 
 import type { CommentPlace } from "../shared/posting";
 import { deleteComment } from "./actions";
 import { CommentEditor } from "./comment-editor";
+import type { DraftInput } from "./comment-editor";
 import { editedIn } from "./comments";
 import type { ReviewComment } from "./comments";
 import { Hoverable } from "./hoverable";
@@ -155,7 +155,7 @@ function ListedEditor({
   styles,
   theme,
 }: ReviewedCommentProps): ReactElement {
-  const input = useRef<NativeTextInput>(null);
+  const input = useRef<DraftInput>(null);
 
   useLayoutEffect(
     () =>

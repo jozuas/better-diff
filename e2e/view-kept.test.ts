@@ -3,9 +3,9 @@ import type { Locator } from "@playwright/test";
 import { worktreeFile, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { changeTwoTallHunks, hunkBar } from "./keyboard";
-import { box, line, openFile, scrollToTop } from "./panel";
-import { editor, startComment } from "./review";
-import { answerGitHub, onSide, threadBy, threadOf } from "./threads";
+import { box, button, line, openFile, scrollToTop } from "./panel";
+import { editor, pending, startComment } from "./review";
+import { answerGitHub, buttonIn, onSide, replyEditor, threadBy, threadOf } from "./threads";
 
 // The author's thread, several lines tall, on one of the lines the second hunk of changeTwoTallHunks
 // adds, "second <number>", or as many before the first of them.
@@ -19,6 +19,18 @@ async function topOf(shown: Locator): Promise<number> {
   const { y } = await box(shown);
 
   return y;
+}
+
+// An element on the page, which the tests typecheck without the DOM library to describe.
+interface Scrollable {
+  scrollIntoView: (options: { block: "end" }) => void;
+}
+
+// Scrolls the element's view to show the element at its bottom.
+async function scrollToBottom(shown: Locator): Promise<void> {
+  await shown.evaluate((element: Scrollable) => {
+    element.scrollIntoView({ block: "end" });
+  });
 }
 
 test("the box of a comment being typed stays where it is as threads show above it, and as an agent adds lines above it", async ({
@@ -102,4 +114,53 @@ test("what has focus in the diff stays where it is as threads show between it an
 
   await expect(threadOf(page, "grace")).toBeInViewport();
   expect(await topOf(bar)).toBe(y);
+});
+
+// Expects the box to have focus and show, whole, with the button under it, at the bottom of the view,
+// which is there, as it was scrolled no further than that took.
+async function expectWhole(typed: Locator, saves: Locator, bottom: number): Promise<void> {
+  await expect(typed).toBeFocused();
+  await expect(typed).toBeInViewport({ ratio: 1 });
+  await expect(saves).toBeInViewport({ ratio: 1 });
+
+  const { y, height } = await box(saves);
+
+  expect(y + height).toBeLessThanOrEqual(bottom);
+  expect(y + height).toBeGreaterThan(bottom - 20);
+}
+
+test("the box of a comment, an edit or a reply opened at the view's bottom shows whole, with its buttons, and moves the view no further than that takes", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeTwoTallHunks(repository);
+  await answerGitHub(page, [threadOn("grace", 30)]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await expect(threadOf(page, "grace")).toHaveCount(1);
+  await scrollToBottom(line(page, "second 9"));
+
+  const at = await box(line(page, "second 9"));
+  const bottom = at.y + at.height;
+
+  await startComment(page, "second 9");
+  await expectWhole(editor(page), button(page, "Save review comment"), bottom);
+
+  await page.keyboard.type("Could this be read once");
+  await page.keyboard.press("Enter");
+
+  const edit = buttonIn(pending(page, "Could this be read once"), "Edit review comment");
+
+  await scrollToBottom(edit);
+  await edit.click();
+  await expectWhole(editor(page), button(page, "Save review comment"), bottom);
+
+  await page.keyboard.press("Escape");
+
+  const replies = buttonIn(threadOf(page, "grace"), "Reply to thread");
+
+  await scrollToBottom(replies);
+  await replies.click();
+  await expectWhole(replyEditor(page), button(page, "Save reply"), bottom);
 });

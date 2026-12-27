@@ -2,9 +2,9 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
 import { useContext, useId, useLayoutEffect, useRef } from "react";
 import { View } from "react-native";
-import type { TextInput as NativeTextInput } from "react-native";
 
 import { CommentEditor } from "./comment-editor";
+import type { DraftInput } from "./comment-editor";
 import { useCommentStyles } from "./comment-styles";
 import type { LineComments } from "./commenting";
 import type { CommentTarget, Editing, ReviewComment } from "./comments";
@@ -37,7 +37,7 @@ function EditedComment({
   review,
   theme,
 }: EditedCommentProps): ReactElement {
-  const input = useRef<NativeTextInput>(null);
+  const input = useRef<DraftInput>(null);
   const focus = useContext(KeyboardFocusContext);
 
   useLayoutEffect(

@@ -2,11 +2,11 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement, ReactNode } from "react";
 import { useContext, useId, useLayoutEffect, useRef } from "react";
 import { View } from "react-native";
-import type { TextInput as NativeTextInput } from "react-native";
 
 import type { Reply } from "../shared/replies";
 import { ownFocus } from "./bar-focus";
 import { CommentEditor } from "./comment-editor";
+import type { DraftInput } from "./comment-editor";
 import { useCommentStyles } from "./comment-styles";
 import type { CommentKey } from "./focus-into";
 import { useCommands } from "./keyboard";
@@ -43,7 +43,7 @@ export function EditedReply({
   focus,
   theme,
 }: EditedReplyProps): ReactElement {
-  const input = useRef<NativeTextInput>(null);
+  const input = useRef<DraftInput>(null);
   const threads = useContext(PullThreadsContext);
 
   useLayoutEffect(

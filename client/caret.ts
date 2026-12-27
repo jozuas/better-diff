@@ -10,6 +10,7 @@ interface PageTextArea {
   readonly selectionStart: number;
   readonly selectionEnd: number;
   setSelectionRange: (start: number, end: number) => void;
+  focus: (options: { preventScroll: true }) => void;
 }
 
 declare const document: {
@@ -22,6 +23,18 @@ declare const CSS: { escape: (identifier: string) => string };
 // The text box in the element with the id.
 function boxIn(id: string): PageTextArea | null {
   return Platform.OS === "web" ? document.querySelector(`#${CSS.escape(id)} textarea`) : null;
+}
+
+// Moves focus to the text box in the element with the id, whose own is given, without scrolling the view
+// to have it in its middle, as a browser may.
+export function focusText(id: string, input: { focus: () => void } | null): void {
+  const box = boxIn(id);
+
+  if (box === null) {
+    input?.focus();
+  } else {
+    box.focus({ preventScroll: true });
+  }
 }
 
 // Puts the caret of the text box in the element with the id where it's to be, or at its end.

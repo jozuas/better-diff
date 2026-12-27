@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { boxOffset } from "./box-offset";
+import { boxOffset, wholeOffset } from "./box-offset";
 
 // What the ring around a box that has focus takes.
 const ring = 4;
@@ -60,4 +60,52 @@ test.each([
   ["whole, without a line far above", { room: 800, bars: 80, above: 700, height: 200 }, 340],
 ])("a box shows %s", (_, given, offset) => {
   expect(boxOffset(given)).toBe(offset);
+});
+
+// Where in a view a box is, some of it above or below what shows.
+const placed = fc.tuple(heights, fc.integer({ min: -2000, max: 2000 })).map(([given, top]) => ({
+  room: given.room,
+  bars: given.bars,
+  height: given.height,
+  top,
+}));
+
+test("a box that opens shows whole, with the ring around it, moved no further than that takes, wherever it fits", () => {
+  fc.assert(
+    fc.property(placed, fc.nat({ max: 1200 }), (given, further) => {
+      const { room, bars, height, top } = given;
+      const highest = bars + ring;
+      const lowest = room - ring - height;
+
+      fc.pre(highest <= lowest);
+
+      const offset = wholeOffset(given);
+      // Another place it shows whole at.
+      const other = highest + (further % (lowest - highest + 1));
+
+      expect(offset).toBeGreaterThanOrEqual(highest);
+      expect(offset).toBeLessThanOrEqual(lowest);
+      expect(Math.abs(offset - top)).toBeLessThanOrEqual(Math.abs(other - top));
+    }),
+  );
+});
+
+test("a box that opens taller than there's room for shows from its top", () => {
+  fc.assert(
+    fc.property(placed, (given) => {
+      const { room, bars, height } = given;
+
+      fc.pre(bars + height + 2 * ring > room);
+
+      expect(wholeOffset(given)).toBe(bars + ring);
+    }),
+  );
+});
+
+test.each([
+  ["stays where it shows whole", 300, 300],
+  ["comes down from under the bars", 60, 84],
+  ["comes up from the view's end", 750, 696],
+])("a box that opens %s", (_, top, offset) => {
+  expect(wholeOffset({ room: 800, bars: 80, height: 100, top })).toBe(offset);
 });

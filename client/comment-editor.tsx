@@ -1,7 +1,15 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { TextInput } from "@getpaseo/plugin/client/ui";
-import type { ReactElement, ReactNode, RefObject } from "react";
-import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
+import type { ReactElement, ReactNode, Ref, RefObject } from "react";
+import {
+  useCallback,
+  useContext,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Text, View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
@@ -9,7 +17,7 @@ import { bodyOf } from "../shared/review";
 import { Description } from "./announcements";
 import { AnnouncerContext } from "./announcer";
 import { BoxFocusContext } from "./box-focus";
-import { caretIn, putCaret } from "./caret";
+import { caretIn, focusText, putCaret } from "./caret";
 import { useCommentStyles } from "./comment-styles";
 import { editorKeyUp } from "./comments";
 import type { CommentTarget } from "./comments";
@@ -28,9 +36,15 @@ import type { Review } from "./review-context";
 import { commentSaid, goesSaid, savedSaid } from "./review-text";
 import type { EditorSaid } from "./review-text";
 import { shortcutText } from "./shortcuts";
+import { ShowBoxContext } from "./show-box";
 import { TextButton } from "./text-button";
 import { ignoreTypedOn } from "./typed-keys";
 import { nothingFocused, onMac } from "./web";
+
+// The box of what's being written, which shows whole as it takes focus.
+export interface DraftInput {
+  focus: () => void;
+}
 
 export interface CommentEditorProps {
   // What's written of it, and what keeps, saves and leaves it.
@@ -49,28 +63,31 @@ export interface CommentEditorProps {
   otherwise?: SavesOtherwise | undefined;
   // Moves focus on from it, before it's saved or left, as it's gone then.
   onLeave: () => void;
-  inputRef?: RefObject<NativeTextInput | null>;
+  inputRef?: Ref<DraftInput>;
   theme: PluginTheme;
 }
 
 // Has the box in the element with the id take focus as it's started, and whenever focus moves to what's
-// being written, and as it shows where another was that had focus, as its line moves to another diff,
-// with the caret where it was in that, but not as it comes back while focus is elsewhere. Gives what's to
-// have the box, as given, or else its own.
+// being written, or to what's given it, and as it shows where another was that had focus, as its line
+// moves to another diff, with the caret where it was in that, but not as it comes back while focus is
+// elsewhere. As it takes it, all of the box shows, with its buttons. Gives what's to have it.
 function useDraftInput(
   id: string,
-  given: RefObject<NativeTextInput | null> | undefined,
+  given: Ref<DraftInput> | undefined,
 ): RefObject<NativeTextInput | null> {
-  const own = useRef<NativeTextInput>(null);
-  const input = given ?? own;
+  const input = useRef<NativeTextInput>(null);
   const focus = useContext(KeyboardFocusContext);
   const box = useContext(BoxFocusContext);
+  const show = useContext(ShowBoxContext);
+
+  const toInput = useCallback(() => {
+    focusText(id, input.current);
+    show({ box: id, line: undefined, isNear: true });
+  }, [show, id]);
+
+  useImperativeHandle(given, () => ({ focus: toInput }), [toInput]);
 
   useLayoutEffect(() => {
-    function toInput(): void {
-      input.current?.focus();
-    }
-
     const caret = box.caret();
     const remove = focus.addComment("draft", { focus: toInput });
 
@@ -85,7 +102,7 @@ function useDraftInput(
       remove();
       box.goes(caretIn(id));
     };
-  }, [focus, box, id, input]);
+  }, [focus, box, id, toInput]);
 
   return input;
 }

@@ -21,3 +21,15 @@ export function boxOffset({ room, bars, above, height }: BoxRoom): number {
 
   return bars + before + Math.max(ringRoom, (rest - before - height) / 2);
 }
+
+// How far below the view's top a box that shows `top` below it is to show, all of it, moved no further
+// than that takes: whole, and the ring around it, or where it's taller than what's below the bars, from
+// its top.
+export function wholeOffset({
+  room,
+  bars,
+  top,
+  height,
+}: Omit<BoxRoom, "above"> & { top: number }): number {
+  return Math.max(bars + ringRoom, Math.min(top, room - ringRoom - height));
+}
