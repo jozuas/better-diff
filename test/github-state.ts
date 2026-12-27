@@ -45,6 +45,8 @@ export const pullChange = z.object({
   // The accounts that are gone, and the commits GitHub no longer has.
   goneAccounts: z.array(z.string()).optional(),
   goneCommits: z.array(z.string()).optional(),
+  // A thread someone resolves on GitHub's own page, or with none, unresolves.
+  resolved: z.object({ thread: z.string(), by: z.string().nullable() }).optional(),
 });
 
 // A thread as a review starts it.

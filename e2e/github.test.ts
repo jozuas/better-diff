@@ -35,7 +35,7 @@ test("the branch checked out is compared with the base of the pull request Paseo
 
   const pull = await pullRequest({ base: "next" });
 
-  await app.openPanel();
+  await app.openPanel(pull.found);
   await expectBase(page, "origin/next");
   expect(await pull.reviews()).toStrictEqual([]);
 });
@@ -47,8 +47,10 @@ test("a fork's branch is compared with the base of its pull request to the repos
   repository,
 }) => {
   fixLogin(repository);
-  await pullRequest({ base: "next", isFork: true });
-  await app.openPanel();
+
+  const pull = await pullRequest({ base: "next", isFork: true });
+
+  await app.openPanel(pull.found);
   await expectBase(page, "upstream/next");
   expect(runGit(repository, ["remote"])).toBe("origin\nupstream\n");
 });

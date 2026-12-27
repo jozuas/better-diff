@@ -5,7 +5,6 @@ import { z } from "zod";
 
 import { host, viewer } from "../test/github";
 import { configure, signIn } from "../test/github-server";
-import type { PullOnGitHub } from "./github";
 import type { Daemon } from "./paseo";
 
 const accounts = { [host]: viewer };
@@ -63,14 +62,14 @@ export function giveGh(daemon: Daemon): Record<"GH_CONFIG_DIR" | "PATH", string>
   };
 }
 
-// What a test does with the gh of its daemon's host, once Paseo has found the pull request: a host
-// Paseo doesn't know, it asks gh about, and where that isn't signed in to it, not again for a minute,
-// for any test.
+// What a test does with the gh of its daemon's host, once it's opened its pull request, which Paseo has
+// found by then: a host Paseo doesn't know, it asks gh about, and where that isn't signed in to it, not
+// again for a minute, for any test.
 interface Gh {
   // Signs out of the tests' GitHub, as `gh auth logout` does.
-  signOut: (pull: PullOnGitHub) => Promise<void>;
+  signOut: () => void;
   // Has the host have no gh.
-  uninstall: (pull: PullOnGitHub) => Promise<void>;
+  uninstall: () => void;
 }
 
 // Runs the test with what changes the daemon's gh, which is there and signed in again after it.
@@ -87,12 +86,10 @@ export async function withGh(daemon: Daemon, test: (gh: Gh) => Promise<void>): P
 
   try {
     await test({
-      signOut: async (pull) => {
-        await pull.found();
+      signOut: () => {
         signIn(directory, {});
       },
-      uninstall: async (pull) => {
-        await pull.found();
+      uninstall: () => {
         renameSync(bin, uninstalled);
       },
     });

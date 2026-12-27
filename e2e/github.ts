@@ -19,6 +19,8 @@ import { makeExecutable, runGit } from "../test/repository";
 import { gitHubSocket } from "./gh";
 import { testsPath } from "./github-server";
 import type { told } from "./github-server";
+import type { Daemon } from "./paseo";
+import { refreshInPaseo } from "./paseo-refresh";
 
 type Told = z.input<typeof told>;
 
@@ -49,9 +51,11 @@ function servedFor(repository: string): string {
   return join(repository, ".git", "github");
 }
 
-// Has git in the repository reach the tests' GitHub's repositories over ssh, by a command in ssh's
-// place that runs what it's asked to, as ssh does there, in the directory they're served from.
-function serveOverSsh(repository: string): void {
+// Has git in the repository reach the tests' GitHub's repositories: over ssh, as Paseo fetches from the
+// remotes, by a command in ssh's place that runs what it's asked to, as ssh does there, in the
+// directory they're served from, and over HTTPS, as Better Diff fetches from the pull request's, in
+// that directory itself.
+function serve(repository: string): void {
   const served = servedFor(repository);
 
   mkdirSync(served, { recursive: true });
@@ -64,6 +68,7 @@ cd '${served}' && eval "$command"
   );
   makeExecutable(served, "ssh");
   runGit(repository, ["config", "core.sshCommand", `'${join(served, "ssh")}'`]);
+  runGit(repository, ["config", `url.file://${served}/.insteadOf`, `https://${host}/`]);
 }
 
 // Makes the repository on the tests' GitHub, with the branches, each as the revision, has the remote
@@ -112,7 +117,8 @@ export interface PullOnGitHub {
   push: (change: (clone: string) => void) => string;
   // Has the next request that's of it, and that the failure is of, fail as it says.
   fail: (failing: Omit<z.input<typeof failure>, "pull">) => Promise<void>;
-  // Waits until Paseo has found it.
+  // Has Paseo find it, once a page shows its workspace. The panel only asks Paseo for it each ten
+  // seconds, so before that opens.
   found: () => Promise<void>;
   // What Better Diff has asked of it.
   asked: () => Promise<Asked[]>;
@@ -121,6 +127,7 @@ export interface PullOnGitHub {
 // Opens a pull request of the branch checked out in the repository on the tests' GitHub, with `main`
 // there as well, and has the repository's remotes be what's on GitHub.
 async function openPull(
+  daemon: Daemon,
   repository: string,
   { base = "main", isFork = false, ...opening }: Opening = {},
 ): Promise<PullOnGitHub> {
@@ -129,7 +136,7 @@ async function openPull(
   const head = runGit(repository, ["branch", "--show-current"]).trim();
   const bases = [...new Set(["main", base])];
 
-  serveOverSsh(repository);
+  serve(repository);
 
   const [directory, fork] = isFork
     ? [
@@ -148,6 +155,12 @@ async function openPull(
     { do: "open", pull: { number: 12, ...opening, repository: name, directory, base, head, fork } },
     z.string(),
   );
+
+  async function allAsked(): Promise<Asked[]> {
+    const all = await tell({ do: "asked", url }, z.array(asked));
+
+    return all;
+  }
 
   return {
     url,
@@ -182,38 +195,26 @@ async function openPull(
       await tell({ do: "fail", failing: { ...failing, pull: url } }, z.null());
     },
     found: async () => {
-      await expect
-        .poll(
-          async () => {
-            const isFound = await tell({ do: "isFound", url }, z.boolean());
-
-            return isFound;
-          },
-          { timeout: 20_000 },
-        )
-        .toBe(true);
+      await refreshInPaseo(daemon, repository);
     },
-    asked: async () => {
-      const all = await tell({ do: "asked", url }, z.array(asked));
-
-      return all;
-    },
+    asked: allAsked,
   };
 }
 
 export type OpenPull = (opening?: Opening) => Promise<PullOnGitHub>;
 
-// Runs the test with what opens pull requests of the repository, as in openPull. What Better Diff
-// asked of them that the tests' GitHub refused as nonsense, as a field GitHub doesn't have, fails the
-// test, whatever it made of it.
+// Runs the test with what opens pull requests of the repository, which the daemon has a workspace of, as
+// in openPull. What Better Diff asked of them that the tests' GitHub refused as nonsense, as a field
+// GitHub doesn't have, fails the test, whatever it made of it.
 export async function withPulls(
+  daemon: Daemon,
   repository: string,
   test: (open: OpenPull) => Promise<void>,
 ): Promise<void> {
   const opened: PullOnGitHub[] = [];
 
   await test(async (opening) => {
-    const pull = await openPull(repository, opening);
+    const pull = await openPull(daemon, repository, opening);
 
     opened.push(pull);
 

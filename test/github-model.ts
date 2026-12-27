@@ -245,7 +245,16 @@ export function gitHubModel(others: Others | undefined): Model {
     },
 
     change: (url, change) => {
-      Object.assign(pullAt(url), pullChange.parse(change));
+      const { resolved, ...changes } = pullChange.parse(change);
+      const pull = pullAt(url);
+
+      Object.assign(pull, changes);
+
+      for (const thread of pull.threads) {
+        if (thread.id === resolved?.thread) {
+          thread.resolvedBy = resolved.by;
+        }
+      }
     },
 
     review: (url, review) => {

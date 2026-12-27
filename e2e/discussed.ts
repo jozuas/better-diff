@@ -1,8 +1,14 @@
+import type { Locator, Page } from "@playwright/test";
+
 import { branchAt, commit, startOn } from "../test/commits";
 import { viewer } from "../test/github";
 import { lines } from "../test/lines";
 import { runGit, writeFile } from "../test/repository";
+import { commitTwice, showTab } from "./commits";
+import { expect } from "./fixtures";
+import type { App } from "./fixtures";
 import type { OpenPull, PullOnGitHub } from "./github";
+import { threadOf } from "./threads";
 
 // A pull request that people have discussed, and the IDs of its threads, all in `a.txt`.
 interface Discussed {
@@ -67,4 +73,29 @@ export async function discussPull(repository: string, open: OpenPull): Promise<D
   runGit(repository, ["push", "--quiet", "origin", "fix-login"]);
 
   return { pull, ...threads };
+}
+
+// Has `fix-login`, checked out in the repository off its `main`, change the third line of `a.txt`, and
+// add one after it, with a pull request on the tests' GitHub that Bob has asked about, on its third
+// line.
+export async function askAbout(repository: string, open: OpenPull): Promise<PullOnGitHub> {
+  commitTwice(repository);
+
+  const pull = await open();
+
+  await pull.review({ author: "bob", threads: [{ path: "a.txt", line: 3, body: "Why loud?" }] });
+
+  return pull;
+}
+
+// Opens the panel on all that the branch changes, with the pull request's threads under their lines.
+export async function openDiscussed(page: Page, app: App, pull: PullOnGitHub): Promise<void> {
+  await app.openPanel(pull.found);
+  await showTab(page, "Commits");
+  await expect(threadOf(page, "bob").first()).toBeVisible();
+}
+
+// The author's thread that says the text, of the several each has there.
+export function threadSaying(scope: Page | Locator, author: string, said: string): Locator {
+  return threadOf(scope, author).filter({ hasText: said });
 }

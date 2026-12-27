@@ -32,11 +32,11 @@ import type { Daemon, PaseoWorktree } from "./paseo";
 // The styles diffs can show in, as Better Diff's page in Paseo's settings names them.
 type DiffStyle = "Auto" | "Inline" | "Side by side";
 
-interface App {
+export interface App {
   // Shows the repository's workspace.
   showWorkspace: () => Promise<void>;
-  // Shows the repository's workspace, and opens the plugin's panel in it.
-  openPanel: () => Promise<void>;
+  // Shows the repository's workspace, and opens the plugin's panel in it, once what's given is done.
+  openPanel: (ready?: () => Promise<void>) => Promise<void>;
   // Opens the plugin's page in Paseo's settings, from its row in the list of the host's plugins.
   openSettings: () => Promise<void>;
   // Leaves the plugin's page in Paseo's settings for the list of the host's plugins, within the app,
@@ -172,8 +172,9 @@ function appOn(page: Page, daemon: Daemon, workspace: string): App {
 
   return {
     showWorkspace,
-    openPanel: async () => {
+    openPanel: async (ready) => {
       await showWorkspace();
+      await ready?.();
       await page.getByRole("button", { name: "Better Diff", exact: true }).click();
     },
     openSettings,
@@ -329,8 +330,8 @@ export const test = base.extend<Fixtures>({
     });
   },
 
-  pullRequest: async ({ repository }, provide) => {
-    await withPulls(repository, provide);
+  pullRequest: async ({ daemon, repository }, provide) => {
+    await withPulls(daemon, repository, provide);
   },
 
   otherDevice: async ({ browser, viewport, daemon, workspace }, provide) => {

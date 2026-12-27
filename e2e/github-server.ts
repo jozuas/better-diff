@@ -26,11 +26,7 @@ export const told = z.discriminatedUnion("do", [
   z.object({ do: z.literal("reviews"), url }),
   z.object({ do: z.literal("fail"), failing: failure }),
   z.object({ do: z.literal("asked"), url }),
-  z.object({ do: z.literal("isFound"), url }),
 ]);
-
-// The pull requests Paseo has found, by their URLs.
-const foundByPaseo = new Set<string>();
 
 function answerTest(body: string, github: GitHub): Json {
   const call = told.parse(JSON.parse(body));
@@ -50,10 +46,6 @@ function answerTest(body: string, github: GitHub): Json {
 
     case "asked": {
       return github.asked(call.url);
-    }
-
-    case "isFound": {
-      return foundByPaseo.has(call.url);
     }
 
     case "change": {
@@ -151,7 +143,6 @@ const others: AllOthers = {
       );
 
       for (const pull of found) {
-        foundByPaseo.add(pull.url);
         readBranches(pull);
       }
 
