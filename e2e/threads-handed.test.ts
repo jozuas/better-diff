@@ -205,7 +205,10 @@ test("once threads are sent, what's changed since is told from then, but while a
   repository,
 }) => {
   changeA(repository);
-  await answerGitHub(page, threads());
+
+  const github = await answerGitHub(page, threads());
+
+  github.read = { isOwn: true };
   await openA(page, app);
 
   const reviewer = await agents.startWorking("Reviewer");
@@ -253,7 +256,10 @@ test("a review sent to another agent while one has threads leaves what's changed
   repository,
 }) => {
   changeA(repository);
-  await answerGitHub(page, threads());
+
+  const github = await answerGitHub(page, threads());
+
+  github.read = { isOwn: true };
   await openA(page, app);
 
   const reviewer = await agents.startWorking("Reviewer");

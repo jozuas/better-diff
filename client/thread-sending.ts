@@ -112,7 +112,7 @@ export function goesOnSaid(
 }
 
 // What threads are sent with: what the user adds, whether what changes from now on is what's changed
-// since, as it isn't while an agent has threads sent before, and those sent before.
+// since, as startsAnew says, and those sent before.
 interface SentWith {
   note: string;
   starts: boolean;
@@ -188,11 +188,15 @@ export async function threadsTo(
   }
 }
 
-// Whether what's changed since threads are sent is what changes from then on: unless an agent still
-// has some sent before, whose changes are then told since those were sent, or the review was, where
-// there's a worktree to tell them from.
-export function startsAnew(reviewed: LastReviewed | undefined, isWith: boolean): boolean {
-  return !isWith || treeReviewed(reviewed) === undefined;
+// Whether what's changed since threads are sent is what changes from then on: not on someone else's pull
+// request, as an agent's asked about the code there, and it's the author who changes it, nor while an
+// agent still has some sent before, whose changes are then told since those were sent, or the review
+// was, where there's a worktree to tell them from.
+export function startsAnew(
+  reviewed: LastReviewed | undefined,
+  { isWith, isOwn }: { isWith: boolean; isOwn: boolean | undefined },
+): boolean {
+  return isOwn !== false && (!isWith || treeReviewed(reviewed) === undefined);
 }
 
 // What changes the review once the threads were sent: the worktree reviewed is the one they were sent

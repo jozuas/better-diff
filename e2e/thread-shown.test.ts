@@ -1,3 +1,4 @@
+import { viewer } from "../test/github";
 import { runGit, writeFile } from "../test/repository";
 import {
   commitBar,
@@ -120,7 +121,7 @@ test("a thread whose line has changed here shows with the change, from its row a
   pullRequest,
   repository,
 }) => {
-  const pull = await askAbout(repository, pullRequest);
+  const pull = await askAbout(repository, pullRequest, { author: viewer });
   const thread = threadOf(page, "bob");
   const branch = heading(page, "COMMITS (2)");
 

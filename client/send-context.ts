@@ -25,8 +25,8 @@ export interface SendsThreads {
   onSend: (thread: Pick<PullThread, "id">) => void;
   // The same, of those that aren't resolved.
   onSendAll: () => void;
-  // Whether what changes from when anything's sent to an agent is what's changed since, as it isn't
-  // while one still has threads sent before.
+  // Whether what changes from when anything's sent to an agent is what's changed since, as it isn't on
+  // someone else's pull request, nor while one still has threads sent before.
   startsAnew: boolean;
   // Has the threads that the agent has, or had, on the files of the comments, be ones it was sent again, as
   // those went to it in a review.

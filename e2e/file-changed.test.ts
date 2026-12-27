@@ -16,7 +16,7 @@ test("once an agent has finished with a thread, it says that its file has change
   pullRequest,
   repository,
 }) => {
-  const pull = await askAbout(repository, pullRequest);
+  const pull = await askAbout(repository, pullRequest, { author: viewer });
   const thread = threadOf(page, "bob");
   const louder = "kept\nalpha\nBRAVO\ncharlie\nDELTA\n";
 

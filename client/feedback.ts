@@ -343,7 +343,7 @@ async function reviewedSince(
 }
 
 // What comments are sent with: what the user asks, and whether what changes from now on is what's
-// changed since, as it isn't while an agent still has threads sent before.
+// changed since, as startsAnew says.
 interface AskedWith {
   message: string;
   starts: boolean;

@@ -116,7 +116,7 @@ function useHanded(
 
   const { endings, isWith, answered } = handed;
   const unsent = useMemo(() => unsentOf(failed, listed, answered), [failed, listed, answered]);
-  const starts = startsAnew(reviewed, isWith);
+  const starts = startsAnew(reviewed, { isWith, isOwn: reader?.isOwn });
 
   useEffect(() => {
     if (endings.length > 0) {
@@ -254,8 +254,8 @@ function useAsking(
 
 // Has what's in it send threads of the branch's pull request to an agent of the workspace, chosen
 // from a menu, and say which agent each is with. The comments pending stay so, but what changes
-// from then on is what's changed since the last review, unless an agent still has threads sent
-// before.
+// from then on is what's changed since the last review, unless the pull request's someone else's, or an
+// agent still has threads sent before.
 export function ThreadSending(props: ThreadSendingProps): ReactElement {
   const { workspace, threads, seen, keys, panel, theme, children } = props;
   const { listed } = threads;

@@ -281,10 +281,20 @@ test("what's changed since threads are sent is what changes from then on, unless
   const reviewed = { tree: keptTree, sent: 0 };
 
   expect([
-    startsAnew(reviewed, false),
-    startsAnew(reviewed, true),
-    startsAnew("none", true),
+    startsAnew(reviewed, { isWith: false, isOwn: true }),
+    startsAnew(reviewed, { isWith: true, isOwn: true }),
+    startsAnew("none", { isWith: true, isOwn: true }),
   ]).toStrictEqual([true, false, true]);
+});
+
+test("nothing sent to an agent on someone else's pull request starts what's changed since anew, but before it's known whose it is", () => {
+  const { nothing } = { nothing: undefined };
+
+  expect([
+    startsAnew("none", { isWith: false, isOwn: false }),
+    startsAnew("none", { isWith: true, isOwn: false }),
+    startsAnew("none", { isWith: false, isOwn: nothing }),
+  ]).toStrictEqual([false, false, true]);
 });
 
 test("threads that can't be sent say so, and why, and aren't kept as sent", async () => {

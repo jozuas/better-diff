@@ -7,7 +7,7 @@ import { heading, hint, hunkBar } from "./keyboard";
 import { button, group, line } from "./panel";
 import { confirmButton, openEmptyReview, postButton, postQuestion, verdictOption } from "./posting";
 import { openOverview, openPullOf, pullBar } from "./pull-overview";
-import { agentItem } from "./review";
+import { agentItem, comment, openReview, sendTo } from "./review";
 import { changedBars, sendReview } from "./since-review";
 import { buttonIn, showPull, threadOf } from "./threads";
 
@@ -265,16 +265,61 @@ test("while there are commits on GitHub that aren't here, the row of the changes
   ).toBeVisible();
 });
 
-test("the changes since the last review go from whichever is later, one sent to an agent or one on GitHub", async ({
+test("on someone else's pull request, what the author has changed since the viewer's review stays to be read, whatever's sent to an agent meanwhile, and nothing sent to one is what it's changed since", async ({
   agents,
   app,
   page,
   pullRequest,
   repository,
 }) => {
-  const pull = await openPullOf(repository, pullRequest);
+  const pull = await askAbout(repository, pullRequest);
+  const since = page.getByRole("button", { name: /^(?:Changes|No changes) since last /u });
 
-  await pull.review({ author: viewer, state: "APPROVED" });
+  async function sendThread(): Promise<void> {
+    await buttonIn(threadOf(page, "bob"), "Send to agent").click();
+    await agentItem(page, "Reviewer").click();
+    await expect(page.getByText("Thread sent to Reviewer.", { exact: true })).toBeVisible();
+  }
+
+  await openDiscussed(page, app, pull);
+  await agents.start("Reviewer");
+  await sendThread();
+  await expect(threadOf(page, "bob")).toContainText("Reviewer finished", { timeout: 30_000 });
+  await expect(since).toHaveCount(0);
+
+  await pull.review({ author: viewer, state: "CHANGES_REQUESTED", body: "Say why" });
+  pull.push((clone) => {
+    writeFile(clone, "b.txt", "because\n");
+  });
+  runGit(repository, ["pull", "--quiet", "origin", "fix-login"]);
+  await page.reload();
+  await sinceReviewRow(page).click();
+  await expect(changedBars(page)).toHaveText([/b\.txt/u]);
+
+  await comment(page, "because", "Of what?");
+  await sendTo(page, await openReview(page, 1), "Reviewer");
+  await expect(page.getByText("Feedback sent to Reviewer.", { exact: true })).toBeVisible();
+  await heading(page, "COMMITS (3)").click();
+  await sendThread();
+
+  await expect(since).toHaveText("Changes since last review1 file");
+
+  await since.click();
+
+  await expect(sinceReviewBar(page)).toHaveText(/^Since you requested changes /u);
+  await expect(changedBars(page)).toHaveText([/b\.txt/u]);
+});
+
+test("on the viewer's own pull request, the changes since the last review go from whichever is later, one sent to an agent or one on GitHub", async ({
+  agents,
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await openPullOf(repository, pullRequest, { author: viewer });
+
+  await pull.review({ author: viewer, body: "Ready" });
   writeFile(repository, "a.txt", "changed a\nCHARLIE\n");
 
   await app.openPanel(pull.found);
@@ -294,16 +339,16 @@ test("the changes since the last review go from whichever is later, one sent to 
   await expect(changedBars(page)).toHaveText([/b\.txt/u]);
 });
 
-test("the changes since go from whichever is later, threads sent to an agent or a review on GitHub, and are called after it", async ({
+test("on the viewer's own pull request, the changes since go from whichever is later, threads sent to an agent or a review on GitHub, and are called after it", async ({
   agents,
   app,
   page,
   pullRequest,
   repository,
 }) => {
-  const pull = await askAbout(repository, pullRequest);
+  const pull = await askAbout(repository, pullRequest, { author: viewer });
 
-  await pull.review({ author: viewer, state: "APPROVED" });
+  await pull.review({ author: viewer, body: "Ready" });
   await openDiscussed(page, app, pull);
   await expect(sinceReviewRow(page, true)).toBeVisible();
 
@@ -326,15 +371,14 @@ test("the changes since go from whichever is later, threads sent to an agent or 
 
   await pull.review({
     author: viewer,
-    state: "CHANGES_REQUESTED",
-    body: "Say why",
+    body: "Quieter now",
     submittedAt: new Date().toISOString(),
   });
   await page.reload();
 
   await expect(sinceReviewRow(page)).toHaveText("Changes since last review2 files");
   await expect(button(page, "Changes since last sent")).toHaveCount(0);
-  await expect(sinceReviewBar(page)).toHaveText(/^Since you requested changes /u);
+  await expect(sinceReviewBar(page)).toHaveText(/^Since you commented /u);
   await expect(changedBars(page)).toHaveText([/early\.txt/u, /later\.txt/u]);
 
   await showTab(page, "Files");

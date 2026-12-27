@@ -72,16 +72,22 @@ function postedToGitHub(read: PullKnown["read"]): ReviewMade[] {
 
 // The reviews what's changed since can go from, in the order it does, once they're known: the last sent
 // to an agent, or threads that were after it, and the viewer's last on GitHub, once the pull request's
-// read, if it can be. Where something was sent to an agent, that's gone from until then. By when the
-// first of the threads that an agent still has was sent, if any has some.
+// read, if it can be. Where something was sent to an agent, that's gone from until then, but once the
+// pull request turns out to be someone else's, only the viewer's review is: an agent's asked about the
+// code there, and it's the author who changes it. By when the first of the threads that an agent still
+// has was sent, if any has some.
 export function reviewsMade(
   reviewed: LastReviewed | undefined,
   pull: PullKnown,
   withAgents?: number,
 ): ReviewMade[] | undefined {
-  return reviewed === undefined || (reviewed === "none" && isAwaited(pull))
-    ? undefined
-    : inTurn([...sentToAgent(reviewed), ...postedToGitHub(pull.read)], withAgents);
+  if (reviewed === undefined || (reviewed === "none" && isAwaited(pull))) {
+    return undefined;
+  }
+
+  const sent = pull.read?.isOwn === false ? [] : sentToAgent(reviewed);
+
+  return inTurn([...sent, ...postedToGitHub(pull.read)], withAgents);
 }
 
 // What tells reviews apart, though the pull request's base moves on.

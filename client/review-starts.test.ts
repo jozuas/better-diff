@@ -18,10 +18,13 @@ const pullRequest = {
 const agent = { tree: "7777aaaa", sent: 2000 };
 const toAgent = { how: "review", at: 2000, start: { tree: "7777aaaa" } };
 
-function reviewed(submitted: number): PullKnown {
+// The viewer's own pull request, unless it's said not to be, with the viewer's review of it, and a later one
+// of someone else's.
+function reviewed(submitted: number, isOwn = true): PullKnown {
   return {
     asked: pullRequest,
     read: threadsRead({
+      isOwn,
       viewer: "ada",
       base: "2222bbbb",
       head: "3333cccc",
@@ -59,7 +62,7 @@ test("what's changed since goes from the later of the last review sent to an age
     reviewsMade("none", reviewed(1000)),
     reviewsMade(agent, noPull),
     reviewsMade("none", noPull),
-    reviewsMade(agent, { ...unread, read: threadsRead() }),
+    reviewsMade(agent, { ...unread, read: threadsRead({ isOwn: true }) }),
   ]).toStrictEqual([
     [toAgent, onGitHub(1000)],
     [onGitHub(3000), toAgent],
@@ -105,6 +108,15 @@ test("what's changed since goes from the last of what was sent to an agent and t
       expect(reviewsMade(last, pull)?.[0]?.at).toBe(Math.max(last.sent, submitted));
     }),
   );
+});
+
+test("what's changed since on someone else's pull request goes from the viewer's review on GitHub alone, whatever's been sent to an agent since, and whichever has threads", () => {
+  expect([
+    reviewsMade(agent, reviewed(1000, false)),
+    reviewsMade({ ...agent, of: "threads" }, reviewed(3000, false), 500),
+    reviewsMade("none", reviewed(1000, false)),
+    reviewsMade(agent, { ...unread, read: threadsRead({ isOwn: false }) }),
+  ]).toStrictEqual([[onGitHub(1000)], [onGitHub(3000)], [onGitHub(1000)], []]);
 });
 
 test("threads sent to an agent after its last review are told apart from that", () => {
