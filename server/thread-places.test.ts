@@ -17,6 +17,7 @@ import {
   uniqueVersions,
 } from "../test/pull-world";
 import { inRepository, runGit, timeout, writeFile } from "../test/repository";
+import { rewrittenMoves } from "../test/rewritten-moves";
 import { diffAlgorithm } from "../test/staging";
 import { foundByText, threadsOn } from "../test/threads-by-text";
 
@@ -89,7 +90,10 @@ test(
           });
         },
       ),
-      { numRuns: 40 },
+      {
+        numRuns: 40,
+        examples: rewrittenMoves.map(([versions, paths]) => [versions, paths, "myers", false]),
+      },
     );
   },
   timeout,

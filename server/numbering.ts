@@ -53,14 +53,26 @@ interface InHead {
   headPath: string;
 }
 
+// The path the merge base has the commit's file at, where HEAD has none at the path the commit has it at:
+// the one the diff to the merge base pairs it with.
+function movedTo(path: string, { files, pairOf }: InBase): string {
+  return files.some((file) => file.path === path) ? path : (pairOf(path)?.to ?? path);
+}
+
 // The file the commit has at the path, with the path HEAD has it at: the one the diff to HEAD pairs it
-// with, or where the branch moved the merge base's file from there, that it's moved to, as git can take
-// a file for moved from the one's and not from the other's, where they differ.
+// with, or else as the merge base has it, whose file the branch may have moved, as git can take a file for
+// moved from the one's and not from the other's, where they differ.
 function inHeadOf(path: string, pair: Pair | undefined, inBase: InBase | undefined): InHead {
   const to = pair?.to ?? path;
-  const moved = inBase?.files.find(({ renamedFrom }) => renamedFrom === to);
 
-  return { path, pair, headPath: moved?.path ?? to };
+  if (inBase === undefined) {
+    return { path, pair, headPath: to };
+  }
+
+  const from = to === path ? movedTo(path, inBase) : to;
+  const moved = inBase.files.find(({ renamedFrom }) => renamedFrom === from);
+
+  return { path, pair, headPath: moved?.path ?? from };
 }
 
 // The file the commit has at the path, as the review has it: its lines that HEAD still has by the diff
