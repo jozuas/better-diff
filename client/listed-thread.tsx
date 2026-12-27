@@ -26,7 +26,7 @@ import { threadItemCommand } from "./thread-keys";
 import { ThreadLink } from "./thread-link";
 import { afterResolved, isWhole, lineSaid, showLabel, whereSaid } from "./thread-listing";
 import {
-  isGone,
+  markOf,
   resolveIcon,
   resolveLabel,
   starterOf,
@@ -49,10 +49,11 @@ interface ShownThreadProps extends ThreadProps {
   onShowThread: (() => void) | undefined;
 }
 
-// Where a thread is: its line's number and text, or why it has none here, and that GitHub has it on
-// none of the pull request's any more.
+// Where a thread is: its line's number and text, or why it has none here, and how its lines have
+// changed since, where they have.
 function Where({ listed, theme }: Pick<ListedThreadProps, "listed" | "theme">): ReactElement {
   const styles = useListedStyles(theme);
+  const mark = markOf(listed.thread, listed.place);
 
   return (
     <View dataSet={paseoMonospace} style={styles.line}>
@@ -60,7 +61,7 @@ function Where({ listed, theme }: Pick<ListedThreadProps, "listed" | "theme">): 
       <Text numberOfLines={1} style={styles.code}>
         {whereSaid(listed)}
       </Text>
-      {isGone(listed.thread) ? <Text style={styles.number}>Outdated</Text> : null}
+      {mark === undefined ? null : <Text style={styles.number}>{mark}</Text>}
     </View>
   );
 }

@@ -1,11 +1,12 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
+import type { ThreadChange, ThreadPlace } from "../shared/pull-threads";
 import { pullThread, threadComment } from "../test/pull-threads";
 import {
   authorOf,
   hiddenSaid,
-  isGone,
+  markOf,
   pageOf,
   resolvedSaid,
   resolveIcon,
@@ -46,13 +47,43 @@ test("a resolved thread says who resolved it, where GitHub says, and its button 
   ]);
 });
 
-test("a thread's marked Outdated only where GitHub says it is, and it's on no line there any more", () => {
-  const { position } = pullThread();
-  const nowhere = { ...position, now: null };
+const { position } = pullThread();
+const nowhere = { ...position, now: null };
+const { unplaced } = { unplaced: undefined };
 
-  expect(isGone({ isOutdated: true, position: nowhere })).toBe(true);
-  expect(isGone({ isOutdated: true, position })).toBe(false);
-  expect(isGone({ isOutdated: false, position: nowhere })).toBe(false);
+// What a thread's marked as whose lines have been changed or removed, by what.
+function marks(by: ThreadChange["by"], was: ThreadChange["was"]): (string | undefined)[] {
+  return (["changed", "removed"] as const).map((how) =>
+    markOf(
+      { isOutdated: true, position: nowhere },
+      { kind: "lines", on: [], change: { how, by, instead: [], was } },
+    ),
+  );
+}
+
+test("a thread's marked Outdated only where GitHub says it is, and it's on no line there any more", () => {
+  const on: ThreadPlace = { kind: "lines", on: [{ path: "a.txt", side: "new", line: 1 }] };
+
+  expect(markOf({ isOutdated: true, position: nowhere }, unplaced)).toBe("Outdated");
+  expect(markOf({ isOutdated: true, position: nowhere }, on)).toBe("Outdated");
+  expect(markOf({ isOutdated: true, position }, unplaced)).toBeUndefined();
+  expect(markOf({ isOutdated: false, position: nowhere }, unplaced)).toBeUndefined();
+});
+
+test("a thread whose lines were changed or removed since is marked so, rather than Outdated, by how many there were, or by what's still to be done with the change", () => {
+  const line = { text: "a", isKept: false };
+
+  expect(marks(null, [line])).toStrictEqual(["Line changed", "Line removed"]);
+  expect(marks(null, [line, line])).toStrictEqual(["Lines changed", "Lines removed"]);
+  expect(marks("uncommitted", [line])).toStrictEqual([
+    "Changed, not committed",
+    "Removed, not committed",
+  ]);
+  expect(marks("unpushed", [line, line])).toStrictEqual([
+    "Changed, not pushed",
+    "Removed, not pushed",
+  ]);
+  expect(marks("unpulled", [line])).toStrictEqual(["Not pulled yet", "Not pulled yet"]);
 });
 
 test("a thread without a comment, as GitHub gives none, is by ghost, and says nothing", () => {

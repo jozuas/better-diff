@@ -9,7 +9,7 @@ import type { LineAt, PointedLine, PointerHandlers } from "./pointed";
 import type { Review } from "./review-context";
 import type { LineRange } from "./selection";
 import type { Row, Side } from "./side-by-side";
-import { besideNew, holdsLine, threadAt } from "./under-line";
+import { besideNew, holdsLine, numberKeys, shownIn, threadAt } from "./under-line";
 import type { FileComments, Thread } from "./under-line";
 
 // How lines can be commented on, as a hunk's can: the file whose diff they're in, with how the
@@ -47,7 +47,7 @@ export function commentedBy(
     : {
         file: commenting.file,
         lines: commenting.lines,
-        shown: review.commentsIn(commenting.file.path),
+        shown: shownIn(review.commentsIn(commenting.file.path), commenting.file),
         pointer: commenting.pointed.pointer,
         pointed,
         onEnter: commenting.onEnter,
@@ -90,8 +90,8 @@ function linesOf(
 }
 
 // The line's, as shown at its index on the side, or inline, if there's one there, and it can be
-// commented on there. A comment's started on it with what tells it apart from the others of its
-// version.
+// commented on there, or a thread shows under it, as under one that a commit removes. A comment's
+// started on it with what tells it apart from the others of its version.
 export function commentsOn(
   commented: Commented | undefined,
   shown: IndexedLine | undefined,
@@ -101,28 +101,28 @@ export function commentsOn(
     return uncommented;
   }
 
-  const target = targetOf(commented.file, shown.line, { column: side });
+  const { file, pointed, review, shown: comments } = commented;
+  const target = targetOf(file, shown.line, { column: side });
+  const thread = threadAt(comments, shownOn(file, shown.line, side), numberKeys(shown.line, side));
 
-  if (target === undefined) {
+  if (target === undefined && thread === undefined) {
     return uncommented;
   }
 
-  const { pointed, review, shown: comments } = commented;
-
   return {
-    pointer: commented.pointer({ index: shown.index, side }),
+    pointer: target && commented.pointer({ index: shown.index, side }),
     onComment:
-      pointed?.index === shown.index && pointed.side === side
+      target !== undefined && pointed?.index === shown.index && pointed.side === side
         ? () => {
-            review.onStart(anchored(target, shown, commented.lines, commented.file.numbering));
+            review.onStart(anchored(target, shown, commented.lines, file.numbering));
           }
         : undefined,
-    thread: threadAt(comments, shownOn(commented.file, shown.line, side)),
+    thread,
     onLines: (comment) => {
       commented.onEnter(
         comment === undefined
           ? undefined
-          : linesOf(commented.file, commented.lines, comment, { index: shown.index, side }),
+          : linesOf(file, commented.lines, comment, { index: shown.index, side }),
       );
     },
   };
@@ -252,9 +252,9 @@ export function linesCommented(
     return undefined;
   }
 
-  const shown = commentsIn(file.path);
+  const shown = shownIn(commentsIn(file.path), file);
 
-  return (line) => holdsLine(threadAt(shown, shownOn(file, line)));
+  return (line) => holdsLine(threadAt(shown, shownOn(file, line), numberKeys(line)));
 }
 
 // Whether something on the file of the diff has its unchanged lines show, as a comment of the view's

@@ -45,7 +45,7 @@ test("lines are commented on only where they can be, in a view that reviews", ()
   expect(commentedBy(review, commenting, pointed)).toStrictEqual({
     file,
     lines: commenting.lines,
-    shown: review.commentsIn(file.path),
+    shown: { ...review.commentsIn(file.path), ownThreads: new Map() },
     pointer: commenting.pointed.pointer,
     pointed,
     onEnter: commenting.onEnter,
@@ -196,8 +196,8 @@ test("lines that can't be commented on, or aren't there, have nothing to comment
   const indexOnly: NumberedFile = {
     ...file,
     numbering: {
-      head: { column: "old", number: notInReview },
-      worktree: { column: "new", number: notInReview },
+      head: { column: "old", number: notInReview, has: () => false },
+      worktree: { column: "new", number: notInReview, has: () => false },
     },
   };
 

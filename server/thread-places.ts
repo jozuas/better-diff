@@ -1,134 +1,205 @@
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
-import type { LineMap } from "../shared/diff";
 import type { LineOnSide } from "../shared/placing";
-import type { ThreadPlace, threadPlacesRpc } from "../shared/pull-threads";
-import type { CommentTarget, MergeBase } from "../shared/review";
-import { forward, through } from "../shared/versions";
-import { hashOf } from "./commits";
-import { localLines } from "./local-files";
+import type {
+  ThreadChange,
+  ThreadPlace,
+  ThreadPosition,
+  threadPlacesRpc,
+} from "../shared/pull-threads";
+import type { CommentTarget } from "../shared/review";
+import { hashOf, mergeBaseOf } from "./commits";
+import { betweenIn, fileHere, keptAt, lineAt, linesHere } from "./lines-here";
+import type { FileHere, LineHere, LinesHere, LocalVersion } from "./lines-here";
 import { numberedFiles } from "./numbering";
 import type { NumberedFile } from "./numbering";
 import { byCommit, findThreads } from "./thread-spots";
 import type { FileInCommit, LineInCommit, ThreadSpot } from "./thread-spots";
-import { anchorAt, linesAt } from "./version-lines";
-import type { Lines } from "./version-lines";
+import { linesAt } from "./version-lines";
 
-// A version of a file here: how a comment on a line of it is kept, its lines, where they're known, and
-// how the diffs to it, in turn, number the lines of a commit GitHub has, each where it does.
-interface LocalVersion {
-  on: Omit<LineOnSide, "line">;
-  lines: Lines | null | undefined;
-  diffs: readonly (LineMap | undefined)[];
+// The versions, from the last, as a thread's shown in them.
+const inTurn = ["worktree", "head", "mergeBase"] as const;
+
+// The version's line that the thread's first has become there, or where it's gone, the first of those
+// that have its place, if it comes before the line.
+function firstIn({ version, between }: LineHere, line: number): LineOnSide | undefined {
+  const first = (between && Math.min(between.before + 1, between.after)) ?? line;
+
+  return first < line ? lineAt(version, first) : undefined;
 }
 
-// The number the version has the commit's line at, if it has it, and it's known.
-function numberIn({ diffs }: LocalVersion, line: number): number | undefined {
-  const steps = diffs.flatMap((hunks) => (hunks === undefined ? [] : [[hunks, forward] as const]));
-
-  return steps.length === diffs.length ? through(steps, line) : undefined;
-}
-
-// A file of a commit GitHub has, as it is here: its path, whether HEAD, the uncommitted changes or the
-// merge base has it, and its versions, in the order a thread's shown in them.
-interface FileHere {
-  path: string;
-  isHere: boolean;
-  versions: readonly LocalVersion[];
-}
-
-// The lines files have in HEAD, and in the merge base, or in HEAD where there's none, by their paths
-// there.
-interface KnownLines {
-  inHead: ReadonlyMap<string, Lines | null>;
-  inBase: ReadonlyMap<string, Lines | null>;
-}
-
-function fileHere(
-  { review, headPath, changes, basePath }: NumberedFile,
-  { inHead, inBase }: KnownLines,
-  base: MergeBase | null,
-): FileHere {
-  const { path, toHead = [], staged, unstaged, toBase } = review;
-  const { head, worktree } = localLines(review, changes, inHead.get(headPath));
-  const ofBase = inBase.get(basePath);
-
-  return {
-    path,
-    isHere:
-      inHead.has(headPath) ||
-      ofBase !== undefined ||
-      changes.staged !== undefined ||
-      changes.unstaged !== undefined,
-    versions: [
-      { on: { side: "new" }, lines: worktree, diffs: [toHead, staged, unstaged] },
-      { on: { side: "old" }, lines: head, diffs: [toHead] },
-      // Without a merge base, no diff goes to it, so it has none of the commit's lines.
-      { on: { side: "old", ...(base && { base }) }, lines: ofBase, diffs: [toBase?.lines] },
-    ],
-  };
-}
-
-// The commit's line in the version, as a comment on it there is kept, with what tells it apart, if the
-// version has it.
-function lineIn(version: LocalVersion, line: number): LineOnSide | undefined {
-  const number = numberIn(version, line) ?? 0;
-  const anchor = anchorAt(version.lines, number);
-
-  return anchor && { ...version.on, line: number, anchor };
-}
-
-// The line of the commit in each version of its file here that has it, by the version's place among
-// them.
-function linesHere({ versions }: FileHere, line: number): readonly (LineOnSide | undefined)[] {
-  return versions.map((version) => lineIn(version, line));
+function starting(line: LineOnSide, start: LineOnSide | undefined): Omit<CommentTarget, "path"> {
+  return start === undefined ? line : { ...line, start };
 }
 
 // Whether a line comes after the first there, or isn't there to tell by.
-function isAfter(line: LineOnSide | undefined, first: LineOnSide): boolean {
+function isAfter({ line }: LineHere, first: LineOnSide): boolean {
   return line === undefined || line.line > first.line;
 }
 
 // What a comment on the thread's lines would be on in each of the versions that has its last line:
 // from its first line, if it has one, in the same version, or else in one before that, as a removed
-// line is in HEAD where the last is in the worktree. Not from one that comes after the last here, as
-// one on the other side of GitHub's diff can.
-function targetsOf(
-  path: string,
-  lasts: readonly (LineOnSide | undefined)[],
-  firsts: readonly (LineOnSide | undefined)[] | undefined,
-): CommentTarget[] {
-  return lasts.flatMap((last, at) => {
+// line is in HEAD where the last is in the worktree, or else from what has its place. Not from one that
+// comes after the last here, as one on the other side of GitHub's diff can.
+function targetsOf(path: string, lasts: LinesHere, firsts: LinesHere | undefined): CommentTarget[] {
+  return inTurn.flatMap((version, at) => {
+    const { line: last } = lasts[version];
+
     if (last === undefined) {
       return [];
     }
 
-    const start = firsts?.find(
-      (first, version) => version >= at && first !== undefined && isAfter(lasts[version], first),
-    );
+    const start = inTurn
+      .slice(at)
+      .flatMap((before) => {
+        const first = firsts?.[before].line;
 
-    return start === undefined ? [{ path, ...last }] : [{ path, ...last, start }];
+        return first !== undefined && isAfter(lasts[before], first) ? [first] : [];
+      })
+      .at(0);
+
+    return [{ path, ...starting(last, start ?? (firsts && firstIn(firsts[version], last.line))) }];
   });
+}
+
+// What a comment would be on in the version that shows where the thread was, where its last line is
+// gone from there: the last of the lines that have its place, from what has the place of the first, or
+// where none do, the line before it, or at the start of the file, its first.
+function insteadOf(path: string, last: LineHere, first: LineHere | undefined): CommentTarget[] {
+  const { version, between } = last;
+
+  const line =
+    between && keptAt(between) === 0 ? lineAt(version, Math.max(1, between.after - 1)) : undefined;
+
+  return line === undefined
+    ? []
+    : [{ path, ...starting(line, first && firstIn(first, line.line)) }];
+}
+
+// How many of the last lines a thread was on are shown with it.
+const linesShown = 4;
+
+// A line of a thread, in the commit GitHub has it in.
+interface LineThen {
+  number: number;
+  text: string;
+}
+
+// The lines of a thread, on its last one's side, in the commit GitHub has them in, from the first to
+// the last.
+function linesThen(
+  { file, lines, line }: LineInCommit,
+  first: LineInCommit | undefined,
+): LineThen[] {
+  const from = first?.file === file ? first.line : line;
+
+  return lines.slice(from - 1, line).map((text, at) => ({ number: from + at, text }));
+}
+
+// Whether the version has the commit's lines as they are there, one after another.
+function hasAll(version: LocalVersion, lines: readonly LineThen[]): boolean {
+  const kept = lines.map(({ number }) => keptAt(betweenIn(version, number)));
+
+  return kept.every((number, at) => number > 0 && number - at === kept[0]);
+}
+
+// Whether the version has none of the commit's lines, and nothing in their place: whether each was
+// between two lines that are now next to each other.
+function hasNone(version: LocalVersion, lines: readonly LineThen[]): boolean {
+  return lines.every(({ number }) => {
+    const between = betweenIn(version, number);
+
+    return (between && between.after - between.before) === 1;
+  });
+}
+
+// What changed lines the pull request's commit has that HEAD hasn't, where one of the two has all of the
+// other's commits.
+type CommittedBy = "unpushed" | "unpulled" | null;
+
+// A thread that's found, with its file here, and where its lines are in that.
+interface Found {
+  last: LineInCommit;
+  first: LineInCommit | undefined;
+  file: FileHere;
+  lasts: LinesHere;
+  firsts: LinesHere | undefined;
+}
+
+// How the thread's lines differ in the worktree, if they do, and that's known. Lines that the pull
+// request itself removes, as those on its left mostly are, haven't changed since.
+function changeOf(
+  { last, first, file: { path, versions }, lasts, firsts }: Found,
+  { side }: ThreadPosition,
+  committedBy: CommittedBy,
+): ThreadChange | undefined {
+  const { worktree, head } = versions;
+  const lines = linesThen(last, first);
+
+  if (lasts.worktree.between === undefined || hasAll(worktree, lines)) {
+    return undefined;
+  }
+
+  const inHead = hasAll(head, lines);
+
+  if (side === "LEFT" && !inHead && lasts.mergeBase.line !== undefined) {
+    return undefined;
+  }
+
+  return {
+    how: hasNone(worktree, lines) ? "removed" : "changed",
+    by: inHead ? "uncommitted" : committedBy,
+    instead: [
+      ...insteadOf(path, lasts.worktree, firsts?.worktree),
+      ...insteadOf(path, lasts.head, firsts?.head),
+    ],
+    was: lines
+      .slice(-linesShown)
+      .map(({ number, text }) => ({ text, isKept: keptAt(betweenIn(worktree, number)) > 0 })),
+  };
+}
+
+// Where a thread whose last line the worktree hasn't comes among its lines: under the line before it,
+// as the line shows there where another version has it, or else under the last of those in its place.
+function orderOf({ worktree: { between } }: LinesHere, isOnLine: boolean): number | undefined {
+  if (between === undefined || keptAt(between) > 0) {
+    return undefined;
+  }
+
+  return isOnLine ? between.before + 0.5 : Math.max(1, between.after - 1);
 }
 
 // Gives the file of a commit GitHub has as it is here, if the review numbers its lines.
 type FileOf = (file: FileInCommit) => FileHere | undefined;
 
+function placeFound(
+  found: Found,
+  position: ThreadPosition,
+  committedBy: CommittedBy,
+): ThreadPlace | undefined {
+  const { file, lasts, firsts } = found;
+  const on = targetsOf(file.path, lasts, firsts);
+  const change = changeOf(found, position, committedBy);
+
+  if (on.length === 0 && (change?.instead ?? []).length === 0) {
+    return undefined;
+  }
+
+  const order = orderOf(lasts, on.length > 0);
+
+  return { kind: "lines", on, ...(change && { change }), ...(order !== undefined && { order }) };
+}
+
 function placeOf(
   { position, last, first, isMissing, files }: ThreadSpot,
   fileOf: FileOf,
+  committedIn: (commit: string) => CommittedBy,
 ): ThreadPlace {
   const here = files.map(fileOf).find((file) => file?.isHere === true);
   const path = here?.path ?? null;
 
   function nowhere(why: Extract<ThreadPlace, { kind: "nowhere" }>["why"]): ThreadPlace {
     return { kind: "nowhere", why, path };
-  }
-
-  function hereOf({ file, line }: LineInCommit) {
-    const its = fileOf(file);
-
-    return its && { path: its.path, lines: linesHere(its, line) };
   }
 
   if (position.isFile) {
@@ -145,21 +216,43 @@ function placeOf(
     return nowhere(files.some(({ lines }) => lines === null) ? "unread" : gone);
   }
 
-  const lasts = hereOf(last);
+  // The line's file here, and where it is in that.
+  function hereOf({ file: each, line }: LineInCommit) {
+    const file = fileOf(each);
 
-  if (lasts === undefined) {
+    return file && { file, lines: linesHere(file, line) };
+  }
+
+  const lastHere = hereOf(last);
+
+  if (lastHere === undefined) {
     return nowhere("unread");
   }
 
-  const firsts = first && hereOf(first);
+  const { file, lines: lasts } = lastHere;
+  const firstHere = first && hereOf(first);
+  const firsts = firstHere?.file.path === file.path ? firstHere.lines : undefined;
+  const found = { last, first, file, lasts, firsts };
 
-  const on = targetsOf(
-    lasts.path,
-    lasts.lines,
-    firsts?.path === lasts.path ? firsts.lines : undefined,
-  );
+  return placeFound(found, position, committedIn(last.file.commit)) ?? nowhere(gone);
+}
 
-  return on.length === 0 ? nowhere(gone) : { kind: "lines", on };
+// What changed lines of the pull request's commit that HEAD hasn't, if that commit's here, and one of
+// the two has all of the other's commits. Lines of any other commit could be changed by either.
+async function readCommittedBy(
+  directory: string,
+  pull: string,
+  head: string,
+): Promise<(commit: string) => CommittedBy> {
+  const here = await hashOf(directory, pull);
+  const common = here === undefined ? null : await mergeBaseOf(directory, here, head);
+
+  const by = new Map<string | null, CommittedBy>([
+    [head, "unpulled"],
+    [pull, "unpushed"],
+  ]).get(common);
+
+  return (commit) => (commit === pull ? (by ?? null) : null);
 }
 
 function filesOf(named: ReadonlyMap<string, NumberedFile>): NumberedFile[] {
@@ -194,7 +287,7 @@ export async function placeThreads({
 
   const every = [...numbered.values()].flatMap(filesOf);
 
-  const [inHead, inBase] = await Promise.all([
+  const [inHead, inBase, committedIn] = await Promise.all([
     linesAt(
       directory,
       head,
@@ -205,6 +298,7 @@ export async function placeThreads({
       reviewBase?.commit ?? head,
       every.map(({ basePath }) => basePath),
     ),
+    readCommittedBy(directory, pull, head),
   ]);
 
   const known = { inHead, inBase };
@@ -219,7 +313,7 @@ export async function placeThreads({
   return {
     places: spots.map((spot) => [
       spot.id,
-      placeOf(spot, ({ commit, path }) => here.get(`${commit}:${path}`)),
+      placeOf(spot, ({ commit, path }) => here.get(`${commit}:${path}`), committedIn),
     ]),
   };
 }

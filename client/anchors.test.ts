@@ -25,10 +25,12 @@ const leavingOut = fc
     head: {
       column: "old",
       number: (number) => (missing.head.includes(number) ? undefined : number),
+      has: (number) => !missing.head.includes(number),
     },
     worktree: {
       column: "new",
       number: (number) => (missing.worktree.includes(number) ? undefined : number),
+      has: (number) => !missing.worktree.includes(number),
     },
   }));
 
@@ -133,7 +135,11 @@ const mixed = linesOf(["context", "removed", "added", "context", "added", "conte
 // How the review numbers lines, but the worktree's sixth, which it hasn't.
 const leavingOutSix: Numbering = {
   ...asNumbered,
-  worktree: { column: "new", number: (number) => (number === 6 ? undefined : number) },
+  worktree: {
+    column: "new",
+    number: (number) => (number === 6 ? undefined : number),
+    has: (number) => number !== 6,
+  },
 };
 
 test("what tells a line apart passes over lines of the other version among its own, and stops at a line its version hasn't", () => {

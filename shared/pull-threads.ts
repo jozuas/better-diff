@@ -124,9 +124,35 @@ export const pullThreadsRpc = defineRpc({
   output: z.discriminatedUnion("kind", [threadsRead, ...gitHubFailure.options]),
 });
 
+// How the lines a thread's on differ here from as it was made on them, or as the pull request has them.
+const threadChange = z.object({
+  // Whether other lines have their place now, or none do.
+  how: z.enum(["changed", "removed"]),
+  // What changed them, where that's known: uncommitted changes, commits here that the pull request
+  // hasn't, or commits it has that aren't here.
+  by: z.enum(["uncommitted", "unpushed", "unpulled"]).nullable(),
+  // Where it shows in a diff without its last line, in the worktree, and in HEAD, where that hasn't the
+  // line either: on the last of the lines that have its place now, or where none do, the line before
+  // it, or at the start of the file, its first.
+  instead: z.array(commentTarget),
+  // The lines it was on, the last few of them, and whether the worktree still has each.
+  was: z.array(z.object({ text: z.string(), isKept: z.boolean() })),
+});
+
+export type ThreadChange = z.infer<typeof threadChange>;
+
 const threadPlace = z.discriminatedUnion("kind", [
-  // Under its last line in each of the review's versions that has it, as a comment on that is.
-  z.object({ kind: z.literal("lines"), on: z.array(commentTarget).min(1) }),
+  z.object({
+    kind: z.literal("lines"),
+    // Its last line in each of the review's versions that has it, as a comment on that is kept: none
+    // where its change says where it shows instead.
+    on: z.array(commentTarget),
+    // Once any of its lines aren't in the worktree as they were.
+    change: threadChange.exactOptional(),
+    // Where it comes among the worktree's lines, by their numbers, where that hasn't its last line:
+    // between the two either side of that.
+    order: z.number().exactOptional(),
+  }),
   // On no line here, and why, with the path the file has here: none where it isn't here.
   z.object({
     kind: z.literal("nowhere"),
@@ -151,6 +177,33 @@ export const threadPlacesRpc = defineRpc({
   }),
   // By the thread's id.
   output: z.object({ places: z.array(z.tuple([z.string(), threadPlace])) }),
+});
+
+// The line a thread's on in the diff between two commits: the path the diff lists its file at, and its
+// number, on the new side, where the commit the diff goes to has it, and else on the old.
+const placeBetween = z.object({
+  path: z.string(),
+  side: z.enum(["old", "new"]),
+  line: lineNumber,
+});
+
+export type PlaceBetween = z.infer<typeof placeBetween>;
+
+// Places the threads on the lines of the diff between two commits, as of one that changed a thread's
+// line, whose older side has it, though neither the worktree nor HEAD does.
+export const threadsBetweenRpc = defineRpc({
+  name: "pull-request.places-between",
+  input: z.object({
+    directory: z.string(),
+    head: hash,
+    base: hash,
+    threads: z.array(z.object({ id: z.string(), position })).readonly(),
+    from: hash.nullable(),
+    to: hash,
+    hideWhitespace,
+  }),
+  // By the thread's id, of those whose line the diff has.
+  output: z.object({ places: z.array(z.tuple([z.string(), placeBetween])) }),
 });
 
 // Resolves a thread, or unresolves it, which done again changes nothing.

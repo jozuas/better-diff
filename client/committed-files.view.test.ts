@@ -9,7 +9,7 @@ import {
   betweenKey,
   committedInput,
   committedOf,
-  diffedFrom,
+  diffedBetween,
   fileViewKey,
 } from "./committed-files";
 import type { Between, Narrowing } from "./committed-files";
@@ -270,10 +270,14 @@ test("a committed file no longer listed is read as one neither renamed nor a sub
   );
 });
 
-test("the commit the committed files' diffs go from is the one they're read from, none where they go from none, or between nothing", () => {
-  expect(diffedFrom(committedBetween({ from: "aaaa", to: "bbbb" }))).toBe("aaaa");
-  expect(diffedFrom(committedBetween({ from: null, to: "bbbb" }))).toBeNull();
-  expect([committedBetween(), undefined].map(diffedFrom)).toStrictEqual([undefined, undefined]);
+test("the committed files' diffs go between the commits they're read between, and while they're not, between nothing", () => {
+  const given = [
+    { from: "aaaa", to: "bbbb" },
+    { from: null, to: "bbbb" },
+  ];
+
+  expect(given.map((each) => diffedBetween(committedBetween(each)))).toStrictEqual(given);
+  expect([committedBetween(), undefined].map(diffedBetween)).toStrictEqual([undefined, undefined]);
 });
 
 test("no committed file's diff is read while the diffs go between nothing", () => {

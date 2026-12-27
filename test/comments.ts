@@ -18,8 +18,8 @@ type Diff = RpcOutput<typeof diffRpc>;
 // How the review numbers the lines of a file whose diffs change nothing of each other's versions: as
 // the diffs number them.
 export const asNumbered: Numbering = {
-  head: { column: "old", number: (number) => number },
-  worktree: { column: "new", number: (number) => number },
+  head: { column: "old", number: (number) => number, has: () => true },
+  worktree: { column: "new", number: (number) => number, has: () => true },
 };
 
 // The whitespace git's --ignore-all-space ignores, as Hide whitespace does.

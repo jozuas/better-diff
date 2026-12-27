@@ -2,8 +2,8 @@ import { createContext } from "react";
 
 import { added } from "./added";
 import { settled } from "./focus-held";
-import { crossing, isInto, sameFile } from "./focus-into";
-import type { CommentKey, Pending, Showing } from "./focus-into";
+import { crossing, isInto, isOf, sameFile } from "./focus-into";
+import type { CommentKey, FileInto, Pending, Showing } from "./focus-into";
 import { compared, indexIn, inOrder, isHunk, landings, moveTo, toComment } from "./focus-stops";
 import type { Focusable, ShownComment, Stop } from "./focus-stops";
 import type { GroupName, Open, OpenFile } from "./groups";
@@ -72,7 +72,7 @@ export interface KeyboardFocus extends TabFocus {
   // diff with `open`, unless that's what shows, or with `alone`, only once the view of just that file
   // does. Where the diff shows without it, as a collapsed one does, focus moves to its first hunk, or
   // its file's bar if it has none, until the diff shows it.
-  toComment: (key: CommentKey, file: OpenFile, open: () => void, alone?: boolean) => void;
+  toComment: (key: CommentKey, file: FileInto, open: () => void, alone?: boolean) => void;
   // Moves focus to it, where it is in the view, once a diff shows it, or shows it again, as once it's
   // written, or an edit of it ends.
   backToComment: (key: CommentKey) => void;
@@ -298,7 +298,7 @@ export function keyboardFocus(): KeyboardFocus {
       };
     },
     toComment: (key, file, open, alone = false) => {
-      const inFile = showing !== undefined && sameFile(file, showing.view);
+      const inFile = showing !== undefined && isOf(file, showing);
       const comment = alone && !inFile ? undefined : comments.get(key);
 
       pending = undefined;
@@ -399,11 +399,7 @@ export function keyboardFocus(): KeyboardFocus {
         }
       }
 
-      if (
-        pending?.bar === "comment" &&
-        pending.file !== undefined &&
-        sameFile(pending.file, view)
-      ) {
+      if (pending?.bar === "comment" && pending.file !== undefined && isOf(pending.file, now)) {
         untilComment(pending.key, pending.file);
       }
 

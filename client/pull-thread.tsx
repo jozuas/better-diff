@@ -12,6 +12,7 @@ import { KeyboardFocusContext } from "./focus";
 import { followLink } from "./follow-link";
 import { hintsIn } from "./key-hints";
 import { chordOf } from "./keymap";
+import { OriginalLines } from "./original-lines";
 import { PendingCard, RangeLabel } from "./pending-card";
 import { PendingReplies } from "./pending-replies";
 import { PullThreadsContext } from "./pull-context";
@@ -28,7 +29,7 @@ import { ThreadComments } from "./thread-comments";
 import { ThreadFold } from "./thread-fold";
 import { threadCommand } from "./thread-keys";
 import { ThreadLink } from "./thread-link";
-import { isGone, resolveLabel, threadLabel } from "./thread-said";
+import { markOf, resolveLabel, threadLabel } from "./thread-said";
 import type { ThreadOnLines } from "./under-line";
 import { UnderLineBox } from "./under-line-box";
 import { onMac } from "./web";
@@ -165,15 +166,16 @@ interface MarksProps extends Pick<ShownProps, "on" | "theme"> {
   link: string;
 }
 
-// Which lines the thread's on, where they're several, that they've gone from the pull request, where
-// they have, and a link to it on GitHub.
-function Marks({ on: { thread, target }, link, theme }: MarksProps): ReactElement {
+// Which lines the thread's on, where they're several, how they've changed since, where they have, and a
+// link to it on GitHub.
+function Marks({ on: { thread, place, target }, link, theme }: MarksProps): ReactElement {
   const styles = useCommentStyles(theme);
+  const mark = markOf(thread, place);
 
   return (
     <>
       <RangeLabel target={target} theme={theme} />
-      {isGone(thread) ? <Text style={styles.outdated}>Outdated</Text> : null}
+      {mark === undefined ? null : <Text style={styles.outdated}>{mark}</Text>}
       <ThreadLink id={link} thread={thread} theme={theme} />
     </>
   );
@@ -185,7 +187,8 @@ interface UnfoldedProps
     MarksProps,
     Pick<ButtonsProps, "onReply" | "onResolve" | "onSend" | "sentTo"> {}
 
-// All of the thread: its comments, the replies pending to it, and what replies to it and resolves it.
+// All of the thread: the lines it was on, where the diff has others in their place, its comments, the
+// replies pending to it, and what replies to it and resolves it.
 function Unfolded({
   link,
   onReply,
@@ -202,6 +205,7 @@ function Unfolded({
 
   return (
     <>
+      <OriginalLines lines={shown.on.original} theme={theme} />
       <ThreadComments thread={thread} theme={theme}>
         <Marks on={shown.on} link={link} theme={theme} />
       </ThreadComments>

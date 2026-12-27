@@ -1,4 +1,4 @@
-import type { ThreadComment } from "../shared/pull-threads";
+import type { ThreadChange, ThreadComment } from "../shared/pull-threads";
 import type { CommentTarget } from "./comments";
 import { versionOf } from "./numbering";
 import type { ListedThread } from "./pull-threads";
@@ -68,16 +68,40 @@ const nowhere: Record<Nowhere, string> = {
   unread: "whose line couldn't be found here",
 };
 
-// The file a thread's in, and its lines here, or that it has none, and why, with those GitHub shows
-// with it, where it shows any.
+// That the lines a thread's on were changed or removed since, where that's been committed, or none of
+// them is left, and what's in their place at the target.
+function changeSaid(change: ThreadChange, target: CommentTarget): string | undefined {
+  const isLeft = !change.instead.includes(target);
+
+  if (isLeft && change.by === "uncommitted") {
+    return undefined;
+  }
+
+  const at = linesSaid(target);
+
+  if (isLeft) {
+    return `${at}, some of which have changed since`;
+  }
+
+  const lines = change.was.length > 1 ? "whose lines have" : "whose line has";
+
+  return change.how === "removed"
+    ? `${lines} been removed since, next to ${at}`
+    : `${lines} changed since, to what ends at ${at}`;
+}
+
+// The file a thread's in, and its lines here, or that they've changed, or that it has none, and why,
+// and but for lines as they were, with those GitHub shows with it, where it shows any.
 function placeSaid({ thread: { hunk }, path, place, target }: SentThread): string {
   const file = `the file ${named(path)}`;
+  const change = place?.kind === "lines" ? place.change : undefined;
+  const changed = change && target && changeSaid(change, target);
 
-  if (target !== undefined) {
+  if (target !== undefined && changed === undefined) {
     return `${file}, ${linesSaid(target)}:`;
   }
 
-  const said = `${file}, ${nowhere[place?.kind === "nowhere" ? place.why : "unread"]}`;
+  const said = `${file}, ${changed ?? nowhere[place?.kind === "nowhere" ? place.why : "unread"]}`;
 
   return hunk === "" ? `${said}:` : `${said}. GitHub shows these lines with it:\n\n${quoted(hunk)}`;
 }

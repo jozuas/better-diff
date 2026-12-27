@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import { z } from "zod";
 
-import type { ThreadComment } from "../shared/pull-threads";
+import type { ThreadChange, ThreadComment } from "../shared/pull-threads";
 import { commentTarget } from "../test/comments";
 import { filePath } from "../test/file-names";
 import { mergeBase } from "../test/merge-base";
@@ -118,6 +118,52 @@ test("a thread's lines are said as they are here, and of which version, where th
     'Thread 3 is on the file "a.txt", lines 3 to 5 in aaaa1111, before the branch\'s changes:',
     'Thread 4 is on the file "a.txt", line 3 in aaaa1111, before the branch\'s changes, to line 5 in HEAD, before the uncommitted changes:',
     'Thread 5 is on the file "a.txt", line 3 in HEAD, before the uncommitted changes, to line 5:',
+  ]);
+});
+
+// A thread that's on the lines here, which changed since, with what's in their place.
+function changedThread(
+  change: Partial<ThreadChange>,
+  on: NonNullable<SentThread["target"]>[] = [],
+): SentThread {
+  const line = { text: "a", isKept: false };
+  const target = { ...kept, side: "new" } as const;
+
+  return sentThread({
+    target: on[0] ?? target,
+    place: {
+      kind: "lines",
+      on,
+      change: { how: "changed", by: null, instead: [target], was: [line], ...change },
+    },
+  });
+}
+
+test("a thread whose lines were changed or removed since says so, and what's in their place, with the lines GitHub shows with it quoted, where it shows any", () => {
+  const line = { text: "a", isKept: false };
+  const inHead = { ...kept, side: "old" } as const;
+  const inWorktree = { ...kept, side: "new" } as const;
+
+  expect(
+    headings(
+      changedThread({}),
+      changedThread({ how: "removed" }),
+      changedThread({ was: [line, line], by: "uncommitted" }),
+      changedThread({ how: "removed", was: [line, line] }),
+      changedThread({ was: [line, line] }, [inWorktree]),
+    ),
+  ).toStrictEqual([
+    'Thread 1 is on the file "a.txt", whose line has changed since, to what ends at line 5. GitHub shows these lines with it:',
+    'Thread 2 is on the file "a.txt", whose line has been removed since, next to line 5. GitHub shows these lines with it:',
+    'Thread 3 is on the file "a.txt", whose lines have changed since, to what ends at line 5. GitHub shows these lines with it:',
+    'Thread 4 is on the file "a.txt", whose lines have been removed since, next to line 5. GitHub shows these lines with it:',
+    'Thread 5 is on the file "a.txt", line 5, some of which have changed since. GitHub shows these lines with it:',
+  ]);
+  expect(headings(changedThread({ by: "uncommitted" }, [inHead]))).toStrictEqual([
+    'The thread is on the file "a.txt", line 5 in HEAD, before the uncommitted changes:',
+  ]);
+  expect(headings({ ...changedThread({}), thread: pullThread({ hunk: "" }) })).toStrictEqual([
+    'The thread is on the file "a.txt", whose line has changed since, to what ends at line 5:',
   ]);
 });
 

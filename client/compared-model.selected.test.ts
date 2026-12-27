@@ -5,16 +5,12 @@ import {
   comparisonOf,
   failedRead,
   feature,
-  mergeBase,
   readCompared,
   readOf,
 } from "../test/compared";
 import {
-  branchBetween,
   listable,
-  pendingShown,
   placeholderOf,
-  reviewOpens,
   tabShown,
   tabTargets,
   sinceReviewListed,
@@ -166,87 +162,6 @@ test("the view says there are no changes with another head that has none, though
 
   expect(placeholderOf(compared)).toBe("No changes");
 });
-
-const listed = { modified: ["m"], untracked: ["u"], staged: ["s"] };
-
-// The uncommitted changes as listed, with what else the list says of them.
-const listedWithMore = { ...listed, repositories: listed };
-
-// What takes comments, and what takes none.
-const commented = [
-  ["while the head is the worktree", readCompared(), mergeBase],
-  [
-    "where the comparison can't be read, as Files then lists the uncommitted changes",
-    failed,
-    undefined,
-  ],
-  ["until what's compared is read", undefined, undefined],
-] as const;
-
-const uncommented = [["with another head, as Files doesn't list them", otherHead]] as const;
-
-test.each(commented)(
-  "a comment pressed in the review opens a file of the uncommitted changes, or else of the branch's committed ones, from where the comparison starts, %s",
-  (_, compared, from) => {
-    expect(reviewOpens(compared, listedWithMore, ["c"])).toStrictEqual({
-      ...listed,
-      committed: ["c"],
-      from,
-    });
-  },
-);
-
-test.each(uncommented)("a comment pressed in the review opens no file %s", (_, compared) => {
-  expect(reviewOpens(compared, listed, ["c"])).toBeUndefined();
-});
-
-test("a comment pressed in the review opens nothing until the uncommitted changes are listed", () => {
-  expect(reviewOpens(readCompared(), undefined, ["c"])).toBeUndefined();
-});
-
-const pending = new Map([["a.txt", 2]]);
-
-test.each(commented)("files' rows say how many comments are pending %s", (_, compared) => {
-  expect(pendingShown(compared, pending)).toBe(pending);
-});
-
-test.each(uncommented)("files' rows say no comments are pending %s", (_, compared) => {
-  expect(pendingShown(compared, pending)).toStrictEqual(new Map());
-});
-
-test("a comment pressed in the review opens one of the branch's committed files between where the comparison starts and HEAD, while the head is the worktree, whatever's selected", () => {
-  const branch = { from: mergeBase, to: "aaaa1111" };
-
-  expect(branchBetween(readCompared())).toStrictEqual(branch);
-  expect(
-    branchBetween(
-      readCompared({ narrowing: readOf({ kind: "newOnBase" }), selected: "newOnBase" }),
-    ),
-  ).toStrictEqual(branch);
-});
-
-test.each([
-  ["with another head, which takes no comments", otherHead],
-  ["where the comparison can't be read", failed],
-  ["until what's compared is read", undefined],
-  [
-    "where the comparison starts nowhere, as without a base",
-    readCompared({
-      comparison: readOf(comparisonOf({ base: null, mergeBase: null })),
-    }),
-  ],
-  [
-    "while HEAD has no commit",
-    readCompared({
-      comparison: readOf(comparisonOf({ worktree: unborn, mergeBase: null })),
-    }),
-  ],
-] as const)(
-  "a comment pressed in the review opens none of the branch's committed files %s",
-  (_, compared) => {
-    expect(branchBetween(compared)).toBeUndefined();
-  },
-);
 
 // What keys did to the sidebar, hidden or not, in order, with the targets they act on, of what's
 // compared.

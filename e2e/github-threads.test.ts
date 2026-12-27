@@ -52,6 +52,12 @@ test("each of a pull request's threads shows under the line GitHub has it on, on
     line(page, "changed 20"),
     buttonIn(threadOf(page, "bob"), "Resolved by ada"),
     line(page, "line 21"),
+    line(page, "line 30"),
+    threadSaying(page, "bob", "Not needed"),
+    line(page, "line 31"),
+  );
+  await expect(threadSaying(page, "bob", "Not needed")).toContainText(
+    /changed 30.*bob.*Line changed.*Not needed/su,
   );
   await expect(threadSaying(page, "bob", "Why this?")).toContainText(
     /Why this\?.*ada.*Because.*ghost.*Hidden as spam.*octocat.*I see/su,
@@ -62,9 +68,7 @@ test("each of a pull request's threads shows under the line GitHub has it on, on
 
   const listed = pullIn(review(page));
 
-  await expect(threadSaying(listed, "bob", "Not needed")).toContainText(
-    /Its line is gone.*Outdated.*-line 30\s*\+changed 30/su,
-  );
+  await expect(threadSaying(listed, "bob", "Not needed")).toContainText("Line changed");
   await expect(threadSaying(listed, "grace", "Rename this")).toContainText("On the file");
 });
 

@@ -5,7 +5,7 @@ import type { PullThread, ThreadPlace } from "../shared/pull-threads";
 import { mergeBase } from "../test/merge-base";
 import { onLines, pullThread, pullThreads, threadComment } from "../test/pull-threads";
 import type { CommentTarget } from "./comments";
-import type { OpenFile } from "./groups";
+import type { FileInto } from "./focus-into";
 import {
   foldedOf,
   hasVisits,
@@ -131,7 +131,7 @@ function inBase(on: string): CommentTarget {
   return { path: on, side: "old", line, base: mergeBase };
 }
 
-test.each<[string, CommentTarget[], OpenFile | undefined]>([
+test.each<[string, CommentTarget[], FileInto | undefined]>([
   [
     "the worktree, of a file with unstaged changes",
     [inWorktree("both.txt")],
@@ -150,7 +150,7 @@ test.each<[string, CommentTarget[], OpenFile | undefined]>([
   [
     "the worktree, of a file only the branch changes",
     [inWorktree("clean.txt")],
-    { group: "committed", path: "clean.txt" },
+    { group: "committed", path: "clean.txt", shows: "commits" },
   ],
   ["the worktree, of a file nothing changes", [inWorktree("other.txt")], undefined],
   [
@@ -166,12 +166,12 @@ test.each<[string, CommentTarget[], OpenFile | undefined]>([
   [
     "HEAD alone, of a file only the branch changes",
     [inHead("clean.txt")],
-    { group: "committed", path: "clean.txt" },
+    { group: "committed", path: "clean.txt", shows: "commits" },
   ],
   [
     "the merge base alone, of a file with uncommitted changes too",
     [inBase("a.txt")],
-    { group: "committed", path: "a.txt" },
+    { group: "committed", path: "a.txt", shows: "commits" },
   ],
   ["the merge base alone, of a file the branch leaves", [inBase("staged.txt")], undefined],
   [
@@ -218,24 +218,25 @@ test("the threads show under each of the lines they're on here, unresolved ones 
 
   const on = [inHead("a.txt"), inWorktree("a.txt")];
 
-  const listed = listedThreads(
-    threads,
-    new Map<string, ThreadPlace>([
-      ["t1", { kind: "lines", on }],
-      ["t2", { kind: "lines", on: [inBase("b.txt")] }],
-      ["t3", { kind: "lines", on: [inHead("c.txt")] }],
-      ["t4", { kind: "nowhere", why: "gone", path: "a.txt" }],
-    ]),
-    files,
-  );
+  const places = {
+    t1: { kind: "lines", on },
+    t2: { kind: "lines", on: [inBase("b.txt")] },
+    t3: { kind: "lines", on: [inHead("c.txt")] },
+    t4: { kind: "nowhere", why: "gone", path: "a.txt" },
+  } satisfies Record<string, ThreadPlace>;
+
+  const listed = listedThreads(threads, new Map(Object.entries(places)), files);
 
   const shown = threadsOnLines(listed, new Set(["t3"]));
 
+  const { t1, t2, t3 } = places;
+  const inCommits = undefined;
+
   expect(shown.map(({ thread, ...each }) => [thread.id, each])).toStrictEqual([
-    ["t1", { target: on[0], holdsLines: true }],
-    ["t1", { target: on[1], holdsLines: true }],
-    ["t2", { target: inBase("b.txt"), holdsLines: false }],
-    ["t3", { target: inHead("c.txt"), holdsLines: true }],
+    ["t1", { place: t1, inCommits, target: on[1], holdsLines: true }],
+    ["t1", { place: t1, inCommits, target: on[0], holdsLines: true }],
+    ["t2", { place: t2, inCommits, target: inBase("b.txt"), holdsLines: false }],
+    ["t3", { place: t3, inCommits, target: inHead("c.txt"), holdsLines: true }],
   ]);
   expect(["a.txt", "b.txt", "c.txt"].map((each) => holdsLinesOf(shown, each))).toStrictEqual([
     true,

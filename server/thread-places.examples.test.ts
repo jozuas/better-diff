@@ -128,31 +128,6 @@ test("a thread on a file as a whole is on none of its lines, and says which file
   });
 });
 
-test("a thread is on a line of the merge base, or of HEAD, that the versions after that don't have, and on none where the file's there without it", async () => {
-  await inRepository(async (repository) => {
-    const { base, head } = pulled(repository, { [path]: lines(5) }, { [path]: lines(4) });
-
-    writeFile(repository, path, lines(4, { 1: "changed" }));
-    commit(repository, "Head");
-    deleteFile(repository, path);
-
-    const reviewBase = { ref, commit: base };
-
-    function inBase(line: number) {
-      return { side: "old" as const, ...at(lines(5), line), base: reviewBase };
-    }
-
-    const inHead = { side: "old", ...at(lines(4, { 1: "changed" }), 2) } as const;
-
-    await expect(
-      threadPlaces(repository, { base, head, reviewBase }, [onLeft(5), onRight(1), onRight(2)]),
-    ).resolves.toStrictEqual([on([inBase(5)]), on([inBase(1)]), on([inHead, inBase(2)])]);
-    await expect(
-      threadPlaces(repository, { base, head }, [onLeft(5), onRight(1), onRight(2)]),
-    ).resolves.toStrictEqual([nowhere("gone"), nowhere("gone"), on([inHead])]);
-  });
-});
-
 test("a thread on a file moved since, by the pull request, by HEAD and by the uncommitted changes, is on its line at the path each of those has it at", async () => {
   await inRepository(async (repository) => {
     const first = pulled(repository, { [path]: lines(20) }, { [path]: lines(21) });
@@ -318,7 +293,7 @@ test("a thread on a file the branch moves is on the merge base's line at the pat
     await expect(
       threadPlaces(repository, { base, head, reviewBase }, [onLeft(1)]),
     ).resolves.toStrictEqual([
-      on([{ side: "old", base: reviewBase, ...at(lines(9), 1) }], "b.txt"),
+      { ...on([{ side: "old", base: reviewBase, ...at(lines(9), 1) }], "b.txt"), order: 0.5 },
     ]);
   });
 });

@@ -95,12 +95,27 @@ async function readFiles(
   return read.flat();
 }
 
-function fileIn(
+// A line of a file in a commit GitHub has, with the file's lines.
+export interface LineInCommit {
+  file: FileInCommit;
+  lines: Lines;
+  line: number;
+  text: string;
+}
+
+// The line at the number in the commit's file, if it has one.
+function lineIn(
   files: readonly FileInCommit[],
   commit: string | undefined,
   pullPath: string,
-): FileInCommit | undefined {
-  return files.find((file) => file.commit === commit && file.pullPath === pullPath);
+  line: number,
+): LineInCommit | undefined {
+  const file = files.find((each) => each.commit === commit && each.pullPath === pullPath);
+  const at = line - 1;
+
+  return file?.lines?.[at] === undefined
+    ? undefined
+    : { file, lines: file.lines, line, text: file.lines[at] };
 }
 
 // The files a thread at the lines there is on.
@@ -125,15 +140,9 @@ function isAt(
   { lines, commits }: Spot,
   files: readonly FileInCommit[],
 ): boolean {
-  const has = fileIn(files, commits[side], path)?.lines?.[lines.line - 1];
+  const last = lineIn(files, commits[side], path, lines.line);
 
-  return has !== undefined && (text === null || toldBy(has) === toldBy(text));
-}
-
-// A line of a file in a commit GitHub has.
-export interface LineInCommit {
-  file: FileInCommit;
-  line: number;
+  return last !== undefined && (text === null || toldBy(last.text) === toldBy(text));
 }
 
 // A thread, by its ID, and where GitHub has it.
@@ -158,13 +167,10 @@ function linesAtSpot(
   { lines: { line, start }, commits }: Spot,
   files: readonly FileInCommit[],
 ): Pick<ThreadSpot, "last" | "first"> {
-  function lineAt(on: PullSide, number: number): LineInCommit | undefined {
-    const file = fileIn(files, commits[on], path);
-
-    return file && { file, line: number };
-  }
-
-  return { last: lineAt(side, line), first: start ? lineAt(start.side, start.line) : undefined };
+  return {
+    last: lineIn(files, commits[side], path, line),
+    first: start ? lineIn(files, commits[start.side], path, start.line) : undefined,
+  };
 }
 
 // Finds each of the threads of the pull request, by its commit and its base's: where GitHub has it now,

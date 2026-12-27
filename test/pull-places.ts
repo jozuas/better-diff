@@ -2,13 +2,14 @@ import type { RpcInput } from "@getpaseo/plugin";
 
 import { placeComments } from "../server/comment-places";
 import { placeThreads } from "../server/thread-places";
+import { placeThreadsBetween } from "../server/threads-between";
 import type { PullSide } from "../shared/github";
 import { versionOf } from "../shared/placing";
 import type { Version } from "../shared/placing";
 import { commentPlacesRpc } from "../shared/posting";
 import type { CommentPlace, PullPlace } from "../shared/posting";
-import { threadPlacesRpc } from "../shared/pull-threads";
-import type { ThreadPlace, ThreadPosition } from "../shared/pull-threads";
+import { threadPlacesRpc, threadsBetweenRpc } from "../shared/pull-threads";
+import type { PlaceBetween, ThreadPlace, ThreadPosition } from "../shared/pull-threads";
 import type { CommentTarget, MergeBase } from "../shared/review";
 import { runGit } from "./repository";
 
@@ -58,6 +59,29 @@ export async function threadPlaces(
   });
 
   const { places } = threadPlacesRpc.output.parse(await placeThreads(input));
+  const byId = new Map(places);
+
+  return input.threads.map(({ id }) => byId.get(id));
+}
+
+// Where a thread at each of the positions is in the diff between the two commits, in their order, as the
+// RPC's schemas take and give it.
+export async function threadsBetween(
+  directory: string,
+  { head, base, hideWhitespace = false }: Compared,
+  between: { from: string | null; to: string },
+  positions: readonly ThreadPosition[],
+): Promise<(PlaceBetween | undefined)[]> {
+  const input: RpcInput<typeof threadsBetweenRpc> = threadsBetweenRpc.input.parse({
+    directory,
+    head,
+    base,
+    hideWhitespace,
+    ...between,
+    threads: positions.map((position, at) => ({ id: `T${at}`, position })),
+  });
+
+  const { places } = threadsBetweenRpc.output.parse(await placeThreadsBetween(input));
   const byId = new Map(places);
 
   return input.threads.map(({ id }) => byId.get(id));

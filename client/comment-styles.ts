@@ -39,7 +39,13 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     // The comments of a thread on GitHub, each of them, and who wrote it.
     comments: { gap: 10 },
     said: { gap: 2 },
-    saidBy: { flexDirection: "row", alignItems: "center", gap: 8 },
+    saidBy: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      columnGap: 8,
+      rowGap: 2,
+    },
     author: { fontSize: fonts.small, fontWeight: "600", color: theme.colors.foreground },
     hidden: { fontSize: fonts.commentText, color: theme.colors.foregroundMuted },
     // As a pending one's marked, but that nothing's to be done about it.

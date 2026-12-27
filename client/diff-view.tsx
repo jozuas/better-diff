@@ -7,7 +7,7 @@ import { StyleSheet, Text } from "react-native";
 import type { Controls } from "./actions";
 import { CommitBar, RangeBar, SinceReviewBar } from "./commit-bar";
 import { CommitsBar } from "./commits-bar";
-import { aboveFile, committedView, diffedFrom, fileViewKey, viewShows } from "./committed-files";
+import { aboveFile, committedView, diffedBetween, fileViewKey, viewShows } from "./committed-files";
 import type { Above, Committed } from "./committed-files";
 import { DiffQueries } from "./diff-queries";
 import type { DiffQueriesOf } from "./diff-queries";
@@ -18,7 +18,7 @@ import { GroupDiff } from "./group-diff";
 import type { Open, OpenFile } from "./groups";
 import { openInView } from "./opened";
 import type { CommittedShown } from "./opened";
-import { DiffedFromContext } from "./review-context";
+import { DiffedBetweenContext } from "./review-context";
 import { ButtonRoomContext } from "./sidebar-look";
 import { SinceReviewContext } from "./since-review";
 import type { Selected } from "./tab-state";
@@ -296,7 +296,7 @@ function ViewOfDiff({
     <Hint text={placeholder} theme={shown.theme} />
   ) : (
     <SinceReviewContext value={shown.committed?.reviewed}>
-      <DiffedFromContext value={diffedFrom(shown.committed)}>
+      <DiffedBetweenContext value={diffedBetween(shown.committed)}>
         <DiffQueries
           directory={directory}
           hideWhitespace={hideWhitespace}
@@ -311,7 +311,7 @@ function ViewOfDiff({
             />
           )}
         </DiffQueries>
-      </DiffedFromContext>
+      </DiffedBetweenContext>
     </SinceReviewContext>
   );
 }

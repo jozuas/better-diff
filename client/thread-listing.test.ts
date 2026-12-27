@@ -156,6 +156,7 @@ function listedAt(
 
   return {
     thread: pullThread({ position: { ...position, text: "const a = 1;" } }),
+    inCommits: undefined,
     path: "a.txt",
     place:
       target === undefined ? { kind: "nowhere", why, path: null } : { kind: "lines", on: [target] },

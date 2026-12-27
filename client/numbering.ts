@@ -5,6 +5,7 @@ import { versionOf } from "../shared/placing";
 import type { LineOnSide, UncommittedVersion, Version } from "../shared/placing";
 import { backward, forward, through } from "../shared/versions";
 import type { MergeBase, NumberedFile } from "./comments";
+import type { Between } from "./committed-files";
 import type { NumberedLine } from "./lines";
 import type { Side } from "./side-by-side";
 
@@ -59,11 +60,12 @@ export function numberIn(line: NumberedLine, column: Side): number | undefined {
 
 // How the review numbers a diff's lines in one of its versions: the column of the diff, old or new,
 // whose lines it numbers there, and what a line's number in that column is in the version, or
-// undefined where the version doesn't have the line, and which merge base the version is, if it's
-// one.
+// undefined where the version doesn't have the line, and whether that column has the version's line at
+// a number, and which merge base the version is, if it's one.
 interface Renumbering {
   column: Side;
   number: (number: number) => number | undefined;
+  has: (number: number) => boolean;
   base?: MergeBase;
 }
 
@@ -138,7 +140,15 @@ function renumbering(
 
   const known = review[reviewedBy[version]] !== undefined && maps.length === moves.length;
 
-  return { column, number: (number) => (known ? through(maps, number) : undefined) };
+  const back = maps
+    .map(([map, step]) => [map, step === forward ? backward : forward] as const)
+    .toReversed();
+
+  return {
+    column,
+    number: (number) => (known ? through(maps, number) : undefined),
+    has: (number) => known && through(back, number) !== undefined,
+  };
 }
 
 // How the review numbers the lines of the file's diff, by what it was read with, in each of its
@@ -168,6 +178,11 @@ export function numbered(
   const number = numberIn(line, read.column);
 
   return number === undefined ? undefined : read.number(number);
+}
+
+// Whether the diff has the line, of one of the review's versions, in the column that shows that.
+export function hasLine(numbering: Numbering, on: LineOnSide): boolean {
+  return numbering[versionOf(on)]?.has(on.line) === true;
 }
 
 // The line in the version, if the version has it, as a comment on it is kept.
@@ -247,21 +262,28 @@ export function commentableDiff(
     : { ...on, base };
 }
 
+// How a version's lines are numbered that the diff has in the column, with the numbers they have there.
+export function asDiffed(column: Side): Renumbering {
+  return { column, number: (number) => number, has: () => true };
+}
+
 // How the review numbers the lines of a diff since the last review read without how it does: those of
 // the worktree, which it goes to, as the diff does, and none in HEAD, as the lines HEAD has aren't
 // known.
 const sinceReviewNumbering: Numbering = {
   // Stryker disable next-line StringLiteral: no line is numbered in HEAD, whichever column has it.
-  head: { column: "new", number: (): undefined => {} },
-  worktree: { column: "new", number: (number) => number },
+  head: { column: "new", number: (): undefined => {}, has: () => false },
+  worktree: asDiffed("new"),
 };
 
 // The file of the diff, with how the review numbers the diff's lines, by what it was read with, if
 // it was, as a diff since the last review needn't be, and those of its old column in the merge base:
 // as they are, where it goes from that, or else by the diff from the version it goes from to that.
+// And for a committed diff, with what the diffs shown go between.
 export function reviewedFile(
   { diff, path, base }: CommentableDiff,
   { review }: Pick<Diff, "review">,
+  shown?: Between,
 ): NumberedFile | undefined {
   if (review === undefined) {
     return diff === "sinceReview" ? { path, numbering: sinceReviewNumbering } : undefined;
@@ -270,14 +292,21 @@ export function reviewedFile(
   const toBase = review.toBase?.lines ?? [];
 
   const numbering = numberingIn(diff, review);
+  const between = diff === "committed" ? shown : undefined;
 
   return base === undefined
-    ? { path, numbering }
+    ? { path, numbering, between }
     : {
         path,
+        between,
         numbering: {
           ...numbering,
-          mergeBase: { column: "old", number: (number) => forward(toBase, number), base },
+          mergeBase: {
+            column: "old",
+            number: (number) => forward(toBase, number),
+            has: (number) => backward(toBase, number) !== undefined,
+            base,
+          },
         },
       };
 }

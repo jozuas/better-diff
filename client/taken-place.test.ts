@@ -12,6 +12,7 @@ function listedOf(id: string, body = "Why?", path = "a.txt"): ListedThread {
     thread: pullThread({ id, comments: [threadComment({ body }), threadComment({ body: "So." })] }),
     path,
     place: undefined,
+    inCommits: undefined,
     target: undefined,
     file: undefined,
   };

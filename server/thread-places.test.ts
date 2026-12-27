@@ -21,7 +21,7 @@ import { diffAlgorithm } from "../test/staging";
 import { foundByText, threadsOn } from "../test/threads-by-text";
 
 test(
-  "a thread shows on the line with its line's text in each version here that has it, and each version on the way there, whether GitHub has the line in the pull request now or only in the commit the thread was made on",
+  "a thread shows on the line with its last line's text in each version here that has it, and each version on the way there, and in the worktree and HEAD where they don't, on the last of the lines between the nearest ones either side of it that they still have, whether GitHub has the line in the pull request now or only in the commit the thread was made on",
   async () => {
     await fc.assert(
       fc.asyncProperty(
@@ -42,7 +42,7 @@ test(
             );
 
             expect(places).toStrictEqual(
-              threads.map(({ text }) => foundByText(text, versions, paths.pull, world.reviewBase)),
+              threads.map((thread) => foundByText(thread, versions, paths.pull, world.reviewBase)),
             );
           });
         },

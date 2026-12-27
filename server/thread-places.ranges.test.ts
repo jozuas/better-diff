@@ -12,7 +12,7 @@ function fromLine(line: number): ThreadPosition {
   return { ...onRight(5), now: { line: 5, start: { line, side: "RIGHT" } } };
 }
 
-test("a thread on several lines is on them from the first to the last in each version that has both, from the first in HEAD where the worktree no longer has it, and else on the last alone", async () => {
+test("a thread on several lines is on them from the first to the last in each version that has both, from the first in HEAD where the worktree no longer has it, and else from what has its place", async () => {
   await inRepository(async (repository) => {
     const pull = pulled(repository, { [path]: lines(8) }, { [path]: lines(9) });
     const inHead = lines(9, { 1: "changed" });
@@ -27,6 +27,10 @@ test("a thread on several lines is on them from the first to the last in each ve
     const second = { side: "old", ...at(inHead, 2) } as const;
     const third = { side: "old", ...at(inHead, 3) } as const;
 
+    // The last few, of which the second is the first that's changed.
+    const was = [2, 3, 4, 5].map((line) => ({ text: String(line), isKept: line > 2 }));
+    const change = { how: "changed", instead: [], was } as const;
+
     await expect(
       threadPlaces(repository, pull, [fromLine(3), fromLine(2), fromLine(1)]),
     ).resolves.toStrictEqual([
@@ -34,11 +38,20 @@ test("a thread on several lines is on them from the first to the last in each ve
         { ...last, start: { side: "new", ...at(now, 3) } },
         { ...lastInHead, start: third },
       ]),
-      on([
-        { ...last, start: second },
-        { ...lastInHead, start: second },
-      ]),
-      on([last, lastInHead]),
+      {
+        ...on([
+          { ...last, start: second },
+          { ...lastInHead, start: second },
+        ]),
+        change: { ...change, by: "uncommitted" },
+      },
+      {
+        ...on([
+          { ...last, start: { side: "new", ...at(now, 1) } },
+          { ...lastInHead, start: { side: "old", ...at(inHead, 1) } },
+        ]),
+        change: { ...change, by: "unpushed" },
+      },
     ]);
   });
 });

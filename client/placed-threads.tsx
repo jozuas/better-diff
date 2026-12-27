@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from "react";
 import { useContext, useLayoutEffect, useMemo, useState } from "react";
 
 import { branchReviewRpc } from "../shared/branch-review";
-import { threadPlacesRpc } from "../shared/pull-threads";
+import { threadPlacesRpc, threadsBetweenRpc } from "../shared/pull-threads";
 import { branchQuery } from "./branch-query";
 import { reviewBaseOf } from "./branch-review";
 import type { GivenBases } from "./comparison";
@@ -14,7 +14,7 @@ import type { OpenFile } from "./groups";
 import { KeyHintsContext } from "./hint-store";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
-import { placesQuery } from "./pull-queries";
+import { inCommitsQuery, placesQuery } from "./pull-queries";
 import {
   foldedOf,
   hasVisits,
@@ -23,6 +23,7 @@ import {
   threadsOnLines,
   visitableThreads,
 } from "./pull-threads";
+import type { InCommits } from "./pull-threads";
 import { KeptRepliesContext, repliesOn } from "./replying";
 import type { ReviewKeys } from "./review-keys";
 import type { Opens } from "./review-list";
@@ -70,6 +71,21 @@ function usePlaces({
   return useMemo(() => new Map(places), [places]);
 }
 
+// Where the diffs of the commits selected in Commits have each of the threads, once it's known, while
+// any commits are.
+function useInCommits({
+  directory,
+  hideWhitespace,
+  listed,
+}: Pick<PlacedThreadsProps, "directory" | "hideWhitespace" | "listed">): InCommits | undefined {
+  const { read } = useContext(PullReadContext);
+  const ask = useRpc(threadsBetweenRpc);
+
+  const { data } = useQuery(inCommitsQuery(directory, read, listed?.now, hideWhitespace, ask));
+
+  return data ?? undefined;
+}
+
 // The IDs of the threads of the pull request that replies are pending to.
 function useReplied(): ReadonlySet<string> {
   const { read } = useContext(PullReadContext);
@@ -91,6 +107,7 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
   const { pullRequest, read, onResolve } = useContext(PullReadContext);
   const focus = useContext(KeyboardFocusContext);
   const places = usePlaces(props);
+  const inCommits = useInCommits(props);
   const replied = useReplied();
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
@@ -98,8 +115,8 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
   const threads = read?.threads;
 
   const listed = useMemo(
-    () => listedThreads(threads ?? [], places, opens),
-    [threads, places, opens],
+    () => listedThreads(threads ?? [], places, opens, inCommits),
+    [threads, places, opens, inCommits],
   );
 
   const latest = useLatest({ listed: visitableThreads(listed), onOpen, pullRequest, onResolve });

@@ -8,11 +8,14 @@ import type {
   pullThreadsRpc,
   ThreadPlace,
   threadPlacesRpc,
+  threadsBetweenRpc,
   ThreadsRead,
 } from "../shared/pull-threads";
 import type { MergeBase } from "./comments";
 import { answered } from "./github-answer";
-import { numberedOf } from "./refresh";
+import type { InCommits } from "./pull-threads";
+import { commitsOf, numberedOf } from "./refresh";
+import type { OpensNow } from "./review-list";
 
 type AskThreads = (
   input: RpcInput<typeof pullThreadsRpc>,
@@ -21,6 +24,10 @@ type AskThreads = (
 type AskPlaces = (
   input: RpcInput<typeof threadPlacesRpc>,
 ) => Promise<RpcOutput<typeof threadPlacesRpc>>;
+
+type AskBetween = (
+  input: RpcInput<typeof threadsBetweenRpc>,
+) => Promise<RpcOutput<typeof threadsBetweenRpc>>;
 
 // A pull request's threads as last read, if they have been, with when they were asked for then, in
 // milliseconds since 1970, and why they couldn't be read the last time they were asked for, if they
@@ -143,5 +150,57 @@ export function placesQuery(
     enabled: asked !== undefined,
     staleTime: Infinity,
     placeholderData: keepPreviousData,
+  };
+}
+
+// The query of where the diffs of commits selected have the threads.
+interface InCommitsQuery {
+  queryKey: (string | boolean)[];
+  queryFn: () => Promise<InCommits | null>;
+  enabled: boolean;
+  staleTime: number;
+}
+
+// The query of which of the threads read are on lines of the diffs of the commits selected, in the
+// directory's repository, by what those go between, asked of git alone, while any are selected, and
+// again once a thread is another, or a commit that couldn't be fetched may be here.
+export function inCommitsQuery(
+  directory: string,
+  read: ThreadsRead | undefined,
+  now: Pick<OpensNow, "between"> | undefined,
+  hideWhitespace: boolean,
+  ask: AskBetween,
+): InCommitsQuery {
+  const between = now?.between;
+
+  const asked =
+    read === undefined || read.threads.length === 0 || between === undefined
+      ? undefined
+      : {
+          between,
+          head: read.head,
+          base: read.base,
+          threads: read.threads.map(({ id, position }) => ({ id, position })),
+        };
+
+  return {
+    queryKey: [
+      ...commitsOf(directory),
+      "threads in commits",
+      hideWhitespace,
+      JSON.stringify([asked, read?.unfetched]),
+    ],
+    queryFn: async () => {
+      if (asked === undefined) {
+        return null;
+      }
+
+      const { between: shown, ...given } = asked;
+      const { places } = await ask({ directory, hideWhitespace, ...given, ...shown });
+
+      return { between: shown, places: new Map(places) };
+    },
+    enabled: asked !== undefined,
+    staleTime: Infinity,
   };
 }

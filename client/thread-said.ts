@@ -1,4 +1,4 @@
-import type { PullThread, ThreadComment } from "../shared/pull-threads";
+import type { PullThread, ThreadChange, ThreadComment, ThreadPlace } from "../shared/pull-threads";
 
 // Who GitHub says wrote what an account that's gone did.
 const gone = "ghost";
@@ -44,13 +44,42 @@ export function pageOf({ comments: [first] }: Commented): string {
   return first?.url ?? "";
 }
 
-// Whether a thread's marked Outdated: where GitHub says it is, and has it on no line of the pull
-// request any more.
-export function isGone({
-  isOutdated,
-  position,
-}: Pick<PullThread, "isOutdated" | "position">): boolean {
+// Whether GitHub says a thread's outdated, and has it on no line of the pull request any more.
+function isGone({ isOutdated, position }: Pick<PullThread, "isOutdated" | "position">): boolean {
   return isOutdated && position.now === null;
+}
+
+const changes = {
+  changed: { line: "Line changed", lines: "Lines changed", by: "Changed" },
+  removed: { line: "Line removed", lines: "Lines removed", by: "Removed" },
+} as const;
+
+// That the lines a thread was on have changed since, and that it's not committed yet, or not pushed,
+// where that's so, or that the pull request's own change of them isn't here yet.
+function changeSaid({ how, by, was }: ThreadChange): string {
+  const said = changes[how];
+
+  if (by === "unpulled") {
+    return "Not pulled yet";
+  }
+
+  if (by === null) {
+    return was.length === 1 ? said.line : said.lines;
+  }
+
+  return `${said.by}, not ${by === "uncommitted" ? "committed" : "pushed"}`;
+}
+
+// What a thread's marked as, if anything: how its lines have changed here, or else that it's outdated.
+export function markOf(
+  thread: Pick<PullThread, "isOutdated" | "position">,
+  place: ThreadPlace | undefined,
+): string | undefined {
+  if (place?.kind === "lines" && place.change !== undefined) {
+    return changeSaid(place.change);
+  }
+
+  return isGone(thread) ? "Outdated" : undefined;
 }
 
 // What a thread's called, by who started it.

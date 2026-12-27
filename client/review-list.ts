@@ -6,10 +6,12 @@ import type { PlacedComment, ShownIn, Unsent } from "./attachment";
 import type { Branch } from "./branch-review";
 import { rangeNumbers } from "./comments";
 import type { CommentTarget, ReviewComment } from "./comments";
+import type { Between } from "./committed-files";
 import type { GroupName, OpenFile } from "./groups";
 import type { NumberedLine } from "./lines";
 import { numberIn } from "./numbering";
 import type { CommentedFile } from "./numbering";
+import type { Selected } from "./tab-state";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -81,10 +83,20 @@ export function reviewList(
   }));
 }
 
+// What's selected in Commits, while it isn't the uncommitted changes, the files it lists, and for a
+// commit, or a range of them, of the head's, what their diffs go between.
+export interface OpensNow {
+  selected: Selected;
+  files: readonly string[];
+  between: Between | undefined;
+}
+
 // The files a comment pressed in the review opens one of, as each group lists them, and where the
-// committed ones' diffs go from, if anywhere.
+// committed ones' diffs go from, if anywhere. And what's selected now, which shows a thread where it
+// can.
 export interface Opens extends Readonly<Record<GroupName, readonly string[]>> {
   from?: string | null | undefined;
+  now?: OpensNow | undefined;
 }
 
 // A file, by its path, and which of its diffs has a comment's line.

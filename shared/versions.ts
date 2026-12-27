@@ -100,3 +100,49 @@ export function through(moves: readonly Step[], number: number): number | undefi
 
   return at;
 }
+
+// Where a line of a version is in another: between two of its lines, by their numbers, or at one, which
+// both are then. Before the first line is 0, and after the last, the number the next would have.
+export interface Between {
+  before: number;
+  after: number;
+}
+
+// The number of the line the hunk goes from, by that of the one it goes to, of each line it keeps, and
+// of the lines just before it and after it.
+function keptBy(hunk: Hunk): (readonly [old: number, added: number])[] {
+  const { oldBefore, newBefore, oldAfter, newAfter } = spanOf(hunk);
+  const kept: (readonly [number, number])[] = [[oldBefore, newBefore]];
+  let old = oldBefore;
+  let added = newBefore;
+
+  for (const { kind } of hunk.lines) {
+    old += kind === "added" ? 0 : 1;
+    added += kind === "removed" ? 0 : 1;
+
+    if (kind === "context") {
+      kept.push([old, added]);
+    }
+  }
+
+  return [...kept, [oldAfter + 1, newAfter + 1]];
+}
+
+// Where the version a diff goes to has what's between the lines of the version it goes from, by the
+// diff's hunks: between the nearest lines either side of it that they keep, those two or ones further
+// on.
+export function betweenKept(hunks: readonly Hunk[], { before, after }: Between): Between {
+  const kept = hunks.flatMap(keptBy);
+
+  // The lines kept, with the one at the number, if that is, which none of the hunks may have.
+  function keptWith(number: number): (readonly [old: number, added: number])[] {
+    const added = forward(hunks, number);
+
+    return added === undefined ? kept : [...kept, [number, added]];
+  }
+
+  return {
+    before: Math.max(...keptWith(before).flatMap(([old, added]) => (old <= before ? [added] : []))),
+    after: Math.min(...keptWith(after).flatMap(([old, added]) => (old >= after ? [added] : []))),
+  };
+}

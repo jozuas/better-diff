@@ -39,6 +39,7 @@ import { reviewsKept } from "./server/reviews";
 import { keepReviewed, keepWorktree } from "./server/snapshots";
 import { unsubscribeAll } from "./server/subscribers";
 import { placeThreads } from "./server/thread-places";
+import { placeThreadsBetween } from "./server/threads-between";
 import { turns } from "./server/turns";
 import { readVersion, watchChanges } from "./server/versions";
 import { inTurns } from "./server/workspace-metadata";
@@ -74,7 +75,12 @@ import { excludesFileRpc, ignoreRpc, patternsRpc } from "./shared/ignore";
 import { keepBaseRpc } from "./shared/kept-base";
 import { commentPlacesRpc, postReviewRpc, settlePostingRpc } from "./shared/posting";
 import { pullRequestRpc } from "./shared/pull-request";
-import { pullThreadsRpc, resolveThreadRpc, threadPlacesRpc } from "./shared/pull-threads";
+import {
+  pullThreadsRpc,
+  resolveThreadRpc,
+  threadPlacesRpc,
+  threadsBetweenRpc,
+} from "./shared/pull-threads";
 import { replyChangeRpc } from "./shared/replies";
 import { reviewChangeRpc } from "./shared/review";
 import { viewSettings } from "./shared/settings";
@@ -111,6 +117,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(pullThreadsRpc, pullThreadsRead(fetchCommits));
   server.handle(resolveThreadRpc, resolveThread);
   server.handle(threadPlacesRpc, placeThreads);
+  server.handle(threadsBetweenRpc, placeThreadsBetween);
   server.handle(commentPlacesRpc, placeComments);
   server.handle(branchesRpc, listBranches);
   server.handle(distanceRpc, readDistance);

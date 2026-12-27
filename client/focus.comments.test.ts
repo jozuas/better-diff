@@ -56,6 +56,33 @@ test("keys open the file of a comment no diff shows, and move focus to the comme
   expect(done).toStrictEqual(["open", "second"]);
 });
 
+test("a committed file keys open for what's selected in Commits is waited for as that lists it, wherever else it shows, and one that shows as that lists it isn't opened again", () => {
+  const { done, focus, stop, named, open } = commented();
+  const committed = { group: "committed", path: "a" } as const;
+  const commit = { group: "commits", hash: "a1b2c3d" } as const;
+
+  focus.addStop({ ...stop([0, 0], "a"), file: committed });
+  focus.shown(committed, commit);
+  focus.toComment("thread:t1", { ...committed, shows: "commits" }, open);
+
+  expect(done).toStrictEqual(["open"]);
+
+  focus.shown(committed, commit);
+
+  expect(done).toStrictEqual(["open"]);
+
+  focus.shown(committed, "commits");
+
+  expect(done).toStrictEqual(["open", ...shown([0, 0])]);
+
+  focus.addComment("thread:t1", named("thread"));
+  done.length = 0;
+  focus.toComment("thread:t2", { ...committed, shows: "commits" }, open);
+  focus.toComment("thread:t2", committed, open);
+
+  expect(done).not.toContain("open");
+});
+
 test("where the diff keys open shows without the comment, focus moves to its first hunk, and to the comment once the diff shows it", () => {
   const { done, focus, stop, named, open } = commented();
 

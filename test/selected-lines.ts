@@ -20,10 +20,12 @@ function numberingWithout({ head, worktree, columns }: LeftOut): Numbering {
     head: {
       column: columns.head,
       number: (number) => (head.includes(number) ? undefined : number),
+      has: (number) => !head.includes(number),
     },
     worktree: {
       column: "new",
       number: (number) => (worktree.includes(number) ? undefined : number),
+      has: (number) => !worktree.includes(number),
     },
   };
 
@@ -31,6 +33,7 @@ function numberingWithout({ head, worktree, columns }: LeftOut): Numbering {
     numbering.mergeBase = {
       column: columns.mergeBase,
       number: (number) => number,
+      has: () => true,
       base: mergeBase,
     };
   }

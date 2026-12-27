@@ -322,3 +322,15 @@ test("showing a committed file selects COMMITS's heading, and opens it, holding 
     held: undefined,
   });
 });
+
+test("showing a committed file as what's selected lists it, as a thread in the commit selected, keeps that selected, and opens the file", () => {
+  const file = { group: "committed", path: "a.txt" } as const;
+  const shows: Selected = { group: "commits", hash: "a1b2c3d" };
+
+  expect(
+    showing({ selected: shows, open: { group: "committed" }, held }, { ...file, shows }),
+  ).toStrictEqual({ selected: shows, open: file, held });
+  expect(
+    showing({ selected: "uncommitted", open: wasOpen, held }, { ...file, shows: "sinceReview" }),
+  ).toStrictEqual({ selected: "sinceReview", open: file, held: wasOpen });
+});

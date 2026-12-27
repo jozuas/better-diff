@@ -15,7 +15,7 @@ import { commentableDiff, numberedWith, reviewedFile } from "./numbering";
 import type { CommentableDiff } from "./numbering";
 import { covers, widened, windowAround } from "./rendering";
 import type { LineWindow } from "./rendering";
-import { DiffedFromContext, ReviewContext } from "./review-context";
+import { DiffedBetweenContext, ReviewContext } from "./review-context";
 import {
   carriedOver,
   carriedTo,
@@ -161,9 +161,11 @@ function useCommentedLines(file: NumberedFile | undefined) {
 // The diff's file, with how the review numbers its lines, as the diff was read with it, while they
 // can be commented on.
 function useNumbered(commented: CommentableDiff | undefined, diff: Diff): NumberedFile | undefined {
+  const between = useContext(DiffedBetweenContext);
+
   return useMemo(
-    () => (commented === undefined ? undefined : reviewedFile(commented, diff)),
-    [commented, diff],
+    () => (commented === undefined ? undefined : reviewedFile(commented, diff, between)),
+    [commented, diff, between],
   );
 }
 
@@ -250,7 +252,7 @@ function useCommented({ group, path }: OpenFile, { review }: Diff): CommentableD
   const commented = reviewing !== undefined;
   const base = reviewing?.base;
   const sinceReview = useContext(SinceReviewContext) !== undefined;
-  const from = useContext(DiffedFromContext);
+  const from = useContext(DiffedBetweenContext)?.from;
   const side = uncommittedSide(group);
   const { path: numberedAt, headPath, toBase } = numberedWith(review);
 

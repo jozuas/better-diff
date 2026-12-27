@@ -116,7 +116,13 @@ export const threadsOnLines: fc.Arbitrary<ThreadOnLines[]> = pullThreads.chain((
             holdsLines: fc.boolean(),
           })
           .map(({ targets, holdsLines }) =>
-            targets.map((target) => ({ thread, target, holdsLines })),
+            targets.map((target) => ({
+              thread,
+              place: { kind: "lines" as const, on: targets },
+              inCommits: undefined,
+              target,
+              holdsLines,
+            })),
           ),
       ),
     )
@@ -125,7 +131,13 @@ export const threadsOnLines: fc.Arbitrary<ThreadOnLines[]> = pullThreads.chain((
 
 // The thread on the lines, which show for it.
 export function onLines(thread: PullThread, target: CommentTarget): ThreadOnLines {
-  return { thread, target, holdsLines: true };
+  return {
+    thread,
+    place: { kind: "lines", on: [target] },
+    inCommits: undefined,
+    target,
+    holdsLines: true,
+  };
 }
 
 // What shows under the lines of a file's diffs, of what's given: nothing, but for that.

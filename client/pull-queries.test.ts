@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ThreadPlace, ThreadsRead } from "../shared/pull-threads";
 import { mergeBase } from "../test/merge-base";
 import { pullThread, threadsRead } from "../test/pull-threads";
-import { onGitHub, placesQuery, threadsQuery } from "./pull-queries";
+import { inCommitsQuery, onGitHub, placesQuery, threadsQuery } from "./pull-queries";
 
 const directory = "/repository";
 
@@ -22,6 +22,8 @@ const read = threadsRead();
 type Ask = Parameters<typeof threadsQuery>[3];
 
 type AskPlaces = Parameters<typeof placesQuery>[4];
+
+type AskBetween = Parameters<typeof inCommitsQuery>[4];
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: 0 });
@@ -185,6 +187,77 @@ test("where the threads are is another question once anything it's asked by chan
   expect(keyOf({ ...read, threads: [{ ...pullThread(), comments: [] }] }, null, false)).toBe(
     keys[0],
   );
+});
+
+const between = { from: "aaaa1111", to: "bbbb2222" };
+
+test("where the diffs of the commits selected have the threads is asked by the threads, the pull request's commits, and what the diffs go between, and read with that", async () => {
+  const on = { path: "a.txt", side: "old", line: 3 } as const;
+  const ask = vi.fn<AskBetween>().mockResolvedValue({ places: [["t1", on]] });
+  const query = inCommitsQuery(directory, read, { between }, true, ask);
+  const { id, position } = pullThread();
+
+  await expect(query.queryFn()).resolves.toStrictEqual({
+    between,
+    places: new Map([["t1", on]]),
+  });
+  expect(ask.mock.calls).toStrictEqual([
+    [
+      {
+        directory,
+        hideWhitespace: true,
+        head: read.head,
+        base: read.base,
+        threads: [{ id, position }],
+        ...between,
+      },
+    ],
+  ]);
+  expect(query).toMatchObject({ enabled: true, staleTime: Infinity });
+  expect(query.queryKey.slice(0, 3)).toStrictEqual(["commits", directory, "threads in commits"]);
+});
+
+test("where the diffs of commits have the threads isn't asked while none are selected, or there are no threads, or none read", async () => {
+  const ask = vi.fn<AskBetween>();
+  const { none } = { none: undefined };
+
+  const queries = [
+    inCommitsQuery(directory, read, none, false, ask),
+    inCommitsQuery(directory, read, { between: none }, false, ask),
+    inCommitsQuery(directory, none, { between }, false, ask),
+    inCommitsQuery(directory, { ...read, threads: [] }, { between }, false, ask),
+  ];
+
+  expect(queries.map(({ enabled }) => enabled)).toStrictEqual([false, false, false, false]);
+
+  await Promise.all(
+    queries.map(async ({ queryFn }) => {
+      await expect(queryFn()).resolves.toBeNull();
+    }),
+  );
+
+  expect(ask).not.toHaveBeenCalled();
+});
+
+test("where the diffs of commits have the threads is another question once anything it's asked by changes, or a commit that couldn't be fetched can be", () => {
+  const ask = vi.fn<AskBetween>();
+
+  function keyOf(given: Partial<ThreadsRead>, to = between, hideWhitespace = false): string {
+    return JSON.stringify(
+      inCommitsQuery(directory, { ...read, ...given }, { between: to }, hideWhitespace, ask)
+        .queryKey,
+    );
+  }
+
+  const keys = [
+    keyOf({}),
+    keyOf({}, between, true),
+    keyOf({}, { ...between, to: "cccc3333" }),
+    keyOf({ unfetched: "Offline" }),
+    keyOf({ threads: [pullThread({ id: "t2" })] }),
+  ];
+
+  expect(new Set(keys).size).toBe(keys.length);
 });
 
 test("a pull request of another host's than GitHub is reviewed as none is", () => {

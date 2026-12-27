@@ -1,6 +1,7 @@
 import { listable } from "./compared-model";
 import type { Compared } from "./compared-model";
 import type { Comparison } from "./comparison";
+import type { FileInto } from "./focus-into";
 import { firstFile, reopened } from "./groups";
 import type { Hidden, Open, OpenFile } from "./groups";
 import { committedAway, seenAgain, seenOf, selectedOf } from "./selecting";
@@ -126,16 +127,19 @@ export function selecting(
 }
 
 // What showing a file changes, as a comment pressed in the review shows the one its line is in:
-// what lists the file is selected in Commits, the uncommitted changes, or for a committed file,
-// COMMITS's heading, and the file opens, holding what was open in the uncommitted changes, where
-// something else is selected in their place.
-export function showing(now: Selection, file: OpenFile): Selection<Selected> {
+// what lists the file is selected in Commits, the uncommitted changes, or for a committed file, what
+// it's to be shown as listed by, or else COMMITS's heading, and the file opens, holding what was open
+// in the uncommitted changes, where something else is selected in their place.
+export function showing(
+  now: Selection,
+  { shows = "commits", ...file }: FileInto,
+): Selection<Selected> {
   if (file.group !== "committed") {
     return { selected: "uncommitted", open: file, held: now.held };
   }
 
   return {
-    selected: "commits",
+    selected: shows,
     open: file,
     held: now.selected === "uncommitted" ? now.open : now.held,
   };

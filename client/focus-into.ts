@@ -19,6 +19,12 @@ export interface Into {
 // ID, a thread of the pull request, by its ID on GitHub, or a reply pending to one, by its own.
 export type CommentKey = number | `thread:${string}` | `reply:${number}`;
 
+// A file to open where what's selected in Commits has its group list it, for a committed file, which
+// several of those can: without that, wherever its group lists it.
+export interface FileInto extends OpenFile {
+  shows?: Selected;
+}
+
 // A file the keys opened, and which of its bars focus moves to once it shows: past the bars of the
 // view they were pressed in, its own or its last, and from the sidebar, its first hunk's, or its own
 // if it has none. Or what they move focus into the view of, whose first file's first hunk focus
@@ -26,11 +32,18 @@ export type CommentKey = number | `thread:${string}` | `reply:${number}`;
 // with the file they opened to show it, until its diff shows, or focus goes back to once it's written.
 export type Pending =
   | { file: OpenFile; bar: "file" | "last" | "entry" }
-  | { bar: "comment"; key: CommentKey; file: OpenFile | undefined; isBack?: boolean }
+  | { bar: "comment"; key: CommentKey; file: FileInto | undefined; isBack?: boolean }
   | ({ bar: "first" } & Into);
 
 export function sameFile(file: OpenFile, other: Pick<Open, "group" | "path">): boolean {
   return file.group === other.group && file.path === other.path;
+}
+
+// Whether the view that shows is of the file, where it's to be opened.
+export function isOf({ shows, ...file }: FileInto, showing: Showing): boolean {
+  return (
+    sameFile(file, showing.view) && (shows === undefined || sameSelected(showing.shows, shows))
+  );
 }
 
 // Whether the view is of the whole group, rather than of a file or files selected in it, or without

@@ -9,7 +9,7 @@ import { numberLines } from "./lines";
 import type { NumberedLine } from "./lines";
 import { locate } from "./located";
 import type { Located } from "./located";
-import { numbered } from "./numbering";
+import { asDiffed, numbered } from "./numbering";
 import type { Numbering } from "./numbering";
 import type { Side } from "./side-by-side";
 
@@ -72,10 +72,10 @@ export function branchDiff(
 // How a review of the branch against its base numbers the lines of the branch's diff: as it does. It
 // goes from the commit the branch left its base at, where the review of the uncommitted changes has
 // HEAD, to HEAD, where that has the worktree.
-const asDiffed: Numbering = {
-  head: { column: "old", number: (number) => number },
+const inBranch: Numbering = {
+  head: asDiffed("old"),
   // Stryker disable next-line StringLiteral: any column but the old one is read as the new one.
-  worktree: { column: "new", number: (number) => number },
+  worktree: asDiffed("new"),
 };
 
 // A line's number in HEAD, on the old side, and in the worktree, on the new one, or not a number in
@@ -134,7 +134,7 @@ function inHead(
 // Where the comment's line is in the branch's diff of its file, of a comment on lines as that numbers
 // them.
 function locatedIn(diff: BranchDiff, comment: ReviewComment): Located | undefined {
-  return locate(diff, { path: comment.path, numbering: asDiffed }, comment);
+  return locate(diff, { path: comment.path, numbering: inBranch }, comment);
 }
 
 // Where the comment's line is in the branch's diff of its file, if the branch added the line, and the

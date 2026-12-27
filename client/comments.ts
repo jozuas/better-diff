@@ -2,6 +2,7 @@ import type { PluginCommandCapabilities } from "@getpaseo/plugin/client";
 
 import { bodyOf } from "../shared/review";
 import type { CommentTarget, ReviewChange, ReviewComment } from "../shared/review";
+import type { Between } from "./committed-files";
 import type { Keys } from "./keymap";
 import type { NumberedLine } from "./lines";
 import { isSameLine, keptIn, versionOf } from "./numbering";
@@ -14,10 +15,12 @@ type Paseo = PluginCommandCapabilities["paseo"];
 
 type Agent = Awaited<ReturnType<Paseo["agents"]["list"]>>["entries"][number]["agent"];
 
-// The file whose diff lines are in, and how the review numbers them.
+// The file whose diff lines are in, and how the review numbers them, and what a committed diff goes
+// between.
 export interface NumberedFile {
   path: string;
   numbering: Numbering;
+  between?: Between | undefined;
 }
 
 // The line of the file's diff in each of the versions that has it, in their order, as the review

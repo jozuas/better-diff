@@ -1,6 +1,7 @@
 import { createContext } from "react";
 
 import type { CommentTarget, Editing, MergeBase, ReviewComment } from "./comments";
+import type { Between } from "./committed-files";
 import type { Questions } from "./questions";
 import type { FileComments } from "./under-line";
 import type { Revealing, Visiting } from "./visiting";
@@ -35,6 +36,5 @@ export interface Review extends Visiting {
 // A view's, while its lines can be commented on.
 export const ReviewContext = createContext<Review | undefined>(undefined);
 
-// What the committed files' diffs a view shows go from, if anything: the commit, or the tree of the
-// worktree as it was reviewed.
-export const DiffedFromContext = createContext<string | null | undefined>(undefined);
+// What the committed files' diffs a view shows go between, if anything.
+export const DiffedBetweenContext = createContext<Between | undefined>(undefined);

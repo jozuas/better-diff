@@ -397,10 +397,9 @@ export function betweenRead(
     : betweenOf(comparison, narrowing);
 }
 
-// What the committed files' diffs go from, if anything: a commit, or the tree of the worktree as it
-// was reviewed.
-export function diffedFrom(committed: Committed | undefined): string | null | undefined {
-  return committed?.between?.from;
+// What the committed files' diffs go between, if anything.
+export function diffedBetween(committed: Committed | undefined): Between | undefined {
+  return committed?.between;
 }
 
 // What tells the queries of the committed files' diffs apart: the commits the diffs go between.

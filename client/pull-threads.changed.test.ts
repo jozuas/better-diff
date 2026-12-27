@@ -1,0 +1,162 @@
+import { expect, test } from "vitest";
+
+import type { PlaceBetween, ThreadChange, ThreadPlace } from "../shared/pull-threads";
+import { mergeBase } from "../test/merge-base";
+import { pullThread } from "../test/pull-threads";
+import type { CommentTarget } from "./comments";
+import type { FileInto } from "./focus-into";
+import { listedThreads, threadsOnLines } from "./pull-threads";
+import type { InCommits } from "./pull-threads";
+import type { Opens, OpensNow } from "./review-list";
+
+function inWorktree(line: number): CommentTarget {
+  return { path: "a.txt", side: "new", line };
+}
+
+function inHead(line: number): CommentTarget {
+  return { path: "a.txt", side: "old", line };
+}
+
+function inBase(line: number): CommentTarget {
+  return { path: "a.txt", side: "old", line, base: mergeBase };
+}
+
+// Where a thread is that was on a line changed since, with what has its place.
+function changedTo(instead: CommentTarget[], still: CommentTarget[] = []): ThreadPlace {
+  const change: ThreadChange = {
+    how: "changed",
+    by: null,
+    instead,
+    was: [{ text: "a", isKept: false }],
+  };
+
+  return { kind: "lines", on: still, change };
+}
+
+const files: Opens = {
+  modified: ["a.txt"],
+  untracked: [],
+  staged: [],
+  committed: ["a.txt", "b.txt"],
+  from: mergeBase.commit,
+};
+
+const uncommitted = { group: "modified", path: "a.txt" };
+
+// The threads, by their IDs, as the review lists them, with where each is.
+function listedAt(places: Record<string, ThreadPlace>, opens = files, commits?: InCommits) {
+  return listedThreads(
+    Object.keys(places).map((id) => pullThread({ id })),
+    new Map(Object.entries(places)),
+    opens,
+    commits,
+  );
+}
+
+test("a thread on a line changed since is listed at what's in its place, in the worktree, or else in HEAD, shows under that, and is reached in the diff that has it", () => {
+  const instead = [inWorktree(5), inHead(4)];
+  const listed = listedAt({ t1: changedTo(instead) });
+
+  expect(listed).toMatchObject([{ path: "a.txt", target: instead[0], file: uncommitted }]);
+  expect(threadsOnLines(listed, new Set()).map(({ target }) => target)).toStrictEqual(instead);
+  expect(listedAt({ t1: changedTo([inHead(4)], [inBase(9)]) })[0]?.target).toStrictEqual(inBase(9));
+});
+
+test("threads are listed in the order of the worktree's lines, those on lines it hasn't between those they're between, and one shown under a line of HEAD's that's before another's, before it", () => {
+  const listed = listedAt({
+    between: { kind: "lines", on: [inHead(9)], order: 2.5 },
+    third: { kind: "lines", on: [inWorktree(3)] },
+    second: { kind: "lines", on: [inWorktree(2)] },
+    later: { kind: "lines", on: [inHead(20)], order: 7.5 },
+    earlier: { kind: "lines", on: [inHead(19)], order: 7.5 },
+    nowhere: { kind: "nowhere", why: "file", path: null },
+  });
+
+  expect(listed.map(({ thread }) => thread.id)).toStrictEqual([
+    "second",
+    "between",
+    "third",
+    "earlier",
+    "later",
+    "nowhere",
+  ]);
+});
+
+const commit = { group: "commits", hash: "bbbb2222" } as const;
+const between = { from: "aaaa1111", to: "bbbb2222" };
+
+// The file whose diff shows a thread that's there, with what's given selected in Commits.
+function shownWith(
+  place: ThreadPlace,
+  now: Partial<OpensNow>,
+  inCommit?: PlaceBetween,
+): FileInto | undefined {
+  const opens = {
+    ...files,
+    now: { selected: "commits", files: ["a.txt", "b.txt"], between: undefined, ...now } as const,
+  };
+
+  const commits = {
+    between,
+    places: new Map(inCommit === undefined ? [] : [["t1", inCommit]]),
+  };
+
+  return listedAt({ t1: place }, opens, commits)[0]?.file;
+}
+
+function on(...targets: CommentTarget[]): ThreadPlace {
+  return { kind: "lines", on: targets };
+}
+
+test("a thread stays in the branch's diff, while that's what shows, where it has the thread's line, or what's in its place, in HEAD or the merge base it goes from", () => {
+  const shows = "commits";
+  const committed = { group: "committed", path: "a.txt", shows };
+
+  expect(shownWith(on(inHead(4), inWorktree(5)), {})).toStrictEqual(committed);
+  expect(shownWith(on(inWorktree(5), inBase(3)), {})).toStrictEqual(committed);
+  expect(shownWith(changedTo([inWorktree(5), inHead(4)]), {})).toStrictEqual(committed);
+});
+
+test("a thread goes to the uncommitted changes from the branch's diff where that hasn't its line, or its file, or goes from another merge base than its line's", () => {
+  expect(shownWith(on(inWorktree(5)), {})).toStrictEqual(uncommitted);
+  expect(shownWith(on(inHead(4), inWorktree(5)), { files: ["b.txt"] })).toStrictEqual(uncommitted);
+  expect(
+    shownWith(on(inWorktree(5), { ...inBase(3), base: { ref: "main", commit: "9999ffff" } }), {}),
+  ).toStrictEqual(uncommitted);
+});
+
+test("a thread stays in the changes since the last review, while those show, where the worktree has its line, or what's in its place", () => {
+  const selected = "sinceReview";
+  const since = { group: "committed", path: "a.txt", shows: selected };
+
+  expect(shownWith(on(inHead(4), inWorktree(5)), { selected })).toStrictEqual(since);
+  expect(shownWith(on(inHead(4)), { selected })).toStrictEqual(uncommitted);
+});
+
+test("a thread stays in the diff of the commit selected where that has its line, at the path the commit has the file at", () => {
+  const place = { path: "b.txt", side: "old", line: 7 } as const;
+  const nowhere: ThreadPlace = { kind: "nowhere", why: "gone", path: null };
+  const shown = { group: "committed", path: "b.txt", shows: commit };
+
+  expect(shownWith(on(inWorktree(5)), { selected: commit, between }, place)).toStrictEqual(shown);
+  expect(shownWith(nowhere, { selected: commit, between }, place)).toStrictEqual(shown);
+  expect(shownWith(on(inWorktree(5), inHead(5)), { selected: commit, between })).toStrictEqual(
+    uncommitted,
+  );
+  expect(
+    shownWith(on(inWorktree(5)), { selected: commit, between, files: ["a.txt"] }, place),
+  ).toStrictEqual(uncommitted);
+});
+
+test("a thread is known by where it is in the commits selected only while those have it", () => {
+  const place = { path: "a.txt", side: "old", line: 7 } as const;
+
+  const commits = { between, places: new Map([["t1", place]]) };
+
+  const listed = listedAt({ t1: on(inWorktree(5)), t2: on(inWorktree(6)) }, files, commits);
+
+  expect(listed.map(({ inCommits }) => inCommits)).toStrictEqual([
+    { ...place, between },
+    undefined,
+  ]);
+});
