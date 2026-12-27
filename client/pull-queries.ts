@@ -116,13 +116,15 @@ export function threadsQuery(
         return { read: known, failure: answer };
       }
 
-      const before = await answered(async () => {
+      let read: ThreadsKnown["read"];
+
+      await answered(async () => {
         const { last } = await askLast({ directory, pullRequest });
 
-        return { kind: "last" as const, read: last ?? undefined };
+        read = last ?? undefined;
       });
 
-      return { read: before.kind === "last" ? before.read : undefined, failure: answer };
+      return { read, failure: answer };
     },
     enabled: shows && pullRequest !== undefined,
     refetchInterval: askedEvery,

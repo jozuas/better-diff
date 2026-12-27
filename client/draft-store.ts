@@ -68,7 +68,7 @@ export function draftStore(left: LeftDrafts): DraftStore {
       put(stillWritten(now, { comments, replies }));
     },
     keepAs: (writing) => {
-      if (now.writing !== undefined && now.writing !== writing) {
+      if (now.writing !== undefined) {
         put({ ...now, writing });
       }
     },

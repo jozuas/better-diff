@@ -61,20 +61,22 @@ export interface Drag {
 // Of the lines, one under the other, the one that far down the page: the last whose top isn't below
 // it, so that what shows under a line is the line's, and what's under the last line the last's, or
 // the first, above them all. Looks at as few of their tops as it can, as each is read off the page.
-// None of no lines.
 function lineLevelWith(
-  lines: readonly number[],
+  first: number,
+  others: readonly number[],
   y: number,
   topOf: DraggedPage["topOf"],
-): number | undefined {
-  const half = Math.floor(lines.length / 2);
-  const middle = lines[half];
+): number {
+  const half = Math.floor(others.length / 2);
+  const middle = others[half];
 
-  if (middle === undefined || half === 0) {
-    return middle;
+  if (middle === undefined) {
+    return first;
   }
 
-  return lineLevelWith(topOf(middle) <= y ? lines.slice(half) : lines.slice(0, half), y, topOf);
+  return topOf(middle) <= y
+    ? lineLevelWith(middle, others.slice(half + 1), y, topOf)
+    : lineLevelWith(first, others.slice(0, half), y, topOf);
 }
 
 // What selects the lines from the one the pointer was pressed on, that far down the page, to the
@@ -87,12 +89,13 @@ export function dragOver(
   from: { start: DragStart; y: number },
   page: DraggedPage,
 ): Drag | undefined {
-  const anchor = lineLevelWith(lines, from.y, page.topOf);
+  const [first, ...others] = lines;
 
-  if (anchor === undefined) {
+  if (first === undefined) {
     return undefined;
   }
 
+  const anchor = lineLevelWith(first, others, from.y, page.topOf);
   let head = anchor;
   let isDragged = false;
 
@@ -102,7 +105,7 @@ export function dragOver(
 
   return {
     move: (y) => {
-      const next = lineLevelWith(lines, y, page.topOf) ?? head;
+      const next = lineLevelWith(first, others, y, page.topOf);
 
       if (next !== head) {
         head = next;

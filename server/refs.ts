@@ -184,7 +184,7 @@ export function worktreeOf({ worktree }: Pick<Tip, "worktree">): string | null {
 export function pushedTo(
   tips: readonly Tip[],
   branch: string | null,
-  bases: readonly (string | undefined)[],
+  ...bases: readonly (string | undefined)[]
 ): string | undefined {
   const tip = tips.find(({ ref }) => ref === branch);
   const target = tip?.push === "" && !bases.includes(tip.tracked) ? tip.tracked : tip?.push;

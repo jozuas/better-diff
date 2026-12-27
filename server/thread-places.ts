@@ -283,7 +283,9 @@ function unchangedIn(place: ThreadPlace): string | null {
     return place.path;
   }
 
-  return place.change === undefined ? (place.on[0]?.path ?? null) : null;
+  const on = place.change === undefined ? place.on[0] : undefined;
+
+  return on?.path ?? null;
 }
 
 export async function placeThreads({

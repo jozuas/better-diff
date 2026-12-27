@@ -360,11 +360,7 @@ export async function readComparison({
   const comparedWith = base ?? defaultBase ?? null;
   const { ref, commit } = otherHead ?? worktree;
 
-  const target = pushedTo(
-    sources.tips,
-    ref,
-    candidates.map(([, candidate]) => candidate),
-  );
+  const target = pushedTo(sources.tips, ref, ...candidates.map(([, candidate]) => candidate));
 
   const [pushed, distance] = await Promise.all([
     pushTargetOf(directory, branches, target, { base: comparedWith, head: commit }),

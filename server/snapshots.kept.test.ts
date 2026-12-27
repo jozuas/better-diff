@@ -229,6 +229,29 @@ test("one that a process left as it was still being written goes as others do on
   });
 });
 
+test("nothing stays of a worktree that was still being written an hour ago, as its process was stopped", async () => {
+  await inRepository(async (repository) => {
+    writeFile(repository, ".gitattributes", "slow filter=slow\n");
+    commitAll(repository);
+    writeFile(repository, "slow", "slow\n");
+
+    const { kept, finish } = await keepSlowly(repository);
+
+    later(60);
+
+    const trees = await keepEach(repository, eighteen.slice(0, 4), keepToSend);
+    const left = readdirSync(join(repository, ".git", "better-diff"));
+
+    expect(left).toStrictEqual(["sending"]);
+    expect(stores(repository, "sending").map((name) => name.split("-").at(-1))).toStrictEqual(
+      trees,
+    );
+
+    finish();
+    await Promise.allSettled([kept]);
+  });
+});
+
 test("a worktree that's no longer kept once its review's been sent isn't one reviewed", async () => {
   await inRepository(async (repository) => {
     writeFile(repository, "a", "a\n");

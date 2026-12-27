@@ -28,11 +28,7 @@ async function countOf(
 async function pushedOf(directory: string, branch: string | null): Promise<Tip | undefined> {
   const tips = await tipsOf(directory);
 
-  const pushed = pushedTo(
-    tips,
-    branch,
-    tips.map(({ names }) => names),
-  );
+  const pushed = pushedTo(tips, branch, ...tips.map(({ names }) => names));
 
   const tip = tips.find(({ ref }) => ref === pushed);
   const commit = tip && (await hashOf(directory, tip.commit));

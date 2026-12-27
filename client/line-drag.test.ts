@@ -103,7 +103,7 @@ test("a drag from a number selects its line as it's pressed, and shows each othe
   const { drag, did } = dragFive("number", 125);
 
   drag?.move(139);
-  drag?.move(141);
+  drag?.move(140);
   drag?.move(150);
   drag?.move(500);
   drag?.move(126);
