@@ -111,6 +111,13 @@ export function keepsFocus(panel: string): boolean {
   );
 }
 
+// Whether focus is on the element with the id, or in it.
+export function holdsFocus(id: string): boolean {
+  return (
+    Platform.OS === "web" && document.querySelector(`#${CSS.escape(id)}:focus-within`) !== null
+  );
+}
+
 // Once the caller renders, and no action is `busy`, moves focus to the hunk the panel's keyboard
 // focus holds the place of, if nothing has focus, as once the hunk an action ran on with focus in
 // its bar is gone.

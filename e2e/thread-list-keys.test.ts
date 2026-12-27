@@ -223,6 +223,34 @@ test("T and Shift+T go on from the thread whose row has focus, and N from the re
   await expect(pendingReply(threadOf(page, "ken"), "It's a list")).toBeFocused();
 });
 
+test("the row of the thread T and Shift+T move focus to in the diff scrolls into view", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  const readers = Array.from({ length: 30 }, (_, index) => `reader-${index + 10}`);
+
+  await answerGitHub(
+    page,
+    readers.map((reader) => ({ thread: threadBy(reader), place: onLine(2) })),
+  );
+  await app.openPanel();
+  await showPull(page);
+  await threadRow(page, "reader-10").focus();
+  await page.keyboard.press("Shift+T");
+
+  await expect(threadOf(page, "reader-39")).toBeFocused();
+  await expect(threadRow(page, "reader-39")).toBeInViewport({ ratio: 1 });
+  await expect(threadRow(page, "reader-10")).not.toBeInViewport();
+
+  await page.keyboard.press("t");
+
+  await expect(threadOf(page, "reader-10")).toBeFocused();
+  await expect(threadRow(page, "reader-10")).toBeInViewport({ ratio: 1 });
+});
+
 test("D resolves a thread on its row, which stays where it is, marked Resolved, with focus on it, so that D again undoes it, and moves to its section once focus leaves it", async ({
   app,
   page,

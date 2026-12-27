@@ -1,6 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement, ReactNode } from "react";
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useState } from "react";
 import { View } from "react-native";
 
 import { handled, heard } from "./key-events";
@@ -14,7 +14,7 @@ import { rowEnd, usePullStyles } from "./pull-styles";
 import { RowEndContext } from "./row-end";
 import { rowTint } from "./thread-listing";
 import type { PullPlace } from "./thread-sections";
-import { onMac } from "./web";
+import { holdsFocus, onMac, scrollIntoView } from "./web";
 
 interface RowButtonsProps {
   shown: boolean;
@@ -52,7 +52,8 @@ interface PullRowProps<In extends "pullItem" | "threadItem"> {
   onCommand: (command: CommandIn<In>, own: boolean) => boolean;
   hints: () => Hint[];
   focus: PullFocus;
-  // Whether it's marked as the one last moved to, and whether it's unfolded, where it unfolds.
+  // Whether it's marked as the one last moved to, which scrolls into view as that's elsewhere, and whether
+  // it's unfolded, where it unfolds.
   current: boolean;
   unfolded: boolean | undefined;
   onPress: () => void;
@@ -91,6 +92,13 @@ export function PullRow<In extends "pullItem" | "threadItem">({
   const id = useId();
   const [hovered, setHovered] = useState(false);
   const [width, setWidth] = useState(0);
+
+  // Not as it's pressed, as the press would then land on what's come under the pointer.
+  useLayoutEffect(() => {
+    if (current && !holdsFocus(row)) {
+      scrollIntoView(id);
+    }
+  }, [current, row, id]);
 
   useKeys(row, (event) =>
     handled(heard(keys, event, onMac()), (command) => onCommand(command, event.target?.id === id)),
