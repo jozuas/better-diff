@@ -19,9 +19,9 @@ type Step =
   | { kind: "cancel" };
 
 const step = fc.oneof(
-  askable.map((now): Step => ({ kind: "becomes", now })),
-  fc.boolean().map((isReadable): Step => ({ kind: "press", isReadable })),
-  fc.constant<Step>({ kind: "cancel" }),
+  { weight: 2, arbitrary: askable.map((now): Step => ({ kind: "becomes", now })) },
+  { weight: 4, arbitrary: fc.boolean().map((isReadable): Step => ({ kind: "press", isReadable })) },
+  { weight: 1, arbitrary: fc.constant<Step>({ kind: "cancel" }) },
 );
 
 // Runs the steps, and says of each post which question it answered, by the one that showed then.
@@ -58,6 +58,17 @@ test("nothing's posted but by an answer to a question that showed, which asked o
         expect(now).toStrictEqual({ key: shown });
       }
     }),
+    {
+      examples: [
+        [
+          [
+            { kind: "becomes", now: { key: "a" } },
+            { kind: "press", isReadable: true },
+            { kind: "press", isReadable: true },
+          ],
+        ],
+      ],
+    },
   );
 });
 
