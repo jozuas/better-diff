@@ -62,6 +62,13 @@ export function listFocus(): ListFocus {
   };
 }
 
+// Moves focus to the button that asks to post the review, or while that can't be pressed, and takes none, to
+// the message.
+export function toPostButton({ to }: Pick<ListFocus, "to">): void {
+  to("message");
+  to("post");
+}
+
 // Where focus moves as what's at the place goes from the review, as a comment does once it's deleted,
 // which has those places after its message, in their order: to the one that takes its place, or once
 // it was the last, the one before it, or without any other, the message, rather than its buttons.

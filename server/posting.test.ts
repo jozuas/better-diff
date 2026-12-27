@@ -149,7 +149,7 @@ test(
         { kind: "posted", comments: 1 },
         { isSettled: false, attempt: given.attempt, why: { kind: "posting" } },
         { isSettled: true, came: { kind: "posted", comments: 1, hasMessage: true } },
-        { kind: "stopped", why: "changed" },
+        { kind: "stopped", why: "elsewhere" },
       ]);
       expect(posted()).toMatchObject([{ state: "COMMENTED", body: "Hm" }]);
       expect(pending()).toStrictEqual(nothing);
@@ -175,7 +175,7 @@ test(
 
       await expect(postAll()).resolves.toStrictEqual({
         kind: "stopped",
-        why: "changed",
+        why: "elsewhere",
         url: null,
       });
 

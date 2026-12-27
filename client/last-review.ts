@@ -17,6 +17,19 @@ export function toldLast(
   return told === undefined || branch === undefined ? undefined : reviewedLastOn(told, branch);
 }
 
+// When a review was last sent to an agent from the workspace with the metadata, in milliseconds since 1970,
+// whichever branch was checked out, or 0 before the first.
+export function lastSent(metadata: Metadata | undefined): number {
+  const { reviewed, reviewedOn = {} } = reviewsIn(metadata);
+
+  return Math.max(
+    0,
+    ...[reviewed, ...Object.values(reviewedOn)].flatMap((each) =>
+      each === undefined || each.of === "threads" ? [] : [each.sent],
+    ),
+  );
+}
+
 // The query of the last review on a branch of a workspace, as TanStack Query takes it.
 interface LastReviewQuery {
   queryKey: (string | null)[];

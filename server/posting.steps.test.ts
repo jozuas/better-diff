@@ -99,7 +99,7 @@ test.each<[string, Case]>([
     "it's changed as the review's made",
     {
       meanwhile: [{ to: "keeps", nth: 3, happens: [changesTo(["other"])] }],
-      answer: stopped("changed"),
+      answer: stopped("edited"),
       left: [],
     },
   ],

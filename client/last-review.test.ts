@@ -6,7 +6,14 @@ import type { Metadata } from "../shared/kept-review";
 import type { LastReviews } from "../shared/last-reviewed";
 import { noReview } from "../shared/review";
 import type { ReviewChange } from "../shared/review";
-import { changesOn, keptBy, lastReviewOf, lastReviewQuery, toldLast } from "./last-review";
+import {
+  changesOn,
+  keptBy,
+  lastReviewOf,
+  lastReviewQuery,
+  lastSent,
+  toldLast,
+} from "./last-review";
 
 const reviewed = { tree: "7777aaaa", sent: 1_700_000_000_000 };
 const other = { tree: "9999cccc", sent: 1_700_000_001_000 };
@@ -16,6 +23,23 @@ const elsewhere = "refs/heads/typo";
 const sent: Metadata = keeping({
   review: { ...noReview, reviewedOn: { [branch]: reviewed, [elsewhere]: other } },
   taken: [],
+});
+
+function lastOf(kept: LastReviews): number {
+  return lastSent(keeping({ review: { ...noReview, ...kept }, taken: [] }));
+}
+
+test("a review was last sent to an agent as the latest was from any branch, or from none, but for threads", () => {
+  const threads = { ...reviewed, sent: 1_700_000_009_000, of: "threads" } as const;
+  const { metadata: unknown } = { metadata: undefined };
+
+  expect([
+    lastSent(sent),
+    lastOf({ reviewed: other, reviewedOn: { [branch]: reviewed, [elsewhere]: threads } }),
+    lastOf({ reviewed: threads }),
+    lastOf({}),
+    lastSent(unknown),
+  ]).toStrictEqual([other.sent, other.sent, 0, 0, 0]);
 });
 
 test.each([

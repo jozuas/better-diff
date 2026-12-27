@@ -53,6 +53,7 @@ test.each([
       opened: Date.parse("2026-01-01T00:00:01Z"),
       head: hashOf(repository, "HEAD"),
       base: hashOf(repository, "main"),
+      into: "main",
       isOwn,
       alsoOpen: [],
       pending: null,

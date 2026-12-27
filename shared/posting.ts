@@ -118,12 +118,15 @@ const posting = z.discriminatedUnion("kind", [
     why: z.enum([
       // the viewer has a review pending on GitHub, which Better Diff didn't make here,
       "pending",
-      // another client, or copy of Better Diff, is posting it,
+      // another client, or copy of Better Diff, is posting it, or has,
       "elsewhere",
       // the pull request's commits aren't here, and couldn't be fetched,
       "missing",
       // what's posted would no longer be what the view showed, as once someone's pushed,
       "changed",
+      // or as the review itself is another than the one it's asked to post, as once it's edited, or sent to
+      // an agent, in another window,
+      "edited",
       // whether it was posted, or an earlier try was, can't be told yet, as where GitHub stopped
       // answering, or gh was signed out, in between,
       "unsettled",

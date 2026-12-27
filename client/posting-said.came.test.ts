@@ -8,8 +8,8 @@ import { cameSaid, toldOf, unreadSaid } from "./posting-said";
 
 const url = "https://github.com/octo/sample/pull/12#pullrequestreview-1";
 
-function told(outcome: Outcome, verdict: Verdict = "COMMENT", review = postable()) {
-  return toldOf(outcome, { pullRequest, verdict, review });
+function told(outcome: Outcome, verdict: Verdict = "COMMENT", review = postable(), isSent = false) {
+  return toldOf(outcome, { pullRequest, verdict, review, into: "main", isSent });
 }
 
 const posted: Posting = {
@@ -115,13 +115,14 @@ test("once a review's posted, it says how many threads it resolved, and as somet
 });
 
 test("where something stopped it, it says what, and what to do, with the page to go to for it", () => {
-  const whys = ["pending", "elsewhere", "missing", "changed", "tooFast"] as const;
+  const whys = ["pending", "elsewhere", "missing", "changed", "edited", "tooFast"] as const;
 
   expect(whys.map((why) => told({ kind: "stopped", why, url: null })?.said)).toStrictEqual([
     "Nothing was posted, as you have a review pending on pull request #12 on GitHub. Submit or discard it there first.",
-    "Nothing was posted from here, as another client, or copy of Better Diff, is posting the review.",
+    "Nothing was posted from here, as another client, or copy of Better Diff, is posting the review, or has.",
     "Nothing was posted, as the commits of pull request #12 aren't here, and couldn't be fetched. Try again once GitHub can be reached.",
     "Nothing was posted, as pull request #12, or the files here, changed meanwhile. Look at where the comments go now, and post them again.",
+    "Nothing was posted, as the review was changed meanwhile. Look it over, and post it again.",
     "GitHub is limiting how fast you post. Nothing was posted: try again in a few minutes.",
   ]);
 
@@ -133,6 +134,18 @@ test("where something stopped it, it says what, and what to do, with the page to
     url: undefined,
     isUntilRead: false,
   });
+});
+
+test("where the review was sent to an agent as it was to be posted, it says so, and not that it was changed", () => {
+  const [edited, changed] = (["edited", "changed"] as const).map((why) =>
+    told({ kind: "stopped", why, url: null }, "COMMENT", postable(), true),
+  );
+
+  expect(edited).toMatchObject({
+    severity: "warning",
+    said: "Nothing was posted, as the review was sent to an agent meanwhile.",
+  });
+  expect(changed?.said).toContain("or the files here, changed meanwhile");
 });
 
 test("where GitHub couldn't be asked, or not as who's signed in, nothing was posted, and it says why, and what to do", () => {
@@ -221,6 +234,11 @@ test("where GitHub has no place for a comment's line, or its file, it says whose
     [several, several, other],
     [one, one, other],
     [several, several, other],
+  ]);
+  expect(reasons.map((reason) => told({ kind: "refused", reason })?.into)).toStrictEqual([
+    "main",
+    "main",
+    undefined,
   ]);
 });
 

@@ -82,7 +82,24 @@ export function stillTold(
   return told?.pull === now.pull && !isStill(told, pending, now) ? undefined : told;
 }
 
-// What the review says of it, for the pull request with the key alone.
-export function noticeFor(told: LastTold | undefined, pull: string): ReviewNotice | undefined {
-  return told?.pull === pull ? told.notice : undefined;
+// The same, or where it's that GitHub refused a comment's line, and the pull request turns out to be into
+// another branch since, that, and what to do then.
+function asRead(notice: ReviewNotice, into: string): ReviewNotice {
+  return notice.into === undefined || notice.into === into
+    ? notice
+    : {
+        ...notice,
+        said: `Nothing was posted: the pull request is into ${into} now. Post again without what's marked below.`,
+      };
+}
+
+// What the review says of it, for the pull request with the key alone, as it was last read, if it was.
+export function noticeFor(
+  told: LastTold | undefined,
+  pull: string,
+  read: Pick<ThreadsRead, "into"> | undefined,
+): ReviewNotice | undefined {
+  const notice = told?.pull === pull ? told.notice : undefined;
+
+  return notice && read ? asRead(notice, read.into) : notice;
 }

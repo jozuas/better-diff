@@ -169,6 +169,7 @@ query PullRequestThreads($owner: String!, $name: String!, $number: Int!, $page: 
       createdAt
       headRefOid
       baseRefOid
+      baseRefName
       viewerDidAuthor
       ${openFromHead.selected}
       pending: reviews(first: 50, states: [PENDING]) { nodes { url body } }
@@ -196,6 +197,7 @@ ${threadsFragment}`,
             createdAt: z.string(),
             headRefOid: z.string(),
             baseRefOid: z.string(),
+            baseRefName: z.string(),
             viewerDidAuthor: z.boolean(),
             headRef: openFromHead.schema,
             pending: z.object({
@@ -219,6 +221,7 @@ ${threadsFragment}`,
         opened: Date.parse(pullRequest.createdAt),
         head: pullRequest.headRefOid,
         base: pullRequest.baseRefOid,
+        into: pullRequest.baseRefName,
         isOwn: pullRequest.viewerDidAuthor,
         alsoOpen: othersOpen(pullRequest.url, pullRequest.headRef),
         pending: pullRequest.pending.nodes,

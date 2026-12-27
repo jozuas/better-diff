@@ -156,7 +156,7 @@ async function outdated(
   }
 
   if (!isPending(now, review, attempt.pullRequest)) {
-    return stopped("changed");
+    return stopped("edited");
   }
 
   const mine = await reviews.mine();
@@ -280,8 +280,12 @@ async function post(on: PostingOn, around: AroundServer, input: Input): Promise<
   const review = toPost(input, kept.attempts);
   const isBare = saysNothing(review);
 
-  if (!isPending(kept, review, pullRequest) || (isBare && verdict !== "APPROVE")) {
-    return stopped("changed");
+  if (isBare && verdict !== "APPROVE") {
+    return stopped(review.left.length === 0 ? "edited" : "elsewhere");
+  }
+
+  if (!isPending(kept, review, pullRequest)) {
+    return stopped("edited");
   }
 
   const moved = await misplaced({ ...input, comments: review.comments }, around.placesOf);

@@ -83,7 +83,7 @@ test.each<[string, Stopping]>([
 
         return answer;
       },
-      answer: stopped("changed"),
+      answer: stopped("edited"),
     },
   ],
   [
@@ -95,7 +95,7 @@ test.each<[string, Stopping]>([
 
         return answer;
       },
-      answer: stopped("changed"),
+      answer: stopped("edited"),
     },
   ],
   [
@@ -107,7 +107,7 @@ test.each<[string, Stopping]>([
 
         return answer;
       },
-      answer: stopped("changed"),
+      answer: stopped("edited"),
     },
   ],
   [
@@ -119,7 +119,7 @@ test.each<[string, Stopping]>([
 
         return answer;
       },
-      answer: stopped("changed"),
+      answer: stopped("edited"),
     },
   ],
   [

@@ -13,8 +13,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const before: Told = { here: "1111aaaa", pushed: "1111aaaa", state: undefined };
-const pushed: Told = { here: "2222bbbb", pushed: "2222bbbb", state: undefined };
+const before: Told = { here: "1111aaaa", pushed: "1111aaaa", state: undefined, base: "main" };
+const pushed: Told = { ...before, here: "2222bbbb", pushed: "2222bbbb" };
 
 // What reads the pull request, whose branch is at each of the commits in turn, and then at the last of
 // them, with how often it has.
@@ -43,9 +43,10 @@ const told = fc.constantFrom<Told[]>(
   { ...before, pushed: null },
   { ...before, state: "merged" },
   { ...before, state: "closed" },
+  { ...before, base: "next" },
 );
 
-test("the pull request is read again as often as its branch is somewhere else here, or on its remote, or Paseo says something else has become of it", async () => {
+test("the pull request is read again as often as its branch is somewhere else here, or on its remote, or Paseo says something else has become of it, or that it's into another", async () => {
   await fc.assert(
     fc.asyncProperty(fc.array(told, { minLength: 1, maxLength: 8 }), async (each) => {
       const { reads, ...pushes } = readingOf([undefined]);

@@ -2,9 +2,10 @@ import type { BranchAt } from "../shared/pull-apart";
 import type { PullRequest } from "../shared/pull-request";
 
 // What a pull request read again as it changes is told by: the commits its branch is at here, and what
-// Paseo says has become of it.
+// Paseo says has become of it, and what it's into.
 interface Told extends BranchAt {
   state: PullRequest["state"];
+  base: string | undefined;
 }
 
 // How many milliseconds after what's pushed isn't on the pull request yet, as GitHub takes a while to
@@ -46,8 +47,8 @@ export function readsPushed(read: () => Promise<string | undefined>): ReadsPushe
   }
 
   return {
-    told: ({ here, pushed, state }) => {
-      const now = JSON.stringify([here, pushed, state]);
+    told: ({ here, pushed, state, base }) => {
+      const now = JSON.stringify([here, pushed, state, base]);
       const isMoved = last !== undefined && now !== last;
 
       last = now;

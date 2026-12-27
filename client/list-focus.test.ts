@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { afterDeleted, itemCommand, listFocus } from "./list-focus";
+import { afterDeleted, itemCommand, listFocus, toPostButton } from "./list-focus";
 import type { ItemKeys, ListPlace } from "./list-focus";
 
 // What moves focus in a review, with what it moves it to recorded by name.
@@ -34,6 +34,20 @@ test("focus moves in the review to its message, or a comment it lists, while eac
   focus.to(1);
 
   expect(done).toStrictEqual(["two", "message", "one"]);
+});
+
+test("focus that goes from what's asked before posting ends on the button that asks it, or in the message, where that takes none", () => {
+  const { done, focus, named } = reviewing();
+
+  focus.add("message", named("message"));
+  toPostButton(focus);
+
+  expect(done.at(-1)).toBe("message");
+
+  focus.add("post", named("post"));
+  toPostButton(focus);
+
+  expect(done.at(-1)).toBe("post");
 });
 
 test("once an edit of a comment in the review ends, focus moves back to the comment, in place of where it's edited, once it shows again", () => {

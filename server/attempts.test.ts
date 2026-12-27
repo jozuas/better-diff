@@ -241,7 +241,7 @@ test("that a review's being posted is said at once, and which attempt that is, t
       settle({ ...ask, workspace: "other" }, host),
     ]),
   ).resolves.toStrictEqual([
-    { kind: "stopped", why: "changed", url: null },
+    { kind: "stopped", why: "edited", url: null },
     { isSettled: false, attempt: "one", why: { kind: "posting" } },
     isSettled(null),
   ]);

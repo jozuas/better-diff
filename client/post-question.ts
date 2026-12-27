@@ -77,7 +77,7 @@ export function toAsk(
   const matters = postWarnings({ ...all, uncommitted: 0 });
 
   return {
-    key: JSON.stringify([said, matters, verdict, review, read.head, written]),
+    key: JSON.stringify([said, matters, verdict, review, read.head, read.into, written]),
     said,
     warnings: postWarnings(all),
     verdict,

@@ -123,13 +123,14 @@ function useReading(
   return { known: data, isFetching, onRefresh, onOpened, onMoved };
 }
 
-// Reads the pull request again as its branch moves here, or is pushed, or it's merged, closed or opened
-// again, as Paseo has it.
+// Reads the pull request again as its branch moves here, or is pushed, or it's merged, closed, opened again
+// or into another branch, as Paseo has it.
 function useReadsPushed(
   at: BranchAt | undefined,
-  state: PullRequest["state"],
+  pullRequest: PullRequest | undefined,
   onMoved: Reading["onMoved"],
 ): void {
+  const { state, base } = { ...pullRequest };
   const latest = useLatest(onMoved);
 
   const moves = useMemo(
@@ -144,9 +145,9 @@ function useReadsPushed(
 
   useEffect(() => {
     if (at !== undefined) {
-      moves.told({ ...at, state });
+      moves.told({ ...at, state, base });
     }
-  }, [moves, at, state]);
+  }, [moves, at, state, base]);
   useEffect(() => moves.stop, [moves]);
 }
 
@@ -199,7 +200,7 @@ export function PullRequestRead({
 
   const { apart, at, isAsking } = useApart(directory, known);
 
-  useReadsPushed(at, pullRequest?.state, onMoved);
+  useReadsPushed(at, pullRequest, onMoved);
 
   return (
     <View

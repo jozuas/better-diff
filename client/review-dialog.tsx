@@ -12,7 +12,7 @@ import { InReviewContext } from "./hint-store";
 import { isHeldEnter } from "./key-events";
 import { useCommands, useContextMenu, useKeys, useKeyUp, useTabRound } from "./keyboard";
 import type { CommandIn } from "./keymap";
-import { listFocus } from "./list-focus";
+import { listFocus, toPostButton } from "./list-focus";
 import type { ListFocus } from "./list-focus";
 import { panelPosition } from "./menu";
 import type { Rect } from "./menu";
@@ -96,7 +96,7 @@ function useSubmitting({ view, asking, sent, questions, focus }: SubmittingProps
   function ask(stays: boolean): void {
     setTakesFocus(!stays);
     back.current = returnerTo(focusedElement(), () => {
-      focus.to("post");
+      toPostButton(focus);
     });
   }
 

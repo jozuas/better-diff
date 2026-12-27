@@ -80,7 +80,7 @@ function useLastTold(pull: string, pending: PendingNow): LastTelling {
     setTold(still);
   }
 
-  return { last: noticeFor(still, pull), setTold };
+  return { last: noticeFor(still, pull, read), setTold };
 }
 
 // The verdict to post the review with to the pull request with the key: the one chosen, if one is, which

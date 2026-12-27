@@ -128,24 +128,31 @@ function toPull({ number }: Pick<Named, "number">): string {
 type Stopped = Extract<Outcome, { kind: "stopped" }>["why"];
 
 // Why nothing was posted, where something stopped it, and what to do about it.
-const stops: Record<Exclude<Stopped, "unsettled">, (to: string) => string> = {
+const stops: Record<Exclude<Stopped, "unsettled">, (to: string, isSent: boolean) => string> = {
   pending: (to) =>
     `Nothing was posted, as you have a review pending on ${to} on GitHub. Submit or discard it there first.`,
   elsewhere: () =>
-    "Nothing was posted from here, as another client, or copy of Better Diff, is posting the review.",
+    "Nothing was posted from here, as another client, or copy of Better Diff, is posting the review, or has.",
   missing: (to) =>
     `Nothing was posted, as the commits of ${to} aren't here, and couldn't be fetched. Try again once GitHub can be reached.`,
   changed: (to) =>
     `Nothing was posted, as ${to}, or the files here, changed meanwhile. Look at where the comments go now, and post them again.`,
+  edited: (_to, isSent) =>
+    isSent
+      ? "Nothing was posted, as the review was sent to an agent meanwhile."
+      : "Nothing was posted, as the review was changed meanwhile. Look it over, and post it again.",
   tooFast: () =>
     "GitHub is limiting how fast you post. Nothing was posted: try again in a few minutes.",
 };
 
-// What's posted, and with what.
+// What's posted, and with what, the branch the pull request was into as it was last read, and whether a
+// review was sent to an agent while it was being posted.
 export interface Posted {
   pullRequest: Named;
   verdict: Verdict;
   review: PostableReview;
+  into: string;
+  isSent: boolean;
 }
 
 function same(severity: Severity, said: string): Told {
@@ -198,7 +205,7 @@ const lineRefused = /\b(?:line|path) could not be resolved/iu;
 
 // Why the review wasn't posted, where GitHub refused it, by the reason that gives, and where that's a
 // comment's line, whose that is, which is known of one alone, or a thread's that's gone, what to do.
-function refusedSaid(reason: string, comments: PostableReview["comments"]): Told {
+function refusedSaid(reason: string, { review: { comments }, into }: Posted): Told {
   if (threadGone.test(reason)) {
     return same(
       "error",
@@ -214,12 +221,12 @@ function refusedSaid(reason: string, comments: PostableReview["comments"]): Told
 
   const [only, ...others] = comments;
 
-  return same(
-    "error",
+  const said =
     only === undefined || others.length > 0
       ? "GitHub refused the line of one of the comments, and doesn't say which. Nothing was posted: delete the one it may be, or send the review to an agent instead."
-      : `GitHub refused the comment's line, ${whereSaid({ target: only.comment, path: only.comment.path })}. Nothing was posted.`,
-  );
+      : `GitHub refused the comment's line, ${whereSaid({ target: only.comment, path: only.comment.path })}. Nothing was posted.`;
+
+  return { ...same("error", said), into };
 }
 
 // What to do for a review to be posted, where GitHub couldn't be asked to.
@@ -238,12 +245,12 @@ const unasked: Record<
 // for as long as it isn't.
 function stoppedSaid(
   { why, url }: Extract<Outcome, { kind: "stopped" }>,
-  to: string,
+  { pullRequest, isSent }: Posted,
 ): Told | undefined {
   return why === "unsettled"
     ? undefined
     : {
-        ...same("warning", stops[why](to)),
+        ...same("warning", stops[why](toPull(pullRequest), isSent)),
         url: url ?? undefined,
         isUntilRead: why === "pending",
       };
@@ -284,8 +291,6 @@ export function unreadSaid(failure: GitHubFailure, pullRequest: Named): Told {
 // why it wasn't, and what to do about it. Nothing where it isn't known whether it was, which the review
 // says for as long as it's being found out.
 export function toldOf(outcome: Outcome, posted: Posted): Told | undefined {
-  const { pullRequest, review } = posted;
-
   if (outcome.kind === "lost") {
     return undefined;
   }
@@ -295,12 +300,12 @@ export function toldOf(outcome: Outcome, posted: Posted): Told | undefined {
   }
 
   if (outcome.kind === "stopped") {
-    return stoppedSaid(outcome, toPull(pullRequest));
+    return stoppedSaid(outcome, posted);
   }
 
   return outcome.kind === "refused"
-    ? refusedSaid(outcome.reason, review.comments)
-    : failedSaid(outcome, pullRequest);
+    ? refusedSaid(outcome.reason, posted)
+    : failedSaid(outcome, posted.pullRequest);
 }
 
 function lowered(said: string): string {

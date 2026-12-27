@@ -75,7 +75,7 @@ test("what's asked says whom the message was written to, where that's another th
   ).toStrictEqual(["With your message to #13"]);
 });
 
-test("it's another question once anything that's posted, or that it says, or the pull request's commit, is another, or something's being written", () => {
+test("it's another question once anything that's posted, or that it says, or the pull request's commit, or what that's into, is another, or something's being written", () => {
   function keyOf(given: Partial<typeof review>, whose = other(), written = ""): string {
     return asked(
       toAsk(whose, { kind: "ready", review: { ...review, ...given } }, "COMMENT", {
@@ -95,6 +95,7 @@ test("it's another question once anything that's posted, or that it says, or the
     keyOf({ left: [9] }),
     keyOf({}, other({ viewer: "grace" })),
     keyOf({}, other({ head: "3333cccc" })),
+    keyOf({}, other({ into: "next" })),
     keyOf({}, other({ state: "closed" })),
     keyOf({}, other(), "[1]"),
     asked(toAsk(other(), ready, "APPROVE", saved)).key,

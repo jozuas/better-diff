@@ -46,6 +46,8 @@ export const pullChange = z.object({
   body: z.string().optional(),
   isDraft: z.boolean().optional(),
   isLocked: z.boolean().optional(),
+  // The branch it's into from now on, which its repository has.
+  into: z.string().optional(),
   // What the viewer may do in the repository.
   permission: permissions.optional(),
   // Whether its branch has been deleted.

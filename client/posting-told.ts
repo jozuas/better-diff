@@ -20,6 +20,9 @@ export interface ReviewNotice {
   left?: readonly number[];
   strays?: readonly number[];
   unresolved?: readonly string[];
+  // The branch the pull request was into as GitHub refused a comment's line, which it being into another
+  // since is why of.
+  into?: string;
   // Whether it's so only until GitHub's read again, as how to sign in to it is, and whether it's of an agent
   // the review was sent to.
   isUntilRead?: boolean;

@@ -1,4 +1,4 @@
-import { useRpc } from "@getpaseo/plugin/client";
+import { useRpc, useWorkspace } from "@getpaseo/plugin/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
 import { useContext } from "react";
@@ -10,6 +10,7 @@ import type { Branch } from "./branch-review";
 import { whoseOf } from "./destinations";
 import type { Whose } from "./destinations";
 import type { SendingProps } from "./feedback-sending";
+import { lastSent } from "./last-review";
 import { finding, postStateOf, unreadState } from "./post-state";
 import type { PostState } from "./post-state";
 import { attemptId, endPosting, outcomeOf } from "./posting";
@@ -52,8 +53,9 @@ function usePost(
   onRetry: () => void,
 ): (verdict: Verdict, review: PostableReview) => Promise<void> {
   const post = useRpc(postReviewRpc);
-  const latest = useLatest(props);
   const { directory, workspace, hideWhitespace, branch } = props;
+  const sent = useWorkspace(workspace, ({ metadata }) => lastSent(metadata));
+  const latest = useLatest({ ...props, sent });
 
   return async (verdict, review) => {
     if (!("read" in whose)) {
@@ -84,7 +86,7 @@ function usePost(
         return answer;
       });
 
-      const { attempts, onAllSent } = latest.current;
+      const { attempts, onAllSent, sent: sentSince } = latest.current;
 
       const isOver = endPosting(
         outcome,
@@ -98,7 +100,9 @@ function usePost(
 
       onRetry();
 
-      return { told: toldOf(outcome, { pullRequest, verdict, review }), isOver };
+      const posted = { pullRequest, verdict, review, into: read.into, isSent: sentSince !== sent };
+
+      return { told: toldOf(outcome, posted), isOver };
     });
   };
 }

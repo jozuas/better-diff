@@ -247,10 +247,11 @@ export function gitHubModel(others: Others | undefined): Model {
     },
 
     change: (url, change) => {
-      const { resolved, ...changes } = pullChange.parse(change);
       const pull = pullAt(url);
+      const { resolved, into = pull.base.name, ...changes } = pullChange.parse(change);
 
       Object.assign(pull, changes);
+      pull.base.name = into;
 
       for (const thread of pull.threads) {
         if (thread.id === resolved?.thread) {

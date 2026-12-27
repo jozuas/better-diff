@@ -114,9 +114,11 @@ const threadsRead = z.object({
   body: z.string(),
   // When it was opened, in milliseconds since 1970.
   opened: z.int(),
-  // The commits the pull request's branch is at, and its base was at, as GitHub has them.
+  // The commits the pull request's branch is at, and its base was at, as GitHub has them, and which branch
+  // that is.
   head: hash,
   base: hash,
+  into: z.string(),
   // Whether the viewer opened it, and so can only comment on it.
   isOwn: z.boolean(),
   // The others open from its branch into its repository, each with what it's into, and its page.

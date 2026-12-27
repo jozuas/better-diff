@@ -123,10 +123,29 @@ test("what's said of another pull request than the branch has is kept as it was,
   const none = { comments: [], replies: [] };
 
   expect(stillTold(told, none, { ...unknown, pull: "octo/sample#13" })).toBe(told);
-  expect(noticeFor(told, "octo/sample#13")).toBeUndefined();
-  expect(noticeFor(told, "octo/sample#12")).toBe(told.notice);
-  expect(noticeFor(nothing, "octo/sample#12")).toBeUndefined();
+  expect(noticeFor(told, "octo/sample#13", unread)).toBeUndefined();
+  expect(noticeFor(told, "octo/sample#12", unread)).toBe(told.notice);
+  expect(noticeFor(nothing, "octo/sample#12", unread)).toBeUndefined();
   expect(stillTold(nothing, none, unknown)).toBeUndefined();
+});
+
+function readInto(into: string) {
+  return threadsRead({ into });
+}
+
+test("where GitHub refused a comment's line, and the pull request's read to be into another branch since, that's why, and only then", () => {
+  const refused = toldAs({ into: "main" });
+
+  expect(noticeFor(refused, refused.pull, readInto("next"))).toStrictEqual({
+    ...refused.notice,
+    said: "Nothing was posted: the pull request is into next now. Post again without what's marked below.",
+  });
+  expect(noticeFor(refused, refused.pull, readInto("main"))).toBe(refused.notice);
+  expect(noticeFor(refused, refused.pull, unread)).toBe(refused.notice);
+
+  const other = toldAs();
+
+  expect(noticeFor(other, other.pull, readInto("next"))).toBe(other.notice);
 });
 
 test("once the review closes, what it has shown is over, whatever's left of what was posted", () => {

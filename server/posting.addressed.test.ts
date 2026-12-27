@@ -11,7 +11,7 @@ test(
     await withPending(async ({ keep, postAll, posted, pending }) => {
       keep({ comments: [commentOn(line)], message: "Hm", messageTo: 12 });
 
-      await expect(postAll()).resolves.toMatchObject({ kind: "stopped", why: "changed" });
+      await expect(postAll()).resolves.toMatchObject({ kind: "stopped", why: "edited" });
       expect(posted()).toStrictEqual([]);
       await expect(postAll({ message: "" })).resolves.toMatchObject({
         kind: "posted",
@@ -30,7 +30,7 @@ test.each([1, "agent"] as const)(
     await withPending(async ({ keep, postAll, posted, pending }) => {
       keep({ message: "Hm", messageTo });
 
-      await expect(postAll({ message: "" })).resolves.toMatchObject({ why: "changed" });
+      await expect(postAll({ message: "" })).resolves.toMatchObject({ why: "edited" });
       await expect(postAll()).resolves.toMatchObject({ kind: "posted" });
       expect(posted()).toMatchObject([{ body: "Hm" }]);
       expect(pending().message).toBe("");
