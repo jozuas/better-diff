@@ -74,7 +74,7 @@ test("on the viewer's own pull request, a thread's an agent's turn while one has
   ]);
 });
 
-test("once someone's written in a thread since an agent was sent it, it's the turn it is by that, but while the agent still has it, or needs permission", () => {
+test("once the viewer's written in a thread since an agent was sent it, it's the turn it is by that, but while the agent still has it, or needs permission", () => {
   expect(standings.map((standing) => turnWith({ standing, last: "c1" }))).toStrictEqual([
     "agent",
     "agent",
@@ -85,10 +85,37 @@ test("once someone's written in a thread since an agent was sent it, it's the tu
     "other",
     "other",
   ]);
+});
 
-  const asked = pullThread({ comments: [threadComment({ id: "c2", author: "grace" })] });
+test("once someone else has written in a thread since an agent was sent it, it's the viewer's turn, however far the agent has got, until they've answered that", () => {
+  const asked = pullThread({
+    comments: [threadComment(), threadComment({ id: "c2", author: "grace" })],
+  });
 
-  expect(turnWith({ standing: "finished", last: "c1" }, asked)).toBe("viewer");
+  expect(standings.map((standing) => turnWith({ standing }, asked))).toStrictEqual(
+    standings.map(() => "viewer"),
+  );
+  expect(standings.map((standing) => turnWith({ standing }, asked, 1001))).toStrictEqual([
+    "agent",
+    "agent",
+    "agent",
+    "viewer",
+    "other",
+    "other",
+    "other",
+    "other",
+  ]);
+});
+
+test("a comment GitHub hides doesn't take a thread's turn from the agent that has it", () => {
+  const spammed = pullThread({
+    comments: [threadComment(), threadComment({ id: "c2", author: "grace", hidden: "spam" })],
+  });
+
+  expect([
+    turnWith({ standing: "with" }, spammed),
+    turnWith({ standing: "finished" }, spammed),
+  ]).toStrictEqual(["agent", "viewer"]);
 });
 
 test("a thread the viewer has answered in a reply that's pending since an agent was sent it is no longer theirs, but while the agent still has it, or needs permission", () => {
@@ -176,6 +203,7 @@ test("an agent that failed at a thread is told of until the viewer has answered 
   expect(
     [1000, 1001].map((at) =>
       stuckOn(listed, {
+        viewer: "ada",
         notes: failed,
         answered: new Map([
           ["t1", at],
@@ -186,7 +214,7 @@ test("an agent that failed at a thread is told of until the viewer has answered 
   ).toStrictEqual([["Tests failed", "Docs needs permission"], ["Docs needs permission"]]);
 });
 
-test("agents stuck at threads are each told of once, until someone's written there since, but for permission", () => {
+test("agents stuck at threads are each told of once, until the viewer's written there since, but for permission", () => {
   const listed = listedThreads(
     ["t1", "t2", "t3", "t4", "t5"].map((id) => pullThread({ id, comments: answered.comments })),
     new Map(),
@@ -200,12 +228,16 @@ test("agents stuck at threads are each told of once, until someone's written the
     ["gone", stuckNote("failed", "Build")],
   ]);
 
-  expect(stuckOn(listed, { ...nothing, notes: said }).map(saidWhole)).toStrictEqual([
+  expect(stuckOn(listed, { ...own, ...nothing, notes: said }).map(saidWhole)).toStrictEqual([
     "Docs needs permission",
     "Tests failed",
   ]);
   expect(
+    stuckOn(listed, { viewer: "grace", answered: new Map(), notes: said }).map(saidWhole),
+  ).toStrictEqual(["Docs needs permission", "Tests failed", "Lint failed"]);
+  expect(
     stuckOn(listed, {
+      ...own,
       ...nothing,
       notes: new Map([["t1", handedNote({ standing: "finished", last: "c2" })]]),
     }),

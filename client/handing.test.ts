@@ -2,8 +2,9 @@ import { expect, test } from "vitest";
 
 import type { HandedThread } from "../shared/handed";
 import { handedOne, listed, reader } from "../test/handed";
-import { pullThread } from "../test/pull-threads";
+import { pullThread, threadComment } from "../test/pull-threads";
 import { handedAgain, handedWith } from "./handing";
+import { listedThreads } from "./pull-threads";
 
 const handing = {
   agent: "a1",
@@ -20,7 +21,7 @@ const { viewer } = reader;
 
 // As it was sent, once those were before.
 function sentAfter(path: string, ...kept: HandedThread[]): HandedThread {
-  return handedWith({ thread: pullThread(), path }, handing, { kept, viewer });
+  return handedWith({ thread: pullThread(), path }, handing, { kept });
 }
 
 const plain = { ...went, thread: "t1", last: "c1" };
@@ -32,15 +33,20 @@ test("a thread's kept as sent with the version its file was then, where that's k
   ]);
 });
 
-test("a thread sent again keeps the version its file was as it was sent before, until someone else has written in it since", () => {
+test("a thread sent again keeps the version its file was as it was sent before, whoever has written in it since", () => {
   const version = "100644 aaaa";
 
-  expect(sentAfter("b.txt", handedOne({ version }))).toStrictEqual({ ...plain, version });
   expect(
-    [handedOne({ version, last: "c0" }), handedOne(), handedOne({ version, thread: "t2" })].map(
+    ["c0", "c1"].map((last) => sentAfter("b.txt", handedOne({ version, last }))),
+  ).toStrictEqual([
+    { ...plain, version },
+    { ...plain, version },
+  ]);
+  expect(
+    [handedOne(), handedOne({ version, thread: "t2" })].map(
       (each) => sentAfter("b.txt", each).version,
     ),
-  ).toStrictEqual(["100644 bbbb", "100644 bbbb", "100644 bbbb"]);
+  ).toStrictEqual(["100644 bbbb", "100644 bbbb"]);
 });
 
 const onA = [{ path: "b.txt" }, { path: "a.txt" }];
@@ -62,8 +68,27 @@ test("a review sent to an agent sends it the threads again that it has, or had, 
   expect(again([])).toStrictEqual([]);
 });
 
-test("a thread someone else has written in since it was sent isn't sent again with a review, nor is a resolved one", () => {
-  expect(again([{ last: "c0" }, { thread: "t3" }])).toStrictEqual([]);
+test("a resolved thread isn't sent again with a review", () => {
+  expect(again([{ thread: "t3" }])).toStrictEqual([]);
+});
+
+// A thread of grace's on a.txt, as listed, with what they wrote in it since.
+function wrote(...authors: string[]): ReturnType<typeof listedThreads> {
+  const comments = ["grace", ...authors].map((author, id) =>
+    threadComment({ id: `c${id}`, author }),
+  );
+
+  return listedThreads([pullThread({ comments })], new Map());
+}
+
+test("a thread sent again with a review is kept as sent up to its last comment, but where someone else has written in it since it was sent before, as the review doesn't have that", () => {
+  const before = { kept: [handedOne({ last: "c0" })], viewer };
+
+  expect(
+    [wrote(), wrote(viewer), wrote("grace"), wrote("grace", viewer)].map((each) =>
+      handedAgain(each, onA, handing, before).map(({ last }) => last),
+    ),
+  ).toStrictEqual([["c0"], ["c1"], ["c0"], ["c0"]]);
 });
 
 test("a thread sent again is kept as sent then, as the review went", () => {

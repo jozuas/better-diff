@@ -5,6 +5,7 @@ import type { Reply } from "../shared/replies";
 import { agentNow, handedOne, known, knownOf, listed, reader } from "../test/handed";
 import { pullThread, threadComment } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
+import type { AgentNow } from "./comments";
 import { handedOf, sendAllLook } from "./handed";
 import { listedThreads } from "./pull-threads";
 
@@ -20,15 +21,15 @@ test("sending the unresolved threads leaves out those an agent has, has waiting,
   expect(known([]).all).toStrictEqual(sendsBoth);
   expect(
     [
-      knownOf(),
-      knownOf({ queued: true }),
+      knownOf({ last: "c0" }),
+      knownOf({ queued: true, last: "c0" }),
       knownOf({}, agentNow({ heard: 1200 })),
       known([], {}, new Map([["t1", "Docs pass"]])),
     ].map(({ all }) => all),
   ).toStrictEqual([sendsSecond, sendsSecond, sendsSecond, sendsSecond]);
 });
 
-test("sending the unresolved threads sends again those an agent failed at, never started, or that there's no telling of, or with a comment since", () => {
+test("sending the unresolved threads sends again those an agent failed at, never started, or that there's no telling of, or that it finished with, with a comment since", () => {
   expect(
     [
       knownOf({}, agentNow({ status: "error", heard: 1200 })),
@@ -106,15 +107,45 @@ function sendsOf(
 
 const ended = { at: 9000, failed: false };
 
-test("on the viewer's own pull request, sending the unresolved threads leaves out those they've answered, but one whose agent hasn't finished", () => {
+test("on the viewer's own pull request, sending the unresolved threads leaves out those they've answered, but one an agent has failed at, never started on, or that's gone, as they haven't answered since it was sent", () => {
   expect(sendsOf(true)).toStrictEqual(["Send 2 to agent", "t1", "t2"]);
   expect(sendsOf(false)).toStrictEqual(["Send 3 to agent", "t0", "t1", "t2"]);
   expect(sendsOf(true, [{ ended }])).toStrictEqual(["Send 2 to agent", "t1", "t2"]);
-  expect(sendsOf(true, [{ ended: { ...ended, failed: true } }])).toStrictEqual([
+
+  const failed = { ended: { ...ended, failed: true } };
+
+  expect(sendsOf(true, [{ ...failed, last: "c1" }])).toStrictEqual([
     "Send 3 to agent",
     "t0",
     "t1",
     "t2",
+  ]);
+  expect(sendsOf(true, [failed])).toStrictEqual(["Send 2 to agent", "t1", "t2"]);
+});
+
+// How sending them together is said, on the viewer's own pull request, once the last was sent to an agent
+// that's as given, and answered in a reply pending since then.
+function saidAnswered(at: number, agent: AgentNow | null): string {
+  return handedOf({
+    listed: answered,
+    kept: [handedOne({ thread: "t2", last: "c0", queued: true, after: 500 })],
+    agents: new Map([["a1", agent]]),
+    sending: new Map(),
+    replies: [replyOf({ thread: "t2", answers: { last: "c0", at } })],
+    reader: { viewer, isOwn: true },
+  }).all.label;
+}
+
+test("on the viewer's own pull request, a thread an agent never started on, or that's gone, is sent with the rest until they've answered it in a reply saved since it was sent", () => {
+  const stopped = [agentNow({ heard: 500 }), null];
+
+  expect(stopped.map((agent) => saidAnswered(1000, agent))).toStrictEqual([
+    "Send 2 to agent",
+    "Send 2 to agent",
+  ]);
+  expect(stopped.map((agent) => saidAnswered(1001, agent))).toStrictEqual([
+    "Send 1 to agent",
+    "Send 1 to agent",
   ]);
 });
 
@@ -145,19 +176,19 @@ test("once every thread that isn't answered is with an agent, sending them again
   expect(sendsOf(false, [{}, ...others])).toStrictEqual(["Send all again", "t0", "t1", "t2"]);
 });
 
-test("until it's known who reads the pull request, a thread says whom it was sent to only while nobody has written in it since, and none is answered", () => {
+test("until it's known who reads the pull request, a thread anyone has written in since an agent finished with it is sent with the rest, and none is answered", () => {
   const { reader: unknown } = { reader: undefined };
 
   const { notes, all, isWith } = handedOf({
     listed: answered,
-    kept: [handedOne({ thread: "t0", last: "c0" }), handedOne({ thread: "t2", last: "c0" })],
+    kept: [handedOne({ thread: "t0", last: "c0", ended }), handedOne({ thread: "t2", last: "c0" })],
     agents: new Map(),
     sending: new Map(),
     replies: [replyOf({ thread: "t1", answers: { last: "c2", at: 1 } })],
     reader: unknown,
   });
 
-  expect([...notes.keys()]).toStrictEqual(["t2"]);
+  expect([...notes.keys()]).toStrictEqual(["t0", "t2"]);
   expect(all.threads.map(({ thread }) => thread.id)).toStrictEqual(["t0", "t1"]);
   expect(isWith).toBe(true);
 });

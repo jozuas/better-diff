@@ -1,11 +1,12 @@
 import type { PullThread } from "../shared/pull-threads";
 import { saidWhole } from "./agent-said";
 import type { AgentSaid } from "./agent-said";
+import { isAnsweredSince } from "./answered";
 import type { Answered } from "./answered";
 import { isStuck } from "./handed";
 import type { HandedNote } from "./handed";
 import type { ListedThread } from "./pull-threads";
-import { isHidden, isWaiting, lastOf } from "./thread-turns";
+import { isHidden, isWaiting, isWrittenSince } from "./thread-turns";
 import type { Reader } from "./thread-turns";
 
 // What tells whose turn each of the pull request's threads is, but for what's written in it on GitHub:
@@ -29,34 +30,33 @@ type Turn = "viewer" | "agent" | "other";
 const withAgent = new Set(["sending", "queued", "with"]);
 
 // Whether the viewer has to look at what came of sending a thread to an agent: it needs permission, or
-// it's over, and nobody's written in the thread since it was sent, on GitHub or in a reply that's pending.
+// it's over, and the viewer hasn't written in the thread since it was sent.
 function isBack(
   thread: Pick<PullThread, "id" | "comments">,
-  { standing, last, sent }: HandedNote,
-  answered: Answered,
+  note: HandedNote,
+  turns: Pick<Turns, "viewer" | "answered">,
 ): boolean {
-  const at = answered.get(thread.id) ?? 0;
-
-  return standing === "permission" || (last === lastOf(thread) && at <= sent);
+  return note.standing === "permission" || !isAnsweredSince(thread, note, turns);
 }
 
-// Whose turn a thread is. On the viewer's own pull request, that's an agent's while one has it, and
-// theirs once that's stopped at it, and else by who has the last word in it, which the viewer has once
-// they've a reply pending.
-export function turnOn(thread: PullThread, { notes, answered, ...reader }: Turns): Turn {
+// Whose turn a thread is. On the viewer's own pull request, that's an agent's while one has it, unless
+// someone else has written in it since, which the agent hasn't heard, and the viewer's once that's
+// stopped at it, and else by who has the last word in it, which the viewer has once they've a reply
+// pending.
+export function turnOn(thread: PullThread, turns: Turns): Turn {
   if (isHidden(thread)) {
     return "other";
   }
 
-  const note = reader.isOwn && !thread.isResolved ? notes.get(thread.id) : undefined;
+  const { viewer, isOwn, notes, answered } = turns;
+  const note = isOwn && !thread.isResolved ? notes.get(thread.id) : undefined;
+  const isAsked = isWaiting(thread, turns) && !answered.has(thread.id);
 
   if (note !== undefined && withAgent.has(note.standing)) {
-    return "agent";
+    return isAsked && isWrittenSince(thread, note.last, viewer) ? "viewer" : "agent";
   }
 
-  const isAsked = isWaiting(thread, reader) && !answered.has(thread.id);
-
-  return isAsked || (note !== undefined && isBack(thread, note, answered)) ? "viewer" : "other";
+  return isAsked || (note !== undefined && isBack(thread, note, turns)) ? "viewer" : "other";
 }
 
 // How many of the threads are the turn of each that's counted: none while nobody's known to read them.
@@ -80,12 +80,12 @@ export function turnsOn(
 // since.
 export function stuckOn(
   threads: readonly ListedThread[],
-  { notes, answered }: TurnsHere,
+  turns: Omit<Turns, "isOwn">,
 ): AgentSaid[] {
   const said = threads.flatMap(({ thread }): [string, AgentSaid][] => {
-    const note = notes.get(thread.id);
+    const note = turns.notes.get(thread.id);
 
-    return note !== undefined && isStuck(note) && isBack(thread, note, answered)
+    return note !== undefined && isStuck(note) && isBack(thread, note, turns)
       ? [[saidWhole(note.says), note.says]]
       : [];
   });

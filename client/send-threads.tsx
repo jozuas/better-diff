@@ -100,7 +100,7 @@ function useHanded(
   const [sending, setSending] = useState(noneSent);
   const [failed, setFailed] = useState<readonly Failed[]>([]);
   const inTurn = useMemo(() => oneAfterAnother(), []);
-  const toRead = useMemo(() => agentsToRead(listed, kept, viewer), [listed, kept, viewer]);
+  const toRead = useMemo(() => agentsToRead(listed, kept), [listed, kept]);
 
   const agents = useQueries(
     useMemo(() => agentsNowQueries(server, toRead, shows), [server, toRead, shows]),

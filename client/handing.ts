@@ -3,7 +3,7 @@ import type { ReviewComment } from "./comments";
 import type { Handing } from "./feedback";
 import { sentOf } from "./handed";
 import type { ListedThread } from "./pull-threads";
-import { lastOf } from "./thread-turns";
+import { isWrittenSince, lastOf } from "./thread-turns";
 
 // How much of what an agent's called is kept with each thread it was sent.
 const titleKept = 100;
@@ -22,10 +22,10 @@ type Sent = Pick<ListedThread, "thread" | "path">;
 export function handedWith(
   each: Sent,
   { versions, title, ...went }: Handing,
-  { kept, viewer }: SentBefore,
+  { kept }: Pick<SentBefore, "kept">,
 ): HandedThread {
   const { thread, path } = each;
-  const version = sentOf(each, kept, viewer)?.version ?? versions.get(path);
+  const version = sentOf(each, kept)?.version ?? versions.get(path);
 
   return {
     ...went,
@@ -38,7 +38,8 @@ export function handedWith(
 
 // The threads listed, as they're sent again with a review of the comments that went to the agent they were
 // last sent to, where one of the comments is on their file, while there's something to say of that: what
-// the agent does then is likely about them too.
+// the agent does then is likely about them too. What someone else has written in one since isn't sent with
+// it.
 export function handedAgain(
   listed: readonly Sent[],
   comments: readonly Pick<ReviewComment, "path">[],
@@ -47,10 +48,17 @@ export function handedAgain(
 ): HandedThread[] {
   const paths = new Set(comments.map(({ path }) => path));
 
-  const again = listed.filter(
-    (each) =>
-      paths.has(each.path) && sentOf(each, before.kept, before.viewer)?.agent === handing.agent,
-  );
+  return listed.flatMap((each) => {
+    const was = sentOf(each, before.kept);
 
-  return again.map((each) => handedWith(each, handing, before));
+    if (was?.agent !== handing.agent || !paths.has(each.path)) {
+      return [];
+    }
+
+    const again = handedWith(each, handing, before);
+
+    return isWrittenSince(each.thread, was.last, before.viewer)
+      ? [{ ...again, last: was.last }]
+      : [again];
+  });
 }

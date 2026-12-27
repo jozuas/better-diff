@@ -1,9 +1,10 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
+import type { PullThread } from "../shared/pull-threads";
 import { pullThread, threadComment } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
-import { answeredIn } from "./answered";
+import { answeredIn, isAnsweredSince } from "./answered";
 
 // Who wrote each of a thread's comments, ada reading it, and when each of the replies pending to it was
 // saved, after which of the comments, or one that's gone since.
@@ -60,4 +61,28 @@ test("a reply answers its own thread alone, and none where it doesn't say what i
   ];
 
   expect([...answeredIn(threads, replies, "ada")]).toStrictEqual([["t2", 5]]);
+});
+
+// Whether the viewer has answered the thread since it was sent with that comment its last, in a reply
+// pending to the one with the ID since then, or in it.
+function isAnsweredBy(thread: PullThread, last: string, [to, at]: [string, number]): boolean {
+  const by = { viewer: "ada", answered: new Map([[to, at]]) };
+
+  return isAnsweredSince(thread, { last, sent: 10 }, by);
+}
+
+test("a thread's answered since it was sent once the viewer has written after what was its last comment then, or saved a reply later, whoever else has written", () => {
+  fc.assert(
+    fc.property(said, fc.nat(4), ({ authors }, nth) => {
+      const at = nth % authors.length;
+      const comments = authors.map((author, id) => threadComment({ id: `c${id}`, author }));
+      const thread = pullThread({ comments });
+      const hasWritten = authors.slice(at + 1).includes("ada");
+
+      expect(isAnsweredBy(thread, `c${at}`, ["t2", 20])).toBe(hasWritten);
+      expect(
+        [10, 11].map((then) => isAnsweredBy(thread, `c${at}`, [thread.id, then])),
+      ).toStrictEqual([hasWritten, true]);
+    }),
+  );
 });

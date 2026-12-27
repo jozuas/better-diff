@@ -185,14 +185,15 @@ export function standingOf(
 
   const { viewer, reviews } = read;
   const verdicts = standing(reviews);
+  const turns = turnsOf(read, here);
 
   return [
     ...plain([`#${pullRequest.number}`]),
     ...warnings([wrong, behindSaid(apart)]),
-    ...stuckSaid(stuckOn(listed, here)),
+    ...stuckSaid(stuckOn(listed, turns)),
     ...plain([
       becomeOf(read),
-      ...threadsSaid(listed, turnsOf(read, here), focused),
+      ...threadsSaid(listed, turns, focused),
       ...othersDecided(verdicts, viewer),
     ]),
     ...ownVerdict(verdicts, viewer),

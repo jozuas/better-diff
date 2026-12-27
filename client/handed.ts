@@ -6,7 +6,7 @@ import type { PullThread, ThreadsRead } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import type { TextLook } from "./actions";
 import type { AgentSaid } from "./agent-said";
-import { answeredIn } from "./answered";
+import { answeredIn, isAnsweredSince } from "./answered";
 import type { Answered } from "./answered";
 import { stateOf } from "./comments";
 import type { AgentNow } from "./comments";
@@ -113,16 +113,12 @@ export function isStuck({ standing }: Pick<HandedNote, "standing">): boolean {
 // A thread, wherever it is here.
 type OnGitHub = Pick<ListedThread, "thread">;
 
-// When a thread was last sent, where there's still something to say of that: until it's resolved, or
-// has a comment the agent wasn't sent, by someone other than the viewer.
+// When a thread was last sent, where there's still something to say of that: until it's resolved.
 export function sentOf(
   { thread }: OnGitHub,
   kept: readonly HandedThread[],
-  viewer: string | undefined,
 ): HandedThread | undefined {
-  return thread.isResolved
-    ? undefined
-    : kept.find((each) => each.thread === thread.id && !isWrittenSince(thread, each.last, viewer));
+  return thread.isResolved ? undefined : kept.find((each) => each.thread === thread.id);
 }
 
 function noteOf(sent: HandedThread, agent: AgentNow | null | undefined): HandedNote {
@@ -143,13 +139,13 @@ function noteOf(sent: HandedThread, agent: AgentNow | null | undefined): HandedN
 function notesOf(
   listed: readonly ListedThread[],
   kept: readonly HandedThread[],
-  { agents, sending, reader }: Pick<HandedRead, "agents" | "sending" | "reader">,
+  { agents, sending }: Pick<HandedRead, "agents" | "sending">,
 ): ReadonlyMap<string, HandedNote> {
   return new Map(
     listed.flatMap((each): [string, HandedNote][] => {
       const { id } = each.thread;
       const to = sending.get(id);
-      const sent = sentOf(each, kept, reader?.viewer);
+      const sent = sentOf(each, kept);
 
       if (to !== undefined) {
         const says = { before: "Sending to ", title: `${to}…`, after: "" };
@@ -165,13 +161,9 @@ function notesOf(
 
 // Those last sent to agents whose turns on them haven't ended, as far as is kept, of the threads
 // listed.
-function underWay(
-  listed: readonly OnGitHub[],
-  kept: readonly HandedThread[],
-  viewer: string | undefined,
-): HandedThread[] {
+function underWay(listed: readonly OnGitHub[], kept: readonly HandedThread[]): HandedThread[] {
   return listed.flatMap((each) => {
-    const sent = sentOf(each, kept, viewer);
+    const sent = sentOf(each, kept);
 
     return sent === undefined || sent.ended !== undefined ? [] : [sent];
   });
@@ -184,16 +176,11 @@ interface ToRead {
   sent: number;
 }
 
-// The agents to read, each once, to say how far each has got with the threads listed that it was
-// sent, as the viewer, once that's known, has them listed.
-export function agentsToRead(
-  listed: readonly OnGitHub[],
-  kept: readonly HandedThread[],
-  viewer: string | undefined,
-): ToRead[] {
+// The agents to read, each once, to say how far each has got with the threads listed that it was sent.
+export function agentsToRead(listed: readonly OnGitHub[], kept: readonly HandedThread[]): ToRead[] {
   const last = new Map<string, number>();
 
-  for (const { agent, sent } of underWay(listed, kept, viewer)) {
+  for (const { agent, sent } of underWay(listed, kept)) {
     last.set(agent, Math.max(sent, last.get(agent) ?? 0));
   }
 
@@ -220,11 +207,10 @@ function endingsOf({
   listed,
   kept,
   agents,
-  reader,
-}: Omit<HandedRead, "sending" | "replies">): HandedChange[] {
+}: Pick<HandedRead, "listed" | "kept" | "agents">): HandedChange[] {
   const endings = new Map<string, HandedChange>();
 
-  for (const under of underWay(listed, kept, reader?.viewer)) {
+  for (const under of underWay(listed, kept)) {
     const { agent, sent } = under;
     const now = agents.get(agent) ?? null;
 
@@ -251,9 +237,8 @@ function withAgents(
   listed: readonly OnGitHub[],
   kept: readonly HandedThread[],
   agents: AgentsNow,
-  viewer: string | undefined,
 ): HandedThread[] {
-  return underWay(listed, kept, viewer).filter((sent) => {
+  return underWay(listed, kept).filter((sent) => {
     const standing = standingOf(sent, agents.get(sent.agent));
 
     return standing === "queued" || standing === "with" || standing === "permission";
@@ -266,11 +251,10 @@ export function withAgentsSince(
   threads: readonly PullThread[],
   kept: readonly HandedThread[],
   agents: AgentsNow,
-  viewer: string | undefined,
 ): number | undefined {
   const listed = threads.map((thread) => ({ thread }));
 
-  return withAgents(listed, kept, agents, viewer)
+  return withAgents(listed, kept, agents)
     .map(({ sent }) => sent)
     .toSorted((one, other) => one - other)
     .at(0);
@@ -279,12 +263,12 @@ export function withAgentsSince(
 // The versions the files of the threads read were as they were last sent, by the threads' IDs, where
 // they're known, and the agents' turns on them have ended, while there's something to say of those.
 export function versionsSent(
-  read: Pick<ThreadsRead, "threads" | "viewer"> | undefined,
+  read: Pick<ThreadsRead, "threads"> | undefined,
   kept: readonly HandedThread[],
 ): ReadonlyMap<string, string> {
   return new Map(
     read?.threads.flatMap((thread) => {
-      const sent = sentOf({ thread }, kept, read.viewer);
+      const sent = sentOf({ thread }, kept);
 
       return sent?.ended === undefined || sent.version === undefined
         ? []
@@ -293,15 +277,24 @@ export function versionsSent(
   );
 }
 
-// What of a thread sent there's nothing to send again: that an agent has it, or is being sent it, or
-// has finished with it, and nobody but the viewer has written in it since.
-const settled = new Set<Standing | undefined>([
-  "sending",
-  "queued",
-  "with",
-  "permission",
-  "finished",
-]);
+// How far an agent has got with a thread while it still has it, or is being sent it.
+const having = new Set<Standing>(["sending", "queued", "with", "permission"]);
+
+// Whether there's nothing in a thread to send an agent, by what it says of the last it was sent to: that
+// still has it, or has finished with it, and nobody but the viewer has written in it since.
+function isSent(
+  { thread }: OnGitHub,
+  { notes }: Pick<Handed, "notes">,
+  viewer: string | undefined,
+): boolean {
+  const note = notes.get(thread.id);
+
+  return (
+    note !== undefined &&
+    (having.has(note.standing) ||
+      (note.standing === "finished" && !isWrittenSince(thread, note.last, viewer)))
+  );
+}
 
 // What sends the threads that aren't resolved, of those listed: which it sends, whether that's again,
 // and what it's called.
@@ -318,30 +311,36 @@ export function sendAllLook({ isAgain }: Pick<SendAll, "isAgain">, isOwn: boolea
 }
 
 // Whether a thread's done with here, on the viewer's own pull request, and waits for who reviews it: the
-// viewer has the last word in it, on GitHub or pending, and there's no agent that was sent it and hasn't
-// finished.
+// viewer has the last word in it, on GitHub or pending, and the agent it was last sent to has finished with
+// it, or has stopped at it without, and they've written in it since.
 function isSettled(
   thread: PullThread,
   { notes, answered }: Pick<Handed, "notes" | "answered">,
   reader: Reader | undefined,
 ): boolean {
+  if (reader?.isOwn !== true || (isWaiting(thread, reader) && !answered.has(thread.id))) {
+    return false;
+  }
+
   const note = notes.get(thread.id);
-  const isOver = note === undefined || note.standing === "finished";
 
   return (
-    isOver && reader?.isOwn === true && (answered.has(thread.id) || !isWaiting(thread, reader))
+    note === undefined ||
+    note.standing === "finished" ||
+    (!having.has(note.standing) &&
+      isAnsweredSince(thread, note, { viewer: reader.viewer, answered }))
   );
 }
 
-// Those that aren't answered, that no agent has, or has had, since someone else last wrote in them, but
-// for one that failed at it, or once there's none, all of them again.
+// Those that aren't answered, that no agent has, or has finished with since someone else last wrote in
+// them, or once there's none, all of them again.
 function sendAllOf(
   listed: readonly ListedThread[],
   handed: Pick<Handed, "notes" | "answered">,
   reader: Reader | undefined,
 ): SendAll {
   const open = unresolvedOf(listed).filter(({ thread }) => !isSettled(thread, handed, reader));
-  const left = open.filter(({ thread }) => !settled.has(handed.notes.get(thread.id)?.standing));
+  const left = open.filter((each) => !isSent(each, handed, reader?.viewer));
 
   return left.length === 0
     ? { threads: open, isAgain: true, label: "Send all again" }
@@ -385,6 +384,6 @@ export function handedOf(read: HandedRead): Handed {
     notes,
     answered,
     all: sendAllOf(listed, { notes, answered }, reader),
-    isWith: withAgents(listed, kept, agents, reader?.viewer).length > 0,
+    isWith: withAgents(listed, kept, agents).length > 0,
   };
 }

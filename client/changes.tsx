@@ -32,12 +32,8 @@ type Listed = RpcOutput<typeof changesRpc>;
 const noThreads: readonly PullThread[] = [];
 
 // When the first of the pull request's threads that an agent of the workspace still has was sent, if
-// any has some, as far as what shows the threads has read of the agents, by who reads the threads.
-function useWithAgentsSince(
-  workspace: string,
-  viewer: string | undefined,
-  threads = noThreads,
-): number | undefined {
+// any has some, as far as what shows the threads has read of the agents.
+function useWithAgentsSince(workspace: string, threads = noThreads): number | undefined {
   const paseo = usePaseo();
   const { threads: kept } = useContext(KeptHandedContext);
   const server = useMemo(() => agentServer(paseo, workspace), [paseo, workspace]);
@@ -47,16 +43,15 @@ function useWithAgentsSince(
       agentsToRead(
         threads.map((thread) => ({ thread })),
         kept,
-        viewer,
       ),
-    [threads, kept, viewer],
+    [threads, kept],
   );
 
   const agents = useQueries(
     useMemo(() => agentsNowQueries(server, toRead, false), [server, toRead]),
   );
 
-  return withAgentsSince(threads, kept, agents, viewer);
+  return withAgentsSince(threads, kept, agents);
 }
 
 // Whether something has been read for longer than a tab waits for it.
@@ -100,7 +95,7 @@ function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps
   const isLate = useLate(isAwaited(pull));
   const awaited = useMemo(() => ({ ...pull, isLate }), [pull, isLate]);
   const box = useMemo(() => boxFocus(), []);
-  const withAgents = useWithAgentsSince(workspace, read?.viewer, read?.threads);
+  const withAgents = useWithAgentsSince(workspace, read?.threads);
 
   const reviews = useMemo(
     () => reviewsMade(review.reviewed, pull, withAgents),

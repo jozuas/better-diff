@@ -24,3 +24,15 @@ export function answeredIn(
 
   return answered;
 }
+
+// Whether the viewer has written in a thread since it was sent to an agent, with the last comment it had
+// then by its ID: on GitHub, or in a reply that's pending.
+export function isAnsweredSince(
+  { id, comments }: Pick<PullThread, "id" | "comments">,
+  { last, sent }: { last: string; sent: number },
+  { viewer, answered }: { viewer: string; answered: Answered },
+): boolean {
+  const since = comments.slice(comments.findIndex((each) => each.id === last) + 1);
+
+  return since.some(({ author }) => author === viewer) || (answered.get(id) ?? 0) > sent;
+}

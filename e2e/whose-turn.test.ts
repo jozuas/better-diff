@@ -95,7 +95,7 @@ async function colorOf(text: Locator): Promise<string> {
   return color;
 }
 
-test("an agent that needs permission to go on with a thread, or failed at it, says so in its row and in the bar under the diff, in the warning color, and the thread waits for the viewer, until it goes on, or someone's written there since", async ({
+test("an agent that needs permission to go on with a thread, or failed at it, says so in its row and in the bar under the diff, in the warning color, and the thread waits for the viewer, until it goes on, or the viewer has written there since", async ({
   agents,
   app,
   page,

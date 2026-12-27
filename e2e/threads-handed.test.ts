@@ -134,7 +134,7 @@ test("a thread queued behind a turn that's stopped says the agent hasn't started
   await expect(buttonIn(pullIn(page), "Send 2 to agent")).toBeVisible();
 });
 
-test("a thread's resolving, or someone else's comment on it since, takes away which agent it was sent to", async ({
+test("a thread's resolving takes away which agent it was sent to, and someone else's comment on it since doesn't", async ({
   agents,
   app,
   page,
@@ -164,7 +164,8 @@ test("a thread's resolving, or someone else's comment on it since, takes away wh
   await page.reload();
 
   await expect(threadOf(page, "linus")).toContainText("Why later?");
-  await expect(threadOf(page, "linus")).not.toContainText("Reviewer");
+  await expect(threadOf(page, "linus")).toContainText("Reviewer finished");
+  await expect(threadOf(page, "grace")).not.toContainText("Reviewer");
 });
 
 test("the button over the threads in the Pull request tab sends those no agent has had, and says how many, and once there's none, all again", async ({
