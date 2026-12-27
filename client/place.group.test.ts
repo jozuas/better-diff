@@ -263,6 +263,23 @@ test("in a group's view with what's over the diffs at its top, the line that has
   }
 });
 
+test("in a group's view with what's over the diffs at its top, the line a box is under stays in place as the box, which had focus, goes", () => {
+  const { page, file, kept, render } = underOverview(300);
+  const under = page.rows.findIndex(({ id }) => id === file.ids[1]) + 1;
+
+  page.rows.splice(under, 0, { id: "box", height: 100 });
+  page.focused = "box";
+  scrollToElement(page, "over", 150);
+  kept.moved();
+
+  const before = offsetOfLine(page, file, "b");
+
+  page.rows = page.rows.filter(({ id }) => id !== "box");
+  render();
+
+  expect(offsetOfLine(page, file, "b")).toBe(before);
+});
+
 test("in a group's view, the diffs stay in place as what's over them is read again, while a bar of theirs that's stuck over them at the view's top has focus", () => {
   for (const height of [200, 700]) {
     for (const focused of ["file bar", "bar of a.txt"]) {

@@ -263,21 +263,99 @@ test("a view that keeps a box shown anew in place lets go of it once it's scroll
   expect(page.offsetOf("box")).toBe(before + 10);
 });
 
-test("a view scrolled up to show a box that opens stays there", () => {
-  const { page, put, kept, settle } = boxed(...lines, 50);
+test("a view scrolled up to show a box that opens stays there, whether something else had focus before or nothing", () => {
+  for (const focused of ["bar of a.txt", undefined]) {
+    const { page, put, kept, settle } = boxed(...lines, 50);
 
-  page.focused = "bar of a.txt";
+    page.focused = focused;
+    kept.moved();
+    put(["a", "x", "b", "c"], ["d"]);
+    page.element += 1;
+    page.focused = "box";
+    page.scrollBy(-20);
+
+    const shown = page.offsetOf("box");
+
+    settle();
+
+    expect(page.offsetOf("box")).toBe(shown);
+  }
+});
+
+test("a view scrolled as it keeps the box in place keeps it where that puts it from then on, whatever changes before the next frame", () => {
+  const { page, before, put, kept, settle, frame } = boxed(...lines, 0);
+
+  put(...lines, [100]);
+  settle();
+  page.scrollBy(-30);
   kept.moved();
-  put(["a", "x", "b", "c"], ["d"]);
-  page.element += 1;
-  page.focused = "box";
-  page.scrollBy(-20);
-
-  const shown = page.offsetOf("box");
-
+  put(...lines, [140]);
+  frame();
   settle();
 
-  expect(page.offsetOf("box")).toBe(shown);
+  expect(page.offsetOf("box")).toBe(before + 30);
+});
+
+test("a view that hears focus move once it no longer keeps the box in place keeps it where it is by then", () => {
+  const { page, before, put, kept, render } = boxed(...lines, 0);
+
+  put(...lines, [40]);
+  kept.moved();
+  put(...lines, [90]);
+  render();
+
+  expect(page.offsetOf("box")).toBe(before + 40);
+});
+
+test("a view that keeps the line at its top in place, with focus on nothing in it, goes on as it hears itself scroll", () => {
+  const { page, put, kept, settle, frame } = boxed(["a", "b", "c"], ["d"], lineHeight + 5);
+
+  page.focused = undefined;
+  kept.moved();
+  put(["a", "b", "c"], ["d"], [100]);
+  settle();
+  kept.moved();
+
+  const file = put(["a", "b", "c"], ["d"], [140]);
+
+  frame();
+
+  expect(offsetOfLine(page, file, "b")).toBe(-5);
+});
+
+// How many frames a view keeps a box in place for once it has settled so many times before the first.
+function framesAfter(settled: number): number {
+  const { settle, frame } = boxed(...lines, 0);
+
+  for (let time = 0; time < settled; time += 1) {
+    settle();
+  }
+
+  let frames = 0;
+
+  while (frame()) {
+    frames += 1;
+  }
+
+  return frames;
+}
+
+test("the box stays in place for as many frames though the view settles again before the first of them", () => {
+  expect(framesAfter(2)).toBe(framesAfter(1));
+});
+
+test("a view that shows nothing for a while as it keeps a box in place is at its top after", () => {
+  const { page, put, kept, settle, frame } = boxed(...lines, 50);
+
+  put(...lines, [100]);
+  settle();
+  page.rows = [];
+  kept.moved();
+  frame();
+  put(...lines);
+  settle();
+
+  expect(page.scrollTop()).toBe(0);
 });
 
 test("a view rendered again while it keeps the box in place goes on doing so, in one frame at a time", () => {
