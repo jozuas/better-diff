@@ -1,5 +1,5 @@
 import { isInItsBox, startedFrom } from "./being-written";
-import type { BeingWritten, Held } from "./being-written";
+import type { BeingWritten, Held, Placed } from "./being-written";
 import type { DraftStore } from "./draft-store";
 import type { KeyboardFocus } from "./focus";
 import type { FileInto } from "./focus-into";
@@ -7,12 +7,12 @@ import type { ReviewKeys } from "./review-keys";
 
 type Focus = Pick<KeyboardFocus, "stayOnComment" | "backToComment" | "toComment" | "toSidebar">;
 
-// Where what's being written shows, as moving focus to it finds it.
+// Where what's being written shows, or a comment or a thread, as moving focus to it finds it.
 export interface DraftPlace {
-  // The file whose diff shows what's written, if one that's listed does, or likely does, while it's
-  // still being read which does, and what opens it.
-  fileOf: (writing: BeingWritten) => FileInto | undefined;
-  isReading: (writing: BeingWritten) => boolean;
+  // The file whose diff shows it, if one that's listed does, or likely does, while it's still being read
+  // which does, and what opens it.
+  fileOf: (placed: Placed) => FileInto | undefined;
+  isReading: (placed: Placed) => boolean;
   onOpen: (file: FileInto) => void;
   // What closes the review, and shows the pull request's tab.
   keys: Pick<ReviewKeys, "close">;

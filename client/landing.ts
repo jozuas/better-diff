@@ -47,10 +47,12 @@ export function basesGiven(
   };
 }
 
-// What a tab has open, what listed that, as the tab compared it, whether it still starts, and whether
-// what it opened as it did is still the last thing opened, rather than what someone has since.
+// What a tab has open, and had last, once nothing is, what listed that, as the tab compared it, whether
+// it still starts, and whether what it opened as it did is still the last thing opened, rather than what
+// someone has since.
 export interface Opened {
   open: Open | undefined;
+  last: Open | undefined;
   listed: ListedOf | undefined;
   starts: boolean;
   landed: boolean;
@@ -60,10 +62,16 @@ export interface Opened {
 export function openedAs({ open, selected }: Pick<Shown, "open" | "selected">): Opened {
   return {
     open,
+    last: open,
     listed: undefined,
     starts: open === undefined && selected === undefined,
     landed: false,
   };
+}
+
+// The same, once someone has it open that, or nothing.
+export function openedBy(was: Opened, next: Open | undefined): Opened {
+  return { ...was, open: next, last: next ?? was.last, starts: false, landed: false };
 }
 
 // What a tab opens the first of: what lists it, once it's read, what it opens in place of that, if
@@ -135,8 +143,8 @@ export function openingOf(
 // they're listed of another base or head than the tab `compared`, the first file the sidebar lists,
 // as on opening Better Diff. What the opening opens is open in place of all that, once it opens
 // something. Whatever opens, or is opened, is as what's selected in Commits lists it. The same as it
-// was, until any of it changes, and while focus is `held` in the box of what's being written, which
-// what's open shows, once something is.
+// was, until any of it changes, and while focus is `held` in a box under a line, which what's open
+// shows, once something is.
 export function openedNow(
   was: Opened,
   opening: Started,
@@ -156,6 +164,7 @@ export function openedNow(
     ? was
     : {
         open,
+        last: open ?? was.last,
         listed: next ?? was.listed,
         starts,
         landed: was.landed || (was.starts && !starts),

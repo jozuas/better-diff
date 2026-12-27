@@ -85,12 +85,11 @@ interface ReviewingProps extends ReviewProviderProps {
 }
 
 // What shows what's being written.
-interface WritingIn extends PlacedIn {
+interface WritingIn extends Omit<PlacedIn, "writing"> {
   open: Open | undefined;
   threads: PullThreads;
   // What's being written on a line of the file at the path, as its diffs show it.
   commentsIn: (path: string) => Pick<FileComments, "editing">;
-  comments: readonly ReviewComment[];
   onChange: ReviewProviderProps["onChange"];
 }
 
@@ -113,7 +112,7 @@ function useWriting(
   const pull = useContext(PullReadContext);
   const kept = useContext(KeptRepliesContext);
   const { say } = useContext(AnnouncerContext);
-  const place = draftPlace(shown, pull, kept);
+  const place = draftPlace({ ...shown, writing: draft.writing, comments }, pull, kept);
 
   function setAside({ writing, text }: Held): void {
     if ("target" in writing) {
@@ -145,7 +144,7 @@ function useWriting(
 
   const { onLines } = shown.threads;
 
-  useFollowedBox({ drafts, draft }, place, open);
+  useFollowedBox(drafts, place, open);
   useSetAside(
     drafts,
     (isShown) => isNowhere(draft, { ...place, isShown, commentsIn, onLines }),

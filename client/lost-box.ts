@@ -5,12 +5,13 @@ import { Platform } from "react-native";
 
 import type { Held } from "./being-written";
 import { BoxFocusContext, typedInto } from "./box-focus";
-import type { BoxFocus } from "./box-focus";
+import type { BoxFocus, Gone } from "./box-focus";
 import { lostFor, whileUnknown } from "./box-followed";
 import type { Opens } from "./box-followed";
+import type { PlaceNow } from "./draft-place";
 import type { DraftStore } from "./draft-store";
-import type { Drafting } from "./drafting";
-import type { FileInto } from "./focus-into";
+import { KeyboardFocusContext } from "./focus";
+import type { KeyboardFocus } from "./focus";
 import type { Open } from "./groups";
 import { takesText } from "./key-events";
 import type { PageKeyboardEvent } from "./keyboard";
@@ -44,7 +45,8 @@ type Written = Pick<DraftStore, "written" | "onWrite">;
 
 // Has what's typed go into what's being written while focus is lost from its box, and any other key do
 // nothing, until the function it gives is called. Focus that's in another text field by then, or a press
-// of the pointer, is the person's own doing, so that it isn't lost any more.
+// of the pointer, or of a key while it's lost from anything else, is the person's own doing, so that it
+// isn't lost any more.
 function typingIn(box: BoxFocus, drafts: Written): () => void {
   function hear(event: PageKeyDown): void {
     const caret = box.caret();
@@ -80,13 +82,15 @@ function typingIn(box: BoxFocus, drafts: Written): () => void {
   };
 }
 
-// Has what's typed go so, each time focus is lost, from the moment it is, until the function it gives is
-// called.
+// Has what's typed go so, each time focus is lost and nowhere else, from the moment it is, until the
+// function it gives is called.
 function typingOnLost(box: BoxFocus, drafts: Written): () => void {
   let stop: (() => void) | undefined;
 
   const forget = box.subscribe(() => {
-    if (box.isLost() && Platform.OS === "web") {
+    const lost = box.lost();
+
+    if (lost?.isAway === false && Platform.OS === "web") {
       stop ??= typingIn(box, drafts);
     } else {
       stop?.();
@@ -114,7 +118,7 @@ function after(milliseconds: number | undefined, act: () => void): () => void {
 }
 
 // Opens the file, if any, after as many milliseconds as it's to be, once each time it's another's.
-function useOpened(opens: Opens | undefined, onOpen: (file: FileInto) => void): void {
+function useOpened(opens: Opens | undefined, onOpen: DraftPlace["onOpen"]): void {
   const file = opens && JSON.stringify(opens.file);
   const wait = opens?.after;
 
@@ -133,30 +137,81 @@ function useOpened(opens: Opens | undefined, onOpen: (file: FileInto) => void): 
   );
 }
 
-// While focus is lost from the box of what's being written, as that went from the page other than by the
-// person's own doing, as an agent commits its line: what's typed on goes into it, and the diff that shows
-// its line now opens, where the box takes focus back, or once that's given up, does nothing, until whoever
-// types it pauses.
+// What shows the file, for the box that's lost to show in it: with focus in it, but where that has moved on
+// from the panel. What's being written takes that itself.
+function opener(
+  { key, isAway }: Gone,
+  focus: Pick<KeyboardFocus, "toComment" | "showComment">,
+  onOpen: DraftPlace["onOpen"],
+): DraftPlace["onOpen"] {
+  return (file) => {
+    function open(): void {
+      onOpen(file);
+    }
+
+    if (key === "draft") {
+      open();
+    } else if (isAway) {
+      focus.showComment(key, file);
+      open();
+    } else {
+      focus.toComment(key, file, open);
+    }
+  };
+}
+
+// While focus is lost from a box under a line, as that went from the page other than by the person's own
+// doing, as an agent commits its line: what's typed on goes into what's being written, and the diff that
+// shows its line now opens, where the box takes focus back, or once that's given up, does nothing, until
+// whoever types it pauses.
 export function useFollowedBox(
-  { drafts, draft }: Pick<Drafting, "drafts" | "draft">,
-  place: Pick<DraftPlace, "fileOf" | "isReading" | "onOpen">,
+  drafts: Written,
+  place: Pick<PlaceNow, "placedOf" | "fileOf" | "isReading" | "onOpen">,
   open: Open | undefined,
 ): void {
   const box = useContext(BoxFocusContext);
-  const isLost = useSyncExternalStore(box.subscribe, box.isLost);
-  const lost = isLost ? lostFor(draft.writing, place, open) : undefined;
+  const focus = useContext(KeyboardFocusContext);
+  const gone = useSyncExternalStore(box.subscribe, box.lost);
+  const lost = gone && lostFor(gone.key, place.placedOf(gone.key), place, open);
   const patience = lost?.patience;
 
   useEffect(() => typingOnLost(box, drafts), [box, drafts]);
-  useOpened(lost?.opens, place.onOpen);
+  useEffect(() => {
+    if (gone?.isAway === false && gone.key !== "draft") {
+      focus.stayOnComment(gone.key);
+    }
+  }, [focus, gone]);
+  useOpened(lost?.opens, gone === undefined ? place.onOpen : opener(gone, focus, place.onOpen));
   useEffect(
     () =>
       after(patience, () => {
-        ignoreTypedOn();
+        if (box.caret() !== undefined) {
+          ignoreTypedOn();
+        }
+
         box.leave();
       }),
     [box, patience],
   );
+}
+
+interface HeldBox {
+  // Whether focus is in a box under a line, or lost from it, so that what the view shows stays.
+  held: boolean;
+  // The same as `act`, as the person's own doing, which has the view show something else.
+  leaving: <Given>(act: (given: Given) => void) => (given: Given) => void;
+}
+
+export function useHeldBox(): HeldBox {
+  const box = useContext(BoxFocusContext);
+
+  return {
+    held: useSyncExternalStore(box.subscribe, box.isHeld),
+    leaving: (act) => (given) => {
+      box.opens();
+      act(given);
+    },
+  };
 }
 
 // Once nothing's been able to show what's being written for a while, by whether its box shows, sets it

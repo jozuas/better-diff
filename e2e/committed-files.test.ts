@@ -196,7 +196,7 @@ test("opening Better Diff opens the first file Files lists, or where nothing's u
   expect(status(repository)).toBe("");
 });
 
-test("staging the last unstaged file moves the view on to it in STAGED FILES, never on to COMMITTED FILES, and once it's committed, which moves HEAD and leaves nothing uncommitted, COMMITS's heading is selected, and the first committed file opens", async ({
+test("staging the last unstaged file moves the view on to it in STAGED FILES, never on to COMMITTED FILES, and once it's committed, which moves HEAD and leaves nothing uncommitted, COMMITS's heading is selected, and it opens there", async ({
   app,
   page,
   repository,
@@ -215,7 +215,7 @@ test("staging the last unstaged file moves the view on to it in STAGED FILES, ne
 
   runGit(repository, ["commit", "--quiet", "--message", "Change b"]);
 
-  await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
+  await expect(fileBar(page, "COMMITTED b.txt")).toBeVisible();
   await expect(group(page, "COMMITTED FILES (3)")).toHaveText(["a.txt", "b.txt", "src/c.txt"]);
   await expect(committedBars(page)).toHaveCount(1);
   expect(status(repository)).toBe("");

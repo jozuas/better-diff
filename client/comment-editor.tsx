@@ -109,8 +109,10 @@ function useDraftInput(
     box.shows();
 
     return () => {
+      const left = caretIn(id);
+
       remove();
-      box.goes(caretIn(id));
+      box.goes({ key: "draft", id }, left && { caret: left, isAway: false });
     };
   }, [focus, box, id, toInput, showWhole]);
 
@@ -295,7 +297,7 @@ export function CommentEditor({
         }}
         onFocus={() => {
           setFocused(true);
-          box.enter();
+          box.enter({ key: "draft", id });
         }}
         onBlur={() => {
           setFocused(false);

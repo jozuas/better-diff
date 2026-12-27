@@ -1,6 +1,7 @@
 import { createContext } from "react";
 
 import { added } from "./added";
+import type { CommentKey } from "./focus-into";
 
 // Where in a text box the caret is, or what's selected in it starts and ends.
 export interface Caret {
@@ -8,23 +9,45 @@ export interface Caret {
   end: number;
 }
 
-// Whether the box of what's being written in a view, which has one, shows, and focus is in it: while
-// it is, what the view shows stays, and once the box goes from the page with focus in it, other than by
-// the person's own doing, as an agent's commit takes its line from the diff that shows, focus is lost,
-// until the box shows again, or that's given up. What's typed on meanwhile is typed into what's being
-// written.
+// A box under a line: that of what's being written, of which a view has one, or a comment, a reply or a
+// thread, by its key, and the element's id, as more than one can have the same.
+interface UnderLine {
+  key: CommentKey;
+  id: string;
+}
+
+// How focus was in a box as that went from the page: with the caret there, in what's being written, or as
+// it was the last to have it in the panel, while it's away from there, as on Paseo's own button that
+// commits.
+interface Leaving {
+  caret: Caret | undefined;
+  isAway: boolean;
+}
+
+// What had focus as it went from the page, and how.
+export interface Gone extends Leaving {
+  key: CommentKey;
+}
+
+// Which box under a line focus is in, in the panel, or was in as it left that: while it is, what the view
+// shows stays, and once the box goes from the page with it, other than by the person's own doing, as an
+// agent's commit takes its line from the diff that shows, it's lost, until a box takes focus again, or
+// that's given up. What's typed on meanwhile is typed into what's being written, where that had it.
 export interface BoxFocus {
   subscribe: (listener: () => void) => () => void;
+  // Whether the box of what's being written shows.
   isShown: () => boolean;
-  // Whether focus is in the box, or lost, as it's back in it once that shows again.
+  // Whether focus is in a box, or lost, as it's back in it once that shows again.
   isHeld: () => boolean;
-  isLost: () => boolean;
+  lost: () => Gone | undefined;
   shows: () => void;
-  // The box goes from the page, with the caret there, where it has focus.
-  goes: (caret: Caret | undefined) => void;
+  // The box goes from the page, and how focus was in it, where it was.
+  goes: (box: UnderLine, leaving: Leaving | undefined) => void;
   // Focus is in the box, or the person has moved it on, or left the box, or getting it back is given up.
-  enter: () => void;
+  enter: (box: UnderLine) => void;
   leave: () => void;
+  // The person has the view show something else, which leaves any box but that of what's being written.
+  opens: () => void;
   // Where the caret was, while focus is lost, which what's typed meanwhile moves.
   caret: () => Caret | undefined;
   moves: (caret: Caret) => void;
@@ -32,13 +55,13 @@ export interface BoxFocus {
 
 interface State {
   isShown: boolean;
-  isIn: boolean;
-  lost: Caret | undefined;
+  isIn: UnderLine | undefined;
+  lost: Gone | undefined;
 }
 
 export function boxFocus(): BoxFocus {
   const listeners = new Set<() => void>();
-  let now: State = { isShown: false, isIn: false, lost: undefined };
+  let now: State = { isShown: false, isIn: undefined, lost: undefined };
 
   function put(next: Partial<State>): void {
     now = { ...now, ...next };
@@ -48,26 +71,39 @@ export function boxFocus(): BoxFocus {
     }
   }
 
+  function leave(): void {
+    put({ isIn: undefined, lost: undefined });
+  }
+
   return {
     subscribe: (listener) => added(listeners, listener),
     isShown: () => now.isShown,
-    isHeld: () => now.isIn || now.lost !== undefined,
-    isLost: () => now.lost !== undefined,
+    isHeld: () => now.isIn !== undefined || now.lost !== undefined,
+    lost: () => now.lost,
     shows: () => {
       put({ isShown: true });
     },
-    goes: (caret) => {
-      put({ isShown: false, isIn: false, lost: now.isIn ? caret : now.lost });
+    goes: ({ key, id }, leaving) => {
+      const isShown = now.isShown && key !== "draft";
+
+      if (now.isIn?.id === id) {
+        put({ isShown, isIn: undefined, lost: leaving && { key, ...leaving } });
+      } else {
+        put({ isShown });
+      }
     },
-    enter: () => {
-      put({ isIn: true, lost: undefined });
+    enter: (box) => {
+      put({ isIn: box, lost: undefined });
     },
-    leave: () => {
-      put({ isIn: false, lost: undefined });
+    leave,
+    opens: () => {
+      if ((now.isIn ?? now.lost)?.key !== "draft") {
+        leave();
+      }
     },
-    caret: () => now.lost,
+    caret: () => now.lost?.caret,
     moves: (caret) => {
-      put({ lost: now.lost && caret });
+      put({ lost: now.lost && { ...now.lost, caret } });
     },
   };
 }

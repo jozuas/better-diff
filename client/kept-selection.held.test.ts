@@ -13,7 +13,7 @@ const committedAll = readCompared({
 
 const before = { head: "bbbb2222", uncommitted: true };
 
-test("while focus is in the box of what's being written, nothing's selected or opened in place of what shows it, until it's let go of", () => {
+test("while focus is in a box under a line, nothing's selected or opened in place of what shows it, until it's let go of", () => {
   const now = selectionNow(committedAll, "uncommitted", before, hidden);
   const still = heldStill(now, true);
 

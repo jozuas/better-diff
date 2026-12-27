@@ -4,19 +4,27 @@ import { expect, test, vi } from "vitest";
 import { boxFocus, typedInto } from "./box-focus";
 import type { BoxFocus, Caret } from "./box-focus";
 
-const at: Caret = { start: 4, end: 4 };
+type UnderLine = Parameters<BoxFocus["enter"]>[0];
 
-const { noCaret } = { noCaret: undefined };
+const at: Caret = { start: 4, end: 4 };
+const typing = { caret: at, isAway: false };
+const card = { caret: undefined, isAway: false };
+
+const draft: UnderLine = { key: "draft", id: "draft" };
+const comment: UnderLine = { key: 3, id: "comment" };
+const thread: UnderLine = { key: "thread:t1", id: "thread" };
+
+const { unfocused } = { unfocused: undefined };
 
 function stateOf(box: BoxFocus) {
-  return { shown: box.isShown(), held: box.isHeld(), lost: box.isLost(), caret: box.caret() };
+  return { shown: box.isShown(), held: box.isHeld(), lost: box.lost(), caret: box.caret() };
 }
 
-const none = { shown: false, held: false, lost: false, caret: undefined };
+const none = { shown: false, held: false, lost: undefined, caret: undefined };
 const inside = { ...none, shown: true, held: true };
-const lost = { ...none, held: true, lost: true, caret: at };
+const lost = { ...none, held: true, lost: { key: "draft", ...typing }, caret: at };
 
-test("focus is held while it's in the box, and as the box goes with it, until it's in it again, with the caret where it was", () => {
+test("focus is held while it's in the box of what's being written, and as the box goes with it, until it's in it again, with the caret where it was", () => {
   const box = boxFocus();
 
   expect(stateOf(box)).toStrictEqual(none);
@@ -24,57 +32,102 @@ test("focus is held while it's in the box, and as the box goes with it, until it
   box.shows();
   expect(stateOf(box)).toStrictEqual({ ...none, shown: true });
 
-  box.enter();
+  box.enter(draft);
   expect(stateOf(box)).toStrictEqual(inside);
 
-  box.goes(at);
+  box.goes(draft, typing);
   expect(stateOf(box)).toStrictEqual(lost);
 
   box.shows();
-  box.enter();
+  box.enter({ ...draft, id: "again" });
   expect(stateOf(box)).toStrictEqual(inside);
 });
 
-test("focus isn't lost as the box goes once it's been left, or where it never was, or as the box has no caret", () => {
+test("focus isn't lost as the box goes once it's been left, or where it never was, or as the box didn't have it", () => {
   const box = boxFocus();
 
   box.shows();
-  box.goes(at);
+  box.goes(draft, typing);
   expect(stateOf(box)).toStrictEqual(none);
 
-  box.enter();
+  box.enter(draft);
   box.leave();
-  box.goes(at);
+  box.goes(draft, typing);
   expect(stateOf(box)).toStrictEqual(none);
 
-  box.enter();
-  box.goes(noCaret);
+  box.enter(draft);
+  box.goes(draft, unfocused);
   expect(stateOf(box)).toStrictEqual(none);
 });
 
 test("focus that's lost stays so as another of the box shows and goes without it, until it's given up", () => {
   const box = boxFocus();
 
-  box.enter();
-  box.goes(at);
+  box.enter(draft);
+  box.goes(draft, typing);
   box.shows();
-  box.goes(noCaret);
+  box.goes({ ...draft, id: "another" }, unfocused);
   expect(stateOf(box)).toStrictEqual(lost);
 
   box.leave();
   expect(stateOf(box)).toStrictEqual(none);
 });
 
+test.each([
+  ["a comment", comment],
+  ["a thread", thread],
+])(
+  "focus is held on %s, and lost as it goes with it, but not as any other does, though what's being written shows",
+  (_, on) => {
+    const box = boxFocus();
+
+    box.shows();
+    box.enter(on);
+    box.goes({ ...on, id: "another" }, card);
+    expect(stateOf(box)).toStrictEqual(inside);
+
+    box.goes(on, { ...card, isAway: true });
+    expect(stateOf(box)).toStrictEqual({
+      ...inside,
+      lost: { key: on.key, caret: undefined, isAway: true },
+    });
+  },
+);
+
+test("having something else opened leaves a comment, or getting back to it, and not what's being written", () => {
+  const box = boxFocus();
+
+  box.opens();
+  expect(box.isHeld()).toBe(false);
+
+  box.enter(comment);
+  box.opens();
+  expect(box.isHeld()).toBe(false);
+
+  box.enter(comment);
+  box.goes(comment, card);
+  box.opens();
+  expect(stateOf(box)).toStrictEqual(none);
+
+  box.enter(draft);
+  box.opens();
+  expect(box.isHeld()).toBe(true);
+
+  box.goes(draft, typing);
+  box.opens();
+  expect(stateOf(box)).toStrictEqual(lost);
+});
+
 test("what's typed while focus is lost moves the caret, and none otherwise", () => {
   const box = boxFocus();
 
-  box.enter();
+  box.enter(draft);
   box.moves(at);
-  expect(box.isLost()).toBe(false);
+  expect(box.lost()).toBeUndefined();
 
-  box.goes(at);
+  box.goes(draft, typing);
   box.moves({ start: 5, end: 5 });
-  expect(box.caret()).toStrictEqual({ start: 5, end: 5 });
+  expect(box.lost()).toStrictEqual({ key: "draft", ...typing, caret: { start: 5, end: 5 } });
 });
 
 test("what hears of it does each time it changes, and no more once it's stopped", () => {
@@ -83,7 +136,7 @@ test("what hears of it does each time it changes, and no more once it's stopped"
   const stop = box.subscribe(listener);
 
   box.shows();
-  box.enter();
+  box.enter(draft);
   expect(listener).toHaveBeenCalledTimes(2);
 
   stop();

@@ -49,6 +49,8 @@ function placedIn(given: Partial<PlacedIn> = {}): PlacedIn {
     listed: { modified: ["a.txt"], untracked: [], staged: [], committed: ["b.txt"] },
     isReadingDiffs: false,
     fileOf: () => commented,
+    writing: undefined,
+    comments: [],
     onOpen: vi.fn<PlacedIn["onOpen"]>(),
     keys: { close: vi.fn<PlacedIn["keys"]["close"]>() },
     onPull: vi.fn<PlacedIn["onPull"]>(),
@@ -60,6 +62,23 @@ test("a comment shows in the file whose diff has its line, and a reply in its th
   const { fileOf } = draftPlace(placedIn(), read, noneKept);
 
   expect([comment, reply].map(fileOf)).toStrictEqual([commented, replied]);
+});
+
+test("what's being written, a comment, a thread listed and a reply kept are placed by their keys", () => {
+  const kept = { replies: [replyOf({ id: 7, thread: "t9" })] };
+  const why = { ...target, id: 2, body: "Why?" };
+  const given = placedIn({ writing: reply, comments: [why] });
+  const { placedOf } = draftPlace(given, read, kept);
+  const { unread } = { unread: undefined };
+  const beforeRead = draftPlace(given, read, unread);
+
+  expect((["draft", 2, "thread:t1", "reply:7"] as const).map(placedOf)).toStrictEqual([
+    reply,
+    { target: why, where: "line" },
+    { thread: "t1", where: "line" },
+    { thread: "t9", where: "line" },
+  ]);
+  expect(beforeRead.placedOf("reply:7")).toBeUndefined();
 });
 
 test("the pull request's tab lists a thread it has, and one that's gone while a reply's kept to it", () => {

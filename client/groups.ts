@@ -186,7 +186,7 @@ export interface Hidden {
 
 // The file the sidebar lists first, of the groups', with what it hides hidden, which opens once the
 // changes are first listed, if it lists any.
-export function firstFile(
+function firstFile(
   changes: Changes,
   { filter, collapsed }: Hidden,
   listing: readonly GroupName[] = order,

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { committedFile, readCompared, readOf } from "../test/compared";
 import { threadsRead } from "../test/pull-threads";
-import { basesGiven, openedAs, openedNow, openingOf } from "./landing";
+import { basesGiven, openedAs, openedBy, openedNow, openingOf } from "./landing";
 import type { PullAwaited } from "./landing";
 
 const asked = {
@@ -48,14 +48,16 @@ const waiting = {
 };
 
 test("a tab starts anew unless it kept something open or selected, or was opened to a file", () => {
+  const staged = { group: "staged" } as const;
+
   expect([
     openedAs({ open: undefined, selected: undefined }),
-    openedAs({ open: { group: "staged" }, selected: undefined }),
+    openedAs({ open: staged, selected: undefined }),
     openedAs({ open: undefined, selected: "commits" }),
   ]).toStrictEqual([
-    { open: undefined, listed: undefined, starts: true, landed: false },
-    { open: { group: "staged" }, listed: undefined, starts: false, landed: false },
-    { open: undefined, listed: undefined, starts: false, landed: false },
+    { open: undefined, last: undefined, listed: undefined, starts: true, landed: false },
+    { open: staged, last: staged, listed: undefined, starts: false, landed: false },
+    { open: undefined, last: undefined, listed: undefined, starts: false, landed: false },
   ]);
 });
 
@@ -171,6 +173,7 @@ test("a tab opens what its opening has as it starts, then stays as it is until s
 
   expect(opened).toStrictEqual({
     open: { group: "committed" },
+    last: { group: "committed" },
     listed: { changes: compared.listing, compared: "main" },
     starts: false,
     landed: true,
@@ -196,15 +199,17 @@ test("a tab opens what its opening has as it starts, then stays as it is until s
   expect(openedNow(opened, { ...goesOn, opens }, "main", hidden)).toStrictEqual({
     ...opened,
     open: opens.open,
+    last: opens.open,
   });
 });
 
 test("a tab that's opened something is started, though what it opened stays open", () => {
   const all = openingOf(true, theirs, compared, commits);
   const listed = { changes: compared.listing, compared: "main" };
-  const was = { open: { group: "committed" }, listed, starts: true, landed: false } as const;
+  const open = { group: "committed" } as const;
+  const was = { open, last: open, listed, starts: true, landed: false } as const;
 
-  expect(openedNow(was, { ...all, opens: { open: was.open } }, "main", hidden)).toStrictEqual({
+  expect(openedNow(was, { ...all, opens: { open } }, "main", hidden)).toStrictEqual({
     ...was,
     starts: false,
     landed: true,
@@ -234,7 +239,7 @@ test("a tab someone has opened something in hasn't landed there, whatever's list
   });
 });
 
-test("what's open stays while focus is in the box of what's being written, though its group lists it no more, and moves on once it's let go of", () => {
+test("what's open stays while focus is in a box under a line, though its group lists it no more, and moves on once it's let go of", () => {
   const before = readCompared({
     changes: { modified: ["a", "b"], untracked: [], staged: [], head: "aaaa1111" },
   }).listing;
@@ -244,11 +249,10 @@ test("what's open stays while focus is in the box of what's being written, thoug
   });
 
   const was = {
-    open: { group: "modified", path: "a" },
+    ...openedAs({ open: { group: "modified", path: "a" }, selected: "uncommitted" }),
     listed: { changes: before, compared: "main" },
-    starts: false,
     landed: true,
-  } as const;
+  };
 
   const goesOn = openingOf(false, theirs, after, { ...uncommitted, keep: undefined });
 
@@ -257,6 +261,34 @@ test("what's open stays while focus is in the box of what's being written, thoug
     group: "modified",
     path: "b",
   });
+});
+
+test("what was open last is known once nothing is, as once all that was uncommitted is committed", () => {
+  const open = { group: "modified", path: "a" } as const;
+
+  const nothing = readCompared({
+    changes: { modified: [], untracked: [], staged: [], head: "aaaa1111" },
+  });
+
+  const was = {
+    ...openedAs({ open, selected: "uncommitted" }),
+    listed: { changes: { ...nothing.listing, modified: ["a"] }, compared: "main" },
+  };
+
+  const goesOn = openingOf(false, theirs, nothing, { ...uncommitted, keep: undefined });
+  const now = openedNow(was, goesOn, "main", hidden);
+
+  expect([now.open, now.last]).toStrictEqual([undefined, open]);
+});
+
+test("what someone opens is what's open last, until they open nothing, in a tab that's started and hasn't landed", () => {
+  const started = { ...openedAs({ open: undefined, selected: undefined }), landed: true };
+  const open = { group: "modified", path: "a" } as const;
+  const opened = openedBy(started, open);
+  const { nobody } = { nobody: undefined };
+
+  expect(opened).toStrictEqual({ ...started, open, last: open, starts: false, landed: false });
+  expect(openedBy(opened, nobody)).toStrictEqual({ ...opened, open: undefined });
 });
 
 test("a tab with nothing open opens what it starts with, wherever focus is", () => {

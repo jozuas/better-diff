@@ -1,17 +1,22 @@
-import type { BeingWritten } from "./being-written";
-import type { FileInto } from "./focus-into";
+import type { Reply } from "../shared/replies";
+import type { BeingWritten, Placed } from "./being-written";
+import type { ReviewComment } from "./comments";
+import type { CommentKey, FileInto } from "./focus-into";
 import { isShown } from "./groups";
 import type { Open } from "./groups";
+import { threadKey } from "./pull-threads";
+import type { ListedThread } from "./pull-threads";
+import { replyKey } from "./replying";
 import type { DraftPlace } from "./starting";
 
-// How many milliseconds the box of what's being written has to show again, once focus is lost as it
-// went, before that's given up: while nothing's known to show it, as what's changed may still be to be
-// read again, and once a diff does, or may, which is to be read.
+// How many milliseconds a box under a line has to show again, once focus is lost as it went, before that's
+// given up: while nothing's known to show it, as what's changed may still be to be read again, and once a
+// diff does, or may, which is to be read.
 export const whileUnknown = 1500;
 const whileOpening = 5000;
 
-// How many a diff that's open has to show it, before its file's opened again as the branch's, as what's
-// selected in Commits may be a commit that hasn't its line.
+// How many a diff that's open has to show what's being written, before its file's opened again as the
+// branch's, as what's selected in Commits may be a commit that hasn't its line.
 const whileOpen = 1000;
 
 // A file to open, after so many milliseconds.
@@ -26,29 +31,62 @@ interface Lost {
   patience: number;
 }
 
-// The same, of what's being written, as what's open shows it no more: under a line, in the file whose
-// diff shows that now, while what's written where it's listed isn't opened anywhere. None at all once
-// nothing's being written.
+// What's under lines, of what can have focus: what's being written, the comments and the replies pending,
+// once those are read, and the pull request's threads.
+interface UnderLines {
+  writing: BeingWritten | undefined;
+  comments: readonly ReviewComment[];
+  replies: readonly Pick<Reply, "id" | "thread">[] | undefined;
+  threads: readonly Pick<ListedThread, "thread">[];
+}
+
+// Where what has the key is, by what it's on, while there is one.
+export function placedOf(
+  key: CommentKey,
+  { writing, comments, replies, threads }: UnderLines,
+): Placed | undefined {
+  if (key === "draft") {
+    return writing;
+  }
+
+  const target = comments.find(({ id }) => id === key);
+
+  if (target !== undefined) {
+    return { target, where: "line" };
+  }
+
+  const thread =
+    threads.find((each) => threadKey(each.thread) === key)?.thread.id ??
+    replies?.find(({ id }) => replyKey(id) === key)?.thread;
+
+  return thread === undefined ? undefined : { thread, where: "line" };
+}
+
+// What has the box with the key show again, of what's placed there, as what's open shows it no more: under
+// a line, in the file whose diff shows that now, while what's written where it's listed isn't opened
+// anywhere. A comment or a thread that the file open doesn't show has been taken from it otherwise, as by
+// its lines not showing any more, unless it's still being read where it is. None at all once there's
+// nothing with the key.
 export function lostFor(
-  writing: BeingWritten | undefined,
+  key: CommentKey,
+  placed: Placed | undefined,
   { fileOf, isReading }: Pick<DraftPlace, "fileOf" | "isReading">,
   open: Open | undefined,
 ): Lost {
-  if (writing === undefined) {
+  if (placed === undefined) {
     return { opens: undefined, patience: 0 };
   }
 
-  if (writing.where !== "line") {
+  if (placed.where !== "line") {
     return { opens: undefined, patience: whileUnknown };
   }
 
-  const file = fileOf(writing);
+  const file = fileOf(placed);
+  const isOpen = file !== undefined && isShown(open, file.group, file.path);
 
-  if (file === undefined) {
-    return { opens: undefined, patience: isReading(writing) ? whileOpening : whileUnknown };
+  if (file === undefined || (isOpen && key !== "draft")) {
+    return { opens: undefined, patience: isReading(placed) ? whileOpening : whileUnknown };
   }
 
-  const after = isShown(open, file.group, file.path) ? whileOpen : 0;
-
-  return { opens: { file, after }, patience: whileOpening };
+  return { opens: { file, after: isOpen ? whileOpen : 0 }, patience: whileOpening };
 }

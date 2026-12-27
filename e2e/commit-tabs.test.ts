@@ -205,7 +205,7 @@ test("selecting the uncommitted changes again opens the file that was open in th
   expect(status(repository)).toBe("?? b.txt\n");
 });
 
-test("once HEAD moves and leaves nothing uncommitted while the uncommitted changes are selected, as once an agent commits them all, COMMITS's heading is selected in their place, and the first committed file opens", async ({
+test("once HEAD moves and leaves nothing uncommitted while the uncommitted changes are selected, as once an agent commits them all, COMMITS's heading is selected in their place, and the file that was open stays open, as they list it", async ({
   app,
   page,
   repository,
@@ -219,7 +219,7 @@ test("once HEAD moves and leaves nothing uncommitted while the uncommitted chang
   runGit(repository, ["add", "b.txt"]);
   runGit(repository, ["commit", "--quiet", "--message", "Add b"]);
 
-  await expect(fileBar(page, "COMMITTED a.txt")).toBeVisible();
+  await expect(fileBar(page, "COMMITTED b.txt")).toBeVisible();
   await expect(group(page, "COMMITTED FILES (2)")).toHaveText(["a.txt", "b.txt"]);
   expect(status(repository)).toBe("");
   expect(runGit(repository, ["rev-list", "--count", "origin/main..HEAD"])).toBe("2\n");

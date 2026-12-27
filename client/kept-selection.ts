@@ -2,8 +2,8 @@ import { listable } from "./compared-model";
 import type { Compared } from "./compared-model";
 import type { Comparison } from "./comparison";
 import type { FileInto } from "./focus-into";
-import { firstFile, reopened } from "./groups";
-import type { Hidden, Open, OpenFile } from "./groups";
+import { reopened } from "./groups";
+import type { Hidden, Open } from "./groups";
 import { committedAway, seenAgain, seenOf, selectedOf } from "./selecting";
 import type { Seen, Uncommitted } from "./selecting";
 import type { Selected } from "./tab-state";
@@ -20,9 +20,14 @@ function uncommittedOpen(
     : reopened(was, { ...listable(compared), committed: [] }, hidden);
 }
 
-// The first of the committed files the sidebar would list, with what it hides hidden.
-function firstCommitted(compared: Compared, hidden: Hidden): OpenFile | undefined {
-  return firstFile(listable(compared), hidden, ["committed"]);
+// What opens once nothing's uncommitted any more, of what was open last: that, as far as the committed
+// files list it, or else the first of them the sidebar would list, with what it hides hidden.
+function committedOpen(
+  compared: Compared,
+  hidden: Hidden,
+  last: Open | undefined,
+): Open | undefined {
+  return reopened(last && { ...last, group: "committed" }, listable(compared), hidden);
 }
 
 // The worktree as seen now, with its uncommitted changes, once it's seen otherwise than before.
@@ -66,13 +71,14 @@ export interface SelectionNow {
 // starts with something, or picks a head without uncommitted changes, but nothing where the
 // comparison can't be read, so that a tab starts once it can. Once HEAD moves and leaves nothing
 // uncommitted while the uncommitted changes are selected, as once an agent commits them all,
-// COMMITS's heading in their place, where the branch has commits, with the first committed file
-// open, with what the sidebar hides hidden.
+// COMMITS's heading in their place, where the branch has commits, with what was open `last` open as
+// they list it, or else the first committed file, with what the sidebar hides hidden.
 export function selectionNow(
   compared: Compared | undefined,
   kept: Selected | undefined,
   before: Seen | undefined,
   hidden: Hidden,
+  last?: Open,
 ): SelectionNow {
   if (compared === undefined) {
     return { selected: kept, keep: undefined, seen: undefined, opens: undefined };
@@ -88,14 +94,16 @@ export function selectionNow(
   const seen = seenAnew(uncommitted, comparison, before);
 
   if (seen !== undefined && committedSince(comparison, { before, seen }, selected)) {
-    return { selected, keep: "commits", seen, opens: { open: firstCommitted(compared, hidden) } };
+    const open = committedOpen(compared, hidden, last);
+
+    return { selected, keep: "commits", seen, opens: { open } };
   }
 
   return { selected, keep: selected === kept ? undefined : selected, seen, opens: undefined };
 }
 
-// The same while focus is `held` in the box of what's being written: nothing opens in place of what
-// shows the box, and as the worktree isn't taken as seen, what would does once focus is let go of.
+// The same while focus is `held` in a box under a line: nothing opens in place of what shows the box,
+// and as the worktree isn't taken as seen, what would does once focus is let go of.
 export function heldStill(now: SelectionNow, held: boolean): SelectionNow {
   return held && now.opens !== undefined
     ? { selected: now.selected, keep: undefined, seen: undefined, opens: undefined }

@@ -43,10 +43,10 @@ function observing(element: PageElement, changed: () => void) {
 // with the id is gone from the page, leaving it nowhere, as once the row it was on is, or the
 // sidebar hides with focus in it, so that keys still act in the panel, or where what's gone has it
 // move on, as from a comment to its lines, there. What's typed on as a text field goes so does nothing,
-// until whoever types it pauses. Not once focus has moved on from there itself, as to
-// the rest of Paseo, nor while an action runs or focus waits to move on, as back into the box of what's
-// being written, which moves it on in place of that, as fallsBack has it. A browser may not tell of focus leaving what's taken off the page, so
-// changes to what's in the panel are watched too.
+// until whoever types it pauses. Not once focus has moved on from there itself, as to the rest of Paseo,
+// nor while an action runs or focus waits to move on, as back into a box under a line, which moves it on
+// in place of that, as fallsBack has it. A browser may not tell of focus leaving what's taken off the
+// page, so changes to what's in the panel are watched too.
 export function useFocusFallback(id: string, focus: KeyboardFocus, controls: Controls): void {
   const last = useRef<PageTarget>(undefined);
   const box = useContext(BoxFocusContext);
@@ -58,7 +58,7 @@ export function useFocusFallback(id: string, focus: KeyboardFocus, controls: Con
         gone: last.current.isConnected === false,
         unfocused: nothingFocused(),
         busy: controls.state().busy,
-        waiting: focus.waiting() || box.isLost(),
+        waiting: focus.waiting() || box.lost() !== undefined,
       });
 
     if (lost) {
@@ -76,8 +76,13 @@ export function useFocusFallback(id: string, focus: KeyboardFocus, controls: Con
     }
   });
 
+  // What focus moves to under a line says so itself, after this.
   useListener(id, "focusin", ({ target }) => {
     last.current = target ?? undefined;
+
+    if (box.isHeld()) {
+      box.leave();
+    }
   });
   useListener(id, "focusout", ({ target, relatedTarget }) => {
     if (relatedTarget !== null) {

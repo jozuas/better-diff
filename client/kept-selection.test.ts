@@ -134,34 +134,6 @@ test.each([
   expect(selectionNow(compared, "uncommitted", before, hidden).seen).toBeUndefined();
 });
 
-test.each<[string, Hidden, Open | undefined]>([
-  [
-    "the first committed file the sidebar lists",
-    hidden,
-    { group: "committed", path: "src/Login.ts" },
-  ],
-  [
-    "the first committed file the filter leaves",
-    { filter: "bo", collapsed: [] },
-    { group: "committed", path: "both" },
-  ],
-  [
-    "nothing, while the sidebar hides them all",
-    { filter: "", collapsed: ["committed"] },
-    undefined,
-  ],
-])(
-  "once HEAD moves and leaves nothing uncommitted while the uncommitted changes are selected, where the branch has commits, COMMITS's heading is selected in their place, with %s open",
-  (_, hiding, open) => {
-    expect(selectionNow(committedAll, "uncommitted", beforeCommitting, hiding)).toStrictEqual({
-      selected: "uncommitted",
-      keep: "commits",
-      seen: { head: "aaaa1111", uncommitted: false },
-      opens: { open },
-    });
-  },
-);
-
 test.each<[string, Parameters<typeof selectionNow>]>([
   ["something else is selected", [committedAll, "newOnBase", beforeCommitting, hidden]],
   [

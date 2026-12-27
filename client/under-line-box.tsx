@@ -11,10 +11,11 @@ import {
 import { View } from "react-native";
 
 import { useBarFocus } from "./bar-focus";
+import { BoxFocusContext } from "./box-focus";
 import { useCommentStyles } from "./comment-styles";
 import { KeyboardFocusContext } from "./focus";
 import type { CommentKey } from "./focus-into";
-import { useMovesOn } from "./focus-return";
+import { isOnUnderLine, useMovesOn } from "./focus-return";
 import type { Hint } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
@@ -26,6 +27,7 @@ import { threadKey } from "./pull-threads";
 import { LineAboveContext, ShowBoxContext } from "./show-box";
 import { ThreadFocusContext } from "./thread-focus";
 import type { Revealing } from "./visiting";
+import { holdsFocus } from "./web";
 
 interface UnderLineBoxProps<In extends "comment" | "thread"> {
   // What it takes focus as, and is shown as.
@@ -123,6 +125,7 @@ export function UnderLineBox<In extends "comment" | "thread">({
   const styles = useCommentStyles(theme);
   const id = useId();
   const focus = useContext(KeyboardFocusContext);
+  const boxes = useContext(BoxFocusContext);
   const showBox = useContext(ShowBoxContext);
   const line = useContext(LineAboveContext);
   const { focused, handlers } = useBarFocus(id);
@@ -146,6 +149,13 @@ export function UnderLineBox<In extends "comment" | "thread">({
     });
   }, [focus, shown, box, id, line, showBox]);
 
+  useLayoutEffect(
+    () => () => {
+      boxes.goes({ key: shown, id }, { caret: undefined, isAway: !holdsFocus(id) });
+    },
+    [boxes, shown, id],
+  );
+
   useMovesOn(id, () => {
     if (!focus.stayOnComment(shown)) {
       onGone();
@@ -167,6 +177,10 @@ export function UnderLineBox<In extends "comment" | "thread">({
       onFocus={() => {
         handlers.onFocus();
         onVisit(shown);
+
+        if (isOnUnderLine(id)) {
+          boxes.enter({ key: shown, id });
+        }
       }}
       onBlur={handlers.onBlur}
       {...pointer}

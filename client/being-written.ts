@@ -12,6 +12,10 @@ import type { FileComments, ThreadOnLines } from "./under-line";
 // edit of either.
 export type BeingWritten = Editing | Replying;
 
+// What says where something under a line is, as what's being written is: the lines it's on, or the thread
+// it's in, by its ID.
+export type Placed = Pick<Editing, "target" | "where"> | Pick<Replying, "thread" | "where">;
+
 // What's being written, with what's written of it, and whether leaving it loses any words: none, as
 // "same" as what was kept, or some, as it's "changed", or some, as it has "asked" whether to
 // discard.
@@ -133,10 +137,10 @@ export function stillWritten(
   return losing === "same" ? nothingWritten : { writing: anew(writing), text, losing };
 }
 
-// The file whose diff shows what's being written under its line, if one does: that of its thread,
-// as it's listed, or the one that shows the lines a comment's on, as `fileOf` finds.
+// The file whose diff shows what's under a line, if one does: that of its thread, as it's listed, or the
+// one that shows the lines a comment's on, as `fileOf` finds.
 export function draftFile(
-  writing: BeingWritten,
+  writing: Placed,
   threads: readonly Pick<ListedThread, "thread" | "file">[],
   fileOf: (target: CommentTarget) => FileInto | undefined,
 ): FileInto | undefined {
@@ -145,7 +149,7 @@ export function draftFile(
     : threads.find(({ thread }) => thread.id === writing.thread)?.file;
 }
 
-// What tells which diff shows what's being written, while any of it is still to be read.
+// What tells which diff shows what's under a line, while any of it is still to be read.
 interface StillRead {
   // The pull request's threads, and where each is here, once that's known.
   threads: readonly Pick<ListedThread, "thread" | "place">[];
@@ -156,11 +160,11 @@ interface StillRead {
   listed: Pick<Opens, "isReading"> | undefined;
 }
 
-// Whether it's still being read which diff shows what's being written, so that one may that isn't
-// known to: a reply's thread, and where that is here, or the diffs of the file a comment's on, and
-// whether a group lists it.
+// Whether it's still being read which diff shows what's under a line, so that one may that isn't known
+// to: a thread, and where that is here, or the diffs of the file a comment's on, and whether a group
+// lists it.
 export function isStillRead(
-  writing: BeingWritten,
+  writing: Placed,
   { threads, isReadingThreads, isReadingDiffs, listed }: StillRead,
 ): boolean {
   if (listed?.isReading === true) {

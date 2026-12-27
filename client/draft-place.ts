@@ -1,6 +1,8 @@
 import { draftFile, isStillRead } from "./being-written";
-import type { CommentTarget } from "./comments";
-import type { FileInto } from "./focus-into";
+import type { BeingWritten, Placed } from "./being-written";
+import { placedOf } from "./box-followed";
+import type { CommentTarget, ReviewComment } from "./comments";
+import type { CommentKey, FileInto } from "./focus-into";
 import type { PullRead, PullThreads } from "./pull-context";
 import { isReading } from "./pull-said";
 import { repliesOn } from "./replying";
@@ -18,9 +20,14 @@ export interface PlacedIn extends Pick<DraftPlace, "onOpen" | "keys" | "onPull">
   // The file whose diff shows the lines, if one that's listed does, or likely does, until it's read
   // which does.
   fileOf: (target: CommentTarget) => FileInto | undefined;
+  // What's being written, if anything, and the comments pending.
+  writing: BeingWritten | undefined;
+  comments: readonly ReviewComment[];
 }
 
-interface Placed extends DraftPlace {
+export interface PlaceNow extends DraftPlace {
+  // Where what has a key is, while there is one.
+  placedOf: (key: CommentKey) => Placed | undefined;
   // Whether the files the groups list are known, and whether the pull request's tab lists a thread, by its
   // ID.
   isListed: boolean;
@@ -30,16 +37,18 @@ interface Placed extends DraftPlace {
 // Where what's being written shows, by that, and by the pull request, as it's read, and the replies kept:
 // its tab lists those to its threads.
 export function draftPlace(
-  { threads, listed, isReadingDiffs, fileOf, onOpen, keys, onPull }: PlacedIn,
+  { threads, listed, isReadingDiffs, fileOf, writing, comments, onOpen, keys, onPull }: PlacedIn,
   pull: Pick<PullRead, "pullRequest" | "read" | "failure">,
   kept: Pick<KeptReplies, "replies"> | undefined,
-): Placed {
+): PlaceNow {
   const isReadingThreads = pull.pullRequest !== undefined && isReading(pull);
 
   return {
-    fileOf: (writing) => draftFile(writing, threads.listed, fileOf),
-    isReading: (writing) =>
-      isStillRead(writing, {
+    placedOf: (key) =>
+      placedOf(key, { writing, comments, replies: kept?.replies, threads: threads.listed }),
+    fileOf: (placed) => draftFile(placed, threads.listed, fileOf),
+    isReading: (placed) =>
+      isStillRead(placed, {
         threads: threads.listed,
         isReadingThreads,
         isReadingDiffs,

@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 
 import type { ReviewComment } from "./comments";
 import { KeyboardFocusContext } from "./focus";
+import { takesText } from "./key-events";
 import type { Rect } from "./menu";
 import { moveOnFrom, movesOnWith } from "./moving-on";
 import type { Contained } from "./moving-on";
@@ -15,6 +16,7 @@ import { useLatest } from "./web";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 interface PageElement extends Contained {
+  readonly tagName?: string;
   closest?: (selectors: string) => PageElement | null;
   readonly isConnected?: boolean;
   focus?: (options: { preventScroll: boolean }) => void;
@@ -45,6 +47,17 @@ export function focusAround(): void {
 // Moves focus to the element with the id, if there's one, without scrolling to it.
 export function focusInPlace(id: string): void {
   document.querySelector(`#${CSS.escape(id)}`)?.focus?.({ preventScroll: true });
+}
+
+// Whether focus is on the comment, the reply or the thread with the id, or on what's in it, rather than on
+// another inside it, or in a text box.
+export function isOnUnderLine(id: string): boolean {
+  const focused = focusedElement();
+
+  return (
+    !takesText(focused) &&
+    focused?.closest?.("[data-visit]") === document.querySelector(`#${CSS.escape(id)}`)
+  );
 }
 
 // Where the element with focus is on the page, if one has it.
