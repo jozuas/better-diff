@@ -18,7 +18,8 @@ export interface DraftStore extends Omit<DraftBox, "asks"> {
   keepTo: (comments: readonly ReviewComment[], replies: readonly Reply[]) => void;
   // Has it be what's given, while the same is written of it.
   keepAs: (writing: BeingWritten) => void;
-  // Goes on with what a view of the workspace left, if any did, once what's pending is known.
+  // Goes on with what a view of the workspace left, if any did, once what's pending is known, unless
+  // words would be lost for it.
   resume: () => void;
   // Leaves it for the workspace's next view, as this one goes.
   leave: () => void;
@@ -73,7 +74,9 @@ export function draftStore(left: LeftDrafts): DraftStore {
       }
     },
     resume: () => {
-      put(left.take() ?? now);
+      if (now.losing === "same") {
+        put(left.take() ?? now);
+      }
     },
     leave: () => {
       left.leave(now);

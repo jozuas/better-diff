@@ -128,3 +128,23 @@ test("a view goes on with what another left as it went, and else with what it ha
 
   expect(next.store.written()).toBe("Half a thought more");
 });
+
+test("what another view left waits while words are being written, and is gone on with once they aren't", () => {
+  const storage = pageStorage();
+  const { store } = heard(storage);
+  const next = heard(storage, "two");
+  const left = writtenOf(comment, "Half a thought");
+  const writing = writtenOf(replyEdit, "Done, but for one.");
+
+  store.put(left);
+  store.leave();
+  next.store.put(writing);
+  next.store.resume();
+
+  expect(next.store.now()).toBe(writing);
+
+  next.store.put(writtenOf(replyEdit, "Done."));
+  next.store.resume();
+
+  expect(next.store.now()).toStrictEqual(left);
+});
