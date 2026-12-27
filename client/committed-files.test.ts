@@ -33,6 +33,12 @@ const since = {
 };
 
 const sinceReview: Narrowing = { kind: "sinceReview", ...since };
+
+const sinceSent: Narrowing = {
+  ...sinceReview,
+  reviewed: { ...since.reviewed, of: "threads" },
+};
+
 const unborn = { name: "new", ref: "refs/heads/new", commit: null };
 const noBase = { base: null, mergeBase: null, ahead: 0, behind: 0 };
 
@@ -42,6 +48,7 @@ test.each([
   ["FILES IN a1b2c3d", inCommit],
   ["FILES IN 3 COMMITS", inRange],
   ["SINCE LAST REVIEW", sinceReview],
+  ["SINCE LAST SENT", sinceSent],
 ])("the committed files are called %s", (title, narrowing) => {
   expect(committedOf(comparisonOf(), narrowing, [])).toHaveProperty("title", title);
 });
@@ -96,6 +103,7 @@ test.each([
   ["No changes", inRange, noBase],
   ["No changes since the last review", sinceReview, noBase],
   ["No changes since the last review", sinceReview, {}],
+  ["No changes since threads were last sent", sinceSent, {}],
 ])("the committed files' view says %j while it lists none of %j", (empty, narrowing, given) => {
   expect(committedOf(comparisonOf(given), narrowing, [])).toHaveProperty("empty", empty);
 });

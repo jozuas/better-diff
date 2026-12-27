@@ -128,7 +128,7 @@ function committedTitle(narrowing: Narrowing): string {
   }
 
   if (narrowing.kind === "sinceReview") {
-    return "SINCE LAST REVIEW";
+    return narrowing.reviewed.of === undefined ? "SINCE LAST REVIEW" : "SINCE LAST SENT";
   }
 
   return narrowing.kind === "all" ? groups.committed.title : "FILES NEW ON BASE";
@@ -143,7 +143,9 @@ function emptyCommitted(comparison: Comparison, narrowing: Narrowing): string {
   }
 
   if (narrowing.kind === "sinceReview") {
-    return "No changes since the last review";
+    return narrowing.reviewed.of === undefined
+      ? "No changes since the last review"
+      : "No changes since threads were last sent";
   }
 
   if (base === null) {

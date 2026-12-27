@@ -50,6 +50,19 @@ test("the worktree last reviewed from a workspace is the one its metadata keeps 
   ).toStrictEqual(reviewed);
 });
 
+test("the worktree reviewed is of threads sent, where its metadata says so", () => {
+  const ofThreads = { ...reviewed, of: "threads" };
+
+  expect(
+    reviewedIn({
+      "better-diff.review": {
+        review: { comments: [], message: "", reviewed: ofThreads },
+        taken: [],
+      },
+    }),
+  ).toStrictEqual(ofThreads);
+});
+
 test("no worktree was reviewed from a workspace whose metadata keeps no review, or one from before any was sent", () => {
   expect([
     reviewedIn(),

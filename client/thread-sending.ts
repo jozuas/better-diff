@@ -134,7 +134,7 @@ export async function threadsTo(
         after,
         queued,
       })),
-      reviewed,
+      reviewed: reviewed && { ...reviewed, of: "threads" },
     };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);

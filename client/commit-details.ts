@@ -1,3 +1,4 @@
+import type { ReviewedWorktree } from "../shared/review";
 import { agoLabel } from "./ago";
 import { agoOf } from "./commit-lists";
 import type { SelectedCommit, SelectedRange } from "./comparison";
@@ -114,8 +115,12 @@ export function againstOf({ older, parent }: Pick<SelectedRange, "older" | "pare
   };
 }
 
-// What the bar over the changes since the last review says: when the review was sent, in
-// milliseconds since 1970, and how long ago that is as of `now`.
-export function sinceReviewLabel(sent: number, now: number, format: Intl.DateTimeFormat): string {
-  return `Since the review sent ${format.format(sent)} · ${agoLabel(now - sent)}`;
+// What the bar over the changes since the last review says: when the review was sent, or the threads
+// sent after it were, in milliseconds since 1970, and how long ago that is as of `now`.
+export function sinceReviewLabel(
+  { sent, of }: Pick<ReviewedWorktree, "sent" | "of">,
+  now: number,
+  format: Intl.DateTimeFormat,
+): string {
+  return `Since the ${of ?? "review"} sent ${format.format(sent)} · ${agoLabel(now - sent)}`;
 }

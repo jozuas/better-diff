@@ -5,6 +5,7 @@ import type { ReactElement, ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 
+import type { ReviewedWorktree } from "../shared/review";
 import { useBarStyles } from "./commit-bar-styles";
 import type { BarStyles } from "./commit-bar-styles";
 import { dateStyle, factsOf, sinceReviewLabel, titled } from "./commit-details";
@@ -209,16 +210,20 @@ export function RangeBar({ range, label = "Commits shown", theme }: RangeBarProp
 }
 
 interface SinceReviewBarProps {
-  // When the review was sent, in milliseconds since 1970.
-  sent: number;
+  // The worktree as the review, or threads, were sent of it.
+  reviewed: ReviewedWorktree;
   theme: PluginTheme;
 }
 
 // Which review the files under it changed since, above their diffs, by when it was sent.
-export function SinceReviewBar({ sent, theme }: SinceReviewBarProps): ReactElement {
+export function SinceReviewBar({ reviewed, theme }: SinceReviewBarProps): ReactElement {
   const now = useMinutes();
 
   return (
-    <RangeBar range={sinceReviewLabel(sent, now, dateFormat)} label="Changes shown" theme={theme} />
+    <RangeBar
+      range={sinceReviewLabel(reviewed, now, dateFormat)}
+      label="Changes shown"
+      theme={theme}
+    />
   );
 }

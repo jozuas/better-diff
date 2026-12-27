@@ -1,3 +1,4 @@
+import type { ReviewedWorktree } from "../shared/review";
 import { headOf } from "./comparison";
 import type { Comparison } from "./comparison";
 import { worktreeGroups } from "./groups";
@@ -64,11 +65,17 @@ export function uncommittedText(count: number): { label: string; files: string |
     : { label: "Uncommitted changes", files: filesCount(count) };
 }
 
-// What the row of the changes since the last review says, as that of the uncommitted changes does.
-export function sinceReviewText(count: number): { label: string; files: string | undefined } {
+// What the row of the changes since the last review says, as that of the uncommitted changes does, or
+// since threads were last sent to an agent, where they were after it.
+export function sinceReviewText(
+  count: number,
+  of: ReviewedWorktree["of"],
+): { label: string; files: string | undefined } {
+  const since = of === undefined ? "since last review" : "since last sent";
+
   return count === 0
-    ? { label: "No changes since last review", files: undefined }
-    : { label: "Changes since last review", files: filesCount(count) };
+    ? { label: `No changes ${since}`, files: undefined }
+    : { label: `Changes ${since}`, files: filesCount(count) };
 }
 
 // Whether there are uncommitted changes that Files doesn't list as such, as while something else is

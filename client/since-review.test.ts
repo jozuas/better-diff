@@ -1,7 +1,13 @@
 import { expect, test } from "vitest";
 
 import { committedFile, comparisonOf, feature } from "../test/compared";
-import { sinceReviewIn, sinceReviewRead, sinceReviewRow, treeReviewed } from "./since-review";
+import {
+  lastSentOf,
+  sinceReviewIn,
+  sinceReviewRead,
+  sinceReviewRow,
+  treeReviewed,
+} from "./since-review";
 
 const reviewed = { tree: "7777aaaa", sent: 1_700_000_000_000 };
 const trees = { from: "1111eeee", now: "8888bbbb" };
@@ -16,6 +22,15 @@ test("the tree of the worktree reviewed is known once there's one", () => {
     undefined,
     undefined,
   ]);
+});
+
+test("the worktree reviewed is told apart as one that threads were sent of", () => {
+  expect([
+    lastSentOf({ ...reviewed, of: "threads" }),
+    lastSentOf(reviewed),
+    lastSentOf("none"),
+    lastSentOf(),
+  ]).toStrictEqual(["threads", undefined, undefined, undefined]);
 });
 
 test.each([

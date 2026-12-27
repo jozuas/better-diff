@@ -20,6 +20,7 @@ import { GroupHeading } from "./sidebar-rows";
 import type { StopHandlers } from "./sidebar-rows";
 import { sinceReviewRow, uncommittedRow } from "./sidebar-stops";
 import { useStyles } from "./sidebar-styles";
+import { LastSentContext } from "./since-review";
 import type { Selected } from "./tab-state";
 
 interface CommitSectionProps extends ListedSection {
@@ -170,6 +171,7 @@ export function CommitSections({
 }: CommitSectionsProps): ReactElement {
   const styles = useStyles(theme);
   const commitStyles = useCommitStyles(theme);
+  const lastSent = useContext(LastSentContext);
 
   return (
     <ScrollView
@@ -193,7 +195,7 @@ export function CommitSections({
           {sinceReview === undefined ? null : (
             <ChangesRow
               stop={sinceReviewRow}
-              text={sinceReviewText(sinceReview)}
+              text={sinceReviewText(sinceReview, lastSent)}
               selected={selected === "sinceReview"}
               onSelect={() => {
                 onSelect("sinceReview");

@@ -56,14 +56,18 @@ test("the row of the uncommitted changes says there are none, without a count, w
   expect(uncommittedText(0)).toStrictEqual({ label: "No uncommitted changes", files: undefined });
 });
 
+const { review } = { review: undefined };
+
 test.each([
-  [0, "No changes since last review", undefined],
-  [1, "Changes since last review", "1 file"],
-  [6, "Changes since last review", "6 files"],
+  [0, review, "No changes since last review", undefined],
+  [1, review, "Changes since last review", "1 file"],
+  [6, review, "Changes since last review", "6 files"],
+  [0, "threads" as const, "No changes since last sent", undefined],
+  [6, "threads" as const, "Changes since last sent", "6 files"],
 ])(
-  "the row of the changes since the last review, to %i files, says %j, with %j at its end",
-  (count, label, files) => {
-    expect(sinceReviewText(count)).toStrictEqual({ label, files });
+  "the row of the changes since the last review, or since threads were last sent, to %i files, says as much of the %s: %j, with %j at its end",
+  (count, of, label, files) => {
+    expect(sinceReviewText(count, of)).toStrictEqual({ label, files });
   },
 );
 

@@ -29,7 +29,7 @@ async function send(page: Page, thread: string, agent: string, note = ""): Promi
 }
 
 function sinceSentRow(page: Page, none = false): Locator {
-  return button(page, none ? "No changes since last review" : "Changes since last review");
+  return button(page, none ? "No changes since last sent" : "Changes since last sent");
 }
 
 test("a thread says it's queued for the agent it was sent to, then with it, and once its turn on it ends, that it's finished, whatever it does next, though Paseo reloads, and on the host's other clients", async ({
@@ -213,11 +213,11 @@ test("once threads are sent, what's changed since is told from then, but while a
   await expect(sinceSentRow(page)).toHaveText(/1 file$/u);
 
   await sinceSentRow(page).click();
-  await expect(page.getByText(/^Since the review sent .+ · Just now$/u)).toBeVisible();
+  await expect(page.getByText(/^Since the threads sent .+ · Just now$/u)).toBeVisible();
   await showTab(page, "Files");
-  await expect(button(page, "SINCE LAST REVIEW (1)")).toBeVisible();
+  await expect(button(page, "SINCE LAST SENT (1)")).toBeVisible();
 
-  await openFile(page, "SINCE LAST REVIEW (1)", "new.txt");
+  await openFile(page, "SINCE LAST SENT (1)", "new.txt");
   await button(page, "Review").click();
   await buttonIn(review(page), "Send 1 to agent").click();
   await agentItem(page, "Reviewer").click();

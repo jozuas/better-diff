@@ -97,7 +97,7 @@ interface AboveProps {
 // those of commits, while there are some.
 function AboveChanges({ above: { reviewed, range }, theme }: Omit<AboveProps, "queries">) {
   if (reviewed !== undefined) {
-    return <SinceReviewBar sent={reviewed.sent} theme={theme} />;
+    return <SinceReviewBar reviewed={reviewed} theme={theme} />;
   }
 
   return range === undefined ? null : <RangeBar range={range} theme={theme} />;

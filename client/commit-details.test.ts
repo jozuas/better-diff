@@ -149,13 +149,14 @@ test("the bar of a range of commits says which its files are diffed against, or 
 });
 
 test.each([
-  [0, "Since the review sent 1 Dec 2026, 16:38 \u00B7 Just now"],
-  [2 * hour, "Since the review sent 1 Dec 2026, 16:38 \u00B7 2h ago"],
+  [0, {}, "Since the review sent 1 Dec 2026, 16:38 \u00B7 Just now"],
+  [2 * hour, {}, "Since the review sent 1 Dec 2026, 16:38 \u00B7 2h ago"],
+  [2 * hour, { of: "threads" } as const, "Since the threads sent 1 Dec 2026, 16:38 \u00B7 2h ago"],
 ])(
-  "the bar over the changes since the last review says when it was sent, to the minute, and how long ago that was: %i ms, as %j",
-  (elapsed, label) => {
+  "the bar over the changes since the last review, or since threads were last sent, says when it was, to the minute, and how long ago that was: %i ms, as %j",
+  (elapsed, what, label) => {
     const sent = written * 1000;
 
-    expect(sinceReviewLabel(sent, sent + elapsed, format)).toBe(label);
+    expect(sinceReviewLabel({ sent, ...what }, sent + elapsed, format)).toBe(label);
   },
 );

@@ -128,7 +128,7 @@ test("an agent's sent the threads as a message, with no review, and each is kept
       { ...handed, thread: "t1", last: "c1" },
       { ...handed, thread: "t3", last: "c2" },
     ],
-    reviewed: { tree: keptTree, sent: now },
+    reviewed: { tree: keptTree, sent: now, of: "threads" },
   });
   await expect(
     threadsTo(daemon({ send }), { pull, threads: one }, reviewer, plain),
@@ -245,7 +245,7 @@ test("the worktree's kept before the threads are sent, and as the one reviewed o
 
   expect(done).toStrictEqual(["keep", "send", `reviewed ${keptTree}`, "send"]);
   expect(reviewAfter(told)).toStrictEqual([
-    { kind: "sent", comments: [], reviewed: { tree: keptTree, sent: now } },
+    { kind: "sent", comments: [], reviewed: { tree: keptTree, sent: now, of: "threads" } },
   ]);
   expect([later.reviewed, reviewAfter(later)]).toStrictEqual([undefined, []]);
 });

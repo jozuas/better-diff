@@ -56,8 +56,13 @@ export const reviewComment = commentTarget.extend({ id: commentId, body: z.strin
 export type ReviewComment = z.infer<typeof reviewComment>;
 
 // The worktree as it was when a review of it was sent: the tree worktree.keep kept it as, and when
-// that was, in milliseconds since 1970.
-const reviewedWorktree = z.object({ tree: hash, sent: z.int() });
+// that was, in milliseconds since 1970, or when threads of its pull request were, where it's of
+// those.
+const reviewedWorktree = z.object({
+  tree: hash,
+  sent: z.int(),
+  of: z.literal("threads").exactOptional(),
+});
 
 export type ReviewedWorktree = z.infer<typeof reviewedWorktree>;
 
@@ -116,7 +121,7 @@ export const reviewChange = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("delete"), id: commentId }),
   // Comments sent to an agent, which no longer pend, but for those changed since, and the worktree
   // as they were sent of it, which takes the place of the one the review before was sent of, and
-  // where it couldn't be kept, leaves none.
+  // where it couldn't be kept, leaves none. None of them, where threads of a pull request were sent.
   z.object({
     kind: z.literal("sent"),
     comments: z.array(reviewComment),

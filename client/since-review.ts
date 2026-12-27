@@ -19,6 +19,12 @@ export function treeReviewed(reviewed?: LastReviewed): string | undefined {
   return reviewed === "none" ? undefined : reviewed?.tree;
 }
 
+// What was sent when the worktree reviewed was, where it wasn't a review.
+export function lastSentOf(reviewed?: LastReviewed): ReviewedWorktree["of"] {
+  // Stryker disable next-line ConditionalExpression,StringLiteral: "none" has none all the same.
+  return reviewed === "none" ? undefined : reviewed?.of;
+}
+
 const nothingReviewed: SinceReviewRead = { isPending: false, data: null, error: null };
 
 // The changes since the last review, of the worktree reviewed, once it's known, and the trees they
@@ -68,6 +74,9 @@ export function sinceReviewRow(
 
   return since === undefined || files === undefined ? undefined : { count: files.length };
 }
+
+// The same, of the worktree reviewed that Commits' row tells the changes since of.
+export const LastSentContext = createContext<ReviewedWorktree["of"]>(undefined);
 
 // The worktree reviewed that the committed files the view shows changed since, if they're those,
 // whose diffs go to the worktree as it is, whether or not what they change is committed.

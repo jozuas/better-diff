@@ -8,6 +8,7 @@ import type { ChangesProps } from "./changes-panel";
 import { KeptPanel } from "./kept-panel";
 import { PullRequestRead } from "./pull-read";
 import { ReadReviewed } from "./reviewed-read";
+import { LastSentContext, lastSentOf } from "./since-review";
 import { WorkspaceBases } from "./workspace-bases";
 
 // The workspace's changed files, uncommitted and committed, and the diff of the one opened, as the
@@ -25,32 +26,36 @@ export function Changes({ tab, ...panel }: ChangesProps): ReactElement {
     },
   });
 
+  const { reviewed, marks } = panel.review;
+
   return (
-    <ReadReviewed
-      directory={directory}
-      reviewed={panel.review.reviewed}
-      marks={panel.review.marks}
-      listed={changes.data !== undefined}
-    >
-      {(sinceReview, marked) => (
-        <WorkspaceBases workspace={workspace} directory={directory}>
-          {(bases) => (
-            <KeptPanel
-              tab={tab}
-              directory={directory}
-              changes={changes.data}
-              sinceReview={sinceReview}
-              bases={bases}
-            >
-              {(kept) => (
-                <PullRequestRead directory={directory} pullRequest={bases.given.pullRequest}>
-                  <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />
-                </PullRequestRead>
-              )}
-            </KeptPanel>
-          )}
-        </WorkspaceBases>
-      )}
-    </ReadReviewed>
+    <LastSentContext value={lastSentOf(reviewed)}>
+      <ReadReviewed
+        directory={directory}
+        reviewed={reviewed}
+        marks={marks}
+        listed={changes.data !== undefined}
+      >
+        {(sinceReview, marked) => (
+          <WorkspaceBases workspace={workspace} directory={directory}>
+            {(bases) => (
+              <KeptPanel
+                tab={tab}
+                directory={directory}
+                changes={changes.data}
+                sinceReview={sinceReview}
+                bases={bases}
+              >
+                {(kept) => (
+                  <PullRequestRead directory={directory} pullRequest={bases.given.pullRequest}>
+                    <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />
+                  </PullRequestRead>
+                )}
+              </KeptPanel>
+            )}
+          </WorkspaceBases>
+        )}
+      </ReadReviewed>
+    </LastSentContext>
   );
 }
