@@ -7,7 +7,8 @@ import type { PullRead } from "./pull-context";
 import { failureSaid, readingSaid } from "./pull-said";
 import { unresolvedOf } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
-import { verdictSaid } from "./reviewers";
+import { did, verdictSaid } from "./reviewers";
+import { authorOf } from "./thread-said";
 import { isHidden } from "./thread-turns";
 import { standing } from "./verdicts";
 import { stuckOn, turnOn, turnsOf, turnsOn } from "./whose-turn";
@@ -35,13 +36,28 @@ export function becomeOf({
   return state === "merged" ? "Merged" : "Closed";
 }
 
-// What the reviews come to: that changes are requested, or else that it's approved, if it is.
-export function decided(reviews: readonly PullReview[]): string | undefined {
-  if (reviews.some(({ verdict }) => verdict === "changesRequested")) {
-    return "Changes requested";
+// How many who did the same the bar names, before it says only how many they are.
+const mostNamed = 2;
+
+// Who of the reviewers gave the verdict, by their names, or how many they are: nothing where none did.
+function didSame(
+  reviews: readonly PullReview[],
+  verdict: "approved" | "changesRequested",
+): string[] {
+  const names = reviews.flatMap((review) => (review.verdict === verdict ? [authorOf(review)] : []));
+
+  if (names.length === 0) {
+    return [];
   }
 
-  return reviews.some(({ verdict }) => verdict === "approved") ? "Approved" : undefined;
+  return [`${names.length > mostNamed ? names.length : names.join(" and ")} ${did[verdict]}`];
+}
+
+// What others than the viewer have decided, and who: those who request changes before those who approve.
+function othersDecided(reviews: readonly PullReview[], viewer: string): string[] {
+  const others = reviews.filter(({ author }) => author !== viewer);
+
+  return [...didSame(others, "changesRequested"), ...didSame(others, "approved")];
 }
 
 // The viewer's own verdict, once they've given one.
@@ -177,8 +193,7 @@ export function standingOf(
     ...plain([
       becomeOf(read),
       ...threadsSaid(listed, turnsOf(read, here), focused),
-      // By others than the viewer, whose own verdict comes after.
-      decided(verdicts.filter(({ author }) => author !== viewer)),
+      ...othersDecided(verdicts, viewer),
     ]),
     ...ownVerdict(verdicts, viewer),
   ];

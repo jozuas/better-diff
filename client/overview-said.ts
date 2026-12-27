@@ -4,7 +4,7 @@ import type { PullReview, ThreadsRead } from "../shared/pull-threads";
 import { agoWithin } from "./ago";
 import { behindText, unpushedText } from "./pull-apart";
 import { pullNamed } from "./pull-said";
-import { becomeOf, decided } from "./pull-standing";
+import { becomeOf } from "./pull-standing";
 import { verdictSaid } from "./reviewers";
 import { authorOf } from "./thread-said";
 import { standing } from "./verdicts";
@@ -148,6 +148,15 @@ export function reviewsSaid(
   const said = verdicts.flatMap((verdict) => gave(reviews, verdict, read.viewer, now));
 
   return said.length === 0 ? "None yet" : said.join(" \u00B7 ");
+}
+
+// What the reviews come to: that changes are requested, or else that it's approved, if it is.
+function decided(reviews: readonly PullReview[]): string | undefined {
+  if (reviews.some(({ verdict }) => verdict === "changesRequested")) {
+    return "Changes requested";
+  }
+
+  return reviews.some(({ verdict }) => verdict === "approved") ? "Approved" : undefined;
 }
 
 // Where it stands, in a word or two, if anything's to be said of it: what's become of it, or while it's

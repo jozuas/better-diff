@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import type { PullThread, ThreadsRead } from "../shared/pull-threads";
+import type { PullReview, PullThread, ThreadsRead } from "../shared/pull-threads";
 import { handedNote, stuckNote } from "../test/handed";
 import { pullReview, pullReviews } from "../test/pull-reviews";
 import { pullThread, pullThreads, threadComment, threadsRead } from "../test/pull-threads";
@@ -111,12 +111,32 @@ test("a pull request nobody's said anything of is said by its number, and whethe
   expect(saidOf({ state: "closed", isDraft: true })).toStrictEqual(["#12", "Closed"]);
 });
 
-test("changes requested by anyone but the viewer are said over others' approval, which is said over nothing", () => {
-  const approved = pullReview({ id: "r2", author: "bob", verdict: "approved" });
+// The verdict given by each of the authors, one after another.
+function by(verdict: PullReview["verdict"], ...authors: (string | null)[]): PullReview[] {
+  return authors.map((author, at) =>
+    pullReview({ id: `${author}`, author, verdict, submitted: 9 - at }),
+  );
+}
 
-  expect(saidOf({ reviews: [approved, pullReview()] })).toStrictEqual(["#12", "Changes requested"]);
-  expect(saidOf({ reviews: [approved] })).toStrictEqual(["#12", "Approved"]);
-  expect(saidOf({ reviews: [pullReview({ verdict: "commented" })] })).toStrictEqual(["#12"]);
+test("who else requested changes, and who approved, is said by their names, or of more than two, by how many they are, and who only commented, or was dismissed, isn't", () => {
+  const cases: [reviews: PullReview[], said: string[]][] = [
+    [by("changesRequested", "grace"), ["grace requested changes"]],
+    [by("approved", "grace", "bob"), ["grace and bob approved"]],
+    [by("approved", "grace", null, "linus"), ["3 approved"]],
+    [
+      [...by("approved", "bob"), ...by("changesRequested", "grace", null)],
+      ["grace and ghost requested changes", "bob approved"],
+    ],
+    [
+      [...by("approved", "grace"), ...by("changesRequested", "ada")],
+      ["grace approved", "You requested changes"],
+    ],
+    [[...by("commented", "grace"), ...by("dismissed", "bob")], []],
+  ];
+
+  expect(cases.map(([reviews]) => saidOf({ reviews }).slice(1))).toStrictEqual(
+    cases.map(([, said]) => said),
+  );
 });
 
 test("the viewer's own verdict is said as theirs, with since when, and their mere comments aren't", () => {
@@ -228,7 +248,7 @@ test("an agent that's stuck at a thread is said as something wrong, on anyone's 
     "Docs pass needs permission",
     "Draft",
     "1 unresolved",
-    "Changes requested",
+    "grace requested changes",
   ]);
 });
 

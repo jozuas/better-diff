@@ -301,10 +301,10 @@ test("the bar under the diff says what the pull request stands at, which of the 
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
 
-  const standing = "#12, Draft, 2 waiting for you, Changes requested";
+  const standing = "#12, Draft, 2 waiting for you, grace requested changes";
 
   await expect(standingAt(page, standing)).toHaveText(
-    "#12 · Draft · 2 waiting for you · Changes requested",
+    "#12 · Draft · 2 waiting for you · grace requested changes",
   );
 
   await hunkBar(page, "a.txt").focus();
@@ -322,10 +322,12 @@ test("the bar under the diff says what the pull request stands at, which of the 
   github.read = {
     reviews: [
       pullReview({ author: "ada", verdict: "approved", submitted: Date.now() - 5 * minute }),
+      pullReview({ id: "r2", author: "grace", verdict: "approved" }),
+      pullReview({ id: "r3", author: "bob", verdict: "approved" }),
     ],
   };
   github.threads = github.threads.map((thread) => ({ ...thread, isResolved: true }));
-  await expectStanding(page, "#12, All 2 threads resolved, You approved");
+  await expectStanding(page, "#12, All 2 threads resolved, grace and bob approved, You approved");
   await expect(page.getByText("You approved · 5m ago", { exact: false })).toBeVisible();
 
   github.read = {};
