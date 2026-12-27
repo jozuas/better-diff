@@ -93,7 +93,7 @@ test("where GitHub doesn't resolve the thread a reply was to, the reply's there 
   );
 
   await expect(
-    notice(review(page), "Posted 1 reply. 1 thread wasn't resolved: Something went wrong."),
+    notice(review(page), "Posted 1 reply. 1 thread wasn't resolved: GitHub had an error."),
   ).toBeVisible();
   await expect(threadOf(page, "bob")).toContainText("So it's heard");
   await expect(buttonIn(threadOf(page, "bob"), "Resolve thread")).toBeVisible();

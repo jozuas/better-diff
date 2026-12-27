@@ -267,7 +267,6 @@ test("a review sent to another agent while one has threads leaves what's changed
 
   reviewer.finish();
   await expect(threadOf(page, "grace")).toContainText("Reviewer finished", { timeout: 15_000 });
-  await openFile(page, "MODIFIED FILES (1)", "a.txt");
   await comment(page, "delta", "Nor this");
   await sendTo(page, await openReview(page, 1), "Second");
   await expect.poll(second.sent).toHaveLength(2);

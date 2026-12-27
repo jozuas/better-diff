@@ -51,7 +51,7 @@ test("a thread stays unresolved where GitHub no longer lets the viewer resolve i
 
   await expect(
     page.getByText(
-      `The thread wasn't resolved: ${viewer} does not have the correct permissions to execute \`ResolveReviewThread\``,
+      `The thread wasn't resolved: ${viewer} does not have the correct permissions to execute ResolveReviewThread`,
       { exact: true },
     ),
   ).toBeVisible();
