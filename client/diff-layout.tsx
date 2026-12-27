@@ -10,7 +10,8 @@ import { FontSizesContext } from "./fonts";
 import { keptPlace } from "./place";
 import { whileShown } from "./shown";
 import { useSelectionColor } from "./style-rules";
-import { afterRender, KeptPlaceContext, useMoved, viewPage } from "./web";
+import { nextFrame, useMoved, viewPage } from "./view-page";
+import { afterRender, KeptPlaceContext } from "./web";
 
 interface DiffLayoutProps {
   layout: Layout;
@@ -27,7 +28,7 @@ interface DiffLayoutProps {
 export function DiffLayout({ layout, view, children, theme }: DiffLayoutProps): ReactElement {
   const [width, setWidth] = useState<number>();
   const fonts = useContext(FontSizesContext);
-  const kept = useMemo(() => keptPlace(viewPage(view), afterRender), [view]);
+  const kept = useMemo(() => keptPlace(viewPage(view), afterRender, nextFrame), [view]);
 
   useMoved(view, kept.moved);
   useSelectionColor(view, selectionColorOf(theme));

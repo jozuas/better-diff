@@ -180,9 +180,13 @@ test("a view that showed nothing when it was last scrolled keeps no place", () =
 test("a view settles once for all that renders before it settles", () => {
   const tasks: (() => void)[] = [];
 
-  const kept = keptPlace(fakePage(), (task) => {
-    tasks.push(task);
-  });
+  const kept = keptPlace(
+    fakePage(),
+    (task) => {
+      tasks.push(task);
+    },
+    () => {},
+  );
 
   kept.settle(false);
   kept.settle(true);

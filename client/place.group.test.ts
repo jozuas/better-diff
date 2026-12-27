@@ -263,16 +263,31 @@ test("in a group's view with what's over the diffs at its top, the line that has
   }
 });
 
-test("in a group's view with a line at its top, that stays in place, whatever has focus under it, as lines are added between the two", () => {
-  const { page, file, kept, render } = underOverview(300);
-  const changed = fileOf("view:0", "a.txt", ["a", "b", "x", "y", "c"]);
+test.each([
+  ["what has focus under it stays in place", true, { box: 0, line: -2 * lineHeight }],
+  [
+    "what has focus, stuck at the view's top, leaves it there",
+    false,
+    { box: 2 * lineHeight, line: 0 },
+  ],
+])(
+  "in a group's view with a line at its top, %s, as lines are added between the two",
+  (_, isPlaced, moved) => {
+    const { page, file, kept, render } = underOverview(300);
+    const changed = fileOf("view:0", "a.txt", ["a", "b", "x", "y", "c"]);
+    const rest = [{ id: "box", height: 100 }, { height: 1000 }];
 
-  scrollToLine(page, file, "b", 5);
-  page.focused = file.ids[2];
-  kept.moved();
-  page.rows = [{ id: "over", height: 300 }, ...rowsOf(changed, "start:0"), { height: 1000 }];
-  kept.show("view:0", changed);
-  render();
+    page.rows = [{ id: "over", height: 300 }, ...rowsOf(file, "start:0"), ...rest];
+    page.focused = "box";
+    page.isPlaced = isPlaced;
+    scrollToLine(page, file, "b", 5);
+    kept.moved();
+    page.rows = [{ id: "over", height: 300 }, ...rowsOf(changed, "start:0"), ...rest];
+    kept.show("view:0", changed);
+    render();
 
-  expect(offsetOfLine(page, changed, "b")).toBe(-5);
-});
+    // As far below the line at the top as it was, under the line after that.
+    expect(page.offsetOf("box")).toBe(-5 + 2 * lineHeight + moved.box);
+    expect(offsetOfLine(page, changed, "b")).toBe(-5 + moved.line);
+  },
+);

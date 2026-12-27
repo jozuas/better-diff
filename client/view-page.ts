@@ -1,0 +1,140 @@
+// Stryker disable all: this module imports react-native, which Vitest can't load.
+import { useEffect } from "react";
+import { Platform } from "react-native";
+
+import { takesText } from "./key-events";
+import type { ViewPage } from "./place";
+import { focusedId, unfocusedId } from "./selection";
+import { afterRender, offsetIn, scrollBy, useLatest } from "./web";
+
+// This plugin typechecks without the DOM library. Declare only what this module uses.
+interface PageMoveEvent {
+  readonly target: { readonly closest?: (selectors: string) => object | null } | null;
+}
+
+interface PageElement {
+  readonly id: string;
+  readonly tagName: string;
+  readonly isContentEditable: boolean;
+  closest: (selectors: string) => PageElement | null;
+  readonly scrollTop: number;
+  readonly scrollHeight: number;
+  readonly clientHeight: number;
+  getBoundingClientRect: () => { readonly top: number; readonly bottom: number };
+  querySelectorAll: (selectors: string) => Iterable<PageElement>;
+  readonly style: { readonly top: string };
+}
+
+declare const document: {
+  querySelector: (selectors: string) => PageElement | null;
+  readonly activeElement: PageElement | null;
+  addEventListener: (type: string, listener: (event: PageMoveEvent) => void, capture: true) => void;
+  removeEventListener: (
+    type: string,
+    listener: (event: PageMoveEvent) => void,
+    capture: true,
+  ) => void;
+};
+
+declare function requestAnimationFrame(task: () => void): void;
+
+declare const CSS: { escape: (identifier: string) => string };
+
+// Whether the element, or what it's in, is stuck below the top of the view it's in, as useStuckAt has it.
+function isStuck(element: PageElement, viewTop: number): boolean {
+  const sticky = element.closest('[style*="sticky"]');
+  const top = Number(sticky?.style.top.replace("px", ""));
+
+  return sticky !== null && sticky.getBoundingClientRect().top - viewTop <= top;
+}
+
+// What has focus in the view, given its element.
+function focusIn(view: PageElement, focused: PageElement): ReturnType<ViewPage["inFocus"]> {
+  const { top, bottom } = focused.getBoundingClientRect();
+  const shown = view.getBoundingClientRect();
+
+  return {
+    what: takesText(focused) ? "text" : focused,
+    offset: top - shown.top,
+    isPlaced: bottom > shown.top && top < shown.bottom && !isStuck(focused, shown.top),
+  };
+}
+
+// The element with the id `view`, which scrolls, as what it shows keeps its place: each line on
+// either side of a side-by-side view as the side with focus has it.
+export function viewPage(view: string): ViewPage {
+  function scroller(): PageElement | null {
+    return Platform.OS === "web" ? document.querySelector(`#${CSS.escape(view)}`) : null;
+  }
+
+  return {
+    ids: () => [...(scroller()?.querySelectorAll("[id]") ?? [])].map(({ id }) => focusedId(id)),
+    offsetOf: (id) =>
+      id === undefined ? undefined : (offsetIn(view, id) ?? offsetIn(view, unfocusedId(id))),
+    scrollTop: () => scroller()?.scrollTop ?? 0,
+    atEnd: () => {
+      const element = scroller();
+
+      return (
+        element !== null && element.scrollTop >= element.scrollHeight - element.clientHeight - 1
+      );
+    },
+    scrollBy: (distance) => {
+      scrollBy(view, distance);
+    },
+    inFocus: () => {
+      const element = scroller();
+      const focused = document.activeElement;
+
+      return element === null || focused?.closest(`#${CSS.escape(view)}`) !== element
+        ? undefined
+        : focusIn(element, focused);
+    },
+  };
+}
+
+// Runs the task before the page shows what's rendered next.
+export function nextFrame(task: () => void): void {
+  requestAnimationFrame(task);
+}
+
+// Calls the latest listener each time the element with the id scrolls, or what's in it does, or once focus
+// has moved in it, into it or out of it, whenever it's on the page.
+export function useMoved(id: string, listener: () => void): void {
+  const latest = useLatest(listener);
+
+  useEffect(() => {
+    if (Platform.OS !== "web") {
+      return () => {};
+    }
+
+    function isIn({ target }: PageMoveEvent): boolean {
+      return (target?.closest?.(`#${CSS.escape(id)}`) ?? null) !== null;
+    }
+
+    function hearScroll(event: PageMoveEvent): void {
+      if (isIn(event)) {
+        latest.current();
+      }
+    }
+
+    // A browser may tell of focus that leaves what's taken off the page before it is.
+    function hearFocus(event: PageMoveEvent): void {
+      if (isIn(event)) {
+        afterRender(() => {
+          latest.current();
+        });
+      }
+    }
+
+    document.addEventListener("scroll", hearScroll, true);
+    document.addEventListener("focusin", hearFocus, true);
+    document.addEventListener("focusout", hearFocus, true);
+
+    return () => {
+      document.removeEventListener("scroll", hearScroll, true);
+      document.removeEventListener("focusin", hearFocus, true);
+      document.removeEventListener("focusout", hearFocus, true);
+    };
+  }, [id, latest]);
+}

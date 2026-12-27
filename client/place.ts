@@ -53,9 +53,19 @@ export interface ViewPage {
   atEnd: () => boolean;
   // Scrolls the view down by the distance, or up by a negative one, as far as it goes.
   scrollBy: (distance: number) => void;
-  // How far below the view's top the top of what has focus in it is, or 0 where that doesn't show, or
-  // nothing in it has.
-  focusedAt: () => number;
+  // What has focus in the view, if anything in it does.
+  inFocus: () => InFocus | undefined;
+}
+
+// What has focus in a view.
+interface InFocus {
+  // The same while that has it: its element, or for a text box, whatever element that is, as the box of
+  // what's being written is another once its line is in another hunk.
+  what: unknown;
+  // How far below the view's top its top is.
+  offset: number;
+  // Whether it shows, and is where the view scrolls it, rather than stuck at its top.
+  isPlaced: boolean;
 }
 
 // What takes a file's path for what's over a view's diffs, as no file has it.
@@ -68,11 +78,12 @@ interface Mark {
   line?: { lines: readonly string[]; index: number };
 }
 
-// Where what an element marks was, while the view was scrolled down as far as `scrollTop` says, and
-// showed the starts of the files' diffs that `starts` says.
+// Where what an element marks was, and what had focus, while the view was scrolled down as far as
+// `scrollTop` says, and showed the starts of the files' diffs that `starts` says.
 interface Anchor {
   mark: Mark;
   offset: number;
+  inFocus: InFocus | undefined;
   scrollTop: number;
   starts: ReadonlyMap<string, string>;
 }
@@ -106,10 +117,11 @@ export interface KeptPlace {
   // view shows it in the same place again, it calls `onShown`.
   hold: (container: string, id: string, onShown?: () => void) => void;
   // Once the caller renders what the view shows, with whether an action is running, the view
-  // shows what it showed at its top in the same place, or where that's what's over the diffs, what has
-  // focus, if something in the view does, or once that's gone, what takes its place, unless the diff a
-  // place is held in shows something else, or the view was scrolled since. While an action runs, and
-  // as it ends, the view stays as the action leaves it.
+  // shows what has focus in it in the same place, or where nothing in it does that shows, or once that's
+  // gone, what it showed at its top, or what takes the place of that, unless the diff a place is held in
+  // shows something else, or the view was scrolled since. It does for as many frames after, unless it's
+  // scrolled, or focus moves, as what shows is measured. While an action runs, and as it ends, the view
+  // stays as the action leaves it.
   settle: (busy: boolean) => void;
   // Hears the view scroll, or focus move in it, into it or out of it.
   moved: () => void;
@@ -160,9 +172,15 @@ function marksOf(
   return marks;
 }
 
+// How many frames a view keeps its place for once it has settled, as the lines around it, whose heights
+// are only guessed at until they're near the view, and what's under them take their own.
+const settlingFrames = 12;
+
+type Schedule = (task: () => void) => void;
+
 // Keeps the place of a view on the page, settling once `schedule` runs a task, after all of what
-// the view shows has rendered.
-export function keptPlace(page: ViewPage, schedule: (task: () => void) => void): KeptPlace {
+// the view shows has rendered, and in each of the frames after that `nextFrame` runs a task in.
+export function keptPlace(page: ViewPage, schedule: Schedule, nextFrame: Schedule): KeptPlace {
   const files = new Map<string, ShownFile>();
   let starts: ReadonlyMap<string, string> = new Map();
   // The marks, until a file or the files' starts are shown, and the ids of the elements with them,
@@ -171,6 +189,10 @@ export function keptPlace(page: ViewPage, schedule: (task: () => void) => void):
   let order: string[] | undefined;
   let anchor: Anchor | undefined;
   let held: Held | undefined;
+  // What shows in the anchor's place, by its element's id, for as many frames as the view keeps it there,
+  // while it does.
+  let keeping: { id: string | undefined; frames: number } | undefined;
+  let isWaiting = false;
   // Stryker disable next-line BooleanLiteral: settle sets it before settling reads it.
   let busy = false;
   let wasBusy = false;
@@ -188,14 +210,15 @@ export function keptPlace(page: ViewPage, schedule: (task: () => void) => void):
 
     order ??= page.ids().filter((id) => known.has(id));
 
+    const inFocus = page.inFocus();
     const top = lastAt(0, order, page.offsetOf);
-    const isOver = known.get(top)?.path === overDiffsPath;
-    const id = isOver ? lastAt(page.focusedAt(), order, page.offsetOf) : top;
+    const isOver = known.get(top)?.path === overDiffsPath && inFocus?.isPlaced === true;
+    const id = isOver ? lastAt(inFocus.offset, order, page.offsetOf) : top;
     const mark = known.get(id);
 
     return mark === undefined
       ? undefined
-      : { mark, offset: page.offsetOf(id) ?? 0, scrollTop: page.scrollTop(), starts };
+      : { mark, offset: page.offsetOf(id) ?? 0, inFocus, scrollTop: page.scrollTop(), starts };
   }
 
   function scrollTo(id: string | undefined, offset: number): void {
@@ -231,17 +254,71 @@ export function keptPlace(page: ViewPage, schedule: (task: () => void) => void):
       .find((id) => id !== undefined);
   }
 
+  // Whether the view is where it's kept, with focus where it was.
+  function keepsPlace(): boolean {
+    return (
+      keeping !== undefined &&
+      page.scrollTop() === anchor?.scrollTop &&
+      page.inFocus()?.what === anchor.inFocus?.what
+    );
+  }
+
+  // Scrolls the view to show what had focus as the anchor was found where it was then, while it still
+  // has it, or else the element with the id, which shows what the anchor marks. Gives the anchor as it's
+  // scrolled now.
+  function keepAt(from: Anchor, id: string | undefined): Anchor {
+    const { inFocus, offset } = from;
+    const now = page.inFocus();
+
+    if (now !== undefined && inFocus?.isPlaced === true && now.what === inFocus.what) {
+      page.scrollBy(now.offset - inFocus.offset);
+    } else {
+      scrollTo(id, offset);
+    }
+
+    return { ...from, scrollTop: page.scrollTop() };
+  }
+
+  // Has the view keep on showing what it settled on in the same place in the next frame, and so on for as
+  // many as it's to.
+  function keepOn(): void {
+    if (isWaiting) {
+      return;
+    }
+
+    isWaiting = true;
+    nextFrame(() => {
+      isWaiting = false;
+
+      if (keeping === undefined || anchor === undefined) {
+        return;
+      }
+
+      if (keeping.frames > 0 && unscrolled(anchor)) {
+        anchor = keepAt(anchor, keeping.id);
+        keeping = { ...keeping, frames: keeping.frames - 1 };
+        keepOn();
+      } else {
+        keeping = undefined;
+        anchor = capture();
+      }
+    });
+  }
+
   function settleNow(): void {
     settling = false;
 
     const place = held;
     const moved = place !== undefined && files.get(place.container) !== place.file;
 
+    keeping = undefined;
+
     if (moved) {
       scrollTo(place.id, place.offset);
       place.onShown?.();
     } else if (!busy && !wasBusy && anchor !== undefined && unscrolled(anchor)) {
-      scrollTo(idOf(anchor), anchor.offset);
+      keeping = { id: idOf(anchor), frames: settlingFrames };
+      anchor = keepAt(anchor, keeping.id);
     }
 
     held =
@@ -251,7 +328,12 @@ export function keptPlace(page: ViewPage, schedule: (task: () => void) => void):
 
     wasBusy = busy;
     order = undefined;
-    anchor = capture();
+
+    if (keeping === undefined) {
+      anchor = capture();
+    } else {
+      keepOn();
+    }
   }
 
   return {
@@ -295,7 +377,11 @@ export function keptPlace(page: ViewPage, schedule: (task: () => void) => void):
         held = undefined;
       }
 
-      anchor = capture();
+      // Not as what's rendered moves focus, before the view has settled, nor as the view keeps its place.
+      if (!settling && !keepsPlace()) {
+        keeping = undefined;
+        anchor = capture();
+      }
     },
   };
 }

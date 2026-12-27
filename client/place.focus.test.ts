@@ -1,0 +1,207 @@
+import * as fc from "fast-check";
+import { expect, test } from "vitest";
+
+import { lineHeight, offsetOfLine, scrolledTo } from "../test/kept-place";
+import type { ScrolledView } from "../test/kept-place";
+import { uniqueLines } from "../test/line-texts";
+import type { ShownFile } from "./place";
+
+const boxHeight = 100;
+
+interface Boxed extends ScrolledView {
+  // Where the box is in the view.
+  before: number;
+  // Shows the lines instead, with cards as tall as given over them, and the box where it's now.
+  put: (above: readonly string[], below: readonly string[], cards?: readonly number[]) => ShownFile;
+}
+
+// A view scrolled into the lines `above` a box, which has focus, by so many pixels, with others `below`
+// it, and more than it can show.
+function boxed(above: readonly string[], below: readonly string[], into: number): Boxed {
+  const lines = [...above, ...below];
+  const view = scrolledTo(lines, lines[0] ?? "", 0);
+  const { page, kept, change, render } = view;
+
+  function put(
+    over: readonly string[],
+    under: readonly string[],
+    cards: readonly number[] = [],
+  ): ShownFile {
+    const file = change([...over, ...under]);
+    // Under the bar of its hunk.
+    const split = over.length + 1;
+
+    page.rows = [
+      ...cards.map((height) => ({ height })),
+      ...page.rows.slice(0, split),
+      { id: "box", height: boxHeight },
+      ...page.rows.slice(split),
+      { height: 10_000 },
+    ];
+
+    return file;
+  }
+
+  put(above, below);
+  page.focused = "box";
+  render();
+  page.scrollBy(into);
+  kept.moved();
+
+  return { ...view, put, before: page.offsetOf("box") ?? 0 };
+}
+
+test("the box that has focus stays in place, whatever lines and threads arrive above it and under it", () => {
+  fc.assert(
+    fc.property(
+      fc.record({
+        above: uniqueLines("above"),
+        below: uniqueLines("below"),
+        addedAbove: uniqueLines("added above"),
+        addedBelow: uniqueLines("added below"),
+        cards: fc.array(fc.integer({ min: 1, max: 300 }), { maxLength: 3 }),
+        into: fc.nat({ max: 200 }),
+      }),
+      ({ above, below, addedAbove, addedBelow, cards, into }) => {
+        const { page, before, put, render } = boxed(["first", ...above], below, into);
+
+        put([...addedAbove, "first", ...above], [...addedBelow, ...below], cards);
+        render();
+
+        expect(page.offsetOf("box")).toBe(before);
+      },
+    ),
+  );
+});
+
+test("once the box that had focus is gone, or something else has it, the line at the view's top stays in place", () => {
+  for (const focused of [undefined, "bar of a.txt"]) {
+    const { page, put, render } = boxed(["a", "b", "c"], ["d"], lineHeight + 5);
+
+    page.focused = focused;
+
+    const file = put(["a", "b", "x", "y", "c"], ["d"]);
+
+    render();
+
+    expect(offsetOfLine(page, file, "b")).toBe(-5);
+  }
+});
+
+// The box's place in the view, and the line at its top.
+const lines = [["a", "b", "c"], ["d"]] as const;
+
+test("the box stays in place in the frames after, as a thread that has arrived above it is measured, but not for good", () => {
+  const { page, before, put, settle, frame } = boxed(...lines, 0);
+
+  put(...lines, [10]);
+  settle();
+
+  for (const height of [40, 90, 60]) {
+    put(...lines, [height]);
+    expect(frame()).toBe(true);
+    expect(page.offsetOf("box")).toBe(before);
+  }
+
+  let frames = 3;
+
+  while (frame()) {
+    frames += 1;
+  }
+
+  put(...lines, [100]);
+
+  expect(frames).toBeLessThan(60);
+  expect(frame()).toBe(false);
+  expect(page.offsetOf("box")).toBe(before + 40);
+});
+
+test("a view that hears itself scroll goes on keeping the box in place, from where it was", () => {
+  const { page, before, put, kept, settle, frame } = boxed(...lines, 0);
+
+  put(...lines, [10]);
+  settle();
+  put(...lines, [40]);
+  kept.moved();
+  frame();
+
+  expect(page.offsetOf("box")).toBe(before);
+});
+
+test("a view that's scrolled as it keeps the box in place lets go of it, and keeps it where it is then as more changes", () => {
+  const { page, before, put, kept, settle, frame, render } = boxed(...lines, 0);
+
+  put(...lines, [100]);
+  settle();
+  page.scrollBy(-30);
+  put(...lines, [140]);
+  frame();
+
+  expect(page.offsetOf("box")).toBe(before + 70);
+
+  kept.moved();
+  put(...lines, [200]);
+  render();
+
+  expect(page.offsetOf("box")).toBe(before + 70);
+});
+
+test("as focus moves on while the box is kept in place, what has it then is, from where it was then", () => {
+  const { page, put, kept, settle, frame } = boxed(...lines, 0);
+
+  put(...lines, [100]);
+  settle();
+  page.focused = "bar of a.txt";
+  put(...lines, [120]);
+  kept.moved();
+
+  const before = page.offsetOf("bar of a.txt");
+
+  frame();
+
+  expect(page.offsetOf("bar of a.txt")).toBe(before);
+
+  settle();
+  put(...lines, [150]);
+  frame();
+
+  expect(page.offsetOf("bar of a.txt")).toBe(before);
+});
+
+test("focus that moves as the view's rendered, before it settles, doesn't change what it keeps in place", () => {
+  const { page, before, put, kept, render } = boxed(...lines, 0);
+
+  kept.settle(false);
+  put(...lines, [100]);
+  kept.moved();
+  render();
+
+  expect(page.offsetOf("box")).toBe(before);
+});
+
+test("a view rendered again while it keeps the box in place goes on doing so, in one frame at a time", () => {
+  const { page, before, put, settle, frame } = boxed(...lines, 0);
+  const scrolled = page.scrollTop();
+
+  put(...lines, [100]);
+  settle();
+  put(...lines, [130]);
+  settle();
+  put(...lines, [170]);
+  frame();
+
+  expect(page.offsetOf("box")).toBe(before);
+  expect(page.scrollTop()).toBe(scrolled + 170);
+});
+
+test("while an action runs, the view lets go of the box", () => {
+  const { page, before, put, settle, frame } = boxed(...lines, 0);
+
+  put(...lines, [100]);
+  settle();
+  settle(true);
+  put(...lines, [100 + lineHeight]);
+  frame();
+
+  expect(page.offsetOf("box")).toBe(before + lineHeight);
+});

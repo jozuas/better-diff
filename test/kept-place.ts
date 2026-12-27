@@ -20,6 +20,8 @@ export interface FakePage extends ViewPage {
   rows: Row[];
   // The id of the element that has focus, if one in the view does.
   focused: string | undefined;
+  // Whether that shows, and isn't stuck at the view's top.
+  isPlaced: boolean;
 }
 
 function heightOf(rows: readonly Row[]): number {
@@ -34,6 +36,7 @@ export function fakePage(): FakePage {
   const page: FakePage = {
     rows: [],
     focused: undefined,
+    isPlaced: true,
     ids: () => page.rows.flatMap(({ id }) => (id === undefined ? [] : [id])),
     offsetOf: (id) => {
       const index = page.rows.findIndex((row) => id !== undefined && row.id === id);
@@ -49,7 +52,13 @@ export function fakePage(): FakePage {
     scrollBy: (distance) => {
       scrolled = Math.max(page.scrollTop() + distance, 0);
     },
-    focusedAt: () => page.offsetOf(page.focused) ?? 0,
+    inFocus: () => {
+      const offset = page.offsetOf(page.focused);
+
+      return offset === undefined
+        ? undefined
+        : { what: page.focused, offset, isPlaced: page.isPlaced };
+    },
   };
 
   return page;
@@ -58,26 +67,56 @@ export function fakePage(): FakePage {
 export interface View {
   kept: KeptPlace;
   // Has the place kept as once all of what the view shows has rendered, with whether an action is
-  // running.
+  // running, and then in the frames after that it's kept in.
   render: (busy?: boolean) => void;
+  // The same, but for the frames, each of which `frame` has the place kept in, if it still is.
+  settle: (busy?: boolean) => void;
+  frame: () => boolean;
 }
 
 export function viewOn(page: ViewPage): View {
   const tasks: (() => void)[] = [];
+  const frames: (() => void)[] = [];
 
-  const kept = keptPlace(page, (task) => {
-    tasks.push(task);
-  });
+  const kept = keptPlace(
+    page,
+    (task) => {
+      tasks.push(task);
+    },
+    (task) => {
+      frames.push(task);
+    },
+  );
+
+  function settle(busy = false): void {
+    kept.settle(busy);
+
+    for (const task of tasks.splice(0)) {
+      task();
+    }
+  }
+
+  function frame(): boolean {
+    const now = frames.splice(0);
+
+    for (const task of now) {
+      task();
+    }
+
+    return now.length > 0;
+  }
 
   return {
     kept,
-    render: (busy = false) => {
-      kept.settle(busy);
+    render: (busy) => {
+      settle(busy);
 
-      for (const task of tasks.splice(0)) {
-        task();
+      while (frame()) {
+        // Until none's asked for.
       }
     },
+    settle,
+    frame,
   };
 }
 

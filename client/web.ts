@@ -1,18 +1,13 @@
 // Stryker disable all: this module imports react-native, which Vitest can't load.
-import { createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { createContext, useContext, useLayoutEffect, useRef } from "react";
 import { Platform } from "react-native";
 
 import { KeyboardFocusContext } from "./focus";
 import { takesText } from "./key-events";
 import type { Point, Rect } from "./menu";
-import type { KeptPlace, ViewPage } from "./place";
-import { focusedId, unfocusedId } from "./selection";
+import type { KeptPlace } from "./place";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
-interface PageMoveEvent {
-  readonly target: { readonly closest?: (selectors: string) => object | null } | null;
-}
-
 interface PageElement {
   readonly id: string;
   readonly tagName: string;
@@ -20,7 +15,6 @@ interface PageElement {
   readonly parentElement: PageElement | null;
   closest: (selectors: string) => PageElement | null;
   scrollTop: number;
-  readonly scrollHeight: number;
   readonly clientHeight: number;
   readonly style: {
     cursor: string;
@@ -46,12 +40,6 @@ declare const document: {
   querySelector: (selectors: string) => PageElement | null;
   readonly body: PageElement;
   readonly activeElement: PageElement | null;
-  addEventListener: (type: string, listener: (event: PageMoveEvent) => void, capture: true) => void;
-  removeEventListener: (
-    type: string,
-    listener: (event: PageMoveEvent) => void,
-    capture: true,
-  ) => void;
 };
 
 declare function queueMicrotask(task: () => void): void;
@@ -274,44 +262,6 @@ export function useLatest<Value>(value: Value): { readonly current: Value } {
   return latest;
 }
 
-// The element with the id `view`, which scrolls, as what it shows keeps its place: each line on
-// either side of a side-by-side view as the side with focus has it.
-export function viewPage(view: string): ViewPage {
-  function scroller(): PageElement | null {
-    return Platform.OS === "web" ? document.querySelector(`#${CSS.escape(view)}`) : null;
-  }
-
-  return {
-    ids: () => [...(scroller()?.querySelectorAll("[id]") ?? [])].map(({ id }) => focusedId(id)),
-    offsetOf: (id) =>
-      id === undefined ? undefined : (offsetIn(view, id) ?? offsetIn(view, unfocusedId(id))),
-    scrollTop: () => scroller()?.scrollTop ?? 0,
-    atEnd: () => {
-      const element = scroller();
-
-      return (
-        element !== null && element.scrollTop >= element.scrollHeight - element.clientHeight - 1
-      );
-    },
-    scrollBy: (distance) => {
-      scrollBy(view, distance);
-    },
-    focusedAt: () => {
-      const element = scroller();
-      const focused = document.activeElement;
-
-      if (element === null || focused?.closest(`#${CSS.escape(view)}`) !== element) {
-        return 0;
-      }
-
-      const { top, bottom } = focused.getBoundingClientRect();
-      const shown = element.getBoundingClientRect();
-
-      return bottom > shown.top && top < shown.bottom ? top - shown.top : 0;
-    },
-  };
-}
-
 // A view's, which its diffs keep its place with: until a view gives its own, one that keeps none.
 export const KeptPlaceContext = createContext<KeptPlace>({
   show: () => () => {},
@@ -324,36 +274,6 @@ export const KeptPlaceContext = createContext<KeptPlace>({
 // Runs the task once what's rendering now has rendered, and before the page shows it.
 export function afterRender(task: () => void): void {
   queueMicrotask(task);
-}
-
-// Calls the latest listener each time the element with the id scrolls, or what's in it does, or focus
-// moves in it, into it or out of it, whenever it's on the page.
-export function useMoved(id: string, listener: () => void): void {
-  const latest = useLatest(listener);
-
-  useEffect(() => {
-    if (Platform.OS !== "web") {
-      return () => {};
-    }
-
-    function listen({ target }: PageMoveEvent): void {
-      if ((target?.closest?.(`#${CSS.escape(id)}`) ?? null) !== null) {
-        latest.current();
-      }
-    }
-
-    const moves = ["scroll", "focusin", "focusout"];
-
-    for (const move of moves) {
-      document.addEventListener(move, listen, true);
-    }
-
-    return () => {
-      for (const move of moves) {
-        document.removeEventListener(move, listen, true);
-      }
-    };
-  }, [id, latest]);
 }
 
 function placeOf(box: ReturnType<PageElement["getBoundingClientRect"]>): Rect {
