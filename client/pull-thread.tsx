@@ -11,6 +11,7 @@ import { useCommentStyles } from "./comment-styles";
 import type { LineComments } from "./commenting";
 import type { CommentTarget } from "./comments";
 import { KeyboardFocusContext } from "./focus";
+import { foldsOf } from "./folds";
 import { followLink } from "./follow-link";
 import { describedBy } from "./handed";
 import { ListShownContext } from "./hint-store";
@@ -40,6 +41,8 @@ import { markOf } from "./thread-said";
 import type { ThreadOnLines } from "./under-line";
 import { UnderLineBox } from "./under-line-box";
 import { onMac } from "./web";
+import { WithFolds } from "./with-folds";
+import type { FoldedTexts } from "./with-folds";
 
 interface CardProps {
   on: ThreadOnLines;
@@ -53,6 +56,8 @@ interface CardProps {
 interface ShownProps extends CardProps {
   threads: PullThreads;
   replies: Replies;
+  // What its comments have folded.
+  folding: FoldedTexts;
 }
 
 interface RepliesShownProps extends ShownProps {
@@ -204,7 +209,7 @@ function useUnfolding(thread: PullThread, { unfolded, onUnfold }: PullThreads): 
 // send it to an agent, fold it, show all of it, open it on GitHub, and move focus to the threads after it and
 // before it, and back to its lines.
 function ShownThread(props: ShownProps): ReactElement {
-  const { on, onLines, linesOn, threads, replies, theme } = props;
+  const { on, onLines, linesOn, threads, replies, folding, theme } = props;
   const { thread, target } = on;
   const { canReply, canResolve, isResolved } = thread;
   const box = useRef<View>(null);
@@ -268,16 +273,16 @@ function ShownThread(props: ShownProps): ReactElement {
           onFold: fold,
           onWhole: () => {
             threads.onUnfold(allOf(thread));
+            folding.onUnfold();
           },
+          onFoldBack: folding.onFoldBack,
           onGitHub: () => {
             followLink(link);
           },
         })
       }
       onGone={toLines}
-      hints={() =>
-        threadHints({ canReply, canResolve, isResolved, folded, hasMore, list }, onMac())
-      }
+      hints={() => threadHints({ ...thread, ...folding, folded, hasMore, list }, onMac())}
       theme={theme}
     >
       <Description id={pending}>{repliesPending(replies.to(thread.id).length)}</Description>
@@ -314,8 +319,14 @@ function ShownThread(props: ShownProps): ReactElement {
 export function PullThreadCard(props: CardProps): ReactElement | null {
   const threads = useContext(PullThreadsContext);
   const replies = useContext(RepliesContext);
+  const { thread } = props.on;
+  const all = useMemo(() => foldsOf(thread), [thread]);
 
   return threads === undefined || replies === undefined ? null : (
-    <ShownThread threads={threads} replies={replies} {...props} />
+    <WithFolds all={all}>
+      {(folding) => (
+        <ShownThread threads={threads} replies={replies} folding={folding} {...props} />
+      )}
+    </WithFolds>
   );
 }

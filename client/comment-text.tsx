@@ -1,11 +1,13 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
 import type { ReactElement, ReactNode } from "react";
-import { useContext, useState } from "react";
+import { useContext, useMemo, useSyncExternalStore } from "react";
 import { Text, View } from "react-native";
 
 import { useCommentStyles } from "./comment-styles";
 import { partsOf } from "./details";
+import { foldKey, FoldsContext, foldStore, isUnfolded } from "./folds";
+import type { Fold } from "./folds";
 import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
 import { withoutImages, withOtherTags } from "./markdown";
@@ -13,22 +15,22 @@ import { commentTextMark } from "./style-rules";
 
 interface SummaryProps {
   summary: string;
-  isUnfolded: boolean;
+  unfolded: boolean;
   onPress: () => void;
   theme: PluginTheme;
 }
 
 // What something's folded to, which unfolds it once pressed, and folds it.
-function Summary({ summary, isUnfolded, onPress, theme }: SummaryProps): ReactElement {
+function Summary({ summary, unfolded, onPress, theme }: SummaryProps): ReactElement {
   const styles = useCommentStyles(theme);
   const { buttonIcon } = useContext(FontSizesContext);
-  const chevron = isUnfolded ? "ChevronDown" : "ChevronRight";
+  const chevron = unfolded ? "ChevronDown" : "ChevronRight";
 
   return (
     <Hoverable
       accessibilityRole="button"
       accessibilityLabel={summary}
-      aria-expanded={isUnfolded}
+      aria-expanded={unfolded}
       style={styles.summary}
       onPress={onPress}
     >
@@ -44,23 +46,26 @@ function Summary({ summary, isUnfolded, onPress, theme }: SummaryProps): ReactEl
   );
 }
 
-interface FoldedProps extends Pick<SummaryProps, "summary" | "isUnfolded" | "theme"> {
+interface FoldedProps extends Pick<SummaryProps, "summary" | "theme"> {
+  fold: Fold;
   children: ReactNode;
 }
 
-// What a comment has folded, unfolded or not at first, and then as it's last been.
-function Folded({ summary, isUnfolded, children, theme }: FoldedProps): ReactElement {
+// What a comment has folded, unfolded or not at first, and then as it's last been, by a press, or with
+// what else is folded around it, by a key.
+function Folded({ fold, summary, children, theme }: FoldedProps): ReactElement {
   const styles = useCommentStyles(theme);
-  const [chosen, setChosen] = useState<boolean>();
-  const unfolded = chosen ?? isUnfolded;
+  const own = useMemo(() => foldStore(), []);
+  const { subscribe, turned, onTurn } = useContext(FoldsContext) ?? own;
+  const unfolded = useSyncExternalStore(subscribe, () => isUnfolded(fold, turned()));
 
   return (
     <View style={styles.details}>
       <Summary
         summary={summary}
-        isUnfolded={unfolded}
+        unfolded={unfolded}
         onPress={() => {
-          setChosen(!unfolded);
+          onTurn(fold);
         }}
         theme={theme}
       />
@@ -70,6 +75,8 @@ function Folded({ summary, isUnfolded, children, theme }: FoldedProps): ReactEle
 }
 
 interface CommentTextProps {
+  // What tells it apart from the other texts whose folds keys turn with its own.
+  id?: string;
   // As it's written, in Markdown.
   children: string;
   theme: PluginTheme;
@@ -78,7 +85,7 @@ interface CommentTextProps {
 // What's written of a pull request, or to be, as Paseo's Markdown shows it, in the size of comments: its
 // images as links to them, as one shown would tell whoever wrote it who's reading it, and what it has
 // folded, folded.
-export function CommentText({ children, theme }: CommentTextProps): ReactElement {
+export function CommentText({ id = "", children, theme }: CommentTextProps): ReactElement {
   const styles = useCommentStyles(theme);
 
   return (
@@ -89,11 +96,13 @@ export function CommentText({ children, theme }: CommentTextProps): ReactElement
         ) : (
           <Folded
             key={part.at}
+            fold={{ key: foldKey(id, part.at), isOpen: part.details.isOpen }}
             summary={part.details.summary}
-            isUnfolded={part.details.isOpen}
             theme={theme}
           >
-            <CommentText theme={theme}>{part.details.body}</CommentText>
+            <CommentText id={foldKey(id, part.at)} theme={theme}>
+              {part.details.body}
+            </CommentText>
           </Folded>
         ),
       )}

@@ -36,6 +36,7 @@ function doneBy(command: CommandIn<"thread">, given: Partial<ThreadKeys> = {}, o
       did.push(["fold", isFolded]);
     },
     onWhole: heard("whole"),
+    onFoldBack: () => false,
     onGitHub: heard("GitHub"),
     ...given,
   });
@@ -77,6 +78,9 @@ function doneInRow(
     canResolve: true,
     onShow: heard("show"),
     onFold: heard("fold"),
+    isUnfolded: false,
+    onUnfoldAll: heard("all"),
+    onFoldBack: () => false,
     onReply: heard("reply"),
     onResolve: heard("resolve"),
     onSend: heard("send"),
@@ -133,6 +137,31 @@ test("the arrows unfold a resolved thread that's folded, and fold one that isn't
   expect([doneBy("unfold"), doneBy("fold")]).toStrictEqual([[["whole"]], [["lines"]]]);
 });
 
+test("the left arrow first folds back what's been unfolded in a thread's comments, unless the thread's folded itself", () => {
+  const did: Did = [];
+
+  const listed: Partial<ThreadKeys> = {
+    isResolved: true,
+    onFoldBack: () => {
+      did.push(["back"]);
+
+      return true;
+    },
+    onRow: () => {
+      did.push(["row"]);
+
+      return true;
+    },
+  };
+
+  expect(doneBy("fold", listed)).toStrictEqual([]);
+  expect(did).toStrictEqual([["back"]]);
+
+  doneBy("fold", { ...listed, isFolded: true });
+
+  expect(did).toStrictEqual([["back"], ["row"]]);
+});
+
 test("the left arrow goes from a thread to its row, where the sidebar lists it, resolved or not", () => {
   const did: Did = [];
 
@@ -173,6 +202,15 @@ test("with focus on a thread the sidebar lists, keys move through what it lists,
     doneInRow("reply", {}, false),
     doneInRow("resolve", {}, false),
   ]).toStrictEqual([[], [], [["not its own"]], [["resolve"]]]);
+});
+
+test("on a thread that's unfolded in its row, the right arrow unfolds what its comments have folded, and the left one folds that back, or else the thread", () => {
+  const back = { isUnfolded: true, onFoldBack: () => true };
+
+  expect(doneInRow("show", { isUnfolded: true })).toStrictEqual([["all"]]);
+  expect(doneInRow("fold", { isUnfolded: true })).toStrictEqual([["fold"]]);
+  expect(doneInRow("fold", back)).toStrictEqual([]);
+  expect(doneInRow("fold", { ...back, isUnfolded: false })).toStrictEqual([["fold"]]);
 });
 
 // The same, of what else it lists, which does each of what only some of that does, or none.

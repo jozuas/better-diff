@@ -29,12 +29,12 @@ export const threadKeyLines: readonly KeyLine[] = [
   {
     place: "thread",
     commands: ["unfold"],
-    does: "Unfold a resolved thread, or show all of a long one",
+    does: "Unfold a resolved thread, or show all of a long one, and what its comments have folded",
   },
   {
     place: "thread",
     commands: ["fold"],
-    does: "Move back to the thread in the sidebar, while that lists it, or else fold a resolved one, or move back to a folded or unresolved one's lines",
+    does: "Fold what's been unfolded in the thread's comments, or else move back to the thread in the sidebar, while that lists it, or else fold a resolved one, or move back to a folded or unresolved one's lines",
   },
   { place: "thread", commands: ["toLines"], does: "Move back to the thread's lines" },
   { place: "thread", commands: ["onGitHub"], does: "Open the thread on GitHub" },
@@ -72,9 +72,13 @@ export const threadKeyLines: readonly KeyLine[] = [
   {
     place: "threadItem",
     commands: ["show"],
-    does: "Move into the listed thread in the diff, or unfold it, where no diff shows it",
+    does: "Move into the listed thread in the diff, or unfold it, and what its comments have folded, where no diff shows it",
   },
-  { place: "threadItem", commands: ["fold"], does: "Fold the listed thread" },
+  {
+    place: "threadItem",
+    commands: ["fold"],
+    does: "Fold what's been unfolded in the listed thread's comments, or else the thread",
+  },
   { place: "threadItem", commands: ["reply", "comment"], does: "Reply to the listed thread" },
   {
     place: "threadItem",

@@ -116,7 +116,9 @@ function Body({ comment, theme, ...long }: Omit<SaidProps, "children">): ReactEl
 
   return comment.hidden === null ? (
     <Long comment={comment.id} theme={theme} {...long}>
-      <CommentText theme={theme}>{comment.body}</CommentText>
+      <CommentText id={comment.id} theme={theme}>
+        {comment.body}
+      </CommentText>
     </Long>
   ) : (
     <Text style={styles.hidden}>{hiddenSaid(comment.hidden)}</Text>

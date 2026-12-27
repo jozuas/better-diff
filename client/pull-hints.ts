@@ -1,3 +1,4 @@
+import type { FoldedNow } from "./folds";
 import { elsewhere, hinted, keyed, onThread, reviewing } from "./key-hints";
 import type { Hint, ThreadActions } from "./key-hints";
 import { chordText } from "./keymap";
@@ -9,8 +10,9 @@ interface Beside {
   sections: boolean;
 }
 
-// What a listed thread's keys act on: whether it's unfolded, where it unfolds there, as no diff shows it.
-interface ThreadItemKeys extends ThreadActions, Beside {
+// What a listed thread's keys act on: whether it's unfolded, where it unfolds there, as no diff shows it,
+// and what its comments have folded then.
+interface ThreadItemKeys extends ThreadActions, Beside, Pick<FoldedNow, "hasFolded"> {
   unfolded: boolean | undefined;
 }
 
@@ -60,6 +62,9 @@ export const pullHintsIn = {
   // A thread, which a diff shows or not.
   thread: (thread: ThreadItemKeys, mac: boolean): Hint[] => [
     ...onThread("threadItem", thread, mac),
+    ...(thread.unfolded === true && thread.hasFolded
+      ? hinted("threadItem", ["show"], "Show more", mac)
+      : []),
     ...(thread.unfolded === undefined
       ? hinted("threadItem", ["show"], "Diff", mac)
       : folding("threadItem", thread.unfolded, mac)),

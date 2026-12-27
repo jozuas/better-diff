@@ -10,6 +10,8 @@ const unresolved = {
   isResolved: false,
   folded: false,
   hasMore: false,
+  hasFolded: false,
+  hasUnfolded: false,
   list: "files",
 } as const;
 
@@ -93,6 +95,28 @@ test("a thread that leaves some of it out has the key that shows it all, once it
   expect(
     said(threadHints({ ...long, isResolved: true, folded: true }, false)).slice(3, 5),
   ).toStrictEqual(["→: Unfold", "↓ ↑: Move"]);
+});
+
+// The hints of the arrows that fold and unfold.
+function arrows(thread: Parameters<typeof threadHints>[0]): string[] {
+  return said(threadHints(thread, false)).filter((hint) => /^[←→]/u.test(hint));
+}
+
+test("a thread whose comments have anything folded has the key that unfolds it, and once any's been unfolded, first the one that folds it back, unless the thread's folded itself", () => {
+  const listed = { ...unresolved, list: "pull" } as const;
+  const folded = { ...unresolved, isResolved: true, folded: true } as const;
+
+  expect(arrows({ ...unresolved, hasFolded: true })).toStrictEqual(["→: Show more"]);
+  expect(arrows({ ...unresolved, hasUnfolded: true })).toStrictEqual(["←: Fold"]);
+  expect(arrows({ ...listed, hasFolded: true, hasUnfolded: true })).toStrictEqual([
+    "→: Show more",
+    "←: Fold",
+  ]);
+  expect(arrows({ ...folded, hasFolded: true, hasUnfolded: true })).toStrictEqual(["→: Unfold"]);
+  expect(arrows({ ...folded, list: "pull", hasUnfolded: true })).toStrictEqual([
+    "→: Unfold",
+    "←: Pull request",
+  ]);
 });
 
 test("a thread has no key that replies to it, nor one that resolves it, where GitHub doesn't let the viewer", () => {

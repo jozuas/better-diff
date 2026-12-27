@@ -145,7 +145,9 @@ export function PendingCard({
           theme={theme}
         />
       </View>
-      <CommentText theme={theme}>{body}</CommentText>
+      <CommentText id={String(shown)} theme={theme}>
+        {body}
+      </CommentText>
       {note === undefined ? null : (
         <Text style={note.isWarning ? styles.warning : styles.note}>{note.said}</Text>
       )}

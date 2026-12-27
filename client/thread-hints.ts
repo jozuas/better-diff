@@ -1,26 +1,31 @@
+import type { FoldedNow } from "./folds";
 import { elsewhere, hinted, listOf, needing, onThread, reviewing } from "./key-hints";
 import type { BarKeys, Hint, ThreadActions } from "./key-hints";
 
 // What a thread's keys act on under its line: whether it's folded, where it's resolved, as only a
-// resolved one can be, whether it's long, and leaves some of it out, and which of the sidebar's tabs
-// shows, if it has them.
-interface ThreadKeys extends ThreadActions, BarKeys {
+// resolved one can be, whether it's long, and leaves some of it out, what its comments have folded, and
+// which of the sidebar's tabs shows, if it has them.
+interface ThreadKeys extends ThreadActions, BarKeys, FoldedNow {
   folded: boolean;
   hasMore: boolean;
 }
 
-// The key that unfolds a thread that's folded, or shows all of a long one.
-function unfolding({ folded, hasMore }: ThreadKeys, mac: boolean): Hint[] {
+// The key that unfolds a thread that's folded, or shows all of a long one, and what its comments have folded.
+function unfolding({ folded, hasMore, hasFolded }: ThreadKeys, mac: boolean): Hint[] {
   if (folded) {
     return hinted("thread", ["unfold"], "Unfold", mac);
   }
 
-  return hasMore ? hinted("thread", ["unfold"], "Show more", mac) : [];
+  return hasMore || hasFolded ? hinted("thread", ["unfold"], "Show more", mac) : [];
 }
 
-// The key that folds a thread that's unfolded, where it can be, or while the sidebar lists it, moves back
+// The key that folds again what its comments have folded, or a thread that's unfolded, where it can be, or while the sidebar lists it, moves back
 // to its row there.
-function folding({ isResolved, folded, list }: ThreadKeys, mac: boolean): Hint[] {
+function folding({ isResolved, folded, hasUnfolded, list }: ThreadKeys, mac: boolean): Hint[] {
+  if (hasUnfolded && !folded) {
+    return hinted("thread", ["fold"], "Fold", mac);
+  }
+
   if (list === "pull") {
     return hinted("thread", ["fold"], listOf(list), mac);
   }

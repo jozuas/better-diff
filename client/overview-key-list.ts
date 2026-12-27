@@ -16,7 +16,7 @@ export const overviewKeyLines: readonly KeyLine[] = [
   {
     place: "overview",
     commands: ["more"],
-    does: "Show all of the description, or of the review's message, or only its start",
+    does: "Show all of the description, or of the review's message, and what's folded in it, or only its start",
   },
   {
     place: "overview",

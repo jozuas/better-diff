@@ -50,8 +50,10 @@ export interface ThreadKeys extends OnThread {
   // Moves focus to its row in the sidebar, and says whether that lists it.
   onRow: () => boolean;
   onFold: (isFolded: boolean) => void;
-  // Shows all of its comments, and all that they say.
+  // Shows all of its comments, and all that they say, with what's folded in them.
   onWhole: () => void;
+  // Folds that again, and says whether there was any to.
+  onFoldBack: () => boolean;
 }
 
 const threadCommands: Record<CommandIn<"thread">, (keys: ThreadKeys) => void> = {
@@ -72,8 +74,8 @@ const threadCommands: Record<CommandIn<"thread">, (keys: ThreadKeys) => void> = 
       onWhole();
     }
   },
-  fold: ({ isResolved, isFolded, onRow, onFold, onLines }) => {
-    if (onRow()) {
+  fold: ({ isResolved, isFolded, onFoldBack, onRow, onFold, onLines }) => {
+    if ((!isFolded && onFoldBack()) || onRow()) {
       return;
     }
 
@@ -128,16 +130,27 @@ export interface ThreadItemKeys extends OnThread, PullMoves {
   // Moves focus to it in the diff that shows it, or where none does, unfolds it there.
   onShow: () => void;
   onFold: () => void;
+  // Whether it's unfolded there, and what unfolds what its comments have folded then, and folds that again,
+  // which says whether there was any to.
+  isUnfolded: boolean;
+  onUnfoldAll: () => void;
+  onFoldBack: () => boolean;
 }
 
 const threadItemCommands: Record<CommandIn<"threadItem">, (keys: ThreadItemKeys) => void> = {
   ...onThread,
   ...pullMoves,
-  show: ({ onShow }) => {
-    onShow();
+  show: ({ isUnfolded, onShow, onUnfoldAll }) => {
+    if (isUnfolded) {
+      onUnfoldAll();
+    } else {
+      onShow();
+    }
   },
-  fold: ({ onFold }) => {
-    onFold();
+  fold: ({ isUnfolded, onFold, onFoldBack }) => {
+    if (!isUnfolded || !onFoldBack()) {
+      onFold();
+    }
   },
 };
 

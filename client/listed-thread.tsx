@@ -1,10 +1,11 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { memo, useContext, useId, useSyncExternalStore } from "react";
+import { memo, useContext, useId, useMemo, useSyncExternalStore } from "react";
 import { View } from "react-native";
 
 import { Description } from "./announcements";
 import type { CommentKey } from "./focus-into";
+import { foldsOf } from "./folds";
 import { followLink } from "./follow-link";
 import { describedBy } from "./handed";
 import { IconButton } from "./icon-button";
@@ -36,6 +37,8 @@ import { resolveIcon, resolveLabel, threadLabel } from "./thread-said";
 import { ThreadStart, Where, WholeThread } from "./thread-start";
 import type { ThreadProps } from "./thread-start";
 import { onMac } from "./web";
+import { WithFolds } from "./with-folds";
+import type { FoldedTexts } from "./with-folds";
 
 // What lists the pull request's threads in its tab.
 export interface ListingProps {
@@ -174,6 +177,11 @@ function ThreadReplies({
   );
 }
 
+interface ThreadRowProps extends ListedThreadProps {
+  // What its comments have folded.
+  folding: FoldedTexts;
+}
+
 // A thread the pull request's tab lists: where it is, how it starts, and the last answer to it, and under
 // it, the replies pending to it. Pressed, it shows in its diff, or where none shows it, unfolds. With
 // focus on it, keys reply to it there, resolve it, which leaves it where it's listed until focus leaves
@@ -187,11 +195,12 @@ function ThreadRow({
   onFold,
   threads,
   order,
+  folding,
   ...listing
-}: ListedThreadProps): ReactElement {
+}: ThreadRowProps): ReactElement {
   const { replies, moving, theme } = listing;
   const { thread, file } = listed;
-  const { canReply, canResolve, isResolved } = thread;
+  const { canReply, canResolve } = thread;
   const link = useId();
   const place = threadKey(thread);
   const focused = useContext(ThreadFocusContext);
@@ -247,13 +256,13 @@ function ThreadRow({
           onFold: () => {
             onFold(place, true);
           },
+          isUnfolded: unfolded === true,
+          onUnfoldAll: folding.onUnfold,
+          onFoldBack: folding.onFoldBack,
         })
       }
       hints={() =>
-        pullHintsIn.thread(
-          { canReply, canResolve, isResolved, unfolded, ...moving.leadsFrom(place) },
-          onMac(),
-        )
+        pullHintsIn.thread({ ...thread, ...folding, unfolded, ...moving.leadsFrom(place) }, onMac())
       }
       focus={moving.focus}
       current={current}
@@ -302,5 +311,14 @@ function ThreadRow({
   );
 }
 
+// The thread, with what its comments have folded, while all of it shows in its row.
+function ThreadWithFolds(props: ListedThreadProps): ReactElement {
+  const { listed, isUnfolded } = props;
+  const { thread } = listed;
+  const all = useMemo(() => (isUnfolded ? foldsOf(thread) : []), [isUnfolded, thread]);
+
+  return <WithFolds all={all}>{(folding) => <ThreadRow {...props} folding={folding} />}</WithFolds>;
+}
+
 // Rendered again only once what it's rendered with changes, as there can be hundreds of threads.
-export const ListedThreadItem = memo(ThreadRow);
+export const ListedThreadItem = memo(ThreadWithFolds);

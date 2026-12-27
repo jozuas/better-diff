@@ -19,6 +19,7 @@ const thread = {
   canResolve: true,
   isResolved: false,
   unfolded: undefined,
+  hasFolded: false,
   ...beside,
 };
 
@@ -49,6 +50,21 @@ test("a thread no diff shows has the key that unfolds it in its row, or once it'
     "←: Fold",
     ...throughLinked,
   ]);
+});
+
+test("a thread that's unfolded in its row, whose comments have anything folded, has the key that unfolds that too", () => {
+  const folded = { ...thread, hasFolded: true };
+
+  expect(said(pullHintsIn.thread({ ...folded, unfolded: true }, false)).slice(3, 6)).toStrictEqual([
+    "→: Show more",
+    "←: Fold",
+    move,
+  ]);
+  expect(
+    [undefined, false].map(
+      (unfolded) => said(pullHintsIn.thread({ ...folded, unfolded }, false))[3],
+    ),
+  ).toStrictEqual(["→: Diff", "→: Unfold"]);
 });
 
 test("a thread has no key that replies to it, nor one that resolves it, where GitHub doesn't let the viewer", () => {
