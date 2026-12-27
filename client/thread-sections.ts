@@ -4,7 +4,7 @@ import type { PullSection, SectionName, ThreadSection } from "./groups";
 import type { ListPlace } from "./list-focus";
 import { threadKey } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
-import { replyKey } from "./replying";
+import { replyKey, writtenThere } from "./replying";
 import type { Replies } from "./replying";
 import { isHidden, isWaiting } from "./thread-turns";
 import type { Reader } from "./thread-turns";
@@ -101,21 +101,37 @@ export function threadsBySection(
   return sections;
 }
 
-// The threads a section shows: all it lists, or while it's collapsed, those a reply's pending to, so
-// that no words of the viewer's are out of sight.
+// The replies pending to the threads, and the one being written, if any.
+type ThreadReplies = Pick<Replies, "to" | "replying">;
+
+// The threads a section shows: all it lists, or while it's collapsed, those a reply's pending to, or
+// being written to there, so that no words of the viewer's are out of sight.
 export function threadsShown(
   threads: readonly ListedThread[],
   isCollapsed: boolean,
-  to: Replies["to"],
+  { to, replying }: ThreadReplies,
 ): ListedThread[] {
-  return threads.filter(({ thread }) => !isCollapsed || to(thread.id).length > 0);
+  return threads.filter(
+    ({ thread: { id } }) =>
+      !isCollapsed || to(id).length > 0 || writtenThere(replying, id, "list") !== undefined,
+  );
 }
 
-// The replies pending to threads that aren't listed, as one deleted on GitHub isn't.
-export function straysOf(listed: readonly ListedThread[], pending: readonly Reply[]): Reply[] {
+// The threads that replies are pending to and that aren't listed, by their IDs, as one deleted on
+// GitHub isn't.
+export function straysOf(listed: readonly ListedThread[], pending: readonly Reply[]): string[] {
   const ids = new Set(listed.map(({ thread }) => thread.id));
 
-  return pending.filter(({ thread }) => !ids.has(thread));
+  return [...new Set(pending.map(({ thread }) => thread))].filter((thread) => !ids.has(thread));
+}
+
+// Whether the tab lists the thread, by its ID, or replies pending to it, as it's gone.
+export function isInTab(
+  id: string,
+  listed: readonly ListedThread[],
+  pending: readonly Reply[],
+): boolean {
+  return listed.some(({ thread }) => thread.id === id) || straysOf(listed, pending).includes(id);
 }
 
 // Where focus can be in the tab: the bar at its top, a button of its notice, a section's heading, a
@@ -127,24 +143,23 @@ export type PullPlace =
   | `review:${string}`
   | ListedKey;
 
+// The places of the replies pending to the thread, by its ID.
+function repliesAt(thread: string, to: Replies["to"]): PullPlace[] {
+  return to(thread).map(({ id }) => replyKey(id));
+}
+
 // The places of the threads, each before those of the replies pending to it.
 function placesOf(threads: readonly ListedThread[], to: Replies["to"]): PullPlace[] {
-  const places: PullPlace[] = [];
-
-  for (const { thread } of threads) {
-    places.push(threadKey(thread), ...to(thread.id).map(({ id }) => replyKey(id)));
-  }
-
-  return places;
+  return threads.flatMap(({ thread }) => [threadKey(thread), ...repliesAt(thread.id, to)]);
 }
 
 // What the tab lists: the notice's buttons, by their names, the reviews, by their IDs, the threads
-// each section lists, and the replies whose thread's gone.
+// each section lists, and those gone that replies are pending to, by their IDs.
 export interface PullListed {
   notice: readonly string[];
   reviews: readonly string[];
   sections: Readonly<Record<ThreadSection, readonly ListedThread[]>>;
-  strays: readonly Reply[];
+  strays: readonly string[];
 }
 
 // The thread at the place, or the one the reply there is pending to, with that reply's key, if either.
@@ -173,8 +188,9 @@ function headed(section: PullSection, count: number, shown: readonly PullPlace[]
 export function pullPlaces(
   { notice, reviews, sections, strays }: PullListed,
   collapsed: readonly SectionName[],
-  to: Replies["to"],
+  replies: ThreadReplies,
 ): PullPlace[] {
+  const { to } = replies;
   const reviewed = reviews.map((id): PullPlace => `review:${id}`);
 
   return [
@@ -183,10 +199,10 @@ export function pullPlaces(
     ...headed("reviews", reviewed.length, collapsed.includes("reviews") ? [] : reviewed),
     ...threadSections.flatMap((section) => {
       const threads = sections[section];
-      const shown = threadsShown(threads, collapsed.includes(section), to);
+      const shown = threadsShown(threads, collapsed.includes(section), replies);
 
       return headed(section, threads.length, placesOf(shown, to));
     }),
-    ...strays.map(({ id }) => replyKey(id)),
+    ...strays.flatMap((thread) => repliesAt(thread, to)),
   ];
 }

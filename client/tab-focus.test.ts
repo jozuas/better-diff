@@ -16,6 +16,9 @@ function recorded() {
     toRow: (row) => {
       done.push({ row });
     },
+    toDraft: () => {
+      done.push("draft");
+    },
     toFirst: () => {
       done.push("first hunk");
     },
@@ -179,6 +182,16 @@ test("focus moves to the filter at once while Files shows", () => {
   focus.toSidebar("filter", "files");
 
   expect(done).toStrictEqual(["abandon", "filter"]);
+});
+
+test("focus moves to what's being written in the pull request's tab, once that shows", () => {
+  const { done, focus, show } = recorded();
+
+  show("files");
+  focus.toSidebar("draft", "pull");
+  show("pull");
+
+  expect(done).toStrictEqual(["abandon", "draft"]);
 });
 
 test("focus moves to what's open in a tab that doesn't show yet once it does, and only then", () => {

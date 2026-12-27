@@ -1,7 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { TextInput } from "@getpaseo/plugin/client/ui";
-import type { ReactElement, Ref } from "react";
-import { useId, useState } from "react";
+import type { ReactElement, RefObject } from "react";
+import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
@@ -11,6 +11,8 @@ import { useCommentStyles } from "./comment-styles";
 import { editorKey, editorKeyUp } from "./comments";
 import type { CommentTarget } from "./comments";
 import { draftSaid, losesWords } from "./drafts";
+import type { DraftBox } from "./drafts";
+import { KeyboardFocusContext } from "./focus";
 import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useKeyUp, useKeys } from "./keyboard";
@@ -20,11 +22,11 @@ import { editorSaid } from "./review-text";
 import type { EditorSaid } from "./review-text";
 import { TextButton } from "./text-button";
 import { ignoreTypedOn } from "./typed-keys";
-import { onMac } from "./web";
+import { nothingFocused, onMac } from "./web";
 
 export interface CommentEditorProps {
   // What's written of it, and what keeps, saves and leaves it.
-  review: Pick<Review, "written" | "onWrite" | "onSave" | "onCancel">;
+  review: Pick<Review, keyof DraftBox | "onSave">;
   // The lines the comment written is on now, where it's written: a reply has its thread's.
   target?: CommentTarget;
   // What it said as it was kept, of one that's edited rather than new.
@@ -33,15 +35,42 @@ export interface CommentEditorProps {
   said?: EditorSaid;
   // Moves focus on from it, before it's saved or left, as it's gone then.
   onLeave: () => void;
-  inputRef?: Ref<NativeTextInput> | undefined;
+  inputRef?: RefObject<NativeTextInput | null>;
   theme: PluginTheme;
 }
 
-// Where a comment, or a reply, is written, with focus once it shows: its button, or Enter, as in
-// Paseo's message box, saves it, unless it's only whitespace, and Cancel, or Escape, as in Paseo's
-// own diff, leaves it, once it's asked whether to discard what's written, where that would be lost,
-// which writing more takes back. It starts with what's written of the comment, which is what the
-// comment edited says, or nothing for a new one, until something else is written.
+// Has the box take focus as it's started, and whenever focus moves to what's being written, and as
+// it shows where another was that had focus, as its line moves to another diff, but not as it comes
+// back while focus is elsewhere. Gives what's to have the box, as given, or else its own.
+function useDraftInput(
+  given: RefObject<NativeTextInput | null> | undefined,
+): RefObject<NativeTextInput | null> {
+  const own = useRef<NativeTextInput>(null);
+  const input = given ?? own;
+  const focus = useContext(KeyboardFocusContext);
+
+  useLayoutEffect(() => {
+    function toInput(): void {
+      input.current?.focus();
+    }
+
+    const remove = focus.addComment("draft", { focus: toInput });
+
+    if (nothingFocused()) {
+      toInput();
+    }
+
+    return remove;
+  }, [focus, input]);
+
+  return input;
+}
+
+// Where a comment, or a reply, is written, with focus once it's started: its button, or Enter, as
+// in Paseo's message box, saves it, unless it's only whitespace, and Cancel, or Escape, as in
+// Paseo's own diff, leaves it, once it's asked whether to discard what's written, where that would
+// be lost, which writing more takes back. It starts with what's written of the comment, which is
+// what the comment edited says, or nothing for a new one, until something else is written.
 export function CommentEditor({
   review,
   target,
@@ -52,9 +81,10 @@ export function CommentEditor({
   theme,
 }: CommentEditorProps): ReactElement {
   const styles = useCommentStyles(theme);
+  const input = useDraftInput(inputRef);
   const [text, setText] = useState(review.written);
   const [focused, setFocused] = useState(false);
-  const [asks, setAsks] = useState(false);
+  const { asks } = review;
   const id = useId();
   const saveable = bodyOf(text) !== undefined;
   const draft = { kept, text };
@@ -67,18 +97,13 @@ export function CommentEditor({
     review.onSave(text);
   }
 
-  function leave(): void {
-    onLeave();
-    review.onCancel();
-  }
-
-  // Leaves it, once it's been asked whether to, where that loses what's written.
+  // Leaves it, once it's asked whether to discard what's written, where that would be lost.
   function cancel(): void {
-    if (!asks && losesWords(draft)) {
-      setAsks(true);
-    } else {
-      leave();
+    if (asks || !losesWords(draft)) {
+      onLeave();
     }
+
+    review.onCancel();
   }
 
   useKeys(id, (event) => {
@@ -108,16 +133,14 @@ export function CommentEditor({
       <Hinted focused={focused} hints={() => hintsIn.editor(saves, asks, onMac())} />
       <RangeLabel target={target} theme={theme} />
       <TextInput
-        ref={inputRef}
+        ref={input}
         accessibilityLabel={said.label}
         placeholder={said.placeholder}
         placeholderTextColor={theme.colors.foregroundMuted}
         multiline
-        autoFocus
         value={text}
         onChangeText={(changed) => {
           setText(changed);
-          setAsks(false);
           review.onWrite(changed);
         }}
         onFocus={() => {

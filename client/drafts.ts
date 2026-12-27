@@ -16,20 +16,40 @@ export function losesWords({ kept, text }: Draft): boolean {
   return body !== undefined && (kept === undefined || body !== bodyOf(kept));
 }
 
+// Where a comment or a reply is written: what's written of it, which is kept apart from its box, as
+// that goes while its line or its thread shows nowhere, and comes back with it, whether it asks
+// whether to discard it, which writing more takes back, and what leaves it, or where that loses
+// words, first has it ask.
+export interface DraftBox {
+  written: () => string;
+  onWrite: (text: string) => void;
+  asks: boolean;
+  onCancel: () => void;
+}
+
 // What its box says: what the button that saves it says, and the one that leaves it, by what it's
 // called, and how it looks, which asks first once it's pressed where that `asks`.
 export interface DraftSaid {
   saves: string;
-  leaves: { label: string; name: string; look: TextLook };
+  leaves: LeavesSaid;
+}
+
+interface LeavesSaid {
+  label: string;
+  name: string;
+  look: TextLook;
+}
+
+// What the button that leaves a draft says, as given, but once it asks whether to discard it.
+export function leavesSaid(asks: boolean, said: LeavesSaid): LeavesSaid {
+  const discard = "Discard draft?";
+
+  return asks ? { label: discard, name: discard, look: "armed" } : said;
 }
 
 export function draftSaid(said: EditorSaid, { kept }: Draft, asks: boolean): DraftSaid {
-  const discard = "Discard draft?";
-
   return {
     saves: kept === undefined ? said.button : "Save",
-    leaves: asks
-      ? { label: discard, name: discard, look: "armed" }
-      : { label: "Cancel", name: said.cancel, look: "plain" },
+    leaves: leavesSaid(asks, { label: "Cancel", name: said.cancel, look: "plain" }),
   };
 }

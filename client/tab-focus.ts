@@ -22,8 +22,9 @@ interface SidebarShown {
 // focus lands without it, the Files tab itself, or without tabs the filter, as an arrow pressed
 // where keys act on nothing moves it, `open`, or as once what focus was on is gone, `fallback`;
 // what's open, as once the panel opens, which without tabs moves it nowhere with nothing open,
-// rather than to the filter, where the keys pressed next would be typed; or the filter, in Files.
-type SidebarPlace = "open" | "fallback" | "openOnly" | "filter";
+// rather than to the filter, where the keys pressed next would be typed; the filter, in Files; or the
+// box of what's being written, in the pull request's.
+type SidebarPlace = "open" | "fallback" | "openOnly" | "filter" | "draft";
 
 // Where focus moves in the sidebar's tab that shows: to a row or a heading, or with none to take it,
 // where toFilter moves it.
@@ -65,15 +66,18 @@ function entersIn(tab: SidebarTab | undefined, shown: SidebarShown): boolean {
 }
 
 // Where keys move focus to in the sidebar's tabs, with what moves it to the filter, to a file's
-// row, and to the diff's first hunk, and what gives up moving it to what keys opened in the diff.
+// row, to the box of what's being written, once that shows, and to the diff's first hunk, and what
+// gives up moving it to what keys opened in the diff.
 export function tabFocus({
   toFilter,
   toRow,
+  toDraft,
   toFirst,
   abandon,
 }: {
   toFilter: () => void;
   toRow: (file: OpenFile) => void;
+  toDraft: () => void;
   toFirst: () => void;
   abandon: () => void;
 }): TabFocus {
@@ -86,6 +90,8 @@ export function tabFocus({
     return (shown) => {
       if (place === "filter") {
         toFilter();
+      } else if (place === "draft") {
+        toDraft();
       } else {
         shown.toOpen(place !== "openOnly" || shown.tab !== undefined);
       }

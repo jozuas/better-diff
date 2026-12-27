@@ -95,38 +95,43 @@ interface ListedThreadProps extends ThreadProps, ListingProps {
   order: readonly ListPlace[];
 }
 
-// The replies pending to a thread, under its row, and one being written there.
-function RepliesPending({
-  listed,
-  threads,
-  replies,
-  questions,
-  moving,
-  order,
-  theme,
-}: ListedThreadProps): ReactElement {
-  const styles = usePullStyles(theme);
-  const { thread, file } = listed;
-
+interface RepliesPendingProps extends Omit<ListingProps, "threads"> {
+  // The thread's, by its ID, and what moves focus to that.
+  thread: string;
+  onThread: () => void;
   // Shows the reply in the thread's diff, where one can.
+  onShowReply: ((reply: CommentKey) => void) | undefined;
+  order: readonly ListPlace[];
+}
+
+// The replies pending to a thread, under its row, or with none, as it's gone, and one being written
+// there.
+export function RepliesPending({
+  thread,
+  onThread,
+  onShowReply,
+  order,
+  ...listing
+}: RepliesPendingProps): ReactElement {
+  const { replies, moving, theme } = listing;
+  const styles = usePullStyles(theme);
+
   function showing(reply: CommentKey): (() => void) | undefined {
-    return file === undefined
+    return onShowReply === undefined
       ? undefined
       : () => {
-          threads.onShow(listed, reply);
+          onShowReply(reply);
         };
   }
 
   return (
     <View style={styles.replies}>
       <PendingReplies
-        thread={thread.id}
+        thread={thread}
         where="list"
         replies={replies}
         focus={moving.focus}
-        onThread={() => {
-          moving.focus.to(threadKey(thread));
-        }}
+        onThread={onThread}
         theme={theme}
       >
         {(reply) => (
@@ -135,14 +140,34 @@ function RepliesPending({
             reply={reply}
             onShowReply={showing(replyKey(reply.id))}
             order={order}
-            replies={replies}
-            questions={questions}
-            moving={moving}
-            theme={theme}
+            {...listing}
           />
         )}
       </PendingReplies>
     </View>
+  );
+}
+
+// Those under a thread's row, which can show in its diff, where one shows it.
+function ThreadReplies({
+  listed,
+  onShow,
+  ...pending
+}: Omit<RepliesPendingProps, "onShowReply" | "thread"> &
+  Pick<ThreadProps, "listed"> &
+  Pick<PullThreads, "onShow">): ReactElement {
+  return (
+    <RepliesPending
+      thread={listed.thread.id}
+      onShowReply={
+        listed.file === undefined
+          ? undefined
+          : (reply) => {
+              onShow(listed, reply);
+            }
+      }
+      {...pending}
+    />
   );
 }
 
@@ -151,8 +176,17 @@ function RepliesPending({
 // focus on it, keys reply to it there, resolve it, which leaves it where it's listed until focus leaves
 // it, send it to an agent, open it on GitHub, move focus into it in its diff, or unfold it, and move
 // focus on through the tab.
-function ThreadRow(props: ListedThreadProps): ReactElement {
-  const { listed, section, isNew, onFold, threads, replies, moving, theme } = props;
+function ThreadRow({
+  listed,
+  section,
+  isNew,
+  isUnfolded,
+  onFold,
+  threads,
+  order,
+  ...listing
+}: ListedThreadProps): ReactElement {
+  const { replies, moving, theme } = listing;
   const { thread, file } = listed;
   const { canReply, canResolve, isResolved } = thread;
   const link = useId();
@@ -161,7 +195,7 @@ function ThreadRow(props: ListedThreadProps): ReactElement {
   const current = useSyncExternalStore(focused.subscribe, () => focused.state() === thread.id);
   const sentTo = useId();
   const { notes, onSend } = useContext(SendsThreadsContext);
-  const unfolded = unfoldedIn(listed, props.isUnfolded);
+  const unfolded = unfoldedIn(listed, isUnfolded);
 
   function reply(): void {
     if (file === undefined) {
@@ -237,7 +271,15 @@ function ThreadRow(props: ListedThreadProps): ReactElement {
       under={
         <>
           {unfolded === true ? <WholeThread listed={listed} sentTo={sentTo} theme={theme} /> : null}
-          <RepliesPending {...props} />
+          <ThreadReplies
+            listed={listed}
+            onShow={threads.onShow}
+            onThread={() => {
+              moving.focus.to(place);
+            }}
+            order={order}
+            {...listing}
+          />
         </>
       }
       theme={theme}

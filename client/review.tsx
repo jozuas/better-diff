@@ -1,44 +1,34 @@
-import type { RpcOutput } from "@getpaseo/plugin";
-import { useRpc } from "@getpaseo/plugin/client";
-import { useQueries, useQuery } from "@tanstack/react-query";
-import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
-import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useLayoutEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 
-import { branchReviewRpc } from "../shared/branch-review";
-import { diffRpc } from "../shared/diff";
-import { bothDiffs } from "./attachment";
+import { commentIn, draftFile, draftList, replyIn, shownNowhere } from "./being-written";
+import type { BeingWritten } from "./being-written";
 import { BesideSidebar } from "./beside-sidebar";
-import { branchQuery } from "./branch-query";
+import type { CommentedRead } from "./commented-diffs";
 import { restored, saved } from "./comments";
-import type { Editing, ReviewComment, SentReview } from "./comments";
+import type { CommentTarget, ReviewComment, SentReview } from "./comments";
 import type { GivenBases } from "./comparison";
+import type { Drafting } from "./drafting";
 import { KeyboardFocusContext } from "./focus";
+import type { FileInto } from "./focus-into";
 import type { OpenFile } from "./groups";
 import { useVisits } from "./marked";
-import { fileKey } from "./numbering";
-import type { CommentedFile } from "./numbering";
-import {
-  commentedPaths,
-  commentsByPath,
-  keptPaths,
-  threadsByPath,
-  versionsByPath,
-  writtenNowhere,
-} from "./placing";
+import { commentsByPath, threadsByPath } from "./placing";
+import type { WrittenNowhere } from "./placing";
 import { PullReadContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
+import { isReading } from "./pull-said";
 import { holdsLinesOf } from "./pull-threads";
 import type { Questions } from "./questions";
 import {
   KeptRepliesContext,
   RepliesContext,
   repliesOf,
-  replyNowhere,
+  repliesOn,
   visitableReplies,
 } from "./replying";
-import type { Replies, Replying } from "./replying";
+import type { Replies } from "./replying";
 import { ReviewBar } from "./review-bar";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
@@ -47,97 +37,13 @@ import type { ReviewKeys } from "./review-keys";
 import { openFileOf, reviewList } from "./review-list";
 import type { Opens, ShownFile } from "./review-list";
 import type { ThreadSendingProps } from "./send-threads";
+import { starting } from "./starting";
+import type { DraftPlace } from "./starting";
+import { isInTab } from "./thread-sections";
+import type { FileComments } from "./under-line";
 import { revealer, toWritten } from "./visiting";
 import type { Revealing } from "./visiting";
-
-type Diff = RpcOutput<typeof diffRpc>;
-
-// Both diffs of each of the files at the paths, which comments are on, or being written on, with
-// every line of the file, as the unchanged lines around the hunks can be commented on, and the
-// comments are placed on the lines of the file's versions, once they're read. The same while what's
-// read is.
-function useReviewedDiffs(directory: string, hideWhitespace: boolean, paths: readonly string[]) {
-  const readDiff = useRpc(diffRpc);
-  const files = useMemo(() => bothDiffs(paths), [paths]);
-
-  const combine = useCallback(
-    (results: UseQueryResult<Diff>[]) => results.map(({ data }) => data),
-    [],
-  );
-
-  const read = useQueries({
-    queries: files.map(({ diff, path }) => ({
-      queryKey: [directory, "diff", diff, path, true, true, hideWhitespace],
-      queryFn: async () => {
-        const diffRead = await readDiff({
-          directory,
-          path,
-          side: diff,
-          expand: true,
-          entire: true,
-          hideWhitespace,
-        });
-
-        return diffRead;
-      },
-    })),
-    combine,
-  });
-
-  return useMemo(() => {
-    const diffs = new Map(files.map((file, at) => [fileKey(file), read[at]]));
-
-    return (file: CommentedFile): Diff | undefined => diffs.get(fileKey(file));
-  }, [files, read]);
-}
-
-// The paths of the files the comments are on, and the one being written is, if any, the same while
-// they're the same ones, as keptPaths has them.
-function useCommentedPaths(
-  comments: readonly ReviewComment[],
-  editing: Editing | undefined,
-): readonly string[] {
-  const now = commentedPaths(comments, editing);
-  const [paths, setPaths] = useState<readonly string[]>(now);
-  const kept = keptPaths(paths, now);
-
-  if (kept !== paths) {
-    setPaths(kept);
-  }
-
-  return kept;
-}
-
-// What's being written, one at a time: a comment, or a reply to a thread of the pull request.
-interface BeingWritten {
-  comment: Editing | undefined;
-  reply: Replying | undefined;
-}
-
-const nothingWritten: BeingWritten = { comment: undefined, reply: undefined };
-
-// The replies pending to the threads of the branch's pull request, with the one being written.
-function useReplies(
-  replying: Replying | undefined,
-  written: { current: string },
-  onWriting: (writing: BeingWritten) => void,
-): Replies {
-  const { read } = useContext(PullReadContext);
-  const kept = useContext(KeptRepliesContext);
-  const page = read?.url;
-
-  return useMemo(
-    () =>
-      repliesOf(kept, page, {
-        replying,
-        written,
-        onReplying: (reply) => {
-          onWriting({ ...nothingWritten, reply });
-        },
-      }),
-    [kept, page, replying, written, onWriting],
-  );
-}
+import { useLatest } from "./web";
 
 export interface ReviewProviderProps extends Omit<ThreadSendingProps, "threads" | "keys"> {
   // Those pending, and what they're to be sent with.
@@ -165,18 +71,96 @@ export interface ReviewProviderProps extends Omit<ThreadSendingProps, "threads" 
 interface ReviewingProps extends ReviewProviderProps {
   // The pull request's threads, where they are here.
   threads: PullThreads;
+  // What's being written.
+  drafting: Drafting;
+  // What's read of the files the comments are on.
+  commented: CommentedRead;
+}
+
+// What shows what's being written, and what opens that.
+interface WritingIn extends Pick<DraftPlace, "onOpen" | "keys" | "onPull"> {
+  threads: PullThreads;
+  // What's being written on a line of the file at the path, as its diffs show it.
+  commentsIn: (path: string) => Pick<FileComments, "editing">;
+  // The file whose diff shows the lines, if one that's listed does.
+  fileOf: (target: CommentTarget) => FileInto | undefined;
+}
+
+interface Writing {
+  // Starts writing one, and says whether it did, rather than go back to what's being written.
+  start: (next: BeingWritten) => boolean;
+  // The replies pending to the threads of the branch's pull request, with the one being written.
+  replies: Replies;
+  // What's being written, if anything, while no box shows it.
+  nowhere: WrittenNowhere | undefined;
+}
+
+// What starts writing a comment or a reply in the view, one at a time, going back to what's being
+// written where that would be lost.
+function useWriting(
+  { drafts, draft, box }: Drafting,
+  { threads, commentsIn, fileOf, onOpen, keys, onPull }: WritingIn,
+): Writing {
+  const focus = useContext(KeyboardFocusContext);
+  const pull = useContext(PullReadContext);
+  const kept = useContext(KeptRepliesContext);
+  const page = pull.read?.url;
+
+  function inTab(thread: string): boolean {
+    return isInTab(thread, threads.listed, repliesOn(kept, page));
+  }
+
+  const place: DraftPlace = {
+    fileOf: (writing) => draftFile(writing, threads.listed, fileOf),
+    listOf: (writing) => draftList(writing, inTab),
+    onOpen,
+    keys,
+    onPull,
+  };
+
+  const latest = useLatest(place);
+
+  const start = useMemo(
+    () => starting(focus, drafts, () => latest.current),
+    [focus, drafts, latest],
+  );
+
+  const replying = replyIn(draft.writing);
+
+  const replies = useMemo(
+    () =>
+      repliesOf(kept, page, {
+        replying,
+        box,
+        onStart: (reply) => {
+          start(reply);
+        },
+        onEnd: drafts.end,
+      }),
+    [kept, page, replying, drafts, box, start],
+  );
+
+  const nowhere = shownNowhere(draft, {
+    commentsIn,
+    onLines: threads.onLines,
+    isInTab: inTab,
+    isReading: pull.pullRequest !== undefined && isReading(pull),
+    fileOf: place.fileOf,
+  });
+
+  return { start, replies, nowhere };
 }
 
 // Has the diffs in it comment on their lines, one comment being written at a time: starting another
-// leaves the one being written. A comment's line is numbered as the review the agent reads numbers
-// it, so it shows in whichever of its file's diffs has it, and follows its line as the file
-// changes, placed on it in the file's versions as its diffs are read now. Under them, while comments
-// are pending, a bar opens the review of them, which sends them to an agent, and shows any of them
-// in the diff that has its line, an uncommitted one, or else the branch's committed one, where it
-// stands out for a moment. Once a review's sent, until another comment's started, the bar restores
-// it, its comments pending again, as for sending it to another agent. While the comment being
-// written, or an edit of one saved, shows under no line, as its line is changed, the bar says so,
-// and discards it.
+// leaves the one being written, but goes back to it instead where that would lose what's written. A
+// comment's line is numbered as the review the agent reads numbers it, so it shows in whichever of its
+// file's diffs has it, and follows its line as the file changes, placed on it in the file's versions as
+// its diffs are read now. Under them, while comments are pending, a bar opens the review of them, which
+// sends them to an agent, and shows any of them in the diff that has its line, an uncommitted one, or
+// else the branch's committed one, where it stands out for a moment. Once a review's sent, until
+// another comment's started, the bar restores it, its comments pending again, as for sending it to
+// another agent. While the comment being written, or an edit of one saved, shows under no line, as its
+// line is changed, the bar says so, and discards it.
 export function Reviewing({
   comments,
   onChange,
@@ -185,31 +169,20 @@ export function Reviewing({
   questions,
   keys,
   threads,
+  drafting,
+  commented: { paths, diffOf, branch, versions },
   sidebar,
   sidebarHidden,
   children,
   ...bar
 }: ReviewingProps): ReactElement {
-  const [writing, setWriting] = useState(nothingWritten);
-  const { comment: editing, reply: replying } = writing;
+  const { drafts, draft, box } = drafting;
+  const editing = commentIn(draft.writing);
   const [restorable, setRestorable] = useState<SentReview>();
-  const written = useRef("");
   const [revealing, setRevealing] = useState<Revealing>();
   const focus = useContext(KeyboardFocusContext);
   const reveal = useMemo(() => revealer(focus, setRevealing), [focus]);
   const { onLines: pullThreads } = threads;
-  const replies = useReplies(replying, written, setWriting);
-  const paths = useCommentedPaths(comments, editing);
-  const { directory, hideWhitespace, given } = bar;
-  const diffOf = useReviewedDiffs(directory, hideWhitespace, paths);
-  const readBranch = useRpc(branchReviewRpc);
-
-  const { data: branch } = useQuery(
-    branchQuery({ directory, hideWhitespace, ...given }, paths, readBranch),
-  );
-
-  const versions = useMemo(() => versionsByPath(paths, diffOf, branch), [paths, diffOf, branch]);
-
   const threadsIn = useMemo(() => threadsByPath(comments, versions), [comments, versions]);
 
   const commentsIn = useMemo(
@@ -217,15 +190,30 @@ export function Reviewing({
     [pullThreads, threadsIn, editing, versions],
   );
 
+  const visitableOf = useCallback(
+    (each: readonly ReviewComment[]) =>
+      visitable(
+        reviewList(each, diffOf, branch).flatMap((file) => file.comments),
+        listed,
+      ),
+    [diffOf, branch, listed],
+  );
+
+  const { start, replies, nowhere } = useWriting(drafting, {
+    threads,
+    commentsIn,
+    fileOf: (target) => visitableOf([{ ...target, id: 0, body: "" }])[0]?.file,
+    onOpen,
+    keys,
+    onPull: bar.onPull,
+  });
+
   const inOrder = useMemo(
     () => [
       ...visitableReplies(threads.listed, threads.folded, replies.to),
-      ...visitable(
-        reviewList(comments, diffOf, branch).flatMap((file) => file.comments),
-        listed,
-      ),
+      ...visitableOf(comments),
     ],
-    [comments, diffOf, branch, listed, threads, replies],
+    [comments, visitableOf, threads, replies],
   );
 
   const visits = useVisits({ listed: inOrder, onOpen });
@@ -237,32 +225,19 @@ export function Reviewing({
   const review = useMemo<Review>(
     () => ({
       ...visits,
+      ...box,
       base,
       commentsIn,
       commentedOn: (path) => paths.includes(path) || holdsLinesOf(pullThreads, path),
       editing,
       revealing,
       onStart: (target, keyed = false) => {
-        written.current = "";
-        setWriting({
-          ...nothingWritten,
-          comment: { target, id: undefined, where: "line", keyed },
-        });
-        setRestorable(undefined);
+        if (start({ target, id: undefined, where: "line", keyed })) {
+          setRestorable(undefined);
+        }
       },
       onEdit: (comment, where) => {
-        written.current = comment.body;
-        setWriting({
-          ...nothingWritten,
-          comment: { target: comment, id: comment.id, said: comment.body, where },
-        });
-      },
-      written: () => written.current,
-      onWrite: (text) => {
-        written.current = text;
-      },
-      onCancel: () => {
-        setWriting(nothingWritten);
+        start({ target: comment, id: comment.id, said: comment.body, where });
       },
       onSave: (text) => {
         if (editing === undefined) {
@@ -271,7 +246,7 @@ export function Reviewing({
 
         const change = saved(comments, editing, text);
 
-        setWriting(nothingWritten);
+        drafts.end();
 
         if (change !== undefined) {
           onChange(change);
@@ -285,6 +260,7 @@ export function Reviewing({
       questions,
     }),
     [
+      box,
       base,
       commentsIn,
       paths,
@@ -296,6 +272,8 @@ export function Reviewing({
       visits,
       focus,
       questions,
+      start,
+      drafts,
     ],
   );
 
@@ -322,12 +300,9 @@ export function Reviewing({
               }
             }}
             onSent={setRestorable}
-            writtenNowhere={
-              writtenNowhere(editing, commentsIn) ?? replyNowhere(replying, pullThreads)
-            }
-            onDiscardWritten={() => {
-              setWriting(nothingWritten);
-            }}
+            writtenNowhere={nowhere}
+            asksDiscard={box.asks}
+            onDiscardWritten={box.onCancel}
             diffOf={diffOf}
             branch={branch}
             onShow={(comment, shown) => {

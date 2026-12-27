@@ -116,6 +116,7 @@ test("a reply being written is kept while another file shows, and one to a threa
   ).toBeVisible();
 
   await button(page, "Discard reply").click();
+  await button(page, "Discard draft?").click();
 
   await expect(
     page.getByText("The reply being written is no longer in its diffs", { exact: true }),

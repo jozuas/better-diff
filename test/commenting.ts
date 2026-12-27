@@ -14,6 +14,7 @@ export function idleReview(): Omit<Review, "commentsIn" | "commentedOn" | "editi
     onEdit: vi.fn<Review["onEdit"]>(),
     written: vi.fn<Review["written"]>(),
     onWrite: vi.fn<Review["onWrite"]>(),
+    asks: false,
     onCancel: vi.fn<Review["onCancel"]>(),
     onSave: vi.fn<Review["onSave"]>(),
     onDelete: vi.fn<Review["onDelete"]>(),

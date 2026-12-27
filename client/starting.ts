@@ -1,0 +1,95 @@
+import { isInItsBox, startedFrom } from "./being-written";
+import type { BeingWritten, DraftList, Held } from "./being-written";
+import type { DraftStore } from "./draft-store";
+import type { KeyboardFocus } from "./focus";
+import type { FileInto } from "./focus-into";
+import type { ReviewKeys } from "./review-keys";
+
+type Focus = Pick<KeyboardFocus, "stayOnComment" | "backToComment" | "toComment" | "toSidebar">;
+
+type Store = Pick<DraftStore, "now" | "put">;
+
+// Where what's being written shows, as moving focus to it finds it.
+export interface DraftPlace {
+  // The file whose diff shows what's written, if one that's listed does, and what opens it.
+  fileOf: (writing: BeingWritten) => FileInto | undefined;
+  onOpen: (file: FileInto) => void;
+  // What lists it, if anything does, and what opens and closes the review, and shows the pull
+  // request's tab.
+  listOf: (writing: BeingWritten) => DraftList | undefined;
+  keys: Pick<ReviewKeys, "open" | "close">;
+  onPull: () => void;
+}
+
+// Moves focus to the box of what's being written, once the review is closed, where it isn't written
+// in that: where it shows, or else under its line, in its file, though it was written in the review or
+// the pull request's tab, as neither shows it, or where no diff shows its line, in the one of the two
+// that lists it, or for a new comment, in the bar under the diff, once those show it.
+function toDraft(focus: Focus, { put }: Store, place: DraftPlace, draft: Held): void {
+  const { onOpen, keys, onPull } = place;
+  const { writing } = draft;
+  const file = place.fileOf(writing);
+  const list = place.listOf(writing);
+  const isListed = writing.where === "list" || (file === undefined && list !== undefined);
+
+  put({ ...draft, writing: { ...writing, where: isListed ? "list" : "line" } });
+
+  if (!isListed || list !== "review") {
+    keys.close();
+  }
+
+  setTimeout(() => {
+    if (focus.stayOnComment("draft")) {
+      return;
+    }
+
+    if (file !== undefined) {
+      put({ ...draft, writing: { ...writing, where: "line" } });
+      focus.toComment("draft", file, () => {
+        onOpen(file);
+      });
+    } else if (list === "review") {
+      keys.open();
+    } else if (list === "pull") {
+      onPull();
+      focus.toSidebar("draft", "pull");
+    }
+  }, 0);
+}
+
+// What starts writing one, with focus in its box, and says whether it did. Where that would lose
+// what's written of another, focus moves to that instead, which then asks whether to discard it.
+export function starting(
+  focus: Focus,
+  store: Store,
+  place: () => DraftPlace,
+): (next: BeingWritten) => boolean {
+  return (next) => {
+    const from = store.now();
+    const { writing } = from;
+    const now = place();
+
+    const isLost =
+      writing !== undefined &&
+      now.fileOf(writing) === undefined &&
+      now.listOf(writing) === undefined;
+
+    const draft = startedFrom(from, next, isLost);
+
+    store.put(draft);
+
+    if (draft.losing === "asked") {
+      toDraft(focus, store, now, draft);
+
+      return false;
+    }
+
+    if (isInItsBox(writing, next)) {
+      focus.stayOnComment("draft");
+    } else {
+      focus.backToComment("draft");
+    }
+
+    return true;
+  };
+}

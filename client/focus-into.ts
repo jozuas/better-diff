@@ -16,8 +16,9 @@ export interface Into {
 }
 
 // What a diff shows under its lines that takes focus, and the review lists: a comment pending, by its
-// ID, a thread of the pull request, by its ID on GitHub, or a reply pending to one, by its own.
-export type CommentKey = number | ListedKey;
+// ID, a thread of the pull request, by its ID on GitHub, or a reply pending to one, by its own. And
+// what's being written, wherever its box is.
+export type CommentKey = number | ListedKey | "draft";
 
 // The same, of a thread or a reply, which the pull request's tab lists too.
 export type ListedKey = `thread:${string}` | `reply:${number}`;

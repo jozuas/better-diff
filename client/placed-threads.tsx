@@ -26,7 +26,8 @@ import {
   visitableThreads,
 } from "./pull-threads";
 import type { InCommits, ListedThread } from "./pull-threads";
-import { KeptRepliesContext, repliesOn } from "./replying";
+import { KeptRepliesContext, repliedTo } from "./replying";
+import type { Replying } from "./replying";
 import type { ReviewKeys } from "./review-keys";
 import type { Opens } from "./review-list";
 import { revealer } from "./visiting";
@@ -46,6 +47,8 @@ interface PlacedThreadsProps {
   onOpen: (file: OpenFile) => void;
   // What keys anywhere in the panel move through the threads with.
   keys: Pick<ReviewKeys, "addThreadSteps">;
+  // The reply being written, if one is.
+  replying: Replying | undefined;
   // The sidebar and the diffs they show in, and the review.
   children: (threads: PullThreads) => ReactNode;
 }
@@ -88,29 +91,19 @@ function useInCommits({
   return data ?? undefined;
 }
 
-// The IDs of the threads of the pull request that replies are pending to.
-function useReplied(): ReadonlySet<string> {
-  const { read } = useContext(PullReadContext);
-  const replies = useContext(KeptRepliesContext)?.replies;
-  const page = read?.url;
-
-  return useMemo(
-    () => new Set(repliesOn(replies ?? [], page).map(({ thread }) => thread)),
-    [replies, page],
-  );
-}
-
 // The pull request's threads where they are here, for the diffs in it to show under their lines, and
 // the sidebar to list. A resolved one is folded until it's unfolded, but while a reply is pending to
-// it, and has the unchanged lines it's on show only then, or once the sidebar's shown it there, or it's
+// it, or being written, and has the unchanged lines it's on show only then, or once the sidebar's shown it there, or it's
 // been resolved here, so that it can be unresolved.
 export function PlacedThreads({ children, ...props }: PlacedThreadsProps): ReactElement {
-  const { keys, listed: opens, onOpen } = props;
+  const { keys, listed: opens, onOpen, replying } = props;
   const { pullRequest, read, onResolve } = useContext(PullReadContext);
   const focus = useContext(KeyboardFocusContext);
   const places = usePlaces(props);
   const inCommits = useInCommits(props);
-  const replied = useReplied();
+  const kept = useContext(KeptRepliesContext);
+  const page = read?.url;
+  const replied = useMemo(() => repliedTo(kept, page, replying), [kept, page, replying]);
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
   const [revealing, setRevealing] = useState<Revealing>();

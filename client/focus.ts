@@ -154,6 +154,21 @@ export function keyboardFocus(): KeyboardFocus {
     pending = { bar: "comment", key, file: undefined, isBack: true };
   }
 
+  function stayOnComment(key: CommentKey): boolean {
+    const comment = comments.get(key);
+
+    if (comment === undefined) {
+      backToComment(key);
+
+      return false;
+    }
+
+    pending = undefined;
+    toComment(comment, true);
+
+    return true;
+  }
+
   // Opens the file listed after the file, or before it, with focus on the bar once it shows, while
   // the view crosses files.
   function cross(file: OpenFile, step: 1 | -1, bar: "file" | "last"): void {
@@ -262,6 +277,9 @@ export function keyboardFocus(): KeyboardFocus {
     ...tabFocus({
       toFilter,
       toRow,
+      toDraft: () => {
+        stayOnComment("draft");
+      },
       toFirst: () => {
         toGroup();
       },
@@ -313,20 +331,7 @@ export function keyboardFocus(): KeyboardFocus {
       }
     },
     backToComment,
-    stayOnComment: (key) => {
-      const comment = comments.get(key);
-
-      if (comment === undefined) {
-        backToComment(key);
-
-        return false;
-      }
-
-      pending = undefined;
-      toComment(comment, true);
-
-      return true;
-    },
+    stayOnComment,
     toBarBy: (at, step) => {
       const shown = inOrder(stops);
       const index = indexIn(shown, at);

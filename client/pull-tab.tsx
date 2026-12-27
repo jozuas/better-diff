@@ -161,12 +161,11 @@ function Shown(props: ShownProps): ReactElement {
   );
 
   const { reviews, listed } = useListed(props, wrong);
-  const { to } = replies;
-  const order = useMemo(() => pullPlaces(listed, collapsed, to), [listed, collapsed, to]);
+  const order = useMemo(() => pullPlaces(listed, collapsed, replies), [listed, collapsed, replies]);
 
   useLayoutEffect(() => {
-    focus.lists({ shown: order, all: pullPlaces(listed, [], to) });
-  }, [focus, order, listed, to]);
+    focus.lists({ shown: order, all: pullPlaces(listed, [], replies) });
+  }, [focus, order, listed, replies]);
 
   useEffect(() => {
     onOpened();

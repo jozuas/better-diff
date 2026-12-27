@@ -23,6 +23,9 @@ export interface ReviewTargets {
 // called.
 export interface ReviewKeys extends ReviewTargets {
   addOpener: (open: () => void) => () => void;
+  // Closes the review, with focus left to what closes it, and does nothing while it's closed.
+  close: () => void;
+  addCloser: (close: () => void) => () => void;
   addSteps: (step: ReviewTargets["step"]) => () => void;
   addThreadSteps: (step: ReviewTargets["stepThread"]) => () => void;
   addThreadSending: (send: ReviewTargets["sendThreads"]) => () => void;
@@ -48,6 +51,7 @@ function latest<Added>() {
 
 export function reviewKeys(): ReviewKeys {
   const opener = latest<() => void>();
+  const closer = latest<() => void>();
   const steps = latest<ReviewTargets["step"]>();
   const threadSteps = latest<ReviewTargets["stepThread"]>();
   const threadSending = latest<ReviewTargets["sendThreads"]>();
@@ -60,10 +64,14 @@ export function reviewKeys(): ReviewKeys {
 
       return open !== undefined;
     },
+    close: () => {
+      closer.now()?.();
+    },
     step: (by) => steps.now()?.(by) === true,
     stepThread: (by) => threadSteps.now()?.(by) === true,
     sendThreads: () => threadSending.now()?.() === true,
     addOpener: opener.add,
+    addCloser: closer.add,
     addSteps: steps.add,
     addThreadSteps: threadSteps.add,
     addThreadSending: threadSending.add,

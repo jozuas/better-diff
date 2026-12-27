@@ -102,9 +102,9 @@ export type WrittenNowhere = "comment" | "edit" | "reply" | "replyEdit";
 // changed or removed, by what shows under the lines of each file's diffs.
 export function writtenNowhere(
   editing: Editing | undefined,
-  commentsIn: (path: string) => FileComments,
+  commentsIn: ((path: string) => Pick<FileComments, "editing">) | undefined,
 ): WrittenNowhere | undefined {
-  if (editing?.where !== "line" || commentsIn(editing.target.path).editing !== undefined) {
+  if (editing?.where !== "line" || commentsIn?.(editing.target.path).editing !== undefined) {
     return undefined;
   }
 

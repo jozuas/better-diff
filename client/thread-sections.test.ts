@@ -11,6 +11,7 @@ import type { ListPlace } from "./list-focus";
 import { listedThreads } from "./pull-threads";
 import {
   heldOf,
+  isInTab,
   pullPlaces,
   reachedAt,
   sectionHeading,
@@ -145,15 +146,39 @@ test("a thread that isn't listed as focus comes to it, or while nobody's known t
 test("a collapsed section shows only the threads a reply's pending to, so that no words of the viewer's are out of sight", () => {
   fc.assert(
     fc.property(listed, pending, (threads, replies) => {
-      const to = repliesTo(replies);
+      const having = { to: repliesTo(replies), replying: undefined };
       const answered = new Set(replies.map(({ thread }) => thread));
 
-      expect(threadsShown(threads, false, to)).toStrictEqual(threads);
-      expect(threadsShown(threads, true, to)).toStrictEqual(
+      expect(threadsShown(threads, false, having)).toStrictEqual(threads);
+      expect(threadsShown(threads, true, having)).toStrictEqual(
         threads.filter(({ thread }) => answered.has(thread.id)),
       );
     }),
   );
+});
+
+test.each<["list" | "line", string[]]>([
+  ["list", ["resolved"]],
+  ["line", []],
+])(
+  "a collapsed section shows the thread a reply's being written to in its row, though not under its line: in the %s",
+  (where, shown) => {
+    const threads = listedThreads([unresolved, resolved], new Map());
+    const replying = { thread: resolved.id, id: undefined, said: "", where };
+
+    expect(
+      threadsShown(threads, true, { to: () => [], replying }).map(({ thread }) => thread.id),
+    ).toStrictEqual(shown);
+  },
+);
+
+test("the tab lists the pull request's threads, and those gone that replies are pending to", () => {
+  const threads = listedThreads([unresolved], new Map());
+  const replies = [replyOf({ thread: "gone" })];
+
+  expect(
+    ["unresolved", "gone", "resolved"].map((id) => isInTab(id, threads, replies)),
+  ).toStrictEqual([true, true, false]);
 });
 
 test("a section's heading says how many it lists", () => {
@@ -194,9 +219,9 @@ function among(places: readonly PullPlace[], others: readonly PullPlace[]): Pull
 test("keys go through all the tab shows once each, in one order whatever's collapsed, every pending reply among it", () => {
   fc.assert(
     fc.property(everything, collapsedSections, ({ shown, replies }, collapsed) => {
-      const to = repliesTo(replies);
-      const places = pullPlaces(shown, collapsed, to);
-      const all = pullPlaces(shown, [], to);
+      const having = { to: repliesTo(replies), replying: undefined };
+      const places = pullPlaces(shown, collapsed, having);
+      const all = pullPlaces(shown, [], having);
 
       expect(new Set(all).size).toBe(all.length);
       expect(among(places, all)).toStrictEqual(places);
@@ -210,9 +235,11 @@ test("keys go through all the tab shows once each, in one order whatever's colla
   );
 });
 
-test("keys go from the bar through what keeps the pull request from being read, the reviews and the threads by section, each thread before the replies pending to it, and those whose thread's gone last", () => {
+test("keys go from the bar through what keeps the pull request from being read, the reviews and the threads by section, each thread before the replies pending to it, and those whose thread's gone last, by thread", () => {
   const replies = [
     replyOf({ id: 1, thread: "gone" }),
+    replyOf({ id: 5, thread: "gone too" }),
+    replyOf({ id: 6, thread: "gone" }),
     replyOf({ id: 2, thread: "resolved" }),
     replyOf({ id: 3, thread: "waiting" }),
     replyOf({ id: 4, thread: "waiting" }),
@@ -227,7 +254,9 @@ test("keys go from the bar through what keeps the pull request from being read, 
     strays: straysOf(threads, replies),
   };
 
-  expect(pullPlaces(shown, ["resolved", "hidden"], repliesTo(replies))).toStrictEqual([
+  const having = { to: repliesTo(replies), replying: undefined };
+
+  expect(pullPlaces(shown, ["resolved", "hidden"], having)).toStrictEqual([
     "bar",
     "notice:copy",
     "notice:retry",
@@ -245,8 +274,10 @@ test("keys go from the bar through what keeps the pull request from being read, 
     "reply:2",
     "heading:hidden",
     "reply:1",
+    "reply:6",
+    "reply:5",
   ]);
-  expect(pullPlaces({ ...shown, notice: [] }, ["reviews"], () => []).slice(0, 3)).toStrictEqual([
+  expect(pullPlaces({ ...shown, notice: [] }, ["reviews"], having).slice(0, 3)).toStrictEqual([
     "bar",
     "heading:reviews",
     "heading:waiting",
@@ -261,7 +292,7 @@ test("a section that lists nothing has no heading to move to, nor has a pull req
     strays: [],
   };
 
-  expect(pullPlaces(nothing, [], () => [])).toStrictEqual(["bar"]);
+  expect(pullPlaces(nothing, [], { to: () => [], replying: undefined })).toStrictEqual(["bar"]);
 });
 
 test("the thread reached at a place is the one there, or the one the reply there is pending to, with that reply, and there's none at any other", () => {

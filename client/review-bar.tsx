@@ -13,6 +13,8 @@ import {
 import { Dimensions, StyleSheet, Text, View } from "react-native";
 
 import type { SentReview } from "./comments";
+import { leavesSaid } from "./drafts";
+import { KeyboardFocusContext } from "./focus";
 import { useFocusReturn } from "./focus-return";
 import { FontSizesContext } from "./fonts";
 import { KeyHintsContext } from "./hint-store";
@@ -89,6 +91,14 @@ function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
   }
 
   useLayoutEffect(() => keys.addOpener(open), [keys, open]);
+  useLayoutEffect(
+    () =>
+      keys.addCloser(() => {
+        leave();
+        setAnchor(undefined);
+      }),
+    [keys, leave],
+  );
 
   // The button moves as the window's size changes.
   useEffect(() => {
@@ -145,8 +155,9 @@ type ReviewBarProps = Omit<ButtonProps, "attempts"> & {
   restorable: SentReview | undefined;
   onRestore: () => void;
   // What's being written under a line, if anything, while it shows under none, as while its line is
-  // changed, and what discards it.
+  // changed, whether it's been asked whether to discard it, and what does, or asks.
   writtenNowhere: WrittenNowhere | undefined;
+  asksDiscard: boolean;
   onDiscardWritten: () => void;
 };
 
@@ -158,14 +169,52 @@ type BarProps = ReviewBarProps & {
 
 interface NowhereNoteProps {
   written: WrittenNowhere | undefined;
+  asks: boolean;
   onDiscard: () => void;
   theme: PluginTheme;
 }
 
+// The button that discards what's being written, once it's asked, as Cancel does, where focus moves
+// as it's moved to what's being written.
+function DiscardWritten({
+  discard,
+  asks,
+  onDiscard,
+  theme,
+}: Omit<NowhereNoteProps, "written"> & { discard: string }): ReactElement {
+  const focus = useContext(KeyboardFocusContext);
+  const button = useRef<View>(null);
+  const { label, name, look } = leavesSaid(asks, { label: discard, name: discard, look: "plain" });
+
+  useLayoutEffect(
+    () =>
+      focus.addComment("draft", {
+        focus: () => {
+          button.current?.focus();
+        },
+      }),
+    [focus],
+  );
+
+  return (
+    <TextButton
+      buttonRef={button}
+      label={label}
+      accessibilityLabel={name}
+      look={look}
+      confirms
+      disabled={false}
+      onPress={onDiscard}
+      theme={theme}
+    />
+  );
+}
+
 // While what's being written under a line shows under none, what says it's no longer in its diffs,
-// and what discards it, as Cancel does: a new comment, or an edit of one saved, which stays pending
-// as it was saved.
-function NowhereNote({ written, onDiscard, theme }: NowhereNoteProps): ReactElement | null {
+// and what discards it: a new comment, or an edit of one saved, which stays pending as it was
+// saved.
+function NowhereNote({ written, ...discarding }: NowhereNoteProps): ReactElement | null {
+  const { theme } = discarding;
   const fonts = useContext(FontSizesContext);
 
   const style = useMemo(
@@ -182,14 +231,7 @@ function NowhereNote({ written, onDiscard, theme }: NowhereNoteProps): ReactElem
   return (
     <>
       <Text style={style}>{note}</Text>
-      <TextButton
-        label={discard}
-        accessibilityLabel={discard}
-        look="plain"
-        disabled={false}
-        onPress={onDiscard}
-        theme={theme}
-      />
+      <DiscardWritten discard={discard} {...discarding} />
     </>
   );
 }
@@ -205,6 +247,7 @@ function Bar({
   restorable,
   onRestore,
   writtenNowhere,
+  asksDiscard,
   onDiscardWritten,
   ...props
 }: BarProps): ReactElement {
@@ -241,7 +284,12 @@ function Bar({
         <StandingButton onPull={onPull} theme={theme} />
         <PostingNote attempts={props.attempts} theme={theme} />
       </View>
-      <NowhereNote written={writtenNowhere} onDiscard={onDiscardWritten} theme={theme} />
+      <NowhereNote
+        written={writtenNowhere}
+        asks={asksDiscard}
+        onDiscard={onDiscardWritten}
+        theme={theme}
+      />
       {restorable === undefined ? null : (
         <TextButton
           label="Restore sent review"

@@ -5,9 +5,11 @@ import { repliesChangedBy } from "../shared/kept-replies";
 import type { Reply, ReplyChange } from "../shared/replies";
 import { onLines, pullThread } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
+import type { WrittenNowhere } from "./placing";
 import { listedThreads } from "./pull-threads";
 import {
   isReplying,
+  repliedTo,
   repliesOf,
   repliesOn,
   replyKey,
@@ -28,7 +30,7 @@ const replying: Replying = { thread: "t1", id: undefined, said: "", where: "line
 function viewOf(having: readonly Reply[], onPage: string | null = page) {
   let kept = having;
   let writing: Replying | undefined;
-  const written = { current: "" };
+  let text = "";
   const changes: ReplyChange[] = [];
 
   function onChange(...made: ReplyChange[]): void {
@@ -42,9 +44,22 @@ function viewOf(having: readonly Reply[], onPage: string | null = page) {
     now: (): Replies =>
       repliesOf({ replies: kept, onChange }, onPage ?? undefined, {
         replying: writing,
-        written,
-        onReplying: (next) => {
+        box: {
+          written: () => text,
+          onWrite: (now) => {
+            text = now;
+          },
+          asks: false,
+          onCancel: () => {
+            writing = undefined;
+          },
+        },
+        onStart: (next) => {
           writing = next;
+          text = next.said;
+        },
+        onEnd: () => {
+          writing = undefined;
         },
       }),
   };
@@ -138,7 +153,7 @@ test("replies are pending to their threads as they're written, edited and delete
         ["t1", "t2"].map((thread) => bodiesTo(shown, thread)),
       );
       expect(pending).toHaveLength(shown.length);
-      expect(repliesOn(view.kept(), elsewhere.pullRequest)).toStrictEqual([elsewhere]);
+      expect(repliesOn({ replies: view.kept() }, elsewhere.pullRequest)).toStrictEqual([elsewhere]);
       expect(new Set(view.kept().map(({ id }) => id)).size).toBe(view.kept().length);
     }),
   );
@@ -166,23 +181,6 @@ test("one reply is written at a time, starting with nothing, or with what the re
   view.now().onCancel();
 
   expect(view.now().replying).toBeUndefined();
-});
-
-test("replying again where a reply's being written keeps what's written of it", () => {
-  const view = viewOf([]);
-
-  view.now().onReply("t1", "line");
-  view.now().onWrite("Because");
-  view.now().onReply("t1", "line");
-
-  expect([view.now().replying, view.now().written()]).toStrictEqual([
-    { ...replying, fromRow: false },
-    "Because",
-  ]);
-
-  view.now().onReply("t1", "list");
-
-  expect(view.now().written()).toBe("");
 });
 
 test("a reply started with focus on its thread's row in the sidebar is one focus goes back to the row from, and no other is", () => {
@@ -224,9 +222,10 @@ test("while the pull request isn't read, or nothing's written, saving changes no
   expect([unread.now().pending, unread.now().to("t1")]).toStrictEqual([[], []]);
   expect([unread.changes, idle.changes]).toStrictEqual([[], []]);
 
-  const onReplying = vi.fn<(next?: Replying) => void>();
+  const box = { written: () => "Done.", onWrite: () => {}, asks: false, onCancel: () => {} };
+  const onEnd = vi.fn<() => void>();
 
-  const writing = { replying, written: { current: "" }, onReplying };
+  const writing = { replying, box, onStart: () => {}, onEnd };
   const outside = repliesOf(undefined, page, writing);
 
   outside.onSave("Done.");
@@ -237,7 +236,7 @@ test("while the pull request isn't read, or nothing's written, saving changes no
     [],
     [],
   ]);
-  expect(onReplying.mock.calls).toStrictEqual([[]]);
+  expect(onEnd.mock.calls).toStrictEqual([[]]);
 });
 
 test("discarding the replies deletes all those to the pull request's threads, and no other's", () => {
@@ -296,13 +295,31 @@ test("keys visit the replies in the order their threads are listed, each where i
   expect(replyKey(4)).toBe("reply:4");
 });
 
+test("a thread is replied to while a reply's pending to it on its pull request, or one's being written to it", () => {
+  const kept = {
+    replies: [replyOf({ id: 1 }), replyOf({ id: 2, thread: "t2", pullRequest: `${page}3` })],
+  };
+
+  expect(repliedTo(kept, page)).toStrictEqual(new Set(["t1"]));
+  expect(repliedTo(kept, page, { ...replying, thread: "t3" })).toStrictEqual(new Set(["t1", "t3"]));
+  expect(repliedTo(undefined, page, replying)).toStrictEqual(new Set(["t1"]));
+});
+
 test("a reply written under a line shows under none once its thread's on none, and one written in its thread's row shows there", () => {
   const on = { path: "a.txt", side: "new", line: 1 } as const;
   const shown = ["t1", "t3"].map((id) => onLines(pullThread({ id }), on));
 
-  expect(replyNowhere(replying, shown)).toBeUndefined();
-  expect(replyNowhere({ ...replying, thread: "t2" }, shown)).toBe("reply");
-  expect(replyNowhere({ ...replying, thread: "t2", id: 3 }, shown)).toBe("replyEdit");
-  expect(replyNowhere({ ...replying, thread: "t2", where: "list" }, shown)).toBeUndefined();
-  expect(replyNowhere(undefined, [])).toBeUndefined();
+  function nowhere(each: Partial<Replying>): WrittenNowhere | undefined {
+    return replyNowhere({ ...replying, ...each }, shown, (thread) => thread === "t2");
+  }
+
+  expect([{}, { thread: "t2" }, { thread: "t2", id: 3 }].map(nowhere)).toStrictEqual([
+    undefined,
+    "reply",
+    "replyEdit",
+  ]);
+  expect(
+    [{ thread: "t2" }, {}, { id: 3 }].map((each) => nowhere({ ...each, where: "list" })),
+  ).toStrictEqual([undefined, "reply", "replyEdit"]);
+  expect(replyNowhere(undefined, [], () => false)).toBeUndefined();
 });

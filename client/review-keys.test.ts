@@ -26,6 +26,21 @@ test("the review opens with what last asked to open it, until it no longer does,
   expect([first.mock.calls.length, second.mock.calls.length]).toStrictEqual([1, 1]);
 });
 
+test("the review closes with what last said how, while it does, and else nothing does", () => {
+  const keys = reviewKeys();
+  const close = vi.fn<() => void>();
+
+  keys.close();
+
+  const remove = keys.addCloser(close);
+
+  keys.close();
+  remove();
+  keys.close();
+
+  expect(close.mock.calls).toStrictEqual([[]]);
+});
+
 test("keys move through the comments with what does, and do nothing while it says there's none, or nothing does", () => {
   const keys = reviewKeys();
   const step = vi.fn<ReviewTargets["step"]>((by) => by === 1);

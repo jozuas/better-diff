@@ -139,7 +139,7 @@ test("what's written of a comment stays as its file changes, under its line, whi
   expect(under.y).toBeLessThan(charlie.y);
 });
 
-test("while a comment being written shows nowhere, as its line is changed, the bar under the diff says it's no longer in its diffs, beside Discard comment, which leaves it", async ({
+test("while a comment being written shows nowhere, as its line is changed, the bar under the diff says it's no longer in its diffs, beside Discard comment, which leaves it once it's asked", async ({
   app,
   page,
   repository,
@@ -170,6 +170,7 @@ test("while a comment being written shows nowhere, as its line is changed, the b
 
   await expect(note).toBeVisible();
   await button(page, "Discard comment").click();
+  await button(page, "Discard draft?").click();
   await expect(note).toBeHidden();
   await expect(button(page, "Discard comment")).toBeHidden();
 
@@ -180,7 +181,7 @@ test("while a comment being written shows nowhere, as its line is changed, the b
   await expect(pending(page, "Why uppercase?")).toBeHidden();
 });
 
-test("while an edit of a comment saved shows nowhere, as its line is changed, the bar under the diff says the comment being edited is no longer in its diffs, beside Discard edit, which leaves the comment as it was saved, still pending", async ({
+test("while an edit of a comment saved shows nowhere, as its line is changed, the bar under the diff says the comment being edited is no longer in its diffs, beside Discard edit, which leaves the comment as it was saved, still pending, once it's asked", async ({
   app,
   page,
   repository,
@@ -206,6 +207,7 @@ test("while an edit of a comment saved shows nowhere, as its line is changed, th
   await expect(note).toBeVisible();
   await expect(button(page, "Discard comment")).toBeHidden();
   await button(page, "Discard edit").click();
+  await button(page, "Discard draft?").click();
   await expect(note).toBeHidden();
   await expect(button(page, "Review (1)")).toBeVisible();
 

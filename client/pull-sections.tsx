@@ -6,8 +6,7 @@ import { Text, View } from "react-native";
 import type { PullReview, ThreadsRead } from "../shared/pull-threads";
 import type { PullSection, SectionName } from "./groups";
 import type { ListPlace } from "./list-focus";
-import { ListedReply } from "./listed-reply";
-import { ListedThreadItem } from "./listed-thread";
+import { ListedThreadItem, RepliesPending } from "./listed-thread";
 import type { ListingProps } from "./listed-thread";
 import type { PullThreads } from "./pull-context";
 import { PullHeading } from "./pull-heading";
@@ -73,24 +72,23 @@ type StraysProps = Omit<ListingProps, "threads"> & {
 };
 
 // The replies pending to threads the pull request no longer has, which can still be edited and
-// deleted.
+// deleted, which has focus go on to where it last was in the tab.
 function Strays({ strays, theme, ...props }: StraysProps): ReactElement | null {
   const styles = usePullStyles(theme);
 
   return strays.length === 0 ? null : (
     <View role="list" accessibilityLabel={gone}>
       <Text style={styles.instead}>{gone}</Text>
-      <View style={styles.replies}>
-        {strays.map((reply) => (
-          <ListedReply
-            key={reply.id}
-            reply={reply}
-            onShowReply={undefined}
-            theme={theme}
-            {...props}
-          />
-        ))}
-      </View>
+      {strays.map((thread) => (
+        <RepliesPending
+          key={thread}
+          thread={thread}
+          onShowReply={undefined}
+          onThread={props.moving.focus.toLast}
+          theme={theme}
+          {...props}
+        />
+      ))}
     </View>
   );
 }
@@ -168,7 +166,7 @@ export function PullSections({
       )}
       {threadSections.map((section) => (
         <Section key={section} section={section} count={sections[section].length} {...shared}>
-          {threadsShown(sections[section], collapsed.includes(section), replies.to).map((each) => (
+          {threadsShown(sections[section], collapsed.includes(section), replies).map((each) => (
             <ListedThreadItem
               key={each.thread.id}
               listed={each}

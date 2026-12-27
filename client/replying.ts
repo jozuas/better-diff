@@ -3,6 +3,7 @@ import { createContext } from "react";
 import type { Reply, ReplyChange } from "../shared/replies";
 import { bodyOf } from "../shared/review";
 import { idAfter } from "./comments";
+import type { DraftBox } from "./drafts";
 import type { ListedKey } from "./focus-into";
 import type { WrittenNowhere } from "./placing";
 import { placeOf } from "./pull-threads";
@@ -33,24 +34,19 @@ export interface Replying {
   fromRow?: boolean;
 }
 
-// The replies pending to the threads of the branch's pull request, and what writes them, one at a time,
-// and none while a comment's written, as a comment is.
-export interface Replies {
+// The replies pending to the threads of the branch's pull request, and what writes them, one at a
+// time, and none while a comment's written, as a comment is. Starting or editing one while what's
+// being written would be lost goes to that instead.
+export interface Replies extends DraftBox {
   // Those to the thread, by its ID.
   to: (thread: string) => readonly Reply[];
   // All of them, to any of its threads.
   pending: readonly Reply[];
   // The one being written, if any.
   replying: Replying | undefined;
-  // Starts a new one, but where that's being written there already.
   onReply: (thread: string, where: Replying["where"], fromRow?: boolean) => void;
   onEdit: (reply: Reply, where: Replying["where"]) => void;
-  // What's written of it, kept apart from where it's written, which goes while its thread shows
-  // nowhere, and comes back with it.
-  written: () => string;
-  onWrite: (text: string) => void;
   onSave: (text: string) => void;
-  onCancel: () => void;
   onDelete: (id: number) => void;
   // Deletes all of them.
   onDiscard: () => void;
@@ -59,10 +55,25 @@ export interface Replies {
 // Outside the panel, and while the branch's pull request isn't read, there are none.
 export const RepliesContext = createContext<Replies | undefined>(undefined);
 
-// The replies pending to threads of the pull request with the page, as the workspace's branch may have
-// had another when some were written.
-export function repliesOn(replies: readonly Reply[], page: string | undefined): Reply[] {
-  return replies.filter(({ pullRequest }) => pullRequest === page);
+// The replies pending to threads of the pull request with the page, of those kept, as the workspace's
+// branch may have had another when some were written.
+export function repliesOn(
+  kept: Pick<KeptReplies, "replies"> | undefined,
+  page: string | undefined,
+): Reply[] {
+  return (kept?.replies ?? []).filter(({ pullRequest }) => pullRequest === page);
+}
+
+// The IDs of the threads of the pull request with the page that replies are pending to, of those kept,
+// or being written to.
+export function repliedTo(
+  kept: Pick<KeptReplies, "replies"> | undefined,
+  page: string | undefined,
+  replying?: Replying,
+): ReadonlySet<string> {
+  const written = replying === undefined ? [] : [replying];
+
+  return new Set([...repliesOn(kept, page), ...written].map(({ thread }) => thread));
 }
 
 // What's being written there to the thread with the ID, if anything: under its line, where the sidebar
@@ -127,10 +138,10 @@ export function replyKey(id: number): ListedKey {
 
 interface Writing {
   replying: Replying | undefined;
-  // What's written of it, or of the comment being written.
-  written: { current: string };
-  // Has another be written, or none, in place of what's being written.
-  onReplying: (replying?: Replying) => void;
+  box: DraftBox;
+  onStart: (next: Replying) => void;
+  // Has nothing be written any more.
+  onEnd: () => void;
 }
 
 // The replies of those the workspace keeps that are to the pull request with the page, with what
@@ -138,31 +149,21 @@ interface Writing {
 export function repliesOf(
   kept: KeptReplies | undefined,
   page: string | undefined,
-  { replying, written, onReplying }: Writing,
+  { replying, box, onStart, onEnd }: Writing,
 ): Replies {
   const replies = kept?.replies ?? [];
-  const pending = repliesOn(replies, page);
-
-  function start(next: Replying): void {
-    written.current = next.said;
-    onReplying(next);
-  }
+  const pending = repliesOn(kept, page);
 
   return {
+    ...box,
     to: (thread) => pending.filter((reply) => reply.thread === thread),
     pending,
     replying,
     onReply: (thread, where, fromRow = false) => {
-      if (!isReplying(replying, thread, where)) {
-        start({ thread, id: undefined, said: "", where, fromRow });
-      }
+      onStart({ thread, id: undefined, said: "", where, fromRow });
     },
     onEdit: ({ thread, id, body }, where) => {
-      start({ thread, id, said: body, where });
-    },
-    written: () => written.current,
-    onWrite: (text) => {
-      written.current = text;
+      onStart({ thread, id, said: body, where });
     },
     onSave: (text) => {
       const change =
@@ -170,14 +171,11 @@ export function repliesOf(
           ? undefined
           : replySaved(replies, page, replying, text);
 
-      onReplying();
+      onEnd();
 
       if (change !== undefined) {
         kept?.onChange(change);
       }
-    },
-    onCancel: () => {
-      onReplying();
     },
     onDelete: (id) => {
       kept?.onChange({ kind: "delete", id });
@@ -204,15 +202,23 @@ export function visitableReplies(
   );
 }
 
-// What's being written under a line to a thread, if anything, while it shows under none, as the
-// thread's on none now.
+// What's being written to a thread, if anything, while it shows nowhere: under no line, as the thread's
+// on none now, or where the pull request's tab lists the thread, by its ID, as it doesn't any more.
 export function replyNowhere(
   replying: Replying | undefined,
   onLines: readonly ThreadOnLines[],
+  isInTab: (thread: string) => boolean,
 ): WrittenNowhere | undefined {
-  if (replying?.where !== "line" || onLines.some(({ thread }) => thread.id === replying.thread)) {
+  if (replying === undefined) {
     return undefined;
   }
 
-  return replying.id === undefined ? "reply" : "replyEdit";
+  const { thread: to, id, where } = replying;
+  const shows = where === "line" ? onLines.some(({ thread }) => thread.id === to) : isInTab(to);
+
+  if (shows) {
+    return undefined;
+  }
+
+  return id === undefined ? "reply" : "replyEdit";
 }
