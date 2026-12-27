@@ -1,9 +1,11 @@
 import type { Page } from "@playwright/test";
 
-import type { ThreadPlace } from "../shared/pull-threads";
 import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
 import { commitTwice } from "./commits";
+import { askAbout, openDiscussed } from "./discussed";
 import { expect, test } from "./fixtures";
+import type { App } from "./fixtures";
+import type { OpenPull, PullOnGitHub } from "./github";
 import { hint } from "./keyboard";
 import { button } from "./panel";
 import { confirmButton, notice, onPull, postAs, postButton, postQuestion } from "./posting";
@@ -272,29 +274,36 @@ test("a thread that wasn't resolved with its reply is said to be, with why, and 
   expect(pull.posts).toHaveLength(1);
 });
 
-// Two threads, and whether the first is resolved, as it is once a reply posted has done so.
-function twoThreads(isResolved: boolean) {
-  return threadsRead({
-    threads: [
-      pullThread({
-        isResolved,
-        resolvedBy: isResolved ? "ada" : null,
-        comments: [threadComment({ author: "grace" })],
-      }),
-      pullThread({ id: "t2", comments: [threadComment({ id: "c2", author: "linus" })] }),
-    ],
+// Opens the panel on a pull request that Bob has asked about, and then Grace, and gives it, with the ID of
+// her thread.
+async function openAsked(
+  { app, page, repository }: { app: App; page: Page; repository: string },
+  open: OpenPull,
+): Promise<{ pull: PullOnGitHub; second: string }> {
+  const pull = await askAbout(repository, open);
+
+  const { threads } = await pull.review({
+    author: "grace",
+    threads: [{ path: "a.txt", line: 5, body: "Why this?" }],
   });
+
+  await openDiscussed(page, app, pull);
+  await expect(threadOf(page, "grace")).toBeVisible();
+
+  return { pull, second: String(threads[0]) };
 }
 
-// Has ada reply to both, to resolve them, and post that with focus on the reply to the first in the pull
-// request's tab.
-async function postBoth(page: Page): Promise<void> {
-  await writeReply(page, "grace", "Renamed it");
+// Replies to the author's thread, to resolve it once that's posted.
+async function replyAndResolve(page: Page, author: string, body: string): Promise<void> {
+  await writeReply(page, author, body);
   await page.keyboard.press("ControlOrMeta+Enter");
-  await writeReply(page, "linus", "And this");
-  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(pendingReply(threadOf(page, author), body)).toContainText(resolves);
+}
+
+// Posts the review with focus on the reply to Bob's thread, in the pull request's tab, as it opens.
+async function postFrom(page: Page, body: string): Promise<void> {
   await showPull(page);
-  await pendingReply(listedThread(page, "grace"), "Renamed it").focus();
+  await pendingReply(listedThread(page, "bob"), body).focus();
   await page.keyboard.press("a");
   await expect(messageBox(review(page))).toBeFocused();
   await page.keyboard.press("Enter");
@@ -302,62 +311,43 @@ async function postBoth(page: Page): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
-const twoPlaces: [string, ThreadPlace][] = [
-  ["t1", onSide("new", 3)],
-  ["t2", onSide("new", 5)],
-];
-
 test("once a reply that resolves its thread is posted, focus that was on it in the Pull request tab is on the thread's row", async ({
   app,
   page,
+  pullRequest,
   repository,
 }) => {
-  commitTwice(repository);
-
-  const pull = await onPull(page, { read: twoThreads(false), threadPlaces: twoPlaces });
-
-  await app.openPanel();
-  await postBoth(page);
+  await openAsked({ app, page, repository }, pullRequest);
+  await replyAndResolve(page, "bob", "Renamed it");
+  await postFrom(page, "Renamed it");
 
   await expect(review(page)).toBeHidden();
-  await expect(threadRow(page, "grace")).toBeFocused();
+  await expect(threadRow(page, "bob")).toBeFocused();
+  await expect(threadRow(page, "bob")).toContainText("Resolved");
 
-  pull.change({ read: twoThreads(true) });
   await page.keyboard.press("t");
 
-  await expect(threadOf(page, "linus")).toBeFocused();
+  await expect(threadOf(page, "grace")).toBeFocused();
 });
 
 test("once a reply that resolves its thread is posted, and that's gone into RESOLVED, folded, by the time the review closes, focus is on RESOLVED", async ({
   app,
   page,
+  pullRequest,
   repository,
 }) => {
-  commitTwice(repository);
+  const { pull, second } = await openAsked({ app, page, repository }, pullRequest);
 
-  const pull = await onPull(page, { read: twoThreads(false), threadPlaces: twoPlaces });
+  await replyAndResolve(page, "bob", "Renamed it");
+  await replyAndResolve(page, "grace", "And this");
+  await pull.review({ author: "ada", replies: [{ thread: second, body: "And why not that?" }] });
+  await postFrom(page, "Renamed it");
 
-  pull.change({
-    post: () => {
-      pull.change({ read: twoThreads(true) });
-
-      return {
-        kind: "posted",
-        url: "https://github.com/octo/sample/pull/12#pullrequestreview-1",
-        comments: 0,
-        replies: 2,
-        left: [],
-        resolved: 1,
-        unresolved: [{ thread: "t2", why: { kind: "refused", reason: "Resource not accessible" } }],
-      };
-    },
-  });
-  await app.openPanel();
-  await postBoth(page);
-
-  await expect(notice(review(page), "1 thread wasn't resolved")).toBeVisible();
+  await expect(
+    notice(review(page), "1 thread wasn't resolved: ada has written since."),
+  ).toBeVisible();
   await expect(sectionOf(page, "RESOLVED (1)")).toHaveAttribute("aria-expanded", "false");
-  await expect(threadRow(page, "grace")).toHaveCount(0);
+  await expect(threadRow(page, "bob")).toHaveCount(0);
 
   await page.keyboard.press("Escape");
 
