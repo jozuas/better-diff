@@ -215,10 +215,22 @@ export function linkLabel(listed: ListedComment): string {
   return `Show ${lines} of ${listed.comment.path}`;
 }
 
-// What's said of a comment's line in the review, after its label: the line, the first of several, as its
-// diff has it, or that neither of its file's diffs has it now, or nothing while they aren't read.
-export function lineNote({ placed, text }: Pick<ListedComment, "placed" | "text">): string {
-  return placed === "gone" ? "No longer in its diffs" : text;
+// What's after the label of a comment's line in the review, and whether that's the line's own text.
+interface LineNote {
+  note: string;
+  isText: boolean;
+}
+
+// The line, the first of several, as its diff has it, or what's said of it: that neither of its file's
+// diffs has it now, or that it's blank. Nothing while they aren't read.
+export function lineNote({ placed, text }: Pick<ListedComment, "placed" | "text">): LineNote {
+  if (placed === "gone") {
+    return { note: "No longer in its diffs", isText: false };
+  }
+
+  return placed !== "unread" && text.trim() === ""
+    ? { note: "Blank line", isText: false }
+    : { note: text, isText: true };
 }
 
 // What the sidebar says of a file's comments pending.

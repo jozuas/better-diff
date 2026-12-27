@@ -38,6 +38,17 @@ interface CommentLinkProps extends Showing {
   styles: ListedStyles;
 }
 
+// A comment's line, or what's said of it.
+function LineNote({ listed, styles }: Pick<CommentLinkProps, "listed" | "styles">): ReactElement {
+  const { note, isText } = lineNote(listed);
+
+  return (
+    <Text numberOfLines={1} style={isText ? styles.code : styles.start}>
+      {note}
+    </Text>
+  );
+}
+
 // What there is to say after a comment's line, if anything.
 function LineTag({
   listed,
@@ -92,9 +103,7 @@ function CommentLink({
         <View style={[styles.content, hovered && styles.hovered]}>
           <View dataSet={paseoMonospace} style={styles.line}>
             <Text style={[styles.number, { minWidth: numbers }]}>{lineLabel(listed)}</Text>
-            <Text numberOfLines={1} style={styles.code}>
-              {lineNote(listed)}
-            </Text>
+            <LineNote listed={listed} styles={styles} />
             <LineTag listed={listed} styles={styles} />
           </View>
           <Text numberOfLines={3} style={styles.body}>

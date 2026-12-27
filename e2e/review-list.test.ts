@@ -1,5 +1,8 @@
+import { writeFile } from "../test/repository";
+import { commitFile } from "./commits";
 import { expect, test } from "./fixtures";
-import { openFile } from "./panel";
+import { hunkBar } from "./keyboard";
+import { button, openFile } from "./panel";
 import {
   changeA,
   changeAAndB,
@@ -70,6 +73,23 @@ test("the review lists the comments under their files, in the order of their lin
   await expect(review(page)).toBeHidden();
   await expect(page.getByRole("heading").filter({ hasText: "b.txt" })).toBeVisible();
   await expect(pending(page, "In b")).toBeInViewport();
+});
+
+test("the review lists a comment on a blank line as that", async ({ app, page, repository }) => {
+  commitFile(repository, "a.txt", "alpha\nbravo\n", "Add a");
+  writeFile(repository, "a.txt", "alpha\n\nbravo\n");
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await hunkBar(page, "a.txt").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("m");
+  await editor(page).fill("Why the space?");
+  await button(page, "Save review comment").click();
+
+  await expect(pending(await openReview(page, 1), "Why the space?")).toHaveText(
+    /^\+2\s*Blank line\s*uncommitted\s*Why the space\?/u,
+  );
 });
 
 test("a comment edited in the review is edited there, and shows edited under its line", async ({

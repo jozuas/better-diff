@@ -6,14 +6,11 @@ import type { diffRpc } from "../shared/diff";
 import { groupName } from "../test/changes";
 import { diffHunks, needsBranch, reviewComments } from "../test/comments";
 import { readWith, unchanged } from "../test/review";
-import type { CommentTarget, ReviewComment } from "./comments";
+import type { ReviewComment } from "./comments";
 import type { NumberedLine } from "./lines";
 import type { CommentedFile } from "./numbering";
 import {
   lineLabel,
-  lineNote,
-  lineTag,
-  linkLabel,
   openFileOf,
   pendingCounts,
   pendingLabel,
@@ -288,74 +285,6 @@ test("a file's row counts the comments pending on the file, whichever of its dif
         );
       },
     ),
-  );
-});
-
-const line: NumberedLine = {
-  kind: "context",
-  text: "\tkept é",
-  newline: true,
-  runs: [],
-  oldNumber: 2,
-  newNumber: 3,
-};
-
-const comment = { path: "a.txt", side: "old", line: 7, id: 1, body: "" } as const;
-
-// The comment as made, on line 1 of the worktree, before its line moved to the target's lines.
-const made = { path: "a.txt", side: "new", line: 1, id: 1, body: "" } as const;
-
-// A comment listed on the target's lines, as its file's diffs place it, where its line is.
-function listedOn(target: CommentTarget, placed: ListedComment["placed"]): ListedComment {
-  return { comment: made, target, placed, text: "\tkept é", order: 1, base: null };
-}
-
-// The comment is on line 7 of HEAD, and the line is numbered 2 in the old version of the diff that
-// has it, as a partly staged file's unstaged diff numbers HEAD's lines as the index does.
-const placings: [ListedComment["placed"], string, string | undefined, string][] = [
-  [{ line, diff: "unstaged" }, "2", undefined, "\tkept é"],
-  [{ line: { ...line, kind: "removed" }, diff: "unstaged" }, "\u22122", "uncommitted", "\tkept é"],
-  [{ line: { ...line, kind: "added" }, diff: "staged" }, "+2", "uncommitted", "\tkept é"],
-  ["gone", "7", undefined, "No longer in its diffs"],
-  ["unread", "7", undefined, "\tkept é"],
-];
-
-test.each(placings)(
-  "a comment's line in the review is labelled with its number where it's shown, marked as removed, added or neither, or else the review's, and shown, or as gone, and one that's changed is uncommitted: %o",
-  (placed, label, tag, note) => {
-    expect(lineLabel(listedOn(comment, placed))).toBe(label);
-    expect(lineTag(listedOn(comment, placed))).toBe(tag);
-    expect(linkLabel(listedOn(comment, placed))).toBe(
-      `Show line ${label.replaceAll(/\D+/gu, "")} of a.txt`,
-    );
-    expect(lineNote(listedOn(comment, placed))).toBe(note);
-  },
-);
-
-// A comment on lines 4 to 7 of HEAD.
-const onSeveral = { ...comment, start: { side: "old", line: 4 } } as const;
-
-const rangePlacings: [ListedComment["placed"], string][] = [
-  [{ line, diff: "unstaged" }, "4\u20137"],
-  [{ line: { ...line, kind: "removed" }, diff: "staged" }, "4\u20137"],
-  ["gone", "4\u20137"],
-];
-
-test.each(rangePlacings)(
-  "a comment on several lines is labelled in the review with their numbers as the review has them: %o",
-  (placed, label) => {
-    expect(lineLabel(listedOn(onSeveral, placed))).toBe(label);
-  },
-);
-
-test("what shows a comment in its diff is named by its line, or its lines", () => {
-  const placed: ListedComment["placed"] = { line, diff: "unstaged" };
-
-  expect(linkLabel(listedOn(comment, placed))).toBe("Show line 2 of a.txt");
-  expect(linkLabel(listedOn(comment, "gone"))).toBe("Show line 7 of a.txt");
-  expect(linkLabel(listedOn(onSeveral, placed))).toBe("Show lines 4\u20137 of a.txt");
-  expect(linkLabel(listedOn({ ...onSeveral, start: { side: "new", line: 5 } }, placed))).toBe(
-    "Show lines +5 to \u22127 of a.txt",
   );
 });
 

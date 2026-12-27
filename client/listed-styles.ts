@@ -44,7 +44,7 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     note: { fontSize: fonts.small, color: theme.colors.statusWarning },
     // The same, where the review's to go to an agent first, and what has a line, after it.
     quiet: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
-    // What a reply's to, before what it says.
+    // What a reply's to, before what it says, and what's said of a comment's line in place of its text.
     start: { flex: 1, fontSize: fonts.small, color: theme.colors.foregroundMuted },
     author: { fontWeight: "600" },
     editor: { paddingHorizontal: 8, paddingVertical: 4 },
