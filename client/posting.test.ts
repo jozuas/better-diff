@@ -12,7 +12,15 @@ import {
 } from "../test/posting";
 import { threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
-import { isAllPosted, isUnsettled, outcomeOf, postableOf, postButton, refusalOf } from "./posting";
+import {
+  attemptId,
+  isAllPosted,
+  isUnsettled,
+  outcomeOf,
+  postableOf,
+  postButton,
+  refusalOf,
+} from "./posting";
 import type { Outcome, PostableReview } from "./posting";
 
 const { url } = threadsRead();
@@ -155,4 +163,11 @@ test("all of a review is posted once it is, with none of its comments left, by t
   expect(isAllPosted(posted, { ...review, left: ["gone"] })).toBe(false);
   expect(isAllPosted({ ...posted, left: ["posted"] }, review)).toBe(false);
   expect(isAllPosted(stopped("changed"), review)).toBe(false);
+});
+
+test("each attempt has an ID of its own, of digits its RPC takes", () => {
+  const ids = Array.from({ length: 50 }, () => attemptId());
+
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(ids.filter((id) => !/^[\da-f]{32}$/u.test(id))).toStrictEqual([]);
 });

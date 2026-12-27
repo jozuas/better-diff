@@ -1,5 +1,7 @@
+import type { RpcOutput } from "@getpaseo/plugin";
 import { expect, test } from "vitest";
 
+import type { settlePostingRpc } from "../shared/posting";
 import { reviewHost } from "../test/review-host";
 import type { ReviewHost } from "../test/review-host";
 import { inTurn } from "../test/review-writes";
@@ -24,6 +26,7 @@ function startedAt(at: number): Started {
     at,
     pullRequest,
     commit: "a".repeat(40),
+    verdict: "COMMENT",
     last: null,
     review: null,
     message: said,
@@ -74,29 +77,70 @@ const reviews: GitHubReviews = {
   remove: unasked,
 };
 
-test.each([
-  ["isn't settled while GitHub can still make it", 119_999, false, ["one"]],
-  ["is settled once it can't, and known all the same", 120_000, true, ["one"]],
-  ["is known for a day", 86_400_000, true, ["one"]],
-  ["is forgotten after that", 86_400_001, true, []],
-])("an attempt whose review isn't on GitHub %s", async (_, now, isSettled, kept) => {
+type Settled = RpcOutput<typeof settlePostingRpc>;
+
+// Settles what's left on the host at the time, where GitHub has no reviews of the viewer's, and says what
+// came of the attempt.
+async function settled(host: ReviewHost, now: number, attempt: string | null): Promise<Settled> {
+  const { settle } = postings(inTurns(), {
+    reviewsOf: () => reviews,
+    placesOf: unasked,
+    now: () => now,
+  });
+
+  const came = await settle(
+    {
+      workspace: "w",
+      pullRequest: { ...pullRequest, branch: "a", base: "b", isGitHub: true },
+      attempt,
+    },
+    host,
+  );
+
+  return came;
+}
+
+const isLeft: Settled = { isSettled: false, attempt: "one" };
+
+function isSettled(came: Extract<Settled, { isSettled: true }>["came"]): Settled {
+  return { isSettled: true, came };
+}
+
+test.each<[string, number, string | null, Settled, string[]]>([
+  ["isn't settled while GitHub can still make it", 119_999, null, isLeft, ["one"]],
+  ["isn't while it can, though it's asked about", 119_999, "one", isLeft, ["one"]],
+  ["is settled once it can't, and known all the same", 120_000, null, isSettled(null), ["one"]],
+  ["posted nothing once it can't", 120_000, "one", isSettled({ kind: "nothing" }), ["one"]],
+  ["is known for a day", 86_400_000, null, isSettled(null), ["one"]],
+  ["is forgotten after that", 86_400_001, null, isSettled({ kind: "nothing" }), []],
+])("an attempt whose review isn't on GitHub %s", async (_, now, attempt, answer, kept) => {
   const host = reviewHost();
 
   host.add("w");
   await postingOn(host.paseo, "w", inTurns()).keep("one", startedAt(0));
 
-  const { settle } = postings(inTurns(), {
-    reviewsOf: () => reviews,
-    placesOf: unasked,
-    newId: unasked,
-    now: () => now,
-  });
-
-  await expect(
-    settle(
-      { workspace: "w", pullRequest: { ...pullRequest, branch: "a", base: "b", isGitHub: true } },
-      host,
-    ),
-  ).resolves.toStrictEqual({ isSettled });
+  await expect(settled(host, now, attempt)).resolves.toStrictEqual(answer);
   expect(keptOn(host)).toStrictEqual(kept);
+});
+
+test("what came of an attempt is what it posted, and isn't said where an earlier version of the plugin kept it", async () => {
+  const host = reviewHost();
+  const on = postingOn(host.paseo, "w", inTurns());
+  const { verdict: _verdict, ...earlier } = startedAt(1);
+
+  host.add("w");
+  await host.paseo.workspaces.ref("w").setMetadata({
+    [`${prefix}earlier`]: { state: "posted", at: 0, items: [], message: null },
+    [`${prefix}started`]: earlier,
+  });
+  await on.clear(
+    "one",
+    { ...startedAt(0), verdict: "APPROVE" },
+    { comments: [said, said], replies: [said], message: { kept: "", sent: "Hm" } },
+  );
+
+  await expect(settled(host, 120_001, "one")).resolves.toStrictEqual(
+    isSettled({ kind: "posted", verdict: "APPROVE", comments: 2, replies: 1, hasMessage: true }),
+  );
+  await expect(settled(host, 120_001, "earlier")).resolves.toStrictEqual(isSettled(null));
 });

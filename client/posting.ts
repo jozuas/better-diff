@@ -98,3 +98,13 @@ export function isUnsettled(outcome: Outcome): boolean {
 export function isAllPosted(outcome: Outcome, { left }: PostableReview): boolean {
   return outcome.kind === "posted" && outcome.left.length === 0 && left.length === 0;
 }
+
+// A new attempt's ID, which no other's is: random digits, as a page that isn't served over HTTPS has no
+// randomUUID.
+export function attemptId(): string {
+  return Array.from({ length: 4 }, () =>
+    Math.floor(Math.random() * 2 ** 32)
+      .toString(16)
+      .padStart(8, "0"),
+  ).join("");
+}

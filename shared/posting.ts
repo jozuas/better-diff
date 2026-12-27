@@ -68,6 +68,18 @@ export const verdict = z.enum(["COMMENT", "APPROVE", "REQUEST_CHANGES"]);
 
 export type Verdict = z.infer<typeof verdict>;
 
+// Tells an attempt to post a review apart from every other: the view gives each one of its own, by which
+// it can ask later what came of it.
+const attemptId = z.string().regex(/^[\da-f-]+$/u);
+
+// What an attempt posted, with what verdict.
+export const postedSummary = z.object({
+  verdict,
+  comments: z.int(),
+  replies: z.int(),
+  hasMessage: z.boolean(),
+});
+
 // What came of posting a review.
 const posting = z.discriminatedUnion("kind", [
   // Posted, with its page. What was posted no longer pends once this is answered.
@@ -113,6 +125,7 @@ export const postReviewRpc = defineRpc({
     ...reviewed,
     workspace: z.string(),
     pullRequest,
+    attempt: attemptId,
     comments: z.array(z.object({ comment: reviewComment, place })).readonly(),
     replies: z.array(reply).readonly(),
     message: z.string(),
@@ -121,10 +134,23 @@ export const postReviewRpc = defineRpc({
   output: posting,
 });
 
+// What came of an attempt that wasn't known to have posted anything, once that's known.
+const came = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("posted"), ...postedSummary.shape }),
+  z.object({ kind: z.literal("nothing") }),
+]);
+
+export type Came = z.infer<typeof came>;
+
 // Settles what posting reviews from the workspace left where it stopped in between: has what was
-// posted no longer pend, and deletes what wasn't from GitHub. Answers whether there's nothing left.
+// posted no longer pend, and deletes what wasn't from GitHub. Answers whether there's nothing left, and
+// if so, what came of the attempt asked about, or with none, of the one it settled, if it did one, or
+// else which it is that's to be asked about next.
 export const settlePostingRpc = defineRpc({
   name: "review.settle",
-  input: z.object({ workspace: z.string(), pullRequest }),
-  output: z.object({ isSettled: z.boolean() }),
+  input: z.object({ workspace: z.string(), pullRequest, attempt: attemptId.nullable() }),
+  output: z.discriminatedUnion("isSettled", [
+    z.object({ isSettled: z.literal(true), came: came.nullable() }),
+    z.object({ isSettled: z.literal(false), attempt: attemptId.nullable() }),
+  ]),
 });

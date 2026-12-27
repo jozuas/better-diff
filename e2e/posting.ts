@@ -40,6 +40,10 @@ export interface OnPull {
   asked: () => Record<"reads" | "places" | "settles", number>;
 }
 
+const settled = { isSettled: true, came: null } as const;
+
+const unsettled = { isSettled: false, attempt: null } as const;
+
 // An answer that never comes.
 async function never(): Promise<never> {
   const answer = await new Promise<never>(() => {});
@@ -114,7 +118,7 @@ export async function onPull(page: Page, given: Partial<Pull> = {}): Promise<OnP
   await answerInPage(page, settlePostingRpc, () => {
     asked.settles += 1;
 
-    return { isSettled: pull.isSettled };
+    return pull.isSettled ? settled : unsettled;
   });
   await answerInPage(page, postReviewRpc, async (posted) => {
     posts.push(posted);

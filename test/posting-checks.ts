@@ -40,8 +40,14 @@ export function pendingIn({ metadata }: World): string[] {
 
 type Review = World["reviews"][number];
 
+type Settled = Extract<Came, { isSettled: true }>;
+
 function isSubmitted({ state }: Review): boolean {
   return state !== "PENDING";
+}
+
+function isAttempted({ madeFor }: Review): boolean {
+  return madeFor !== undefined;
 }
 
 function isPending({ state, isDeleted }: Review): boolean {
@@ -54,9 +60,7 @@ function saidIn({ body, comments }: Review): string[] {
 
 // All that Better Diff's own reviews say that were submitted.
 function postedIn({ reviews }: World): string[] {
-  return reviews
-    .filter((review) => review.madeFor !== undefined && isSubmitted(review))
-    .flatMap(saidIn);
+  return reviews.filter((review) => isAttempted(review) && isSubmitted(review)).flatMap(saidIn);
 }
 
 // All that's been posted since on the pull request's commit, by whoever.
@@ -100,7 +104,7 @@ function hasLeft(world: World, pending: readonly string[], items: readonly Item[
   const posted = new Set(postedIn(world));
 
   return (
-    world.reviews.some((review) => review.madeFor !== undefined && isPending(review)) ||
+    world.reviews.some((review) => isAttempted(review) && isPending(review)) ||
     items.some((item) => posted.has(item) && pending.includes(item))
   );
 }
@@ -135,6 +139,29 @@ function wrongPosting(
     : undefined;
 }
 
+// Why what's said to have come of an attempt is wrong, by the reviews that were made for it, or for any it
+// can be. A review of the viewer's own that says the same on the same lines counts as posting it too.
+function wrongCame(
+  came: Settled["came"],
+  made: readonly Review[],
+  { reviews }: World,
+): string | undefined {
+  if (came?.kind === "nothing" && made.some(isSubmitted)) {
+    return "it says that nothing got there, but a review did";
+  }
+
+  return came?.kind === "posted" &&
+    !reviews.some(
+      (review) =>
+        isSubmitted(review) &&
+        came.comments + came.replies ===
+          review.comments.filter(({ body }) => body !== theirs).length &&
+        came.hasMessage === (review.body !== ""),
+    )
+    ? "it says that something else got there"
+    : undefined;
+}
+
 // Why what's answered is wrong, by whoever it's answered to.
 function wrongAnswer(
   name: string,
@@ -144,15 +171,17 @@ function wrongAnswer(
 ): string | undefined {
   const pending = pendingIn(world);
 
-  if ("isSettled" in came) {
-    return came.isSettled &&
-      expected.isPostedLater !== true &&
-      hasLeft(world, pending, expected.items)
-      ? "it says it's settled, but something's left"
-      : undefined;
-  }
-
   const made = world.reviews.filter(({ madeFor }) => madeFor === name);
+
+  if ("isSettled" in came) {
+    if (!came.isSettled || expected.isPostedLater === true) {
+      return undefined;
+    }
+
+    return hasLeft(world, pending, expected.items)
+      ? "it says it's settled, but something's left"
+      : wrongCame(came.came, made.length > 0 ? made : world.reviews.filter(isAttempted), world);
+  }
 
   return came.kind === "byHand" ? undefined : wrongPosting(came, made, pending, expected);
 }

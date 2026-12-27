@@ -1,3 +1,7 @@
+import { randomUUID } from "node:crypto";
+
+import type { RpcOutput } from "@getpaseo/plugin";
+
 import { postings } from "../server/posting";
 import type { Input } from "../server/to-post";
 import { inTurns } from "../server/workspace-metadata";
@@ -43,6 +47,8 @@ interface Server {
   // Posts it, as the RPC's schemas take and give it.
   post: (input: Input) => Promise<Posting>;
   settle: () => Promise<boolean>;
+  // Settles what's left, and says what came of the attempt, or of the first that's left.
+  cameOf: (attempt: string | null) => Promise<RpcOutput<typeof settlePostingRpc>>;
 }
 
 export interface Reviewing extends Opened, Server {
@@ -65,6 +71,12 @@ export interface Reviewing extends Opened, Server {
 function serverOf(workspace: ReviewHost): Server {
   const { post, settle } = postings(inTurns());
 
+  async function cameOf(attempt: string | null): Promise<RpcOutput<typeof settlePostingRpc>> {
+    const whole = settlePostingRpc.input.parse({ workspace: "w", pullRequest, attempt });
+
+    return settlePostingRpc.output.parse(await settle(whole, workspace));
+  }
+
   return {
     post: async (input) => {
       const whole = postReviewRpc.input.parse(input);
@@ -72,10 +84,11 @@ function serverOf(workspace: ReviewHost): Server {
       return postReviewRpc.output.parse(await post(whole, workspace));
     },
     settle: async () => {
-      const whole = settlePostingRpc.input.parse({ workspace: "w", pullRequest });
+      const { isSettled } = await cameOf(null);
 
-      return settlePostingRpc.output.parse(await settle(whole, workspace)).isSettled;
+      return isSettled;
     },
+    cameOf,
   };
 }
 
@@ -148,6 +161,7 @@ export async function withPending(
         hideWhitespace: false,
         workspace: "w",
         pullRequest,
+        attempt: randomUUID(),
         verdict: "COMMENT",
       };
     }

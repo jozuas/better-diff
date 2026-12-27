@@ -1,3 +1,5 @@
+import type { RpcOutput } from "@getpaseo/plugin";
+
 import { postings } from "../server/posting";
 import { repliesKept } from "../server/replies";
 import { reviewsKept } from "../server/reviews";
@@ -16,7 +18,7 @@ import type { Hand, Happening, World } from "./posting-world";
 import { replyOf } from "./replies";
 
 // What came of what's run: of posting, or of settling, or that a user did something by hand.
-export type Came = Posting | { isSettled: boolean } | { kind: "byHand" };
+export type Came = Posting | RpcOutput<typeof settlePostingRpc> | { kind: "byHand" };
 
 const pullRequest = {
   number: 1,
@@ -99,9 +101,10 @@ const apart = 600_000;
 
 const base = "b".repeat(40);
 
-function inputOf(items: readonly Item[]): Input {
+function inputOf(attempt: string, items: readonly Item[]): Input {
   return {
     ...given(items),
+    attempt,
     directory: "/app",
     workspace: "w",
     pullRequest,
@@ -113,8 +116,8 @@ function inputOf(items: readonly Item[]): Input {
   };
 }
 
-// A copy of the plugin of its own, started in a stage, and whose next attempt has the ID.
-function copyOf({ reviews }: Asked, stage: number, id: string): ReturnType<typeof postings> {
+// A copy of the plugin of its own, started in a stage.
+function copyOf({ reviews }: Asked, stage: number): ReturnType<typeof postings> {
   const { post, settle } = postings(inTurns(), {
     reviewsOf: () => reviews,
     placesOf: async ({ comments: placed }) => {
@@ -130,7 +133,6 @@ function copyOf({ reviews }: Asked, stage: number, id: string): ReturnType<typeo
       );
     },
     now: () => stage * apart,
-    newId: () => id,
   });
 
   // As the RPCs' schemas give what's answered.
@@ -146,20 +148,21 @@ export function posts(name: string, items: readonly Item[], stage = 0): Runner<C
   return {
     name,
     run: async (asked) => {
-      const answer = await copyOf(asked, stage, name).post(inputOf(items), asked);
+      const answer = await copyOf(asked, stage).post(inputOf(name, items), asked);
 
       return answer;
     },
   };
 }
 
-// Has a copy of the plugin settle what's left in a stage.
-export function settles(name: string, stage = 0): Runner<Came> {
+// Has a copy of the plugin settle what's left in a stage, and say what came of the attempt with the name,
+// or of the first that's left.
+export function settles(name: string, stage = 0, attempt: string | null = null): Runner<Came> {
   return {
     name,
     run: async (asked) => {
-      const answer = await copyOf(asked, stage, name).settle(
-        { workspace: "w", pullRequest },
+      const answer = await copyOf(asked, stage).settle(
+        { workspace: "w", pullRequest, attempt },
         asked,
       );
 
@@ -168,16 +171,17 @@ export function settles(name: string, stage = 0): Runner<Came> {
   };
 }
 
-// Has one copy of the plugin post the items in a stage, and settle what's left right after.
+// Has one copy of the plugin post the items in a stage, and settle what's left right after, and say what
+// came of it.
 export function postsAndSettles(name: string, items: readonly Item[], stage = 0): Runner<Came> {
   return {
     name,
     run: async (asked) => {
-      const { post, settle } = copyOf(asked, stage, name);
+      const { post, settle } = copyOf(asked, stage);
 
-      await post(inputOf(items), asked).catch(() => {});
+      await post(inputOf(name, items), asked).catch(() => {});
 
-      const answer = await settle({ workspace: "w", pullRequest }, asked);
+      const answer = await settle({ workspace: "w", pullRequest, attempt: name }, asked);
 
       return answer;
     },

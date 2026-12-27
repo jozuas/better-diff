@@ -105,7 +105,7 @@ export function settledQuery(
         return true;
       }
 
-      const { isSettled } = await ask({ workspace, pullRequest });
+      const { isSettled } = await ask({ workspace, pullRequest, attempt: null });
 
       if (isSettled && client.getQueryData(queryKey) === false) {
         onSettled();

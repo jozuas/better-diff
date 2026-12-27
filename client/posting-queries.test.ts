@@ -145,12 +145,16 @@ test("where the comments go is nowhere without the pull request's commits, and u
 
 const workspace = "wks_1";
 
+const settled = { isSettled: true, came: null } as const;
+
+const unsettled = { isSettled: false, attempt: null } as const;
+
 test("whether posting is settled is asked for by the workspace and its pull request", async () => {
-  const ask = vi.fn<AskSettled>().mockResolvedValue({ isSettled: false });
+  const ask = vi.fn<AskSettled>().mockResolvedValue(unsettled);
   const query = settledQuery(workspace, pullRequest, true, ask, () => {});
 
   await expect(new QueryClient().fetchQuery(query)).resolves.toBe(false);
-  expect(ask.mock.calls).toStrictEqual([[{ workspace, pullRequest }]]);
+  expect(ask.mock.calls).toStrictEqual([[{ workspace, pullRequest, attempt: null }]]);
 });
 
 test("whether posting is settled is asked for each time the panel shows, once its pull request is known, and again only while it isn't", () => {
@@ -199,19 +203,19 @@ test("once posting is settled after it wasn't, it's said to be, once, and not wh
   const client = new QueryClient();
 
   // How often it's been said once it's asked again, and answered so.
-  async function saidOnce(isSettled: boolean): Promise<number> {
-    const ask = vi.fn<AskSettled>().mockResolvedValue({ isSettled });
+  async function saidOnce(answer: Awaited<ReturnType<AskSettled>>): Promise<number> {
+    const ask = vi.fn<AskSettled>().mockResolvedValue(answer);
 
     await client.fetchQuery(settledQuery(workspace, pullRequest, true, ask, onSettled));
 
     return onSettled.mock.calls.length;
   }
 
-  await expect(saidOnce(true)).resolves.toBe(0);
-  await expect(saidOnce(false)).resolves.toBe(0);
-  await expect(saidOnce(false)).resolves.toBe(0);
-  await expect(saidOnce(true)).resolves.toBe(1);
-  await expect(saidOnce(true)).resolves.toBe(1);
+  await expect(saidOnce(settled)).resolves.toBe(0);
+  await expect(saidOnce(unsettled)).resolves.toBe(0);
+  await expect(saidOnce(unsettled)).resolves.toBe(0);
+  await expect(saidOnce(settled)).resolves.toBe(1);
+  await expect(saidOnce(settled)).resolves.toBe(1);
 });
 
 test("posting isn't settled where it couldn't be asked whether it is, and unknown until it's been asked", () => {

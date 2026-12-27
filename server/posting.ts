@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
@@ -6,7 +5,7 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import type { GitHubFailure } from "../shared/github";
 import type { CommentPlace, Posting, settlePostingRpc } from "../shared/posting";
 import { isReady, reviewMadeBy } from "./attempt-contents";
-import { postingOn, startedIn } from "./attempts";
+import { cameOf, postingOn, startedIn } from "./attempts";
 import type { Attempts, PostingOn, Started } from "./attempts";
 import { placeComments } from "./comment-places";
 import { gitHubReviews, isTooFast } from "./github-reviews";
@@ -25,8 +24,6 @@ export interface Around extends Omit<AroundSettling, "own"> {
   // Where the comments given go on the pull request, by their IDs, once its commits are here: none
   // where they can't be.
   placesOf: (input: Input) => Promise<ReadonlyMap<number, CommentPlace> | null>;
-  // An ID no attempt has had.
-  newId: () => string;
 }
 
 async function placesOf(input: Input): Promise<ReadonlyMap<number, CommentPlace> | null> {
@@ -46,7 +43,6 @@ const real: Around = {
   reviewsOf: (pullRequest) => gitHubReviews(pullRequest),
   placesOf,
   now: () => Date.now(),
-  newId: randomUUID,
 };
 
 // Why nothing's posted, by what GitHub says.
@@ -252,8 +248,8 @@ async function tryToPost(trying: Trying, input: Input): Promise<Posting> {
 }
 
 async function post(on: PostingOn, around: AroundServer, input: Input): Promise<Posting> {
-  const { pullRequest, head, verdict } = input;
-  const unsettled = await settleAll(on, around);
+  const { pullRequest, head, verdict, attempt: id } = input;
+  const { stop: unsettled } = await settleAll(on, around);
 
   if (unsettled !== undefined) {
     return unsettled;
@@ -293,7 +289,6 @@ async function post(on: PostingOn, around: AroundServer, input: Input): Promise<
   }
 
   const { host, repository, number } = pullRequest;
-  const id = around.newId();
 
   around.own.add(id);
 
@@ -306,6 +301,7 @@ async function post(on: PostingOn, around: AroundServer, input: Input): Promise<
       at: around.now(),
       pullRequest: { host, repository, number },
       commit: head,
+      verdict,
       last: mine.reviews.at(-1)?.id ?? null,
       review: null,
       ...itemsOf(review),
@@ -321,10 +317,32 @@ async function post(on: PostingOn, around: AroundServer, input: Input): Promise<
 
 type Post = (input: Input, context: { paseo: Host }) => Promise<Posting>;
 
+type Settled = RpcOutput<typeof settlePostingRpc>;
+
 type Settle = (
   input: RpcInput<typeof settlePostingRpc>,
   context: { paseo: Host },
-) => Promise<RpcOutput<typeof settlePostingRpc>>;
+) => Promise<Settled>;
+
+// Settles what the attempts left, and says what came of the one asked about, or with none, of the first
+// of those left, unless it's still kept as it was, as one that's over is for a while.
+async function settleLeft(
+  on: PostingOn,
+  around: AroundServer,
+  asked: string | null,
+): Promise<Settled> {
+  const { stop, first } = await settleAll(on, around);
+
+  if (stop !== undefined) {
+    return { isSettled: false, attempt: asked ?? first };
+  }
+
+  const { attempts } = await on.read();
+  const isOver = first !== null && attempts.get(first)?.state !== "started";
+  const about = asked ?? (isOver ? first : null);
+
+  return { isSettled: true, came: about === null ? null : cameOf(attempts, about) };
+}
 
 // What posts the reviews of the host's workspaces to their pull requests.
 interface Postings {
@@ -351,14 +369,14 @@ export function postings(inTurn: InTurn, around: Around = real): Postings {
 
       return answer;
     },
-    settle: async ({ workspace }, { paseo }) => {
-      const unsettled = await oneAtATime(workspace, async () => {
-        const stop = await settleAll(postingOn(paseo, workspace, inTurn), aroundServer);
+    settle: async ({ workspace, attempt }, { paseo }) => {
+      const settled = await oneAtATime(workspace, async () => {
+        const answer = await settleLeft(postingOn(paseo, workspace, inTurn), aroundServer, attempt);
 
-        return stop;
+        return answer;
       });
 
-      return { isSettled: unsettled === undefined };
+      return settled;
     },
   };
 }

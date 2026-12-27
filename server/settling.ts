@@ -161,11 +161,19 @@ async function settle(
   return age < patience ? stopped("unsettled") : undefined;
 }
 
+// What settling comes to: why the first attempt that can't be settled isn't, or nothing once they all
+// are, and the ID of the first there was to settle, if any.
+interface Settling {
+  stop: Stopped | undefined;
+  first: string | null;
+}
+
 // Settles what the attempts to post the workspace's review left where they stopped in between, one
 // after another: has what was posted no longer pend, though it pends again, and deletes what wasn't
-// from GitHub. Says why the first that can't be isn't, or nothing once they all are.
-export async function settleAll(on: PostingOn, around: Around): Promise<Stopped | undefined> {
+// from GitHub.
+export async function settleAll(on: PostingOn, around: Around): Promise<Settling> {
   const now = await on.read();
+  const left = startedIn(now.attempts);
 
   if (hasPosted(now)) {
     await on.clearAll();
@@ -181,7 +189,5 @@ export async function settleAll(on: PostingOn, around: Around): Promise<Stopped 
     return stop ?? next(rest);
   }
 
-  const stop = await next(startedIn(now.attempts));
-
-  return stop;
+  return { stop: await next(left), first: left[0]?.[0] ?? null };
 }

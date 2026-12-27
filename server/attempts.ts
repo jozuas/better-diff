@@ -5,10 +5,12 @@ import { keepingReplies, repliesKeptIn } from "../shared/kept-replies";
 import type { KeptReplies } from "../shared/kept-replies";
 import { keeping, keptIn } from "../shared/kept-review";
 import type { Kept, Metadata } from "../shared/kept-review";
+import { postedSummary, verdict } from "../shared/posting";
+import type { Came } from "../shared/posting";
 import { pullRequest } from "../shared/pull-request";
 import type { Reply } from "../shared/replies";
 import type { ReviewComment } from "../shared/review";
-import { hashOf, item } from "./attempt-contents";
+import { hashOf, item, summaryOf } from "./attempt-contents";
 import type { Contents } from "./attempt-contents";
 import { readable } from "./kept";
 import { metadataOn } from "./workspace-metadata";
@@ -29,6 +31,7 @@ const started = z.object({
   at: z.int(),
   pullRequest: pullRequest.pick({ host: true, repository: true, number: true }),
   commit: hash,
+  verdict: verdict.default("COMMENT"),
   // The last review the viewer had posted to the pull request before it, by GitHub's ID, if any.
   last: z.string().nullable(),
   // The review it made on GitHub, once that's known.
@@ -48,6 +51,8 @@ const posted = z.object({
   at: z.int(),
   items: z.array(z.string()),
   message: z.string().nullable(),
+  // What that comes to, which an earlier version of the plugin didn't keep.
+  summary: postedSummary.nullable().default(null),
 });
 
 const attempt = z.discriminatedUnion("state", [started, posted]);
@@ -71,6 +76,18 @@ function attemptsIn(metadata: Metadata = {}): Attempts | "unreadable" {
 // Those that have started, and aren't known to be over, each with its ID.
 export function startedIn(attempts: Attempts): [string, Started][] {
   return [...attempts].flatMap(([id, each]) => (each.state === "started" ? [[id, each]] : []));
+}
+
+// What came of the attempt with the ID, once all there is to settle is, by the attempts the workspace
+// keeps then: one it keeps as started still, or not at all, posted nothing. Null where it doesn't say.
+export function cameOf(attempts: Attempts, id: string): Came | null {
+  const each = attempts.get(id);
+
+  if (each?.state !== "posted") {
+    return { kind: "nothing" };
+  }
+
+  return each.summary === null ? null : { kind: "posted", ...each.summary };
 }
 
 // What of a workspace's metadata keeps the attempt, or forgets it.
@@ -155,12 +172,13 @@ export function hasPosted({ kept, replies, attempts }: Postable): boolean {
 function keepingPosted(
   now: Postable,
   id: string,
-  { at }: Started,
-  { comments, replies, message }: Contents,
+  { at, verdict: given }: Started,
+  done: Contents,
 ): MetadataPatch {
-  const items = [...comments, ...replies].map((each) => each.kept);
-  const said = message?.kept ?? null;
-  const own = { state: "posted", at, items, message: said } as const;
+  const items = [...done.comments, ...done.replies].map((each) => each.kept);
+  const said = done.message?.kept ?? null;
+  const summary = { verdict: given, ...summaryOf(done) };
+  const own = { state: "posted", at, items, message: said, summary } as const;
   const left = leftOf(now, new Map([...now.attempts, [id, own]]));
 
   const forgotten = [...now.attempts]

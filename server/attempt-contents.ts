@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { z } from "zod";
 
-import type { PullPlace } from "../shared/posting";
+import type { postedSummary, PullPlace } from "../shared/posting";
 import type { Reply } from "../shared/replies";
 import type { ReviewComment } from "../shared/review";
 import type { ViewerReview } from "./github-reviews";
@@ -15,6 +15,8 @@ import { versionOf } from "./version";
 export const item = z.object({ kept: z.string(), sent: z.string() });
 
 type Item = z.infer<typeof item>;
+
+type PostedSummary = z.infer<typeof postedSummary>;
 
 // What an attempt to post a review posts, or of that, what was posted.
 export interface Contents {
@@ -38,12 +40,25 @@ function printed(text: string): string {
   });
 }
 
-function sentThread(path: string, line: number | null, start: number | null, body: string): string {
-  return hashOf([path, line, start, printed(body)]);
-}
-
 function sentText(body: string): string {
   return hashOf(printed(body));
+}
+
+// What there is of it, by which of it there is.
+export function summaryOf({
+  comments,
+  replies,
+  message,
+}: Contents): Omit<PostedSummary, "verdict"> {
+  return {
+    comments: comments.length,
+    replies: replies.length,
+    hasMessage: message !== null && message.sent !== sentText(""),
+  };
+}
+
+function sentThread(path: string, line: number | null, start: number | null, body: string): string {
+  return hashOf([path, line, start, printed(body)]);
 }
 
 export function commentItem(comment: ReviewComment, { path, line, start }: PullPlace): Item {

@@ -30,6 +30,7 @@ const another: Started = {
   at: 0,
   pullRequest: { host: "github.com", repository: "ada/app", number: 1 },
   commit: pullCommit,
+  verdict: "COMMENT",
   last: null,
   review: null,
   comments: [],
@@ -195,7 +196,7 @@ test("an earlier try isn't settled where GitHub doesn't say which reviews there 
     },
   );
 
-  expect(came).toStrictEqual({ isSettled: false });
+  expect(came).toStrictEqual({ isSettled: false, attempt: "0" });
 });
 
 test("nothing's submitted that was on GitHub just before, and what was posted there is all that no longer pends", async () => {

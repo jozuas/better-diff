@@ -14,7 +14,7 @@ import type { SendingProps } from "./feedback-sending";
 import type { MenuSection } from "./menu";
 import { postSection } from "./post-menu";
 import { noticeOf, postStateOf } from "./post-state";
-import { isAllPosted, isUnsettled, outcomeOf } from "./posting";
+import { attemptId, isAllPosted, isUnsettled, outcomeOf } from "./posting";
 import type { PostableReview } from "./posting";
 import { commentPlacesOf, commentPlacesQuery, placesRead } from "./posting-queries";
 import { noticeAfter, toldOf } from "./posting-said";
@@ -81,6 +81,7 @@ function usePost(
           directory,
           workspace,
           pullRequest,
+          attempt: attemptId(),
           head: read.head,
           base: read.base,
           reviewBase: reviewBaseOf(branch) ?? null,

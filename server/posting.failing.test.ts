@@ -95,18 +95,26 @@ test(
 );
 
 test("a review GitHub gave no answer to, and hasn't made, isn't settled until it can't make it any more", async () => {
-  await withPending(async ({ github, keep, posted, postAll, settle }) => {
+  await withPending(async ({ github, keep, posted, input, post, postAll, cameOf }) => {
     keep(both);
     github.fail({ of: start, answer: "drop" });
 
     const unsettled = { kind: "stopped", why: "unsettled", url: null };
+    const given = await input();
+    const isLeft = { isSettled: false, attempt: given.attempt };
 
-    await expect(postAll()).resolves.toStrictEqual(unsettled);
-    await expect(Promise.all([postAll(), settle()])).resolves.toStrictEqual([unsettled, false]);
+    await expect(post(given)).resolves.toStrictEqual(unsettled);
+    await expect(Promise.all([postAll(), cameOf(null)])).resolves.toStrictEqual([
+      unsettled,
+      isLeft,
+    ]);
 
     wait();
 
-    await expect(settle()).resolves.toBe(true);
+    await expect(cameOf(given.attempt)).resolves.toStrictEqual({
+      isSettled: true,
+      came: { kind: "nothing" },
+    });
     await expect(postAll()).resolves.toMatchObject({ kind: "posted" });
     expect(posted()).toMatchObject(once);
   });
@@ -136,20 +144,23 @@ test("a review that another copy of the plugin can be posting still is left alon
   });
 });
 
-test("a review that's posted, though its answer's lost, no longer pends once it's settled", async () => {
-  await withPending(async ({ github, workspace, keep, posted, pending, postAll, settle }) => {
+test("a review that's posted, though its answer's lost, no longer pends once it's settled, which says what was posted", async () => {
+  await withPending(async ({ github, workspace, keep, posted, pending, postAll, cameOf }) => {
     keep(both);
     // As it's submitted, the host stops keeping anything.
     github.before(7, () => {
       workspace.fail(true);
     });
 
-    await expect(postAll()).rejects.toThrow("The host can't keep it.");
+    await expect(postAll({ verdict: "APPROVE" })).rejects.toThrow("The host can't keep it.");
 
     workspace.fail(false);
 
-    await expect(settle()).resolves.toBe(true);
-    expect(posted()).toMatchObject(once);
+    await expect(cameOf(null)).resolves.toStrictEqual({
+      isSettled: true,
+      came: { kind: "posted", verdict: "APPROVE", comments: 1, replies: 0, hasMessage: true },
+    });
+    expect(posted()).toMatchObject([{ ...once[0], state: "APPROVED" }]);
     expect(pending()).toStrictEqual(nothing);
   });
 });
