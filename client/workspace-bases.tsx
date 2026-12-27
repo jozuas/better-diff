@@ -10,7 +10,12 @@ import { pullRequestRpc } from "../shared/pull-request";
 import type { GivenBases, Picked } from "./comparison";
 import { isTold, onceTold } from "./keeping-base";
 import type { Keeping } from "./keeping-base";
-import { isPullRequestKnown, pullRequestAsked, pullRequestQuery } from "./pull-request";
+import {
+  isPullRequestKept,
+  isPullRequestKnown,
+  pullRequestAsked,
+  pullRequestQuery,
+} from "./pull-request";
 
 // Changes what a tab picked, from what it has picked then.
 type ChangePicked = (change: (picked: Picked) => Picked) => void;
@@ -22,6 +27,8 @@ export interface BasesState {
   given: GivenBases;
   // Whether it's known which pull request the branch has, or that it has none.
   isPullRequestKnown: boolean;
+  // Whether it's the one Paseo last gave, as it can't ask for it now.
+  isPullRequestKept: boolean;
   onKeep: (keeping: Keeping, onPicked: ChangePicked) => void;
 }
 
@@ -70,6 +77,7 @@ export function WorkspaceBases({ workspace, directory, children }: WorkspaceBase
       {children({
         given: { bases, pullRequest: pullRequestAsked(pullRequest) },
         isPullRequestKnown: isPullRequestKnown(pullRequest),
+        isPullRequestKept: isPullRequestKept(pullRequest),
         onKeep: (keeping, onPicked) => {
           mutate({ keeping, onPicked });
         },

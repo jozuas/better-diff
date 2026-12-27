@@ -140,6 +140,7 @@ export function Changes(panel: ChangesProps): ReactElement {
           directory={directory}
           pullRequest={bases.given.pullRequest}
           isKnown={bases.isPullRequestKnown}
+          isKept={bases.isPullRequestKept}
         >
           <ComparedChanges {...panel} changes={changes} bases={bases} />
         </PullRequestRead>

@@ -60,6 +60,11 @@ export function isPullRequestKnown({
   return data?.read === true && !isPlaceholderData;
 }
 
+// Whether it's the one the branch had when Paseo could last ask for it, as it can't now.
+export function isPullRequestKept({ data }: { data: Read | undefined }): boolean {
+  return data?.isKept === true;
+}
+
 // What tells the pull request apart from the others the workspace's branch may have had, or from none.
 export function pullKey(pullRequest: PullRequest | undefined): string {
   return pullRequest === undefined

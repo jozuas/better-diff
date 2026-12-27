@@ -4,7 +4,14 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ThreadPlace, ThreadsRead } from "../shared/pull-threads";
 import { mergeBase } from "../test/merge-base";
 import { pullThread, threadsRead } from "../test/pull-threads";
-import { inCommitsQuery, onGitHub, placesQuery, rereads, threadsQuery } from "./pull-queries";
+import {
+  inCommitsQuery,
+  onGitHub,
+  placesQuery,
+  rereads,
+  threadsQuery,
+  unlessClosed,
+} from "./pull-queries";
 
 const directory = "/repository";
 
@@ -21,9 +28,17 @@ const read = threadsRead();
 
 type Ask = Parameters<typeof threadsQuery>[3];
 
+type AskLast = Parameters<typeof threadsQuery>[4];
+
 type AskPlaces = Parameters<typeof placesQuery>[4];
 
 type AskBetween = Parameters<typeof inCommitsQuery>[4];
+
+async function neverRead(): ReturnType<AskLast> {
+  await Promise.resolve();
+
+  return { last: null };
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: 0 });
@@ -41,7 +56,7 @@ async function answers(client: QueryClient, ask: Ask, times: number): Promise<un
   }
 
   const answer = await client.fetchQuery({
-    ...threadsQuery(directory, pullRequest, true, ask),
+    ...threadsQuery(directory, pullRequest, true, ask, neverRead),
     staleTime: 0,
   });
 
@@ -74,41 +89,68 @@ test("a pull request's threads are asked of GitHub by the directory and the pull
   expect(ask.mock.calls[0]).toStrictEqual([{ directory, pullRequest }]);
 });
 
+test("where a client that hasn't read the pull request can't, it has what any last read of it, where that's to be had", async () => {
+  const signedOut = { kind: "signedOut" } as const;
+  const ask = vi.fn<Ask>().mockResolvedValue(signedOut);
+  const last = { threads: read, asked: 500 };
+
+  const askLast = vi
+    .fn<AskLast>()
+    .mockResolvedValueOnce({ last })
+    .mockRejectedValueOnce(new Error("Disconnected"))
+    .mockResolvedValueOnce({ last: null });
+
+  async function first() {
+    const known = await new QueryClient().fetchQuery(
+      threadsQuery(directory, pullRequest, true, ask, askLast),
+    );
+
+    return known;
+  }
+
+  await expect(first()).resolves.toStrictEqual({ read: last, failure: signedOut });
+  await expect(first()).resolves.toStrictEqual({ read: undefined, failure: signedOut });
+  await expect(first()).resolves.toStrictEqual({ read: undefined, failure: signedOut });
+  expect(askLast.mock.calls[0]).toStrictEqual([{ directory, pullRequest }]);
+});
+
 test("what one pull request's threads were read as is no other's", async () => {
   const client = new QueryClient();
   const ask = vi.fn<Ask>().mockResolvedValue(read);
   const missing = vi.fn<Ask>().mockResolvedValue({ kind: "missing" });
 
-  await client.fetchQuery(threadsQuery(directory, pullRequest, true, ask));
+  await client.fetchQuery(threadsQuery(directory, pullRequest, true, ask, neverRead));
 
   const others = [
     { ...pullRequest, number: 13 },
     { ...pullRequest, repository: "octo/other" },
     { ...pullRequest, host: "github.example.com" },
-  ].map((other) => threadsQuery(directory, other, true, missing));
+  ].map((other) => threadsQuery(directory, other, true, missing, neverRead));
 
   await expect(
     Promise.all(
-      [...others, threadsQuery("/other", pullRequest, true, missing)].map(async (query) => {
-        const known = await client.fetchQuery(query);
+      [...others, threadsQuery("/other", pullRequest, true, missing, neverRead)].map(
+        async (query) => {
+          const known = await client.fetchQuery(query);
 
-        return known.read;
-      }),
+          return known.read;
+        },
+      ),
     ),
   ).resolves.toStrictEqual([undefined, undefined, undefined, undefined]);
 });
 
 test("the threads are asked for only while the panel shows, of a branch that has a pull request, each minute, and not again as the worktree or its commits change", async () => {
   const ask = vi.fn<Ask>();
-  const query = threadsQuery(directory, pullRequest, true, ask);
+  const query = threadsQuery(directory, pullRequest, true, ask, neverRead);
   const { pullRequest: none } = { pullRequest: undefined };
 
   expect(query).toMatchObject({ enabled: true, refetchInterval: 60_000, retry: false });
   expect(query.queryKey[0]).toBe("pull request threads");
-  expect(threadsQuery(directory, pullRequest, false, ask).enabled).toBe(false);
-  expect(threadsQuery(directory, none, true, ask).enabled).toBe(false);
+  expect(threadsQuery(directory, pullRequest, false, ask, neverRead).enabled).toBe(false);
+  expect(threadsQuery(directory, none, true, ask, neverRead).enabled).toBe(false);
   await expect(
-    threadsQuery(directory, none, true, ask).queryFn({ client: new QueryClient() }),
+    threadsQuery(directory, none, true, ask, neverRead).queryFn({ client: new QueryClient() }),
   ).resolves.toStrictEqual({ read: undefined, failure: undefined });
 });
 
@@ -264,6 +306,23 @@ test("a pull request of another host's than GitHub is reviewed as none is", () =
   expect(onGitHub(pullRequest)).toBe(pullRequest);
   expect(onGitHub({ ...pullRequest, host: "gitlab.com", isGitHub: false })).toBeUndefined();
   expect(onGitHub(null)).toBeUndefined();
+});
+
+test("a pull request Paseo can't ask for any more stays until GitHub says it's closed, and one it gives stays whatever that says", () => {
+  const { failure } = { failure: undefined };
+
+  function inState(state: ThreadsRead["state"]) {
+    return { pullRequest, known: { read: { threads: threadsRead({ state }), asked: 0 }, failure } };
+  }
+
+  const signedOut = { kind: "signedOut" } as const;
+  const unread = { pullRequest, known: { read: undefined, failure: signedOut } };
+  const none = { pullRequest: undefined, known: undefined };
+  const stay = [inState("open"), inState("merged"), unread, none];
+  const given = [...stay, inState("closed")];
+
+  expect(given.map((each) => unlessClosed(each, true))).toStrictEqual([...stay, none]);
+  expect(given.map((each) => unlessClosed(each, false))).toStrictEqual(given);
 });
 
 test("the threads are read again as what shows them opens, but for within five seconds of when they last were, and until they first are, as they're being read then", () => {

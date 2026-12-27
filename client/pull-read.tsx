@@ -2,15 +2,17 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
-import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
 
 import { pullApartRpc } from "../shared/pull-apart";
 import type { PullRequest } from "../shared/pull-request";
-import { pullThreadsRpc, resolveThreadRpc } from "../shared/pull-threads";
+import { lastReadRpc, pullThreadsRpc, resolveThreadRpc } from "../shared/pull-threads";
 import { apartQuery, PullApartContext } from "./pull-apart";
 import { PullReadContext, pullRead } from "./pull-context";
-import { onGitHub, rereads, threadsQuery } from "./pull-queries";
+import type { PullRead } from "./pull-context";
+import { onGitHub, rereads, threadsQuery, unlessClosed } from "./pull-queries";
+import type { ThreadsKnown } from "./pull-queries";
 import { resolveRefused } from "./pull-said";
 import { resolving } from "./resolving";
 import type { Resolving } from "./resolving";
@@ -25,6 +27,8 @@ interface PullRequestReadProps {
   pullRequest: PullRequest | null | undefined;
   // Whether that's known, rather than not yet read, or the last branch's.
   isKnown: boolean;
+  // Whether it's the one Paseo last gave, as it can't ask for it now.
+  isKept: boolean;
   // What shows it.
   children: ReactNode;
 }
@@ -55,24 +59,33 @@ function useResolving(refresh: () => Promise<void>): Resolving {
   );
 }
 
-// The pull request's threads, where it's one of GitHub's, as that has them, read as the panel in it
-// opens, and each minute while it shows, and not while Paseo hides its tab, and as what shows them opens,
-// with those resolved since as they'll be read, and how far its branch there and HEAD are apart.
-export function PullRequestRead({
-  directory,
-  pullRequest: asked,
-  isKnown,
-  children,
-}: PullRequestReadProps): ReactElement {
-  const pullRequest = onGitHub(asked);
+interface Reading extends Pick<PullRead, "pullRequest" | "onRefresh" | "onOpened"> {
+  // What's known of it.
+  known: ThreadsKnown | undefined;
+}
+
+// The pull request, read while the panel `shows`, and once Paseo can't ask for it, at once, so that why
+// shows.
+function useReading(
+  directory: string,
+  asked: PullRequest | undefined,
+  isKept: boolean,
+  shows: boolean,
+): Reading {
   const askThreads = useRpc(pullThreadsRpc);
-  const [shows, setShows] = useState(false);
+  const askLast = useRpc(lastReadRpc);
 
   const { data, dataUpdatedAt, refetch } = useQuery(
-    threadsQuery(directory, pullRequest, shows, askThreads),
+    threadsQuery(directory, asked, shows, askThreads, askLast),
   );
 
   const answered = useLatest(dataUpdatedAt);
+
+  useEffect(() => {
+    if (isKept && shows) {
+      void refetch({ cancelRefetch: false });
+    }
+  }, [isKept, shows, refetch]);
 
   const onRefresh = useCallback(async () => {
     await refetch();
@@ -84,17 +97,39 @@ export function PullRequestRead({
     }
   }, [answered, refetch]);
 
+  return { ...unlessClosed({ pullRequest: asked, known: data }, isKept), onRefresh, onOpened };
+}
+
+// The pull request's threads, where it's one of GitHub's, as that has them, read as the panel in it
+// opens, and each minute while it shows, and not while Paseo hides its tab, and as what shows them opens,
+// with those resolved since as they'll be read, and how far its branch there and HEAD are apart.
+export function PullRequestRead({
+  directory,
+  pullRequest: asked,
+  isKnown,
+  isKept,
+  children,
+}: PullRequestReadProps): ReactElement {
+  const [shows, setShows] = useState(false);
+
+  const { pullRequest, known, onRefresh, onOpened } = useReading(
+    directory,
+    onGitHub(asked),
+    isKept,
+    shows,
+  );
+
   const { resolve, subscribe, state } = useResolving(onRefresh);
   const resolved = useSyncExternalStore(subscribe, state);
 
   const read = useMemo(
     () =>
-      pullRead(pullRequest, data, resolved, { isKnown, onRefresh, onOpened, onResolve: resolve }),
-    [pullRequest, data, resolved, isKnown, onRefresh, onOpened, resolve],
+      pullRead(pullRequest, known, resolved, { isKnown, onRefresh, onOpened, onResolve: resolve }),
+    [pullRequest, known, resolved, isKnown, onRefresh, onOpened, resolve],
   );
 
   const { data: apart } = useQuery(
-    apartQuery(directory, data?.read?.threads, useRpc(pullApartRpc)),
+    apartQuery(directory, known?.read?.threads, useRpc(pullApartRpc)),
   );
 
   return (

@@ -5,6 +5,8 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { GitHubFailure } from "../shared/github";
 import type { PullRequest } from "../shared/pull-request";
 import type {
+  LastRead,
+  lastReadRpc,
   pullThreadsRpc,
   ThreadPlace,
   threadPlacesRpc,
@@ -21,6 +23,8 @@ type AskThreads = (
   input: RpcInput<typeof pullThreadsRpc>,
 ) => Promise<RpcOutput<typeof pullThreadsRpc>>;
 
+type AskLast = (input: RpcInput<typeof lastReadRpc>) => Promise<RpcOutput<typeof lastReadRpc>>;
+
 type AskPlaces = (
   input: RpcInput<typeof threadPlacesRpc>,
 ) => Promise<RpcOutput<typeof threadPlacesRpc>>;
@@ -29,11 +33,10 @@ type AskBetween = (
   input: RpcInput<typeof threadsBetweenRpc>,
 ) => Promise<RpcOutput<typeof threadsBetweenRpc>>;
 
-// A pull request's threads as last read, if they have been, with when they were asked for then, in
-// milliseconds since 1970, and why they couldn't be read the last time they were asked for, if they
-// couldn't.
+// A pull request's threads as last read, if they have been, and why they couldn't be read the last time
+// they were asked for, if they couldn't.
 export interface ThreadsKnown {
-  read: { threads: ThreadsRead; asked: number } | undefined;
+  read: LastRead | undefined;
   failure: GitHubFailure | undefined;
 }
 
@@ -41,6 +44,20 @@ export interface ThreadsKnown {
 // review of one shows for another host's, as GitLab's.
 export function onGitHub(pullRequest: PullRequest | null | undefined): PullRequest | undefined {
   return pullRequest?.isGitHub === true ? pullRequest : undefined;
+}
+
+// A branch's pull request, and what's known of it.
+interface PullKnown {
+  pullRequest: PullRequest | undefined;
+  known: ThreadsKnown | undefined;
+}
+
+// The same as given, but for one that Paseo gave before and can't ask for now, `isKept`, once GitHub
+// itself says it's closed: then the branch has none.
+export function unlessClosed(given: PullKnown, isKept: boolean): PullKnown {
+  const isClosed = given.known?.read?.threads.state === "closed";
+
+  return isKept && isClosed ? { pullRequest: undefined, known: undefined } : given;
 }
 
 // How many milliseconds apart GitHub is asked for the threads while the panel shows.
@@ -67,12 +84,13 @@ interface ThreadsQuery {
 // The query of the threads of the pull request of the branch checked out in the directory, as GitHub
 // has them, if it has one, asked for once the panel `shows`, and each minute while it does, and none
 // of what's read again as the worktree changes, or its commits. Where they can't be read, those read
-// before stay, with why.
+// before stay, by this client, or else by any, as before the page was reloaded, with why.
 export function threadsQuery(
   directory: string,
   pullRequest: PullRequest | undefined,
   shows: boolean,
   ask: AskThreads,
+  askLast: AskLast,
 ): ThreadsQuery {
   const queryKey = [
     "pull request threads",
@@ -97,9 +115,23 @@ export function threadsQuery(
         return given;
       });
 
-      return answer.kind === "read"
-        ? { read: { threads: answer, asked }, failure: undefined }
-        : { read: client.getQueryData<ThreadsKnown>(queryKey)?.read, failure: answer };
+      if (answer.kind === "read") {
+        return { read: { threads: answer, asked }, failure: undefined };
+      }
+
+      const known = client.getQueryData<ThreadsKnown>(queryKey)?.read;
+
+      if (known !== undefined) {
+        return { read: known, failure: answer };
+      }
+
+      const before = await answered(async () => {
+        const { last } = await askLast({ directory, pullRequest });
+
+        return { kind: "last" as const, read: last ?? undefined };
+      });
+
+      return { read: before.kind === "last" ? before.read : undefined, failure: answer };
     },
     enabled: shows && pullRequest !== undefined,
     refetchInterval: askedEvery,

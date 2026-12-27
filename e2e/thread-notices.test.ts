@@ -134,7 +134,7 @@ test("threads read before still show once GitHub can't be reached, and the Pull 
   await expect(listed.getByRole("status")).toHaveCount(0);
 });
 
-test("nothing of the pull request shows once Paseo no longer gives it, as once gh is signed out, and what's pending shows again with it", async ({
+test("nothing of the pull request shows once Paseo says the branch has none, as once it's closed, and what's pending shows again with it", async ({
   app,
   page,
   repository,

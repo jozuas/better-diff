@@ -136,6 +136,22 @@ export const pullThreadsRpc = defineRpc({
   output: z.discriminatedUnion("kind", [threadsRead, ...gitHubFailure.options]),
 });
 
+const lastRead = z.object({
+  threads: threadsRead,
+  // When it was asked for, in milliseconds since 1970.
+  asked: z.int(),
+});
+
+export type LastRead = z.infer<typeof lastRead>;
+
+// The pull request as the worktree's was last read, by any client, where it has been since the plugin's
+// server started: what a client that hasn't read it shows while it can't be.
+export const lastReadRpc = defineRpc({
+  name: "pull-request.last-read",
+  input: z.object({ directory: z.string(), pullRequest }),
+  output: z.object({ last: lastRead.nullable() }),
+});
+
 // How the lines a thread's on differ here from as it was made on them, or as the pull request has them.
 const threadChange = z.object({
   // Whether other lines have their place now, or none do.

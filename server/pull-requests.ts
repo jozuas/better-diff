@@ -7,13 +7,18 @@ import { remotesConfigured, remotesFetched } from "./remotes";
 
 // What of a workspace, as Paseo's API gives it, says which pull request its branch has. It has
 // neither part until Paseo has read the worktree's git state, and no pull request where the branch
-// has none, or Paseo isn't signed in to the host it's on.
+// has none, or Paseo can't ask the host it's on.
 interface WorkspaceRead {
   // What the host it's on runs, as `github` or `gitlab`. A Paseo that reads only GitHub's doesn't say.
   forge?: string | undefined;
   gitRuntime?: { currentBranch?: string | null | undefined } | null | undefined;
   githubRuntime?:
     | {
+        // Whether it's signed in to the host, with what asks it there. A Paseo that doesn't say gives no
+        // error either.
+        featuresEnabled?: boolean | undefined;
+        // Why it couldn't be read, where the host refused, or couldn't be reached.
+        error?: { message: string } | null | undefined;
         pullRequest?:
           | {
               number?: number | undefined;
@@ -67,15 +72,44 @@ function pullRequestOf({
   return found.success && state !== "closed" ? found.data : null;
 }
 
-export async function readPullRequest(
-  { workspace }: RpcInput<typeof pullRequestRpc>,
-  { paseo }: { paseo: Host },
-): Promise<RpcOutput<typeof pullRequestRpc>> {
-  const read = (await paseo.workspaces.ref(workspace).refresh()) ?? {};
+// Whether Paseo gives no pull request as it couldn't ask for one, rather than as there's none.
+function isUnasked({ githubRuntime }: WorkspaceRead): boolean {
+  return (
+    !githubRuntime?.pullRequest &&
+    (githubRuntime?.featuresEnabled === false || Boolean(githubRuntime?.error))
+  );
+}
 
-  return {
-    read: Boolean(read.gitRuntime && read.githubRuntime),
-    pullRequest: pullRequestOf(read),
+type ReadPullRequest = (
+  input: RpcInput<typeof pullRequestRpc>,
+  context: { paseo: Host },
+) => Promise<RpcOutput<typeof pullRequestRpc>>;
+
+// What reads the pull request of a workspace's branch as Paseo does, and while Paseo can't ask the host
+// for it, as once it's signed out, gives the one the branch had when it last could, for as long as the
+// plugin's server runs.
+export function pullRequestsRead(): ReadPullRequest {
+  // By the workspace and the branch.
+  const last = new Map<string, PullRequest>();
+
+  return async ({ workspace }, { paseo }) => {
+    const read = (await paseo.workspaces.ref(workspace).refresh()) ?? {};
+    const isRead = Boolean(read.gitRuntime && read.githubRuntime);
+    const of = JSON.stringify([workspace, read.gitRuntime?.currentBranch]);
+    const given = pullRequestOf(read);
+    const kept = isUnasked(read) ? last.get(of) : undefined;
+
+    if (kept !== undefined) {
+      return { read: isRead, pullRequest: kept, isKept: true };
+    }
+
+    if (given === null) {
+      last.delete(of);
+    } else {
+      last.set(of, given);
+    }
+
+    return { read: isRead, pullRequest: given };
   };
 }
 

@@ -32,8 +32,8 @@ import { readNumbering } from "./server/numbering";
 import { postings } from "./server/posting";
 import { readApart } from "./server/pull-apart";
 import { fetchCommits } from "./server/pull-commits";
-import { readPullRequest } from "./server/pull-requests";
-import { pullThreadsRead } from "./server/pull-threads";
+import { pullRequestsRead } from "./server/pull-requests";
+import { pullThreadsRead, readsKept } from "./server/pull-threads";
 import { repliesKept } from "./server/replies";
 import { resolveThread } from "./server/resolve-thread";
 import { reviewsKept } from "./server/reviews";
@@ -78,6 +78,7 @@ import { commentPlacesRpc, postReviewRpc, settlePostingRpc } from "./shared/post
 import { pullApartRpc } from "./shared/pull-apart";
 import { pullRequestRpc } from "./shared/pull-request";
 import {
+  lastReadRpc,
   pullThreadsRpc,
   resolveThreadRpc,
   threadPlacesRpc,
@@ -96,6 +97,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   const handed = handedKept(inTurn);
   const { post, settle } = postings(inTurn);
   const bases = basesKept();
+  const { readThreads, lastRead } = readsKept(pullThreadsRead(fetchCommits));
   const { first, after } = turns();
 
   server.registerSettings(viewSettings);
@@ -115,8 +117,9 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(syntaxColorsRpc, syntaxColors);
   server.handle(comparisonRpc, readComparison);
   server.handle(keepBaseRpc, bases.keep);
-  server.handle(pullRequestRpc, readPullRequest);
-  server.handle(pullThreadsRpc, pullThreadsRead(fetchCommits));
+  server.handle(pullRequestRpc, pullRequestsRead());
+  server.handle(pullThreadsRpc, readThreads);
+  server.handle(lastReadRpc, lastRead);
   server.handle(pullApartRpc, readApart);
   server.handle(resolveThreadRpc, resolveThread);
   server.handle(threadPlacesRpc, placeThreads);

@@ -3,7 +3,13 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import type { pullRequestRpc } from "../shared/pull-request";
-import { isPullRequestKnown, pullKey, pullRequestAsked, pullRequestQuery } from "./pull-request";
+import {
+  isPullRequestKept,
+  isPullRequestKnown,
+  pullKey,
+  pullRequestAsked,
+  pullRequestQuery,
+} from "./pull-request";
 
 type Read = RpcOutput<typeof pullRequestRpc>;
 
@@ -100,6 +106,16 @@ test("it's known which pull request the branch has, or that it has none, once Pa
     [false, false],
     [false, false],
   ]);
+});
+
+test("the pull request is kept only where Paseo can't ask for it now", () => {
+  const { data: unasked } = { data: undefined };
+
+  expect(
+    [{ ...found, isKept: true as const }, found, none, unasked].map((data) =>
+      isPullRequestKept({ data }),
+    ),
+  ).toStrictEqual([true, false, false, false]);
 });
 
 test("a pull request is told apart from another, and from none", () => {

@@ -5,6 +5,8 @@ import type { PullSide } from "../shared/github";
 import { ownReview } from "../shared/own-review";
 import type { PullRequest } from "../shared/pull-request";
 import type {
+  LastRead,
+  lastReadRpc,
   pullThreadsRpc,
   PullThread,
   ThreadComment,
@@ -20,6 +22,36 @@ import { untilUnchanged } from "./tries";
 type ReadThreads = (
   input: RpcInput<typeof pullThreadsRpc>,
 ) => Promise<RpcOutput<typeof pullThreadsRpc>>;
+
+interface ReadsKept {
+  readThreads: ReadThreads;
+  lastRead: (input: RpcInput<typeof lastReadRpc>) => RpcOutput<typeof lastReadRpc>;
+}
+
+function keyOf({ directory, pullRequest }: RpcInput<typeof pullThreadsRpc>): string {
+  const { host, repository, number } = pullRequest;
+
+  return JSON.stringify([directory, host, repository, number]);
+}
+
+// The same as what's given to read pull requests, with each as it was last read.
+export function readsKept(read: ReadThreads): ReadsKept {
+  const kept = new Map<string, LastRead>();
+
+  return {
+    readThreads: async (input) => {
+      const asked = Date.now();
+      const answer = await read(input);
+
+      if (answer.kind === "read") {
+        kept.set(keyOf(input), { threads: answer, asked });
+      }
+
+      return answer;
+    },
+    lastRead: (input) => ({ last: kept.get(keyOf(input)) ?? null }),
+  };
+}
 
 // Fetches those of the commits that the repository hasn't, and answers why some couldn't be: null
 // where they're all here.

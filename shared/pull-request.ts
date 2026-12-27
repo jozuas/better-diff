@@ -25,7 +25,10 @@ export const pullRequestRpc = defineRpc({
     // Whether Paseo has read the worktree's git state, which it does only once a client shows the
     // workspace: until it has, whether there's a pull request isn't known.
     read: z.boolean(),
-    // None where the branch checked out has none, or Paseo isn't signed in to the host it's on.
+    // None where the branch checked out has none, or Paseo can't ask the host it's on, and hasn't read
+    // one of the branch's before.
     pullRequest: pullRequest.nullable(),
+    // Where it's the one Paseo gave of the branch before, as it can't ask the host for it now.
+    isKept: z.literal(true).exactOptional(),
   }),
 });

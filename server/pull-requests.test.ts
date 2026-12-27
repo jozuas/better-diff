@@ -2,30 +2,40 @@ import { expect, test } from "vitest";
 
 import { pullRequestRpc } from "../shared/pull-request";
 import { inRepository, runGit } from "../test/repository";
-import { pullRequestBases, readPullRequest } from "./pull-requests";
+import { pullRequestBases, pullRequestsRead } from "./pull-requests";
 
-type Host = Parameters<typeof readPullRequest>[1]["paseo"];
+type Host = Parameters<ReturnType<typeof pullRequestsRead>>[1]["paseo"];
 
 type WorkspaceRead = Awaited<ReturnType<ReturnType<Host["workspaces"]["ref"]>["refresh"]>>;
 
-// What's read of the workspace `w`, as the RPC's schema gives it, where Paseo has read this of it,
-// and nothing of any other.
-async function readOf(workspace: WorkspaceRead) {
-  const read = await readPullRequest(pullRequestRpc.input.parse({ workspace: "w" }), {
-    paseo: {
-      workspaces: {
-        ref: (asked) => ({
-          refresh: async () => {
-            await Promise.resolve();
+// What the plugin's server reads of the workspace `w`, or another, as the RPC's schema gives it, where
+// Paseo has read this of it by then.
+function reading() {
+  const readPullRequest = pullRequestsRead();
 
-            return asked === "w" ? workspace : null;
-          },
-        }),
+  return async (workspace: WorkspaceRead, id = "w") => {
+    const read = await readPullRequest(pullRequestRpc.input.parse({ workspace: id }), {
+      paseo: {
+        workspaces: {
+          ref: (asked) => ({
+            refresh: async () => {
+              await Promise.resolve();
+
+              return asked === id ? workspace : null;
+            },
+          }),
+        },
       },
-    },
-  });
+    });
 
-  return pullRequestRpc.output.parse(read);
+    return pullRequestRpc.output.parse(read);
+  };
+}
+
+async function readOf(workspace: WorkspaceRead) {
+  const read = await reading()(workspace);
+
+  return read;
 }
 
 const gitRuntime = { currentBranch: "fix-login" };
@@ -106,6 +116,65 @@ test.each([
   ["no workspace of that name", null],
 ])("says it isn't read yet while Paseo has read %s", async (_, workspace) => {
   await expect(readOf(workspace)).resolves.toStrictEqual({ read: false, pullRequest: null });
+});
+
+const signedOut = { featuresEnabled: false, pullRequest: null, error: null };
+const refused = { featuresEnabled: true, pullRequest: null, error: { message: "Rate limited" } };
+const none = { featuresEnabled: true, pullRequest: null, error: null };
+
+test.each([
+  ["it's signed out", signedOut],
+  ["the host refuses", refused],
+])(
+  "the pull request the branch had stays while Paseo can't ask for it, as %s, and until it says there's none",
+  async (_, unasked) => {
+    const read = reading();
+    const { pullRequest } = await read({ gitRuntime, githubRuntime: { pullRequest: open } });
+    const kept = { read: true, pullRequest, isKept: true };
+
+    expect(pullRequest).not.toBeNull();
+    await expect(read({ gitRuntime, githubRuntime: unasked })).resolves.toStrictEqual(kept);
+    await expect(read({ gitRuntime, githubRuntime: unasked })).resolves.toStrictEqual(kept);
+    await expect(read({ gitRuntime, githubRuntime: none })).resolves.toStrictEqual({
+      read: true,
+      pullRequest: null,
+    });
+    await expect(read({ gitRuntime, githubRuntime: unasked })).resolves.toStrictEqual({
+      read: true,
+      pullRequest: null,
+    });
+  },
+);
+
+test("the pull request kept while Paseo can't ask is the workspace's and the branch's own, and the last it gave, even one closed since", async () => {
+  const read = reading();
+  const found = { gitRuntime, githubRuntime: { pullRequest: open } };
+  const other = { currentBranch: "other" };
+
+  await read(found);
+  await read({ gitRuntime, githubRuntime: { pullRequest: { ...open, number: 13 } } });
+
+  const asked = await Promise.all([
+    read({ gitRuntime, githubRuntime: signedOut }),
+    read({ gitRuntime: other, githubRuntime: signedOut }),
+    read({ gitRuntime, githubRuntime: signedOut }, "other"),
+  ]);
+
+  expect(asked.map(({ pullRequest }) => pullRequest?.number)).toStrictEqual([
+    13,
+    undefined,
+    undefined,
+  ]);
+
+  await read({
+    gitRuntime,
+    githubRuntime: { featuresEnabled: false, pullRequest: { ...open, state: "closed" } },
+  });
+
+  await expect(read({ gitRuntime, githubRuntime: signedOut })).resolves.toStrictEqual({
+    read: true,
+    pullRequest: null,
+  });
 });
 
 const next = {

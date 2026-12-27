@@ -3,12 +3,13 @@ import type { Page } from "@playwright/test";
 import { host } from "../test/github";
 import { runGit } from "../test/repository";
 import { branchOff, commitFile, comparisonBar, showTab } from "./commits";
-import { discussPull, openDiscussed } from "./discussed";
+import { askAbout, discussPull, openDiscussed } from "./discussed";
 import { changesSettings, expect, test } from "./fixtures";
 import { withGh } from "./gh";
-import { button } from "./panel";
-import { comment, pending, review } from "./review";
-import { buttonIn, pullTab, showPull, threadOf } from "./threads";
+import { heading } from "./keyboard";
+import { postButton } from "./posting";
+import { comment, openReview, pending } from "./review";
+import { buttonIn, pullTab, reply, showPull, standingAt, threadOf } from "./threads";
 
 // For a daemon whose gh no other test has meanwhile.
 changesSettings();
@@ -26,7 +27,7 @@ async function expectBase(page: Page, base: string): Promise<void> {
   await expect(comparisonBar(page, `${base}...fix-login`)).toBeVisible({ timeout: 20_000 });
 }
 
-test("a branch is compared as one without a pull request once nobody's signed in to GitHub", async ({
+test("a branch is still compared with its pull request's base once Paseo can't ask for that, as nobody's signed in to GitHub, or the host has no gh", async ({
   app,
   daemon,
   page,
@@ -44,31 +45,15 @@ test("a branch is compared as one without a pull request once nobody's signed in
   await withGh(daemon, async (gh) => {
     gh.signOut();
     commitFile(repository, "b.txt", "b\n");
+    await expect(standingAt(page, `#12, Signed out of ${host}`)).toBeVisible({ timeout: 20_000 });
+    await expectBase(page, "origin/next");
 
-    await expectBase(page, "origin/main");
-  });
-});
-
-test("a branch is compared as one without a pull request once the host has no gh", async ({
-  app,
-  daemon,
-  page,
-  pullRequest,
-  repository,
-}) => {
-  fixLogin(repository);
-
-  const pull = await pullRequest({ base: "next" });
-
-  await app.openPanel(pull.found);
-  await showTab(page, "Commits");
-  await expectBase(page, "origin/next");
-
-  await withGh(daemon, async (gh) => {
     gh.uninstall();
-    commitFile(repository, "b.txt", "b\n");
-
-    await expectBase(page, "origin/main");
+    commitFile(repository, "c.txt", "c\n");
+    await expect(heading(page, "COMMITS (3)")).toBeVisible();
+    await page.reload();
+    await expect(standingAt(page, "#12, GitHub's CLI isn't installed")).toBeVisible();
+    await expectBase(page, "origin/next");
   });
 });
 
@@ -110,30 +95,44 @@ test("the Pull request tab says what to do about gh once nobody's signed in to i
   });
 });
 
-test("once Paseo no longer gives the pull request, as nobody's signed in to gh, nothing of it shows, and the comments pending stay", async ({
+test("once Paseo can't ask for the pull request, as nobody's signed in to gh, it stays with what's read of it, and why, and so, though the page reloads, does what's written for it, which goes to nobody else", async ({
   app,
   daemon,
   page,
   pullRequest,
   repository,
 }) => {
-  const { pull } = await discussPull(repository, pullRequest);
+  const pull = await askAbout(repository, pullRequest);
 
   await openDiscussed(page, app, pull);
-  await comment(page, "changed 20", "And this?");
+  await comment(page, "delta", "And this?");
+  await reply(page, "bob", "Because");
 
   await withGh(daemon, async (gh) => {
     gh.signOut();
     // As the branch changes, Paseo looks for its pull request again.
     commitFile(repository, "b.txt", "b\n");
 
-    await expect(threadOf(page, "bob")).toHaveCount(0, { timeout: 20_000 });
-    await expect(page.getByText(/unresolved/u)).toHaveCount(0);
-    await expect(pending(page, "And this?")).toBeVisible();
+    const listed = await showPull(page);
+    const notice = listed.getByRole("status");
 
-    await button(page, "Review (1)").click();
+    await expect(notice).toContainText(`Signed out of ${host}`, { timeout: 20_000 });
+    await expect(threadOf(page, "bob")).toBeVisible();
 
-    await expect(pending(review(page), "And this?")).toBeVisible();
-    await expect(pullTab(page)).toHaveCount(0);
+    await page.reload();
+
+    await expect(pullTab(page)).toBeVisible();
+    await expect(notice).toContainText(/As of \d/u);
+    await expect(threadOf(page, "bob")).toContainText("Because");
+
+    const opened = await openReview(page, 2);
+
+    await expect(opened).toContainText("Because");
+    await expect(pending(opened, "And this?")).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(opened).toContainText(/Post 1 comment and 1 reply to .* #\d+, as /u);
+    await page.keyboard.press("Enter");
+    await expect(opened).toContainText("Nothing was posted. Sign in with");
+    await expect(postButton(opened)).toBeVisible();
   });
 });
