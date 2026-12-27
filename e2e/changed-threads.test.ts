@@ -105,6 +105,7 @@ test("T, and pressing a thread in the Pull request tab, stay in what's selected 
   writeFile(repository, "a.txt", "kept\nalpha\nBRAVO\ncharlie\ndelta\necho\n");
   await openDiscussed(page, app, pull);
   await heading(page, "COMMITS (3)").click();
+  await expect(committedBars(page)).toHaveText([/a\.txt/u, /b\.txt/u]);
   await page.keyboard.press("t");
 
   await expect(thread).toBeFocused();

@@ -5,7 +5,7 @@ import { threadsRead } from "../test/pull-threads";
 import { commitFile, commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
 import { countSent, requestOf } from "./messages";
-import { button, line } from "./panel";
+import { button, selectLines } from "./panel";
 import {
   confirmButton,
   notice,
@@ -248,7 +248,7 @@ test("what's typed on as the review closes, once it's posted, does nothing", asy
   const pull = await onSlowPull(page);
 
   await app.openPanel();
-  await line(page, "BRAVO").click();
+  await selectLines(page, "BRAVO");
   await page.keyboard.press("a");
 
   const opened = review(page);
@@ -285,7 +285,7 @@ test("once a review's posted while it's closed, keys go on acting at once", asyn
   const pull = await onSlowPull(page);
 
   await app.openPanel();
-  await line(page, "BRAVO").click();
+  await selectLines(page, "BRAVO");
   await page.keyboard.press("a");
 
   const opened = review(page);

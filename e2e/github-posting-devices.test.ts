@@ -86,7 +86,7 @@ test("a review isn't posted where another device has edited a comment of it mean
   expect(await pull.reviews()).toMatchObject([{ author: "bob" }]);
 });
 
-test("an edit another device has started of a comment that's posted since is over, and makes no other", async ({
+test("an edit another device has started of a comment that's posted since goes on as a new one on its line", async ({
   app,
   otherDevice,
   page,
@@ -108,7 +108,8 @@ test("an edit another device has started of a comment that's posted since is ove
   );
   await expect(threadSaying(page, viewer, "Not needed")).toBeVisible();
 
-  await expect(editor(other)).toHaveCount(0);
+  await expect(button(other, "Save review comment")).toHaveText("Comment");
+  await expect(editor(other)).toHaveValue("Said too late");
   await expect(button(other, "Review")).toBeVisible();
   expect(await pull.reviews()).toMatchObject([
     { author: "bob" },

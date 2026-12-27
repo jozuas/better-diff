@@ -181,7 +181,7 @@ test("Commits and Files show whole beside the pull request's number, how many th
   const diff = await box(committedBars(page).first());
 
   const ends = await Promise.all(
-    [tab, buttonIn(listed, "Send unresolved to agent")].map(async (each) => {
+    [tab, buttonIn(listed, "Send 1 to agent")].map(async (each) => {
       const { x, width } = await box(each);
 
       return x + width;
