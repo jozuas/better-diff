@@ -215,6 +215,30 @@ test("the comments GitHub can't have stay pending as the others are posted, with
   ]);
 });
 
+test("in a locked conversation, someone who can write to the repository posts a review as in any other", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await askAbout(repository, pullRequest);
+
+  await pull.change({ isLocked: true });
+  await openDiscussed(page, app, pull);
+  await reply(page, "bob", "So it's heard");
+
+  const opened = await openReview(page, 1);
+
+  await postAs(opened, "Approve", `Approve ${pull.repository} #12 with 1 reply, as ${viewer}?`);
+
+  await expect(opened).toBeHidden();
+  await expect(threadOf(page, "bob")).toContainText("So it's heard");
+  expect(await pull.reviews()).toMatchObject([
+    { author: "bob" },
+    { author: viewer, state: "APPROVED" },
+  ]);
+});
+
 test("a review posted once someone else has pushed is on the commit it was made of, and shows under its line here", async ({
   app,
   page,

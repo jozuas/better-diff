@@ -1,4 +1,5 @@
 import type { Verdict } from "../shared/posting";
+import { isLockedOut } from "../shared/pull-threads";
 import type { Askable } from "./asking";
 import type { Whose } from "./destinations";
 import type { PostState } from "./post-state";
@@ -37,7 +38,7 @@ export function refusalIn(whose: Whose, state: PostState, verdict: Verdict): Ref
     return refusalOf(verdict, state.review, whose.read);
   }
 
-  return whose.read.isLocked ? "locked" : undefined;
+  return isLockedOut(whose.read) ? "locked" : undefined;
 }
 
 // What asking to post the review with the verdict asks. What's `written` and not yet saved, as an edit of

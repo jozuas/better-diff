@@ -48,6 +48,7 @@ test.each([
       state: "open",
       isDraft: false,
       isLocked: false,
+      canWrite: true,
       body: "",
       opened: Date.parse("2026-01-01T00:00:01Z"),
       head: hashOf(repository, "HEAD"),

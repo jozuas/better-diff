@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { Thing } from "./github-answers";
-import { headOf, placeNow, readBranches, Refusal } from "./github-state";
+import { headOf, mayWrite, placeNow, readBranches, Refusal } from "./github-state";
 import type { Comment, Pull, Review, Thread } from "./github-state";
 import type { Variables } from "./graphql";
 
@@ -156,7 +156,7 @@ export function viewOf(viewer: string): View {
           locked: isLocked,
           activeLockReason: null,
           viewerDidAuthor: author === viewer,
-          viewerCanUpdate: author === viewer || pull.permission === "WRITE",
+          viewerCanUpdate: author === viewer || mayWrite(pull),
           baseRefName: base.name,
           baseRefOid: base.commit,
           headRefName: head.name,
@@ -227,7 +227,7 @@ export function viewOf(viewer: string): View {
     thread: (pull, thread) => {
       const { id, side, startSide, startLine, line, subjectType, hunk, resolvedBy } = thread;
       const isOnLine = subjectType === "LINE";
-      const mayResolve = pull.author === viewer || pull.permission === "WRITE";
+      const mayResolve = pull.author === viewer || mayWrite(pull);
       const now = placeNow(pull, thread, side, line);
 
       return new Thing(
@@ -243,7 +243,7 @@ export function viewOf(viewer: string): View {
           // As GitHub calls one on a line its diff doesn't show, though it's there.
           isOutdated: isOnLine && (now.line === undefined || hunk === ""),
           isCollapsed: resolvedBy !== null,
-          viewerCanReply: !pull.isLocked,
+          viewerCanReply: !pull.isLocked || mayWrite(pull),
           viewerCanResolve: mayResolve && resolvedBy === null,
           viewerCanUnresolve: mayResolve && resolvedBy !== null,
         },

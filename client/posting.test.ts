@@ -60,8 +60,8 @@ test("a review posted resolves the threads that the replies posted with it are t
 
 const verdicts: readonly Verdict[] = ["COMMENT", "APPROVE", "REQUEST_CHANGES"];
 
-function refusals(review: PostableReview, isLocked = false): unknown[] {
-  return verdicts.map((verdict) => refusalOf(verdict, review, { isLocked }));
+function refusals(review: PostableReview, isLocked = false, canWrite = false): unknown[] {
+  return verdicts.map((verdict) => refusalOf(verdict, review, { isLocked, canWrite }));
 }
 
 test("a review with nothing in it can only approve, though it has comments that can't be posted, or a message of whitespace", () => {
@@ -83,11 +83,12 @@ test("a review with a comment, a reply or a message can be posted with any verdi
   );
 });
 
-test("a pull request whose conversation is locked takes no verdict, whatever there is to post", () => {
+test("a pull request whose conversation is locked takes no verdict, whatever there is to post, but from those who can write to its repository", () => {
   const locked = ["locked", "locked", "locked"];
 
   expect(refusals(postable({ message: "Hello" }), true)).toStrictEqual(locked);
   expect(refusals(postable(), true)).toStrictEqual(locked);
+  expect(refusals(postable(), true, true)).toStrictEqual(["nothing", undefined, "nothing"]);
 });
 
 const posted: Posting = {

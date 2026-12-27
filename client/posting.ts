@@ -1,6 +1,7 @@
 import type { RpcInput } from "@getpaseo/plugin";
 
 import type { CommentPlace, postReviewRpc, Posting, Verdict } from "../shared/posting";
+import { isLockedOut } from "../shared/pull-threads";
 import type { ThreadsRead } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import { bodyOf } from "../shared/review";
@@ -65,9 +66,9 @@ export type Refusal = "locked" | "nothing";
 export function refusalOf(
   verdict: Verdict,
   review: PostableReview,
-  { isLocked }: Pick<ThreadsRead, "isLocked">,
+  read: Parameters<typeof isLockedOut>[0],
 ): Refusal | undefined {
-  if (isLocked) {
+  if (isLockedOut(read)) {
     return "locked";
   }
 

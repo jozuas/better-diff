@@ -8,7 +8,7 @@ import {
   startReview,
   submitReview,
 } from "./github-reviews";
-import { draftThread, readBranches, Refusal } from "./github-state";
+import { draftThread, mayWrite, readBranches, Refusal } from "./github-state";
 import type { Next, Pull, Review, Thread } from "./github-state";
 import type { View } from "./github-view";
 import type { Variables } from "./graphql";
@@ -144,7 +144,7 @@ export function mutationsOf(
     const { pull, found: thread } = nodes.thread(input.threadId);
     const mutation = resolvedBy === null ? "UnresolveReviewThread" : "ResolveReviewThread";
 
-    if (pull.author !== viewer && pull.permission !== "WRITE") {
+    if (pull.author !== viewer && !mayWrite(pull)) {
       throw new Refusal(
         "FORBIDDEN",
         `${viewer} does not have the correct permissions to execute \`${mutation}\``,

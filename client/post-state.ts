@@ -1,5 +1,6 @@
 import type { GitHubFailure } from "../shared/github";
 import type { PullRequest } from "../shared/pull-request";
+import { isLockedOut } from "../shared/pull-threads";
 import type { ThreadsRead } from "../shared/pull-threads";
 import { postableOf } from "./posting";
 import type { CommentPlaces, Pending, PostableReview } from "./posting";
@@ -15,7 +16,7 @@ interface Readiness {
   pullRequest: Named;
   read: Pick<
     ThreadsRead,
-    "pending" | "unfetched" | "url" | "isLocked" | "isOwn" | "threads" | "viewer"
+    "pending" | "unfetched" | "url" | "isLocked" | "canWrite" | "isOwn" | "threads" | "viewer"
   >;
   settled: Settled;
   // Where the comments go, undefined until it's known, and why it couldn't be read, if it couldn't.
@@ -71,7 +72,7 @@ export function postStateOf(
   }
 
   // Of someone else's, the verdicts say so.
-  if (read.isLocked && read.isOwn) {
+  if (isLockedOut(read) && read.isOwn) {
     return stopped(`The conversation is locked, so nothing can be posted to #${number}.`);
   }
 

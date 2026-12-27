@@ -147,6 +147,9 @@ function laterPage<T>(node: z.ZodType<T>): z.ZodType<LaterPage<T>> {
     }));
 }
 
+// What GitHub calls what lets someone write to a repository.
+const writing: ReadonlySet<string | null> = new Set(["WRITE", "MAINTAIN", "ADMIN"]);
+
 // What GitHub's asked of a pull request, its threads and its reviews, and to do with the threads, each
 // with what its answer is read with.
 export const questions = {
@@ -155,6 +158,7 @@ export const questions = {
 query PullRequestThreads($owner: String!, $name: String!, $number: Int!, $page: Int!) {
   viewer { login }
   repository(owner: $owner, name: $name) {
+    viewerPermission
     pullRequest(number: $number) {
       url
       title
@@ -179,6 +183,8 @@ ${threadsFragment}`,
       .object({
         viewer: z.object({ login: z.string() }),
         repository: z.object({
+          // None for one who has no access to it but as anyone does.
+          viewerPermission: z.string().nullable(),
           pullRequest: z.object({
             url: z.string(),
             title: z.string(),
@@ -199,7 +205,7 @@ ${threadsFragment}`,
           }),
         }),
       })
-      .transform(({ viewer, repository: { pullRequest } }) => ({
+      .transform(({ viewer, repository: { viewerPermission, pullRequest } }) => ({
         viewer: viewer.login,
         url: pullRequest.url,
         title: pullRequest.title,
@@ -207,6 +213,7 @@ ${threadsFragment}`,
         state: pullStates[pullRequest.state],
         isDraft: pullRequest.isDraft,
         isLocked: pullRequest.locked,
+        canWrite: writing.has(viewerPermission),
         body: pullRequest.body,
         opened: Date.parse(pullRequest.createdAt),
         head: pullRequest.headRefOid,

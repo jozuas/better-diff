@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-import { hasCommit, headOf, newReview, Refusal, threadOn, timeOf } from "./github-state";
+import { hasCommit, headOf, mayWrite, newReview, Refusal, threadOn, timeOf } from "./github-state";
 import type { Comment, Next, Pull, Review, Thread } from "./github-state";
 
 type NewReview = z.output<typeof newReview>;
@@ -20,8 +20,8 @@ const attempted = {
   REQUEST_CHANGES: "request changes for",
 } as const;
 
-export function refuseLocked({ isLocked }: Pull): void {
-  if (isLocked) {
+export function refuseLocked(pull: Pull): void {
+  if (pull.isLocked && !mayWrite(pull)) {
     throw new Refusal("UNPROCESSABLE", "Issue is locked");
   }
 }

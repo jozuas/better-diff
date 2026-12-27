@@ -35,6 +35,9 @@ export const newPull = z.object({
   fork: z.object({ repository: z.string(), directory: z.string() }).optional(),
 });
 
+// What the viewer may do in a repository, from the least.
+export const permissions = z.enum(["READ", "TRIAGE", "WRITE", "MAINTAIN", "ADMIN"]);
+
 // What can change of a pull request once it's open, but for its branches.
 export const pullChange = z.object({
   // Once it isn't open, its commits stay as they were.
@@ -44,7 +47,7 @@ export const pullChange = z.object({
   isDraft: z.boolean().optional(),
   isLocked: z.boolean().optional(),
   // What the viewer may do in the repository.
-  permission: z.enum(["READ", "WRITE"]).optional(),
+  permission: permissions.optional(),
   // Whether a review with comments comes too soon after others, as after one with many.
   isTooSoon: z.boolean().optional(),
   // The accounts that are gone, and the commits GitHub no longer has.
@@ -139,7 +142,7 @@ export interface Pull extends Omit<z.output<typeof newPull>, "base" | "createdAt
   state: "OPEN" | "CLOSED" | "MERGED";
   isDraft: boolean;
   isLocked: boolean;
-  permission: "READ" | "WRITE";
+  permission: z.infer<typeof permissions>;
   isTooSoon: boolean;
   goneAccounts: string[];
   goneCommits: string[];
@@ -276,4 +279,9 @@ export function placeNow(pull: Pull, thread: Thread, on: Side, line: number): Pl
           line,
         }).line,
       };
+}
+
+// Whether the viewer may write to the pull request's repository.
+export function mayWrite({ permission }: Pick<Pull, "permission">): boolean {
+  return ["WRITE", "MAINTAIN", "ADMIN"].includes(permission);
 }

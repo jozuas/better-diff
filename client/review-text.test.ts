@@ -173,6 +173,7 @@ test("where a comment or a reply is written says which it is, as its buttons do,
 
 test("a box says where what's written goes, or what there is to say of that, but while nothing can be posted, as the conversation is locked, that, unless its line is gone", () => {
   const said = { goes: "There", locked: "Nowhere" };
+  const unlocked = { isLocked: false, canWrite: false };
   const { none } = { none: undefined };
   const [gone, unpushed] = [goneSaid, "Push it"].map((each) => ({ said: each, isWarning: false }));
   const notes = [none, unpushed, gone];
@@ -182,12 +183,15 @@ test("a box says where what's written goes, or what there is to say of that, but
     "Push it",
     goneSaid,
   ]);
-  expect(notes.map((note) => goesSaid(said, note, { isLocked: false }))).toStrictEqual([
+  expect(notes.map((note) => goesSaid(said, note, unlocked))).toStrictEqual([
     "There",
     "Push it",
     goneSaid,
   ]);
-  expect(notes.map((note) => goesSaid(said, note, { isLocked: true }))).toStrictEqual([
+  expect(
+    notes.map((note) => goesSaid(said, note, { isLocked: true, canWrite: true })),
+  ).toStrictEqual(["There", "Push it", goneSaid]);
+  expect(notes.map((note) => goesSaid(said, note, { ...unlocked, isLocked: true }))).toStrictEqual([
     "Nowhere",
     "Nowhere",
     goneSaid,

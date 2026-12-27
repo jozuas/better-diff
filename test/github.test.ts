@@ -150,14 +150,19 @@ test("a thread is resolved, again too, and unresolved, by whoever may", async ()
   });
 });
 
-test("a closed pull request takes a review, and a locked one doesn't", async () => {
+test("a closed pull request takes a review, and a locked one only from those who can write to its repository", async () => {
   await withPull(async ({ github, url, id, start }) => {
     github.change(url, { state: "CLOSED" });
 
-    const input = { pullRequestReviewId: await start([onLine]) };
+    const closed = { pullRequestReviewId: await start([onLine]), event: "COMMENT" };
 
-    await answered(documents.submit, { input: { ...input, event: "COMMENT" } });
+    await answered(documents.submit, { input: closed });
     github.change(url, { isLocked: true });
+
+    const locked = { pullRequestReviewId: await start([onLine]), event: "COMMENT" };
+
+    await answered(documents.submit, { input: locked });
+    github.change(url, { permission: "READ" });
 
     await expect(
       refused(documents.start, { input: { pullRequestId: id, threads: [onLine] } }),

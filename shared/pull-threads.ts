@@ -106,8 +106,10 @@ const threadsRead = z.object({
   author: z.string().nullable(),
   state: z.enum(["open", "merged", "closed"]),
   isDraft: z.boolean(),
-  // Whether its conversation is, so that GitHub takes no review of it.
+  // Whether its conversation is, so that GitHub takes a review of it only from those who can write to its
+  // repository, and whether the viewer can.
   isLocked: z.boolean(),
+  canWrite: z.boolean(),
   // Its description, as Markdown: empty where it has none.
   body: z.string(),
   // When it was opened, in milliseconds since 1970.
@@ -127,6 +129,12 @@ const threadsRead = z.object({
 });
 
 export type ThreadsRead = z.infer<typeof threadsRead>;
+
+// Whether GitHub takes nothing the viewer writes on the pull request, as its conversation is locked, so far
+// as it's been read.
+export function isLockedOut(read: Pick<ThreadsRead, "isLocked" | "canWrite"> | undefined): boolean {
+  return read?.isLocked === true && !read.canWrite;
+}
 
 // Reads the pull request's review threads from GitHub, and fetches the commits they're on that the
 // repository hasn't.

@@ -56,6 +56,7 @@ export function threadsRead(given: Partial<ThreadsRead> = {}): ThreadsRead {
     state: "open",
     isDraft: false,
     isLocked: false,
+    canWrite: false,
     body: "",
     opened: 0,
     head: "1111aaaa",

@@ -126,8 +126,9 @@ test("a verdict is refused for want of anything to post only once it's known wha
     refusalIn(other(), nothing, "APPROVE"),
     refusalIn(other(), finding, "COMMENT"),
     refusalIn(other({ isLocked: true }), finding, "COMMENT"),
+    refusalIn(other({ isLocked: true, canWrite: true }), finding, "COMMENT"),
     refusalIn({ kind: "unread", pullRequest }, nothing, "COMMENT"),
-  ]).toStrictEqual(["nothing", undefined, undefined, "locked", undefined]);
+  ]).toStrictEqual(["nothing", undefined, undefined, "locked", undefined, undefined]);
 });
 
 test("the question that shows is the one asked, while it's still the one to ask", () => {

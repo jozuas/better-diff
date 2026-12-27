@@ -76,12 +76,11 @@ test("nothing's posted to the viewer's own pull request while its conversation i
     severity: "warning",
     said: "The conversation is locked, so nothing can be posted to #12.",
   });
-  expect(postStateOf(readiness({ read: threadsRead({ isLocked: true }) }), pending).kind).toBe(
-    "ready",
-  );
-  expect(postStateOf(readiness({ read: threadsRead({ isOwn: true }) }), pending).kind).toBe(
-    "ready",
-  );
+  expect(
+    [{ isLocked: true }, { isOwn: true }, { isLocked: true, isOwn: true, canWrite: true }].map(
+      (given) => postStateOf(readiness({ read: threadsRead(given) }), pending).kind,
+    ),
+  ).toStrictEqual(["ready", "ready", "ready"]);
 });
 
 test("nothing's posted while the pull request's commits aren't here, and why they couldn't be fetched is said, where it's known, with what tries again", () => {

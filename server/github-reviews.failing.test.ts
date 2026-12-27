@@ -190,7 +190,7 @@ test.each<[string, string, Change["make"]]>([
     "one of a locked pull request",
     "Issue is locked",
     async (opened) => {
-      opened.github.change(opened.url, { isLocked: true });
+      opened.github.change(opened.url, { isLocked: true, permission: "READ" });
 
       const came = await startWith(opened, onLine);
 

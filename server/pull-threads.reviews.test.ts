@@ -5,6 +5,7 @@ import { commit, hashOf } from "../test/commits";
 import { viewer } from "../test/github";
 import { answered, withPull } from "../test/github-asking";
 import { documents } from "../test/github-documents";
+import { permissions } from "../test/github-state";
 import { gitHubText } from "../test/github-text";
 import { lines } from "../test/lines";
 import { timeout, writeFile } from "../test/repository";
@@ -28,8 +29,9 @@ test(
           fc.constantFrom(...states),
           fc.boolean(),
           fc.boolean(),
-          async (title, body, [state, told], isDraft, isLocked) => {
-            github.change(url, { title, body, state, isDraft, isLocked });
+          fc.constantFrom(...permissions.options),
+          async (title, body, [state, told], isDraft, isLocked, permission) => {
+            github.change(url, { title, body, state, isDraft, isLocked, permission });
 
             await expect(threadsRead()).resolves.toMatchObject({
               title,
@@ -37,10 +39,16 @@ test(
               state: told,
               isDraft,
               isLocked,
+              canWrite: !["READ", "TRIAGE"].includes(permission),
             });
           },
         ),
-        { numRuns: 10, examples: states.map((state) => ["Fix", "", state, true, false]) },
+        {
+          numRuns: 10,
+          examples: permissions.options.flatMap((permission) =>
+            states.map((state) => ["Fix", "", state, true, false, permission]),
+          ),
+        },
       );
     });
   },

@@ -1,6 +1,6 @@
 import type { LineChange } from "../shared/placing";
 import type { PullRequest } from "../shared/pull-request";
-import type { ThreadsRead } from "../shared/pull-threads";
+import { isLockedOut } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import type { TextLook } from "./actions";
 import type { ReviewComment, SentReview } from "./comments";
@@ -187,9 +187,9 @@ export const editorSaid: Record<"comment" | "pullComment" | "theirComment" | "re
 export function goesSaid(
   said: Pick<EditorSaid, "goes" | "locked">,
   written: Note | undefined,
-  read: Pick<ThreadsRead, "isLocked"> | undefined,
+  read: Parameters<typeof isLockedOut>[0],
 ): string | undefined {
-  return read?.isLocked === true && written?.said !== goneSaid
+  return isLockedOut(read) && written?.said !== goneSaid
     ? said.locked
     : (written?.said ?? said.goes);
 }
