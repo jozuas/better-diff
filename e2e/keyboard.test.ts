@@ -4,6 +4,7 @@ import {
   changeTwoHunks,
   changeTwoTallHunks,
   fileBar,
+  headingOf,
   hunkBar,
   modeBar,
   status,
@@ -49,6 +50,26 @@ test("↓ and ↑ move focus from a file's bar to its mode change's bar and on t
 
   await expect(fileBar(page, "MODIFIED a.txt")).toBeFocused();
   expect(status(repository)).toBe(" M a.txt\n");
+});
+
+test("→ on a group's heading, as the group opens, shows its first hunk from its start, under its file's bar", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeTwoTallHunks(repository);
+
+  await app.openPanel();
+  await headingOf(page, "MODIFIED FILES").focus();
+  await page.keyboard.press("ArrowRight");
+
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+
+  const bar = await box(hunkBar(page, "a.txt"));
+  const start = await box(line(page, "line 8"));
+
+  expect(start.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(start.y).toBeLessThan(bar.y + bar.height + 10);
 });
 
 test("in one file's view, ↓ on its last bar opens the next file, with focus on its file bar, and ↑ on the file bar opens the file before, with focus on its last bar", async ({

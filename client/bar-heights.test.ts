@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { measured, tallest } from "./bar-heights";
+import { anyMeasured, measured, tallest } from "./bar-heights";
 
 // Bars measured one after another, by their files' paths, some more than once.
 const measures = fc.array(fc.tuple(fc.constantFrom("a", "b", "c", "d"), fc.nat()));
@@ -49,4 +49,16 @@ test("makes the bars of the files listed as tall as the tallest of them, ignorin
       }
     }),
   );
+});
+
+test("knows how much its bars cover once any of the files listed has its bar measured", () => {
+  const heights = measured(new Map(), "b", 20);
+
+  expect(anyMeasured(heights, ["a", "b"])).toBe(true);
+  expect(anyMeasured(heights, ["a", "c"])).toBe(false);
+  expect(anyMeasured(new Map(), ["a"])).toBe(false);
+});
+
+test("covers nothing with the bars of no files", () => {
+  expect(anyMeasured(new Map(), [])).toBe(true);
 });

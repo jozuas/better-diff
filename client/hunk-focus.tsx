@@ -8,7 +8,7 @@ import { KeyboardFocusContext } from "./focus";
 import type { HunkEnd } from "./focus";
 import type { OpenFile } from "./groups";
 import type { Cursor } from "./line-cursor";
-import { useLatest } from "./web";
+import { rectOf, useLatest } from "./web";
 
 // A hunk whose bar keys move focus to, and whose lines they select.
 export interface FocusedHunk {
@@ -19,8 +19,9 @@ export interface FocusedHunk {
   // What asks the hunk's lines to show the bar over them, as once the keyboard selects them, or to
   // start a comment on them, and what asks for focus back in them.
   requests: BarRequests;
-  // Called with the hunk's index to scroll the view to show the hunk from its start.
-  onShow: (hunk: number) => void;
+  // Called with the hunk's index, and its bar's height now, as the view may show it before its layout
+  // is heard, to scroll the view to show the hunk from its start.
+  onShow: (hunk: number, barHeight: number) => void;
 }
 
 interface HunkFocusProps extends FocusedHunk, ViewProps {
@@ -37,6 +38,7 @@ export function HunkFocus({
   requests,
   onShow,
   lines,
+  nativeID,
   ...bar
 }: HunkFocusProps): ReactElement {
   const element = useRef<View>(null);
@@ -52,13 +54,13 @@ export function HunkFocus({
           element.current?.focus();
         },
         show: () => {
-          onShow(index);
+          onShow(index, rectOf(nativeID).height);
         },
         enter: (end) => {
           latest.current.enter(end);
         },
       }),
-    [focus, group, path, fileIndex, index, onShow, latest],
+    [focus, group, path, fileIndex, index, nativeID, onShow, latest],
   );
 
   useEffect(
@@ -76,6 +78,7 @@ export function HunkFocus({
   return (
     <View
       ref={element}
+      nativeID={nativeID}
       tabIndex={-1}
       role="group"
       accessibilityLabel={`Hunk ${index + 1} of ${path}`}

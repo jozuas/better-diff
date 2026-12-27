@@ -70,7 +70,7 @@ interface BarActions {
   onAfter: () => void;
   onHeight: (height: number) => void;
   onRun: (hunk: number) => void;
-  onShow: (hunk: number) => void;
+  onShow: (hunk: number, height: number) => void;
   onReveal: (line: string) => void;
   onBox: (id: string) => void;
   barHeight: () => number;
@@ -162,9 +162,10 @@ function useBarActions(container: string, state: BarState): BarActions {
           kept.hold(container, hunkId(container, hunk));
         }
       },
-      onShow: (hunk) => {
+      onShow: (hunk, height) => {
         const { view, barsBelow = 0 } = latest.current;
 
+        barHeight.current = height;
         scrollToOffset(view, hunkId(container, hunk), barsBelow + barHeight.current);
       },
       onReveal: (line) => {

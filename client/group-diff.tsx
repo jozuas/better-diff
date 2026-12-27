@@ -18,7 +18,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import type { diffRpc, groupRpc } from "../shared/diff";
 import type { Controls } from "./actions";
-import { tallest } from "./bar-heights";
+import { anyMeasured, tallest } from "./bar-heights";
 import { leftOutText } from "./committed-files";
 import { DiffLayout } from "./diff-layout";
 import type { Layout } from "./diff-style";
@@ -214,12 +214,12 @@ function GroupFiles({
   useSettledFocus(busy);
   useFocusOnPress(view, view, focus);
 
-  useLayoutEffect(() => focus.shown(open, shows));
+  const listed = files.map(({ path }) => path);
+  const barHeight = tallest(heights, listed);
+  const placed = anyMeasured(heights, listed);
 
-  const barHeight = tallest(
-    heights,
-    files.map(({ path }) => path),
-  );
+  // Focus only moves into the view once it knows how far under the files' bars to show a hunk.
+  useLayoutEffect(() => (placed ? focus.shown(open, shows) : undefined));
 
   const onHunkRun = useCallback(
     (top: string, hunkBarHeight: number) => {

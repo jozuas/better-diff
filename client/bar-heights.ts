@@ -8,6 +8,15 @@ export function measured(
   return heights.get(path) === height ? heights : new Map(heights).set(path, height);
 }
 
+// Whether any of the bars of the files at the paths has been measured, or there are none to measure,
+// so that how much of the view its bars cover is known.
+export function anyMeasured(
+  heights: ReadonlyMap<string, number>,
+  paths: readonly string[],
+): boolean {
+  return paths.length === 0 || paths.some((path) => heights.has(path));
+}
+
 // The height of the tallest of the bars of the files at the paths, by their heights, or 0 if none
 // has been measured.
 export function tallest(heights: ReadonlyMap<string, number>, paths: readonly string[]): number {
