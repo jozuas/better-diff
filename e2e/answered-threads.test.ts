@@ -1,6 +1,9 @@
+import type { Page } from "@playwright/test";
+
 import { threadComment } from "../test/pull-threads";
 import { expect, test } from "./fixtures";
 import { openA, send, threads } from "./handed";
+import { fileBar } from "./keyboard";
 import { changeA } from "./review";
 import {
   answerGitHub,
@@ -19,6 +22,13 @@ import {
   unfinishedReply,
 } from "./threads";
 
+// Moves focus from a thread, or a reply to it, to its file's bar, as while it's on one that's unresolved, the
+// bar under the diff says which of them that is.
+async function leaveThread(page: Page): Promise<void> {
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(fileBar(page, "MODIFIED a.txt")).toBeFocused();
+}
+
 test("on the viewer's own pull request, a thread they've answered in a reply that's pending no longer waits for them, nor goes to an agent with the rest, until someone else has written since", async ({
   agents,
   app,
@@ -34,6 +44,7 @@ test("on the viewer's own pull request, a thread they've answered in a reply tha
   await agents.start("Reviewer");
   await expect(standingAt(page, "#12, 2 waiting for you")).toBeVisible();
   await reply(page, "grace", "It's done");
+  await leaveThread(page);
 
   await expect(standingAt(page, "#12, 1 waiting for you, 1 other unresolved")).toBeVisible();
   await expect(pullTab(page)).toHaveAccessibleName("Pull request #12, 1 waiting for you");
@@ -86,9 +97,11 @@ test("a thread sent to an agent goes with the reply that's pending to it, as the
     ],
   ]);
   await expect(threadOf(page, "grace")).toContainText("Reviewer finished", { timeout: 15_000 });
+  await leaveThread(page);
   await expect(standingAt(page, "#12, 2 waiting for you")).toBeVisible();
 
   await reply(page, "grace", "It's kept");
+  await leaveThread(page);
 
   await expect(standingAt(page, "#12, 1 waiting for you, 1 other unresolved")).toBeVisible();
   await expect(threadOf(page, "grace")).toContainText("Reviewer finished");
@@ -106,6 +119,7 @@ test("a reply set aside unfinished leaves its thread waiting for the viewer, unt
   github.read = { isOwn: true };
   await openA(page, app);
   await reply(page, "grace", "It's done");
+  await leaveThread(page);
   await expect(standingAt(page, "#12, 1 waiting for you, 1 other unresolved")).toBeVisible();
 
   const grace = threadOf(page, "grace");
@@ -115,11 +129,15 @@ test("a reply set aside unfinished leaves its thread waiting for the viewer, unt
   await buttonIn(threadOf(page, "linus"), "Reply to thread").click();
 
   await expect(unfinishedReply(grace, "It's done, but")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(threadOf(page, "linus")).toBeFocused();
+  await leaveThread(page);
   await expect(standingAt(page, "#12, 2 waiting for you")).toBeVisible();
 
   await buttonIn(unfinishedReply(grace, "It's done, but"), "Edit reply").click();
   await buttonIn(grace, "Save reply").click();
 
   await expect(pendingReply(grace, "It's done, but")).toBeVisible();
+  await leaveThread(page);
   await expect(standingAt(page, "#12, 1 waiting for you, 1 other unresolved")).toBeVisible();
 });
