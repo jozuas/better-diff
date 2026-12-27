@@ -18,6 +18,7 @@ import { ListShownContext } from "./hint-store";
 import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
+import { fileMark } from "./marked";
 import { ReviewedBox } from "./reviewed-box";
 import type { Bar } from "./shortcuts";
 import { ShowDiffButton } from "./show-diff-button";
@@ -256,6 +257,7 @@ export function FileBar(props: FileBarProps): ReactElement {
     <View
       ref={header}
       nativeID={id}
+      dataSet={fileMark(file.path)}
       tabIndex={-1}
       role="group"
       accessibilityLabel={label}

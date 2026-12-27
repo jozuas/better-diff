@@ -183,7 +183,7 @@ test("the review lists comments on lines the branch added after the others, unde
   await expect(opened.getByText("a.txt", { exact: true })).toHaveCount(1);
 });
 
-test("N and the arrow down in the review go on to comments on lines the branch added after the others, as it lists them, and deleting one there asks first", async ({
+test("N goes on to comments on lines the branch added by their files' lines, as to any, and the arrow down in the review after the others, as it lists them, and deleting one there asks first", async ({
   app,
   page,
   repository,
@@ -203,7 +203,7 @@ test("N and the arrow down in the review go on to comments on lines the branch a
   await button(page, "b.txt").focus();
   await page.keyboard.press("n");
 
-  await expect(pending(page, "Why uppercase?")).toBeFocused();
+  await expect(pending(page, "Why one?")).toBeFocused();
 
   await page.keyboard.press("n");
 
@@ -211,15 +211,15 @@ test("N and the arrow down in the review go on to comments on lines the branch a
 
   await page.keyboard.press("n");
 
-  await expect(pending(page, "Why one?")).toBeFocused();
+  await expect(pending(page, "Why uppercase?")).toBeFocused();
 
   await page.keyboard.press("n");
 
-  await expect(pending(page, "Why uppercase?")).toBeFocused();
+  await expect(pending(page, "Why one?")).toBeFocused();
 
   await page.keyboard.press("Shift+N");
 
-  await expect(pending(page, "Why one?")).toBeFocused();
+  await expect(pending(page, "Why uppercase?")).toBeFocused();
 
   await page.keyboard.press("a");
 

@@ -237,10 +237,11 @@ function inOwnDiff(): Commented | undefined {
   );
 }
 
-test("a thread shows under a line a commit removes, which can't be commented on", () => {
+test("a thread shows under a line a commit removes, which can't be commented on, with where that is among the worktree's lines", () => {
   const under = commentsOn(inOwnDiff(), { index: 1, line: removed });
 
   expect([under.pointer, under.onComment]).toStrictEqual([undefined, undefined]);
+  expect(under.place).toBe(2.5);
   expect(under.thread?.pullThreads).toHaveLength(1);
   expect(under.onLines).toBeTypeOf("function");
 });
@@ -252,5 +253,5 @@ test("side by side, a thread under a line a commit removes shows on the older si
   });
 
   expect(row.old.thread?.pullThreads).toHaveLength(1);
-  expect(row.new.thread).toBeUndefined();
+  expect([row.new.thread, row.new.place]).toStrictEqual([undefined, undefined]);
 });

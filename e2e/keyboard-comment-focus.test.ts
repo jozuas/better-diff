@@ -156,6 +156,7 @@ test("backspace on a comment deletes it once confirmed, which Escape takes back,
 
   await app.openPanel();
   await commentOnThree(page);
+  await button(page, "a.txt").focus();
   await page.keyboard.press("n");
 
   await expect(pending(page, "First of a")).toBeFocused();

@@ -15,6 +15,7 @@ import type { Editing, ReviewComment, SentReview } from "./comments";
 import type { GivenBases } from "./comparison";
 import { KeyboardFocusContext } from "./focus";
 import type { OpenFile } from "./groups";
+import { useVisits } from "./marked";
 import { fileKey } from "./numbering";
 import type { CommentedFile } from "./numbering";
 import { PlacedThreads } from "./placed-threads";
@@ -47,9 +48,8 @@ import { openFileOf, reviewList } from "./review-list";
 import type { Opens, ShownFile } from "./review-list";
 import { ThreadSending } from "./send-threads";
 import type { ThreadSendingProps } from "./send-threads";
-import { revealer, toWritten, visiting } from "./visiting";
+import { revealer, toWritten } from "./visiting";
 import type { Revealing } from "./visiting";
-import { useLatest } from "./web";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -213,17 +213,16 @@ function Reviewing({
 
   const inOrder = useMemo(
     () => [
+      ...visitableReplies(threads.listed, threads.folded, replies.to),
       ...visitable(
         reviewList(comments, diffOf, branch).flatMap((file) => file.comments),
         listed,
       ),
-      ...visitableReplies(threads.listed, threads.folded, replies.to),
     ],
     [comments, diffOf, branch, listed, threads, replies],
   );
 
-  const latest = useLatest({ listed: inOrder, onOpen });
-  const visits = useMemo(() => visiting(focus, () => latest.current), [focus, latest]);
+  const visits = useVisits({ listed: inOrder, onOpen });
 
   useLayoutEffect(() => keys.addSteps(visits.onStep), [keys, visits]);
 

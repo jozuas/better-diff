@@ -28,12 +28,14 @@ function placedLine(placed: Placed): PlacedLine | undefined {
 }
 
 // A comment the review lists, the lines it's on now, as its file's diffs place it, or where they
-// don't, as it was made, where its line is in them, and for one sent as of the branch, by its lines
-// where that left its base, or in HEAD, the base, by its name, and else null.
+// don't, as it was made, where its line is in them, and among its file's lines in the worktree, and
+// for one sent as of the branch, by its lines where that left its base, or in HEAD, the base, by its
+// name, and else null.
 export interface ListedComment {
   comment: ReviewComment;
   target: CommentTarget;
   placed: Placed;
+  order: number;
   base: string | null;
 }
 
@@ -50,12 +52,13 @@ function listedOf({ comment, placement }: PlacedComment): ListedComment {
   const { base } = placement;
 
   if (placement.located === undefined) {
-    return { comment, target: comment, placed: placement.unsent, base };
+    return { comment, target: comment, placed: placement.unsent, order: comment.line, base };
   }
 
-  const { target, line } = placement.located;
+  const { located, shownIn, order } = placement;
+  const { target, line } = located;
 
-  return { comment, target, placed: { line, ...placement.shownIn }, base };
+  return { comment, target, placed: { line, ...shownIn }, order, base };
 }
 
 // The diff of a file, as read now, if it is, with what the review numbers its lines by, unless it was

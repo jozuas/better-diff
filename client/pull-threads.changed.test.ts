@@ -5,7 +5,7 @@ import { mergeBase } from "../test/merge-base";
 import { pullThread } from "../test/pull-threads";
 import type { CommentTarget } from "./comments";
 import type { FileInto } from "./focus-into";
-import { listedThreads, threadsOnLines } from "./pull-threads";
+import { listedThreads, placeOf, threadsOnLines } from "./pull-threads";
 import type { InCommits } from "./pull-threads";
 import type { Opens, OpensNow } from "./review-list";
 
@@ -79,6 +79,14 @@ test("threads are listed in the order of the worktree's lines, those on lines it
     "earlier",
     "later",
     "nowhere",
+  ]);
+  expect(listed.map(placeOf).map(({ line }) => line)).toStrictEqual([
+    2,
+    2.5,
+    3,
+    7.5,
+    7.5,
+    Number.MAX_SAFE_INTEGER,
   ]);
 });
 

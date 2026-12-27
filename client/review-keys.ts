@@ -1,3 +1,5 @@
+import { byPlace } from "./file-place";
+import type { FilePlace, FocusedAt } from "./file-place";
 import type { CommentKey } from "./focus-into";
 import type { OpenFile } from "./groups";
 import type { CommandIn } from "./keymap";
@@ -68,11 +70,12 @@ export function reviewKeys(): ReviewKeys {
   };
 }
 
-// What the review lists that keys visit, each where a diff shows it: a comment pending, or a thread,
-// and the file whose diff does, of those the groups list, if one does.
+// What the review lists that keys visit, each where a diff shows it: a comment pending, a reply, or a
+// thread, the file whose diff does, of those the groups list, if one does, and where it is there.
 export interface Visitable {
   key: CommentKey;
   file: OpenFile | undefined;
+  at: FilePlace;
 }
 
 // The one focus was last on, or asked to move to, and its index then among those the review lists.
@@ -81,9 +84,10 @@ export interface Visited {
   index: number;
 }
 
-// Where focus moves to one: as visited then, and the file whose diff shows it.
+// Where focus moves to one: as visited then, the file whose diff shows it, and where it is there.
 export interface Visit extends Visited {
   file: OpenFile;
+  at: FilePlace;
 }
 
 // The comments the review lists, as keys visit them, where the files the groups list are listed yet.
@@ -91,13 +95,20 @@ export function visitable(listed: readonly ListedComment[], files?: Opens): Visi
   return listed.map((each) => ({
     key: each.comment.id,
     file: files === undefined ? undefined : fileShowing(each, files),
+    at: { path: each.comment.path, line: each.order },
   }));
+}
+
+// Those keys visit, in the order they visit them: by file, by its path, and in the order of the file's
+// lines, and on one line as given.
+export function inPlaces(visitables: readonly Visitable[]): Visitable[] {
+  return visitables.toSorted((one, other) => byPlace(one.at, other.at));
 }
 
 // Those of what the review lists that a diff shows, in its order.
 function visits(listed: readonly Visitable[]): Visit[] {
-  return listed.flatMap(({ key, file }, index) =>
-    file === undefined ? [] : [{ key, index, file }],
+  return listed.flatMap(({ key, file, at }, index) =>
+    file === undefined ? [] : [{ key, index, file, at }],
   );
 }
 
@@ -122,6 +133,35 @@ export function visitAfter(
   return by === 1
     ? (shown.find(({ index }) => index > from) ?? shown[0])
     : (shown.findLast(({ index }) => index < from) ?? shown.at(-1));
+}
+
+// The one after where focus is, 1, or before it, -1, of those the review lists, in the order of their
+// places, but for those no diff shows, from either end on to the other: after the one it's in, or
+// before that, or where it's in none of them, the first from its place on, or the last before it, or
+// from what it's in under a line, on that line or before it.
+export function visitFrom(
+  listed: readonly Visitable[],
+  focused: FocusedAt,
+  by: 1 | -1,
+): Visit | undefined {
+  const within = listed.find(({ key }) => focused.keys.includes(String(key)));
+
+  if (within !== undefined) {
+    return visitAfter(listed, visitOf(listed, within.key), by);
+  }
+
+  const shown = visits(listed);
+  const underLine = focused.keys.length > 0;
+
+  function isBefore({ at }: Visit): boolean {
+    const order = byPlace(at, focused);
+
+    return order < 0 || (underLine && order === 0);
+  }
+
+  return by === 1
+    ? (shown.find(({ at }) => byPlace(at, focused) >= 0) ?? shown[0])
+    : (shown.findLast(isBefore) ?? shown.at(-1));
 }
 
 // What keys do with focus in a comment pending under its line.

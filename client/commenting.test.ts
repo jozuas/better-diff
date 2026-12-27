@@ -185,6 +185,7 @@ test("lines that can't be commented on, or aren't there, have nothing to comment
     pointer: undefined,
     onComment: undefined,
     thread: undefined,
+    place: undefined,
     onLines: undefined,
   };
 

@@ -10,6 +10,7 @@ import { useCommentStyles } from "./comment-styles";
 import type { CommentTarget, Editing, ReviewComment } from "./comments";
 import { KeyboardFocusContext } from "./focus";
 import { commentsMark, usePageMenu } from "./keyboard";
+import { lineMark } from "./marked";
 import { PendingComment } from "./pending-comment";
 import { PullThreadCard } from "./pull-thread";
 import { ReviewContext } from "./review-context";
@@ -100,6 +101,8 @@ function NewComment({ editing, onLines, ...shown }: NewCommentProps): ReactEleme
 interface CommentThreadProps {
   // Undefined under a line that has none.
   thread: Thread | undefined;
+  // Where the line is among those of its file in the worktree.
+  place: number | undefined;
   // Moves focus back to the lines a comment's on, or without one, to their hunk's bar.
   onLines: ((comment?: CommentTarget) => void) | undefined;
   // How far from the left of the line its text starts.
@@ -114,7 +117,14 @@ interface ShownThreadProps extends CommentThreadProps {
 
 // The pull request's threads, the comments, and a new one being written. Pressing the pointer in them,
 // or a right click, is theirs, rather than the lines'.
-function ShownThread({ thread, onLines, review, indent, theme }: ShownThreadProps): ReactElement {
+function ShownThread({
+  thread,
+  place = 0,
+  onLines,
+  review,
+  indent,
+  theme,
+}: ShownThreadProps): ReactElement {
   const styles = useCommentStyles(theme);
   const id = useId();
   const shown = { review, onLines, theme };
@@ -122,7 +132,11 @@ function ShownThread({ thread, onLines, review, indent, theme }: ShownThreadProp
   usePageMenu(id);
 
   return (
-    <View nativeID={id} dataSet={commentsMark} style={[styles.thread, { paddingLeft: indent }]}>
+    <View
+      nativeID={id}
+      dataSet={{ ...commentsMark, ...lineMark(place) }}
+      style={[styles.thread, { paddingLeft: indent }]}
+    >
       {thread.pullThreads.map((on) => (
         <PullThreadCard key={on.thread.id} on={on} {...shown} />
       ))}

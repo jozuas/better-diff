@@ -12,6 +12,7 @@ import type { Hint } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import type { CommandIn } from "./keymap";
+import { visitMark } from "./marked";
 import { ShowBoxContext } from "./show-box";
 import type { Revealing } from "./visiting";
 
@@ -91,6 +92,7 @@ export function UnderLineBox<In extends "comment" | "thread">({
     <View
       ref={box}
       nativeID={id}
+      dataSet={visitMark(shown)}
       tabIndex={-1}
       role="group"
       accessibilityLabel={label}

@@ -1,6 +1,7 @@
 import type { PlaceBetween, PullThread, ThreadPlace } from "../shared/pull-threads";
 import type { CommentTarget } from "./comments";
 import type { Between } from "./committed-files";
+import type { FilePlace } from "./file-place";
 import type { CommentKey, FileInto } from "./focus-into";
 import type { GroupName } from "./groups";
 import { versionOf } from "./numbering";
@@ -141,6 +142,11 @@ function lineOf({ place, target }: ListedThread): number {
   return order ?? target?.line ?? Number.MAX_SAFE_INTEGER;
 }
 
+// Where the thread is, in the file whose diff shows it, if one does.
+export function placeOf(listed: ListedThread): FilePlace {
+  return { path: listed.file?.path ?? listed.path, line: lineOf(listed) };
+}
+
 // The pull request's threads, as the review lists them, by where each is here, by its ID, and the
 // files the groups list, once they are, and where it is in the commits selected in Commits, if any
 // are: those that aren't resolved first, then the others, each by file, by its path, and in the order
@@ -175,8 +181,10 @@ export function unresolvedOf(listed: readonly ListedThread[]): number {
 
 // The threads that keys visit, those that aren't resolved, each where a diff shows it.
 export function visitableThreads(listed: readonly ListedThread[]): Visitable[] {
-  return listed.flatMap(({ thread, file }) =>
-    thread.isResolved ? [] : [{ key: threadKey(thread), file }],
+  return listed.flatMap((each) =>
+    each.thread.isResolved
+      ? []
+      : [{ key: threadKey(each.thread), file: each.file, at: placeOf(each) }],
   );
 }
 

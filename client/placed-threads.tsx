@@ -12,6 +12,7 @@ import { KeyboardFocusContext } from "./focus";
 import { useTakenPlace } from "./focus-return";
 import type { OpenFile } from "./groups";
 import { KeyHintsContext } from "./hint-store";
+import { useVisits } from "./marked";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import { inCommitsQuery, placesQuery } from "./pull-queries";
@@ -27,7 +28,7 @@ import type { InCommits } from "./pull-threads";
 import { KeptRepliesContext, repliesOn } from "./replying";
 import type { ReviewKeys } from "./review-keys";
 import type { Opens } from "./review-list";
-import { revealer, visiting } from "./visiting";
+import { revealer } from "./visiting";
 import type { Revealing } from "./visiting";
 import { useLatest } from "./web";
 
@@ -119,8 +120,9 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
     [threads, places, opens, inCommits],
   );
 
-  const latest = useLatest({ listed: visitableThreads(listed), onOpen, pullRequest, onResolve });
-  const visits = useMemo(() => visiting(focus, () => latest.current), [focus, latest]);
+  const latest = useLatest({ onOpen, pullRequest, onResolve });
+  const visits = useVisits({ listed: visitableThreads(listed), onOpen });
+
   const reveal = useMemo(() => revealer(focus, setRevealing), [focus]);
 
   const onGone = useTakenPlace(listed);

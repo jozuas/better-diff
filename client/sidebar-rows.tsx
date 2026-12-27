@@ -16,6 +16,7 @@ import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands, useContextMenu, useKeys } from "./keyboard";
 import type { CommandIn } from "./keymap";
+import { fileMark } from "./marked";
 import { headingLabel } from "./marks";
 import type { Point } from "./menu";
 import { lookOf } from "./reveal";
@@ -154,7 +155,7 @@ function RowOfFile({
   );
 
   return (
-    <View role="listitem" nativeID={id}>
+    <View role="listitem" nativeID={id} dataSet={fileMark(path)}>
       <Hinted
         focused={focused}
         hints={() =>

@@ -22,6 +22,7 @@ import { FileBar } from "./file-bar";
 import { KeyboardFocusContext } from "./focus";
 import type { OpenFile } from "./groups";
 import { useFocusOnPress } from "./keyboard";
+import { fileMark } from "./marked";
 import { isMarked, MarksContext } from "./marks";
 import { Queried } from "./queried";
 import type { Selected } from "./tab-state";
@@ -114,7 +115,7 @@ function DiffOfFile({
   useFocusOnPress(pressed, view, focus);
 
   return (
-    <View nativeID={pressed} style={styles.file}>
+    <View nativeID={pressed} dataSet={fileMark(file.path)} style={styles.file}>
       {above}
       <FileBar
         file={file}

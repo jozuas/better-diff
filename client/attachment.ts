@@ -12,6 +12,7 @@ import {
 } from "./branch-review";
 import type { Branch, BranchDiff, InWorktree } from "./branch-review";
 import type { NumberedFile, ReviewComment } from "./comments";
+import { placeAmong, placeOfLine } from "./file-place";
 import { everyLine } from "./lines";
 import { locate, sentOf } from "./located";
 import type { Located, ReviewAttachment, SentComment } from "./located";
@@ -46,12 +47,13 @@ type DiffOf = (file: CommentedFile) => ReadDiff | undefined;
 // for a line of the merge base, which it goes from, at the commit.
 export type ShownIn = { diff: CommentedFile["diff"] } | { diff: "committed"; from: string };
 
-// Where a pending comment's line is, which diff has it, and what the review sends of it, and of what:
-// of the uncommitted changes, where one of their diffs has the line, or of the branch against the
-// base, by its name, where the branch's has it.
+// Where a pending comment's line is, which diff has it, where that comes among the file's lines in the
+// worktree, and what the review sends of it, and of what: of the uncommitted changes, where one of
+// their diffs has the line, or of the branch against the base, by its name, where the branch's has it.
 interface Sent {
   located: Located;
   shownIn: ShownIn;
+  order: number;
   base: string | null;
   sent: SentComment;
 }
@@ -111,10 +113,10 @@ function unsentFor(unsent: Unsent): Placement {
 // has its line, and none where that doesn't.
 function sentOfBranch(
   located: Located | undefined,
-  shownIn: ShownIn,
+  shown: Pick<Sent, "shownIn" | "order">,
   base: string,
 ): Placement | undefined {
-  return located && { located, shownIn, base, sent: sentOf(located) };
+  return located && { located, ...shown, base, sent: sentOf(located) };
 }
 
 // Where the comment, on the lines its lines are in its file's versions now, one of them the merge
@@ -131,7 +133,17 @@ function committedPlacement(
   const inWorktree = uncommitted.flatMap((diff) => [...diff.inWorktree]);
   const located = onMergeBase(committed, target, inWorktree);
 
-  return sentOfBranch(located, { diff: "committed", from }, base) ?? unsentFor("gone");
+  if (located === undefined) {
+    return unsentFor("gone");
+  }
+
+  const ofHead = new Map(inWorktree);
+
+  const order = placeAmong(located.lines, located.at, ({ newNumber }) =>
+    newNumber === undefined ? undefined : ofHead.get(newNumber),
+  );
+
+  return { located, shownIn: { diff: "committed", from }, order, base, sent: sentOf(located) };
 }
 
 // Where the comment, on the lines its lines are in its file's versions now, is in the file's
@@ -160,14 +172,14 @@ function uncommittedPlacement(
   }
 
   const { diff, located, inWorktree } = placed;
-  const shownIn = { diff };
+  const shown = { shownIn: { diff }, order: placeOfLine(located.lines, located.at, located) };
 
   const ofBranch =
     committed === undefined
       ? undefined
-      : sentOfBranch(locatedInBranch(committed, located, inWorktree), shownIn, committed.base);
+      : sentOfBranch(locatedInBranch(committed, located, inWorktree), shown, committed.base);
 
-  return ofBranch ?? { located, shownIn, base: null, sent: sentOf(located) };
+  return ofBranch ?? { located, ...shown, base: null, sent: sentOf(located) };
 }
 
 // Where the comment's line is in the diffs of its file, its lines placed on those their lines are in

@@ -260,8 +260,16 @@ test("keys visit the threads that aren't resolved, each by its ID on GitHub, whe
   );
 
   expect(visitableThreads(listed)).toStrictEqual([
-    { key: "thread:t1", file: { group: "modified", path: "a.txt" } },
-    { key: "thread:t2", file: undefined },
+    {
+      key: "thread:t1",
+      file: { group: "modified", path: "a.txt" },
+      at: { path: "a.txt", line },
+    },
+    {
+      key: "thread:t2",
+      file: undefined,
+      at: { path: "a.txt", line: Number.MAX_SAFE_INTEGER },
+    },
   ]);
   expect(threadKey({ id: "t1" })).toBe("thread:t1");
   expect(unresolvedOf(listed)).toBe(2);

@@ -1,6 +1,7 @@
 import { anchored } from "./anchors";
 import { rangeOf, shownOn, targetOf } from "./comments";
 import type { CommentTarget, NumberedFile } from "./comments";
+import { placeOfLine } from "./file-place";
 import type { Cursor } from "./line-cursor";
 import type { IndexedLine, NumberedLine } from "./lines";
 import { isSameLine, versionOf } from "./numbering";
@@ -56,12 +57,14 @@ export function commentedBy(
 }
 
 // What a line is commented on with, where it can be: what hears the pointer, what starts a comment
-// on it while the pointer is over it, what shows under it, if anything does, and what moves focus
-// from a comment under it back to the lines the comment's on.
+// on it while the pointer is over it, what shows under it, if anything does, and where that is among
+// the lines of the file in the worktree, and what moves focus from a comment under it back to the
+// lines the comment's on.
 export interface LineComments {
   pointer: PointerHandlers | undefined;
   onComment: (() => void) | undefined;
   thread: Thread | undefined;
+  place: number | undefined;
   onLines: ((comment?: CommentTarget) => void) | undefined;
 }
 
@@ -69,6 +72,7 @@ const uncommented: LineComments = {
   pointer: undefined,
   onComment: undefined,
   thread: undefined,
+  place: undefined,
   onLines: undefined,
 };
 
@@ -118,6 +122,7 @@ export function commentsOn(
           }
         : undefined,
     thread,
+    place: thread && placeOfLine(commented.lines, shown.index, file),
     onLines: (comment) => {
       commented.onEnter(
         comment === undefined

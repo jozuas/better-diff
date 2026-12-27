@@ -115,3 +115,52 @@ test("a comment whose line is one of the merge base is marked as on the base, by
     ["2\u20133 on origin/main", "Show lines 2\u20133 of a.txt"],
   ]);
 });
+
+test("each comment's place among its file's lines is its line's number in the worktree, whatever it's sent of, and where the worktree hasn't its line, after the line before it, and where it's in no diff, where it was made", () => {
+  const onBase = { path: "a.txt", side: "old", base: mergeBase, body: "Why?" } as const;
+
+  const changing = branchOf({
+    path: "a.txt",
+    hunks: [hunkOf(1, 1, [" one", "-TWO", "+two", " three"])],
+    head: lines,
+  });
+
+  const placed = reviewList(
+    [
+      { ...onBase, line: 1, id: 1 },
+      { ...onBase, line: 2, id: 2 },
+      commentOn("a.txt", 3, 3),
+      commentOn("a.txt", 4, 1),
+      commentOn("a.txt", 5, 99),
+    ],
+    diffOf,
+    changing,
+  ).flatMap((file) => file.comments);
+
+  expect(new Map(placed.map(({ comment, order }) => [comment.id, order]))).toStrictEqual(
+    new Map([
+      [4, 1],
+      [5, 99],
+      [1, 2],
+      [2, 2.5],
+      [3, 3],
+    ]),
+  );
+});
+
+test("a comment on a line of HEAD the worktree has removed is placed between the lines around it there", () => {
+  const removed = [hunkOf(1, 1, [" one", "-two", " three"])];
+
+  const [file] = reviewList(
+    [{ path: "a.txt", side: "old", line: 2, id: 1, body: "Why?" }],
+    ({ diff, path }) => ({
+      ...{
+        staged: { kind: "unchanged" as const, hunks: [] },
+        unstaged: { kind: "text" as const, hunks: removed },
+      }[diff],
+      review: { path, staged: [], unstaged: removed },
+    }),
+  );
+
+  expect(file?.comments.map(({ order }) => order)).toStrictEqual([1.5]);
+});

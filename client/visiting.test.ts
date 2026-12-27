@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import type { FocusedAt } from "./file-place";
 import type { KeyboardFocus } from "./focus";
 import type { OpenFile } from "./groups";
 import type { Visitable } from "./review-keys";
@@ -37,15 +38,18 @@ function noted() {
   };
 }
 
+// As while focus is nowhere the files are.
+function noFocus(): undefined {}
+
 test("keys move focus from what was last visited to the next, opening the file whose diff shows it, and say whether there was one", () => {
   const { done, focus, onOpen } = noted();
 
   let listed: Visitable[] = [
-    { key: 1, file: first },
-    { key: "thread:1", file: second },
+    { key: 1, file: first, at: { path: "a.txt", line: 1 } },
+    { key: "thread:1", file: second, at: { path: "b.txt", line: 1 } },
   ];
 
-  const { onStep, onVisit } = visiting(focus, () => ({ listed, onOpen }));
+  const { onStep, onVisit } = visiting(focus, () => ({ listed, onOpen }), noFocus);
 
   expect([onStep(1), onStep(1)]).toStrictEqual([true, true]);
   expect(done).toStrictEqual([
@@ -65,6 +69,80 @@ test("keys move focus from what was last visited to the next, opening the file w
   done.length = 0;
 
   expect([onStep(1), done]).toStrictEqual([false, []]);
+});
+
+// Comments, each on the first line of its file, whose IDs are given with the files' paths.
+function commentsIn(...files: readonly (readonly [key: number, path: string])[]): Visitable[] {
+  return files.map(([key, path]) => ({
+    key,
+    file: { group: "modified", path },
+    at: { path, line: 1 },
+  }));
+}
+
+// What moves focus through those listed, from where it's said to be, and the keys of those it's asked
+// to move to.
+function moving(listed: readonly Visitable[]) {
+  const { focus, onOpen } = noted();
+  const asked: unknown[] = [];
+  let focused: FocusedAt | undefined;
+
+  const visits = visiting(
+    {
+      ...focus,
+      toComment: (key) => {
+        asked.push(key);
+      },
+    },
+    () => ({ listed, onOpen }),
+    () => focused,
+  );
+
+  return {
+    asked,
+    visits,
+    onFocus: (path?: string, ...keys: string[]) => {
+      focused = path === undefined ? undefined : { path, line: 0, keys };
+    },
+  };
+}
+
+test("keys move focus on from the file focus is in, in the order of the files, whichever was visited last, and from that while focus is in none", () => {
+  const { asked, visits, onFocus } = moving(commentsIn([3, "c.txt"], [1, "a.txt"], [2, "b.txt"]));
+
+  visits.onVisit(3);
+  onFocus("b.txt");
+  visits.onStep(1);
+  visits.onVisit(2);
+  onFocus("b.txt");
+  visits.onStep(-1);
+  visits.onVisit(1);
+  onFocus();
+  visits.onStep(1);
+
+  expect(asked).toStrictEqual([2, 1, 2]);
+});
+
+test("keys pressed again before focus has moved go on from where it was asked to move", () => {
+  const { asked, visits, onFocus } = moving(commentsIn([1, "a.txt"], [2, "b.txt"], [3, "c.txt"]));
+
+  onFocus("a.txt");
+  visits.onStep(1);
+  visits.onStep(1);
+  visits.onStep(1);
+  visits.onStep(-1);
+
+  expect(asked).toStrictEqual([1, 2, 3, 2]);
+
+  asked.length = 0;
+  visits.onVisit(2);
+  visits.onStep(1);
+  onFocus("a.txt", "thread:9");
+  visits.onStep(1);
+  onFocus("b.txt");
+  visits.onStep(1);
+
+  expect(asked).toStrictEqual([1, 1, 2]);
 });
 
 test("the review shows a comment or a thread in the view of its file alone, which it opens, with focus once the review has closed, and it stands out for three seconds", () => {

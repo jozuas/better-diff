@@ -5,6 +5,7 @@ import { bodyOf } from "../shared/review";
 import { idAfter } from "./comments";
 import type { CommentKey } from "./focus-into";
 import type { WrittenNowhere } from "./placing";
+import { placeOf } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
 import type { Visitable } from "./review-keys";
 import type { ThreadOnLines } from "./under-line";
@@ -178,17 +179,18 @@ export function repliesOf(
   };
 }
 
-// The replies pending to the threads the review lists, as keys visit them after the comments, each in
-// the diff that shows its thread, if one does, and it isn't folded there.
+// The replies pending to the threads the review lists, as keys visit them, each in the diff that shows
+// its thread, if one does, and it isn't folded there.
 export function visitableReplies(
   listed: readonly ListedThread[],
   folded: ReadonlySet<string>,
   to: Replies["to"],
 ): Visitable[] {
-  return listed.flatMap(({ thread, file }) =>
-    to(thread.id).map(({ id }) => ({
+  return listed.flatMap((each) =>
+    to(each.thread.id).map(({ id }) => ({
       key: replyKey(id),
-      file: folded.has(thread.id) ? undefined : file,
+      file: folded.has(each.thread.id) ? undefined : each.file,
+      at: placeOf(each),
     })),
   );
 }

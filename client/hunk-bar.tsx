@@ -9,6 +9,7 @@ import type { Controls } from "./actions";
 import { barCommand, fileBarActions, hunkBarOf, lineBarOf, lineCommand } from "./bar-commands";
 import { useBarFocus } from "./bar-focus";
 import type { NumberedFile } from "./comments";
+import { placeInHunk } from "./file-place";
 import { KeyboardFocusContext } from "./focus";
 import type { HunkEnd } from "./focus";
 import { HunkBarContent } from "./hunk-buttons";
@@ -22,6 +23,7 @@ import type { Cursor } from "./line-cursor";
 import { enteredAt, selectCursor } from "./line-keys";
 import type { LinePage } from "./line-keys";
 import type { RunShown } from "./lines";
+import { lineMark } from "./marked";
 import type { PointedHunk } from "./pointed";
 import { hunkRevealed } from "./reveal";
 import { unchangedAction } from "./runs";
@@ -167,6 +169,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
     version,
     fileVersion,
     file,
+    commented,
     fileIndex,
     view,
     selection,
@@ -200,6 +203,11 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
   const revealed = hunkRevealed(index, pointedAt, focused, selection?.hunk);
   const focus = useContext(KeyboardFocusContext);
   const lines = useLineSelection(props);
+
+  const place = useMemo(
+    () => placeInHunk(hunk, selection, commented),
+    [hunk, selection, commented],
+  );
 
   useStuckAt(id, stuckBelow);
   useInsetFocusRing(id);
@@ -293,6 +301,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
   return (
     <HunkFocus
       nativeID={id}
+      dataSet={lineMark(place)}
       index={index}
       file={file}
       fileIndex={fileIndex}

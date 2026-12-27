@@ -121,6 +121,7 @@ function ThreadsRow({ comments, theme, styles }: ThreadsRowProps): ReactElement 
         <View key={side} style={[styles.half, styles[side]]}>
           <CommentThread
             thread={comments[side].thread}
+            place={comments[side].place}
             onLines={comments[side].onLines}
             indent={fonts.number + textPadding}
             theme={theme}
@@ -167,7 +168,7 @@ function InlineRows({
   return lines.slice(start, end).flatMap((line, at) => {
     const index = start + at;
     const key = lineKey(line);
-    const { pointer, onComment, thread, onLines } = commentsOn(commented, { index, line });
+    const { pointer, onComment, thread, place, onLines } = commentsOn(commented, { index, line });
 
     return [
       <DiffLine
@@ -186,6 +187,7 @@ function InlineRows({
       <CommentThread
         key={`${key} comments`}
         thread={thread}
+        place={place}
         onLines={onLines}
         indent={2 * fonts.number + textPadding}
         theme={theme}

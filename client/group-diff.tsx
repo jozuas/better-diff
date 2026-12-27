@@ -30,6 +30,7 @@ import { GroupFileDiff } from "./group-file-diff";
 import { diffOf, listedFiles } from "./groups";
 import type { GroupName, Open, OpenFile } from "./groups";
 import { restingView, useFocusOnPress } from "./keyboard";
+import { fileMark } from "./marked";
 import { Queried } from "./queried";
 import { filesToRender, linesShown, stillRendered } from "./rendering";
 import { ReviewedInGroup } from "./reviewed-in-group";
@@ -264,7 +265,7 @@ function GroupFiles({
                     controls={controls}
                     theme={theme}
                   />,
-                  <View key={`diff ${shown.path}`}>
+                  <View key={`diff ${shown.path}`} dataSet={fileMark(shown.path)}>
                     <View nativeID={fileId(view, index)} />
                     {index < rendered ? (
                       <GroupFileDiff

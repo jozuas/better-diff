@@ -1,9 +1,11 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
+import { byPlace } from "./file-place";
+import type { FilePlace } from "./file-place";
 import type { CommentKey } from "./focus-into";
 import type { NumberedLine } from "./lines";
-import { visitAfter, visitOf, visitable } from "./review-keys";
+import { inPlaces, visitAfter, visitFrom, visitOf, visitable } from "./review-keys";
 import type { Visitable, Visited } from "./review-keys";
 import type { ListedComment, Placed } from "./review-list";
 
@@ -23,11 +25,12 @@ const line: NumberedLine = {
   newNumber: 1,
 };
 
-// The comment with the ID on the file at the path, and where its line is in the file's diffs.
+// The comment with the ID on the file at the path, and where its line is in the file's diffs, and
+// among the file's lines, which is at its ID.
 function on([path, id, placed]: readonly [string, number, Placed]): ListedComment {
   const target = { path, side: "new" as const, line: 1 };
 
-  return { comment: { ...target, id, body: "" }, target, placed, base: null };
+  return { comment: { ...target, id, body: "" }, target, placed, order: id, base: null };
 }
 
 // The key of a comment, a thread or a reply, of a few IDs, so that one of each often has the same.
@@ -42,10 +45,17 @@ const openFile = fc.record({
   path: fc.constantFrom("a.txt", "b.txt", "c.txt"),
 });
 
+// A place in one of few files, at one of few of its lines, or between two, so that several are often
+// at the same.
+const at: fc.Arbitrary<FilePlace> = fc.record({
+  path: fc.constantFrom("a.txt", "b.txt", "c.txt"),
+  line: fc.constantFrom(1, 1.5, 2, 3),
+});
+
 // What the review lists, in no order of its keys, each shown by a diff or not, and the keys of
 // those one shows.
 const listed = fc
-  .uniqueArray(fc.record({ key, file: fc.option(openFile, { nil: undefined }) }), {
+  .uniqueArray(fc.record({ key, file: fc.option(openFile, { nil: undefined }), at }), {
     maxLength: 8,
     selector: (each) => each.key,
   })
@@ -127,19 +137,97 @@ test("a comment is visited by its ID, in the file whose diff has its line, in th
   ];
 
   expect(visitable(comments, files)).toStrictEqual([
-    { key: 4, file: { group: "staged", path: "a.txt" } },
-    { key: 5, file: undefined },
-    { key: 6, file: undefined },
-    { key: 7, file: undefined },
+    { key: 4, file: { group: "staged", path: "a.txt" }, at: { path: "a.txt", line: 4 } },
+    { key: 5, file: undefined, at: { path: "a.txt", line: 5 } },
+    { key: 6, file: undefined, at: { path: "b.txt", line: 6 } },
+    { key: 7, file: undefined, at: { path: "unlisted.txt", line: 7 } },
   ]);
-  expect(visitable(comments.slice(0, 1))).toStrictEqual([{ key: 4, file: undefined }]);
+  expect(visitable(comments.slice(0, 1))).toStrictEqual([
+    { key: 4, file: undefined, at: { path: "a.txt", line: 4 } },
+  ]);
 });
 
-test("the one visited has its place among those listed, and the file it's visited in", () => {
-  const staged = { key: 4, file: { group: "staged", path: "a.txt" } } as const;
+const place = { path: "a.txt", line: 1 };
 
-  expect(visitAfter([{ key: 3, file: undefined }, staged], undefined, 1)).toStrictEqual({
+test("the one visited has its place among those listed, and the file it's visited in", () => {
+  const staged = { key: 4, file: { group: "staged", path: "a.txt" }, at: place } as const;
+
+  expect(visitAfter([{ key: 3, file: undefined, at: place }, staged], undefined, 1)).toStrictEqual({
     ...staged,
     index: 1,
   });
+});
+
+// The key of what one step visits from where focus is, of those listed.
+function stepped(
+  all: readonly Visitable[],
+  from: FilePlace,
+  by: 1 | -1,
+  keys: readonly string[] = [],
+): CommentKey | undefined {
+  return visitFrom(all, { ...from, keys }, by)?.key;
+}
+
+test("keys visit what's listed by file, by its path, and in the order of its lines, and on one line in the order listed", () => {
+  fc.assert(
+    fc.property(listed, ({ all }) => {
+      const ordered = inPlaces(all);
+
+      const kept = all.flatMap((one, index) =>
+        all.slice(index + 1).map((other) => [one, other] as const),
+      );
+
+      expect(new Set(ordered)).toStrictEqual(new Set(all));
+
+      for (const [one, other] of kept) {
+        expect(ordered.indexOf(one) < ordered.indexOf(other)).toBe(byPlace(one.at, other.at) <= 0);
+      }
+    }),
+  );
+});
+
+test("with focus in a file, or on a line, a key goes to the first from there on that a diff shows, as though that were listed where focus is, and with Shift to the last before it, from either end on to the other", () => {
+  fc.assert(
+    fc.property(listed, at, ({ all }, from) => {
+      const focused = { key: 0, file: undefined, at: from };
+      const ahead = inPlaces([focused, ...all]);
+
+      expect(stepped(inPlaces(all), from, 1)).toBe(walked(ahead, [1], visitOf(ahead, 0))[0]);
+      expect(stepped(inPlaces(all), from, -1)).toBe(walked(ahead, [-1], visitOf(ahead, 0))[0]);
+    }),
+  );
+});
+
+test("with focus in one of those listed, or in what's in it, keys go on from that, wherever others are", () => {
+  fc.assert(
+    fc.property(listedWithOne, at, ({ all, one }, from) => {
+      const visited = visitOf(all, one);
+
+      for (const by of [1, -1] as const) {
+        expect(stepped(all, from, by, ["reply:0", String(one)])).toBe(
+          walked(all, [by], visited)[0],
+        );
+      }
+    }),
+  );
+});
+
+test("with focus in something under a line that isn't one of those listed, as in a resolved thread, a key goes to the first on that line or after it, and with Shift to the last on it or before it", () => {
+  const file = { group: "modified", path: "a.txt" } as const;
+
+  const all = [1, 2, 2, 3].map((each, index) => ({
+    key: index + 1,
+    file,
+    at: { path: "a.txt", line: each },
+  }));
+
+  expect(stepped(all, { path: "a.txt", line: 2 }, 1, ["thread:t9"])).toBe(2);
+  expect(stepped(all, { path: "a.txt", line: 2 }, -1, ["thread:t9"])).toBe(3);
+  expect(stepped(all, { path: "a.txt", line: 2.5 }, -1, ["thread:t9"])).toBe(3);
+  expect(stepped(all, { path: "a.txt", line: 2 }, -1)).toBe(1);
+  expect(stepped(all, { path: "a.txt", line: 9 }, 1, ["thread:t9"])).toBe(1);
+});
+
+test("keys go nowhere from anywhere where none are listed", () => {
+  expect(stepped([], { path: "a.txt", line: 2 }, 1)).toBeUndefined();
 });

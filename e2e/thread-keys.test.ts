@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { heading, hint, hunkBar, selectionOf, strip } from "./keyboard";
-import { box, openFile } from "./panel";
+import { box, button, openFile, selectLines } from "./panel";
 import { changeA, changeAAndB, messageBox, review, saveWithEnter } from "./review";
 import {
   answerGitHub,
@@ -82,6 +82,47 @@ test("T and Shift+T, and on a thread the arrows, move focus through the unresolv
 
   await expect(hunkBar(page, "a.txt")).toBeFocused();
   await expect.poll(selectionOf(page)).toStrictEqual(["alpha"]);
+});
+
+test("T and Shift+T go on from the file or the line focus is in, wherever they went last, and from there only while focus is in no file", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeAAndB(repository);
+  writeFile(repository, "c.txt", "one\n");
+  await answerGitHub(page, [
+    { thread: threadBy("linus"), place: onSide("new", 1, "c.txt") },
+    { thread: threadBy("ken"), place: onSide("new", 2, "b.txt") },
+    { thread: threadBy("ada"), place: onSide("new", 5) },
+    { thread: threadBy("grace"), place: onLine(2) },
+  ]);
+  await app.openPanel();
+  await openFile(page, "UNTRACKED FILES (1)", "c.txt");
+  await page.keyboard.press("t");
+
+  await expect(threadOf(page, "linus")).toBeFocused();
+
+  await button(page, "b.txt").focus();
+  await page.keyboard.press("t");
+
+  await expect(threadOf(page, "ken")).toBeFocused();
+
+  await button(page, "b.txt").focus();
+  await page.keyboard.press("Shift+T");
+
+  await expect(threadOf(page, "ada")).toBeFocused();
+
+  await heading(page, "UNTRACKED FILES (1)").focus();
+  await page.keyboard.press("t");
+
+  await expect(threadOf(page, "ken")).toBeFocused();
+
+  await openFile(page, "MODIFIED FILES (2)", "a.txt");
+  await selectLines(page, "bravo");
+  await page.keyboard.press("t");
+
+  await expect(threadOf(page, "ada")).toBeFocused();
 });
 
 test("T shows a thread taller than the view from its top, under the bars", async ({

@@ -246,7 +246,7 @@ test("a reply's written to its own thread, where it was started, and a thread it
 
 const files = { modified: ["a.txt"], untracked: [], staged: [], committed: [] };
 
-test("keys visit the replies after one another in the order their threads are listed, each where its thread shows, but not in one that's folded", () => {
+test("keys visit the replies in the order their threads are listed, each where its thread shows, but not in one that's folded", () => {
   const listed = listedThreads(
     [pullThread({ id: "t1" }), pullThread({ id: "t2" }), pullThread({ id: "t3" })],
     new Map([
@@ -263,13 +263,13 @@ test("keys visit the replies after one another in the order their threads are li
     replyOf({ id: 4, thread: "t1" }),
   ]).now();
 
-  const shown = { group: "modified", path: "a.txt" };
+  const shown = { file: { group: "modified", path: "a.txt" }, at: { path: "a.txt", line: 1 } };
 
   expect(visitableReplies(listed, new Set(["t2"]), to)).toStrictEqual([
-    { key: "reply:2", file: shown },
-    { key: "reply:4", file: shown },
-    { key: "reply:1", file: undefined },
-    { key: "reply:3", file: undefined },
+    { key: "reply:2", ...shown },
+    { key: "reply:4", ...shown },
+    { key: "reply:1", file: undefined, at: { path: "a.txt", line: 2 } },
+    { key: "reply:3", file: undefined, at: { path: "a.txt", line: Number.MAX_SAFE_INTEGER } },
   ]);
   expect(replyKey(4)).toBe("reply:4");
 });
