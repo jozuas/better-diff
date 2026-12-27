@@ -20,16 +20,19 @@ export function PostingNote({ attempts, theme }: PostingNoteProps): ReactElement
   const fonts = useContext(FontSizesContext);
 
   const style = useMemo(
-    () => ({ fontSize: fonts.small, color: theme.colors.foregroundMuted }),
+    () => ({ flexShrink: 1, fontSize: fonts.small, color: theme.colors.foregroundMuted }),
     [theme, fonts],
   );
 
   const said = progressSaid(pullRequest, attempts);
 
   return said === undefined ? null : (
-    <View role="status" style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+    <View
+      role="status"
+      style={{ flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%" }}
+    >
       <ActivityIndicator size={fonts.small} color={theme.colors.foregroundMuted} />
-      <Text selectable={false} style={style}>
+      <Text selectable={false} numberOfLines={1} style={style}>
         {said}
       </Text>
     </View>
