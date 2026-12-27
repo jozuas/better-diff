@@ -236,7 +236,6 @@ test("N goes on to comments on lines the branch added by their files' lines, and
   await expect(messageBox(opened)).toBeFocused();
 
   await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
 
   await expect(pending(opened, "Why first?")).toBeFocused();
 

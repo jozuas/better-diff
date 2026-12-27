@@ -185,7 +185,7 @@ test("the review says how to sign in until GitHub's read again, and why else not
   page,
   repository,
 }) => {
-  const signedOut = "Nothing was posted. Sign in with `gh auth login --hostname github.com`";
+  const signedOut = "Nothing was posted. Sign in with gh auth login --hostname github.com";
 
   commitTwice(repository);
 
