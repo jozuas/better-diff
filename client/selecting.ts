@@ -17,6 +17,20 @@ export function uncommittedCount(
   return new Set(worktreeGroups.flatMap((group) => changes[group])).size;
 }
 
+// What a row of changes says.
+export interface ChangesText {
+  label: string;
+  // How many files they change, at its end, if any.
+  files: string | undefined;
+  // Under it, the commits they may be in that aren't here, where none are here.
+  missing?: string;
+}
+
+// The same, as it's called.
+export function changesLabel({ label, missing }: ChangesText): string {
+  return missing === undefined ? label : `${label}, ${missing}`;
+}
+
 // How many files changes change, as their row says at its end.
 function filesCount(count: number): string {
   return count === 1 ? "1 file" : `${count} files`;
@@ -24,23 +38,29 @@ function filesCount(count: number): string {
 
 // What the row of the uncommitted changes says: that they're there, with how many files they
 // change at its end, or that there are none.
-export function uncommittedText(count: number): { label: string; files: string | undefined } {
+export function uncommittedText(count: number): ChangesText {
   return count === 0
     ? { label: "No uncommitted changes", files: undefined }
     : { label: "Uncommitted changes", files: filesCount(count) };
 }
 
 // What the row of the changes since the last review says, as that of the uncommitted changes does, or
-// since threads were last sent to an agent, where they were after it.
+// since threads were last sent to an agent, where they were after it. Where nothing here has changed,
+// but commits are missing, it says which, rather than that there are no changes.
 export function sinceReviewText(
   count: number,
   how: ReviewMade["how"] | undefined,
-): { label: string; files: string | undefined } {
+  missing: string | undefined,
+): ChangesText {
   const since = `since ${lastCalled(how)}`;
 
-  return count === 0
+  if (count > 0) {
+    return { label: `Changes ${since}`, files: filesCount(count) };
+  }
+
+  return missing === undefined
     ? { label: `No changes ${since}`, files: undefined }
-    : { label: `Changes ${since}`, files: filesCount(count) };
+    : { label: `Changes ${since}`, files: undefined, missing };
 }
 
 // Whether there are uncommitted changes that Files doesn't list as such, as while something else is

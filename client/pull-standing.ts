@@ -1,4 +1,6 @@
+import type { PullApart } from "../shared/pull-apart";
 import type { PullReview, ThreadsRead } from "../shared/pull-threads";
+import { behindSaid } from "./pull-apart";
 import type { PullRead } from "./pull-context";
 import { failureSaid, readingSaid } from "./pull-said";
 import { unresolvedOf } from "./pull-threads";
@@ -72,34 +74,31 @@ function threadsSaid(threads: readonly ListedThread[], focused?: string): string
   return [resolved === 1 ? "1 thread resolved" : `All ${resolved} threads resolved`];
 }
 
-function plain(said: readonly (string | undefined)[]): StandingPart[] {
+function parts(said: readonly (string | undefined)[], isWarning: boolean): StandingPart[] {
   return said.flatMap((each) =>
-    each === undefined ? [] : [{ said: each, since: undefined, isWarning: false }],
+    each === undefined ? [] : [{ said: each, since: undefined, isWarning }],
   );
 }
 
+function plain(said: readonly (string | undefined)[]): StandingPart[] {
+  return parts(said, false);
+}
+
 // What the pull request stands at, as the bar under the diff says it, each part only while it's so,
-// with its threads as they're listed, and the one with focus, by its ID: none without a pull request,
-// and until it's read, that it's being read, or why it can't be.
+// with its threads as they're listed, how far its commits and those here are apart, and the thread with
+// focus, by its ID: none without a pull request, and until it's read, that it's being read, or why it
+// can't be. What's wrong comes first, so that it isn't what's cut where there's no room.
 export function standingOf(
   { pullRequest, read, failure }: Pick<PullRead, "pullRequest" | "read" | "failure">,
   threads: readonly ListedThread[],
+  apart: PullApart | null | undefined,
   focused?: string,
 ): StandingPart[] {
   if (pullRequest === undefined) {
     return [];
   }
 
-  const wrong =
-    failure === undefined
-      ? []
-      : [
-          {
-            said: failureSaid(pullRequest, failure).said,
-            since: undefined,
-            isWarning: true,
-          },
-        ];
+  const wrong = parts([failure && failureSaid(pullRequest, failure).said], true);
 
   if (read === undefined) {
     return wrong.length === 0
@@ -114,6 +113,7 @@ export function standingOf(
   return [
     ...plain([`#${pullRequest.number}`]),
     ...wrong,
+    ...parts([behindSaid(apart)], true),
     ...plain([
       becomeOf(read),
       // By others than the viewer, whose own verdict comes after.
@@ -128,6 +128,6 @@ export function standingOf(
 }
 
 // The same, as it's read aloud.
-export function standingLabel(parts: readonly StandingPart[]): string {
-  return parts.map(({ said }) => said).join(", ");
+export function standingLabel(standsAt: readonly StandingPart[]): string {
+  return standsAt.map(({ said }) => said).join(", ");
 }

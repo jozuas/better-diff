@@ -177,8 +177,6 @@ interface RangeBarProps {
   range: string | undefined;
   // What it's called.
   label?: string;
-  // How many lines it takes at most: as many as it needs, unless it's said.
-  lines?: number;
   theme: PluginTheme;
 }
 
@@ -188,14 +186,13 @@ interface RangeBarProps {
 export function RangeBar({
   range,
   label = "Commits shown",
-  lines,
   theme,
 }: RangeBarProps): ReactElement | null {
   const styles = useBarStyles(theme);
 
   return range === undefined ? null : (
     <View role="group" accessibilityLabel={label} style={styles.bar}>
-      <Text selectable numberOfLines={lines} style={styles.range}>
+      <Text selectable style={styles.range}>
         {range}
       </Text>
     </View>

@@ -113,7 +113,7 @@ test("a thread made on a commit someone else has pushed over since is found, onc
   await page.reload();
 
   await expectDown(line(page, "line 36"), threadOf(page, "linus"));
-  await expect(threadOf(page, "linus")).toContainText("Outdated");
+  await expect(threadOf(page, "linus")).toContainText("Changed on GitHub, not here yet");
   expect(gitLines(repository, ["cat-file", "-t", over])).toStrictEqual(["commit"]);
   expect(shownOf(repository)).toStrictEqual(before);
   // Paseo's own fetches empty it as they fail.

@@ -82,13 +82,16 @@ const changes = {
   removed: { line: "Line removed", lines: "Lines removed", by: "Removed" },
 } as const;
 
+// That commits of the pull request that aren't here change the lines a thread's on.
+const changedThere = "Changed on GitHub, not here yet";
+
 // That the lines a thread was on have changed since, and that it's not committed yet, or not pushed,
 // where that's so, or that the pull request's own change of them isn't here yet.
 function changeSaid({ how, by, was }: ThreadChange): string {
   const said = changes[how];
 
   if (by === "unpulled") {
-    return "Not pulled yet";
+    return changedThere;
   }
 
   if (by === null) {
@@ -98,16 +101,25 @@ function changeSaid({ how, by, was }: ThreadChange): string {
   return `${said.by}, not ${by === "uncommitted" ? "committed" : "pushed"}`;
 }
 
-// What a thread's marked as, if anything: how its lines have changed here, or else that it's outdated.
+// What a thread's marked as, if anything: how its lines have changed here, or else that it's outdated,
+// or while they're here as they were, and the pull request has commits that aren't, that those have
+// changed them.
 export function markOf(
   thread: Pick<PullThread, "isOutdated" | "position">,
   place: ThreadPlace | undefined,
+  isBehind: boolean,
 ): string | undefined {
-  if (place?.kind === "lines" && place.change !== undefined) {
+  const isHere = place?.kind === "lines";
+
+  if (isHere && place.change !== undefined) {
     return changeSaid(place.change);
   }
 
-  return isGone(thread) ? "Outdated" : undefined;
+  if (!isGone(thread)) {
+    return undefined;
+  }
+
+  return isHere && isBehind ? changedThere : "Outdated";
 }
 
 // What a thread's called, by who started it.

@@ -61,7 +61,7 @@ test.each([
   ["missing", "Its commit couldn't be fetched"],
   ["unread", "Its file couldn't be read"],
 ] as const)("a thread without a line here, as for %s, says why", (why, said) => {
-  expect(marksOf(nowhere(why), "unresolved")).toStrictEqual([said]);
+  expect(marksOf(nowhere(why), "unresolved", false)).toStrictEqual([said]);
 });
 
 test("a thread says whether it's resolved where the others of its section aren't as it is", () => {
@@ -69,12 +69,16 @@ test("a thread says whether it's resolved where the others of its section aren't
   const open = listedAt(target);
   const sections = ["waiting", "unresolved", "resolved"] as const;
 
-  expect(sections.map((section) => marksOf(resolved, section))).toStrictEqual([
+  expect(sections.map((section) => marksOf(resolved, section, false))).toStrictEqual([
     ["Resolved"],
     ["Resolved"],
     [],
   ]);
-  expect(sections.map((section) => marksOf(open, section))).toStrictEqual([[], [], ["Unresolved"]]);
+  expect(sections.map((section) => marksOf(open, section, false))).toStrictEqual([
+    [],
+    [],
+    ["Unresolved"],
+  ]);
 });
 
 test("a thread the pull request has moved on from says it's outdated, after what else it says", () => {
@@ -86,7 +90,7 @@ test("a thread the pull request has moved on from says it's outdated, after what
     position: { ...position, now: null },
   });
 
-  expect(marksOf({ thread: gone, place: nowhere("gone").place }, "waiting")).toStrictEqual([
+  expect(marksOf({ thread: gone, place: nowhere("gone").place }, "waiting", false)).toStrictEqual([
     "Resolved",
     "Its line is gone",
     "Outdated",
@@ -107,12 +111,11 @@ test("a thread whose lines have changed since says so in its row as it does unde
 
   const thread = pullThread();
 
-  expect(markOf(thread, place)).toBe("Changed, not committed");
-  expect(marksOf({ thread, place }, "unresolved")).toStrictEqual(["Changed, not committed"]);
-  expect(marksOf({ thread: pullThread({ isResolved: true }), place }, "waiting")).toStrictEqual([
-    "Resolved",
-    "Changed, not committed",
-  ]);
+  expect(markOf(thread, place, false)).toBe("Changed, not committed");
+  expect(marksOf({ thread, place }, "unresolved", false)).toStrictEqual(["Changed, not committed"]);
+  expect(
+    marksOf({ thread: pullThread({ isResolved: true }), place }, "waiting", false),
+  ).toStrictEqual(["Resolved", "Changed, not committed"]);
 });
 
 test("a thread with answers says who wrote the last, how it starts, and how many comments there are", () => {
@@ -137,16 +140,16 @@ test("a row's read aloud as all that it shows, with its file's whole path", () =
     ],
   });
 
-  expect(rowLabel(listedAt(target, { thread }), "waiting", true)).toBe(
+  expect(rowLabel(listedAt(target, { thread }), "waiting", true, false)).toBe(
     "grace on line 3 of src/a.txt: Use SCAN, 2 comments, the last by ada, new, Resolved",
   );
 
   const one = pullThread({ comments: [threadComment({ author: "grace", body: "Why?" })] });
 
-  expect(rowLabel(listedAt(lineRange, { thread: one }), "unresolved", false)).toBe(
+  expect(rowLabel(listedAt(lineRange, { thread: one }), "unresolved", false, false)).toBe(
     "grace on lines 1\u20133 of src/a.txt: Why?",
   );
-  expect(rowLabel(listedAt(undefined, { thread: one }), "unresolved", false)).toBe(
+  expect(rowLabel(listedAt(undefined, { thread: one }), "unresolved", false, false)).toBe(
     "grace on src/a.txt: Why?",
   );
 });

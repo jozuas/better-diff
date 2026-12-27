@@ -57,12 +57,19 @@ export function comparedSaid(
     : `With ${compared}, not ${base}`;
 }
 
-// How many commits it is, as that's written, and which of them, and of the pull request's on GitHub,
-// aren't on both sides.
-export function commitsSaid(commits: string, apart: PullApart | null | undefined): string {
-  return [commits, behindText(apart), unpushedText(apart)]
-    .filter((said) => said !== undefined)
-    .join(" \u00B7 ");
+// How many commits it is, as that's written, and which of the pull request's on GitHub aren't here,
+// which is wrong, and which of those here aren't there.
+export function commitsSaid(
+  commits: string,
+  apart: PullApart | null | undefined,
+): { said: string; isWarning: boolean }[] {
+  return [
+    { said: commits, isWarning: false },
+    ...[behindText(apart)].flatMap((said) => (said === undefined ? [] : { said, isWarning: true })),
+    ...[unpushedText(apart)].flatMap((said) =>
+      said === undefined ? [] : { said, isWarning: false },
+    ),
+  ];
 }
 
 // The verdicts, as they're said in turn.

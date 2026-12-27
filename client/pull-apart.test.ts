@@ -3,7 +3,16 @@ import { expect, test } from "vitest";
 
 import type { PullApart } from "../shared/pull-apart";
 import { reviewSent } from "../test/compared";
-import { apartQuery, apartText, behindText, emptyText, unpushedText } from "./pull-apart";
+import {
+  apartQuery,
+  apartText,
+  behindSaid,
+  behindText,
+  emptyText,
+  isBehind,
+  missingText,
+  unpushedText,
+} from "./pull-apart";
 import { commitsOf } from "./refresh";
 
 const read = { head: "1111aaaa", base: "2222bbbb", unfetched: null };
@@ -65,7 +74,7 @@ test("the panel says how many commits on GitHub aren't here, and how many here a
   ];
 
   expect(
-    known.map((apart) => [behindText(apart), unpushedText(apart), apartText(apart)]),
+    known.map((apart) => [behindText(apart), unpushedText(apart), apartText(apart, false)]),
   ).toStrictEqual([
     [undefined, undefined, undefined],
     ["Commits on GitHub aren't here yet", undefined, "Commits on GitHub aren't here yet"],
@@ -80,6 +89,40 @@ test("the panel says how many commits on GitHub aren't here, and how many here a
       "1 commit on GitHub isn't here yet \u00B7 2 commits aren't pushed yet",
     ],
   ]);
+});
+
+test("which commits aren't here is said shorter among other things, and shorter still at the end of a row", () => {
+  const known: (PullApart | null | undefined)[] = [
+    undefined,
+    { behind: 0, ahead: 1 },
+    null,
+    { behind: 1, ahead: 0 },
+    { behind: 2, ahead: 1 },
+  ];
+
+  expect(
+    known.map((apart) => [isBehind(apart), behindSaid(apart), missingText(apart)]),
+  ).toStrictEqual([
+    [false, undefined, undefined],
+    [false, undefined, undefined],
+    [true, "Commits on GitHub aren't here", "Commits not here"],
+    [true, "1 commit on GitHub isn't here", "1 commit not here"],
+    [true, "2 commits on GitHub aren't here", "2 commits not here"],
+  ]);
+});
+
+test("which commits aren't here isn't said again under a row that says it, but for where some here aren't pushed either", () => {
+  const known = [undefined, { behind: 0, ahead: 1 }, { behind: 2, ahead: 0 }, null];
+
+  expect(known.map((apart) => apartText(apart, true))).toStrictEqual([
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ]);
+  expect(apartText({ behind: 2, ahead: 1 }, true)).toBe(
+    "2 commits on GitHub aren't here yet \u00B7 1 commit isn't pushed yet",
+  );
 });
 
 test("where nothing has changed since the last review, the view says while there are commits on GitHub that aren't here", () => {

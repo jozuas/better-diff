@@ -41,14 +41,16 @@ export function wholeWhere(listed: Pick<ListedThread, "target" | "path">): strin
 
 // What a thread's row is marked with, in the section it's in: that it's resolved, or no longer is, where
 // that section's threads aren't, or are, why it's on no line here, and what the thread's marked as there:
-// how its lines have changed, or that it's on none of the pull request's any more.
+// how its lines have changed, or that it's on none of the pull request's any more, by whether that has
+// commits that aren't here.
 export function marksOf(
   { thread, place }: Pick<ListedThread, "thread" | "place">,
   section: ThreadSection,
+  isBehind: boolean,
 ): string[] {
   const { isResolved } = thread;
   const inPlace = isResolved === (section === "resolved");
-  const mark = markOf(thread, place);
+  const mark = markOf(thread, place, isBehind);
 
   return [
     ...(inPlace ? [] : [isResolved ? "Resolved" : "Unresolved"]),
@@ -125,11 +127,13 @@ export function repliesSaid(
       };
 }
 
-// All that a thread's row says, as it's read aloud.
+// All that a thread's row says, as it's read aloud, by whether the pull request has commits that aren't
+// here.
 export function rowLabel(
   listed: Pick<ListedThread, "thread" | "target" | "path" | "place">,
   section: ThreadSection,
   isNew: boolean,
+  isBehind: boolean,
 ): string {
   const { thread } = listed;
   const replies = repliesSaid(thread);
@@ -138,7 +142,7 @@ export function rowLabel(
     `${starterOf(thread)} on ${whereRead(listed)}: ${threadStart(thread)}`,
     ...(replies === undefined ? [] : [`${replies.count}, the last by ${replies.author}`]),
     ...(isNew ? ["new"] : []),
-    ...marksOf(listed, section),
+    ...marksOf(listed, section, isBehind),
   ].join(", ");
 }
 

@@ -8,6 +8,7 @@ import { FontSizesContext } from "./fonts";
 import { Hoverable, TintLayer } from "./hoverable";
 import { restMark } from "./key-events";
 import { chordOf } from "./keymap";
+import { PullApartContext } from "./pull-apart";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
 import { standingLabel, standingOf } from "./pull-standing";
 import type { StandingPart } from "./pull-standing";
@@ -71,10 +72,11 @@ function Part({ part: { said, since, isWarning }, theme }: PartProps): ReactElem
 function useStanding(): StandingPart[] {
   const pull = useContext(PullReadContext);
   const threads = useContext(PullThreadsContext);
+  const apart = useContext(PullApartContext);
   const focused = useContext(ThreadFocusContext);
   const thread = useSyncExternalStore(focused.subscribe, focused.state);
 
-  return standingOf(pull, threads?.listed ?? [], thread);
+  return standingOf(pull, threads?.listed ?? [], apart, thread);
 }
 
 interface StandingButtonProps {

@@ -17,6 +17,7 @@ import { allOf, commentsShown, withOne } from "./long-threads";
 import { OriginalLines } from "./original-lines";
 import { PendingCard, RangeLabel } from "./pending-card";
 import { PendingReplies } from "./pending-replies";
+import { isBehind, PullApartContext } from "./pull-apart";
 import { PullThreadsContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import { threadKey } from "./pull-threads";
@@ -120,7 +121,7 @@ interface MarksProps extends Pick<ShownProps, "on" | "theme"> {
 // link to it on GitHub.
 function Marks({ on: { thread, place, target }, link, theme }: MarksProps): ReactElement {
   const styles = useCommentStyles(theme);
-  const mark = markOf(thread, place);
+  const mark = markOf(thread, place, isBehind(useContext(PullApartContext)));
 
   return (
     <>

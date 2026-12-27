@@ -91,16 +91,22 @@ test("the changes say what they're compared with only where that isn't the pull 
   ]);
 });
 
-test("the commits are said with which of them, and of the pull request's, aren't on both sides", () => {
+test("the commits are said with which of the pull request's aren't here, as something wrong, and which here aren't there", () => {
+  const commits = { said: "4 commits", isWarning: false };
+
   expect(
     [undefined, { behind: 0, ahead: 0 }, { behind: 2, ahead: 0 }, { behind: 1, ahead: 1 }].map(
       (apart) => commitsSaid("4 commits", apart),
     ),
   ).toStrictEqual([
-    "4 commits",
-    "4 commits",
-    "4 commits \u00B7 2 commits on GitHub aren't here yet",
-    "4 commits \u00B7 1 commit on GitHub isn't here yet \u00B7 1 commit isn't pushed yet",
+    [commits],
+    [commits],
+    [commits, { said: "2 commits on GitHub aren't here yet", isWarning: true }],
+    [
+      commits,
+      { said: "1 commit on GitHub isn't here yet", isWarning: true },
+      { said: "1 commit isn't pushed yet", isWarning: false },
+    ],
   ]);
 });
 

@@ -16,6 +16,8 @@ import { useCommands } from "./keyboard";
 import type { CommandIn } from "./keymap";
 import { lookOf } from "./reveal";
 import { Unpushed } from "./row-marks";
+import { changesLabel } from "./selecting";
+import type { ChangesText } from "./selecting";
 import { withShift } from "./shift";
 import { moreCommits } from "./sidebar-stops";
 import type { ChangesStop } from "./sidebar-stops";
@@ -230,8 +232,7 @@ export function MoreRow({
 
 interface ChangesRowProps {
   stop: ChangesStop;
-  // What it says, and at its end, how many files its changes change, if any.
-  text: { label: string; files: string | undefined };
+  text: ChangesText;
   selected: boolean;
   onSelect: () => void;
   onCommitKey: OnCommitKey;
@@ -240,12 +241,12 @@ interface ChangesRowProps {
 }
 
 // A row of the worktree's changes, at the top of Commits: those uncommitted, or those since the last
-// review, with how many files they change at its end, or that there are none. Pressed, it selects
-// them, so Files lists them. With focus in it, keys move focus on through Commits, and → moves it
-// into the diff of what's open of them.
+// review, with how many files they change at its end, or that there are none, or under it, which
+// commits they may be in aren't here. Pressed, it selects them, so Files lists them. With focus in it,
+// keys move focus on through Commits, and → moves it into the diff of what's open of them.
 export function ChangesRow({
   stop,
-  text: { label, files },
+  text,
   selected,
   onSelect,
   onCommitKey,
@@ -277,18 +278,21 @@ export function ChangesRow({
         ref={buttonRef}
         tabIndex={-1}
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={changesLabel(text)}
         accessibilityState={{ selected }}
-        style={[styles.row, styles[look]]}
+        style={[styles.row, styles[look], commitStyles.changesRow]}
         onPress={onSelect}
         {...handlers}
       >
         <View style={commitStyles.line}>
           <Text numberOfLines={1} style={[styles.path, commitStyles.subject]}>
-            {label}
+            {text.label}
           </Text>
-          {files === undefined ? null : <Text style={commitStyles.detail}>{files}</Text>}
+          {text.files === undefined ? null : <Text style={commitStyles.detail}>{text.files}</Text>}
         </View>
+        {text.missing === undefined ? null : (
+          <Text style={commitStyles.missing}>{text.missing}</Text>
+        )}
       </Pressable>
     </View>
   );

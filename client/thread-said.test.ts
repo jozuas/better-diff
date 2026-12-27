@@ -66,6 +66,7 @@ test("a thread can't be replied to for its conversation being locked only where 
 const { position } = pullThread();
 const nowhere = { ...position, now: null };
 const { unplaced } = { unplaced: undefined };
+const on: ThreadPlace = { kind: "lines", on: [{ path: "a.txt", side: "new", line: 1 }] };
 
 // What a thread's marked as whose lines have been changed or removed, by what.
 function marks(by: ThreadChange["by"], was: ThreadChange["was"]): (string | undefined)[] {
@@ -73,17 +74,28 @@ function marks(by: ThreadChange["by"], was: ThreadChange["was"]): (string | unde
     markOf(
       { isOutdated: true, position: nowhere },
       { kind: "lines", on: [], change: { how, by, instead: [], was } },
+      true,
     ),
   );
 }
 
 test("a thread's marked Outdated only where GitHub says it is, and it's on no line there any more", () => {
-  const on: ThreadPlace = { kind: "lines", on: [{ path: "a.txt", side: "new", line: 1 }] };
+  expect(markOf({ isOutdated: true, position: nowhere }, unplaced, false)).toBe("Outdated");
+  expect(markOf({ isOutdated: true, position: nowhere }, on, false)).toBe("Outdated");
+  expect(markOf({ isOutdated: true, position }, unplaced, false)).toBeUndefined();
+  expect(markOf({ isOutdated: false, position: nowhere }, unplaced, false)).toBeUndefined();
+});
 
-  expect(markOf({ isOutdated: true, position: nowhere }, unplaced)).toBe("Outdated");
-  expect(markOf({ isOutdated: true, position: nowhere }, on)).toBe("Outdated");
-  expect(markOf({ isOutdated: true, position }, unplaced)).toBeUndefined();
-  expect(markOf({ isOutdated: false, position: nowhere }, unplaced)).toBeUndefined();
+test("a thread GitHub says is outdated, though its lines are here as they were, is marked as changed there while commits are missing, as those have changed them", () => {
+  const gone: ThreadPlace = { kind: "nowhere", why: "gone", path: "a.txt" };
+
+  expect(markOf({ isOutdated: true, position: nowhere }, on, true)).toBe(
+    "Changed on GitHub, not here yet",
+  );
+  expect(markOf({ isOutdated: true, position: nowhere }, gone, true)).toBe("Outdated");
+  expect(markOf({ isOutdated: true, position: nowhere }, unplaced, true)).toBe("Outdated");
+  expect(markOf({ isOutdated: true, position }, on, true)).toBeUndefined();
+  expect(markOf({ isOutdated: false, position: nowhere }, on, true)).toBeUndefined();
 });
 
 test("a thread whose lines were changed or removed since is marked so, rather than Outdated, by how many there were, or by what's still to be done with the change", () => {
@@ -99,7 +111,9 @@ test("a thread whose lines were changed or removed since is marked so, rather th
     "Changed, not pushed",
     "Removed, not pushed",
   ]);
-  expect(marks("unpulled", [line])).toStrictEqual(["Not pulled yet", "Not pulled yet"]);
+  expect(new Set(marks("unpulled", [line]))).toStrictEqual(
+    new Set(["Changed on GitHub, not here yet"]),
+  );
 });
 
 test("a thread without a comment, as GitHub gives none, is by ghost, and says nothing", () => {

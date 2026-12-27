@@ -1,6 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { useContext } from "react";
+import { Fragment, useContext } from "react";
 import { Text, View } from "react-native";
 
 import type { PullRequest } from "../shared/pull-request";
@@ -33,7 +33,12 @@ export function Changed({
     <Fact label="Changed" styles={styles}>
       <Text selectable style={styles.value}>
         <Totals between={between} countsQuery={countsQuery} styles={styles} />
-        {` \u00B7 ${commitsSaid(commits, apart)}`}
+        {commitsSaid(commits, apart).map(({ said, isWarning }) => (
+          <Fragment key={said}>
+            {" \u00B7 "}
+            <Text style={isWarning && styles.warning}>{said}</Text>
+          </Fragment>
+        ))}
       </Text>
     </Fact>
   );

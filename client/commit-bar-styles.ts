@@ -31,6 +31,11 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes, room: number) {
       color: theme.colors.foreground,
     },
     range: { fontSize: fonts.text, color: theme.colors.foreground },
+    oneLine: { flexDirection: "row", alignItems: "center", gap: 12 },
+    cut: { flexShrink: 1 },
+    // Which commits aren't here, whole beside what's cut short for it.
+    behind: { flexShrink: 0, fontSize: fonts.small, color: theme.colors.statusWarning },
+    warning: { color: theme.colors.statusWarning },
     // In place of a pull request's title, until it's read.
     reading: { fontSize: fonts.text, color: theme.colors.foregroundMuted },
     subject: { fontWeight: "600" },

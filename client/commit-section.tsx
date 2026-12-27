@@ -16,7 +16,7 @@ import type { CommitStyles } from "./commit-styles";
 import { KeyboardFocusContext } from "./focus";
 import type { SectionName } from "./groups";
 import { restingView } from "./keyboard";
-import { apartText, PullApartContext } from "./pull-apart";
+import { apartText, missingText, PullApartContext } from "./pull-apart";
 import { sinceReviewText, uncommittedText } from "./selecting";
 import { GroupHeading } from "./sidebar-rows";
 import type { StopHandlers } from "./sidebar-rows";
@@ -154,9 +154,16 @@ interface CommitSectionsProps {
   theme: PluginTheme;
 }
 
+interface ApartNoteProps {
+  // How many files changed since the last review, whose row says which commits aren't here where that's
+  // none, while Commits has it.
+  sinceReview: number | undefined;
+  commitStyles: CommitStyles;
+}
+
 // Which of the pull request's commits on GitHub aren't here, while there are some.
-function ApartNote({ commitStyles }: { commitStyles: CommitStyles }): ReactElement | null {
-  const said = apartText(useContext(PullApartContext));
+function ApartNote({ sinceReview, commitStyles }: ApartNoteProps): ReactElement | null {
+  const said = apartText(useContext(PullApartContext), sinceReview === 0);
 
   return said === undefined ? null : <Text style={commitStyles.note}>{said}</Text>;
 }
@@ -182,6 +189,7 @@ export function CommitSections({
   const styles = useStyles(theme);
   const commitStyles = useCommitStyles(theme);
   const last = useContext(LastSinceContext);
+  const apart = useContext(PullApartContext);
 
   return (
     <ScrollView
@@ -205,7 +213,7 @@ export function CommitSections({
           {sinceReview === undefined ? null : (
             <ChangesRow
               stop={sinceReviewRow}
-              text={sinceReviewText(sinceReview, last)}
+              text={sinceReviewText(sinceReview, last, missingText(apart))}
               selected={selected === "sinceReview"}
               onSelect={() => {
                 onSelect("sinceReview");
@@ -215,7 +223,7 @@ export function CommitSections({
               commitStyles={commitStyles}
             />
           )}
-          <ApartNote commitStyles={commitStyles} />
+          <ApartNote sinceReview={sinceReview} commitStyles={commitStyles} />
         </View>
       )}
       {sections.map((listed) => (

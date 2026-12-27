@@ -20,7 +20,7 @@ import type { PullRead, PullThreads } from "./pull-context";
 import type { PullFocus } from "./pull-focus";
 import { pullMoving } from "./pull-moving";
 import type { PullMoving } from "./pull-moving";
-import { PullNotice } from "./pull-notice";
+import { BehindNotice, PullNotice } from "./pull-notice";
 import type { Folding } from "./pull-reviews";
 import { failureSaid, isReading, noticeButtons, pullTitle, readingSaid } from "./pull-said";
 import type { FailureSaid } from "./pull-said";
@@ -127,8 +127,8 @@ interface ContentsProps extends ShownProps {
   moving: PullMoving;
 }
 
-// What there is to say of the pull request: why it couldn't be read, if it couldn't, over what was read of
-// it, if anything was.
+// What there is to say of the pull request: why it couldn't be read, if it couldn't, and which of its
+// commits aren't here, if any, over what was read of it, if anything was.
 function Contents({ pull, wrong, ...props }: ContentsProps): ReactElement {
   const { read, asOf, onRefresh } = pull;
 
@@ -143,6 +143,7 @@ function Contents({ pull, wrong, ...props }: ContentsProps): ReactElement {
           theme={props.theme}
         />
       )}
+      <BehindNotice theme={props.theme} />
       {read === undefined ? null : <PullSections {...props} read={read} />}
     </>
   );

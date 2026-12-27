@@ -12,6 +12,7 @@ import type { ListPlace } from "./list-focus";
 import { ListedReply } from "./listed-reply";
 import { placeMark } from "./marked";
 import { PendingReplies } from "./pending-replies";
+import { isBehind, PullApartContext } from "./pull-apart";
 import type { PullThreads } from "./pull-context";
 import { pullHintsIn } from "./pull-hints";
 import type { PullMoving } from "./pull-moving";
@@ -219,7 +220,7 @@ function ThreadRow({
   return (
     <PullRow
       label={threadLabel(thread)}
-      says={rowLabel(listed, section, isNew)}
+      says={rowLabel(listed, section, isNew, isBehind(useContext(PullApartContext)))}
       place={place}
       keys="threadItem"
       onCommand={(command, own) =>

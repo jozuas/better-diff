@@ -5,6 +5,7 @@ import { commitGroup, selectable as selected } from "../test/committed-changes";
 import { comparisonOf, feature } from "../test/compared";
 import { filePath } from "../test/file-names";
 import {
+  changesLabel,
   commitsSelected,
   committedAway,
   endsOf,
@@ -55,6 +56,8 @@ test("the row of the uncommitted changes says there are none, without a count, w
 
 const { review } = { review: undefined };
 
+const { here } = { here: undefined };
+
 test.each([
   [0, review, "No changes since last review", undefined],
   [1, review, "Changes since last review", "1 file"],
@@ -64,9 +67,24 @@ test.each([
 ])(
   "the row of the changes since the last review, or since threads were last sent, to %i files, says as much of the %s: %j, with %j at its end",
   (count, of, label, files) => {
-    expect(sinceReviewText(count, of)).toStrictEqual({ label, files });
+    expect(sinceReviewText(count, of, here)).toStrictEqual({ label, files });
   },
 );
+
+test("while commits are missing, the row of the changes since the last review never says there are none, but which aren't here", () => {
+  const missing = "2 commits not here";
+  const unchanged = sinceReviewText(0, "threads", missing);
+  const changed = sinceReviewText(3, review, missing);
+
+  expect([unchanged, changesLabel(unchanged)]).toStrictEqual([
+    { label: "Changes since last sent", files: undefined, missing },
+    "Changes since last sent, 2 commits not here",
+  ]);
+  expect([changed, changesLabel(changed)]).toStrictEqual([
+    { label: "Changes since last review", files: "3 files" },
+    "Changes since last review",
+  ]);
+});
 
 test.each<[number | undefined, Selected | undefined, boolean]>([
   [3, "commits", true],

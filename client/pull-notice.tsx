@@ -2,13 +2,14 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { copyText, ExternalLink, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 
 import { TintLayer } from "./hoverable";
 import { useCommands } from "./keyboard";
 import { paseoMonospace } from "./listed-styles";
 import { notice } from "./notice";
+import { behindSaid, PullApartContext } from "./pull-apart";
 import { pullHintsIn } from "./pull-hints";
 import { PullItem } from "./pull-item";
 import type { PullMoving } from "./pull-moving";
@@ -178,6 +179,24 @@ function Retry({ onRetry, ...props }: RetryProps): ReactElement {
       }}
       {...props}
     />
+  );
+}
+
+// That the pull request has commits that aren't here, while it has some, over its threads, which can be on
+// lines those have changed.
+export function BehindNotice({ theme }: { theme: PluginTheme }): ReactElement | null {
+  const styles = usePullStyles(theme);
+  const behind = behindSaid(useContext(PullApartContext));
+
+  return behind === undefined ? null : (
+    <View role="status" style={styles.notice}>
+      <Text selectable style={styles.noticeSaid}>
+        {behind}
+      </Text>
+      <Text selectable style={styles.advice}>
+        Pull the branch to see what they change.
+      </Text>
+    </View>
   );
 }
 

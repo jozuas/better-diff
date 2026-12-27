@@ -19,6 +19,7 @@ import type { OverDiffs } from "./overview-parts";
 import { lineSaid, messagesOf, mostMessages, othersSaid, overviewLabel } from "./overview-said";
 import { useOverviewStyles } from "./overview-styles";
 import { PartBox } from "./part-box";
+import { behindSaid, PullApartContext } from "./pull-apart";
 import { PullReadContext } from "./pull-context";
 import { pullNamed, readingSaid } from "./pull-said";
 import { verdictSaid } from "./reviewers";
@@ -212,6 +213,30 @@ function ReadingPull({ pullRequest, ...changed }: ReadingProps): ReactElement {
   );
 }
 
+// Which pull request it is on one line, over files opened on their own, cut short for what's said of
+// its commits that aren't here, while there are some.
+function OnOneLine({
+  pullRequest,
+  read,
+  theme,
+}: Pick<OverviewProps, "pullRequest" | "read" | "theme">): ReactElement {
+  const styles = useBarStyles(theme);
+  const behind = behindSaid(useContext(PullApartContext));
+
+  return (
+    <View
+      role="group"
+      accessibilityLabel={overviewLabel(pullRequest)}
+      style={[styles.bar, styles.oneLine]}
+    >
+      <Text selectable numberOfLines={1} style={[styles.range, styles.cut]}>
+        {lineSaid(pullRequest, read)}
+      </Text>
+      {behind === undefined ? null : <Text style={styles.behind}>{behind}</Text>}
+    </View>
+  );
+}
+
 interface ReadBarProps extends ChangedProps {
   over: Exclude<OverDiffs, { kind: "nothing" | "reading" }>;
   controls: Controls;
@@ -223,12 +248,7 @@ function ReadPull({ over, ...shown }: ReadBarProps): ReactElement {
   return kind === "all" ? (
     <Overview pullRequest={pullRequest} read={read} {...shown} />
   ) : (
-    <RangeBar
-      range={lineSaid(pullRequest, read)}
-      label={overviewLabel(pullRequest)}
-      lines={1}
-      theme={shown.theme}
-    />
+    <OnOneLine pullRequest={pullRequest} read={read} theme={shown.theme} />
   );
 }
 

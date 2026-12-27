@@ -98,7 +98,7 @@ test("where the commit of the viewer's review on GitHub is gone from there too, 
   await expect(sinceReviewRow(page, true)).toHaveCount(0);
 });
 
-test("while there are commits on GitHub that aren't here, that nothing has changed since the last review says so", async ({
+test("while there are commits on GitHub that aren't here, the row of the changes since the last review says so in place of that there are none, as does the view", async ({
   app,
   page,
   pullRequest,
@@ -113,7 +113,14 @@ test("while there are commits on GitHub that aren't here, that nothing has chang
 
   await openOverview(page, app, pull);
   await showTab(page, "Commits");
-  await sinceReviewRow(page, true).click();
+
+  const row = button(page, "Changes since last review, 1 commit not here");
+
+  await expect(row).toHaveText("Changes since last review1 commit not here");
+  await expect(sinceReviewRow(page, true)).toHaveCount(0);
+  await expect(saying(page, "1 commit on GitHub isn't here yet")).toHaveCount(0);
+
+  await row.click();
 
   await expect(
     saying(page, "No changes since the last review \u00B7 1 commit on GitHub isn't here yet"),

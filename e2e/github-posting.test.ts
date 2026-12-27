@@ -236,7 +236,9 @@ test("a review posted once someone else has pushed is on the commit it was made 
 
   await expect(opened).toBeHidden();
   await expectDown(line(page, "delta"), threadSaying(page, viewer, "Not needed"));
-  await expect(threadSaying(page, viewer, "Not needed")).toContainText("Outdated");
+  await expect(threadSaying(page, viewer, "Not needed")).toContainText(
+    "Changed on GitHub, not here yet",
+  );
   expect(await pull.reviews()).toMatchObject([
     { author: "bob" },
     { author: viewer, commit: hashOf(repository, "HEAD"), comments: [{ line: 5 }] },

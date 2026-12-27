@@ -1,10 +1,11 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Text, View } from "react-native";
 
 import type { ThreadSection } from "./groups";
 import { paseoMonospace } from "./listed-styles";
+import { isBehind, PullApartContext } from "./pull-apart";
 import { usePullStyles } from "./pull-styles";
 import type { ListedThread } from "./pull-threads";
 import { HandedTo } from "./send-buttons";
@@ -27,6 +28,7 @@ export interface ThreadProps {
 export function Where({ listed, section, theme }: Omit<ThreadProps, "isNew">): ReactElement {
   const styles = usePullStyles(theme);
   const [hovered, setHovered] = useState(false);
+  const apart = useContext(PullApartContext);
 
   return (
     <View
@@ -41,7 +43,7 @@ export function Where({ listed, section, theme }: Omit<ThreadProps, "isNew">): R
       <Text selectable={false} numberOfLines={1} style={styles.where}>
         {whereSaid(listed)}
       </Text>
-      {marksOf(listed, section).map((mark) => (
+      {marksOf(listed, section, isBehind(apart)).map((mark) => (
         <Text key={mark} selectable={false} style={styles.mark}>
           {mark}
         </Text>

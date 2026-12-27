@@ -18,12 +18,16 @@ const pullRequest = {
 
 const { failure } = { failure: undefined };
 
+const together = { behind: 0, ahead: 0 };
+
 // What's said of the pull request, read as given, with focus on the thread with the ID, if on one.
 function saidOf(given: Partial<ThreadsRead>, focused?: string): string[] {
   const read = threadsRead({ threads: [], ...given });
   const listed = listedThreads(read.threads, new Map());
 
-  return standingOf({ pullRequest, read, failure }, listed, focused).map(({ said }) => said);
+  return standingOf({ pullRequest, read, failure }, listed, together, focused).map(
+    ({ said }) => said,
+  );
 }
 
 // A thread of grace's, that waits for nobody but the pull request's author.
@@ -34,8 +38,8 @@ function thread(id: string, given: Partial<PullThread> = {}): PullThread {
 test("nothing's said without a pull request, and until it's read, that it's being read", () => {
   const unread = { read: undefined, failure };
 
-  expect(standingOf({ pullRequest: undefined, ...unread }, [])).toStrictEqual([]);
-  expect(standingOf({ pullRequest, ...unread }, [])).toStrictEqual([
+  expect(standingOf({ pullRequest: undefined, ...unread }, [], together)).toStrictEqual([]);
+  expect(standingOf({ pullRequest, ...unread }, [], together)).toStrictEqual([
     { said: "Reading #12…", since: undefined, isWarning: false },
   ]);
 });
@@ -44,20 +48,42 @@ test("why the pull request can't be read is said as something wrong, after its n
   const signedOut = { kind: "signedOut" } as const;
   const wrong = { said: "Signed out of github.example.com", since: undefined, isWarning: true };
 
-  expect(standingOf({ pullRequest, read: undefined, failure: signedOut }, [])).toStrictEqual([
-    { said: "#12", since: undefined, isWarning: false },
-    wrong,
-  ]);
+  expect(
+    standingOf({ pullRequest, read: undefined, failure: signedOut }, [], together),
+  ).toStrictEqual([{ said: "#12", since: undefined, isWarning: false }, wrong]);
 
   const read = threadsRead({ threads: [thread("t1")] });
 
   const said = standingOf(
     { pullRequest, read, failure: signedOut },
     listedThreads(read.threads, new Map()),
+    together,
   );
 
   expect(said[1]).toStrictEqual(wrong);
   expect(said.map((part) => part.said)).toStrictEqual(["#12", wrong.said, "1 unresolved"]);
+});
+
+test("that it has commits that aren't here is said as something wrong, before all that can be cut short for it", () => {
+  const read = threadsRead({ threads: [thread("t1")], isDraft: true });
+  const listed = listedThreads(read.threads, new Map());
+  const signedOut = { kind: "signedOut" } as const;
+  const behind = { behind: 2, ahead: 1 };
+
+  expect(standingOf({ pullRequest, read, failure }, listed, behind)[1]).toStrictEqual({
+    said: "2 commits on GitHub aren't here",
+    since: undefined,
+    isWarning: true,
+  });
+  expect(
+    standingOf({ pullRequest, read, failure: signedOut }, listed, null).map(({ said }) => said),
+  ).toStrictEqual([
+    "#12",
+    "Signed out of github.example.com",
+    "Commits on GitHub aren't here",
+    "Draft",
+    "1 unresolved",
+  ]);
 });
 
 test("a pull request nobody's said anything of is said by its number, and whether it's a draft, merged or closed", () => {
@@ -81,7 +107,7 @@ test("the viewer's own verdict is said as theirs, with since when, and their mer
     reviews: [pullReview({ author: "ada", verdict: "approved", submitted: 5 })],
   });
 
-  expect(standingOf({ pullRequest, read, failure }, [])[1]).toStrictEqual({
+  expect(standingOf({ pullRequest, read, failure }, [], together)[1]).toStrictEqual({
     said: "You approved",
     since: 5,
     isWarning: false,
@@ -133,6 +159,7 @@ test("each part's said once, and read aloud as it shows", () => {
       const parts = standingOf(
         { pullRequest, read, failure },
         listedThreads(threads, new Map()),
+        { behind: 1, ahead: 0 },
         threads[0]?.id,
       );
 

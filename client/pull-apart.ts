@@ -50,19 +50,45 @@ export function apartQuery(
 // until it's known, and where there's none.
 export const PullApartContext = createContext<PullApart | null | undefined>(undefined);
 
-// What's said of the commits on GitHub that aren't here, while there are some.
-export function behindText(apart: PullApart | null | undefined): string | undefined {
-  if (apart === null) {
-    return "Commits on GitHub aren't here yet";
-  }
+// Whether there are commits on GitHub that aren't here, as far as that's known.
+export function isBehind(apart: PullApart | null | undefined): boolean {
+  return apart === null || (apart?.behind ?? 0) > 0;
+}
 
-  if (apart === undefined || apart.behind === 0) {
+// Which commits aren't here, while there are some, as they're counted.
+function missing(apart: PullApart | null | undefined): string | undefined {
+  if (!isBehind(apart)) {
     return undefined;
   }
 
-  return apart.behind === 1
-    ? "1 commit on GitHub isn't here yet"
-    : `${apart.behind} commits on GitHub aren't here yet`;
+  if (!apart) {
+    return "Commits";
+  }
+
+  return apart.behind === 1 ? "1 commit" : `${apart.behind} commits`;
+}
+
+// What's said of the commits on GitHub that aren't here, while there are some, among other things.
+export function behindSaid(apart: PullApart | null | undefined): string | undefined {
+  const commits = missing(apart);
+
+  return commits === undefined
+    ? undefined
+    : `${commits} on GitHub ${apart?.behind === 1 ? "isn't" : "aren't"} here`;
+}
+
+// The same, on its own.
+export function behindText(apart: PullApart | null | undefined): string | undefined {
+  const said = behindSaid(apart);
+
+  return said === undefined ? undefined : `${said} yet`;
+}
+
+// The same, at the end of a row that says what's changed here.
+export function missingText(apart: PullApart | null | undefined): string | undefined {
+  const commits = missing(apart);
+
+  return commits === undefined ? undefined : `${commits} not here`;
 }
 
 // What's said of the commits here that aren't on GitHub, while there are some.
@@ -77,12 +103,20 @@ export function unpushedText(apart: PullApart | null | undefined): string | unde
 }
 
 // What Commits says over its groups: which commits on GitHub aren't here, and while there are some,
-// which of those here aren't there, as neither of the two can then just take the other's.
-export function apartText(apart: PullApart | null | undefined): string | undefined {
+// which of those here aren't there, as neither of the two can then just take the other's. Nothing where
+// the row above has said which aren't here, and there's no more to say.
+export function apartText(
+  apart: PullApart | null | undefined,
+  isSaidAbove: boolean,
+): string | undefined {
   const behind = behindText(apart);
   const unpushed = unpushedText(apart);
 
-  return behind === undefined || unpushed === undefined ? behind : `${behind} \u00B7 ${unpushed}`;
+  if (behind !== undefined && unpushed !== undefined) {
+    return `${behind} \u00B7 ${unpushed}`;
+  }
+
+  return isSaidAbove ? undefined : behind;
 }
 
 // What the view says of the committed files where there are none. Those changed since the last review
