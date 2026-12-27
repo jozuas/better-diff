@@ -72,8 +72,10 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes, tabSize: number) {
       width: 3,
       backgroundColor: theme.colors.accent,
     },
+    // A word longer than it goes on on the next line, rather than take the numbers' room.
     text: {
       flex: 1,
+      minWidth: 0,
       paddingHorizontal: textPadding,
       fontFamily: monospace,
       fontSize: fonts.code,

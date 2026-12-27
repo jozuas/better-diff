@@ -153,6 +153,26 @@ test("a diff's lines are in a monospace font, not Paseo's UI font", async ({
   expect(narrow).toBe(await textWidth(page, "MMMMMMMM"));
 });
 
+test("a word longer than its line goes on on the next, clear of the lines' numbers", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const word = "word".repeat(100);
+
+  writeFile(repository, "a.txt", `short\n${word}\n`);
+
+  await app.openPanel();
+  await openFile(page, "UNTRACKED FILES (1)", "a.txt");
+
+  const short = await box(line(page, "short"));
+  const long = await box(line(page, word));
+
+  expect(long.x).toBe(short.x);
+  expect(long.width).toBe(short.width);
+  expect(long.height).toBeGreaterThan(short.height);
+});
+
 test("a line's five-digit numbers each show on one line", async ({ app, page, repository }) => {
   const lines = Array.from({ length: 10_001 }, (_, index) => `line ${index + 1}`);
 
