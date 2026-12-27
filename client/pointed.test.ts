@@ -4,37 +4,35 @@ import { expect, test } from "vitest";
 import { pointedHunk, pointedLine } from "./pointed";
 import type { PointedHunk } from "./pointed";
 
-// The pointer coming over a hunk, by its index, or leaving one. Few hunks, so it often comes over
-// the one it's over again.
+// The pointer coming over a hunk, by its index, moving on one, or leaving one. Few hunks, so it often
+// comes over the one it's over again, and moves on another, as where it wasn't told of as coming over it.
 interface Move {
   hunk: number;
-  leaves: boolean;
+  does: "onPointerEnter" | "onPointerMove" | "onPointerLeave";
 }
 
-const move: fc.Arbitrary<Move> = fc.record({ hunk: fc.nat(2), leaves: fc.boolean() });
+const move: fc.Arbitrary<Move> = fc.record({
+  hunk: fc.nat(2),
+  does: fc.constantFrom("onPointerEnter", "onPointerMove", "onPointerLeave"),
+});
 
-// The hunk the pointer is over after each move: the one it last came over, until it leaves one.
+// The hunk the pointer is over after each move: the one it last came over, or moved on, until it leaves
+// one.
 function model(moves: readonly Move[]): (number | undefined)[] {
   let pointed: number | undefined;
 
-  return moves.map(({ hunk, leaves }) => {
-    pointed = leaves ? undefined : hunk;
+  return moves.map(({ hunk, does }) => {
+    pointed = does === "onPointerLeave" ? undefined : hunk;
 
     return pointed;
   });
 }
 
-function moved(pointed: PointedHunk, { hunk, leaves }: Move): void {
-  const pointer = pointed.pointer(hunk);
-
-  if (leaves) {
-    pointer.onPointerLeave();
-  } else {
-    pointer.onPointerEnter();
-  }
+function moved(pointed: PointedHunk, { hunk, does }: Move): void {
+  pointed.pointer(hunk)[does]();
 }
 
-test("the hunk is the one the pointer last came over, until it leaves one, and none at first", () => {
+test("the hunk is the one the pointer last came over, or moved on, until it leaves one, and none at first", () => {
   fc.assert(
     fc.property(fc.array(move), (moves) => {
       const pointed = pointedHunk();

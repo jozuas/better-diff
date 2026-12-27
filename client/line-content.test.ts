@@ -17,7 +17,7 @@ const sides = fc.constantFrom(undefined, "old", "new");
 // What lines hear the pointer with, and start a comment with, each the same each time.
 const handlers = [
   undefined,
-  ...["a", "b"].map(() => ({ onPointerEnter() {}, onPointerLeave() {} })),
+  ...["a", "b"].map(() => ({ onPointerEnter() {}, onPointerMove() {}, onPointerLeave() {} })),
 ];
 
 const starts = [undefined, ...["a", "b"].map(() => () => {})];

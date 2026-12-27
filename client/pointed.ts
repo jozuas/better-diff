@@ -1,13 +1,15 @@
 import type { Side } from "./side-by-side";
 
-// What hears the pointer come over an element and leave it.
+// What hears the pointer come over an element, move on it, and leave it.
 export interface PointerHandlers {
   onPointerEnter: () => void;
+  onPointerMove: () => void;
   onPointerLeave: () => void;
 }
 
 // Which of some things the pointer is over, if any, as each hears it come over it and leave, and
-// what hears each time that changes.
+// what hears each time that changes. Moving on one says so too, as React tells none that the pointer
+// came over it where it was over an element that's just gone, as once a file changes under it.
 interface Pointed<Item> {
   pointed: () => Item | undefined;
   // What hears the pointer come over the thing and leave it, the same each time for the same key,
@@ -43,10 +45,13 @@ function pointedOf<Item>(keyOf: (item: Item) => string): Pointed<Item> {
         return known;
       }
 
+      function come(): void {
+        point(item);
+      }
+
       const handlers = {
-        onPointerEnter: () => {
-          point(item);
-        },
+        onPointerEnter: come,
+        onPointerMove: come,
         onPointerLeave: () => {
           point();
         },

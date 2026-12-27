@@ -53,6 +53,27 @@ test("a line's comment is written under it, and is pending, edited and deleted u
   await expect(button(page, "Review (1)")).toBeHidden();
 });
 
+test("a line's comment button shows as the pointer moves on the line, though the browser hasn't said that it came over it, as where the file changed under it", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await line(page, "delta").hover();
+  await expect(button(page, "Add review comment")).toBeVisible();
+  await line(page, "delta").dispatchEvent("pointerout");
+  await expect(button(page, "Add review comment")).toHaveCount(0);
+
+  const { x, y, height } = await box(line(page, "delta"));
+
+  await page.mouse.move(x + 40, y + height / 2);
+
+  await expect(button(page, "Add review comment")).toBeVisible();
+});
+
 test("a comment is saved with Enter, unless it's only whitespace, Shift+Enter starts a new line in it, and it's left with Escape or Cancel", async ({
   app,
   page,
