@@ -295,6 +295,7 @@ const anyAgent = fc.option(
     .map(agentNow),
 );
 
+// Threads sent to an agent at one time went to it together, so it had been sent the same before each.
 const anyKept = fc
   .uniqueArray(
     fc.record({
@@ -307,7 +308,14 @@ const anyKept = fc
     }),
     { selector: ({ thread }) => thread, maxLength: 4 },
   )
-  .map((kept) => kept.map(handedOne));
+  .map((kept) =>
+    kept.map((each) => {
+      const { after, queued } =
+        kept.find(({ agent, sent }) => agent === each.agent && sent === each.sent) ?? each;
+
+      return handedOne({ ...each, after, queued });
+    }),
+  );
 
 test("however the agents are doing, sending the unresolved threads sends some, all unresolved, and keeping the turns that ended changes nothing that's said", () => {
   fc.assert(
