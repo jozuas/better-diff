@@ -31,7 +31,7 @@ async function expectWaiting(page: Page): Promise<void> {
   await expect(
     pullIn(page).getByRole("list", { name: "WAITING FOR YOU (1)", exact: true }),
   ).toContainText("Resolved");
-  await expect(threadRow(page, "grace")).toHaveAccessibleName(/by grace, new, Resolved$/u);
+  await expect(threadRow(page, "grace")).toHaveAccessibleName(/, new, Resolved$/u);
 }
 
 test("a thread the viewer has resolved here waits for them again, marked Resolved, once someone else writes in it, until they've answered", async ({
@@ -82,6 +82,7 @@ test("what someone else has written in a thread the viewer resolved on GitHub's 
   await expect(standingAt(page, "#12, 1 thread resolved")).toBeVisible();
   await sectionOf(page, "RESOLVED (1) · 1 new").click();
   await threadRow(page, "grace").focus();
+  await leaveList(page);
   await sectionOf(page, "RESOLVED (1) · 1 new").focus();
   await expect(sectionOf(page, "RESOLVED (1)")).toBeVisible();
 

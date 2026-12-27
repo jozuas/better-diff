@@ -42,7 +42,7 @@ test("COMMITTED FILES lists the files the branch's commits change, from the merg
   const listed = gitLines(repository, ["diff", "--name-only", "origin/main...HEAD"]);
 
   expect(listed).toStrictEqual(["a.txt", "b.txt", "gone.txt", "new.txt", "src/c.txt"]);
-  await expect(group(page, "COMMITTED FILES (5)")).toHaveText(listed);
+  await expect(group(page, "COMMITTED FILES (5)")).toHaveText(rowsOf(...listed));
   await expect(headingOf(page, "MODIFIED FILES")).toHaveCount(0);
 
   await openFile(page, "COMMITTED FILES (5)", "new.txt");

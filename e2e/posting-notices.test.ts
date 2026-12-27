@@ -5,6 +5,7 @@ import { button, line } from "./panel";
 import { notice, onPull, openEmptyReview, postAs, postButton, postQuestion } from "./posting";
 import { losePosts } from "./refusing";
 import { comment, deleteComment, messageBox, openReview, pending, review } from "./review";
+import { openedBy } from "./threads";
 
 const question = "Post 1 comment to octo/sample #12, as ada?";
 
@@ -77,11 +78,13 @@ test("where an organization's single sign-on refuses the review, that says so, w
   page,
   repository,
 }) => {
-  const url = "https://github.com/orgs/octo/sso?authorization_request=A1";
+  const signOn = "https://github.com/orgs/octo/sso";
 
   commitTwice(repository);
 
-  const pull = await onPull(page, { post: () => ({ kind: "unauthorized", url }) });
+  const pull = await onPull(page, {
+    post: () => ({ kind: "unauthorized", url: `${signOn}?authorization_request=A1` }),
+  });
 
   await app.openPanel();
   await comment(page, "BRAVO", "Why uppercase?");
@@ -89,12 +92,21 @@ test("where an organization's single sign-on refuses the review, that says so, w
   const opened = await openReview(page, 1);
 
   await postAs(opened, "Comment", question);
-  await expect(
-    notice(
-      opened,
-      "Nothing was posted. Authorize your sign-in to GitHub for this organization to post to pull request #12.",
-    ).getByRole("link", { name: "Open on GitHub", exact: true }),
-  ).toHaveAttribute("href", url);
+
+  const said = notice(
+    opened,
+    "Nothing was posted. Authorize your sign-in to GitHub for this organization to post to pull request #12.",
+  );
+
+  expect(
+    await openedBy(
+      page,
+      async () => {
+        await said.getByRole("link", { name: "Open on GitHub", exact: true }).click();
+      },
+      signOn,
+    ),
+  ).toBe(`${signOn}?authorization_request=A1`);
 
   pull.change({ post: () => ({ kind: "refused", reason: "Validation failed" }) });
   await postAs(opened, "Comment", question);

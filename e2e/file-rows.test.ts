@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { runGit, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
+import { countSent, requestOf } from "./messages";
 import { box, button, openFile, row } from "./panel";
 import { changeAAndB } from "./review";
 import { lapsedDot, reviewedBox } from "./reviewed";
@@ -67,7 +68,7 @@ test("a file's row there's no room for the whole path in shows the file's name w
   await expectNamed(other, ["costs.mo", "dule.css"], button(page, `Delete ${styles}`));
 
   await button(page, `Delete ${chart}`).click();
-  await expectNamed(opened, ["c", "osts.tsx"], button(page, `Confirm delete ${chart}`));
+  await expectNamed(opened, ["c", "osts.tsx"], button(page, "Confirm delete?"));
   expect(runGit(repository, ["status", "--short", "-uall"])).toBe(`?? ${styles}\n?? ${chart}\n`);
 });
 
@@ -123,6 +124,7 @@ test("once the pointer rests on the row of a file that has changed since it was 
   repository,
 }) => {
   const said = "Changed since you reviewed it";
+  const kept = countSent(page, requestOf("review.change"));
 
   changeAAndB(repository);
   writeFile(repository, chart, "chart\n");
@@ -132,7 +134,7 @@ test("once the pointer rests on the row of a file that has changed since it was 
   await reviewedBox(page, "MODIFIED a.txt").click();
   await openFile(page, "UNTRACKED FILES (1)", chart);
   await reviewedBox(page, `UNTRACKED ${chart}`).click();
-  await expect(reviewedBox(page, `UNTRACKED ${chart}`)).toBeChecked();
+  await expect.poll(kept).toBe(2);
 
   writeFile(repository, "a.txt", "changed again\n");
   writeFile(repository, chart, "chart again\n");

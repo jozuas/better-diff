@@ -8,6 +8,7 @@ import {
   buttonIn,
   listedThread,
   onLine,
+  openedBy,
   pendingReply,
   pressOnRow,
   pullIn,
@@ -85,13 +86,13 @@ test("where an organization's single sign-on has yet to let in who's signed in, 
   page,
   repository,
 }) => {
-  const url = "https://github.com/orgs/octo/sso?authorization_request=A1";
+  const signOn = "https://github.com/orgs/octo/sso";
 
   changeA(repository);
 
   const github = await answerGitHub(page, []);
 
-  github.failure = { kind: "unauthorized", url };
+  github.failure = { kind: "unauthorized", url: `${signOn}?authorization_request=A1` };
   await app.openPanel();
   await showPull(page);
   await expectSaid(
@@ -99,9 +100,15 @@ test("where an organization's single sign-on has yet to let in who's signed in, 
     "Your sign-in to GitHub needs to be authorized for this organization",
     /^Your sign-in to GitHub needs to be authorized for this organization.*single sign-on\. Authorize gh for it, then try again:Authorize on GitHubTry again$/u,
   );
-  await expect(
-    pullIn(page).getByRole("link", { name: "Authorize on GitHub", exact: true }),
-  ).toHaveAttribute("href", url);
+  expect(
+    await openedBy(
+      page,
+      async () => {
+        await pullIn(page).getByRole("link", { name: "Authorize on GitHub", exact: true }).click();
+      },
+      signOn,
+    ),
+  ).toBe(`${signOn}?authorization_request=A1`);
 });
 
 test("lines are commented on while GitHub can't be asked", async ({ app, page, repository }) => {
