@@ -86,7 +86,7 @@ function othersSaid(count: number, isAfter: boolean): string[] {
 }
 
 // Which of the unresolved threads has focus, if one does, or how many are, those counted before apart,
-// given whether any is, or once none's unresolved, that they're resolved.
+// given whether any is, or once none's unresolved, nor counted before, that they're resolved.
 function unresolvedSaid(
   threads: readonly ListedThread[],
   turns: Turns,
@@ -108,7 +108,7 @@ function unresolvedSaid(
 
   const resolved = threads.filter(({ thread }) => !isHidden(thread)).length;
 
-  if (resolved === 0) {
+  if (resolved === 0 || isAfter) {
     return [];
   }
 

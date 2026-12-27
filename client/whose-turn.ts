@@ -1,4 +1,5 @@
 import type { PullThread } from "../shared/pull-threads";
+import type { SeenThread } from "../shared/review";
 import { saidWhole } from "./agent-said";
 import type { AgentSaid } from "./agent-said";
 import { isAnsweredSince } from "./answered";
@@ -10,18 +11,19 @@ import { isHidden, isWaiting, isWrittenSince } from "./thread-turns";
 import type { Reader } from "./thread-turns";
 
 // What tells whose turn each of the pull request's threads is, but for what's written in it on GitHub:
-// what each says of the agent it was last sent to, by its ID, and those the viewer has answered in a
-// reply that's pending.
+// what each says of the agent it was last sent to, by its ID, those the viewer has answered in a reply
+// that's pending, and the resolved ones they've seen, or resolved here, as they were then.
 export interface TurnsHere {
   notes: ReadonlyMap<string, HandedNote>;
   answered: Answered;
+  seen: readonly SeenThread[];
 }
 
 // The same, and who reads it.
 export interface Turns extends Reader, TurnsHere {}
 
-export function turnsOf({ viewer, isOwn }: Reader, { notes, answered }: TurnsHere): Turns {
-  return { viewer, isOwn, notes, answered };
+export function turnsOf({ viewer, isOwn }: Reader, { notes, answered, seen }: TurnsHere): Turns {
+  return { viewer, isOwn, notes, answered, seen };
 }
 
 // Whose turn a thread is: the viewer's, an agent's of theirs, or somebody else's.
@@ -48,9 +50,9 @@ export function turnOn(thread: PullThread, turns: Turns): Turn {
     return "other";
   }
 
-  const { viewer, isOwn, notes, answered } = turns;
+  const { viewer, isOwn, notes, answered, seen } = turns;
   const note = isOwn && !thread.isResolved ? notes.get(thread.id) : undefined;
-  const isAsked = isWaiting(thread, turns) && !answered.has(thread.id);
+  const isAsked = isWaiting(thread, turns, seen) && !answered.has(thread.id);
 
   if (note !== undefined && withAgent.has(note.standing)) {
     return isAsked && isWrittenSince(thread, note.last, viewer) ? "viewer" : "agent";
@@ -80,7 +82,7 @@ export function turnsOn(
 // since.
 export function stuckOn(
   threads: readonly ListedThread[],
-  turns: Omit<Turns, "isOwn">,
+  turns: Omit<Turns, "isOwn" | "seen">,
 ): AgentSaid[] {
   const said = threads.flatMap(({ thread }): [string, AgentSaid][] => {
     const note = turns.notes.get(thread.id);

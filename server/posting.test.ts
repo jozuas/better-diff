@@ -2,14 +2,12 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import type { Verdict } from "../shared/posting";
-import type { Reply } from "../shared/replies";
 import type { CommentTarget } from "../shared/review";
 import { commit, hashOf } from "../test/commits";
 import { host } from "../test/github";
 import { commentOn, newId, onBase, withPending } from "../test/pending-review";
 import { replyOf } from "../test/replies";
 import { inDirectory, runGit, timeout, writeFile } from "../test/repository";
-import { threadsRead } from "../test/threads-read";
 
 const path = "a.txt";
 
@@ -117,57 +115,6 @@ test(
         }),
         { numRuns: 8 },
       );
-    });
-  },
-  timeout,
-);
-
-test(
-  "once a review's posted, the threads its replies resolve are, but for one that someone else has written in since",
-  async () => {
-    await withPending(async ({ github, url, keep, postAll, pending }) => {
-      const on = { path, body: "Why?" };
-      const { threads } = github.review(url, { author: "bob", threads: [on, on, on, on, on] });
-      const [answered = "", twice = "", goneOn = "", already = "", open = ""] = threads;
-      const read = await threadsRead();
-
-      function resolves(thread: string): Reply {
-        const seen = read.threads
-          .filter(({ id }) => id === thread)
-          .flatMap(({ comments }) => comments.map(({ id }) => id));
-
-        return replyOf({ id: newId(), thread, resolves: seen });
-      }
-
-      keep({
-        replies: [
-          resolves(answered),
-          // As it was before anyone had written in it, and then as it is.
-          { ...resolves(twice), resolves: [] },
-          resolves(twice),
-          resolves(goneOn),
-          resolves(already),
-          replyOf({ id: newId(), thread: open }),
-        ],
-      });
-      github.review(url, { author: "eve", replies: [{ thread: goneOn, body: "And this?" }] });
-      github.change(url, { resolved: { thread: already, by: "bob" } });
-
-      await expect(postAll()).resolves.toMatchObject({
-        kind: "posted",
-        replies: 6,
-        resolved: 2,
-        unresolved: [{ thread: goneOn, why: { kind: "written", by: "eve" } }],
-      });
-      expect(pending()).toStrictEqual(nothing);
-
-      const now = await threadsRead();
-
-      expect(now.threads.filter(({ isResolved }) => isResolved).map(({ id }) => id)).toStrictEqual([
-        answered,
-        twice,
-        already,
-      ]);
     });
   },
   timeout,

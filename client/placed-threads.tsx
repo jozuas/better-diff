@@ -7,6 +7,7 @@ import { branchReviewRpc } from "../shared/branch-review";
 import type { PullRequest } from "../shared/pull-request";
 import { threadPlacesRpc, threadsBetweenRpc } from "../shared/pull-threads";
 import type { PullThread, ThreadPlace } from "../shared/pull-threads";
+import type { ReviewChange } from "../shared/review";
 import { Announced } from "./announced";
 import { branchQuery } from "./branch-query";
 import { reviewBaseOf } from "./branch-review";
@@ -38,6 +39,7 @@ import type { ReviewKeys } from "./review-keys";
 import type { Opens } from "./review-list";
 import { SinceReadContext } from "./since-review";
 import { resolvingSaid } from "./thread-listing";
+import { lastOf } from "./thread-turns";
 import { revealer } from "./visiting";
 import type { Revealing } from "./visiting";
 import { useLatest } from "./web";
@@ -55,6 +57,8 @@ interface PlacedThreadsProps {
   onOpen: (file: OpenFile) => void;
   // What keys anywhere in the panel move through the threads with.
   keys: Pick<ReviewKeys, "addThreadSteps">;
+  // Changes the review, which keeps which threads the viewer has resolved.
+  onChange: (...changes: ReviewChange[]) => void;
   // The reply being written, if one is.
   replying: Replying | undefined;
   // The sidebar and the diffs they show in, and the review.
@@ -137,7 +141,7 @@ function Placing({ isPlacing, children }: PlacingProps): ReactElement {
 // it, or being written, and has the unchanged lines it's on show only then, or once the sidebar's shown it there, or it's
 // been resolved here, so that it can be unresolved.
 export function PlacedThreads({ children, ...props }: PlacedThreadsProps): ReactElement {
-  const { keys, listed: opens, onOpen, replying } = props;
+  const { keys, listed: opens, onOpen, onChange, replying } = props;
   const { pullRequest, read, onResolve } = useContext(PullReadContext);
   const focus = useContext(KeyboardFocusContext);
   const { places, isPlacing } = usePlaces(props);
@@ -158,7 +162,7 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
     [threads, places, opens, commits, since],
   );
 
-  const latest = useLatest({ onOpen, pullRequest, onResolve, listed });
+  const latest = useLatest({ onOpen, onChange, pullRequest, onResolve, listed });
   const visits = useVisits({ listed: visitableThreads(listed), onOpen });
 
   const reveal = useMemo(() => revealer(focus, setRevealing), [focus]);
@@ -215,6 +219,10 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
         const of = latest.current.pullRequest;
 
         if (of !== undefined) {
+          if (!thread.isResolved) {
+            latest.current.onChange({ kind: "seen", thread: { thread: id, last: lastOf(thread) } });
+          }
+
           hold(id);
           setFolds((now) => new Map([...now].filter(([each]) => each !== id)));
           void resolve(thread, of);

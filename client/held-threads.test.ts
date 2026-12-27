@@ -8,7 +8,7 @@ import type { ListedThread } from "./pull-threads";
 import type { HeldThread } from "./thread-sections";
 
 const ids = ["t1", "t2", "t3"];
-const asAda = { viewer: "ada", isOwn: false, notes: new Map(), answered: new Map() };
+const asAda = { viewer: "ada", isOwn: false, notes: new Map(), answered: new Map(), seen: [] };
 const none: ReadonlySet<string> = new Set();
 
 // The threads, by grace, those with the IDs resolved by ada.

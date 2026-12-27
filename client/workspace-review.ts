@@ -26,15 +26,15 @@ export interface ReviewState {
   reviewed: LastReviewed | undefined;
   // The files marked as reviewed.
   marks: readonly Mark[];
-  // The resolved threads the viewer's been on.
+  // The resolved threads the viewer's been on, or has resolved here, as they were then.
   seen: readonly SeenThread[];
   // The messages set aside, each for a pull request.
   aside: readonly AsideMessage[];
   onChange: (...changes: ReviewChange[]) => void;
 }
 
-// A view's review of the workspace, as the plugin's server has the workspace keep it, whose comments
-// and marks are each the same until they change, so that what shows them isn't rendered again as the
+// A view's review of the workspace, as the plugin's server has the workspace keep it, whose comments,
+// marks and threads seen are each the same until they change, so that what shows them isn't rendered again as the
 // message is typed.
 export interface Reviewing extends Omit<Writing<Review, ReviewChange>, "told"> {
   told: (told?: Told) => void;
@@ -77,6 +77,7 @@ const changingReview: Changing<Review, ReviewChange> = {
     ...next,
     comments: unlessChanged(next.comments, shown.comments),
     marks: unlessChanged(next.marks, shown.marks),
+    ...(next.seen !== undefined && { seen: unlessChanged(next.seen, shown.seen ?? []) }),
   }),
   joined: (unsent, made) => [...notRetyped(unsent, made), ...made],
   leaving: (change, { message }) =>

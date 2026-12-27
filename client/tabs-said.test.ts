@@ -96,7 +96,7 @@ test("the pull request's tab counts the threads that wait for the viewer, and no
   const pullRequest = { number: 12 };
   const threads = { listed: listedThreads(read.threads, new Map()) };
   const notes = new Map([["t3", handedNote()]]);
-  const here = { notes, answered: new Map() };
+  const here = { notes, answered: new Map(), seen: [] };
 
   expect(pullCounted({ pullRequest, read }, { ...here, notes: new Map() }, threads)).toStrictEqual({
     number: 12,

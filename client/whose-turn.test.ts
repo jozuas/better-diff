@@ -49,7 +49,7 @@ const answered = pullThread({
   comments: [threadComment({ author: "grace" }), threadComment({ id: "c2" })],
 });
 
-const nothing: TurnsHere = { notes: new Map(), answered: new Map() };
+const nothing: TurnsHere = { notes: new Map(), answered: new Map(), seen: [] };
 
 // Whose turn it is while the thread says that of an agent, on ada's own pull request, and since when
 // she has answered it in a reply that's pending, if she has.
@@ -58,6 +58,7 @@ function turnWith(note: Partial<HandedNote>, thread: PullThread = answered, at?:
     ...own,
     notes: new Map([[thread.id, handedNote({ sent: 1000, ...note })]]),
     answered: new Map(at === undefined ? [] : [[thread.id, at]]),
+    seen: [],
   });
 }
 
@@ -137,6 +138,25 @@ test("a thread the viewer has answered in a reply that's pending since an agent 
     "other",
     "other",
   ]);
+});
+
+test("a thread the viewer resolved, that someone else has written in since, is theirs until they've answered it, on whosever pull request", () => {
+  const written = pullThread({
+    isResolved: true,
+    resolvedBy: "ada",
+    comments: [threadComment({ author: "grace" }), threadComment({ id: "c2", author: "grace" })],
+  });
+
+  const seen = [{ thread: written.id, last: "c1" }];
+
+  expect(
+    [
+      { ...nothing, seen },
+      { ...nothing, seen, answered: new Map([[written.id, 1]]) },
+      { ...nothing, seen: [{ thread: written.id, last: "c2" }] },
+      nothing,
+    ].map((here) => turnOn(written, turnsOf({ viewer: "ada", isOwn: false }, here))),
+  ).toStrictEqual(["viewer", "other", "other", "other"]);
 });
 
 test("a thread an agent was sent with the viewer's pending reply to it is theirs to look at once the agent has stopped", () => {

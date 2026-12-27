@@ -7,7 +7,7 @@ import type { App } from "./fixtures";
 import type { PullOnGitHub } from "./github";
 import { notice, postAs } from "./posting";
 import { openReview, review } from "./review";
-import { buttonIn, pendingReply, replyEditor, threadOf } from "./threads";
+import { buttonIn, pendingReply, replyEditor, standingAt, threadOf } from "./threads";
 
 // Replies to the thread that says the text, to resolve it once that's posted.
 async function replyAndResolve(page: Page, said: string, body: string): Promise<void> {
@@ -70,6 +70,32 @@ test("the threads that replies resolve are resolved on GitHub once the review's 
 
   await expect(buttonIn(other, `Resolved by ${viewer}`)).toBeVisible();
   await expect(page.getByRole("group", { name: "Pending reply", exact: true })).toHaveCount(0);
+});
+
+test("a thread that a reply has resolved waits for the viewer once someone else has written in it since", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await askAbout(repository, pullRequest);
+
+  await openDiscussed(page, app, pull);
+  await replyAndResolve(page, "Why loud?", "So it's heard");
+  await postAs(
+    await openReview(page, 1),
+    "Comment",
+    `Post 1 reply to ${pull.repository} #12, and resolve 1 thread, as ${viewer}?`,
+  );
+  await expect(standingAt(page, "#12, 1 thread resolved")).toBeVisible();
+
+  const [asked] = await pull.reviews();
+  const thread = String(asked?.comments[0]?.thread);
+
+  await pull.review({ author: "bob", replies: [{ thread, body: "It's too loud" }] });
+  await page.reload();
+
+  await expect(standingAt(page, "#12, 1 waiting for you")).toBeVisible();
 });
 
 test("where GitHub doesn't resolve the thread a reply was to, the reply's there all the same, and the review says why the thread isn't resolved", async ({

@@ -1,4 +1,5 @@
 import type { PullReview, PullThread, ThreadComment, ThreadsRead } from "../shared/pull-threads";
+import type { SeenThread } from "../shared/review";
 
 type Commented = Pick<PullThread, "comments">;
 
@@ -38,12 +39,14 @@ export function isUnresolved(thread: Pick<PullThread, "comments" | "isResolved">
 }
 
 // Whether a thread waits for the reader: someone else has the last word in it, and it's on their own
-// pull request, or they've written in it. Of one that's resolved, only where that's likely to have been
-// written since, as GitHub doesn't say when it was resolved: not by who resolved it, nor where that was
-// the reader, and after something of the reader's, or on their own pull request, of someone else's.
+// pull request, or they've written in it. Of one that's resolved, only where that's been written since,
+// as far as can be told, as GitHub doesn't say when it was resolved: where the reader resolved it, since
+// it was as the workspace keeps that they've seen it, and else, not by who resolved it, and after
+// something of the reader's, or on their own pull request, of someone else's.
 export function isWaiting(
-  thread: Pick<PullThread, "comments" | "isResolved" | "resolvedBy">,
+  thread: Pick<PullThread, "id" | "comments" | "isResolved" | "resolvedBy">,
   { viewer, isOwn }: Reader,
+  seen: readonly SeenThread[] = [],
 ): boolean {
   const last = said(thread).at(-1);
 
@@ -58,8 +61,16 @@ export function isWaiting(
     return isOwn || hasWritten;
   }
 
+  if (resolvedBy === viewer) {
+    const kept = seen.find((each) => each.thread === thread.id);
+
+    return (
+      kept !== undefined &&
+      comments.indexOf(last) > comments.findLastIndex(({ id }) => id === kept.last)
+    );
+  }
+
   return (
-    resolvedBy !== viewer &&
     resolvedBy !== last.author &&
     (hasWritten || (isOwn && comments.some(({ author }) => author !== last.author)))
   );
@@ -83,15 +94,19 @@ export function lastWordOf({
 }
 
 // The comments someone else has written in the thread since the viewer's last word on the pull request, if
-// they've had one, and they haven't resolved it.
+// they've had one. In a thread the viewer resolved, any but its first can be since they did, whether
+// they've had one or not.
 export function newIn(
-  thread: Pick<PullThread, "comments" | "isResolved" | "resolvedBy">,
+  { comments, isResolved, resolvedBy }: Pick<PullThread, "comments" | "isResolved" | "resolvedBy">,
   viewer: string,
-  lastWord = Infinity,
+  lastWord?: number,
 ): ThreadComment[] {
-  return thread.isResolved && thread.resolvedBy === viewer
-    ? []
-    : said(thread).filter(({ author, written }) => author !== viewer && written > lastWord);
+  const isSettled = isResolved && resolvedBy === viewer;
+  const since = lastWord ?? (isSettled ? -Infinity : Infinity);
+
+  return said({ comments: isSettled ? comments.slice(1) : comments }).filter(
+    ({ author, written }) => author !== viewer && written > since,
+  );
 }
 
 // Whether someone else resolved a thread the viewer started, with nothing said since the viewer's last

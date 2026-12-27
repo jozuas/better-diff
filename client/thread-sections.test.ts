@@ -30,6 +30,7 @@ const reader = fc.record({
   isOwn: fc.boolean(),
   notes: some.map((ids) => new Map(ids.map((id) => [id, handedNote()]))),
   answered: some.map((ids) => new Map(ids.map((id) => [id, 2000]))),
+  seen: fc.constant([]),
 });
 
 const listed = pullThreads.map((threads) => listedThreads(threads, new Map()));
@@ -43,7 +44,7 @@ function repliesTo(replies: readonly Reply[]) {
   return (thread: string) => replies.filter((reply) => reply.thread === thread);
 }
 
-const asAda = { viewer: "ada", isOwn: false, notes: new Map(), answered: new Map() };
+const asAda = { viewer: "ada", isOwn: false, notes: new Map(), answered: new Map(), seen: [] };
 
 // A thread of each section, as ada reads them, who wrote in the one that waits for her.
 const waiting = pullThread({

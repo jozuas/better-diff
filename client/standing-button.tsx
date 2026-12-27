@@ -77,13 +77,14 @@ function useStanding(): StandingPart[] {
   const apart = useContext(PullApartContext);
   const focused = useContext(ThreadFocusContext);
   const thread = useSyncExternalStore(focused.subscribe, focused.state);
-  const { notes, answered } = useContext(SendsThreadsContext);
+  const { notes, answered, seen } = useContext(SendsThreadsContext);
 
   return standingOf(pull, {
     apart,
     listed: threads?.listed ?? [],
     notes,
     answered,
+    seen,
     focused: thread,
   });
 }

@@ -1,6 +1,7 @@
 import { createContext } from "react";
 
 import type { PullThread } from "../shared/pull-threads";
+import type { SeenThread } from "../shared/review";
 import type { Answered } from "./answered";
 import type { ReviewComment } from "./comments";
 import type { Handing } from "./feedback";
@@ -15,6 +16,8 @@ export interface SendsThreads {
   unsent: Unsent;
   // Those the viewer has answered in a reply that's pending.
   answered: Answered;
+  // The resolved ones the viewer's been on, or has resolved here, as they were then.
+  seen: readonly SeenThread[];
   // Those that sending all that aren't resolved sends, and what that's called.
   all: SendAll;
   // Asks which agent to send the thread to, beside what has focus, which has it back once one's
@@ -34,11 +37,12 @@ export interface SendsThreads {
 const none: SendAll = { threads: [], isAgain: false, label: "" };
 
 // The panel's, around all that shows threads, and none outside it.
-// Stryker disable next-line ObjectLiteral,BooleanLiteral: what shows threads shows in the panel, which gives its own.
+// Stryker disable next-line ObjectLiteral,ArrayDeclaration,BooleanLiteral: what shows threads shows in the panel, which gives its own.
 export const SendsThreadsContext = createContext<SendsThreads>({
   notes: new Map(),
   unsent: { threads: new Map(), all: undefined },
   answered: new Map(),
+  seen: [],
   all: none,
   onSend: () => {},
   onSendAll: () => {},

@@ -92,8 +92,8 @@ const addressee = z.union([z.literal("agent"), z.int().positive()]);
 
 export type Addressee = z.infer<typeof addressee>;
 
-// A thread of a pull request, by GitHub's ID, that the viewer's been on since someone else resolved it,
-// and the ID of its last comment then, as one after it is news.
+// A thread of a pull request, by GitHub's ID, that the viewer's been on since it was resolved, or has
+// resolved here, and the ID of its last comment then, as one after it is news.
 const seenThread = z.object({ thread: z.string(), last: z.string() });
 
 export type SeenThread = z.infer<typeof seenThread>;
@@ -179,7 +179,7 @@ export const reviewChange = z.discriminatedUnion("kind", [
   // Files marked as reviewed, as they are, and those at the paths unmarked, however they were.
   z.object({ kind: z.literal("mark"), marks }),
   z.object({ kind: z.literal("unmark"), paths: z.array(z.string()) }),
-  // A resolved thread the viewer's been on, as it is.
+  // A resolved thread the viewer's been on, as it is, or one they resolve.
   z.object({ kind: z.literal("seen"), thread: seenThread }),
 ]);
 

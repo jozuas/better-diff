@@ -10,7 +10,7 @@ import { keeping, keptIn } from "../shared/kept-review";
 import { postReviewRpc, settlePostingRpc } from "../shared/posting";
 import type { Posting } from "../shared/posting";
 import type { Reply } from "../shared/replies";
-import type { CommentTarget, Review, ReviewComment } from "../shared/review";
+import type { CommentTarget, Review, ReviewComment, SeenThread } from "../shared/review";
 import { hashOf } from "./commits";
 import { host as gitHub, viewer } from "./github";
 import { withPull } from "./github-asking";
@@ -60,6 +60,8 @@ export interface Reviewing extends Opened, Server {
   input: () => Promise<Input>;
   // Posts that, but for what's given.
   postAll: (given?: Partial<Input>) => Promise<Posting>;
+  // The threads it keeps that the viewer has seen resolved, or resolved, as they were then.
+  seen: () => SeenThread[];
   // Whether all else it keeps of the review is as it was.
   keepsOthers: () => boolean;
   // Another copy of the plugin's.
@@ -187,6 +189,7 @@ export async function withPending(
 
         return answer;
       },
+      seen: () => readable(keptIn(workspace.metadata("w"))).review.seen ?? [],
       keepsOthers: () => {
         const { marks, reviewed } = readable(keptIn(workspace.metadata("w"))).review;
 

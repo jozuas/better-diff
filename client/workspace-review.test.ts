@@ -305,6 +305,28 @@ test("the files marked as reviewed are the same list until they change, whatever
   expect(review.value().marks).toStrictEqual([]);
 });
 
+test("the resolved threads the viewer's seen are the same list until they change, whatever else does", () => {
+  const { review } = viewOf();
+  const seen = [{ thread: "t1", last: "c1" }];
+
+  review.told(told({ ...noReview, seen }));
+
+  const shown = review.value().seen;
+
+  review.told(told({ ...noReview, message: "Fix.", seen: structuredClone(seen) }));
+
+  expect(review.value()).toStrictEqual({ ...noReview, message: "Fix.", seen });
+  expect(review.value().seen).toBe(shown);
+
+  review.told(told({ ...noReview, seen: [{ thread: "t1", last: "c2" }] }));
+
+  expect(review.value().seen).toStrictEqual([{ thread: "t1", last: "c2" }]);
+
+  review.told(told(noReview));
+
+  expect(review.value()).toStrictEqual(noReview);
+});
+
 test("the comments pending are the same list until they change, though the message is typed, and told of", () => {
   const { review } = viewOf();
 

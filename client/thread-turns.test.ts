@@ -83,6 +83,43 @@ test("no thread waits for the viewer once they've had the last word in it, or re
   );
 });
 
+test("a thread the viewer resolved waits for them once someone else has the last word in it, of what's been written since it was as the workspace keeps that they've seen it", () => {
+  const written = fc.array(
+    fc.record({
+      author: fc.constantFrom("ada", "grace", "bob", null),
+      hidden: fc.constantFrom(null, null, "spam"),
+    }),
+    { minLength: 1, maxLength: 6 },
+  );
+
+  fc.assert(
+    fc.property(written, fc.nat({ max: 5 }), fc.boolean(), (said, at, isOwn) => {
+      const comments = said.map(({ author, hidden }, index) =>
+        threadComment({ id: `c${index}`, author, hidden }),
+      );
+
+      const last = at % comments.length;
+      const thread = pullThread({ comments, isResolved: true, resolvedBy: viewer });
+
+      const seen = [
+        { thread: "t9", last: "c0" },
+        { thread: thread.id, last: `c${last}` },
+      ];
+
+      expect(isWaiting(thread, { viewer, isOwn }, seen)).toBe(
+        turnIn(comments.slice(last + 1), true),
+      );
+    }),
+  );
+});
+
+test("a thread the viewer resolved waits for them where what was last in it then is gone, and someone else has the last word, but not by what the workspace keeps of another", () => {
+  const thread = threadBy(["grace", "bob"], { isResolved: true, resolvedBy: viewer });
+
+  expect(isWaiting(thread, reader, [{ thread: thread.id, last: "gone" }])).toBe(true);
+  expect(isWaiting(thread, reader, [{ thread: "t9", last: "gone" }])).toBe(false);
+});
+
 test.each<[string, string[], string | null, boolean, boolean]>([
   [
     "someone wrote in after the viewer, once another resolved it",
@@ -173,12 +210,23 @@ test("the new ones in a thread are those someone else has written since the view
   );
 });
 
-test("a thread the viewer resolved is new no more, and one someone else did still is", () => {
-  const thread = threadBy(["grace", "bob"], { isResolved: true, resolvedBy: "ada" });
+test("in a thread the viewer resolved, all that someone else has written after its first comment is new, since the viewer's last word if they've had one, and in one someone else did, as in any other", () => {
+  const thread = threadBy(["grace", "bob", "ada", "grace"], {
+    isResolved: true,
+    resolvedBy: "ada",
+  });
 
-  expect(isNew(thread, viewer, 0)).toBe(false);
-  expect(isNew({ ...thread, resolvedBy: "bob" }, viewer, 0)).toBe(true);
-  expect(isNew({ ...thread, isResolved: false }, viewer, 0)).toBe(true);
+  const [first, second, , last] = thread.comments;
+
+  expect(
+    [undefined, -1, 1000, 3000].map((lastWord) => newIn(thread, viewer, lastWord)),
+  ).toStrictEqual([[second, last], [second, last], [last], []]);
+  expect(newIn({ ...thread, resolvedBy: "bob" }, viewer, -1)).toStrictEqual([first, second, last]);
+  expect(newIn({ ...thread, resolvedBy: "bob" }, viewer)).toStrictEqual([]);
+  expect(newIn({ ...thread, isResolved: false }, viewer)).toStrictEqual([]);
+  expect(newIn(threadBy(["grace"], { isResolved: true, resolvedBy: "ada" }), viewer)).toStrictEqual(
+    [],
+  );
 });
 
 test.each<[string[], Partial<PullThread>, boolean]>([

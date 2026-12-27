@@ -49,6 +49,13 @@ const answered = pullThread({
 // One grace wrote in since, that waits for ada, though bob resolved it.
 const waiting = { ...answered, id: "waiting", resolvedBy: "bob" };
 
+// One ada resolved, that bob wrote in after grace.
+const resolvedByAda = pullThread({
+  isResolved: true,
+  resolvedBy: "ada",
+  comments: [threadComment({ author: "grace" }), threadComment({ id: "c2", author: "bob" })],
+});
+
 const all = threadsRead({ threads: [silent, answered, waiting] });
 
 const none: Answered = new Map();
@@ -79,6 +86,26 @@ test("a thread the viewer's been on is new again once someone's written in it si
   ];
 
   expect(newsOf(all, later)).toStrictEqual(new Set(["silent", "answered", "waiting"]));
+});
+
+test("there's something new in a thread the viewer resolved here once someone else has written in it since, though the viewer's never written themselves, until they've answered", () => {
+  const read = threadsRead({ threads: [resolvedByAda] });
+  const written = [{ thread: resolvedByAda.id, last: "c1" }];
+
+  expect(newsOf(read, [{ thread: resolvedByAda.id, last: "c2" }])).toStrictEqual(new Set());
+  expect(newsOf(read, written)).toStrictEqual(new Set([resolvedByAda.id]));
+  expect(seenOn(resolvedByAda.id, read, written)).toBeUndefined();
+  expect(newsOf(read, written, new Map([[resolvedByAda.id, 1]]))).toStrictEqual(new Set());
+});
+
+test("there's something new in a thread the viewer resolved on GitHub's page that someone else has written in, until the viewer's been on it", () => {
+  const read = threadsRead({ threads: [resolvedByAda] });
+
+  expect(newsOf(read, [])).toStrictEqual(new Set([resolvedByAda.id]));
+  expect(seenOn(resolvedByAda.id, read, [])).toStrictEqual({
+    thread: resolvedByAda.id,
+    last: "c2",
+  });
 });
 
 test("until the viewer's been on any, what's new is what's been written since their last word, and what's been resolved without one", () => {

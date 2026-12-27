@@ -9,7 +9,7 @@ import type { AsideMessage } from "../shared/aside";
 import { isUnreadable, reviewedIn, sameReviewed, toldIn } from "../shared/kept-review";
 import type { Metadata } from "../shared/kept-review";
 import { reviewChangeRpc } from "../shared/review";
-import type { Review } from "../shared/review";
+import type { Review, SeenThread } from "../shared/review";
 import { KeptWrites } from "./kept-writes";
 import { lastReviewOf, lastReviewQuery } from "./last-review";
 import { leftWrites } from "./left-writes";
@@ -25,6 +25,7 @@ interface KeptReviewProps {
   children: (review: ReviewState) => ReactNode;
 }
 
+const noneSeen: readonly SeenThread[] = [];
 const noneAside: readonly AsideMessage[] = [];
 
 const notSaved = "The review isn't saved on the workspace yet. Better Diff will keep trying.";
@@ -55,7 +56,7 @@ function ReviewShown({ shown, reviewed, onChange, children }: ReviewShownProps):
       messageTo: shown.messageTo,
       reviewed,
       marks: shown.marks,
-      seen: shown.seen ?? [],
+      seen: shown.seen ?? noneSeen,
       aside: shown.aside ?? noneAside,
       onChange: change,
     }),

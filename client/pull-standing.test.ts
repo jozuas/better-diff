@@ -28,6 +28,7 @@ const noThreads = {
   listed: [],
   notes,
   answered: new Map(),
+  seen: [],
   focused: undefined,
 };
 
@@ -188,7 +189,7 @@ test("as many threads are said to be unresolved beside those that wait for the v
 
   fc.assert(
     fc.property(pullThreads, fc.boolean(), sent, (threads, isOwn, given) => {
-      const turns = { viewer: "ada", isOwn, notes: given, answered: new Map() };
+      const turns = { viewer: "ada", isOwn, notes: given, answered: new Map(), seen: [] };
       const { unresolved } = threadsBySection(listedThreads(threads, new Map()), turns);
 
       expect(othersIn(saidOf({ threads, isOwn }, undefined, given))).toBe(unresolved.length);
@@ -287,6 +288,19 @@ test("once no thread's unresolved, they're said to be resolved, but for those Gi
   expect(saidOf({ threads: [hidden] })).toStrictEqual(["#12"]);
 });
 
+test("the threads aren't said to be resolved while a resolved one waits for the viewer, with focus on it or not", () => {
+  const written = [threadComment(), threadComment({ id: "c2", author: "grace" })];
+
+  const threads = [
+    thread("t1", { isResolved: true }),
+    thread("t2", { isResolved: true, resolvedBy: "bob", comments: written }),
+  ];
+
+  for (const focused of [undefined, "t2"]) {
+    expect(saidOf({ threads }, focused)).toStrictEqual(["#12", "1 waiting for you"]);
+  }
+});
+
 test("each part's said once, and read aloud as it shows", () => {
   fc.assert(
     fc.property(pullThreads, pullReviews, (threads, reviews) => {
@@ -299,6 +313,7 @@ test("each part's said once, and read aloud as it shows", () => {
           listed: listedThreads(threads, new Map()),
           notes,
           answered: new Map(),
+          seen: [],
           focused: threads[0]?.id,
         },
       );

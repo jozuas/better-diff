@@ -11,8 +11,8 @@ type Read = Pick<ThreadsRead, "viewer" | "isOwn" | "threads" | "reviews">;
 
 // Whether a thread's resolved, and nobody waits in it for the viewer, so that all there is to do with
 // what's new in it is to go to it.
-function isOver(thread: PullThread, reader: Reader): boolean {
-  return thread.isResolved && !isWaiting(thread, reader);
+function isOver(thread: PullThread, reader: Reader, seen: readonly SeenThread[]): boolean {
+  return thread.isResolved && !isWaiting(thread, reader, seen);
 }
 
 function isSeen(thread: PullThread, seen: readonly SeenThread[]): boolean {
@@ -41,7 +41,7 @@ export function newsOf(
     (thread) =>
       (isNew(thread, viewer, lastWord) || isUnanswered(thread, viewer)) &&
       !answered.has(thread.id) &&
-      !(isOver(thread, read) && isSeen(thread, seen)),
+      !(isOver(thread, read, seen) && isSeen(thread, seen)),
   );
 
   return new Set(news.map(({ id }) => id));
@@ -77,7 +77,7 @@ export function seenOn(
 
   const thread = read.threads.find(({ id }) => id === focused);
 
-  return thread !== undefined && isOver(thread, read) && newsOf(read, seen).has(thread.id)
+  return thread !== undefined && isOver(thread, read, seen) && newsOf(read, seen).has(thread.id)
     ? { thread: thread.id, last: lastOf(thread) }
     : undefined;
 }

@@ -14,7 +14,6 @@ import { Text, View } from "react-native";
 
 import type { PullRequest } from "../shared/pull-request";
 import type { PullReview } from "../shared/pull-threads";
-import type { SeenThread } from "../shared/review";
 import { heldOf } from "./held-threads";
 import { restingView, useKeyUp, useListener, useSelecting } from "./keyboard";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
@@ -51,8 +50,6 @@ interface PullTabProps extends Collapsing, Folding {
   pullRequest: PullRequest;
   // Where keys move focus in it, which outlives it.
   focus: PullFocus;
-  // The resolved threads the viewer's been on.
-  seen: readonly SeenThread[];
   // Shows all of the pull request beside the sidebar.
   onOverview: () => void;
   questions: Questions;
@@ -129,12 +126,17 @@ function useListed(
   shown: ShownProps,
   failure: FailureSaid | undefined,
 ): { reviews: PullReview[]; news: ReadonlySet<string>; listed: PullListed } {
-  const { pull, threads, replies, seen } = shown;
+  const { pull, threads, replies } = shown;
   const { read } = pull;
   const { listed } = threads;
   const { pending } = replies;
-  const { notes, answered } = useContext(SendsThreadsContext);
-  const turns = useMemo(() => read && turnsOf(read, { notes, answered }), [read, notes, answered]);
+  const { notes, answered, seen } = useContext(SendsThreadsContext);
+
+  const turns = useMemo(
+    () => read && turnsOf(read, { notes, answered, seen }),
+    [read, notes, answered, seen],
+  );
+
   const news = useMemo(() => newsOf(read, seen, answered), [read, seen, answered]);
   const held = useHeld(tab, threads, news, turns);
   const hasSince = useContext(SinceYoursContext) !== undefined;

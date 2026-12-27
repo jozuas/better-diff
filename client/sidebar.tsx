@@ -43,7 +43,6 @@ import type { Selected, SidebarTab } from "./tab-state";
 import { ThreadFocusContext } from "./thread-focus";
 import type { PullPlace } from "./thread-sections";
 import { fittingWidth, useLatest } from "./web";
-import type { ReviewState } from "./workspace-review";
 
 type Listed = RpcOutput<typeof changesRpc>;
 
@@ -122,8 +121,6 @@ interface SidebarProps extends SidebarState {
   // What the tab compares, as read, once it is, and its commits, as read.
   compared: Compared | undefined;
   commits: CommitsRead | undefined;
-  // The resolved threads the viewer's been on.
-  seen: ReviewState["seen"];
   // How many review comments are pending on each file's diff, by its key.
   pending: ReadonlyMap<string, number>;
   controls: Controls;
@@ -260,7 +257,7 @@ interface ShownProps extends SidebarProps {
 
 // What the sidebar's tab that shows has: the pull request, or what's listed of the changes.
 function Shown({ pull, tab, ...props }: ShownProps): ReactElement {
-  const { compared, collapsed, onToggle, onSelect, seen, controls, theme } = props;
+  const { compared, collapsed, onToggle, onSelect, controls, theme } = props;
 
   const { pullRequest } = useContext(PullReadContext);
 
@@ -268,7 +265,6 @@ function Shown({ pull, tab, ...props }: ShownProps): ReactElement {
     <PullTab
       pullRequest={pullRequest}
       {...pull}
-      seen={seen}
       collapsed={collapsed}
       onToggle={onToggle}
       onOverview={() => {

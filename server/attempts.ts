@@ -10,7 +10,7 @@ import type { Came } from "../shared/posting";
 import { pullRequest } from "../shared/pull-request";
 import type { Reply } from "../shared/replies";
 import { changedBy } from "../shared/review";
-import type { ReviewComment } from "../shared/review";
+import type { Review, ReviewChange, ReviewComment } from "../shared/review";
 import { hashOf, item, replyItems, resolvedBy, summaryOf, toResolve } from "./attempt-contents";
 import type { Contents } from "./attempt-contents";
 import { readable } from "./kept";
@@ -203,10 +203,25 @@ function postedOf({ at, verdict: given, pullRequest: { host } }: Started, done: 
   };
 }
 
+// The review with the threads that replies posted are to resolve as they were when that was asked, so that
+// what's written in them once they are is known to be.
+function resolving(review: Review, { resolves }: Posted): Review {
+  const threads = resolves?.threads ?? [];
+
+  return changedBy(
+    review,
+    threads.flatMap(({ thread, seen }): ReviewChange[] => {
+      const last = seen.at(-1);
+
+      return last === undefined ? [] : [{ kind: "seen", thread: { thread, last } }];
+    }),
+  );
+}
+
 // What of a workspace's metadata has what an attempt posted no longer pend, nor what any before it did,
-// but for what's changed since, and keeps that it's posted, and as many of those before it as a
-// workspace keeps. All at once, so that nothing's cleared that isn't known to be posted, or the other
-// way round.
+// but for what's changed since, and keeps that it's posted, how the threads it's to resolve were, and as
+// many of those before it as a workspace keeps. All at once, so that nothing's cleared that isn't known
+// to be posted, or the other way round.
 function keepingPosted(now: Postable, id: string, own: Posted): MetadataPatch {
   const left = leftOf(now, new Map([...now.attempts, [id, own]]));
 
@@ -217,10 +232,10 @@ function keepingPosted(now: Postable, id: string, own: Posted): MetadataPatch {
 
   return {
     ...Object.fromEntries(forgotten.map(([each]) => [`${prefix}${each}`, null])),
-    ...keepingLeft(now, {
-      ...left,
-      message: own.message === hashOf(left.message) ? "" : left.message,
-    }),
+    ...keepingLeft(
+      { ...now, kept: { ...now.kept, review: resolving(now.kept.review, own) } },
+      { ...left, message: own.message === hashOf(left.message) ? "" : left.message },
+    ),
     ...keepingAttempt(id, own),
   };
 }

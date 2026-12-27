@@ -305,7 +305,6 @@ export function ChangesView({
                       changes={changes}
                       compared={compared}
                       commits={commitsShown}
-                      seen={review.seen}
                       controls={controls}
                       refresh={refreshNow}
                       panelWidth={panelWidth}

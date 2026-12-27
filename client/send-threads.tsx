@@ -15,7 +15,7 @@ import {
 import { View } from "react-native";
 
 import type { LastReviewed } from "../shared/kept-review";
-import type { ReviewChange } from "../shared/review";
+import type { ReviewChange, SeenThread } from "../shared/review";
 import { fileVersionsRpc, keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
 import { agentServer } from "./agent-server";
 import { agentsNowQueries } from "./agents-now";
@@ -65,6 +65,8 @@ export interface ThreadSendingProps {
   // changes the review.
   reviewed: LastReviewed | undefined;
   onChange: (...changes: ReviewChange[]) => void;
+  // The resolved threads the viewer's been on, or has resolved here, as they were then.
+  seen: readonly SeenThread[];
   // What keys anywhere in the panel send threads with, and the panel's ID.
   keys: Pick<ReviewKeys, "addThreadSending">;
   panel: string;
@@ -254,7 +256,7 @@ function useAsking(
 // from then on is what's changed since the last review, unless an agent still has threads sent
 // before.
 export function ThreadSending(props: ThreadSendingProps): ReactElement {
-  const { workspace, threads, keys, panel, theme, children } = props;
+  const { workspace, threads, seen, keys, panel, theme, children } = props;
   const { listed } = threads;
   const paseo = usePaseo();
   const server = useMemo(() => agentServer(paseo, workspace), [paseo, workspace]);
@@ -274,6 +276,7 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
       notes,
       unsent,
       answered,
+      seen,
       all,
       onSend: (thread) => {
         onAsk(sentAlone({ listed }, thread), besideFocus(), false);
@@ -284,7 +287,7 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
       startsAnew: starts,
       onReviewed,
     };
-  }, [notes, unsent, answered, all, starts, onReviewed, listed, onAsk, panel]);
+  }, [notes, unsent, answered, seen, all, starts, onReviewed, listed, onAsk, panel]);
 
   useLayoutEffect(
     () => keys.addThreadSending(() => onAsk(all.threads, cornerOf(rectOf(panel)), true)),
