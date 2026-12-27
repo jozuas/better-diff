@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 
-import { agentItems, nothingOffered, unsendableSaid } from "./agent-items";
+import { agentItems, menuNow, nothingOffered, unsendableSaid } from "./agent-items";
 import type { Agents, Destination } from "./feedback";
 
 const now = Date.UTC(2026, 0, 1, 12);
@@ -40,6 +40,15 @@ test("the review says why its comments can't be sent to an agent, once the agent
     unsendableSaid({ ...asked, data: listed }, true),
     unsendableSaid({ isPending: true, error: null, data: unread }, true),
   ]).toStrictEqual([undefined, undefined, undefined]);
+});
+
+test("an open menu closes by itself once nothing can be sent, which one that was closed already does not", () => {
+  const opened = { agents: listed, point: { x: 8, y: 9 }, now };
+  const { shown: closed } = menuNow(opened, true);
+
+  expect(menuNow(opened, false)).toStrictEqual({ shown: opened, isTaken: false });
+  expect(menuNow(opened, true)).toStrictEqual({ shown: closed, isTaken: true });
+  expect([closed, menuNow(closed, true).isTaken]).toStrictEqual([undefined, false]);
 });
 
 test("a menu of agents that aren't listed has none", () => {

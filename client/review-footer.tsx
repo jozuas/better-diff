@@ -1,6 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement, ReactNode } from "react";
-import { useContext, useId, useLayoutEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { unsendableSaid } from "./agent-items";
@@ -66,12 +66,29 @@ interface AgentButtonProps extends Which {
   // What's said in the menu of what the agent gets, and doesn't.
   notes: readonly string[];
   onText: () => void;
+  focus: ListFocus;
   theme: PluginTheme;
 }
 
-// Asks which agent to send the review to, or whether to start a new one, from a menu of them.
-function AgentButton({ sent, notes, onText, theme, ...which }: AgentButtonProps): ReactElement {
+// Asks which agent to send the review to, or whether to start a new one, from a menu of them. As that
+// closes by itself, focus goes to the message, as the button it's from can't have it then.
+function AgentButton({
+  sent,
+  notes,
+  onText,
+  focus,
+  theme,
+  ...which
+}: AgentButtonProps): ReactElement {
   const { choice, button, onChoose, onSend } = sent;
+  const { isTaken, close } = choice;
+
+  useEffect(() => {
+    if (isTaken) {
+      close();
+      focus.to("message");
+    }
+  }, [isTaken, close, focus]);
 
   return (
     <>
@@ -229,7 +246,15 @@ export function ReviewFooter({
     };
 
     return destination === "agent" ? (
-      <AgentButton key="agent" sent={sent} notes={notes} onText={onText} theme={theme} {...which} />
+      <AgentButton
+        key="agent"
+        sent={sent}
+        notes={notes}
+        onText={onText}
+        focus={focus}
+        theme={theme}
+        {...which}
+      />
     ) : (
       <PostButton key="post" {...post} focus={focus} theme={theme} {...which} />
     );

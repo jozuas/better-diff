@@ -28,6 +28,17 @@ export interface AgentsShown {
   now: number;
 }
 
+// The menu that was opened, unless what it's for can't be done any more, which closes it, and whether that
+// just did.
+export function menuNow(
+  opened: AgentsShown | undefined,
+  unsendable: boolean,
+): { shown: AgentsShown | undefined; isTaken: boolean } {
+  return unsendable
+    ? { shown: undefined, isTaken: opened !== undefined }
+    : { shown: opened, isTaken: false };
+}
+
 // The items of the menu, in sections, of the agents something can be sent to, to choose one from:
 // those not at work, then those at work, and those it can't be sent to, disabled, each by what it's
 // called, and what it's doing, or how long ago it was last active, as of when the menu opened. Last,

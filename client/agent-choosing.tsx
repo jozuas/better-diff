@@ -5,7 +5,7 @@ import type { ReactElement, ReactNode, RefObject } from "react";
 import { useMemo, useState } from "react";
 import type { View } from "react-native";
 
-import { nothingOffered } from "./agent-items";
+import { menuNow, nothingOffered } from "./agent-items";
 import type { AgentsShown } from "./agent-items";
 import { agentServer } from "./agent-server";
 import { agentsIn, canSendTo } from "./feedback";
@@ -21,6 +21,8 @@ export interface AgentChoice {
   shown: AgentsShown | undefined;
   // Whether it can't be opened: while what it's for can't be done, or there's no agent to choose.
   unsendable: boolean;
+  // Whether it's just closed by itself, as it came to that, until `close` is called.
+  isTaken: boolean;
   // Opens it above the button, unless it can't be, or it's closed before the agents are listed.
   choose: (button: RefObject<View | null>) => Promise<void>;
   close: () => void;
@@ -43,8 +45,9 @@ interface Read extends Pick<UseQueryResult<Agents>, "data" | "error"> {
   place: Place | undefined;
 }
 
-// The menu of the workspace's agents, which can't be opened while there's none, and lists them again as it's opened, so that it says which are
-// at work now, and where there's nothing to choose then, says so instead.
+// The menu of the workspace's agents, which can't be opened while there's none, or nothing can be sent, and
+// closes as it comes to that. It lists them again as it's opened, so that it says which are at work now, and
+// where there's nothing to choose then, says so instead.
 export function AgentChoosing({
   workspace,
   disabled,
@@ -53,7 +56,7 @@ export function AgentChoosing({
 }: AgentChoosingProps): ReactElement {
   const paseo = usePaseo();
   const server = useMemo(() => agentServer(paseo, workspace), [paseo, workspace]);
-  const [shown, setShown] = useState<AgentsShown>();
+  const [opened, setOpened] = useState<AgentsShown>();
   const { open, giveUp } = useMemo(() => opening(), []);
 
   const agents = useQuery({
@@ -80,7 +83,7 @@ export function AgentChoosing({
     if (nothing !== undefined) {
       onNothing(nothing);
     } else if (place !== undefined) {
-      setShown({ ...place, agents: data });
+      setOpened({ ...place, agents: data });
     }
   }
 
@@ -89,7 +92,7 @@ export function AgentChoosing({
       {children({
         server,
         agents,
-        shown,
+        ...menuNow(opened, unsendable),
         unsendable,
         choose: async (button) => {
           if (!unsendable) {
@@ -102,7 +105,7 @@ export function AgentChoosing({
         },
         close: () => {
           giveUp();
-          setShown(undefined);
+          setOpened(undefined);
         },
       })}
     </>

@@ -6,7 +6,17 @@ import { askAbout, openDiscussed, threadSaying } from "./discussed";
 import { expect, test } from "./fixtures";
 import { button } from "./panel";
 import { confirmButton, notice, postAs, postButton, postQuestion } from "./posting";
-import { comment, editor, openReview, pending, review } from "./review";
+import {
+  agentItem,
+  agentMenu,
+  comment,
+  editor,
+  messageBox,
+  openReview,
+  pending,
+  review,
+  sendButton,
+} from "./review";
 import { buttonIn } from "./threads";
 
 test("two devices that post the same review at once post it once", async ({
@@ -85,6 +95,49 @@ test("a review isn't posted where another device has edited a comment of it mean
   await expect(notice(opened, "changed meanwhile")).toBeVisible();
   await expect(pending(opened, "Needed after all")).toBeVisible();
   expect(await pull.reviews()).toMatchObject([{ author: "bob" }]);
+});
+
+test("the menu of agents closes as another device posts the review, with focus in the message, and it goes to none of them", async ({
+  agents,
+  app,
+  otherDevice,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const other = otherDevice.page;
+  const pull = await askAbout(repository, pullRequest);
+
+  await openDiscussed(page, app, pull);
+  await comment(page, "delta", "Not needed");
+
+  const reviewer = await agents.start("Reviewer");
+  const release = await pull.hold("submitPullRequestReview");
+
+  await otherDevice.app.openPanel();
+
+  const opened = await openReview(other, 1);
+
+  await sendButton(opened).click();
+  await expect(agentItem(other, "Reviewer")).toBeVisible();
+  await postAs(
+    await openReview(page, 1),
+    "Comment",
+    `Post 1 comment to ${pull.repository} #12, as ${viewer}?`,
+  );
+  await pull.askedFor("submitPullRequestReview");
+
+  await expect(agentMenu(other)).toHaveCount(0);
+  await expect(notice(opened, "Posting to #12\u2026")).toBeVisible();
+  await expect(sendButton(opened)).toBeDisabled();
+  await expect(messageBox(opened)).toBeFocused();
+
+  await release();
+
+  await expect(notice(opened, "It got there: posted 1 comment.")).toBeVisible();
+  await expect(agentMenu(other)).toHaveCount(0);
+  expect(reviewer.sent()).toStrictEqual([]);
+  expect(await pull.reviews()).toHaveLength(2);
 });
 
 test("an edit another device has started of a comment that's posted since goes on as a new one on its line", async ({

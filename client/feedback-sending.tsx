@@ -173,7 +173,9 @@ export function FeedbackSending({ children, ...review }: FeedbackSendingProps): 
               void choice.choose(button);
             },
             onSend: (to) => {
-              void send(choice.server, to);
+              if (!choice.unsendable) {
+                void send(choice.server, to);
+              }
             },
           })}
         </>
