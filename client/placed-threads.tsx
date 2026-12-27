@@ -16,6 +16,7 @@ import { KeyboardFocusContext } from "./focus";
 import type { CommentKey } from "./focus-into";
 import { useTakenPlace } from "./focus-return";
 import type { OpenFile } from "./groups";
+import { KeptHandedContext, versionsSent } from "./handed";
 import { KeyHintsContext } from "./hint-store";
 import { useVisits } from "./marked";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
@@ -71,6 +72,7 @@ function usePlaces({
   given,
 }: Pick<PlacedThreadsProps, "directory" | "hideWhitespace" | "given">) {
   const { read } = useContext(PullReadContext);
+  const { threads: sent } = useContext(KeptHandedContext);
   const readBranch = useRpc(branchReviewRpc);
   const askPlaces = useRpc(threadPlacesRpc);
 
@@ -79,9 +81,10 @@ function usePlaces({
     enabled: read !== undefined,
   });
 
-  const { data: places } = useQuery(
-    placesQuery(directory, read, reviewBaseOf(branch), hideWhitespace, askPlaces),
-  );
+  const versions = useMemo(() => versionsSent(read, sent), [read, sent]);
+
+  const by = { reviewBase: reviewBaseOf(branch), hideWhitespace, versions };
+  const { data: places } = useQuery(placesQuery(directory, read, by, askPlaces));
 
   return useMemo(() => new Map(places), [places]);
 }

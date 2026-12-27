@@ -15,6 +15,9 @@ export const handedThread = z.object({
   sent: z.int(),
   // The ID of the thread's last comment then, as one after it is news the agent hasn't heard.
   last: z.string(),
+  // The version of its file here then, as worktree.versions gives it, where that could be read, to tell
+  // whether it's changed since.
+  version: z.string().exactOptional(),
   // When the agent had last been sent anything before, by the host's clock, in milliseconds since
   // 1970, or 0 where it hadn't, and whether this waited for a turn to end: it has got this once
   // it's been sent something since. Null for an agent started with this, which has it from the

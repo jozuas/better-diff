@@ -2,7 +2,7 @@ import { createContext } from "react";
 
 import type { HandedChange, HandedThread } from "../shared/handed";
 import { handedChangedBy } from "../shared/kept-handed";
-import type { PullThread } from "../shared/pull-threads";
+import type { PullThread, ThreadsRead } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import type { TextLook } from "./actions";
 import { answeredIn } from "./answered";
@@ -288,6 +288,23 @@ export function withAgentsSince(
     .map(({ sent }) => sent)
     .toSorted((one, other) => one - other)
     .at(0);
+}
+
+// The versions the files of the threads read were as they were last sent, by the threads' IDs, where
+// they're known, and the agents' turns on them have ended, while there's something to say of those.
+export function versionsSent(
+  read: Pick<ThreadsRead, "threads" | "viewer"> | undefined,
+  kept: readonly HandedThread[],
+): ReadonlyMap<string, string> {
+  return new Map(
+    read?.threads.flatMap((thread) => {
+      const sent = sentOf({ thread }, kept, read.viewer);
+
+      return sent?.ended === undefined || sent.version === undefined
+        ? []
+        : [[thread.id, sent.version] as const];
+    }),
+  );
 }
 
 // What of a thread sent there's nothing to send again: that an agent has it, or is being sent it, or

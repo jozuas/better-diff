@@ -137,15 +137,24 @@ interface PlacesQuery {
   placeholderData: typeof keepPreviousData;
 }
 
+// What the threads are placed by, besides the pull request: where the branch left the base the review has
+// it against, or null where it didn't, once that's known, whether whitespace changes are hidden, and
+// the versions the files of those sent to agents were then.
+interface PlacedBy {
+  reviewBase: MergeBase | null | undefined;
+  hideWhitespace: boolean;
+  versions: ReadonlyMap<string, string>;
+}
+
 // The query of where the threads read are here, in the directory's worktree and its commits, asked of
 // git alone, again as either changes, and once a thread is another, or a commit that couldn't be
 // fetched may be here, once it's known where the branch left the base the review has it against, if
-// it did. Until it's answered, they're where they were.
+// it did, and how the files of those with the versions, by the threads' IDs, have changed since. Until
+// it's answered, they're where they were.
 export function placesQuery(
   directory: string,
   read: ThreadsRead | undefined,
-  reviewBase: MergeBase | null | undefined,
-  hideWhitespace: boolean,
+  { reviewBase, hideWhitespace, versions }: PlacedBy,
   ask: AskPlaces,
 ): PlacesQuery {
   const asked =
@@ -154,7 +163,11 @@ export function placesQuery(
       : {
           head: read.head,
           base: read.base,
-          threads: read.threads.map(({ id, position }) => ({ id, position })),
+          threads: read.threads.map(({ id, position }) => {
+            const version = versions.get(id);
+
+            return version === undefined ? { id, position } : { id, position, version };
+          }),
           reviewBase,
         };
 

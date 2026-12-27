@@ -1,4 +1,4 @@
-import type { PlaceBetween, PullThread, ThreadPlace } from "../shared/pull-threads";
+import type { FileChanged, PlaceBetween, PullThread, ThreadPlace } from "../shared/pull-threads";
 import type { CommentTarget } from "./comments";
 import type { Between } from "./committed-files";
 import type { FilePlace } from "./file-place";
@@ -127,32 +127,48 @@ function linesOf({ on, change }: LinesPlace): CommentTarget[] {
   ];
 }
 
-// The file whose diff shows how the lines of the thread with the ID have changed here, where they have,
-// and what's selected in Commits shows the thread without that: of what's changed since the last
-// review, or else of the uncommitted changes, where it's those that changed them, or else of the
-// branch's.
+// What changed the lines of a thread here, where that's known, or else its file since an agent was sent
+// it, where either has changed here.
+function changedBy({ change, file }: LinesPlace): FileChanged | null | undefined {
+  if (change === undefined) {
+    return file;
+  }
+
+  return change.by === "unpulled" ? undefined : change.by;
+}
+
+// The file whose diff shows how the lines of the thread with the ID have changed here, or else its file
+// has, where they have, and what's selected in Commits shows the thread without that: of what's changed
+// since the last review, or else of the uncommitted changes, where it's those that changed them, or else
+// of the branch's. Any commits that change its file may be what changed that, but not uncommitted changes.
 function fileChanged(
   id: string,
   place: ThreadPlace | undefined,
   opens: Opens,
   { commits, since }: ThreadsIn,
 ): FileInto | undefined {
-  if (place?.kind !== "lines" || place.change === undefined || place.change.by === "unpulled") {
+  if (place?.kind !== "lines") {
     return undefined;
   }
 
-  const isUncommitted = place.change.by === "uncommitted";
+  const by = changedBy(place);
 
-  const isShown =
-    commits?.places.get(id)?.isChanged === true || (isUncommitted && opens.now === undefined);
-
-  if (isShown) {
+  if (by === undefined) {
     return undefined;
   }
 
+  const isUncommitted = by === "uncommitted";
+  const isOfFile = place.change === undefined;
+  const inCommits = commits?.places.get(id);
   const inSince = since?.places.get(id);
 
-  if (inSince?.isChanged === true) {
+  const isInCommits = inCommits !== undefined && (isOfFile ? !isUncommitted : inCommits.isChanged);
+
+  if (isInCommits || (isUncommitted && opens.now === undefined)) {
+    return undefined;
+  }
+
+  if (inSince !== undefined && (isOfFile || inSince.isChanged)) {
     return { group: "committed", path: inSince.path, shows: "sinceReview" };
   }
 
@@ -232,9 +248,12 @@ export function listedThreads(
     );
 }
 
-// Whether the lines of any of the threads, by where each is here, have changed.
+// Whether the lines of any of the threads, by where each is here, have changed, or its file has since an
+// agent was sent it.
 export function hasChanged(places: ReadonlyMap<string, ThreadPlace>): boolean {
-  return [...places.values()].some((place) => place.kind === "lines" && place.change !== undefined);
+  return [...places.values()].some(
+    (place) => place.kind === "lines" && (place.change ?? place.file) !== undefined,
+  );
 }
 
 // Those of the threads that are still to be resolved.

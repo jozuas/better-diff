@@ -25,6 +25,14 @@ export const keepReviewedRpc = defineRpc({
 
 const paths = z.array(z.string());
 
+// The versions of the files at the paths that the worktree has, to tell later whether they've changed.
+export const fileVersionsRpc = defineRpc({
+  name: "worktree.versions",
+  input: z.object({ directory: z.string(), paths: paths.readonly() }),
+  // In the paths' order.
+  output: z.object({ versions: z.array(z.string()) }),
+});
+
 // Where what's changed since a review goes from: the tree the worktree was kept as as the review was
 // sent to an agent, or the commit that one on GitHub is of, with those its pull request's base and its
 // branch are at there.

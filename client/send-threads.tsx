@@ -16,7 +16,7 @@ import { View } from "react-native";
 
 import type { LastReviewed } from "../shared/kept-review";
 import type { ReviewChange } from "../shared/review";
-import { keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
+import { fileVersionsRpc, keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
 import { agentServer } from "./agent-server";
 import { agentsNowQueries } from "./agents-now";
 import type { AgentServer, Destination } from "./feedback";
@@ -81,6 +81,7 @@ function useHanded(
   const toast = useToast();
   const keepWorktree = useRpc(keepWorktreeRpc);
   const keepReviewed = useRpc(keepReviewedRpc);
+  const readVersions = useRpc(fileVersionsRpc);
   const { threads: kept, onChange: onHanded } = useContext(KeptHandedContext);
   const { read: reader } = useContext(PullReadContext);
   const replies = repliesKept(useContext(KeptRepliesContext));
@@ -109,7 +110,10 @@ function useHanded(
 
   const latest = useLatest({
     toast,
-    server: { ...server, ...worktreeKeeper(directory, { keepWorktree, keepReviewed }) },
+    server: {
+      ...server,
+      ...worktreeKeeper(directory, { keepWorktree, keepReviewed, readVersions }),
+    },
     starts,
     onChange,
     onHanded,

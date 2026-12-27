@@ -28,14 +28,15 @@ export function staysSaid(resolving: readonly ToResolve[]): string[] {
   return byReason(reasons).map(([why, count]) => `${threadsSaid(count)} won't be resolved: ${why}`);
 }
 
-// How the thread's lines have been changed here, where the pull request doesn't have that: by what isn't
-// committed yet, or isn't pushed.
+// How the thread's lines have been changed here, or its file has since an agent was sent it, where the
+// pull request doesn't have that: by what isn't committed yet, or isn't pushed.
 function changedHere(
   thread: string,
   threads: readonly Pick<ListedThread, "thread" | "place">[],
 ): ("uncommitted" | "unpushed")[] {
   const place = threads.find((each) => each.thread.id === thread)?.place;
-  const by = place?.kind === "lines" ? place.change?.by : undefined;
+  const change = place?.kind === "lines" ? place.change : undefined;
+  const by = change === undefined ? place?.file : change.by;
 
   return by === "uncommitted" || by === "unpushed" ? [by] : [];
 }

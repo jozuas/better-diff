@@ -177,6 +177,11 @@ const threadChange = z.object({
 
 export type ThreadChange = z.infer<typeof threadChange>;
 
+// What of a thread's file is only here: changes that aren't committed, or commits that aren't pushed.
+const fileChanged = z.enum(["uncommitted", "unpushed"]);
+
+export type FileChanged = z.infer<typeof fileChanged>;
+
 const threadPlace = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("lines"),
@@ -188,12 +193,15 @@ const threadPlace = z.discriminatedUnion("kind", [
     // Where it comes among the worktree's lines, by their numbers, where that hasn't its last line:
     // between the two either side of that.
     order: z.number().exactOptional(),
+    // How its file has changed since it was as asked, where its lines haven't, and it's only here.
+    file: fileChanged.exactOptional(),
   }),
   // On no line here, and why, with the path the file has here: none where it isn't here.
   z.object({
     kind: z.literal("nowhere"),
     why: z.enum(["file", "gone", "noFile", "missing", "unread"]),
     path: z.string().nullable(),
+    file: fileChanged.exactOptional(),
   }),
 ]);
 
@@ -206,7 +214,16 @@ export const threadPlacesRpc = defineRpc({
     directory: z.string(),
     head: hash,
     base: hash,
-    threads: z.array(z.object({ id: z.string(), position })).readonly(),
+    threads: z
+      .array(
+        z.object({
+          id: z.string(),
+          position,
+          // Its file's version, as worktree.versions gives it, that it's to say whether that's changed since.
+          version: z.string().exactOptional(),
+        }),
+      )
+      .readonly(),
     // Where the review has the branch leave its base: none where it has no base.
     reviewBase: mergeBase.nullable(),
     hideWhitespace,

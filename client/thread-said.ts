@@ -1,4 +1,5 @@
 import type {
+  FileChanged,
   PullThread,
   ThreadChange,
   ThreadComment,
@@ -85,6 +86,11 @@ const changes = {
 // That commits of the pull request that aren't here change the lines a thread's on.
 const changedThere = "Changed on GitHub, not here yet";
 
+// That something's changed, but only here.
+function onlyHere(changed: string, by: FileChanged): string {
+  return `${changed}, not ${by === "uncommitted" ? "committed" : "pushed"}`;
+}
+
 // That the lines a thread was on have changed since, and that it's not committed yet, or not pushed,
 // where that's so, or that the pull request's own change of them isn't here yet.
 function changeSaid({ how, by, was }: ThreadChange): string {
@@ -98,10 +104,11 @@ function changeSaid({ how, by, was }: ThreadChange): string {
     return was.length === 1 ? said.line : said.lines;
   }
 
-  return `${said.by}, not ${by === "uncommitted" ? "committed" : "pushed"}`;
+  return onlyHere(said.by, by);
 }
 
-// What a thread's marked as, if anything: how its lines have changed here, or else that it's outdated,
+// What a thread's marked as, if anything: how its lines have changed here, or else how its file has
+// since an agent was sent it, where that's only here, or else that it's outdated,
 // or while they're here as they were, and the pull request has commits that aren't, that those have
 // changed them.
 export function markOf(
@@ -113,6 +120,10 @@ export function markOf(
 
   if (isHere && place.change !== undefined) {
     return changeSaid(place.change);
+  }
+
+  if (place?.file !== undefined) {
+    return onlyHere("File changed", place.file);
   }
 
   if (!isGone(thread)) {

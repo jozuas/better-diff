@@ -7,13 +7,13 @@ import type { ReviewChange, ReviewedWorktree } from "../shared/review";
 import { fileName } from "./copy";
 import { reviewedOf, sentTo, wentTo, worktreeKept } from "./feedback";
 import type { AgentServer, Destination, WorktreeKeeper } from "./feedback";
+import { handedWith, versionsAt } from "./handing";
 import type { PullRead, PullThreads } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
 import { treeReviewed } from "./since-review";
 import { whereSaid } from "./thread-listing";
 import { threadsPrompt } from "./thread-prompt";
 import type { SentThread, ThreadsToSend } from "./thread-prompt";
-import { lastOf } from "./thread-turns";
 
 // The pull request's threads, in the order they're listed, once they're read.
 type Listing = Pick<PullThreads, "listed"> | undefined;
@@ -95,7 +95,7 @@ export interface ThreadsTold {
   reviewed: ReviewedWorktree | undefined;
 }
 
-// How much of what an agent's called is kept with each thread it was sent.
+// How much of its title a new agent's called by.
 const titleKept = 100;
 
 // Where the threads go: a new agent's called after what it's sent, the file of one thread, or the
@@ -123,25 +123,23 @@ export async function threadsTo(
   const { threads } = asked;
 
   try {
-    const worktree = starts ? await worktreeKept(server) : undefined;
+    const [versions, worktree] = await Promise.all([
+      versionsAt(
+        server,
+        threads.map(({ path }) => path),
+      ),
+      starts ? worktreeKept(server) : undefined,
+    ]);
+
     const sent = Date.now();
     const prompt = threadsPrompt(asked, bodyOf(note));
     const went = await sentTo(server, called(asked, to), prompt, []);
-    const { agent, title, queued, after } = went;
     const reviewed = await reviewedOf(server, worktree);
 
     return {
       message: wentTo(threads.length === 1 ? "Thread" : `${threads.length} threads`, to, went),
       variant: "success",
-      handed: threads.map(({ thread }) => ({
-        thread: thread.id,
-        agent,
-        title: title.slice(0, titleKept),
-        sent,
-        last: lastOf(thread),
-        after,
-        queued,
-      })),
+      handed: threads.map((each) => handedWith(each, { ...went, sent, versions })),
       reviewed: reviewed && { ...reviewed, of: "threads" },
     };
   } catch (error) {

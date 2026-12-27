@@ -6,6 +6,7 @@ import { readEach } from "./batches";
 import { readStatus } from "./changes";
 import { hashOf } from "./commits";
 import { changesIn, versionOfChanges } from "./file-changes";
+import { versionsNow } from "./file-versions";
 import { git } from "./git";
 import { gitPathOf } from "./repository";
 import { startFrom } from "./review-starts";
@@ -173,8 +174,7 @@ async function versionsShown(
     return staged;
   }
 
-  const { tree, stores } = await worktreeNow(directory);
-  const unstaged = await versionsInTree(directory, tree, paths, stores);
+  const unstaged = await versionsNow(directory, paths);
 
   return unstaged;
 }

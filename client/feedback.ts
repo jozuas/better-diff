@@ -82,10 +82,11 @@ export interface AgentServer {
 
 // What keeps the worktree as it is, for something that's about to be sent, and gives the tree it's
 // kept as, and what has that be the worktree reviewed once it's been sent, and says whether it's
-// still kept.
+// still kept, and what gives the versions of the files at the paths that it has.
 export interface WorktreeKeeper {
   keepWorktree: () => Promise<{ tree: string }>;
   keepReviewed: (tree: string) => Promise<{ kept: boolean }>;
+  readVersions: (paths: readonly string[]) => Promise<{ versions: string[] }>;
 }
 
 // What sending feedback reaches the daemon with: agents, what keeps the worktree, a file's diff, and
@@ -229,7 +230,7 @@ export function heardAt(agent: AgentNow | null): number {
 // How a message went to an agent: to which, and what it's called, whether it's queued until the turn
 // it's taking ends, or else sent, and when it had last been sent anything before, or null for one
 // started with it.
-interface Went {
+export interface Went {
   agent: string;
   title: string;
   queued: boolean;

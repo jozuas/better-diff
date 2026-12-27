@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { PlaceBetween, ThreadChange, ThreadPlace } from "../shared/pull-threads";
+import type { FileChanged, PlaceBetween, ThreadChange, ThreadPlace } from "../shared/pull-threads";
 import { mergeBase } from "../test/merge-base";
 import { pullThread } from "../test/pull-threads";
 import type { CommentTarget } from "./comments";
@@ -261,6 +261,46 @@ test("a thread stays where what's selected shows how its line changed: the uncom
   });
 });
 
+// Where a thread's line is, which hasn't changed, though its file has since it was sent, and isn't
+// committed, or pushed.
+function inFile(file: FileChanged): ThreadPlace {
+  return { kind: "lines", on: [inHead(5), inWorktree(5)], file };
+}
+
+test.each<[Selecting, FileChanged]>([
+  ["commits", "uncommitted"],
+  ["commits", "unpushed"],
+  ["commit", "uncommitted"],
+  ["sinceReview", "uncommitted"],
+  ["uncommitted", "unpushed"],
+])(
+  "with %s selected, a thread whose file has changed since it was sent, %s, though its line hasn't, opens in the changes since the last review, where those have its file, and else in the diff that has that",
+  (selected, file) => {
+    const by = { uncommitted: { ...uncommitted, shows: "uncommitted" }, unpushed: inBranch };
+
+    expect(opensIn(inFile(file), selected, { since: having(false, "moved.txt") })).toStrictEqual({
+      ...inSince,
+      path: "moved.txt",
+    });
+    expect(opensIn(inFile(file), selected, {})).toStrictEqual(by[file]);
+  },
+);
+
+test("a thread whose file has changed since it was sent stays in the uncommitted changes where it's those that changed it, and in a commit that changes its file where they aren't", () => {
+  const shown = { commits: having(false), since: having(false) };
+  const inCommit = { group: "committed", path: "a.txt", shows: commit };
+
+  expect(opensIn(inFile("uncommitted"), "uncommitted", shown)).toStrictEqual(uncommitted);
+  expect(opensIn(inFile("unpushed"), "commit", shown)).toStrictEqual(inCommit);
+  expect(opensIn(inFile("uncommitted"), "commit", shown)).toStrictEqual(inSince);
+});
+
+test("a thread on none of its file's lines opens nowhere, though the file has changed since it was sent", () => {
+  const whole: ThreadPlace = { kind: "nowhere", why: "file", path: "a.txt", file: "uncommitted" };
+
+  expect(opensIn(whole, "uncommitted", {})).toBeUndefined();
+});
+
 test("a thread on a line that hasn't changed, or that only commits on GitHub change, stays where it shows", () => {
   const since = having(true);
 
@@ -280,10 +320,11 @@ test("a thread whose changed line none of the groups that would show it lists op
   ).toStrictEqual(uncommitted);
 });
 
-test("threads have changed once one of them is on lines that have", () => {
+test("threads have changed once one of them is on lines that have, or its file has since it was sent", () => {
   const nowhere: ThreadPlace = { kind: "nowhere", why: "gone", path: null };
   const still = { t1: on(inHead(5)), t2: nowhere };
 
   expect(hasChanged(new Map(Object.entries(still)))).toBe(false);
   expect(hasChanged(new Map(Object.entries({ ...still, t3: changedBy(null) })))).toBe(true);
+  expect(hasChanged(new Map(Object.entries({ ...still, t3: inFile("unpushed") })))).toBe(true);
 });

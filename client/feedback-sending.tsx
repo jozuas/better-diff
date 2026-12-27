@@ -7,7 +7,7 @@ import { branchReviewRpc } from "../shared/branch-review";
 import { diffRpc } from "../shared/diff";
 import type { Reply } from "../shared/replies";
 import type { Addressee, ReviewChange } from "../shared/review";
-import { keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
+import { fileVersionsRpc, keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
 import { finishedOf } from "../shared/unfinished";
 import { AgentChoosing } from "./agent-choosing";
 import type { AgentChoice } from "./agent-choosing";
@@ -60,6 +60,7 @@ function useReviewServer({
   const readBranch = useRpc(branchReviewRpc);
   const keepWorktree = useRpc(keepWorktreeRpc);
   const keepReviewed = useRpc(keepReviewedRpc);
+  const readVersions = useRpc(fileVersionsRpc);
 
   return useMemo(
     () => ({
@@ -82,9 +83,18 @@ function useReviewServer({
 
         return branch;
       },
-      ...worktreeKeeper(directory, { keepWorktree, keepReviewed }),
+      ...worktreeKeeper(directory, { keepWorktree, keepReviewed, readVersions }),
     }),
-    [readDiff, readBranch, keepWorktree, keepReviewed, directory, hideWhitespace, given],
+    [
+      readDiff,
+      readBranch,
+      keepWorktree,
+      keepReviewed,
+      readVersions,
+      directory,
+      hideWhitespace,
+      given,
+    ],
   );
 }
 

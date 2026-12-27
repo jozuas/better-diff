@@ -142,7 +142,8 @@ function daemon(answers: Partial<FeedbackServer> = {}, status: "idle" | "running
 
 test("an agent's sent the threads as a message, with no review, and each is kept as sent to it then, up to its last comment, as is the worktree, for what changes since", async () => {
   const send = vi.fn<AgentServer["send"]>();
-  const handed = { agent: "a1", title: "Reviewer", sent: now, after: 5000, queued: false };
+  const version = "100644 a.txt";
+  const handed = { agent: "a1", title: "Reviewer", sent: now, after: 5000, queued: false, version };
 
   await expect(threadsTo(daemon({ send }), all, reviewer, plain)).resolves.toStrictEqual({
     message: "2 threads sent to Reviewer.",

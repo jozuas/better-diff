@@ -10,6 +10,7 @@ import type {
 import { placeRemoved } from "../shared/removed";
 import type { CommentTarget } from "../shared/review";
 import { hashOf, mergeBaseOf } from "./commits";
+import { changesOnlyHere } from "./file-versions";
 import { betweenIn, fileHere, keptAt, lineAt, linesHere, nthBetween } from "./lines-here";
 import type { FileHere, LineHere, LinesHere, LocalVersion } from "./lines-here";
 import { numberedFiles } from "./numbering";
@@ -273,6 +274,15 @@ function filesOf(named: ReadonlyMap<string, NumberedFile>): NumberedFile[] {
   return [...named.values()];
 }
 
+// The file of a thread here, where its lines there haven't changed, or it's on none.
+function unchangedIn(place: ThreadPlace): string | null {
+  if (place.kind === "nowhere") {
+    return place.path;
+  }
+
+  return place.change === undefined ? (place.on[0]?.path ?? null) : null;
+}
+
 export async function placeThreads({
   directory,
   head: pull,
@@ -324,10 +334,29 @@ export async function placeThreads({
     ),
   );
 
+  const placed = spots.map((spot) => ({
+    id: spot.id,
+    place: placeOf(spot, ({ commit, path }) => here.get(`${commit}:${path}`), committedIn),
+  }));
+
+  const then = new Map(threads.map(({ id, version }) => [id, version]));
+
+  const changed = await changesOnlyHere(
+    directory,
+    { head, pull },
+    placed.flatMap(({ id, place }) => {
+      const path = unchangedIn(place);
+      const version = then.get(id);
+
+      return path === null || version === undefined ? [] : [{ id, path, version }];
+    }),
+  );
+
   return {
-    places: spots.map((spot) => [
-      spot.id,
-      placeOf(spot, ({ commit, path }) => here.get(`${commit}:${path}`), committedIn),
-    ]),
+    places: placed.map(({ id, place }) => {
+      const file = changed.get(id);
+
+      return [id, file === undefined ? place : { ...place, file }];
+    }),
   };
 }

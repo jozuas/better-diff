@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { ThreadChange } from "../shared/pull-threads";
+import type { ThreadChange, ThreadPlace } from "../shared/pull-threads";
 import { pullRequest } from "../test/posting";
 import { pullThread } from "../test/pull-threads";
 import { onlyHereSaid, staysSaid, unresolvedSaid, withThreads } from "./resolved-said";
@@ -69,6 +69,21 @@ test("which of the threads that are resolved are changed only here is said, and 
     "2 threads you're resolving are changed only here: commit and push first",
   ]);
   expect(onlyHereSaid([{ thread: "t1", by: "grace" }], threads)).toStrictEqual([]);
+});
+
+test("a thread whose file has changed only here since it was sent is said to be changed there, as one whose lines have", () => {
+  const { thread } = changed("t1", null);
+  const resolving = [{ thread: "t1", by: nobody }];
+
+  const places: ThreadPlace[] = [
+    { kind: "lines", on: [], file: "uncommitted" },
+    { kind: "nowhere", why: "file", path: "a.txt", file: "unpushed" },
+  ];
+
+  expect(places.map((place) => onlyHereSaid(resolving, [{ thread, place }]))).toStrictEqual([
+    ["1 thread you're resolving is changed only here: commit and push first"],
+    ["1 thread you're resolving is changed only here: push first"],
+  ]);
 });
 
 test("which threads weren't resolved is said by why, as someone else has it, or GitHub, where it refused", () => {

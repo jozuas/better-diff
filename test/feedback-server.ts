@@ -33,7 +33,7 @@ export const keptTree = "7777aaaa";
 export const startedAgent = { id: "new", title: null };
 
 // A daemon that feedback's sent through, which answers as given, and else has no agents, every
-// file's diffs as everyDiff has them, a branch without a base, and the worktree kept, and sends
+// file's diffs as everyDiff has them, a branch without a base, and the worktree kept, with each file a version of its own, and sends
 // anything it's asked to.
 export function feedbackServer(answers: Partial<FeedbackServer> = {}): FeedbackServer {
   return {
@@ -66,6 +66,11 @@ export function feedbackServer(answers: Partial<FeedbackServer> = {}): FeedbackS
       await Promise.resolve();
 
       return { kept: true };
+    },
+    readVersions: async (paths) => {
+      await Promise.resolve();
+
+      return { versions: paths.map((path) => `100644 ${path}`) };
     },
     send: async () => {
       await Promise.resolve();

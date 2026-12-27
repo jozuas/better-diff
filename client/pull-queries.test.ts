@@ -23,7 +23,9 @@ type Ask = Parameters<typeof threadsQuery>[3];
 
 type AskLast = Parameters<typeof threadsQuery>[4];
 
-type AskPlaces = Parameters<typeof placesQuery>[4];
+type AskPlaces = Parameters<typeof placesQuery>[3];
+
+type PlacedBy = Parameters<typeof placesQuery>[2];
 
 type AskBetween = Parameters<typeof inCommitsQuery>[4];
 
@@ -147,16 +149,24 @@ test("the threads are asked for only while the panel shows, of a branch that has
   ).resolves.toStrictEqual({ read: undefined, failure: undefined });
 });
 
+// Without a merge base, or anything sent to an agent, whitespace changes shown.
+const by: PlacedBy = { reviewBase: null, hideWhitespace: false, versions: new Map() };
+
 const place: ThreadPlace = { kind: "nowhere", why: "gone", path: "a.txt" };
 
 test("where the threads are here is asked of git, by where GitHub has them, the pull request's commits, and where the branch left its base", async () => {
   const ask = vi.fn<AskPlaces>().mockResolvedValue({ places: [["t1", place]] });
   const { id, position } = pullThread();
 
-  await expect(placesQuery(directory, read, mergeBase, true, ask).queryFn()).resolves.toStrictEqual(
-    [["t1", place]],
-  );
-  await placesQuery(directory, read, null, false, ask).queryFn();
+  await expect(
+    placesQuery(
+      directory,
+      read,
+      { ...by, reviewBase: mergeBase, hideWhitespace: true },
+      ask,
+    ).queryFn(),
+  ).resolves.toStrictEqual([["t1", place]]);
+  await placesQuery(directory, read, by, ask).queryFn();
 
   const asked = {
     directory,
@@ -175,7 +185,7 @@ test("where the threads are here is asked of git, by where GitHub has them, the 
 
 test("where the threads are is asked again as the worktree or its commits change, staying as it was until it's answered, once there are threads, and it's known whether the branch left a base", () => {
   const ask = vi.fn<AskPlaces>();
-  const query = placesQuery(directory, read, null, false, ask);
+  const query = placesQuery(directory, read, by, ask);
   const { base: unknown } = { base: undefined };
 
   expect(query).toMatchObject({
@@ -184,44 +194,56 @@ test("where the threads are is asked again as the worktree or its commits change
     placeholderData: keepPreviousData,
   });
   expect(query.queryKey.slice(0, 3)).toStrictEqual(["numbered", directory, "thread places"]);
-  expect(placesQuery(directory, read, unknown, false, ask).enabled).toBe(false);
-  expect(placesQuery(directory, { ...read, threads: [] }, null, false, ask).enabled).toBe(false);
-  expect(placesQuery(directory, unknown, null, false, ask).enabled).toBe(false);
+  expect(placesQuery(directory, read, { ...by, reviewBase: unknown }, ask).enabled).toBe(false);
+  expect(placesQuery(directory, { ...read, threads: [] }, by, ask).enabled).toBe(false);
+  expect(placesQuery(directory, unknown, by, ask).enabled).toBe(false);
 });
 
 test("where the threads are isn't asked before they're read, as none is anywhere yet", async () => {
   const ask = vi.fn<AskPlaces>();
   const { read: unread } = { read: undefined };
 
-  await expect(placesQuery(directory, unread, null, false, ask).queryFn()).resolves.toStrictEqual(
-    [],
-  );
+  await expect(placesQuery(directory, unread, by, ask).queryFn()).resolves.toStrictEqual([]);
   expect(ask).not.toHaveBeenCalled();
 });
 
 test("where the threads are is another question once anything it's asked by changes, or a commit that couldn't be fetched can be, and the same one as a thread's comments change", () => {
   const ask = vi.fn<AskPlaces>();
 
-  function keyOf(...given: [ThreadsRead, Parameters<typeof placesQuery>[2], boolean]): string {
-    return JSON.stringify(placesQuery(directory, ...given, ask).queryKey);
+  function keyOf(given: Partial<ThreadsRead>, placed: Partial<PlacedBy> = {}): string {
+    const { queryKey } = placesQuery(directory, { ...read, ...given }, { ...by, ...placed }, ask);
+
+    return JSON.stringify(queryKey);
   }
 
   const moved = pullThread({ position: { ...pullThread().position, path: "b.txt" } });
 
   const keys = [
-    keyOf(read, null, false),
-    keyOf(read, null, true),
-    keyOf(read, mergeBase, false),
-    keyOf({ ...read, head: "3333cccc" }, null, false),
-    keyOf({ ...read, base: "3333cccc" }, null, false),
-    keyOf({ ...read, unfetched: "Offline" }, null, false),
-    keyOf({ ...read, threads: [moved] }, null, false),
+    keyOf({}),
+    keyOf({}, { hideWhitespace: true }),
+    keyOf({}, { reviewBase: mergeBase }),
+    keyOf({}, { versions: new Map([["t1", "100644 aaaa"]]) }),
+    keyOf({ head: "3333cccc" }),
+    keyOf({ base: "3333cccc" }),
+    keyOf({ unfetched: "Offline" }),
+    keyOf({ threads: [moved] }),
   ];
 
   expect(new Set(keys).size).toBe(keys.length);
-  expect(keyOf({ ...read, threads: [{ ...pullThread(), comments: [] }] }, null, false)).toBe(
-    keys[0],
-  );
+  expect(keyOf({ threads: [{ ...pullThread(), comments: [] }] })).toBe(keys[0]);
+});
+
+test("how the file of a thread sent to an agent has changed since is asked with where it is, by the file's version then", async () => {
+  const ask = vi.fn<AskPlaces>().mockResolvedValue({ places: [] });
+  const threads = [pullThread(), pullThread({ id: "t2" })];
+  const versions = new Map([["t2", "100644 aaaa"]]);
+
+  await placesQuery(directory, { ...read, threads }, { ...by, versions }, ask).queryFn();
+
+  expect(ask.mock.calls[0]?.[0].threads).toStrictEqual([
+    { id: "t1", position: pullThread().position },
+    { id: "t2", position: pullThread().position, version: "100644 aaaa" },
+  ]);
 });
 
 const between = { from: "aaaa1111", to: "bbbb2222" };

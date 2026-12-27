@@ -116,6 +116,22 @@ test("a thread whose lines were changed or removed since is marked so, rather th
   );
 });
 
+test("a thread whose file has changed since it was sent, though its lines haven't, is marked so, rather than Outdated, by what's still to be done with that", () => {
+  const files = [
+    { ...on, file: "uncommitted" },
+    { ...on, file: "unpushed" },
+    { kind: "nowhere", why: "file", path: "a.txt", file: "unpushed" },
+  ] as const;
+
+  expect(
+    files.map((place) => markOf({ isOutdated: true, position: nowhere }, place, true)),
+  ).toStrictEqual([
+    "File changed, not committed",
+    "File changed, not pushed",
+    "File changed, not pushed",
+  ]);
+});
+
 test("a thread without a comment, as GitHub gives none, is by ghost, and says nothing", () => {
   const empty = { comments: [] };
 

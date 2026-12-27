@@ -23,6 +23,7 @@ import { listBranches, readComparison } from "./server/comparison";
 import { readContents } from "./server/contents";
 import { applyFile, applyLines, applyMode, readDiff } from "./server/diff";
 import { readFetched } from "./server/fetched";
+import { readVersions } from "./server/file-versions";
 import { applyGroup, readGroup } from "./server/groups";
 import { handedKept } from "./server/handed";
 import { syntaxColors } from "./server/highlight";
@@ -87,7 +88,13 @@ import {
 import { replyChangeRpc } from "./shared/replies";
 import { reviewChangeRpc } from "./shared/review";
 import { viewSettings } from "./shared/settings";
-import { keepReviewedRpc, keepWorktreeRpc, markRpc, reviewedRpc } from "./shared/snapshots";
+import {
+  fileVersionsRpc,
+  keepReviewedRpc,
+  keepWorktreeRpc,
+  markRpc,
+  reviewedRpc,
+} from "./shared/snapshots";
 import { syntaxColorsRpc } from "./shared/syntax";
 
 export default function contribute(server: PluginServerContext): PluginCleanup {
@@ -145,6 +152,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(postReviewRpc, post);
   server.handle(settlePostingRpc, settle);
   server.handle(keepWorktreeRpc, keepWorktree);
+  server.handle(fileVersionsRpc, readVersions);
   server.handle(keepReviewedRpc, keepReviewed);
   server.handle(reviewedRpc, readReviewed);
   server.handle(markRpc, first(markFiles));
