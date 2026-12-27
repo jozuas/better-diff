@@ -1,8 +1,9 @@
+import type { ThreadPlace } from "../shared/pull-threads";
 import { threadComment } from "../test/pull-threads";
 import { writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { changeLines } from "./numbered";
-import { line, openFile } from "./panel";
+import { box, line, openFile } from "./panel";
 import { changeA, changeAAndB } from "./review";
 import {
   answerGitHub,
@@ -163,6 +164,42 @@ test("a thread pressed in the Pull request tab shows in its diff, a resolved one
     "true",
   );
   await expect(pullIn(page)).toBeVisible();
+});
+
+// On a line of the file that uncommitted changes have changed.
+function changedAt(path: string, at: number): ThreadPlace {
+  return {
+    kind: "lines",
+    on: [{ path, side: "new", line: at }],
+    change: { how: "changed", by: "uncommitted", instead: [], was: [] },
+  };
+}
+
+test("a thread's row says how its lines have changed beside where it is, or under that where there's no room for both", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const long = "sliding-window-rate-limiter.ts";
+
+  changeA(repository);
+  await answerGitHub(page, [
+    { thread: threadBy("grace"), place: changedAt("a.txt", 2) },
+    { thread: threadBy("linus"), place: changedAt(`src/${long}`, 41) },
+  ]);
+  await app.openPanel();
+  await showPull(page);
+
+  const mark = "Changed, not committed";
+  const near = await box(threadRow(page, "grace").getByText("a.txt:2", { exact: true }));
+  const beside = await box(threadRow(page, "grace").getByText(mark, { exact: true }));
+  const far = await box(threadRow(page, "linus").getByText(`${long}:41`, { exact: true }));
+  const under = await box(threadRow(page, "linus").getByText(mark, { exact: true }));
+
+  expect(beside.y).toBe(near.y);
+  expect(beside.x).toBeGreaterThanOrEqual(near.x + near.width);
+  expect(under.x).toBe(far.x);
+  expect(under.y).toBeGreaterThanOrEqual(far.y + far.height);
 });
 
 test("a thread no diff here shows says why, and unfolds in its row, with the last four at most of the lines GitHub shows with it, and all it says", async ({

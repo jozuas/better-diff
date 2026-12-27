@@ -1,7 +1,7 @@
 import { threadComment } from "../test/pull-threads";
 import { expect, test } from "./fixtures";
 import { hint, strip } from "./keyboard";
-import { line } from "./panel";
+import { line, openFile } from "./panel";
 import { changeA, changeAAndB } from "./review";
 import {
   answerGitHub,
@@ -12,6 +12,7 @@ import {
   pendingReply,
   pullIn,
   pullTab,
+  reply,
   replyEditor,
   sectionOf,
   showPull,
@@ -49,7 +50,7 @@ test("the arrows move focus through what the Pull request tab lists, each thread
   await expect(threadOf(page, "linus")).toBeInViewport();
   await expect(line(page, "TWO")).toBeVisible();
   await expect(strip(page)).toHaveText(
-    /^(?:↩|Enter) ReplyD Resolve→ DiffO GitHub↓ ↑ Move(?:⌥|Alt\+)↓ (?:⌥|Alt\+)↑ Section/u,
+    /^(?:↩|Enter) ReplyD ResolveG Send to agent→ DiffO GitHub↓ ↑ Move(?:⌥|Alt\+)↓ (?:⌥|Alt\+)↑ Section/u,
   );
 
   await page.keyboard.press("ArrowRight");
@@ -126,6 +127,62 @@ test("Enter on a thread's row replies under its line, or in the row where no dif
 
   await expect(threadRow(page, "linus")).toBeFocused();
   await expect(pendingReply(listedThread(page, "linus"), "Gone since")).toBeVisible();
+});
+
+test("Escape asks before it discards what's written of a reply in a thread's row, and once it's discarded, focus is back on the row", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, [{ thread: threadBy("linus"), place: gone }]);
+  await app.openPanel();
+  await showPull(page);
+  await threadRow(page, "linus").click();
+  await page.keyboard.press("Enter");
+  await expect(replyEditor(listedThread(page, "linus"))).toBeFocused();
+  await page.keyboard.type("Gone since");
+  await page.keyboard.press("Escape");
+
+  await expect(buttonIn(listedThread(page, "linus"), "Discard draft?")).toBeVisible();
+  await expect(replyEditor(page)).toHaveValue("Gone since");
+
+  await page.keyboard.press("Escape");
+
+  await expect(replyEditor(page)).toHaveCount(0);
+  await expect(threadRow(page, "linus")).toBeFocused();
+});
+
+test("T and Shift+T go on from the thread whose row has focus, and N from the reply pending there that has it", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeAAndB(repository);
+  await answerGitHub(page, [
+    { thread: threadBy("grace"), place: onLine(2) },
+    { thread: threadBy("ken"), place: onSide("new", 5) },
+    { thread: threadBy("linus"), place: onSide("new", 2, "b.txt") },
+  ]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (2)", "a.txt");
+  await reply(page, "grace", "So it's heard");
+  await reply(page, "ken", "It's a list");
+  await showPull(page);
+  await threadRow(page, "ken").click();
+  await page.keyboard.press("t");
+
+  await expect(threadOf(page, "linus")).toBeFocused();
+
+  await threadRow(page, "ken").focus();
+  await page.keyboard.press("Shift+T");
+
+  await expect(threadOf(page, "grace")).toBeFocused();
+
+  await pendingReply(listedThread(page, "grace"), "So it's heard").focus();
+  await page.keyboard.press("n");
+
+  await expect(pendingReply(threadOf(page, "ken"), "It's a list")).toBeFocused();
 });
 
 test("D resolves a thread on its row, which stays where it is, marked Resolved, with focus on it, so that D again undoes it, and moves to its section once focus leaves it", async ({

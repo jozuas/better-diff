@@ -104,8 +104,15 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     hovered: { backgroundColor: theme.colors.surface1 },
     current: { backgroundColor: theme.colors.surface2 },
     line: { flexDirection: "row", alignItems: "center", gap: 8 },
-    // Over what's under it, as its tip is.
-    place: { zIndex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
+    // Over what's under it, as its tip is, with its marks under where it is once they'd cut that short.
+    place: {
+      zIndex: 1,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      columnGap: 8,
+      rowGap: 4,
+    },
     muted: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
     where: { flexShrink: 1, fontSize: fonts.small, color: theme.colors.foregroundMuted },
     mark: {
