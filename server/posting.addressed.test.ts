@@ -33,7 +33,7 @@ test(
         keep({ message: "Hm", messageTo: 12 });
       });
 
-      await expect(postAll()).resolves.toMatchObject({ kind: "stopped", why: "changed" });
+      await expect(postAll()).resolves.toMatchObject({ kind: "stopped", why: "edited" });
       expect(posted()).toStrictEqual([]);
       expect(pending().message).toBe("Hm");
     });
