@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import {
   appendFileSync,
+  existsSync,
   readdirSync,
   readFileSync,
   statSync,
@@ -168,6 +169,47 @@ test("what's kept of the worktree since goes on in the same place while it takes
     await treeNow(repository, kept);
 
     expect(stores(repository)).toHaveLength(2);
+  });
+});
+
+// Fills those of the object directories of the worktree since that aren't full, and gives how many
+// weren't.
+function fill(repository: string): number {
+  const fillers = stores(repository)
+    .map((store) => join(directoryNow(repository), store, "filler"))
+    .filter((filler) => !existsSync(filler));
+
+  for (const filler of fillers) {
+    writeFileSync(filler, "");
+    truncateSync(filler, 17 * megabyte);
+  }
+
+  return fillers.length;
+}
+
+// Reads the worktree since the review as many times, each once what's kept of it is full, and gives how
+// many object directories with room it had after each.
+async function readFull(repository: string, kept: string, times: number): Promise<number[]> {
+  if (times === 0) {
+    return [];
+  }
+
+  await treeNow(repository, kept);
+
+  const filled = fill(repository);
+
+  return [filled, ...(await readFull(repository, kept, times - 1))];
+}
+
+test("what's kept of the worktree since goes on in another place each time the last is full, however many there are within an hour", async () => {
+  await inRepository(async (repository) => {
+    writeFile(repository, "a", "a\n");
+    commitAll(repository);
+
+    const kept = await keep(repository);
+    const filled = await readFull(repository, kept, 12);
+
+    expect(filled).toStrictEqual(Array.from({ length: 12 }, () => 1));
   });
 });
 
