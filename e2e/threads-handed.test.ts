@@ -1,17 +1,15 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { threadComment } from "../test/pull-threads";
 import { writeFile } from "../test/repository";
 import { showTab } from "./commits";
 import { expect, test } from "./fixtures";
-import { button, openFile } from "./panel";
+import { openA, send, threads } from "./handed";
+import { box, button, openFile } from "./panel";
 import { agentItem, changeA, comment, openReview, sendTo } from "./review";
 import {
   answerGitHub,
   buttonIn,
   noteField,
-  onLine,
-  onSide,
   pressOnRow,
   pullIn,
   showPull,
@@ -20,25 +18,16 @@ import {
   threadRow,
 } from "./threads";
 
-// A thread by grace, and one by linus.
-function threads() {
-  return [
-    { thread: threadBy("grace"), place: onLine(2) },
-    { thread: threadBy("linus"), place: onSide("new", 5) },
-  ];
-}
+// Expects what's said of the thread's agent to be at the other end from its buttons.
+async function expectApart(thread: Locator, said: string): Promise<void> {
+  const [all, last, note] = await Promise.all([
+    box(thread),
+    box(buttonIn(thread, "Send to agent")),
+    box(thread.getByText(said, { exact: true })),
+  ]);
 
-async function openA(page: Page, app: { openPanel: () => Promise<void> }): Promise<void> {
-  await app.openPanel();
-  await openFile(page, "MODIFIED FILES (1)", "a.txt");
-}
-
-// Sends the thread to the agent, from its button under its line, with a note, if it says anything.
-async function send(page: Page, thread: string, agent: string, note = ""): Promise<void> {
-  await buttonIn(threadOf(page, thread), "Send to agent").click();
-  await noteField(page).fill(note);
-  await agentItem(page, agent).click();
-  await expect(noteField(page)).toHaveCount(0);
+  expect(note.x).toBeGreaterThan(last.x + last.width + 100);
+  expect(note.x + note.width).toBeGreaterThan(all.x + all.width - 20);
 }
 
 function sinceSentRow(page: Page, none = false): Locator {
@@ -66,6 +55,7 @@ test("a thread says it's queued for the agent it was sent to, then with it, and 
 
   await expect(threadOf(page, "grace")).toContainText("Queued for Reviewer");
   await expect(threadOf(page, "grace")).toHaveAccessibleDescription("Queued for Reviewer");
+  await expectApart(threadOf(page, "grace"), "Queued for Reviewer");
   await expect(threadOf(other, "grace")).toContainText("Queued for Reviewer");
   await expect(threadOf(page, "linus")).not.toContainText("Reviewer");
 
@@ -284,95 +274,4 @@ test("a review sent to another agent while one has threads leaves what's changed
   await showTab(page, "Commits");
 
   await expect(button(page, "No changes since last review")).toBeVisible();
-});
-
-test("on the viewer's own pull request, a thread they've answered still says what the agent did, and isn't among those sent together", async ({
-  agents,
-  app,
-  page,
-  repository,
-}) => {
-  const answered = { comments: [threadComment({ id: "c9", author: "ada", body: "Thanks" })] };
-
-  function answeredBy(author: string) {
-    return threadBy(author, {
-      comments: [...threadBy(author).comments, ...answered.comments],
-    });
-  }
-
-  changeA(repository);
-
-  const github = await answerGitHub(page, threads());
-
-  github.read = { isOwn: true };
-  await openA(page, app);
-  await agents.start("Reviewer");
-  await send(page, "grace", "Reviewer");
-  await expect(threadOf(page, "grace")).toContainText("Reviewer finished", { timeout: 15_000 });
-
-  github.threads = [answeredBy("grace"), threadBy("linus")];
-  await page.reload();
-  await showPull(page);
-
-  await expect(threadOf(page, "grace")).toContainText("Thanks");
-  await expect(threadOf(page, "grace")).toContainText("Reviewer finished");
-  await expect(buttonIn(pullIn(page), "Send 1 to agent")).toBeVisible();
-
-  github.threads = [answeredBy("grace"), answeredBy("linus")];
-  await page.reload();
-  await expect(threadRow(page, "linus")).toContainText("Thanks");
-
-  await expect(pullIn(page).getByRole("button", { name: /^Send (?:\d|all)/u })).toHaveCount(0);
-});
-
-// An element on the page, which the tests typecheck without the DOM library to describe.
-interface Styled {
-  ownerDocument: {
-    defaultView: { getComputedStyle: (element: Styled) => { backgroundColor: string } };
-  };
-}
-
-// What the button's label is on, which the button's look fills or not.
-function faceOf(shown: Locator, label: string): Locator {
-  return shown.getByText(label, { exact: true }).locator("..");
-}
-
-test("the button over the threads looks like what to do next only on the viewer's own pull request, and not once it sends them again", async ({
-  agents,
-  app,
-  page,
-  repository,
-}) => {
-  changeA(repository);
-
-  const github = await answerGitHub(page, threads());
-
-  function sending(label: string): Locator {
-    return faceOf(buttonIn(pullIn(page), label), label);
-  }
-
-  github.read = { isOwn: false };
-  await openA(page, app);
-  await agents.start("Reviewer");
-  await showPull(page);
-
-  // As the button that opens the review is.
-  const filled = await faceOf(button(page, "Review"), "Review").evaluate(
-    (element: Styled) =>
-      element.ownerDocument.defaultView.getComputedStyle(element).backgroundColor,
-  );
-
-  await expect(sending("Send 2 to agent")).toBeVisible();
-  await expect(sending("Send 2 to agent")).not.toHaveCSS("background-color", filled);
-
-  github.read = { isOwn: true };
-  await page.reload();
-
-  await expect(sending("Send 2 to agent")).toHaveCSS("background-color", filled);
-
-  await buttonIn(pullIn(page), "Send 2 to agent").click();
-  await agentItem(page, "Reviewer").click();
-
-  await expect(sending("Send all again")).toBeVisible();
-  await expect(sending("Send all again")).not.toHaveCSS("background-color", filled);
 });

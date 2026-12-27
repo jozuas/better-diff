@@ -92,6 +92,18 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     replies: { gap: 6 },
     // What replies to a thread, and resolves it, at its end.
     actions: { flexDirection: "row", flexWrap: "wrap", marginLeft: -bareRoom, marginBottom: -2 },
+    // What's said of it, at the other end from those, or where they leave it no room, under them.
+    besideActions: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      alignContent: "center",
+      justifyContent: "flex-end",
+      columnGap: 12,
+      paddingLeft: bareRoom,
+    },
     input: {
       minHeight: Math.round(3.5 * fonts.commentText),
       padding: 0,

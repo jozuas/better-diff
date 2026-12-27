@@ -24,7 +24,7 @@ export interface ThreadButtonsProps {
 }
 
 // What replies to the thread, and what resolves it, or unresolves it, where GitHub lets the viewer,
-// what sends it to an agent, and which it was sent to.
+// and what sends it to an agent, and apart from those, which it was sent to.
 export function ThreadButtons({
   thread,
   canReply,
@@ -62,7 +62,9 @@ export function ThreadButtons({
         />
       ) : null}
       <SendThread onSend={onSend} theme={theme} />
-      <HandedTo id={sentTo} thread={thread} theme={theme} />
+      <View style={styles.besideActions}>
+        <HandedTo id={sentTo} thread={thread} theme={theme} />
+      </View>
     </View>
   );
 }
