@@ -47,6 +47,9 @@ test("T and Shift+T, and on a thread the arrows, move focus through the unresolv
   await expect(threadOf(page, "linus")).toBeFocused();
 
   await page.keyboard.press("Shift+T");
+
+  await expect(threadOf(page, "ken")).toBeFocused();
+
   await page.keyboard.press("Shift+T");
 
   await expect(threadOf(page, "grace")).toBeFocused();
