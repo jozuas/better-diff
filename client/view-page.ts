@@ -22,7 +22,7 @@ interface PageElement {
   readonly clientHeight: number;
   getBoundingClientRect: () => { readonly top: number; readonly bottom: number };
   querySelectorAll: (selectors: string) => Iterable<PageElement>;
-  readonly style: { readonly top: string };
+  readonly parentElement: PageElement | null;
 }
 
 declare const document: {
@@ -38,21 +38,37 @@ declare const document: {
 
 declare function requestAnimationFrame(task: () => void): void;
 
+declare function getComputedStyle(element: PageElement): {
+  readonly position: string;
+  readonly top: string;
+};
+
 declare const CSS: { escape: (identifier: string) => string };
 
-// Whether the element, or what it's in, is stuck below the top of the view it's in, as useStuckAt has it.
-function isStuck(element: PageElement, viewTop: number): boolean {
-  const sticky = element.closest('[style*="sticky"]');
-  const top = Number(sticky?.style.top.replace("px", ""));
+// Whether the element, or what it's in in the view, is stuck below the view's top, as the view's sticky
+// headers are, and what useStuckAt has stay there.
+function isStuck(element: PageElement, view: PageElement): boolean {
+  if (element === view) {
+    return false;
+  }
 
-  return sticky !== null && sticky.getBoundingClientRect().top - viewTop <= top;
+  const { position, top } = getComputedStyle(element);
+  const parent = element.parentElement;
+
+  if (position !== "sticky") {
+    return parent !== null && isStuck(parent, view);
+  }
+
+  const offset = element.getBoundingClientRect().top - view.getBoundingClientRect().top;
+
+  return offset <= Number(top.replace("px", ""));
 }
 
 // What has focus in the view, given its element.
 function focusIn(view: PageElement, focused: PageElement): ReturnType<ViewPage["inFocus"]> {
   const { top, bottom } = focused.getBoundingClientRect();
   const shown = view.getBoundingClientRect();
-  const placed = isStuck(focused, shown.top) ? "stuck" : "placed";
+  const placed = isStuck(focused, view) ? "stuck" : "placed";
 
   return {
     what: takesText(focused) ? "text" : focused,

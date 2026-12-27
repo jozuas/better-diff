@@ -160,6 +160,31 @@ function barOver(page: Page, text: string): () => Promise<number> {
   };
 }
 
+test("the lines selected stay where they are as threads show above them, though the bar of their hunk, which has focus, is stuck at the view's top", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeTwoTallHunks(repository);
+
+  const github = await answerGitHub(page, [threadOn("grace", 3)]);
+  const answer = github.holdRead();
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await scrollToTop(page, "second 8");
+  await selectLines(page, "second 12");
+
+  const y = await topOf(line(page, "second 12"));
+
+  await expect(hunkBar(page, "a.txt", 2)).toBeFocused();
+
+  answer();
+
+  await expect(threadOf(page, "grace")).toHaveCount(1);
+  expect(await topOf(line(page, "second 12"))).toBe(y);
+});
+
 test("the bar over the lines selected stays with them as threads show above them", async ({
   app,
   page,
