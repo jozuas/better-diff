@@ -23,12 +23,13 @@ import {
 import type { PullListed, PullPlace } from "./thread-sections";
 import type { Turns } from "./whose-turn";
 
+const some = fc.uniqueArray(fc.constantFrom("t1", "t2", "t3"));
+
 const reader = fc.record({
   viewer: fc.constantFrom("ada", "grace"),
   isOwn: fc.boolean(),
-  notes: fc
-    .uniqueArray(fc.constantFrom("t1", "t2", "t3"))
-    .map((ids) => new Map(ids.map((id) => [id, handedNote()]))),
+  notes: some.map((ids) => new Map(ids.map((id) => [id, handedNote()]))),
+  answered: some.map((ids) => new Map(ids.map((id) => [id, 2000]))),
 });
 
 const listed = pullThreads.map((threads) => listedThreads(threads, new Map()));
@@ -42,7 +43,7 @@ function repliesTo(replies: readonly Reply[]) {
   return (thread: string) => replies.filter((reply) => reply.thread === thread);
 }
 
-const asAda = { viewer: "ada", isOwn: false, notes: new Map() };
+const asAda = { viewer: "ada", isOwn: false, notes: new Map(), answered: new Map() };
 
 // A thread of each section, as ada reads them, who wrote in the one that waits for her.
 const waiting = pullThread({

@@ -9,7 +9,7 @@ import { verdictSaid } from "./reviewers";
 import { isHidden } from "./thread-turns";
 import { standing } from "./verdicts";
 import { stuckOn, turnOn, turnsOf, turnsOn } from "./whose-turn";
-import type { Turns } from "./whose-turn";
+import type { Turns, TurnsHere } from "./whose-turn";
 
 // A part of what the bar under the diff says the pull request stands at, with since when, in
 // milliseconds since 1970, where that's told too, and whether it's something wrong.
@@ -125,9 +125,9 @@ function plain(said: readonly (string | undefined)[]): StandingPart[] {
 }
 
 // What else than the pull request as it's read tells what it stands at: how far its commits and those here
-// are apart, and its threads, as they're listed, with what each says of the agent it was last sent to, by
-// its ID, and the one with focus, by its own.
-interface StandingBy extends Pick<Turns, "notes"> {
+// are apart, and its threads, as they're listed, with what tells whose turn each is, and the one with
+// focus, by its ID.
+interface StandingBy extends TurnsHere {
   apart: PullApart | null | undefined;
   listed: readonly ListedThread[];
   focused: string | undefined;
@@ -138,7 +138,7 @@ interface StandingBy extends Pick<Turns, "notes"> {
 // request, and until it's read, that it's being read, or why it can't be.
 export function standingOf(
   { pullRequest, read, failure }: Pick<PullRead, "pullRequest" | "read" | "failure">,
-  { apart, listed, notes, focused }: StandingBy,
+  { apart, listed, focused, ...here }: StandingBy,
 ): StandingPart[] {
   if (pullRequest === undefined) {
     return [];
@@ -157,10 +157,10 @@ export function standingOf(
 
   return [
     ...plain([`#${pullRequest.number}`]),
-    ...warnings([wrong, behindSaid(apart), ...stuckOn(listed, notes)]),
+    ...warnings([wrong, behindSaid(apart), ...stuckOn(listed, here)]),
     ...plain([
       becomeOf(read),
-      ...threadsSaid(listed, turnsOf(read, notes), focused),
+      ...threadsSaid(listed, turnsOf(read, here), focused),
       // By others than the viewer, whose own verdict comes after.
       decided(verdicts.filter(({ author }) => author !== viewer)),
     ]),

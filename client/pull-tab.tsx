@@ -132,9 +132,9 @@ function useListed(
   const { read } = pull;
   const { listed } = threads;
   const { pending } = replies;
-  const { notes } = useContext(SendsThreadsContext);
-  const turns = useMemo(() => read && turnsOf(read, notes), [read, notes]);
-  const news = useMemo(() => newsOf(read, seen), [read, seen]);
+  const { notes, answered } = useContext(SendsThreadsContext);
+  const turns = useMemo(() => read && turnsOf(read, { notes, answered }), [read, notes, answered]);
+  const news = useMemo(() => newsOf(read, seen, answered), [read, seen, answered]);
   const held = useHeld(tab, threads, news, turns);
 
   return useMemo(() => {
@@ -142,7 +142,7 @@ function useListed(
 
     return {
       reviews,
-      news: newsShown(read, seen, held),
+      news: newsShown(read, seen, answered, held),
       listed: {
         notice: noticeButtons(failure),
         reviews: reviews.map(({ id }) => id),
@@ -150,7 +150,7 @@ function useListed(
         strays: straysOf(listed, pending),
       },
     };
-  }, [failure, read, listed, pending, seen, turns, held]);
+  }, [failure, read, listed, pending, seen, answered, turns, held]);
 }
 
 // What moves focus through the tab, showing each thread it reaches in its diff, once keys stop, or

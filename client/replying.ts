@@ -12,6 +12,7 @@ import type { ListedThread } from "./pull-threads";
 import { isResolvable, isToResolve, resolvesNote } from "./resolves";
 import type { Visitable } from "./review-keys";
 import type { Note } from "./review-text";
+import { lastOf } from "./thread-turns";
 
 // The replies pending on the workspace, to threads of any of its pull requests, in the order they were
 // made, and what changes them.
@@ -64,13 +65,20 @@ export interface Replies extends DraftBox {
 // Outside the panel, and while the branch's pull request isn't read, there are none.
 export const RepliesContext = createContext<Replies | undefined>(undefined);
 
+const noReplies: readonly Reply[] = [];
+
+// All the replies kept, the same until they're others.
+export function repliesKept(kept: Pick<KeptReplies, "replies"> | undefined): readonly Reply[] {
+  return kept?.replies ?? noReplies;
+}
+
 // The replies pending to threads of the pull request with the page, of those kept, as the workspace's
 // branch may have had another when some were written.
 export function repliesOn(
   kept: Pick<KeptReplies, "replies"> | undefined,
   page: string | undefined,
 ): Reply[] {
-  return (kept?.replies ?? []).filter(({ pullRequest }) => pullRequest === page);
+  return repliesKept(kept).filter(({ pullRequest }) => pullRequest === page);
 }
 
 // The IDs of the threads of the pull request with the page that replies are pending to, of those kept,
@@ -123,12 +131,12 @@ export function showsFolded(
 
 // What saves what's written as a reply, if it says anything: a new one, after all those pending on the
 // workspace, or an edit, which `resolves` its thread, while it has just the comments given, by their
-// IDs, or doesn't.
+// IDs, or doesn't, and which answers all that's in that, where it's given.
 function replySaved(
   replies: readonly Reply[],
   { pullRequest, thread, id, said }: Replying,
   text: string,
-  resolves: Reply["resolves"],
+  { resolves, to }: { resolves: Reply["resolves"]; to?: PullThread | undefined },
 ): Extract<ReplyChange, { kind: "add" | "edit" }> | undefined {
   const body = bodyOf(text);
 
@@ -136,7 +144,10 @@ function replySaved(
     return undefined;
   }
 
-  const more = resolves === undefined ? {} : { resolves };
+  const more = {
+    ...(resolves && { resolves }),
+    ...(to && { answers: { last: lastOf(to), at: Date.now() } }),
+  };
 
   return id === undefined
     ? { kind: "add", reply: { id: idAfter(replies), pullRequest, thread, body, ...more } }
@@ -144,14 +155,15 @@ function replySaved(
 }
 
 // What sets aside what's written of a reply, as another comment or reply is started: the same as saving
-// it, but for it's not finished then. An edit resolves the thread if the reply did.
+// it, but for it's not finished then, and answers nothing until it is. An edit resolves the thread if the
+// reply did.
 export function replySetAside(
   replies: readonly Reply[],
   replying: Replying,
   text: string,
 ): ReplyChange[] {
   const edited = replies.find(({ id }) => id === replying.id);
-  const change = replySaved(replies, replying, text, edited?.resolves);
+  const change = replySaved(replies, replying, text, { resolves: edited?.resolves });
 
   if (change === undefined) {
     return [];
@@ -194,7 +206,8 @@ export function repliesOf(
     onEnd();
 
     if (kept !== undefined && replying !== undefined) {
-      const change = replySaved(kept.replies, replying, text, resolves);
+      const to = threadOf(replying.thread);
+      const change = replySaved(kept.replies, replying, text, { resolves, to });
 
       if (change !== undefined) {
         kept.onChange(change);

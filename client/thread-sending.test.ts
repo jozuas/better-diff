@@ -4,6 +4,7 @@ import { feedbackServer, keptTree } from "../test/feedback-server";
 import { agentNow } from "../test/handed";
 import { pullRequest } from "../test/posting";
 import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
+import { replyOf } from "../test/replies";
 import type { AgentServer, FeedbackServer } from "./feedback";
 import { listedThreads } from "./pull-threads";
 import { threadsPrompt } from "./thread-prompt";
@@ -33,7 +34,14 @@ const reviewer = {
 
 const template = { provider: "claude", model: "opus", mode: null, thinking: null };
 
-const unsent: ReadonlyMap<string, string> = new Map();
+const none: ReadonlyMap<string, string> = new Map();
+
+const unsent = { sending: none, replies: [] };
+
+// What's sent, with no reply pending to any.
+const all = { pull, threads, replies: [] };
+
+const alone = { ...all, threads: one };
 
 const plain = { note: "", starts: true };
 
@@ -63,23 +71,34 @@ test("threads are sent of the branch's pull request, once it's read", () => {
   const read = threadsRead();
   const { missing } = { missing: undefined };
 
-  expect(toSend({ pullRequest, read }, threads, unsent)).toStrictEqual({ pull, threads });
+  expect(toSend({ pullRequest, read }, threads, unsent)).toStrictEqual(all);
   expect(toSend({ pullRequest, read: missing }, threads, unsent)).toBeUndefined();
   expect(toSend({ pullRequest: missing, read }, threads, unsent)).toBeUndefined();
 });
 
+test("threads are sent with the replies pending", () => {
+  const replies = [replyOf()];
+
+  expect(toSend({ pullRequest, read: threadsRead() }, one, { ...unsent, replies })).toStrictEqual({
+    ...alone,
+    replies,
+  });
+});
+
 test("there's nothing to send without a thread that isn't being sent", () => {
   const read = threadsRead();
-  const sending = sendingAlso(unsent, { threads: one }, reviewer);
+  const sending = sendingAlso(none, { threads: one }, reviewer);
   const both = sendingAlso(sending, { threads: threads.slice(1) }, { template });
 
   expect(toSend({ pullRequest, read }, [], unsent)).toBeUndefined();
-  expect(toSend({ pullRequest, read }, threads, sending)?.threads).toStrictEqual(threads.slice(1));
-  expect(toSend({ pullRequest, read }, threads, both)).toBeUndefined();
+  expect(toSend({ pullRequest, read }, threads, { ...unsent, sending })?.threads).toStrictEqual(
+    threads.slice(1),
+  );
+  expect(toSend({ pullRequest, read }, threads, { ...unsent, sending: both })).toBeUndefined();
 });
 
 test("threads being sent are known by whom to, until they aren't any more", () => {
-  const sending = sendingAlso(unsent, { threads: one }, reviewer);
+  const sending = sendingAlso(none, { threads: one }, reviewer);
   const both = sendingAlso(sending, { threads: threads.slice(1) }, { template });
 
   expect([...both]).toStrictEqual([
@@ -125,9 +144,7 @@ test("an agent's sent the threads as a message, with no review, and each is kept
   const send = vi.fn<AgentServer["send"]>();
   const handed = { agent: "a1", title: "Reviewer", sent: now, after: 5000, queued: false };
 
-  await expect(
-    threadsTo(daemon({ send }), { pull, threads }, reviewer, plain),
-  ).resolves.toStrictEqual({
+  await expect(threadsTo(daemon({ send }), all, reviewer, plain)).resolves.toStrictEqual({
     message: "2 threads sent to Reviewer.",
     variant: "success",
     handed: [
@@ -136,45 +153,46 @@ test("an agent's sent the threads as a message, with no review, and each is kept
     ],
     reviewed: { tree: keptTree, sent: now, of: "threads" },
   });
-  await expect(
-    threadsTo(daemon({ send }), { pull, threads: one }, reviewer, plain),
-  ).resolves.toMatchObject({ message: "Thread sent to Reviewer.", variant: "success" });
+  await expect(threadsTo(daemon({ send }), alone, reviewer, plain)).resolves.toMatchObject({
+    message: "Thread sent to Reviewer.",
+    variant: "success",
+  });
   expect(send.mock.calls).toStrictEqual([
-    ["a1", threadsPrompt(pull, threads), [], "steer"],
-    ["a1", threadsPrompt(pull, one), [], "steer"],
+    ["a1", threadsPrompt(all), [], "steer"],
+    ["a1", threadsPrompt(alone), [], "steer"],
   ]);
 });
 
 test("threads sent to an agent that was sent nothing before are kept as such", async () => {
   const readAgent = vi.fn<AgentServer["readAgent"]>().mockResolvedValue(agentNow());
 
-  await expect(
-    threadsTo(daemon({ readAgent }), { pull, threads: one }, reviewer, plain),
-  ).resolves.toMatchObject({ handed: [{ agent: "a1", after: 0 }] });
+  await expect(threadsTo(daemon({ readAgent }), alone, reviewer, plain)).resolves.toMatchObject({
+    handed: [{ agent: "a1", after: 0 }],
+  });
 });
 
 test("a note leads the threads, but for one that says nothing", async () => {
   const send = vi.fn<AgentServer["send"]>();
   const server = daemon({ send });
 
-  await threadsTo(server, { pull, threads }, reviewer, { ...plain, note: "Keep the API.\n" });
-  await threadsTo(server, { pull, threads }, reviewer, { ...plain, note: " \n" });
+  await threadsTo(server, all, reviewer, { ...plain, note: "Keep the API.\n" });
+  await threadsTo(server, all, reviewer, { ...plain, note: " \n" });
 
   expect(send.mock.calls.map(([, prompt]) => prompt)).toStrictEqual([
-    `Keep the API.\n\n${threadsPrompt(pull, threads)}`,
-    threadsPrompt(pull, threads),
+    `Keep the API.\n\n${threadsPrompt(all)}`,
+    threadsPrompt(all),
   ]);
 });
 
 test("threads sent to an agent at work are queued until its turn ends", async () => {
   const send = vi.fn<AgentServer["send"]>();
 
-  await expect(
-    threadsTo(daemon({ send }, "running"), { pull, threads }, reviewer, plain),
-  ).resolves.toMatchObject({
-    message: "2 threads queued for Reviewer until its turn ends.",
-    handed: [{ queued: true }, { queued: true }],
-  });
+  await expect(threadsTo(daemon({ send }, "running"), all, reviewer, plain)).resolves.toMatchObject(
+    {
+      message: "2 threads queued for Reviewer until its turn ends.",
+      handed: [{ queued: true }, { queued: true }],
+    },
+  );
   expect(send.mock.calls[0]?.[3]).toBe("queue");
 });
 
@@ -187,18 +205,16 @@ test("a new agent starts with the threads, which are kept as sent to it, by what
 
   const server = daemon({ start });
 
-  await expect(
-    threadsTo(server, { pull, threads: one }, { template }, plain),
-  ).resolves.toMatchObject({
+  await expect(threadsTo(server, alone, { template }, plain)).resolves.toMatchObject({
     message: "Thread sent to a new agent.",
     handed: [{ agent: "a2", title: "New agent", after: null, queued: false }],
   });
-  await expect(
-    threadsTo(server, { pull, threads: one }, { template }, plain),
-  ).resolves.toMatchObject({ handed: [{ agent: "a3", title: "é".repeat(100) }] });
+  await expect(threadsTo(server, alone, { template }, plain)).resolves.toMatchObject({
+    handed: [{ agent: "a3", title: "é".repeat(100) }],
+  });
   expect(start.mock.calls[0]).toStrictEqual([
     { ...template, title: "Follow-up on a.txt" },
-    threadsPrompt(pull, one),
+    threadsPrompt(alone),
     [],
   ]);
 });
@@ -206,12 +222,15 @@ test("a new agent starts with the threads, which are kept as sent to it, by what
 test("a new agent's called after the file of the thread it's sent, cut short, or the pull request of several", async () => {
   const start = vi.fn<AgentServer["start"]>().mockResolvedValue({ id: "a2", title: null });
   const server = daemon({ start });
-  const paths = ["src/store.ts", "é".repeat(255)];
-  const alone = paths.map((path) => ({ pull, threads: one.map((each) => ({ ...each, path })) }));
+  const { position } = pullThread();
+
+  const named = ["src/store.ts", "é".repeat(255)].map((path) =>
+    listedThreads([pullThread({ position: { ...position, path } })], new Map()),
+  );
 
   await Promise.all(
-    [...alone, { pull, threads }].map(async (sent) => {
-      await threadsTo(server, sent, { template }, plain);
+    [...named, threads].map(async (sent) => {
+      await threadsTo(server, { ...all, threads: sent }, { template }, plain);
     }),
   );
 
@@ -246,8 +265,8 @@ test("the worktree's kept before the threads are sent, and as the one reviewed o
     },
   });
 
-  const told = await threadsTo(server, { pull, threads }, reviewer, plain);
-  const later = await threadsTo(server, { pull, threads }, reviewer, { ...plain, starts: false });
+  const told = await threadsTo(server, all, reviewer, plain);
+  const later = await threadsTo(server, all, reviewer, { ...plain, starts: false });
 
   expect(done).toStrictEqual(["keep", "send", `reviewed ${keptTree}`, "send"]);
   expect(reviewAfter(told)).toStrictEqual([
@@ -275,13 +294,13 @@ test("threads that can't be sent say so, and why, and aren't kept as sent", asyn
   const server = daemon({ send });
   const { nothing } = { nothing: undefined };
 
-  await expect(threadsTo(server, { pull, threads }, reviewer, plain)).resolves.toStrictEqual({
+  await expect(threadsTo(server, all, reviewer, plain)).resolves.toStrictEqual({
     message: "Couldn't send the 2 threads: Disconnected",
     variant: "error",
     handed: [],
     reviewed: nothing,
   });
-  await expect(threadsTo(server, { pull, threads: one }, reviewer, plain)).resolves.toMatchObject({
+  await expect(threadsTo(server, alone, reviewer, plain)).resolves.toMatchObject({
     message: "Couldn't send the thread: Timed out",
     variant: "error",
   });

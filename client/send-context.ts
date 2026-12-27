@@ -1,12 +1,15 @@
 import { createContext } from "react";
 
 import type { PullThread } from "../shared/pull-threads";
+import type { Answered } from "./answered";
 import type { HandedNote, SendAll } from "./handed";
 
 // What sends threads of the branch's pull request to agents.
 export interface SendsThreads {
   // What each says of the agent it was last sent to, by its ID, where there's something to say.
   notes: ReadonlyMap<string, HandedNote>;
+  // Those the viewer has answered in a reply that's pending.
+  answered: Answered;
   // Those that sending all that aren't resolved sends, and what that's called.
   all: SendAll;
   // Asks which agent to send the thread to, beside what has focus, which has it back once one's
@@ -26,6 +29,7 @@ const none: SendAll = { threads: [], isAgain: false, label: "" };
 // Stryker disable next-line ObjectLiteral,BooleanLiteral: what shows threads shows in the panel, which gives its own.
 export const SendsThreadsContext = createContext<SendsThreads>({
   notes: new Map(),
+  answered: new Map(),
   all: none,
   onSend: () => {},
   onSendAll: () => {},

@@ -5,6 +5,7 @@ import type { PullThread, ThreadsRead } from "../shared/pull-threads";
 import type { SeenThread } from "../shared/review";
 import { pullReviews } from "../test/pull-reviews";
 import { pullThread, pullThreads, threadComment, threadsRead } from "../test/pull-threads";
+import type { Answered } from "./answered";
 import { listedThreads } from "./pull-threads";
 import { freshIn, newsOf, newsShown, seenOn } from "./thread-news";
 import { isNew, isUnanswered, isWaiting, lastWordOf } from "./thread-turns";
@@ -50,6 +51,8 @@ const waiting = { ...answered, id: "waiting", resolvedBy: "bob" };
 
 const all = threadsRead({ threads: [silent, answered, waiting] });
 
+const none: Answered = new Map();
+
 const seenAll = [
   { thread: "silent", last: "c1" },
   { thread: "answered", last: "c2" },
@@ -60,6 +63,13 @@ test("there's something new in a thread someone else has written in since the vi
   expect(newsOf(all, [])).toStrictEqual(new Set(["silent", "answered", "waiting"]));
   expect(newsOf(all, seenAll)).toStrictEqual(new Set(["waiting"]));
   expect(newsOf(undefined, [])).toStrictEqual(new Set());
+});
+
+test("there's nothing new in a thread the viewer has answered in a reply that's pending", () => {
+  const pending = new Map([["waiting", 1]]);
+
+  expect(newsOf(all, [], pending)).toStrictEqual(new Set(["silent", "answered"]));
+  expect(newsShown(all, seenAll, pending)).toStrictEqual(new Set());
 });
 
 test("a thread the viewer's been on is new again once someone's written in it since, and no other is for it", () => {
@@ -113,9 +123,13 @@ test("a thread that's held as new stays new, though the viewer's been on it, and
   const held = { id: "silent", section: "resolved" as const, isNew: true };
   const other = { id: "answered", section: "resolved" as const, isNew: false };
 
-  expect(newsShown(all, seenAll, [other, held])).toStrictEqual(new Set(["silent", "waiting"]));
-  expect(newsShown(all, seenAll, [{ ...held, isNew: false }])).toStrictEqual(new Set(["waiting"]));
-  expect(newsShown(all, seenAll)).toStrictEqual(new Set(["waiting"]));
+  expect(newsShown(all, seenAll, none, [other, held])).toStrictEqual(
+    new Set(["silent", "waiting"]),
+  );
+  expect(newsShown(all, seenAll, none, [{ ...held, isNew: false }])).toStrictEqual(
+    new Set(["waiting"]),
+  );
+  expect(newsShown(all, seenAll, none)).toStrictEqual(new Set(["waiting"]));
 });
 
 test("only the resolved ones' heading says how many of them there's something new in", () => {

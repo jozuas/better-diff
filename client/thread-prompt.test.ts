@@ -7,6 +7,7 @@ import { commentTarget } from "../test/comments";
 import { filePath } from "../test/file-names";
 import { mergeBase } from "../test/merge-base";
 import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
+import { replyOf } from "../test/replies";
 import { threadsPrompt } from "./thread-prompt";
 import type { SentThread } from "./thread-prompt";
 
@@ -29,7 +30,7 @@ function sentThread(given: Partial<SentThread> = {}): SentThread {
 const pull = { number: 12, url, viewer: "grace" };
 
 function promptOf(...threads: readonly SentThread[]): string {
-  return threadsPrompt(pull, threads);
+  return threadsPrompt({ pull, threads, replies: [] });
 }
 
 const quoting =
@@ -72,6 +73,25 @@ test("an agent's asked to address a thread, by its file and line here, with each
   );
 });
 
+test("an agent's sent what the user has answered a thread with, though it isn't posted yet, after all that's posted there, and nothing of what they've answered others with, or haven't finished", () => {
+  const threads = [sentThread(), sentThread({ thread: pullThread({ id: "t2" }) })];
+
+  const replies = [
+    replyOf({ thread: "t2", body: "Done.\nSee `store.ts`." }),
+    replyOf({ id: 2, thread: "t2", body: "And tested." }),
+    replyOf({ id: 3, thread: "t3", body: "Won't do." }),
+    replyOf({ id: 4, thread: "t2", body: "Won't d", unfinished: true }),
+  ];
+
+  const prompt = threadsPrompt({ pull, threads, replies });
+
+  expect(prompt).toContain(
+    "> Why?\n\nBy me, not posted yet:\n\n> Done.\n> See `store.ts`.\n\nBy me, not posted yet:\n\n> And tested.\n\nDon't reply",
+  );
+  expect(prompt.split("not posted yet")).toHaveLength(3);
+  expect(prompt).not.toContain("Won't d");
+});
+
 // The headings of the threads in what an agent's sent.
 function headings(...threads: readonly SentThread[]): string[] {
   return promptOf(...threads)
@@ -98,7 +118,9 @@ test("an agent sent several threads is asked to leave them all on GitHub to the 
 test("what the user adds leads what an agent's sent, as they wrote it, outside of any quotation", () => {
   const note = "Only the first point.\n> Keep the API";
 
-  expect(threadsPrompt(pull, [sentThread()], note)).toBe(`${note}\n\n${promptOf(sentThread())}`);
+  expect(threadsPrompt({ pull, threads: [sentThread()], replies: [] }, note)).toBe(
+    `${note}\n\n${promptOf(sentThread())}`,
+  );
 });
 
 const kept = { path: "a.txt", line: 5 } as const;
@@ -302,9 +324,9 @@ function unquoted(message: string): string[] {
 test("whatever others wrote, an agent's told the same outside of quotations as if they had written nothing of note", () => {
   fc.assert(
     fc.property(fc.array(anySent, { minLength: 1, maxLength: 3 }), anyText, (sent, link) => {
-      expect(unquoted(threadsPrompt({ ...pull, url: link }, sent))).toStrictEqual(
-        unquoted(promptOf(...sent.map(harmless))),
-      );
+      expect(
+        unquoted(threadsPrompt({ pull: { ...pull, url: link }, threads: sent, replies: [] })),
+      ).toStrictEqual(unquoted(promptOf(...sent.map(harmless))));
     }),
   );
 });

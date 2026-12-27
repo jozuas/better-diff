@@ -10,6 +10,23 @@ function said({ comments }: Commented): ThreadComment[] {
   return comments.filter(({ hidden }) => hidden === null);
 }
 
+// The thread's last comment, by its ID.
+export function lastOf({ comments }: Commented): string {
+  return String(comments.at(-1)?.id);
+}
+
+// Whether someone other than the viewer has written in the thread since that comment, by its ID, was
+// the last in it, or it's gone, so that there's no telling.
+export function isWrittenSince(
+  { comments }: Commented,
+  last: string,
+  viewer: string | undefined,
+): boolean {
+  const others = comments.findLastIndex(({ author }) => author !== viewer);
+
+  return comments.slice(Math.max(others, 0)).every(({ id }) => id !== last);
+}
+
 // Whether GitHub hides all that a thread says.
 export function isHidden(thread: Commented): boolean {
   return said(thread).length === 0;

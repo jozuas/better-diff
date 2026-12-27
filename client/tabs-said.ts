@@ -3,7 +3,7 @@ import type { PullRead, PullThreads } from "./pull-context";
 import { pullTitle } from "./pull-said";
 import type { SidebarTab } from "./tab-state";
 import { turnsOf, turnsOn } from "./whose-turn";
-import type { Turns } from "./whose-turn";
+import type { TurnsHere } from "./whose-turn";
 
 // The branch's pull request, as the sidebar's tab for it has it: its number, and how many of its
 // threads wait for the viewer.
@@ -19,14 +19,14 @@ export function pullCounted(
   }: Pick<PullRead, "read"> & {
     pullRequest: Pick<PullRequest, "number"> | undefined;
   },
-  notes: Turns["notes"],
+  here: TurnsHere,
   threads?: Pick<PullThreads, "listed">,
 ): PullCounted | undefined {
   return pullRequest === undefined
     ? undefined
     : {
         number: pullRequest.number,
-        waiting: turnsOn(threads?.listed ?? [], read && turnsOf(read, notes)).waiting,
+        waiting: turnsOn(threads?.listed ?? [], read && turnsOf(read, here)).waiting,
       };
 }
 

@@ -18,6 +18,12 @@ const body = fc.oneof(fc.constantFrom("Done.", "Why?"), commentBody);
 // The comments a thread has as a reply that resolves it is saved.
 const resolves = fc.uniqueArray(fc.constantFrom("c1", "c2", "c3"));
 
+// What it answers, as it's saved.
+const answers = fc.record(
+  { last: fc.constantFrom("c1", "c2", "c3"), at: fc.nat(9) },
+  { noNullPrototype: true },
+);
+
 const reply: fc.Arbitrary<Reply> = fc.record(
   {
     id,
@@ -25,6 +31,7 @@ const reply: fc.Arbitrary<Reply> = fc.record(
     thread: fc.constantFrom("t1", "t2"),
     body,
     resolves,
+    answers,
     unfinished,
   },
   { noNullPrototype: true, requiredKeys: ["id", "pullRequest", "thread", "body"] },
@@ -34,7 +41,15 @@ const reply: fc.Arbitrary<Reply> = fc.record(
 export const replyChange: fc.Arbitrary<ReplyChange> = fc.oneof(
   fc.record({ kind: fc.constant("add" as const), reply }, { noNullPrototype: true }),
   fc.record(
-    { kind: fc.constant("edit" as const), id, body, said: body, resolves, unfinished },
+    {
+      kind: fc.constant("edit" as const),
+      id,
+      body,
+      said: body,
+      resolves,
+      answers,
+      unfinished,
+    },
     { noNullPrototype: true, requiredKeys: ["kind", "id", "body", "said"] },
   ),
   fc.record({ kind: fc.constant("delete" as const), id }, { noNullPrototype: true }),

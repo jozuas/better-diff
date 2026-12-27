@@ -1,18 +1,19 @@
 import type { HandedThread } from "../shared/handed";
 import type { LastReviewed } from "../shared/kept-review";
 import type { PullThread } from "../shared/pull-threads";
+import type { Reply } from "../shared/replies";
 import { bodyOf } from "../shared/review";
 import type { ReviewChange, ReviewedWorktree } from "../shared/review";
 import { fileName } from "./copy";
 import { reviewedOf, sentTo, wentTo, worktreeKept } from "./feedback";
 import type { AgentServer, Destination, WorktreeKeeper } from "./feedback";
-import { lastOf } from "./handed";
 import type { PullRead, PullThreads } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
 import { treeReviewed } from "./since-review";
 import { whereSaid } from "./thread-listing";
 import { threadsPrompt } from "./thread-prompt";
-import type { PullPage, SentThread } from "./thread-prompt";
+import type { SentThread, ThreadsToSend } from "./thread-prompt";
+import { lastOf } from "./thread-turns";
 
 // The pull request's threads, in the order they're listed, once they're read.
 type Listing = Pick<PullThreads, "listed"> | undefined;
@@ -22,24 +23,28 @@ export function sentAlone(threads: Listing, { id }: Pick<PullThread, "id">): Lis
   return threads?.listed.filter(({ thread }) => thread.id === id) ?? [];
 }
 
-// Threads of a pull request, to send to an agent.
-export interface ThreadsToSend {
-  pull: PullPage;
-  threads: readonly SentThread[];
+// What's known here of the pull request's threads: those being sent, by their IDs, and the replies pending.
+interface KnownHere {
+  sending: ReadonlyMap<string, string>;
+  replies: readonly Reply[];
 }
 
 // Threads of the branch's pull request, to send to an agent, once it's read, but for those being
-// sent, by their IDs, and while there's one.
+// sent, and while there's one.
 export function toSend(
   { pullRequest, read }: Pick<PullRead, "pullRequest" | "read">,
   threads: readonly SentThread[],
-  sending: ReadonlyMap<string, string>,
+  { sending, replies }: KnownHere,
 ): ThreadsToSend | undefined {
   const left = threads.filter(({ thread }) => !sending.has(thread.id));
 
   return pullRequest === undefined || read === undefined || left.length === 0
     ? undefined
-    : { pull: { number: pullRequest.number, url: read.url, viewer: read.viewer }, threads: left };
+    : {
+        pull: { number: pullRequest.number, url: read.url, viewer: read.viewer },
+        threads: left,
+        replies,
+      };
 }
 
 // The threads being sent, once these are, to the agent, or aren't any more.
@@ -115,12 +120,12 @@ export async function threadsTo(
   to: Destination,
   { note, starts }: SentWith,
 ): Promise<ThreadsTold> {
-  const { pull, threads } = asked;
+  const { threads } = asked;
 
   try {
     const worktree = starts ? await worktreeKept(server) : undefined;
     const sent = Date.now();
-    const prompt = threadsPrompt(pull, threads, bodyOf(note));
+    const prompt = threadsPrompt(asked, bodyOf(note));
     const went = await sentTo(server, called(asked, to), prompt, []);
     const { agent, title, queued, after } = went;
     const reviewed = await reviewedOf(server, worktree);

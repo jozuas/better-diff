@@ -1,10 +1,10 @@
 import type { PullThread, ThreadsRead } from "../shared/pull-threads";
 import type { SeenThread } from "../shared/review";
+import type { Answered } from "./answered";
 import type { ThreadSection } from "./groups";
-import { lastOf } from "./handed";
 import type { ListedThread } from "./pull-threads";
 import type { HeldThread } from "./thread-sections";
-import { isNew, isUnanswered, isWaiting, lastWordOf } from "./thread-turns";
+import { isNew, isUnanswered, isWaiting, lastOf, lastWordOf } from "./thread-turns";
 import type { Reader } from "./thread-turns";
 
 type Read = Pick<ThreadsRead, "viewer" | "isOwn" | "threads" | "reviews">;
@@ -23,8 +23,13 @@ function isSeen(thread: PullThread, seen: readonly SeenThread[]): boolean {
 
 // The threads there's something new in for the viewer, by their IDs: a comment of someone else's since
 // the viewer's last word on the pull request, or that someone else resolved theirs without a word, but
-// for those that are over that the viewer's been on since.
-export function newsOf(read: Read | undefined, seen: readonly SeenThread[]): ReadonlySet<string> {
+// for those that are over that the viewer's been on since, and those they've answered in a reply that's
+// pending.
+export function newsOf(
+  read: Read | undefined,
+  seen: readonly SeenThread[],
+  answered: Answered = new Map(),
+): ReadonlySet<string> {
   if (read === undefined) {
     return new Set();
   }
@@ -35,6 +40,7 @@ export function newsOf(read: Read | undefined, seen: readonly SeenThread[]): Rea
   const news = threads.filter(
     (thread) =>
       (isNew(thread, viewer, lastWord) || isUnanswered(thread, viewer)) &&
+      !answered.has(thread.id) &&
       !(isOver(thread, read) && isSeen(thread, seen)),
   );
 
@@ -46,6 +52,7 @@ export function newsOf(read: Read | undefined, seen: readonly SeenThread[]): Rea
 export function newsShown(
   read: Read | undefined,
   seen: readonly SeenThread[],
+  answered: Answered,
   held: readonly HeldThread[] = [],
 ): ReadonlySet<string> {
   const stillNew = new Set(held.flatMap((each) => (each.isNew ? [each.id] : [])));
@@ -53,6 +60,7 @@ export function newsShown(
   return newsOf(
     read,
     seen.filter(({ thread }) => !stillNew.has(thread)),
+    answered,
   );
 }
 

@@ -50,9 +50,20 @@ function byId(one: Reply, other: Reply): number {
 
 type Edit = Extract<ReplyChange, { kind: "edit" }>;
 
-// The reply once it's edited, which resolves its thread, and is unfinished, only where the edit says so.
-function edited({ id, pullRequest, thread }: Reply, { body, resolves, ...edit }: Edit): Reply {
-  const now = { id, pullRequest, thread, body, ...(resolves && { resolves }) };
+// The reply once it's edited, which resolves its thread, answers what's in it, and is unfinished, only
+// where the edit says so.
+function edited(
+  { id, pullRequest, thread }: Reply,
+  { body, resolves, answers, ...edit }: Edit,
+): Reply {
+  const now = {
+    id,
+    pullRequest,
+    thread,
+    body,
+    ...(resolves && { resolves }),
+    ...(answers && { answers }),
+  };
 
   return isUnfinished(edit) ? asUnfinished(now) : now;
 }

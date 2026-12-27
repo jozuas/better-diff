@@ -29,6 +29,7 @@ test.each<[string, Partial<HandedThread>, AgentNow]>([
       says: "Docs pass needs permission",
       since: undefined,
       last: "c1",
+      sent: 1000,
     });
     expect([endings, isWith]).toStrictEqual([[], true]);
     expect(all).toMatchObject({ label: "Send 1 to agent", threads: [{ thread: { id: "t2" } }] });

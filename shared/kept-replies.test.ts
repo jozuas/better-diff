@@ -17,12 +17,13 @@ const key = "better-diff.replies";
 
 const none: KeptReplies = { replies: [], taken: [] };
 
-// The reply as it says that instead, with nothing left of what it was to do, or of whether it was finished.
+// The reply as it says what an edit does instead, with nothing left of what it was to do, or answered, or
+// of whether it was finished.
 function saying(
-  { resolves: _resolves, unfinished: _unfinished, ...reply }: Reply,
-  body: string,
+  { resolves: _resolves, answers: _answers, unfinished: _unfinished, ...reply }: Reply,
+  { kind: _kind, said: _said, ...now }: Extract<ReplyChange, { kind: "edit" }>,
 ): Reply {
-  return { ...reply, body };
+  return { ...reply, ...now };
 }
 
 // What the changes make of no replies, as a simpler model has it: of each id apart from the others,
@@ -39,9 +40,7 @@ function modelled(changes: readonly ReplyChange[]): Reply[] {
     } else if (change.kind === "add") {
       said.set(id, now ?? change.reply);
     } else if (now !== undefined && now.body === change.said) {
-      const { body, kind: _kind, said: _said, ...edited } = change;
-
-      said.set(id, { ...saying(now, body), ...edited });
+      said.set(id, saying(now, change));
     }
   }
 

@@ -9,6 +9,7 @@ import { listedThreads } from "./pull-threads";
 import { isHidden, isWaiting } from "./thread-turns";
 import type { Reader } from "./thread-turns";
 import { stuckOn, turnOn, turnsOf, turnsOn } from "./whose-turn";
+import type { TurnsHere } from "./whose-turn";
 
 const standings = [
   "sending",
@@ -47,9 +48,16 @@ const answered = pullThread({
   comments: [threadComment({ author: "grace" }), threadComment({ id: "c2" })],
 });
 
-// Whose turn it is while the thread says that of an agent, on ada's own pull request.
-function turnWith(note: Partial<HandedNote>, thread: PullThread = answered) {
-  return turnOn(thread, { ...own, notes: new Map([[thread.id, handedNote(note)]]) });
+const nothing: TurnsHere = { notes: new Map(), answered: new Map() };
+
+// Whose turn it is while the thread says that of an agent, on ada's own pull request, and since when
+// she has answered it in a reply that's pending, if she has.
+function turnWith(note: Partial<HandedNote>, thread: PullThread = answered, at?: number) {
+  return turnOn(thread, {
+    ...own,
+    notes: new Map([[thread.id, handedNote({ sent: 1000, ...note })]]),
+    answered: new Map(at === undefined ? [] : [[thread.id, at]]),
+  });
 }
 
 test("on the viewer's own pull request, a thread's an agent's turn while one has it, and the viewer's to look at once it's stopped, however", () => {
@@ -82,14 +90,43 @@ test("once someone's written in a thread since an agent was sent it, it's the tu
   expect(turnWith({ standing: "finished", last: "c1" }, asked)).toBe("viewer");
 });
 
+test("a thread the viewer has answered in a reply that's pending since an agent was sent it is no longer theirs, but while the agent still has it, or needs permission", () => {
+  const asked = pullThread({ comments: [threadComment({ author: "grace" })] });
+  const nobody = { ...own, ...nothing };
+
+  expect([
+    turnOn(asked, nobody),
+    turnOn(asked, { ...nobody, answered: new Map([[asked.id, 1]]) }),
+    turnOn(asked, { ...nobody, answered: new Map([["t2", 1]]) }),
+  ]).toStrictEqual(["viewer", "other", "viewer"]);
+  expect(standings.map((standing) => turnWith({ standing }, asked, 1001))).toStrictEqual([
+    "agent",
+    "agent",
+    "agent",
+    "viewer",
+    "other",
+    "other",
+    "other",
+    "other",
+  ]);
+});
+
+test("a thread an agent was sent with the viewer's pending reply to it is theirs to look at once the agent has stopped", () => {
+  const asked = pullThread({ comments: [threadComment({ author: "grace" })] });
+
+  expect(
+    [999, 1000, 1001].map((at) => turnWith({ standing: "finished" }, asked, at)),
+  ).toStrictEqual(["viewer", "viewer", "other"]);
+});
+
 test("whatever agents have, a thread on someone else's pull request, or one that's resolved, or that no agent was sent, is the viewer's turn while it waits for them, and one GitHub hides all of is never anyone's here", () => {
   fc.assert(
     fc.property(pullThreads, reader, notes, (threads, reads, said) => {
       for (const thread of threads) {
         const turns = [
-          turnOn({ ...thread, isResolved: true }, turnsOf(reads, said)),
-          turnOn(thread, turnsOf({ ...reads, isOwn: false }, said)),
-          turnOn(thread, turnsOf(reads, new Map())),
+          turnOn({ ...thread, isResolved: true }, turnsOf(reads, { ...nothing, notes: said })),
+          turnOn(thread, turnsOf({ ...reads, isOwn: false }, { ...nothing, notes: said })),
+          turnOn(thread, turnsOf(reads, nothing)),
         ];
 
         expect(turns).toStrictEqual([
@@ -99,7 +136,9 @@ test("whatever agents have, a thread on someone else's pull request, or one that
         ]);
       }
 
-      const hidden = threads.filter(isHidden).map((each) => turnOn(each, turnsOf(reads, said)));
+      const hidden = threads
+        .filter(isHidden)
+        .map((each) => turnOn(each, turnsOf(reads, { ...nothing, notes: said })));
 
       expect(hidden.filter((turn) => turn !== "other")).toStrictEqual([]);
     }),
@@ -109,7 +148,7 @@ test("whatever agents have, a thread on someone else's pull request, or one that
 test("the threads counted are each the viewer's turn or an agent's, and none is while nobody's known to read them", () => {
   fc.assert(
     fc.property(pullThreads, reader, notes, (threads, reads, said) => {
-      const turns = turnsOf(reads, said);
+      const turns = turnsOf(reads, { ...nothing, notes: said });
       const each = threads.map((thread) => turnOn(thread, turns));
       const others = each.filter((turn) => turn === "other");
       const listed = listedThreads(threads, new Map());
@@ -120,6 +159,30 @@ test("the threads counted are each the viewer's turn or an agent's, and none is 
       expect(turnsOn(listed)).toStrictEqual({ waiting: 0, withAgents: 0 });
     }),
   );
+});
+
+test("an agent that failed at a thread is told of until the viewer has answered it in a reply that's pending, and one that needs permission goes on being", () => {
+  const listed = listedThreads(
+    ["t1", "t2"].map((id) => pullThread({ id })),
+    new Map(),
+  );
+
+  const failed = new Map([
+    ["t1", handedNote({ standing: "failed", says: "Tests failed" })],
+    ["t2", handedNote({ standing: "permission", says: "Docs needs permission" })],
+  ]);
+
+  expect(
+    [1000, 1001].map((at) =>
+      stuckOn(listed, {
+        notes: failed,
+        answered: new Map([
+          ["t1", at],
+          ["t2", at],
+        ]),
+      }),
+    ),
+  ).toStrictEqual([["Tests failed", "Docs needs permission"], ["Docs needs permission"]]);
 });
 
 test("agents stuck at threads are each told of once, until someone's written there since, but for permission", () => {
@@ -136,8 +199,14 @@ test("agents stuck at threads are each told of once, until someone's written the
     ["gone", handedNote({ standing: "failed", says: "Build failed" })],
   ]);
 
-  expect(stuckOn(listed, said)).toStrictEqual(["Docs needs permission", "Tests failed"]);
+  expect(stuckOn(listed, { ...nothing, notes: said })).toStrictEqual([
+    "Docs needs permission",
+    "Tests failed",
+  ]);
   expect(
-    stuckOn(listed, new Map([["t1", handedNote({ standing: "finished", last: "c2" })]])),
+    stuckOn(listed, {
+      ...nothing,
+      notes: new Map([["t1", handedNote({ standing: "finished", last: "c2" })]]),
+    }),
   ).toStrictEqual([]);
 });

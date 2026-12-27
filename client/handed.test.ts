@@ -7,9 +7,10 @@ import type { PullThread } from "../shared/pull-threads";
 import { agentNow, handedOne, known, knownOf, listed, reader } from "../test/handed";
 import { pullThread, threadComment } from "../test/pull-threads";
 import type { AgentNow } from "./comments";
-import { agentsRead, agentsToRead, describedBy, handedOf, lastOf, withAgentsSince } from "./handed";
+import { agentsRead, agentsToRead, describedBy, handedOf, withAgentsSince } from "./handed";
 import type { AgentsNow } from "./handed";
 import { listedThreads } from "./pull-threads";
+import { lastOf } from "./thread-turns";
 
 const [first, second] = listed;
 
@@ -105,6 +106,7 @@ test("a turn that ended stays so, whatever the agent does next, and is kept once
     says: "Docs finished",
     since: 9000,
     last: "c1",
+    sent: 1000,
   });
   expect(later.endings).toStrictEqual([]);
 });
@@ -148,6 +150,7 @@ function isTold(thread: PullThread, last: string, by = reader): boolean {
     listed: listedThreads([thread], new Map()),
     agents: unread,
     sending: none,
+    replies: [],
     reader: by,
     kept: [handedOne({ last })],
   }).notes.has("t1");
@@ -186,6 +189,7 @@ test("a thread being sent says so, whatever it said before, and since no time", 
     says: "Sending to Reviewer…",
     since: never,
     last: "c1",
+    sent: Infinity,
   });
 });
 

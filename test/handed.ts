@@ -42,7 +42,14 @@ export function agentNow({
 // What a thread says of an agent that has it, since it was sent with its first comment the last, but for
 // what's given.
 export function handedNote(given: Partial<HandedNote> = {}): HandedNote {
-  return { standing: "with", says: "With Docs pass", since: undefined, last: "c1", ...given };
+  return {
+    standing: "with",
+    says: "With Docs pass",
+    since: undefined,
+    last: "c1",
+    sent: 1000,
+    ...given,
+  };
 }
 
 // Three threads, the last of them resolved.
@@ -62,7 +69,14 @@ export function known(
   agents: Record<string, AgentNow | null> = {},
   sending = none,
 ): ReturnType<typeof handedOf> {
-  return handedOf({ listed, kept, agents: new Map(Object.entries(agents)), sending, reader });
+  return handedOf({
+    listed,
+    kept,
+    agents: new Map(Object.entries(agents)),
+    sending,
+    replies: [],
+    reader,
+  });
 }
 
 // The same, of the first thread, sent as given, by its agent as last read, if it has been.

@@ -27,6 +27,7 @@ const noThreads = {
   apart: { behind: 0, ahead: 0 },
   listed: [],
   notes,
+  answered: new Map(),
   focused: undefined,
 };
 
@@ -169,7 +170,7 @@ test("as many threads are said to be unresolved beside those that wait for the v
 
   fc.assert(
     fc.property(pullThreads, fc.boolean(), sent, (threads, isOwn, given) => {
-      const turns = { viewer: "ada", isOwn, notes: given };
+      const turns = { viewer: "ada", isOwn, notes: given, answered: new Map() };
       const { unresolved } = threadsBySection(listedThreads(threads, new Map()), turns);
 
       expect(othersIn(saidOf({ threads, isOwn }, undefined, given))).toBe(unresolved.length);
@@ -259,6 +260,7 @@ test("each part's said once, and read aloud as it shows", () => {
           apart: { behind: 1, ahead: 0 },
           listed: listedThreads(threads, new Map()),
           notes,
+          answered: new Map(),
           focused: threads[0]?.id,
         },
       );

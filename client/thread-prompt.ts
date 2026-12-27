@@ -1,4 +1,6 @@
 import type { ThreadChange, ThreadComment } from "../shared/pull-threads";
+import type { Reply } from "../shared/replies";
+import { finishedOf } from "../shared/unfinished";
 import type { CommentTarget } from "./comments";
 import { versionOf } from "./numbering";
 import type { ListedThread } from "./pull-threads";
@@ -121,33 +123,42 @@ function commentSaid(
 }
 
 // The pull request threads are of, by its number, and its page, and who reads it there.
-export interface PullPage {
+interface PullPage {
   number: number;
   url: string;
   viewer: string;
 }
 
+// Threads of a pull request, to send to an agent, with the replies pending, to them or to others.
+export interface ThreadsToSend {
+  pull: PullPage;
+  threads: readonly SentThread[];
+  replies: readonly Reply[];
+}
+
 // What an agent's asked to do with the threads of the pull request: what the user adds, if
 // anything, in their own words, and to address them, with where each is here, and what's said in
-// it, and to leave what GitHub has of them to the user. What the pull request says is quoted, and
-// said to be, so that it isn't taken for what the user asks, though the user wrote some of it
-// there.
+// it, or is about to be by the user, and to leave what GitHub has of them to the user. What the pull
+// request says is quoted, and said to be, so that it isn't taken for what the user asks, though the user
+// wrote some of it there.
 export function threadsPrompt(
-  { number, url, viewer }: PullPage,
-  threads: readonly SentThread[],
+  { pull: { number, url, viewer }, threads, replies }: ThreadsToSend,
   note?: string,
 ): string {
   const alone = threads.length === 1;
   const asked = alone ? "this review thread" : `these ${threads.length} review threads`;
 
   const parts = threads.flatMap((sent, index) => {
-    const { comments } = sent.thread;
+    const { id, comments } = sent.thread;
     const heading = alone ? "The thread is on" : `Thread ${index + 1} is on`;
 
     return [
       `${heading} ${placeSaid(sent)}`,
       ...comments.map((comment, at) =>
         commentSaid(comment, viewer, `${at + 1} of ${comments.length}`),
+      ),
+      ...finishedOf(replies).flatMap(({ thread, body }) =>
+        thread === id ? [`By me, not posted yet:\n\n${quoted(body)}`] : [],
       ),
     ];
   });

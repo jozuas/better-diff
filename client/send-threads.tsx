@@ -28,12 +28,14 @@ import { oneAfterAnother } from "./one-at-a-time";
 import { PullReadContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
+import { KeptRepliesContext, repliesKept } from "./replying";
 import type { ReviewKeys } from "./review-keys";
 import { cornerOf } from "./send-choice";
 import { SendsThreadsContext } from "./send-context";
 import type { SendsThreads } from "./send-context";
 import { SendMenu } from "./send-menu";
 import { isShown } from "./shown";
+import type { ThreadsToSend } from "./thread-prompt";
 import {
   noteKey,
   reviewAfter,
@@ -45,7 +47,6 @@ import {
   threadsTo,
   toSend,
 } from "./thread-sending";
-import type { ThreadsToSend } from "./thread-sending";
 import { rectOf, useLatest } from "./web";
 import { worktreeKeeper } from "./worktree-keeper";
 
@@ -82,6 +83,7 @@ function useHanded(
   const keepReviewed = useRpc(keepReviewedRpc);
   const { threads: kept, onChange: onHanded } = useContext(KeptHandedContext);
   const { read: reader } = useContext(PullReadContext);
+  const replies = repliesKept(useContext(KeptRepliesContext));
   const viewer = reader?.viewer;
   const [sending, setSending] = useState(noneSent);
   const inTurn = useMemo(() => oneAfterAnother(), []);
@@ -92,8 +94,8 @@ function useHanded(
   );
 
   const handed = useMemo(
-    () => handedOf({ listed, kept, agents, sending, reader }),
-    [listed, kept, agents, sending, reader],
+    () => handedOf({ listed, kept, agents, sending, replies, reader }),
+    [listed, kept, agents, sending, replies, reader],
   );
 
   const { endings, isWith } = handed;
@@ -140,6 +142,7 @@ function useHanded(
     ...handed,
     starts,
     sending,
+    replies,
     // Calls `onSent` once they are.
     onSend: (sent: ThreadsToSend, to: Destination, note: string, onSent: () => void) => {
       setSending((before) => sendingAlso(before, sent, to));
@@ -162,16 +165,19 @@ interface Asked {
 
 // What asks which agent to send threads to, and what's asked, with the note to it, which stays as
 // it's written until those threads are sent, though the menu's closed.
-function useAsking(sending: ReadonlyMap<string, string>, panel: string) {
+function useAsking(
+  { sending, replies }: Pick<ReturnType<typeof useHanded>, "sending" | "replies">,
+  panel: string,
+) {
   const [asked, setAsked] = useState<Asked>();
   const written = useRef(new Map<string, string>());
   const [note, setNote] = useState("");
-  const latest = useLatest({ pull: useContext(PullReadContext), sending });
+  const latest = useLatest({ pull: useContext(PullReadContext), sending, replies });
   const { keep } = useFocusReturn(asked !== undefined, panel);
 
   const onAsk = useCallback(
     (threads: readonly ListedThread[], of: Rect): boolean => {
-      const sent = toSend(latest.current.pull, threads, latest.current.sending);
+      const sent = toSend(latest.current.pull, threads, latest.current);
 
       if (sent !== undefined) {
         keep();
@@ -211,8 +217,9 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
   const paseo = usePaseo();
   const server = useMemo(() => agentServer(paseo, workspace), [paseo, workspace]);
   const [shows, setShows] = useState(false);
-  const { notes, all, starts, sending, onSend } = useHanded(server, props, shows);
-  const { asked, note, onAsk, onNote, onSent, onClose } = useAsking(sending, panel);
+  const handed = useHanded(server, props, shows);
+  const { notes, answered, all, starts, onSend } = handed;
+  const { asked, note, onAsk, onNote, onSent, onClose } = useAsking(handed, panel);
   const hints = useContext(KeyHintsContext);
   const hasUnresolved = all.threads.length > 0;
 
@@ -223,6 +230,7 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
 
     return {
       notes,
+      answered,
       all,
       onSend: (thread) => {
         onAsk(sentAlone({ listed }, thread), besideFocus());
@@ -232,7 +240,7 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
       },
       startsAnew: starts,
     };
-  }, [notes, all, starts, listed, onAsk, panel]);
+  }, [notes, answered, all, starts, listed, onAsk, panel]);
 
   useLayoutEffect(
     () => keys.addThreadSending(() => onAsk(all.threads, cornerOf(rectOf(panel)))),

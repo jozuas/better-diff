@@ -271,9 +271,8 @@ interface TabsProps extends ShownTabs {
 // The branch's pull request on GitHub, which one of the tabs is for, if it has one.
 function usePullCounted(): PullCounted | undefined {
   const pull = useContext(PullReadContext);
-  const { notes } = useContext(SendsThreadsContext);
 
-  return pullCounted(pull, notes, useContext(PullThreadsContext));
+  return pullCounted(pull, useContext(SendsThreadsContext), useContext(PullThreadsContext));
 }
 
 // The sidebar's tabs, beside one another.
