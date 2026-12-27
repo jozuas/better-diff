@@ -5,6 +5,7 @@ import { useContext, useLayoutEffect, useMemo, useState } from "react";
 
 import { branchReviewRpc } from "../shared/branch-review";
 import { threadPlacesRpc, threadsBetweenRpc } from "../shared/pull-threads";
+import { Announced } from "./announced";
 import { branchQuery } from "./branch-query";
 import { reviewBaseOf } from "./branch-review";
 import type { GivenBases } from "./comparison";
@@ -30,6 +31,7 @@ import { KeptRepliesContext, repliedTo } from "./replying";
 import type { Replying } from "./replying";
 import type { ReviewKeys } from "./review-keys";
 import type { Opens } from "./review-list";
+import { resolvingSaid } from "./thread-listing";
 import { revealer } from "./visiting";
 import type { Revealing } from "./visiting";
 import { useLatest } from "./web";
@@ -109,6 +111,7 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
   const replied = useMemo(() => repliedTo(kept, page, replying), [kept, page, replying]);
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  const [announced, setAnnounced] = useState("");
   const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
   const [revealing, setRevealing] = useState<Revealing>();
   const threads = read?.threads;
@@ -118,7 +121,7 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
     [threads, places, opens, inCommits],
   );
 
-  const latest = useLatest({ onOpen, pullRequest, onResolve });
+  const latest = useLatest({ onOpen, pullRequest, onResolve, listed });
   const visits = useVisits({ listed: visitableThreads(listed), onOpen });
 
   const reveal = useMemo(() => revealer(focus, setRevealing), [focus]);
@@ -154,11 +157,13 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
       onUnfold: (ids) => {
         setUnfolded((now) => new Set([...now, ...ids]));
       },
-      onResolve: ({ id, isResolved }) => {
+      onResolve: (thread) => {
+        const { id, isResolved } = thread;
         const of = latest.current.pullRequest;
 
         if (of !== undefined) {
           hold(id);
+          setAnnounced(resolvingSaid(thread, latest.current.listed));
           setFolds((now) => new Map([...now].filter(([each]) => each !== id)));
           void latest.current.onResolve({ pullRequest: of, thread: id, isResolved: !isResolved });
         }
@@ -186,5 +191,10 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
     [visits, changes, listed, held, replied, folds, unfolded, onGone, revealing],
   );
 
-  return <PullThreadsContext value={shown}>{children(shown)}</PullThreadsContext>;
+  return (
+    <PullThreadsContext value={shown}>
+      <Announced>{announced}</Announced>
+      {children(shown)}
+    </PullThreadsContext>
+  );
 }

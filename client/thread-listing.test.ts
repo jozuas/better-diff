@@ -7,8 +7,10 @@ import {
   hunkEnd,
   marksOf,
   repliesSaid,
+  resolvingSaid,
   rowLabel,
   rowTint,
+  threadName,
   unfoldedIn,
   wholeWhere,
   whereSaid,
@@ -146,6 +148,54 @@ test("a row's read aloud as all that it shows, with its file's whole path", () =
   );
   expect(rowLabel(listedAt(undefined, { thread: one }), "unresolved", false)).toBe(
     "grace on src/a.txt: Why?",
+  );
+});
+
+// An unresolved thread for each of who started it, on a line of its own.
+function startedBy(...authors: readonly string[]): ListedThread[] {
+  return authors.map((author, at) =>
+    listedAt(
+      { ...target, line: at + 1 },
+      { thread: pullThread({ id: author, comments: [threadComment({ author })] }) },
+    ),
+  );
+}
+
+test("a thread's called by which of the unresolved ones it is, who started it, where it is, and how many comments it has", () => {
+  const listed = startedBy("ada", "bob", "grace");
+  const [, second = unplaced, third = unplaced] = listed;
+  const answered = pullThread({ comments: [threadComment(), threadComment({ id: "c2" })] });
+
+  expect(threadName(second.thread, listed)).toBe(
+    "Unresolved thread 2 of 3 by bob, line 2 of src/a.txt, 1 comment",
+  );
+  expect(threadName(third.thread, [...listed.slice(0, 2), { ...third, target: lineRange }])).toBe(
+    "Unresolved thread 3 of 3 by grace, lines 1\u20133 of src/a.txt, 1 comment",
+  );
+  expect(threadName(answered, [listedAt(undefined, { thread: answered })])).toBe(
+    "Unresolved thread 1 of 1 by ada, src/a.txt, 2 comments",
+  );
+});
+
+test("a thread that's resolved, or that GitHub hides, is called so, without a number, and one that's not listed, without a place", () => {
+  const listed = startedBy("bob");
+  const resolved = pullThread({ id: "t9", isResolved: true });
+  const hidden = pullThread({ id: "t9", comments: [threadComment({ hidden: "spam" })] });
+
+  expect(threadName(resolved, [...listed, listedAt(target, { thread: resolved })])).toBe(
+    "Resolved thread by ada, line 3 of src/a.txt, 1 comment",
+  );
+  expect(threadName(hidden, listed)).toBe("Hidden thread by ada, 1 comment");
+});
+
+test("resolving a thread, or unresolving it, says so, with how many are unresolved then", () => {
+  const listed = startedBy("ada", "bob");
+  const [first = unplaced] = listed;
+  const resolved = { ...first.thread, isResolved: true };
+
+  expect(resolvingSaid(first.thread, listed)).toBe("Thread resolved, 1 unresolved");
+  expect(resolvingSaid(resolved, [{ ...first, thread: resolved }, ...listed.slice(1)])).toBe(
+    "Thread unresolved, 2 unresolved",
   );
 });
 

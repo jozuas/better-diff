@@ -1,5 +1,7 @@
 import { rangeNumbers } from "./comments";
+import type { CommentTarget } from "./comments";
 import type { ThreadSection } from "./groups";
+import { unresolvedOf } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
 import { authorOf, commentStart, lastReply, markOf, starterOf, threadStart } from "./thread-said";
 
@@ -12,10 +14,14 @@ const unplaced = {
   unread: "Its file couldn't be read",
 } as const;
 
+function numbersOf(target: CommentTarget): string {
+  return rangeNumbers(target) ?? String(target.line);
+}
+
 // The number of a thread's line, or the numbers of its lines, or until it's placed, and where it's on
 // none, none.
 export function lineSaid({ target }: Pick<ListedThread, "target">): string | undefined {
-  return target === undefined ? undefined : (rangeNumbers(target) ?? String(target.line));
+  return target && numbersOf(target);
 }
 
 // Where a thread is: its file's name, and its line, or lines, once they're known, where it's on any.
@@ -52,7 +58,55 @@ export function marksOf(
 }
 
 function countSaid(comments: number): string {
-  return `${comments} comments`;
+  return `${comments} ${comments === 1 ? "comment" : "comments"}`;
+}
+
+// Where a thread is, in words: its line, or lines, of its file, or only that, where it's on none.
+function whereRead({ target, path }: Pick<ListedThread, "target" | "path">): string {
+  return target === undefined
+    ? path
+    : `${target.start === undefined ? "line" : "lines"} ${numbersOf(target)} of ${path}`;
+}
+
+// Whether a thread's resolved, and of the unresolved ones, which it is, or else, that GitHub hides it.
+function stateSaid(
+  { id, isResolved }: ListedThread["thread"],
+  unresolved: readonly ListedThread[],
+): string {
+  const at = unresolved.findIndex(({ thread }) => thread.id === id);
+
+  if (at !== -1) {
+    return `Unresolved thread ${at + 1} of ${unresolved.length}`;
+  }
+
+  return isResolved ? "Resolved thread" : "Hidden thread";
+}
+
+// What a thread's called under its line, of those listed: which it is, who started it, where it is, and
+// how many comments it has.
+export function threadName(
+  thread: ListedThread["thread"],
+  listed: readonly ListedThread[],
+): string {
+  const own = listed.find((each) => each.thread.id === thread.id);
+
+  return [
+    `${stateSaid(thread, unresolvedOf(listed))} by ${starterOf(thread)}`,
+    ...(own === undefined ? [] : [whereRead(own)]),
+    countSaid(thread.comments.length),
+  ].join(", ");
+}
+
+// What's read out once a thread's resolved, or no longer is, with how many of those listed then aren't.
+export function resolvingSaid(
+  { id, isResolved }: ListedThread["thread"],
+  listed: readonly ListedThread[],
+): string {
+  const others = unresolvedOf(listed).filter(({ thread }) => thread.id !== id).length;
+
+  return isResolved
+    ? `Thread unresolved, ${others + 1} unresolved`
+    : `Thread resolved, ${others} unresolved`;
 }
 
 // What there is to say of the answers to a thread, if there are any: who wrote the last, what it says,
@@ -77,13 +131,11 @@ export function rowLabel(
   section: ThreadSection,
   isNew: boolean,
 ): string {
-  const { thread, target, path } = listed;
-  const line = lineSaid(listed);
-  const where = `${target?.start === undefined ? "line" : "lines"} ${line} of ${path}`;
+  const { thread } = listed;
   const replies = repliesSaid(thread);
 
   return [
-    `${starterOf(thread)} on ${line === undefined ? path : where}: ${threadStart(thread)}`,
+    `${starterOf(thread)} on ${whereRead(listed)}: ${threadStart(thread)}`,
     ...(replies === undefined ? [] : [`${replies.count}, the last by ${replies.author}`]),
     ...(isNew ? ["new"] : []),
     ...marksOf(listed, section),

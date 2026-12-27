@@ -180,9 +180,15 @@ export function onSide(side: "old" | "new", line: number, path = "a.txt"): Threa
   return { kind: "lines", on: [{ path, side, line }] };
 }
 
-// The author's thread, under its line.
+// The author's thread, under its line, whichever it is of those to resolve, wherever it is, and however
+// many comments it has.
 export function threadOf(scope: Page | Locator, author: string): Locator {
-  return scope.getByRole("group", { name: `Review thread by ${author}`, exact: true });
+  return scope.getByRole("group", {
+    name: new RegExp(
+      `^(?:Unresolved|Resolved|Hidden) thread(?: \\d+ of \\d+)? by ${author}, `,
+      "u",
+    ),
+  });
 }
 
 // One of the thread's buttons, or of a pending reply's.

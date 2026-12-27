@@ -31,7 +31,8 @@ import { ThreadFold } from "./thread-fold";
 import { threadHints } from "./thread-hints";
 import { threadCommand } from "./thread-keys";
 import { ThreadLink } from "./thread-link";
-import { markOf, threadLabel } from "./thread-said";
+import { threadName } from "./thread-listing";
+import { markOf } from "./thread-said";
 import type { ThreadOnLines } from "./under-line";
 import { UnderLineBox } from "./under-line-box";
 import { onMac } from "./web";
@@ -238,7 +239,7 @@ function ShownThread(props: ShownProps): ReactElement {
   return (
     <UnderLineBox
       shown={threadKey(thread)}
-      label={threadLabel(thread)}
+      label={threadName(thread, threads.listed)}
       describedBy={describedBy(notes, thread, sentTo)}
       box={box}
       visits={threads}

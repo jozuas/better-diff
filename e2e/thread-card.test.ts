@@ -10,6 +10,7 @@ import {
   answerGitHub,
   buttonIn,
   onLine,
+  onSide,
   pendingReply,
   replyEditor,
   threadBy,
@@ -256,4 +257,34 @@ test("what a comment has in a <details> is folded to its summary, which unfolds 
 
   await buttonIn(shown, "The trace").click();
   await expect(folded).toHaveCount(0);
+});
+
+test("a thread's name says which it is of those to resolve, who by, where, and how many comments it has, and resolving it is read out", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, [
+    { thread: threadBy("grace", { comments: discussion(3) }), place: onLine(2) },
+    { thread: threadBy("linus"), place: onSide("new", 3) },
+  ]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+
+  const linus = threadOf(page, "linus");
+
+  await expect(threadOf(page, "grace")).toHaveAccessibleName(
+    "Unresolved thread 1 of 2 by grace, line 2 of a.txt, 3 comments",
+  );
+  await expect(linus).toHaveAccessibleName(
+    "Unresolved thread 2 of 2 by linus, line 3 of a.txt, 1 comment",
+  );
+
+  await buttonIn(linus, "Resolve thread").click();
+
+  await expect(linus).toHaveAccessibleName("Resolved thread by linus, line 3 of a.txt, 1 comment");
+  await expect(
+    page.locator("[aria-live=polite]").getByText("Thread resolved, 1 unresolved", { exact: true }),
+  ).toBeAttached();
 });
