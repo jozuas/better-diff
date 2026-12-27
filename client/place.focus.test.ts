@@ -179,6 +179,42 @@ test("focus that moves as the view's rendered, before it settles, doesn't change
   expect(page.offsetOf("box")).toBe(before);
 });
 
+test("a box that opens stays in place from then on, as lines are added between it and the view's top, before the view has settled and after", () => {
+  const { page, before, put, kept, settle, frame } = boxed(...lines, 0);
+
+  page.focused = undefined;
+  kept.moved();
+  kept.settle(false);
+  put(["x", "a", "b", "c"], ["d"]);
+  page.focused = "box";
+  kept.moved();
+  settle();
+
+  expect(page.offsetOf("box")).toBe(before);
+
+  put(["x", "a", "y", "b", "c"], ["d"]);
+  frame();
+
+  expect(page.offsetOf("box")).toBe(before);
+
+  put(["x", "a", "y", "z", "b", "c"], ["d"]);
+  settle();
+
+  expect(page.offsetOf("box")).toBe(before);
+});
+
+test("a box that's gone and then back, as its line shows in another diff, is back where it was", () => {
+  const { page, before, put, settle } = boxed(...lines, 0);
+
+  page.focused = undefined;
+  settle();
+  page.focused = "box";
+  put(["a", "x", "b", "c"], ["d"]);
+  settle();
+
+  expect(page.offsetOf("box")).toBe(before);
+});
+
 test("a view rendered again while it keeps the box in place goes on doing so, in one frame at a time", () => {
   const { page, before, put, settle, frame } = boxed(...lines, 0);
   const scrolled = page.scrollTop();

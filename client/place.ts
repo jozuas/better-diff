@@ -265,18 +265,23 @@ export function keptPlace(page: ViewPage, schedule: Schedule, nextFrame: Schedul
 
   // Scrolls the view to show what had focus as the anchor was found where it was then, while it still
   // has it, or else the element with the id, which shows what the anchor marks. Gives the anchor as it's
-  // scrolled now.
+  // scrolled now, with what has focus by now, where something else does.
   function keepAt(from: Anchor, id: string | undefined): Anchor {
     const { inFocus, offset } = from;
     const now = page.inFocus();
+    const hasMoved = now !== undefined && now.what !== inFocus?.what;
 
-    if (now !== undefined && inFocus?.isPlaced === true && now.what === inFocus.what) {
+    if (now !== undefined && inFocus?.isPlaced === true && !hasMoved) {
       page.scrollBy(now.offset - inFocus.offset);
     } else {
       scrollTo(id, offset);
     }
 
-    return { ...from, scrollTop: page.scrollTop() };
+    return {
+      ...from,
+      inFocus: hasMoved ? page.inFocus() : inFocus,
+      scrollTop: page.scrollTop(),
+    };
   }
 
   // Has the view keep on showing what it settled on in the same place in the next frame, and so on for as
