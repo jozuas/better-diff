@@ -5,7 +5,7 @@ import { commit } from "../test/commits";
 import { withPending } from "../test/pending-review";
 import type { Pending, Reviewing } from "../test/pending-review";
 import { replyOf } from "../test/replies";
-import { runGit, writeFile } from "../test/repository";
+import { runGit, timeout, writeFile } from "../test/repository";
 import { withVariable } from "../test/variables";
 
 const comment: ReviewComment = { path: "a.txt", side: "new", line: 5, id: 1, body: "Why?" };
@@ -210,15 +210,19 @@ test.each<[string, Stopping]>([
       answer: { kind: "signedOut" },
     },
   ],
-])("nothing's posted, or left on GitHub, and all of it pends on, where %s", async (_, stopping) => {
-  await withPending(async (reviewing) => {
-    reviewing.keep(stopping.pending);
+])(
+  "nothing's posted, or left on GitHub, and all of it pends on, where %s",
+  async (_, stopping) => {
+    await withPending(async (reviewing) => {
+      reviewing.keep(stopping.pending);
 
-    const before = reviewing.pending();
+      const before = reviewing.pending();
 
-    await expect(stopping.post(reviewing)).resolves.toStrictEqual(stopping.answer);
-    expect(reviewing.posted()).toStrictEqual([]);
-    expect(reviewing.pending()).toStrictEqual(before);
-    await expect(reviewing.settle()).resolves.toBe(true);
-  }, "octocat");
-});
+      await expect(stopping.post(reviewing)).resolves.toStrictEqual(stopping.answer);
+      expect(reviewing.posted()).toStrictEqual([]);
+      expect(reviewing.pending()).toStrictEqual(before);
+      await expect(reviewing.settle()).resolves.toBe(true);
+    }, "octocat");
+  },
+  timeout,
+);

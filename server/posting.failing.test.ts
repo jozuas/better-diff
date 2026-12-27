@@ -94,76 +94,88 @@ test(
   timeout,
 );
 
-test("a review GitHub gave no answer to, and hasn't made, isn't settled until it can't make it any more", async () => {
-  await withPending(async ({ github, keep, posted, input, post, postAll, cameOf }) => {
-    keep(both);
-    github.fail({ of: start, answer: "drop" });
+test(
+  "a review GitHub gave no answer to, and hasn't made, isn't settled until it can't make it any more",
+  async () => {
+    await withPending(async ({ github, keep, posted, input, post, postAll, cameOf }) => {
+      keep(both);
+      github.fail({ of: start, answer: "drop" });
 
-    const unsettled = { kind: "stopped", why: "unsettled", url: null };
-    const given = await input();
-    const isLeft = { isSettled: false, attempt: given.attempt };
+      const unsettled = { kind: "stopped", why: "unsettled", url: null };
+      const given = await input();
+      const isLeft = { isSettled: false, attempt: given.attempt };
 
-    await expect(post(given)).resolves.toStrictEqual(unsettled);
-    await expect(Promise.all([postAll(), cameOf(null)])).resolves.toStrictEqual([
-      unsettled,
-      isLeft,
-    ]);
+      await expect(post(given)).resolves.toStrictEqual(unsettled);
+      await expect(Promise.all([postAll(), cameOf(null)])).resolves.toStrictEqual([
+        unsettled,
+        isLeft,
+      ]);
 
-    wait();
+      wait();
 
-    await expect(cameOf(given.attempt)).resolves.toStrictEqual({
-      isSettled: true,
-      came: { kind: "nothing" },
+      await expect(cameOf(given.attempt)).resolves.toStrictEqual({
+        isSettled: true,
+        came: { kind: "nothing" },
+      });
+      await expect(postAll()).resolves.toMatchObject({ kind: "posted" });
+      expect(posted()).toMatchObject(once);
     });
-    await expect(postAll()).resolves.toMatchObject({ kind: "posted" });
-    expect(posted()).toMatchObject(once);
-  });
-});
+  },
+  timeout,
+);
 
-test("a review that another copy of the plugin can be posting still is left alone, and deleted once it can't", async () => {
-  await withPending(async ({ github, keep, posted, pending, input, postAll, another }) => {
-    keep(both);
-    // The review stays there.
-    github.fail({ of: submit, answer: "drop" });
-    github.fail({ of: remove, answer: "drop" });
-    await postAll();
+test(
+  "a review that another copy of the plugin can be posting still is left alone, and deleted once it can't",
+  async () => {
+    await withPending(async ({ github, keep, posted, pending, input, postAll, another }) => {
+      keep(both);
+      // The review stays there.
+      github.fail({ of: submit, answer: "drop" });
+      github.fail({ of: remove, answer: "drop" });
+      await postAll();
 
-    const { settle, post } = another();
+      const { settle, post } = another();
 
-    await expect(Promise.all([settle(), post(await input())])).resolves.toStrictEqual([
-      false,
-      { kind: "stopped", why: "unsettled", url: null },
-    ]);
-    expect(posted()).toMatchObject([{ state: "PENDING" }]);
+      await expect(Promise.all([settle(), post(await input())])).resolves.toStrictEqual([
+        false,
+        { kind: "stopped", why: "unsettled", url: null },
+      ]);
+      expect(posted()).toMatchObject([{ state: "PENDING" }]);
 
-    wait();
+      wait();
 
-    await expect(settle()).resolves.toBe(true);
-    expect(posted()).toStrictEqual([]);
-    expect(pending()).toMatchObject(both);
-  });
-});
-
-test("a review that's posted, though its answer's lost, no longer pends once it's settled, which says what was posted", async () => {
-  await withPending(async ({ github, workspace, keep, posted, pending, postAll, cameOf }) => {
-    keep(both);
-    // As it's submitted, the host stops keeping anything.
-    github.before(7, () => {
-      workspace.fail(true);
+      await expect(settle()).resolves.toBe(true);
+      expect(posted()).toStrictEqual([]);
+      expect(pending()).toMatchObject(both);
     });
+  },
+  timeout,
+);
 
-    await expect(postAll({ verdict: "APPROVE" })).rejects.toThrow("The host can't keep it.");
+test(
+  "a review that's posted, though its answer's lost, no longer pends once it's settled, which says what was posted",
+  async () => {
+    await withPending(async ({ github, workspace, keep, posted, pending, postAll, cameOf }) => {
+      keep(both);
+      // As it's submitted, the host stops keeping anything.
+      github.before(7, () => {
+        workspace.fail(true);
+      });
 
-    workspace.fail(false);
+      await expect(postAll({ verdict: "APPROVE" })).rejects.toThrow("The host can't keep it.");
 
-    await expect(cameOf(null)).resolves.toStrictEqual({
-      isSettled: true,
-      came: { kind: "posted", verdict: "APPROVE", comments: 1, replies: 0, hasMessage: true },
+      workspace.fail(false);
+
+      await expect(cameOf(null)).resolves.toStrictEqual({
+        isSettled: true,
+        came: { kind: "posted", verdict: "APPROVE", comments: 1, replies: 0, hasMessage: true },
+      });
+      expect(posted()).toMatchObject([{ ...once[0], state: "APPROVED" }]);
+      expect(pending()).toStrictEqual(nothing);
     });
-    expect(posted()).toMatchObject([{ ...once[0], state: "APPROVED" }]);
-    expect(pending()).toStrictEqual(nothing);
-  });
-});
+  },
+  timeout,
+);
 
 test.each<[string, (reviewing: Reviewing, isIt: boolean) => void]>([
   [
@@ -178,43 +190,51 @@ test.each<[string, (reviewing: Reviewing, isIt: boolean) => void]>([
       workspace.lose(isIt);
     },
   ],
-])("nothing's asked of GitHub but what's there, where %s", async (_, happen) => {
-  await withPending(async (reviewing) => {
-    const { github, keep, posted, postAll, settle } = reviewing;
+])(
+  "nothing's asked of GitHub but what's there, where %s",
+  async (_, happen) => {
+    await withPending(async (reviewing) => {
+      const { github, keep, posted, postAll, settle } = reviewing;
 
-    keep(both);
-    happen(reviewing, true);
+      keep(both);
+      happen(reviewing, true);
 
-    await expect(postAll()).rejects.toThrow("The host");
-    expect(github.asked().flatMap(({ fields }) => fields)).not.toContain(start);
+      await expect(postAll()).rejects.toThrow("The host");
+      expect(github.asked().flatMap(({ fields }) => fields)).not.toContain(start);
 
-    happen(reviewing, false);
-    wait();
+      happen(reviewing, false);
+      wait();
 
-    await expect(settle()).resolves.toBe(true);
-    await expect(postAll()).resolves.toMatchObject({ kind: "posted" });
-    expect(posted()).toMatchObject(once);
-  });
-});
-
-test("a review the viewer has pending on GitHub, started there, stays as it is, and nothing's posted, with where it is", async () => {
-  await withPending(async ({ url, keep, pend, posted, pending, postAll, settle }) => {
-    const id = pend([{ path: "a.txt", line: 30, body: "Not yet" }], "Mine");
-
-    keep(both);
-
-    await expect(postAll()).resolves.toStrictEqual({
-      kind: "stopped",
-      why: "pending",
-      url: `${url}#pullrequestreview-${id.replace("PRR_", "")}`,
+      await expect(settle()).resolves.toBe(true);
+      await expect(postAll()).resolves.toMatchObject({ kind: "posted" });
+      expect(posted()).toMatchObject(once);
     });
-    await expect(settle()).resolves.toBe(true);
-    expect(posted()).toMatchObject([
-      { id, state: "PENDING", body: "Mine", comments: [{ body: "Not yet" }] },
-    ]);
-    expect(pending()).toMatchObject(both);
-  });
-});
+  },
+  timeout,
+);
+
+test(
+  "a review the viewer has pending on GitHub, started there, stays as it is, and nothing's posted, with where it is",
+  async () => {
+    await withPending(async ({ url, keep, pend, posted, pending, postAll, settle }) => {
+      const id = pend([{ path: "a.txt", line: 30, body: "Not yet" }], "Mine");
+
+      keep(both);
+
+      await expect(postAll()).resolves.toStrictEqual({
+        kind: "stopped",
+        why: "pending",
+        url: `${url}#pullrequestreview-${id.replace("PRR_", "")}`,
+      });
+      await expect(settle()).resolves.toBe(true);
+      expect(posted()).toMatchObject([
+        { id, state: "PENDING", body: "Mine", comments: [{ body: "Not yet" }] },
+      ]);
+      expect(pending()).toMatchObject(both);
+    });
+  },
+  timeout,
+);
 
 test.each([
   ["review", { "better-diff.review": "later" }],
@@ -238,4 +258,5 @@ test.each([
       expect(github.asked()).toStrictEqual([]);
     });
   },
+  timeout,
 );
