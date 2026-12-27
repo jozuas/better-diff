@@ -21,6 +21,7 @@ import { changedBars } from "./since-review";
 import {
   answerGitHub,
   buttonIn,
+  listedThread,
   onSide,
   pressOnRow,
   pullIn,
@@ -149,7 +150,10 @@ test("a thread whose line has changed here shows with the change, from its row a
   await expect(threadRow(page, "bob")).not.toContainText("Changed");
   await pressOnRow(page, "bob", "Send to agent");
   await agentItem(page, "Fixer").click();
-  await expect(threadRow(page, "bob")).toContainText("Fixer");
+  // Once it's been sent, as the changes since are from the worktree kept just before.
+  await expect(
+    listedThread(page, "bob").getByRole("link", { name: "Open Fixer", exact: true }),
+  ).toBeVisible();
   writeFile(repository, "a.txt", "kept\nalpha\nBravo, quietly\ncharlie\ndelta\n");
 
   // Until what's changed since it was sent has been read, the uncommitted changes are what shows it.
