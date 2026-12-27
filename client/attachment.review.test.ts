@@ -96,9 +96,9 @@ function placeOf(diffs: Diffs, comment: ReviewComment): [number, number] {
   return [Infinity, Infinity];
 }
 
-// The comments in the order the review lists them: by path, and each file's in the order of their
+// The comments in the order the review sends them: by path, and each file's in the order of their
 // lines, those on one line in the order they were made.
-function inListedOrder<Each extends { comment: ReviewComment }>(
+function inSentOrder<Each extends { comment: ReviewComment }>(
   each: readonly Each[],
   diffs: Diffs,
 ): Each[] {
@@ -123,7 +123,7 @@ function unsentOf(expected: ReturnType<typeof reviewed>): Unsent[] {
   return expected.flatMap((each) => ("unsent" in each ? [each.unsent] : []));
 }
 
-test("a review has the comments on lines their diffs have, in the order the review lists them, each with the lines around it, and says why it hasn't the others", () => {
+test("a review has the comments on lines their diffs have, by file, and in each by line, each with the lines around it, and says why it hasn't the others", () => {
   fc.assert(
     fc.property(
       reviewComments,
@@ -133,7 +133,7 @@ test("a review has the comments on lines their diffs have, in the order the revi
       (comments, side, diffs, read) => {
         const review = reviewOf("/repository", comments, diffsOn(side, diffs, read));
         const expected = reviewed(comments, side, diffs, read);
-        const sent = inListedOrder(sentOf(expected), diffs);
+        const sent = inSentOrder(sentOf(expected), diffs);
 
         expect(review.sent).toStrictEqual(sent.map(({ comment }) => comment));
         expect(attachedOf(review)).toStrictEqual(sent.map((each) => each.sent));

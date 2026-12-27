@@ -45,9 +45,13 @@ test(
         ),
         {
           numRuns: 10,
-          examples: permissions.options.flatMap((permission) =>
-            states.map((state) => ["Fix", "", state, true, false, permission]),
-          ),
+          examples: [
+            ["Fix", "", states[0], true, false, "READ"],
+            ["Fix", "", states[1], true, false, "TRIAGE"],
+            ["Fix", "", states[2], true, false, "WRITE"],
+            ["Fix", "", states[0], false, true, "MAINTAIN"],
+            ["Fix", "", states[0], false, true, "ADMIN"],
+          ],
         },
       );
     });

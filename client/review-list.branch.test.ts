@@ -35,8 +35,8 @@ function commentOn(path: string, id: number, line: number, start?: number): Revi
 }
 
 const comments = [
-  commentOn("a.txt", 1, 6, 5),
-  commentOn("b.txt", 2, 5),
+  commentOn("b.txt", 1, 5),
+  commentOn("a.txt", 2, 6, 5),
   commentOn("a.txt", 3, 4),
   commentOn("b.txt", 4, 1),
   commentOn("a.txt", 5, 2),
@@ -77,10 +77,31 @@ function idsOf(listed: readonly Pick<ReviewComment, "id">[]): number[] {
 test("the review lists each file's comments together, and sends those of the branch after the others", () => {
   const listed = reviewList(comments, diffOf, branch).flatMap((file) => file.comments);
 
-  expect(idsOf(listed.map(({ comment }) => comment))).toStrictEqual([5, 3, 1, 4, 2]);
+  expect(idsOf(listed.map(({ comment }) => comment))).toStrictEqual([5, 3, 2, 4, 1]);
   expect(idsOf(reviewOf("/repository", comments, diffOf, branch).sent)).toStrictEqual([
-    5, 4, 3, 1, 2,
+    5, 4, 3, 2, 1,
   ]);
+});
+
+test("those of the branch are sent in the order of their lines in its diff, whichever diff shows them", () => {
+  const changing = branchOf({
+    path: "a.txt",
+    hunks: [hunkOf(1, 1, [" one", "+two", "-TWO", " three"])],
+    head: lines,
+  });
+
+  const removed = {
+    path: "a.txt",
+    side: "old",
+    base: mergeBase,
+    line: 2,
+    id: 1,
+    body: "",
+  } as const;
+
+  const { sent } = reviewOf("/repository", [removed, commentOn("a.txt", 2, 3)], diffOf, changing);
+
+  expect(idsOf(sent)).toStrictEqual([2, 1]);
 });
 
 test("without the branch, as while it isn't read, or without a base, the review lists comments in the same order", () => {
@@ -89,8 +110,8 @@ test("without the branch, as while it isn't read, or without a base, the review 
   const ids = files.map((file) => idsOf(file.comments.map(({ comment }) => comment)));
 
   expect(ids).toStrictEqual([
-    [5, 3, 1],
-    [4, 2],
+    [5, 3, 2],
+    [4, 1],
   ]);
   expect(reviewList(comments, diffOf, null)).toStrictEqual(files);
 });
@@ -160,11 +181,13 @@ test("each comment's place among its file's lines is its line's number in the wo
   );
 });
 
-test("a comment on a line of HEAD the worktree has removed is placed between the lines around it there", () => {
+test("a comment on a line of HEAD the worktree has removed is placed between the lines around it there, and labelled as HEAD numbers it", () => {
   const removed = [hunkOf(1, 1, [" one", "-two", " three"])];
 
+  const start = { side: "old", line: 1 } as const;
+
   const [file] = reviewList(
-    [{ path: "a.txt", side: "old", line: 2, id: 1, body: "Why?" }],
+    [{ path: "a.txt", side: "old", line: 2, start, id: 1, body: "Why?" }],
     ({ diff, path }) => ({
       ...{
         staged: { kind: "unchanged" as const, hunks: [] },
@@ -174,5 +197,7 @@ test("a comment on a line of HEAD the worktree has removed is placed between the
     }),
   );
 
-  expect(file?.comments.map(({ order }) => order)).toStrictEqual([placeRemoved(1, 1)]);
+  expect(file?.comments.map((each) => [each.order, lineLabel(each)])).toStrictEqual([
+    [placeRemoved(1, 1), "1\u20132"],
+  ]);
 });

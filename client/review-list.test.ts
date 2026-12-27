@@ -6,6 +6,7 @@ import type { diffRpc } from "../shared/diff";
 import { groupName } from "../test/changes";
 import { diffHunks, needsBranch, reviewComments } from "../test/comments";
 import { readWith, unchanged } from "../test/review";
+import { reviewOf } from "./attachment";
 import type { ReviewComment } from "./comments";
 import type { NumberedLine } from "./lines";
 import type { CommentedFile } from "./numbering";
@@ -199,7 +200,7 @@ test("a file's comments in one of its diffs are listed in the order of its hunks
   ).toMatchObject([{ comments: [{ comment: onX }, { comment: onY }, { comment: onZ }] }]);
 });
 
-test("a file's comments are listed in the order of their lines, whichever of its diffs has them", () => {
+test("a file's comments are listed in the order of their lines, whichever of its diffs has them, and sent with those its unstaged diff has first", () => {
   // HEAD hasn't the file, the index has s, and the worktree s and then u.
   const diffs: Record<CommentedFile["diff"], Pick<Diff, "hunks">> = {
     staged: { hunks: [hunkOf(0, 1, ["s"])] },
@@ -216,10 +217,8 @@ test("a file's comments are listed in the order of their lines, whichever of its
 
   const onU = { ...onS, line: 2, id: 2 };
 
-  const files = reviewList(
-    [onS, onU],
-    readWith(({ diff }) => diffs[diff]),
-  );
+  const diffOf = readWith(({ diff }) => diffs[diff]);
+  const files = reviewList([onS, onU], diffOf);
 
   expect(files).toMatchObject([
     {
@@ -231,6 +230,7 @@ test("a file's comments are listed in the order of their lines, whichever of its
     },
   ]);
   expect(files.flatMap(({ comments }) => comments.map(lineLabel))).toStrictEqual(["+1", "+2"]);
+  expect(reviewOf("/repository", [onS, onU], diffOf).sent).toStrictEqual([onU, onS]);
 });
 
 test("a file's comments are listed in the order of their lines as they were made on them while its diffs aren't read", () => {
@@ -245,19 +245,19 @@ test("a file's comments are listed in the order of their lines as they were made
   expect(files).toMatchObject([{ comments: [{ comment: above }, { comment: onLine }] }]);
 });
 
-test("a comment on several lines is shown by the first of them, and one whose line is gone by none", () => {
+test("a comment on several lines is shown by the first of them, and one whose line is gone by none, after the others, whatever its number", () => {
   const diffs: Record<CommentedFile["diff"], Pick<Diff, "hunks">> = {
     staged: { hunks: [] },
-    unstaged: { hunks: [hunkOf(0, 1, ["x", "y", "z"])] },
+    unstaged: { hunks: [hunkOf(4, 5, ["x", "y", "z"])] },
   };
 
-  const onLine = { path: "a.txt", side: "new", line: 3, id: 1, body: "" } as const;
+  const onLine = { path: "a.txt", side: "new", line: 7, id: 1, body: "" } as const;
 
   const [file] = reviewList(
     [
-      { ...onLine, start: { side: "new", line: 2 } },
+      { ...onLine, line: 1, id: 3 },
+      { ...onLine, start: { side: "new", line: 6 } },
       { ...onLine, id: 2 },
-      { ...onLine, line: 9, id: 3 },
     ],
     readWith(({ diff }) => diffs[diff]),
   );
