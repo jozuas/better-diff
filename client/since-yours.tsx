@@ -38,6 +38,10 @@ export function TellsSinceYours({ count, onSelect, children }: TellsSinceYoursPr
               latest.current("sinceReview");
               focus.showTop({ group: "committed", shows: "sinceReview" });
             },
+            onInto: () => {
+              latest.current("sinceReview");
+              focus.toGroup("committed", "sinceReview", true);
+            },
           },
     [said, latest, focus],
   );

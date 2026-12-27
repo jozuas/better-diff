@@ -3,7 +3,7 @@ import { runGit, writeFile } from "../test/repository";
 import { fact, saying, showTab, sinceReviewBar, sinceReviewRow } from "./commits";
 import { askAbout, openDiscussed } from "./discussed";
 import { expect, test } from "./fixtures";
-import { heading, hint } from "./keyboard";
+import { heading, hint, hunkBar } from "./keyboard";
 import { button, group, line } from "./panel";
 import { confirmButton, openEmptyReview, postButton, postQuestion, verdictOption } from "./posting";
 import { openOverview, openPullOf, pullBar } from "./pull-overview";
@@ -97,6 +97,47 @@ test("the pull request says what's changed since the viewer's review, in its ove
 
   await expect(sinceReviewBar(page)).toBeVisible();
   await expect(listed).toBeVisible();
+});
+
+test("→ on what's changed since the viewer's review shows that, with focus on its first hunk, in the pull request's tab and in its overview", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await openPullOf(repository, pullRequest);
+
+  await pull.review({ author: viewer, state: "CHANGES_REQUESTED", body: "Say why" });
+  pull.push((clone) => {
+    writeFile(clone, "b.txt", "added b\nbecause\n");
+  });
+  runGit(repository, ["pull", "--quiet", "origin", "fix-login"]);
+  await openOverview(page, app, pull);
+
+  const listed = await showPull(page);
+  const said = "1 file changed since your review";
+  const bar = listed.getByRole("button", { name: /^#12 /u });
+
+  await listed.getByRole("button", { name: said }).focus();
+
+  await expect(hint(page, "\u2192", "Diff")).toBeVisible();
+
+  await page.keyboard.press("ArrowRight");
+
+  await expect(sinceReviewBar(page)).toHaveText(/^Since you requested changes /u);
+  await expect(hunkBar(page, "b.txt")).toBeFocused();
+  await expect(listed).toBeVisible();
+
+  await bar.focus();
+  await page.keyboard.press("ArrowRight");
+
+  await expect(pullBar(page)).toBeFocused();
+  await expect(hint(page, "\u2192", "Since your review")).toBeVisible();
+
+  await page.keyboard.press("ArrowRight");
+
+  await expect(sinceReviewBar(page)).toBeVisible();
+  await expect(hunkBar(page, "b.txt")).toBeFocused();
 });
 
 test("what a review was posted over that wasn't here to read is what's changed since it, once that's pulled", async ({

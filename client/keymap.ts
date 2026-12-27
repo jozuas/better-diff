@@ -110,6 +110,7 @@ const bindings = [
   { place: "overview", command: "fileDown", chords: [altDown] },
   { place: "overview", command: "fileUp", chords: [altUp] },
   { place: "overview", command: "out", chords: [left] },
+  { place: "overview", command: "into", chords: [right] },
   { place: "overview", command: "more", chords: [more] },
   { place: "overview", command: "onGitHub", chords: [onGitHub] },
   { place: "lines", command: "down", chords: [down] },

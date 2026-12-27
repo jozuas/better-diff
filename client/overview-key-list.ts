@@ -15,6 +15,11 @@ export const overviewKeyLines: readonly KeyLine[] = [
   { place: "overview", commands: ["out"], does: "Move back to what's open in the sidebar" },
   {
     place: "overview",
+    commands: ["into"],
+    does: "From the pull request, move into what's changed since your review, while anything is",
+  },
+  {
+    place: "overview",
     commands: ["more"],
     does: "Show all of the description, or of the review's message, and what's folded in it, or only its start",
   },

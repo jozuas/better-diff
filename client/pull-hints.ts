@@ -16,10 +16,12 @@ interface ThreadItemKeys extends ThreadActions, Beside, Pick<FoldedNow, "hasFold
   unfolded: boolean | undefined;
 }
 
-// What else the sidebar lists of a pull request: what Enter does on it, if anything, whether it's
-// unfolded, where it unfolds, and whether it has a page on GitHub.
+// What else the sidebar lists of a pull request: what Enter does on it, if anything, whether it shows
+// diffs that focus can move into, whether it's unfolded, where it unfolds, and whether it has a page on
+// GitHub.
 interface PullItemKeys extends Beside {
   enter?: string | undefined;
+  hasDiff?: boolean;
   unfolded?: boolean | undefined;
   onGitHub: boolean;
 }
@@ -84,8 +86,12 @@ export const pullHintsIn = {
     ...through("pullItem", beside, isRead, mac),
   ],
   // What else there is.
-  item: ({ enter, unfolded, onGitHub, ...beside }: PullItemKeys, mac: boolean): Hint[] => [
+  item: (
+    { enter, hasDiff = false, unfolded, onGitHub, ...beside }: PullItemKeys,
+    mac: boolean,
+  ): Hint[] => [
     ...(enter === undefined ? [] : [{ keys: chordText({ key: "Enter" }, mac), does: enter }]),
+    ...(hasDiff ? hinted("pullItem", ["unfold"], "Diff", mac) : []),
     ...folding("pullItem", unfolded, mac),
     ...through("pullItem", beside, onGitHub, mac),
   ],

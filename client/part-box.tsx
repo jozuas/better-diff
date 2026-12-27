@@ -15,6 +15,7 @@ import { partMark } from "./marked";
 import { overviewHints } from "./overview-hints";
 import { overviewCommand } from "./overview-keys";
 import { useOverviewStyles } from "./overview-styles";
+import { SinceYoursContext } from "./since-review";
 import { onMac, scrollIntoView, useInsetFocusRing } from "./web";
 
 // What E does in a part of an overview, as it's called.
@@ -51,6 +52,8 @@ export function PartBox({
   const list = useContext(ListShownContext);
   const focus = useContext(KeyboardFocusContext);
   const { focused, handlers } = useBarFocus(id);
+  const said = useContext(SinceYoursContext);
+  const since = part === 0 ? said : undefined;
 
   useLayoutEffect(
     () =>
@@ -72,6 +75,7 @@ export function PartBox({
       part,
       focus,
       onMore: more?.onMore,
+      onSince: since?.onInto,
       onGitHub: () => {
         followLink(link);
       },
@@ -94,6 +98,7 @@ export function PartBox({
           overviewHints(
             {
               more: more?.label,
+              hasSince: since !== undefined,
               list,
               moves: focus.leadsOn([overDiffs, part], "bar"),
               files: focus.leadsOn([overDiffs, part], "file"),

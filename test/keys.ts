@@ -55,6 +55,7 @@ export const keys: [Place, Chord, Command][] = [
   ["overview", { ...down, alt: true }, "fileDown"],
   ["overview", { ...up, alt: true }, "fileUp"],
   ["overview", left, "out"],
+  ["overview", right, "into"],
   ["overview", { key: "e" }, "more"],
   ["overview", { key: "o" }, "onGitHub"],
   ["lines", down, "down"],

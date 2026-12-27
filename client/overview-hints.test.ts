@@ -4,7 +4,13 @@ import { elsewhere, reviewing, said } from "../test/hints";
 import { overviewHints } from "./overview-hints";
 
 // In a part of an overview with others, over files, with Files in the sidebar.
-const part = { more: undefined, list: "files", moves: true, files: true } as const;
+const part = {
+  more: undefined,
+  hasSince: false,
+  list: "files",
+  moves: true,
+  files: true,
+} as const;
 
 test("a part of a pull request's overview has the keys that move focus from it, those a review goes on by, O, and then those that work anywhere", () => {
   expect(said(overviewHints(part, false))).toStrictEqual([
@@ -31,4 +37,10 @@ test("a part of a pull request's overview has E, first, while its text can fold,
   expect(said(overviewHints({ ...part, files: false }, false))).toStrictEqual(
     all.filter((hint) => hint !== "Alt+↓ Alt+↑: File"),
   );
+});
+
+test("a part of a pull request's overview has → while it says what's changed since the viewer's review", () => {
+  expect(
+    said(overviewHints({ ...part, more: "Show more", hasSince: true }, false)).slice(0, 3),
+  ).toStrictEqual(["E: Show more", "→: Since your review", "↓ ↑: Move"]);
 });

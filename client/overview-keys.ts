@@ -9,6 +9,8 @@ export interface OverviewKeys {
   focus: Pick<KeyboardFocus, "toBarBy" | "toFileBy" | "toSidebarFrom">;
   // Shows all of its text, or only its start, where its start isn't all.
   onMore: (() => void) | undefined;
+  // Moves focus into what's changed since the viewer's review, where it says anything has.
+  onSince: (() => void) | undefined;
   onGitHub: () => void;
 }
 
@@ -26,6 +28,9 @@ const overviewCommands: Record<CommandIn<"overview">, (keys: OverviewKeys) => vo
   fileUp: moving("toFileBy", -1),
   out: ({ focus }) => {
     focus.toSidebarFrom();
+  },
+  into: ({ onSince }) => {
+    onSince?.();
   },
   more: ({ onMore }) => {
     onMore?.();

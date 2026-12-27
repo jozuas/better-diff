@@ -31,6 +31,8 @@ interface NoticeButtonProps {
   does?: string;
   disabled?: boolean;
   onPress: () => void;
+  // Moves focus into the diffs it shows, where it shows any.
+  onInto?: () => void;
   moving: PullMoving;
   theme: PluginTheme;
 }
@@ -43,6 +45,7 @@ function NoticeButton({
   does = name,
   disabled = false,
   onPress,
+  onInto,
   moving: { focus, movesFrom, leadsFrom },
   theme,
 }: NoticeButtonProps): ReactElement {
@@ -50,7 +53,7 @@ function NoticeButton({
   const id = useId();
 
   useCommands(id, "pullItem", (command) => {
-    pullItemCommand(command, movesFrom(place));
+    pullItemCommand(command, { ...movesFrom(place), onInto });
 
     return true;
   });
@@ -63,7 +66,12 @@ function NoticeButton({
       label={name}
       hints={() =>
         pullHintsIn.item(
-          { enter: disabled ? undefined : does, onGitHub: false, ...leadsFrom(place) },
+          {
+            enter: disabled ? undefined : does,
+            hasDiff: onInto !== undefined,
+            onGitHub: false,
+            ...leadsFrom(place),
+          },
           onMac(),
         )
       }
@@ -217,6 +225,7 @@ export function SinceNotice({ moving, theme }: PlacedNoticeProps): ReactElement 
         name={since.said}
         does="Show changes"
         onPress={since.onShow}
+        onInto={since.onInto}
         moving={moving}
         theme={theme}
       />

@@ -28,6 +28,7 @@ function recorder(part: number) {
       },
     },
     onMore: record("more"),
+    onSince: record("since"),
     onGitHub: record("GitHub"),
   };
 
@@ -40,6 +41,7 @@ test.each<[CommandIn<"overview">, string]>([
   ["fileDown", "file -1,2 1"],
   ["fileUp", "file -1,2 -1"],
   ["out", "sidebar from undefined"],
+  ["into", "since"],
   ["more", "more"],
   ["onGitHub", "GitHub"],
 ])("in a part of a pull request's overview, %s does %s", (command, did) => {
@@ -49,9 +51,11 @@ test.each<[CommandIn<"overview">, string]>([
   expect(done).toStrictEqual([did]);
 });
 
-test("in a part whose text all shows, E does nothing", () => {
+test("in a part whose text all shows, E does nothing, nor does → while nothing's changed since the viewer's review", () => {
   const { done, keys } = recorder(0);
+  const without = { ...keys, onMore: undefined, onSince: undefined };
 
-  expect(overviewCommand("more", { ...keys, onMore: undefined })).toBe(true);
+  expect(overviewCommand("more", without)).toBe(true);
+  expect(overviewCommand("into", without)).toBe(true);
   expect(done).toStrictEqual([]);
 });

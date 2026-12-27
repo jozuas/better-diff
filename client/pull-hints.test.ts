@@ -102,6 +102,16 @@ test("what Enter presses says what that does, and has no key that opens GitHub w
   ).toStrictEqual(["↩: Try again", "↓ ↑: Move"]);
 });
 
+test("what shows diffs has the key that moves focus into them", () => {
+  const since = { enter: "Show changes", hasDiff: true, onGitHub: false, ...beside };
+
+  expect(said(pullHintsIn.item(since, false))).toStrictEqual([
+    "Enter: Show changes",
+    "→: Diff",
+    ...through,
+  ]);
+});
+
 test("the pull request's bar has the keys that move focus into its overview and open it on GitHub only once it's read", () => {
   expect(said(pullHintsIn.bar({ isRead: true, ...beside }, false))).toStrictEqual([
     "Enter: Open",
