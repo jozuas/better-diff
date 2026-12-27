@@ -142,8 +142,10 @@ test("a thread whose line has changed here shows with the change, from its row a
   await expect(thread).toBeFocused();
   await expect(line(page, "Bravo")).toBeVisible();
 
+  runGit(repository, ["checkout", "--", "a.txt"]);
   await agents.start("Fixer");
   await showPull(page);
+  await expect(threadRow(page, "bob")).not.toContainText("Changed");
   await pressOnRow(page, "bob", "Send to agent");
   await agentItem(page, "Fixer").click();
   await expect(threadRow(page, "bob")).toContainText("Fixer");

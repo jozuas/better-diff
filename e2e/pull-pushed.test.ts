@@ -23,7 +23,7 @@ test("as the branch is pushed, its commits aren't said to be unpushed any more, 
   await expect(changed).toContainText("3 commits \u00B7 1 commit isn't pushed yet");
   await expect(threadOf(page, "bob")).toContainText("Changed, not pushed");
 
-  const release = await pull.hold("reviewThreads");
+  const release = await pull.hold("viewer");
 
   runGit(repository, ["push", "--quiet", "origin", "fix-login"]);
 
@@ -57,7 +57,7 @@ test("what's asked before a review's posted is asked of the pull request as it i
     writeFile(clone, "c.txt", "c\n");
   });
 
-  const release = await pull.hold("reviewThreads");
+  const release = await pull.hold("viewer");
 
   await page.clock.fastForward(6000);
   await postButton(opened, "Approve").click();

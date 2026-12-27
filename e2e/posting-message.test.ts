@@ -11,6 +11,7 @@ import {
   agentItem,
   agentMenu,
   comment,
+  listedUnder,
   messageBox,
   openReview,
   review,
@@ -123,7 +124,7 @@ test("Enter in a message written to the pull request asks to post it, with a com
   await expect(button(page, "Review (1)")).toBeVisible();
 });
 
-test("a message written to the pull request doesn't go to an agent with Enter once the branch has none, and the review says why", async ({
+test("a message written to the pull request doesn't go to an agent with the review once the branch has none, and stays listed in that", async ({
   agents,
   app,
   page,
@@ -148,16 +149,19 @@ test("a message written to the pull request doesn't go to an agent with Enter on
   await page.reload();
   await openReview(page, 1);
 
-  await expect(
-    opened.getByText("Your message is for #12, which this branch doesn't have now", {
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(opened.getByText("To #12", { exact: true })).toBeVisible();
-  await messageBox(opened).press("Enter");
-  await expect(sendButton(opened)).toBeVisible();
-  await expect(agentMenu(page)).toHaveCount(0);
+  const left = listedUnder(opened, "For #12, which this branch doesn't have now").getByRole(
+    "group",
+    { name: "Message for #12", exact: true },
+  );
+
+  await expect(left).toContainText("Reads well, ada");
+  await expect(messageBox(opened)).toHaveValue("");
 
   await sendTo(page, opened, "Reviewer");
   await expect.poll(reviewer.sent).toHaveLength(1);
+  expect(JSON.stringify(reviewer.sent())).toContain("Why uppercase?");
+  expect(JSON.stringify(reviewer.sent())).not.toContain("Reads well");
+
+  await openEmptyReview(page);
+  await expect(left).toContainText("Reads well, ada");
 });
