@@ -49,7 +49,11 @@ const open = {
   repoName: "App",
 };
 
-test.each(["open", "merged"])("reads the branch's pull request while it's %s", async (state) => {
+test.each([
+  ["open", {}],
+  ["merged", { state: "merged" }],
+  ["closed", { state: "closed" }],
+])("reads the branch's pull request while it's %s", async (state, ended) => {
   const workspace = { gitRuntime, githubRuntime: { pullRequest: { ...open, state } } };
 
   await expect(readOf(workspace)).resolves.toStrictEqual({
@@ -61,6 +65,7 @@ test.each(["open", "merged"])("reads the branch's pull request while it's %s", a
       repository: "Ada/App",
       host: "github.com",
       isGitHub: true,
+      ...ended,
     },
   });
 });
@@ -79,10 +84,6 @@ test.each([
 test.each([
   ["the branch has none", { gitRuntime, githubRuntime: { pullRequest: null } }],
   ["Paseo is signed in to no host", { gitRuntime, githubRuntime: {} }],
-  [
-    "it was closed without being merged",
-    { gitRuntime, githubRuntime: { pullRequest: { ...open, state: "closed" } } },
-  ],
   [
     "HEAD is detached",
     { gitRuntime: { currentBranch: null }, githubRuntime: { pullRequest: open } },
@@ -146,7 +147,7 @@ test.each([
   },
 );
 
-test("the pull request kept while Paseo can't ask is the workspace's and the branch's own, and the last it gave, even one closed since", async () => {
+test("the pull request kept while Paseo can't ask is the workspace's and the branch's own, and as it last gave it, even where that's closed", async () => {
   const read = reading();
   const found = { gitRuntime, githubRuntime: { pullRequest: open } };
   const other = { currentBranch: "other" };
@@ -171,9 +172,9 @@ test("the pull request kept while Paseo can't ask is the workspace's and the bra
     githubRuntime: { featuresEnabled: false, pullRequest: { ...open, state: "closed" } },
   });
 
-  await expect(read({ gitRuntime, githubRuntime: signedOut })).resolves.toStrictEqual({
-    read: true,
-    pullRequest: null,
+  await expect(read({ gitRuntime, githubRuntime: signedOut })).resolves.toMatchObject({
+    pullRequest: { number: 12, state: "closed" },
+    isKept: true,
   });
 });
 

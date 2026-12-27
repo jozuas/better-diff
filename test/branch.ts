@@ -17,9 +17,12 @@ export async function readBranchOf(
   directory: string,
   paths: readonly string[],
   hideWhitespace = false,
-  given: Partial<Pick<RpcInput<typeof branchReviewRpc>, "bases" | "pullRequest">> = {},
+  given: Partial<
+    Pick<RpcInput<typeof branchReviewRpc>, "bases" | "pullRequest" | "pullCommits">
+  > = {},
 ): Promise<Branch | null> {
-  const input = { directory, paths, hideWhitespace, bases: {}, pullRequest: null, ...given };
+  const none = { bases: {}, pullRequest: null, pullCommits: null };
+  const input = { directory, paths, hideWhitespace, ...none, ...given };
   const read = await readBranch(branchReviewRpc.input.parse(input));
 
   return branchReviewRpc.output.parse(read).branch;

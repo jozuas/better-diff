@@ -1,6 +1,12 @@
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
-import type { Compared, commitRpc, comparisonRpc, rangeRpc } from "../shared/comparison";
+import type {
+  Compared,
+  PullCommits,
+  commitRpc,
+  comparisonRpc,
+  rangeRpc,
+} from "../shared/comparison";
 import type { Bases } from "../shared/kept-base";
 import type { PullRequest } from "../shared/pull-request";
 import type { CompareTargets } from "./panel-keys";
@@ -32,11 +38,33 @@ interface ComparisonQuery {
   enabled: boolean;
 }
 
-// What the default base is worked out by: the bases the workspace keeps, and its pull request, if it
-// has one, or undefined until it's been asked for.
+// What the default base is worked out by: the bases the workspace keeps, its pull request, if it has
+// one, or undefined until it's been asked for, and where that is on GitHub, once that's been read, and
+// whether it's merged there.
 export interface GivenBases {
   bases: Bases;
   pullRequest: PullRequest | null | undefined;
+  pullAt: { commits: PullCommits; isMerged: boolean } | undefined;
+}
+
+type BasesInput = Pick<RpcInput<typeof comparisonRpc>, "bases" | "pullRequest" | "pullCommits">;
+
+// The same, as the server's given it: as without a pull request until that's been asked for.
+export function basesInput({ bases, pullRequest, pullAt }: GivenBases): BasesInput {
+  return {
+    bases,
+    pullRequest: pullRequest ?? null,
+    pullCommits: pullAt?.commits ?? null,
+  };
+}
+
+// What tells apart what the default base is worked out by, for a query that reads it: where the pull
+// request is on GitHub only once it's merged, as until then that says nothing of the base, and moves as
+// people push.
+export function basesKey(given: GivenBases): string {
+  const { bases, pullRequest, pullCommits } = basesInput(given);
+
+  return JSON.stringify([bases, pullRequest, given.pullAt?.isMerged === true ? pullCommits : null]);
 }
 
 // The query of the comparison of what a tab picked, by what the default base is worked out by:
@@ -45,23 +73,17 @@ export interface GivenBases {
 // base first.
 export function comparisonQuery(
   directory: string,
-  { base, head, bases, pullRequest: asked }: Picked & GivenBases,
+  { base, head, ...given }: Picked & GivenBases,
   read: ReadComparison,
 ): ComparisonQuery {
-  const pullRequest = asked ?? null;
-
   return {
-    queryKey: [
-      ...commitsOf(directory),
-      "comparison",
-      JSON.stringify([base, head, bases, pullRequest]),
-    ],
+    queryKey: [...commitsOf(directory), "comparison", base, head, basesKey(given)],
     queryFn: async () => {
-      const comparison = await read({ directory, base, head, bases, pullRequest });
+      const comparison = await read({ directory, base, head, ...basesInput(given) });
 
       return comparison;
     },
-    enabled: asked !== undefined,
+    enabled: given.pullRequest !== undefined,
   };
 }
 

@@ -1,5 +1,6 @@
 import { placeholderOf } from "./compared-model";
 import type { Compared } from "./compared-model";
+import type { GivenBases } from "./comparison";
 import type { Changes, Hidden, Open } from "./groups";
 import type { SelectionNow } from "./kept-selection";
 import { listedAnew, openNow } from "./opened";
@@ -17,6 +18,33 @@ export const longestWait = 4000;
 // longer than a tab waits for it.
 export interface PullAwaited extends PullKnown {
   isLate: boolean;
+}
+
+// Whether what's compared waits until the pull request's read, as it does for one that's merged, so that
+// what's open isn't gone before it's known what that changed: its base can have all its commits.
+function awaitsMerged(pull: PullAwaited): boolean {
+  return pull.asked?.state === "merged" && isAwaited(pull) && !pull.isLate;
+}
+
+// What the default base is worked out by, with where the pull request is on GitHub, as far as it's
+// known, and that it's closed where either Paseo or GitHub says so.
+export function basesGiven(
+  { bases, pullRequest }: Pick<GivenBases, "bases" | "pullRequest">,
+  pull: PullAwaited,
+): GivenBases {
+  const { read } = pull;
+
+  const known =
+    pullRequest && read?.state === "closed" ? { ...pullRequest, state: read.state } : pullRequest;
+
+  return {
+    bases,
+    pullRequest: awaitsMerged(pull) ? undefined : known,
+    pullAt: read && {
+      commits: { head: read.head, base: read.base },
+      isMerged: read.state === "merged",
+    },
+  };
 }
 
 // What a tab has open, what listed that, as the tab compared it, whether it still starts, and whether
@@ -94,7 +122,8 @@ export function openingOf(
     listing: compared?.listing,
     opens,
     selected: keep ?? selected,
-    placeholder: placeholderOf(compared),
+    placeholder:
+      awaitsMerged(pull) && pull.asked ? readingSaid(pull.asked) : placeholderOf(compared),
     awaits: undefined,
   });
 }

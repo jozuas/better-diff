@@ -110,6 +110,8 @@ export interface PullOnGitHub {
   // As `ada/app`.
   repository: string;
   change: (change: z.input<typeof pullChange>) => Promise<void>;
+  // Has someone merge it there, with a merge commit.
+  merge: () => Promise<void>;
   // Has someone leave a review on GitHub's own page, and gives its ID and its threads'.
   review: (review: z.input<typeof newReview>) => Promise<z.infer<typeof startedReview>>;
   // Those posted to it, and those pending, which only who they're by sees.
@@ -168,11 +170,21 @@ async function openPull(
     return all;
   }
 
+  async function changeTo(change: z.input<typeof pullChange>): Promise<void> {
+    await tell({ do: "change", url, change }, z.null());
+  }
+
   return {
     url,
     repository: name,
-    change: async (change) => {
-      await tell({ do: "change", url, change }, z.null());
+    change: changeTo,
+    merge: async () => {
+      await changeTo({ state: "MERGED" });
+
+      const last = `refs/pull/${opening.number ?? 12}/head`;
+      const merged = ["commit-tree", `${last}^{tree}`, "-p", base, "-p", last, "-m", "Merge it"];
+
+      runGit(directory, ["update-ref", `refs/heads/${base}`, runGit(directory, merged).trim()]);
     },
     review: async (review) => {
       const made = await tell({ do: "review", url, review }, startedReview);

@@ -219,7 +219,8 @@ function useKeptState({
   directory,
   changes,
   sinceReview,
-  bases,
+  given,
+  onKeep,
   pull,
 }: Omit<KeptPanelProps, "children">): KeptPanelState {
   const [kept, keep] = useTabState(tab, tabState, startingTab);
@@ -241,7 +242,7 @@ function useKeptState({
 
   const [compared, commits, comparison] = useCompared(directory, changes, sinceReview, {
     ...picked,
-    ...bases.given,
+    ...given,
     selected: keptSelection,
     onPicked: setPicked,
     onGone: () => {
@@ -339,7 +340,7 @@ function useKeptState({
     picked,
     onPick: setPicked,
     onKeep: (base) => {
-      bases.onKeep({ kept: base, picked }, setPicked);
+      onKeep({ kept: base, picked }, setPicked);
     },
     picking,
     onPicking: setPicking,
@@ -357,11 +358,11 @@ function useKeptState({
     compared,
     commits,
     comparison,
-    given: bases.given,
+    given,
   };
 }
 
-interface KeptPanelProps {
+interface KeptPanelProps extends Pick<BasesState, "onKeep"> {
   tab: PluginTab;
   // The worktree's.
   directory: string;
@@ -370,7 +371,7 @@ interface KeptPanelProps {
   // The changes since the last review, as read.
   sinceReview: SinceReviewState;
   // What the workspace's default base is worked out by.
-  bases: BasesState;
+  given: GivenBases;
   // The pull request of the branch checked out, as far as it's known.
   pull: PullAwaited;
   children: (kept: KeptPanelState) => ReactElement;

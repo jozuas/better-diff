@@ -1,13 +1,15 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
+import { pullCommits } from "./comparison";
 import { diff, hideWhitespace } from "./diff";
 import { bases } from "./kept-base";
 import { pullRequest } from "./pull-request";
 import { mergeBase } from "./review";
 
 // How the branch checked out changes the files at the paths, since it left the default base, as
-// comparison.read works that out by the bases and the pull request it's given too, for a review to
+// comparison.read works that out by the bases and the pull request it's given too, with where that is
+// on GitHub, for a review to
 // tell which of the lines HEAD has the branch added, and which the merge base has, and to send the
 // comments on those as a review of the branch against its base.
 export const branchReviewRpc = defineRpc({
@@ -18,6 +20,7 @@ export const branchReviewRpc = defineRpc({
     hideWhitespace,
     bases,
     pullRequest: pullRequest.nullable(),
+    pullCommits: pullCommits.nullable(),
   }),
   output: z.object({
     // None without a base, while HEAD has no commit, or where the two have no common history.

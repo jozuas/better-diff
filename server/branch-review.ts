@@ -26,8 +26,9 @@ async function comparedToReview({
   directory,
   bases,
   pullRequest,
-}: Omit<Input, "paths">): Promise<LeftBase | undefined> {
-  const given = { directory, bases, pullRequest };
+  pullCommits,
+}: Omit<Input, "paths" | "hideWhitespace">): Promise<LeftBase | undefined> {
+  const given = { directory, bases, pullRequest, pullCommits };
 
   // Stryker disable next-line StringLiteral: anything else that names neither a branch nor a commit is compared as the default base and the worktree are.
   const comparison = await readComparison({ ...given, base: "default", head: "worktree" });

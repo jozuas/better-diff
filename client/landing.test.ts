@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { committedFile, readCompared, readOf } from "../test/compared";
 import { threadsRead } from "../test/pull-threads";
-import { openedAs, openedNow, openingOf } from "./landing";
+import { basesGiven, openedAs, openedNow, openingOf } from "./landing";
 import type { PullAwaited } from "./landing";
 
 const asked = {
@@ -77,6 +77,51 @@ test.each([
   ["Paseo hasn't said whether there's one", { ...unread, asked: undefined }],
 ])("a tab that starts opens the first file it lists where %s", (_, pull) => {
   expect(openingOf(true, pull, compared, commits)).toStrictEqual({ ...first, starts: false });
+});
+
+const merged = { ...asked, state: "merged" } as const;
+
+test("what a merged pull request's branch is compared with waits until that's read, as its base can have all its commits, but not for long, nor where it can't be read", () => {
+  const given = { bases: { "refs/heads/a": "refs/heads/b" }, pullRequest: merged };
+  const awaited = { ...unread, asked: merged };
+  const late = { ...awaited, isLate: true };
+  const read = threadsRead({ state: "merged", head: "aaaa1111", base: "bbbb2222" });
+  const at = { commits: { head: "aaaa1111", base: "bbbb2222" }, isMerged: true };
+
+  expect(basesGiven(given, awaited)).toStrictEqual({
+    ...given,
+    pullRequest: undefined,
+    pullAt: undefined,
+  });
+  expect(basesGiven(given, late)).toStrictEqual({ ...given, pullAt: undefined });
+  expect(basesGiven(given, { ...awaited, failure })).toStrictEqual({ ...given, pullAt: undefined });
+  expect(basesGiven(given, { ...awaited, read })).toStrictEqual({ ...given, pullAt: at });
+});
+
+test("a tab says that it's reading a merged pull request, while what's compared waits for that", () => {
+  const awaited = { ...unread, asked: merged };
+  const late = { ...awaited, isLate: true };
+
+  expect(openingOf(true, awaited, undefined, { ...commits, keep: undefined })).toMatchObject({
+    placeholder: "Reading #12\u2026",
+  });
+  expect(openingOf(true, late, undefined, { ...commits, keep: undefined })).toMatchObject({
+    placeholder: "",
+  });
+});
+
+test("what the branch of any other is compared with doesn't wait, and it's closed as soon as GitHub says so, though Paseo doesn't yet", () => {
+  const given = { bases: {}, pullRequest: asked };
+  const closed = { ...asked, state: "closed" } as const;
+  const { pullAt } = basesGiven(given, theirs);
+
+  expect(basesGiven(given, unread)).toStrictEqual({ ...given, pullAt: undefined });
+  expect(basesGiven({ ...given, pullRequest: closed }, unread).pullRequest).toBe(closed);
+  expect(basesGiven({ ...given, pullRequest: null }, noPull).pullRequest).toBeNull();
+  expect(pullAt?.isMerged).toBe(false);
+  expect(
+    basesGiven(given, { ...unread, read: threadsRead({ state: "closed" }) }).pullRequest,
+  ).toStrictEqual(closed);
 });
 
 test("a tab that starts with uncommitted changes opens the first of them at once, whoever's the pull request is", () => {

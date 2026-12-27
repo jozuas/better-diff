@@ -160,6 +160,7 @@ test.each([
       head: picked,
       bases: {},
       pullRequest: null,
+      pullCommits: null,
     }).success,
   ).toBe(taken);
 });

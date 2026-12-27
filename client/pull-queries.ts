@@ -46,20 +46,6 @@ export function onGitHub(pullRequest: PullRequest | null | undefined): PullReque
   return pullRequest?.isGitHub === true ? pullRequest : undefined;
 }
 
-// A branch's pull request, and what's known of it.
-interface PullKnown {
-  pullRequest: PullRequest | undefined;
-  known: ThreadsKnown | undefined;
-}
-
-// The same as given, but for one that Paseo gave before and can't ask for now, `isKept`, once GitHub
-// itself says it's closed: then the branch has none.
-export function unlessClosed(given: PullKnown, isKept: boolean): PullKnown {
-  const isClosed = given.known?.read?.threads.state === "closed";
-
-  return isKept && isClosed ? { pullRequest: undefined, known: undefined } : given;
-}
-
 // How many milliseconds apart GitHub is asked for the threads while the panel shows.
 const askedEvery = 60_000;
 

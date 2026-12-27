@@ -4,14 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ThreadPlace, ThreadsRead } from "../shared/pull-threads";
 import { mergeBase } from "../test/merge-base";
 import { pullThread, threadsRead } from "../test/pull-threads";
-import {
-  inCommitsQuery,
-  onGitHub,
-  placesQuery,
-  rereads,
-  threadsQuery,
-  unlessClosed,
-} from "./pull-queries";
+import { inCommitsQuery, onGitHub, placesQuery, rereads, threadsQuery } from "./pull-queries";
 
 const directory = "/repository";
 
@@ -306,23 +299,6 @@ test("a pull request of another host's than GitHub is reviewed as none is", () =
   expect(onGitHub(pullRequest)).toBe(pullRequest);
   expect(onGitHub({ ...pullRequest, host: "gitlab.com", isGitHub: false })).toBeUndefined();
   expect(onGitHub(null)).toBeUndefined();
-});
-
-test("a pull request Paseo can't ask for any more stays until GitHub says it's closed, and one it gives stays whatever that says", () => {
-  const { failure } = { failure: undefined };
-
-  function inState(state: ThreadsRead["state"]) {
-    return { pullRequest, known: { read: { threads: threadsRead({ state }), asked: 0 }, failure } };
-  }
-
-  const signedOut = { kind: "signedOut" } as const;
-  const unread = { pullRequest, known: { read: undefined, failure: signedOut } };
-  const none = { pullRequest: undefined, known: undefined };
-  const stay = [inState("open"), inState("merged"), unread, none];
-  const given = [...stay, inState("closed")];
-
-  expect(given.map((each) => unlessClosed(each, true))).toStrictEqual([...stay, none]);
-  expect(given.map((each) => unlessClosed(each, false))).toStrictEqual(given);
 });
 
 test("the threads are read again as what shows them opens, but for within five seconds of when they last were, and until they first are, as they're being read then", () => {

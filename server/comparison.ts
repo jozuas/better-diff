@@ -4,8 +4,15 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { z } from "zod";
 
 import { compared } from "../shared/comparison";
-import type { Compared, Pickable, branchesRpc, comparisonRpc } from "../shared/comparison";
-import { distanceBetween, hashOf, mergeBaseOf, namedCommit } from "./commits";
+import type {
+  Compared,
+  Pickable,
+  PullCommits,
+  branchesRpc,
+  comparisonRpc,
+} from "../shared/comparison";
+import type { PullRequest } from "../shared/pull-request";
+import { distanceBetween, hashOf, mergeBaseOf, namedCommit, reaches } from "./commits";
 import { git } from "./git";
 import { pullRequestBases } from "./pull-requests";
 import { nameOf, namesAmong, pushedTo, refsAt, refsOf, tipsOf, worktreeOf } from "./refs";
@@ -180,6 +187,52 @@ function defaultBaseOf(
   return first;
 }
 
+// The pull request, if it's of the branch checked out, as Paseo can have read it before another was,
+// and unless it's closed, as that branch isn't going into its base any more.
+function pullRequestOn({ ref }: Compared, pullRequest: PullRequest | null): PullRequest | null {
+  const isOn = ref === `refs/heads/${pullRequest?.branch}` && pullRequest?.state !== "closed";
+
+  return isOn ? pullRequest : null;
+}
+
+// Whether the base a pull request's into has its commits, as once it's merged with a merge commit,
+// and the head compared none of what the base has had since.
+async function hasMerged(
+  directory: string,
+  { base, head }: { base: string; head: string },
+  pullHead: string,
+): Promise<boolean> {
+  const [isMerged, common] = await Promise.all([
+    reaches(directory, base, pullHead),
+    mergeBaseOf(directory, base, head),
+  ]);
+
+  return isMerged && common !== null && (await reaches(directory, pullHead, common));
+}
+
+// The base a pull request's into, as it was before that was merged, where it has its commits since, so
+// that what's compared with it is what the pull request changes still, as GitHub has it: at the commit
+// GitHub says it was at. As it is, where either isn't known here.
+async function beforeMerged(
+  directory: string,
+  base: Compared,
+  head: string | null,
+  commits: PullCommits,
+): Promise<Compared> {
+  const [pullHead, pullBase] = await Promise.all([
+    hashOf(directory, commits.head),
+    hashOf(directory, commits.base),
+  ]);
+
+  if (base.commit === null || head === null || pullHead === undefined || pullBase === undefined) {
+    return base;
+  }
+
+  const isMerged = await hasMerged(directory, { base: base.commit, head }, pullHead);
+
+  return isMerged ? { ...base, commit: pullBase } : base;
+}
+
 // The remote branch the head is pushed to, as one of the two compared, if the repository has it, as
 // it does once it's been pushed, and it isn't the base, whose commits the head's are listed without
 // already.
@@ -248,6 +301,7 @@ export async function readComparison({
   directory,
   bases,
   pullRequest,
+  pullCommits,
   base: pickedBase,
   head: pickedHead,
 }: RpcInput<typeof comparisonRpc>): Promise<RpcOutput<typeof comparisonRpc>> {
@@ -260,18 +314,25 @@ export async function readComparison({
   const refs = await refsAt(directory, sources.tips);
   const branches = { refs, name: namesAmong(refs) };
 
-  // Paseo can have read it before another branch was checked out.
-  const ofBranch = worktree.ref === `refs/heads/${pullRequest?.branch}` ? pullRequest : null;
+  const ofBranch = pullRequestOn(worktree, pullRequest);
+  // Stryker disable next-line ArrayDeclaration: no branch has the name that's there instead.
+  const pullBases = ofBranch === null ? [] : await pullRequestBases(directory, ofBranch);
 
   const candidates = baseCandidates(refs, {
     kept,
-    // Stryker disable next-line ArrayDeclaration: no branch has the name that's there instead.
-    pullRequest: ofBranch === null ? [] : await pullRequestBases(directory, ofBranch),
+    pullRequest: pullBases,
     paseo: sources.paseoBase,
   });
 
   const byDefault = defaultBaseOf(branches, candidates, worktree.ref);
-  const defaultBase = byDefault?.base;
+  const isPullBase = pullBases.some(([, ref]) => ref === byDefault?.base.ref);
+
+  // Only what the pull request's own branch has done since is what that changes.
+  const defaultBase =
+    byDefault !== undefined && isPullBase && pullCommits !== null && pickedHead === "worktree"
+      ? await beforeMerged(directory, byDefault.base, worktree.commit, pullCommits)
+      : byDefault?.base;
+
   const usual = { worktree, defaultBase };
 
   const [head, base] = await Promise.all([

@@ -11,7 +11,7 @@ import { lastReadRpc, pullThreadsRpc, resolveThreadRpc } from "../shared/pull-th
 import { apartQuery, PullApartContext } from "./pull-apart";
 import { PullReadContext, pullRead } from "./pull-context";
 import type { PullRead } from "./pull-context";
-import { onGitHub, rereads, threadsQuery, unlessClosed } from "./pull-queries";
+import { onGitHub, rereads, threadsQuery } from "./pull-queries";
 import type { ThreadsKnown } from "./pull-queries";
 import { resolveRefused } from "./pull-said";
 import { resolving } from "./resolving";
@@ -59,7 +59,7 @@ function useResolving(refresh: () => Promise<void>): Resolving {
   );
 }
 
-interface Reading extends Pick<PullRead, "pullRequest" | "onRefresh" | "onOpened"> {
+interface Reading extends Pick<PullRead, "onRefresh" | "onOpened"> {
   // What's known of it.
   known: ThreadsKnown | undefined;
 }
@@ -97,7 +97,7 @@ function useReading(
     }
   }, [answered, refetch]);
 
-  return { ...unlessClosed({ pullRequest: asked, known: data }, isKept), onRefresh, onOpened };
+  return { known: data, onRefresh, onOpened };
 }
 
 // The pull request's threads, where it's one of GitHub's, as that has them, read as the panel in it
@@ -112,12 +112,8 @@ export function PullRequestRead({
 }: PullRequestReadProps): ReactElement {
   const [shows, setShows] = useState(false);
 
-  const { pullRequest, known, onRefresh, onOpened } = useReading(
-    directory,
-    onGitHub(asked),
-    isKept,
-    shows,
-  );
+  const pullRequest = onGitHub(asked);
+  const { known, onRefresh, onOpened } = useReading(directory, pullRequest, isKept, shows);
 
   const { resolve, subscribe, state } = useResolving(onRefresh);
   const resolved = useSyncExternalStore(subscribe, state);

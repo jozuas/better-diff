@@ -15,7 +15,7 @@ import { ChangesView } from "./changes-panel";
 import type { ChangesProps } from "./changes-panel";
 import { agentsToRead, KeptHandedContext, withAgentsSince } from "./handed";
 import { KeptPanel } from "./kept-panel";
-import { longestWait } from "./landing";
+import { basesGiven, longestWait } from "./landing";
 import { PullReadContext } from "./pull-context";
 import { PullRequestRead } from "./pull-read";
 import { isAwaited, reviewsMade } from "./review-starts";
@@ -112,7 +112,8 @@ function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps
                 directory={directory}
                 changes={changes.data}
                 sinceReview={sinceReview}
-                bases={bases}
+                given={basesGiven(bases.given, awaited)}
+                onKeep={bases.onKeep}
                 pull={awaited}
               >
                 {(kept) => (

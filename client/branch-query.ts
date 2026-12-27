@@ -3,6 +3,7 @@ import { keepPreviousData } from "@tanstack/react-query";
 
 import type { branchReviewRpc } from "../shared/branch-review";
 import type { Branch } from "./branch-review";
+import { basesInput, basesKey } from "./comparison";
 import type { GivenBases } from "./comparison";
 import { commitsOf } from "./refresh";
 
@@ -28,10 +29,10 @@ interface BranchQuery {
 // base, as a comparison works that out: as for a branch without a pull request, until that's been
 // asked for.
 export function branchInput(
-  { directory, hideWhitespace, bases, pullRequest }: BranchRead,
+  { directory, hideWhitespace, ...given }: BranchRead,
   paths: readonly string[],
 ): Input {
-  return { directory, paths, hideWhitespace, bases, pullRequest: pullRequest ?? null };
+  return { directory, paths, hideWhitespace, ...basesInput(given) };
 }
 
 // The query of how the branch checked out in the directory changes the files at the paths, which
@@ -51,7 +52,7 @@ export function branchQuery(
       ...commitsOf(given.directory),
       "branch review",
       given.hideWhitespace,
-      JSON.stringify([input.bases, input.pullRequest]),
+      basesKey(given),
       ...paths,
     ],
     queryFn: async () => {

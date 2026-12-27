@@ -24,7 +24,7 @@ type ChangePicked = (change: (picked: Picked) => Picked) => void;
 // base or forget one, and once the tab is told that it has, the tab pick what it does then, or says
 // why it couldn't.
 export interface BasesState {
-  given: GivenBases;
+  given: Omit<GivenBases, "pullAt">;
   // Whether it's known which pull request the branch has, or that it has none.
   isPullRequestKnown: boolean;
   // Whether it's the one Paseo last gave, as it can't ask for it now.

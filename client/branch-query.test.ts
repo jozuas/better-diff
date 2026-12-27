@@ -32,9 +32,15 @@ const pullRequest = {
   isGitHub: true,
 };
 
-const given: Given = { directory: "/repository", hideWhitespace: false, bases, pullRequest };
+const given: Given = {
+  directory: "/repository",
+  hideWhitespace: false,
+  bases,
+  pullRequest,
+  pullAt: { commits: { head: "aaaa1111", base: "bbbb2222" }, isMerged: true },
+};
 
-test("how the branch changes the files comments are on is read in the directory, against the default base by the bases kept and the pull request, as a comparison is, and as the diffs are, with whitespace changes hidden or not", async () => {
+test("how the branch changes the files comments are on is read in the directory, against the default base by the bases kept and the pull request, and where that is on GitHub, as a comparison is, and as the diffs are, with whitespace changes hidden or not", async () => {
   const read = reading();
 
   await expect(
@@ -48,10 +54,14 @@ test("how the branch changes the files comments are on is read in the directory,
         hideWhitespace: true,
         bases,
         pullRequest,
+        pullCommits: { head: "aaaa1111", base: "bbbb2222" },
       },
     ],
   ]);
-  expect(branchInput({ ...given, pullRequest: undefined }, []).pullRequest).toBeNull();
+  expect(branchInput({ ...given, pullRequest: undefined, pullAt: undefined }, [])).toMatchObject({
+    pullRequest: null,
+    pullCommits: null,
+  });
 });
 
 test("it's read again only once the directory's commits or branches may have changed, stays as last read while it's read of other files, and is read while no comments are pending, for where the branch left its base, but not before the pull request has been asked for", () => {
@@ -76,6 +86,7 @@ const asked = fc.record({
   hideWhitespace: fc.boolean(),
   bases: fc.constantFrom({}, bases),
   pullRequest: fc.constantFrom(null, pullRequest),
+  pullAt: fc.constantFrom(undefined, given.pullAt),
 });
 
 type Asked = Given & { paths: readonly string[] };

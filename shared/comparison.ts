@@ -24,6 +24,12 @@ export type Pickable = z.infer<typeof pickable>;
 
 const picked = z.object({ base: pickable, head: pickable });
 
+// The commits a pull request's branch and its base are at on GitHub, as last read there: once it's
+// merged, as they were then.
+export const pullCommits = z.object({ head: hash, base: hash });
+
+export type PullCommits = z.infer<typeof pullCommits>;
+
 // One of the two a comparison is of.
 export const compared = z.object({
   // As the bar names it: a branch by its name, a remote one with its remote, as `origin/main`, and
@@ -40,11 +46,12 @@ export type Compared = z.infer<typeof compared>;
 export const comparisonRpc = defineRpc({
   name: "comparison.read",
   // What the tab picked of each, the bases its workspace keeps, by the branches they're kept for,
-  // and its pull request, if Paseo has read one.
+  // and its pull request, if Paseo has read one, with where that is on GitHub, once that's read.
   input: picked.extend({
     directory: z.string(),
     bases,
     pullRequest: pullRequest.nullable(),
+    pullCommits: pullCommits.nullable(),
   }),
   output: z.object({
     // The worktree's HEAD: the branch checked out, or the commit it's detached at.
@@ -62,12 +69,15 @@ export const comparisonRpc = defineRpc({
     picked,
     // The default base: the first of those the repository has, other than the branch checked
     // out, of the one the workspace keeps for that branch, the base of that branch's pull request,
-    // one with that base's name that isn't known to be it, the one Paseo keeps for the worktree, the
-    // remote's default branch, and `origin/main`, `origin/master`, `main` and `master`.
+    // unless that's closed, one with that base's name that isn't known to be it, the one Paseo keeps
+    // for the worktree, the remote's default branch, and `origin/main`, `origin/master`, `main` and
+    // `master`. Where it's what the pull request's into, and has the pull request's commits since that
+    // was merged, it's at the commit it was at on GitHub before.
     defaultBase: compared.nullable(),
     // Which of those it is, the last four of them all as `usual`: none without a default base.
     defaultFrom: z.enum(["kept", "pullRequest", "namesake", "paseo", "remote", "usual"]).nullable(),
-    // The pull request of the branch checked out, if it has one.
+    // The pull request of the branch checked out, if it has one that says what the default base is: not
+    // one that's closed.
     pullRequest: pullRequest.nullable(),
     // The remote branch the head is pushed to, where it's a branch: the one `@{push}` names, or
     // where git finds none, its upstream, where that's on the remote it's pushed to and isn't one

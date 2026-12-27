@@ -14,6 +14,8 @@ export const pullRequest = z.object({
   // Whether that's GitHub's, whose review threads show, rather than GitLab's or Gitea's, which give
   // the base alone.
   isGitHub: z.boolean(),
+  // Whether it's been merged, or closed without being: none of the two while it's open.
+  state: z.enum(["merged", "closed"]).exactOptional(),
 });
 
 export type PullRequest = z.infer<typeof pullRequest>;

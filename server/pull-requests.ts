@@ -42,8 +42,7 @@ interface Host {
   workspaces: { ref: (workspace: string) => { refresh: () => Promise<WorkspaceRead | null> } };
 }
 
-// The pull request of the workspace's branch, but for one closed without being merged, as its
-// branch isn't going into its base any more.
+// The pull request of the workspace's branch, whether or not it's open still.
 function pullRequestOf({
   forge = "github",
   gitRuntime,
@@ -69,7 +68,11 @@ function pullRequestOf({
     isGitHub: forge === "github",
   });
 
-  return found.success && state !== "closed" ? found.data : null;
+  if (!found.success) {
+    return null;
+  }
+
+  return state === "merged" || state === "closed" ? { ...found.data, state } : found.data;
 }
 
 // Whether Paseo gives no pull request as it couldn't ask for one, rather than as there's none.
