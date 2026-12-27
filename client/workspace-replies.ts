@@ -6,11 +6,11 @@ import { replyChange } from "../shared/replies";
 import type { Reply, ReplyChange, replyChangeRpc } from "../shared/replies";
 import type { LeftWrites } from "./left-writes";
 import { newWriter, writing } from "./writing";
-import type { Changing, Writing } from "./writing";
+import type { Changing, Heard, Writing } from "./writing";
 
 // A view's replies pending on the workspace, as the plugin's server has the workspace keep them.
 export interface WrittenReplies extends Omit<Writing<readonly Reply[], ReplyChange>, "told"> {
-  told: (told?: ToldReplies) => void;
+  told: (told?: ToldReplies) => Heard<readonly Reply[], ReplyChange>;
 }
 
 // How replies are changed: each change is of what one says, or whether it's there, so all those made
@@ -51,8 +51,7 @@ export function repliesThrough(
 
   return {
     ...replies,
-    told: (told) => {
-      replies.told(told === undefined ? undefined : { taken: told.taken, value: told.replies });
-    },
+    told: (told) =>
+      replies.told(told === undefined ? undefined : { taken: told.taken, value: told.replies }),
   };
 }

@@ -198,50 +198,54 @@ test("a view that goes away with all its writes kept leaves nothing, though it h
   expect(leftWrites("w", storage).read()).toStrictEqual([]);
 });
 
-test("a view hears what it shows each time it's told of the workspace, with what it showed before, and the changes it hadn't been told of", async () => {
-  const { review, heard, keep } = viewOf();
+test("a view gives what it shows each time it's told of the workspace, with what it showed before, and the changes it hadn't been told of", async () => {
+  const { review, keep } = viewOf();
   const late = { ...noReview, message: "Hm", late: [{ text: "Fix." }] };
 
   void review.change(added);
   void review.change(typed("Fix."));
   await keep();
-  review.told(told({ ...noReview, message: "Hm" }, 1));
-  await keep();
-  review.told(told(late, 2));
-  review.told();
-  review.told(told(noReview, 2));
 
-  expect(heard.mock.calls).toStrictEqual([
-    [
-      {
-        before: { ...noReview, comments: [comment], message: "Fix." },
-        now: late,
-        changes: [added, typed("Fix.")],
-      },
-    ],
-    [{ before: late, now: late, changes: [typed("Fix.")] }],
-    [{ before: late, now: noReview, changes: [] }],
-  ]);
+  expect(review.told(told({ ...noReview, message: "Hm" }, 1))).toStrictEqual({
+    before: { ...noReview, comments: [comment], message: "Fix." },
+    now: late,
+    changes: [added, typed("Fix.")],
+  });
+
+  await keep();
+
+  expect(review.told(told(late, 2))).toStrictEqual({
+    before: late,
+    now: late,
+    changes: [typed("Fix.")],
+  });
+  expect(review.told()).toStrictEqual({ before: late, now: late, changes: [] });
+  expect(review.told(told(noReview, 2))).toStrictEqual({
+    before: late,
+    now: noReview,
+    changes: [],
+  });
 });
 
-test("a view hears of what the workspace's views left until it's told of it, once it's kept", async () => {
+test("a view gives what the workspace's views left with the changes until it's told of it, once it's kept", async () => {
   const storage = pageStorage();
   const gone = viewOf(storage);
-  const { review, heard, keep } = viewOf(storage);
+  const { review, keep } = viewOf(storage);
+  const kept = { ...noReview, message: "Fix." };
 
   void gone.review.change(added);
   void gone.review.change(typed("Fix."));
   gone.review.leave();
-  review.told(told(noReview));
-  review.resend();
-  review.told(told(noReview));
-  await keep();
-  review.told(told({ ...noReview, message: "Fix." }));
-  review.told(told({ ...noReview, message: "Fix." }));
 
-  expect(heard.mock.calls.map(([{ changes }]) => changes)).toStrictEqual([
-    [],
-    [added, typed("Fix.")],
+  expect(review.told(told(noReview)).changes).toStrictEqual([]);
+
+  review.resend();
+
+  expect(review.told(told(noReview)).changes).toStrictEqual([added, typed("Fix.")]);
+
+  await keep();
+
+  expect([kept, kept].map((each) => review.told(told(each)).changes)).toStrictEqual([
     [added, typed("Fix.")],
     [],
   ]);

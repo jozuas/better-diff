@@ -269,7 +269,7 @@ test("each deletes itself alone", () => {
     onDelete();
   }
 
-  expect(onReplies.mock.calls).toStrictEqual([[{ kind: "delete", id: 4 }]]);
+  expect(onReplies.mock.calls).toStrictEqual([[{ kind: "delete", id: 4, said: "Done." }]]);
   expect(onChange.mock.calls).toStrictEqual([
     [{ kind: "forget", message: { to: 12, text: "Hm" } }],
   ]);

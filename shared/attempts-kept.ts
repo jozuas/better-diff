@@ -24,3 +24,12 @@ const started = z.object({ state: z.literal("started") });
 export function startedAttempt(metadata: Metadata | undefined): string | null {
   return attemptsKept(metadata).find(([, keeps]) => started.safeParse(keeps).success)?.[0] ?? null;
 }
+
+const posted = z.object({ state: z.literal("posted"), ids: z.array(z.int()) });
+
+// The IDs of the comments and the replies that those that posted something had no longer pend.
+export function postedIn(metadata: Metadata | undefined): ReadonlySet<number> {
+  return new Set(
+    attemptsKept(metadata).flatMap(([, keeps]) => posted.safeParse(keeps).data?.ids ?? []),
+  );
+}

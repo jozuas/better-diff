@@ -46,7 +46,7 @@ export interface ReviewKept extends Omit<ReviewState, "reviewed"> {
 // marks and threads seen are each the same until they change, so that what shows them isn't rendered again as the
 // message is typed.
 export interface Reviewing extends Omit<Writing<Review, ReviewChange>, "told"> {
-  told: (told?: Told) => void;
+  told: (told?: Told) => Heard<Review, ReviewChange>;
 }
 
 // Those shown, where the next are the same.
@@ -104,11 +104,10 @@ const changingReview: Changing<Review, ReviewChange> = {
 };
 
 // What a view sends its writes to the plugin's server with, and hears that a change couldn't be
-// kept with, and what it shows as it's told of the workspace.
+// kept with.
 export interface Sending {
   change: (input: RpcInput<typeof reviewChangeRpc>) => Promise<RpcOutput<typeof reviewChangeRpc>>;
   failed: () => void;
-  heard?: (heard: Heard<Review, ReviewChange>) => void;
 }
 
 // A view's review of the workspace, of a writer of its own, sending its
@@ -128,15 +127,11 @@ export function reviewingThrough(
       latest.current.failed();
     },
     left,
-    heard: (heard) => {
-      latest.current.heard?.(heard);
-    },
   });
 
   return {
     ...review,
-    told: (told) => {
-      review.told(told === undefined ? undefined : { taken: told.taken, value: told.review });
-    },
+    told: (told) =>
+      review.told(told === undefined ? undefined : { taken: told.taken, value: told.review }),
   };
 }

@@ -220,14 +220,17 @@ test("a reply started with focus on its thread's row in the sidebar is one focus
   expect(startedInRow(view.now().replying)).toBe(false);
 });
 
-test("an edit says what the reply said as it started, so that one changed meanwhile elsewhere stays as it is", () => {
+test("an edit says what the reply said as it started, so that one changed meanwhile elsewhere stays as it is, and the edit's kept beside it, unfinished", () => {
   const view = viewOf([replyOf({ id: 3, body: "Now" })]);
 
   view.now().onEdit(replyOf({ id: 3, body: "Before" }), "line");
   view.now().onSave("After");
 
   expect(view.changes).toMatchObject([{ kind: "edit", id: 3, body: "After", said: "Before" }]);
-  expect(view.kept()).toStrictEqual([replyOf({ id: 3, body: "Now" })]);
+  expect(view.kept()).toStrictEqual([
+    replyOf({ id: 3, body: "Now" }),
+    replyOf({ id: Number(view.kept().at(-1)?.id), body: "After", unfinished: true, lateOf: 3 }),
+  ]);
 });
 
 test("while the pull request isn't read, or nothing's written, saving changes nothing, and there are no replies outside a panel", () => {

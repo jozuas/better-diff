@@ -111,11 +111,15 @@ export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
       id: commentId,
       body: commentBody,
       said: commentBody,
+      instead: commentTarget.map((target) => Object.assign(target, { id: 21 })),
       unfinished,
     },
     { requiredKeys: ["kind", "id", "body"], noNullPrototype: true },
   ),
-  fc.record({ kind: fc.constant("delete" as const), id: commentId }, { noNullPrototype: true }),
+  fc.record(
+    { kind: fc.constant("delete" as const), id: commentId, said: commentBody },
+    { requiredKeys: ["kind", "id"], noNullPrototype: true },
+  ),
   keptByBranch,
   fc.record(
     {

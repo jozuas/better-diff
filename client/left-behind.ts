@@ -7,7 +7,7 @@ import { bodyOf } from "../shared/review";
 import type { Addressee, ReviewChange } from "../shared/review";
 import type { ListPlace, MessageKey } from "./list-focus";
 import type { PullRead } from "./pull-context";
-import { replyKey } from "./replying";
+import { replyDeleted, replyKey } from "./replying";
 import type { KeptReplies } from "./replying";
 import type { ReviewState } from "./workspace-review";
 
@@ -161,13 +161,13 @@ export function leftBehind(
   const isElsewhere = isForAnother(pull);
 
   const items = [
-    ...left.map(({ id, pullRequest, body }) => ({
-      number: numberOf(pullRequest),
-      place: replyKey(id),
+    ...left.map((reply) => ({
+      number: numberOf(reply.pullRequest),
+      place: replyKey(reply.id),
       kind: "reply" as const,
-      body,
+      body: reply.body,
       onDelete: () => {
-        onReplies({ kind: "delete", id });
+        onReplies(replyDeleted(reply));
       },
     })),
     ...eachOnce([...aside, ...late.filter(isElsewhere)]).map((message) => ({

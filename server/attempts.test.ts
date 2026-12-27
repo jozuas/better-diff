@@ -1,11 +1,17 @@
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { expect, test } from "vitest";
 
-import { startedAttempt } from "../shared/attempts-kept";
+import { postedIn, startedAttempt } from "../shared/attempts-kept";
+import { keepingReplies } from "../shared/kept-replies";
+import { keeping } from "../shared/kept-review";
 import type { postReviewRpc, settlePostingRpc } from "../shared/posting";
+import { noReview } from "../shared/review";
+import { comment } from "../test/answered-view";
+import { replyOf } from "../test/replies";
 import { reviewHost } from "../test/review-host";
 import type { ReviewHost } from "../test/review-host";
 import { inTurn } from "../test/review-writes";
+import { hashOf } from "./attempt-contents";
 import { postingOn, resolvingIn } from "./attempts";
 import type { Started } from "./attempts";
 import type { GitHubReviews } from "./github-reviews";
@@ -208,6 +214,45 @@ test("an attempt that posted replies has threads left to resolve only where one 
   expect(resolvingIn(attempts)).toMatchObject([
     ["one", { resolves: { host: "github.com", threads: [resolves] } }],
   ]);
+});
+
+test("what's posted is known by its IDs once it no longer pends, but not what's been edited since it was, and stays so once its threads are resolved", async () => {
+  const host = reviewHost();
+  const on = postingOn(host.paseo, "w", inTurns());
+  const resolves = { thread: "t1", seen: ["c1"] };
+  const other = { ...comment, id: 3 };
+  const replies = [replyOf({ id: 5 }), replyOf({ id: 6 })];
+  const edited = { ...comment, body: "Hm" };
+
+  const done = {
+    ...nothing,
+    comments: [
+      { ...said, kept: hashOf(comment) },
+      { ...said, kept: hashOf(other) },
+    ],
+    replies: [{ ...said, kept: hashOf(replyOf({ id: 6 })), resolves }],
+  };
+
+  host.add("w", {
+    ...keeping({ review: { ...noReview, comments: [edited, other] }, taken: [] }),
+    ...keepingReplies({ replies, taken: [] }),
+  });
+
+  const kept = await on.clear("one", startedAt(0), done);
+
+  expect([...postedIn(host.metadata("w"))]).toStrictEqual([3, 6]);
+
+  await on.resolved("one", kept, { resolved: 1, unresolved: [] });
+
+  expect([...postedIn(host.metadata("w"))]).toStrictEqual([3, 6]);
+
+  await on.keep("two", startedAt(1));
+  await host.paseo.workspaces.ref("w").setMetadata({
+    [`${prefix}earlier`]: { state: "posted", at: 0, items: [], message: null },
+  });
+
+  expect([...postedIn(host.metadata("w"))]).toStrictEqual([3, 6]);
+  expect(postedIn({}).size).toBe(0);
 });
 
 // A review with nothing in it, which isn't posted.

@@ -4,6 +4,7 @@ import { viewer } from "../test/github";
 import { showTab } from "./commits";
 import { askAbout, openDiscussed, threadSaying } from "./discussed";
 import { expect, test } from "./fixtures";
+import { cutting } from "./messages";
 import { button } from "./panel";
 import { confirmButton, notice, postAs, postButton, postQuestion } from "./posting";
 import {
@@ -16,8 +17,9 @@ import {
   pending,
   review,
   sendButton,
+  unfinished,
 } from "./review";
-import { buttonIn } from "./threads";
+import { buttonIn, pendingReply, reply, replyEditor, threadOf, unfinishedReply } from "./threads";
 
 test("two devices that post the same review at once post it once", async ({
   app,
@@ -166,5 +168,53 @@ test("an edit another device has started of a comment that's posted since goes o
   expect(await pull.reviews()).toMatchObject([
     { author: "bob" },
     { author: viewer, comments: [{ body: "Not needed" }] },
+  ]);
+});
+
+test("an edit saved on a device that can't reach the host, of a comment or a reply that's posted meanwhile, is kept unfinished where that was, which it says there", async ({
+  app,
+  otherDevice,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const other = otherDevice.page;
+  const connection = await cutting(other);
+  const pull = await askAbout(repository, pullRequest);
+
+  await openDiscussed(page, app, pull);
+  await comment(page, "delta", "Not needed");
+  await reply(page, "bob", "So it's heard");
+  await otherDevice.app.openPanel();
+  await showTab(other, "Commits");
+  await expect(pendingReply(other, "So it's heard")).toBeVisible();
+
+  await connection.cut();
+  await buttonIn(pendingReply(other, "So it's heard"), "Edit reply").click();
+  await replyEditor(other).fill("So it's seen");
+  await button(other, "Save reply").click();
+  await edit(other, "Not needed", "Not needed, as of today");
+  await button(other, "Save review comment").click();
+  await expect(pending(other, "Not needed, as of today")).toBeVisible();
+  await postAs(
+    await openReview(page, 2),
+    "Comment",
+    `Post 1 comment and 1 reply to ${pull.repository} #12, as ${viewer}?`,
+  );
+  await expect(threadSaying(page, viewer, "Not needed")).toBeVisible();
+  connection.mend();
+
+  await expect(
+    other.getByText(
+      /^Your edit is kept, unfinished: the (?:comment|reply) was posted meanwhile\.$/u,
+    ),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(unfinished(other, "Not needed, as of today")).toBeVisible();
+  await expect(unfinishedReply(threadOf(other, "bob"), "So it's seen")).toBeVisible();
+  await expect(unfinished(page, "Not needed, as of today")).toBeVisible();
+  await expect(unfinishedReply(threadOf(page, "bob"), "So it's seen")).toBeVisible();
+  expect(await pull.reviews()).toMatchObject([
+    { author: "bob" },
+    { author: viewer, comments: [{ body: "Not needed" }, { body: "So it's heard" }] },
   ]);
 });

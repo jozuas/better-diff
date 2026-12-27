@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useEffect, useSyncExternalStore } from "react";
 
 import type { Metadata } from "../shared/kept-review";
+import type { Toasted } from "./posting-told";
 import { useLatest } from "./web";
 import { usePageHide } from "./window-events";
 import type { Writing } from "./writing";
@@ -12,8 +13,9 @@ interface KeptWritesProps<Value, Change> {
   workspace: string;
   // What the view shows of it, and changes, the same while it's of the same workspace.
   writing: Pick<Writing<Value, Change>, "value" | "subscribe" | "leave" | "resend">;
-  // Has it hear what the workspace's metadata keeps of it, the same while the writing is.
-  onTold: (metadata: Metadata) => void;
+  // Has it hear what the workspace's metadata keeps of it, and gives what's then said of that, in a toast
+  // each, the same while the writing is.
+  onTold: (metadata: Metadata) => readonly Toasted[];
   // Whether another version of Better Diff keeps what this one can't read, and what's said then.
   isUnreadable: (metadata: Metadata) => boolean;
   unreadable: string;
@@ -39,10 +41,14 @@ export function KeptWrites<Value, Change>({
   const cannotRead = useWorkspace(workspace, (each) => isUnreadable(each.metadata)) ?? false;
 
   useEffect(() => {
-    if (metadata !== null) {
-      onTold(metadata);
+    if (metadata === null) {
+      return;
     }
-  }, [metadata, onTold]);
+
+    for (const { said, options } of onTold(metadata)) {
+      latest.current.toast.show(said, options);
+    }
+  }, [metadata, onTold, latest]);
 
   useEffect(() => {
     if (cannotRead) {

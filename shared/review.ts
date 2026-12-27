@@ -6,6 +6,7 @@ import { hash } from "./comparison";
 import { checkedOut } from "./kept-base";
 import { lastReviews, reviewedLastOn, reviewedNext, reviewedWorktree } from "./last-reviewed";
 import type { LastReviewed } from "./last-reviewed";
+import { changedOf, keptOf, lateOf, withoutOne } from "./late-edits";
 import {
   bodyOf,
   forgetting,
@@ -73,7 +74,12 @@ const commentId = z.int().positive();
 
 // A review comment that's pending: kept until it's sent to an agent, and edited or deleted until
 // then. Its id tells it apart from the others pending.
-export const reviewComment = commentTarget.extend({ id: commentId, body: z.string(), unfinished });
+export const reviewComment = commentTarget.extend({
+  id: commentId,
+  body: z.string(),
+  unfinished,
+  lateOf,
+});
 
 export type ReviewComment = z.infer<typeof reviewComment>;
 
@@ -132,15 +138,18 @@ export const reviewChange = z.discriminatedUnion("kind", [
   // A comment made: pending after those made before it, unless one already has its id.
   z.object({ kind: z.literal("add"), comment: reviewComment }),
   // What a comment edited says, and whether it's finished then, but where the edit says what the comment
-  // said as it started, only while it still does: not once another view has edited or deleted it.
+  // said as it started, only while it still does. Once another view has edited, deleted or sent it, the edit
+  // is kept as a comment of its own instead, unfinished, on the lines, and with the id, it says, if it does.
   z.object({
     kind: z.literal("edit"),
     id: commentId,
     body: z.string(),
     said: z.string().exactOptional(),
+    instead: commentTarget.extend({ id: commentId }).exactOptional(),
     unfinished,
   }),
-  z.object({ kind: z.literal("delete"), id: commentId }),
+  // A comment deleted, but where it's known what it said as it was, only while it still does.
+  z.object({ kind: z.literal("delete"), id: commentId, said: z.string().exactOptional() }),
   // Comments sent to an agent, which no longer pend, but for those changed since, and the worktree
   // as they were sent of it, which takes the place of the one the review before was sent of on the
   // branch, if one's checked out, and where it couldn't be kept, leaves none, or that one still, as
@@ -197,21 +206,21 @@ export function byId(comment: ReviewComment, other: ReviewComment): number {
   return comment.id - other.id;
 }
 
-// The comments but the one with the id.
-function without(comments: readonly ReviewComment[], id: number): ReviewComment[] {
-  return comments.filter((comment) => comment.id !== id);
-}
-
 // The comments still pending once those sent are: all but those still as they were sent. One
 // edited while it was sent stays, as what it says now wasn't, and so does one made then, though it
-// has the id of one deleted then, unless it says the same of the same lines.
+// has the id of one deleted then, unless it says the same of the same lines. What a late edit was kept
+// as goes once the comment's sent as that has it say.
 function unsent(
   comments: readonly ReviewComment[],
   sent: readonly ReviewComment[],
 ): ReviewComment[] {
   const asSent = new Set(sent.map((comment) => JSON.stringify(comment)));
 
-  return comments.filter((comment) => !asSent.has(JSON.stringify(comment)));
+  return comments.filter(
+    (comment) =>
+      !asSent.has(JSON.stringify(comment)) &&
+      !sent.some(({ id, body }) => id === comment.lateOf && body === comment.body),
+  );
 }
 
 // What tells a comment from those that say something else, or are on other lines, whatever its id.
@@ -234,26 +243,37 @@ function restored(
   ].toSorted(byId);
 }
 
-function edited(
-  comments: readonly ReviewComment[],
-  { id, body, said: before, ...change }: Extract<ReviewChange, { kind: "edit" }>,
-): ReviewComment[] {
-  return comments.map((comment) => {
-    if (comment.id !== id || (before !== undefined && comment.body !== before)) {
-      return comment;
-    }
-
-    const { unfinished: _unfinished, ...finished } = { ...comment, body };
-
-    return isUnfinished(change) ? asUnfinished(finished) : finished;
-  });
-}
-
 // The comments with the one made after them, in the order of their ids, unless one has its id.
 function added(comments: readonly ReviewComment[], comment: ReviewComment): ReviewComment[] {
   return comments.some(({ id }) => id === comment.id)
     ? [...comments]
     : [...comments, comment].toSorted(byId);
+}
+
+// The comments once one's edited. What a late edit of one was kept as stays that, whatever later edits of
+// that one say, as only the view they're from takes it for the comment.
+function edited(
+  comments: readonly ReviewComment[],
+  change: Extract<ReviewChange, { kind: "edit" }>,
+): ReviewComment[] {
+  const of = changedOf(comments, change);
+
+  if (of === undefined) {
+    const kept = keptOf(comments, change);
+
+    return kept === undefined ? [...comments] : added(comments, kept);
+  }
+
+  const { unfinished: _unfinished, lateOf: _lateOf, ...finished } = { ...of, body: change.body };
+  const now = isUnfinished(change) ? asUnfinished(finished) : finished;
+
+  return comments.map((comment) => {
+    if (comment !== of) {
+      return comment;
+    }
+
+    return of.id === change.id ? now : { ...of, body: change.body };
+  });
 }
 
 // The review once the worktree given is the last one reviewed on the branch, or while none is checked out.
@@ -336,7 +356,7 @@ function changed(current: Review, change: ReviewChange): Review {
   }
 
   if (change.kind === "delete") {
-    return { ...current, comments: without(comments, change.id) };
+    return { ...current, comments: withoutOne(comments, change) };
   }
 
   if (change.kind === "sent") {

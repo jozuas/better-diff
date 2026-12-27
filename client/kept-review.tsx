@@ -4,10 +4,11 @@ import { useToast } from "@getpaseo/plugin/client/ui";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo } from "react";
 
+import { postedIn } from "../shared/attempts-kept";
 import { isUnreadable, reviewsIn, sameReviews, toldIn } from "../shared/kept-review";
 import type { Metadata } from "../shared/kept-review";
 import { reviewChangeRpc } from "../shared/review";
-import type { Review, ReviewChange } from "../shared/review";
+import type { Review } from "../shared/review";
 import { KeptWrites } from "./kept-writes";
 import { lateSaid } from "./late";
 import { leftWrites } from "./left-writes";
@@ -15,7 +16,6 @@ import { useLatest } from "./web";
 import { pageStorage } from "./window-events";
 import { reviewingThrough } from "./workspace-review";
 import type { ReviewKept, Reviewing } from "./workspace-review";
-import type { Heard } from "./writing";
 
 interface KeptReviewProps {
   workspace: string;
@@ -74,11 +74,6 @@ export function KeptReview({ workspace, tab, children }: KeptReviewProps): React
     failed: () => {
       toast.error(notSaved);
     },
-    heard: (heard: Heard<Review, ReviewChange>) => {
-      for (const { said, options } of lateSaid(heard)) {
-        toast.show(said, options);
-      }
-    },
     tab,
   });
 
@@ -89,7 +84,9 @@ export function KeptReview({ workspace, tab, children }: KeptReviewProps): React
 
   const onTold = useCallback(
     (metadata: Metadata) => {
-      review.told(toldIn(metadata, review.writer));
+      const heard = review.told(toldIn(metadata, review.writer));
+
+      return lateSaid(heard, postedIn(metadata));
     },
     [review],
   );

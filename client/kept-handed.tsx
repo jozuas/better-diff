@@ -69,6 +69,8 @@ export function KeptHanded({ workspace, children }: KeptHandedProps): ReactNode 
   const onTold = useCallback(
     (metadata: Metadata) => {
       handed.told(handedToldIn(metadata, handed.writer));
+
+      return [];
     },
     [handed],
   );

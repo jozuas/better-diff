@@ -131,8 +131,9 @@ export function showsFolded(
 
 // What saves what's written as a reply, if it says anything: a new one, after all those pending on the
 // workspace, or an edit, which `resolves` its thread, while it has just the comments given, by their
-// IDs, or doesn't, and which answers all that's in that, where it's given.
-function replySaved(
+// IDs, or doesn't, and which answers all that's in that, where it's given, or where what it edits doesn't
+// say what it said any more, a new one, unfinished.
+export function replySaved(
   replies: readonly Reply[],
   { pullRequest, thread, id, said }: Replying,
   text: string,
@@ -149,9 +150,11 @@ function replySaved(
     ...(to && { answers: { last: lastOf(to), at: Date.now() } }),
   };
 
+  const made = { id: idAfter(replies), pullRequest, thread };
+
   return id === undefined
-    ? { kind: "add", reply: { id: idAfter(replies), pullRequest, thread, body, ...more } }
-    : { kind: "edit", id, body, said, ...more };
+    ? { kind: "add", reply: { ...made, body, ...more } }
+    : { kind: "edit", id, body, said, instead: made, ...more };
 }
 
 // What sets aside what's written of a reply, as another comment or reply is started: the same as saving
@@ -172,6 +175,11 @@ export function replySetAside(
   return change.kind === "add"
     ? [{ kind: "add", reply: asUnfinished(change.reply) }]
     : [asUnfinished(change)];
+}
+
+// What deletes the reply, as it shows.
+export function replyDeleted({ id, body }: Reply): ReplyChange {
+  return { kind: "delete", id, said: body };
 }
 
 // What the reply with the id takes focus as, and is shown as.
@@ -258,10 +266,10 @@ export function repliesOf(
       save(text, edited?.resolves);
     },
     onDelete: (id) => {
-      kept?.onChange({ kind: "delete", id });
+      kept?.onChange(...pending.filter((each) => each.id === id).map(replyDeleted));
     },
     onDiscard: () => {
-      kept?.onChange(...pending.map(({ id }): ReplyChange => ({ kind: "delete", id })));
+      kept?.onChange(...pending.map(replyDeleted));
     },
   };
 }

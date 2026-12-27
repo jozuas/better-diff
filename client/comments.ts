@@ -1,6 +1,6 @@
 import type { PluginCommandCapabilities } from "@getpaseo/plugin/client";
 
-import { bodyOf } from "../shared/review";
+import { bodyOf, commentTarget } from "../shared/review";
 import type { Addressee, CommentTarget, ReviewChange, ReviewComment } from "../shared/review";
 import { asUnfinished } from "../shared/unfinished";
 import type { Between } from "./committed-files";
@@ -162,8 +162,8 @@ export function editedIn(
 
 // What saving what's written changes: a new comment on its line, with an id greater than those of
 // the comments, and most likely than that of one made meanwhile on another client, or what the
-// comment it edits says, while it still says what it said as the edit started. What's only
-// whitespace changes nothing.
+// comment it edits says, while it still says what it said as the edit started, or else such a comment,
+// unfinished. What's only whitespace changes nothing.
 export function saved(
   comments: readonly ReviewComment[],
   { target, id, said }: Pick<Editing, "target" | "id" | "said">,
@@ -176,11 +176,14 @@ export function saved(
     return undefined;
   }
 
+  // Without what else is known of a comment, where it's one's lines.
+  const made = { ...commentTarget.parse(target), id: idAfter(comments, pick) };
+
   if (id !== undefined) {
-    return said === undefined ? { kind: "edit", id, body } : { kind: "edit", id, body, said };
+    return { kind: "edit", id, body, ...(said !== undefined && { said, instead: made }) };
   }
 
-  return { kind: "add", comment: { ...target, id: idAfter(comments, pick), body } };
+  return { kind: "add", comment: { ...made, body } };
 }
 
 // What setting aside what's written changes, as another's started: the same as saving it, but for it's
@@ -277,12 +280,14 @@ export function restored(
   };
 }
 
+// What deletes the comment, as it shows.
+export function commentDeleted({ id, body }: ReviewComment): ReviewChange {
+  return { kind: "delete", id, said: body };
+}
+
 // What discards the review as it shows: deletes the comments pending, and empties the message.
 export function discarded(comments: readonly ReviewComment[], message: string): ReviewChange[] {
-  return [
-    ...comments.map(({ id }): ReviewChange => ({ kind: "delete", id })),
-    { kind: "message", text: "", said: message },
-  ];
+  return [...comments.map(commentDeleted), { kind: "message", text: "", said: message }];
 }
 
 // What an agent comments can be sent to is doing, as far as sending them goes: nothing, a turn,

@@ -1,20 +1,25 @@
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { cutting } from "./messages";
-import { clipboardOf, openFile } from "./panel";
+import { button, clipboardOf, openFile } from "./panel";
 import {
   agentMenu,
   answerWith,
   changeA,
   comment,
   confirmDelete,
+  deleteComment,
+  editor,
   listedUnder,
   messageBox,
   openReview,
+  pending,
   review,
   sendButton,
+  unfinished,
 } from "./review";
+import { buttonIn } from "./threads";
 
 // Long enough for Paseo to connect to the host again, which it tries less often the longer it can't.
 const reconnecting = { timeout: 30_000 };
@@ -124,4 +129,51 @@ test("a message typed on a client that can't reach the host stays, though Paseo 
   await expect(late(opened)).toContainText("Thanks, from the train.", reconnecting);
   await expect(messageBox(opened)).toHaveValue("Thanks. Three things.");
   await expect(late(await openReview(other, 1))).toContainText("Thanks, from the train.");
+});
+
+// Edits the pending comment there, which it says once it's saved.
+async function edit(page: Page, said: string, body: string): Promise<void> {
+  await buttonIn(pending(page, said), "Edit review comment").click();
+  await editor(page).fill(body);
+  await button(page, "Save review comment").click();
+  await expect(pending(page, body)).toBeVisible();
+}
+
+test("an edit saved on a client that can't reach the host is kept beside the comment, unfinished, where that's edited on another meanwhile, which it says there, and one deleted there that has been stays", async ({
+  app,
+  otherDevice,
+  page,
+  repository,
+}) => {
+  const other = otherDevice.page;
+
+  changeA(repository);
+
+  const connection = await cutting(other);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "BRAVO", "Why uppercase?");
+  await comment(page, "delta", "Is it needed?");
+  await otherDevice.app.openPanel();
+  await openFile(other, "MODIFIED FILES (1)", "a.txt");
+  await expect(pending(other, "Is it needed?")).toBeVisible();
+
+  await connection.cut();
+  await edit(other, "Why uppercase?", "Why uppercase, and not lowercase?");
+  await deleteComment(pending(other, "Is it needed?"));
+  await expect(pending(other, "Is it needed?")).toHaveCount(0);
+  await edit(page, "Why uppercase?", "Why loud?");
+  await edit(page, "Is it needed?", "Is it needed here?");
+  connection.mend();
+
+  await expect(unfinished(page, "Why uppercase, and not lowercase?")).toBeVisible(reconnecting);
+  await expect(pending(page, "Why loud?")).toBeVisible();
+  await expect(pending(page, "Is it needed here?")).toBeVisible();
+  await expect(unfinished(other, "Why uppercase, and not lowercase?")).toBeVisible();
+  await expect(pending(other, "Why loud?")).toBeVisible();
+  await expect(pending(other, "Is it needed here?")).toBeVisible();
+  await expect(
+    other.getByText("Your edit is kept, unfinished: the comment was edited meanwhile."),
+  ).toBeVisible();
 });

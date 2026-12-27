@@ -31,8 +31,9 @@ export interface Writing<Value, Change> {
   leave: () => void;
   // Sends the writes that the workspace's views left as their pages went away, before any of its own.
   resend: () => void;
-  // Hears what the workspace keeps: where that can't be read, the view goes on showing what it did.
-  told: (told?: Told<Value>) => void;
+  // Hears what the workspace keeps, and gives what the view shows then: where that can't be read, the view
+  // goes on showing what it did.
+  told: (told?: Told<Value>) => Heard<Value, Change>;
 }
 
 // How changes are made of what's kept.
@@ -56,7 +57,7 @@ export interface Heard<Value, Change> {
   changes: readonly Change[];
 }
 
-export interface Keeping<Value, Change> {
+export interface Keeping<Change> {
   writer: string;
   // Sends writes to the server, which answers once the workspace keeps them.
   send: (sent: Sent<Change>) => Promise<void>;
@@ -64,8 +65,6 @@ export interface Keeping<Value, Change> {
   failed: () => void;
   // The writes that the workspace's views left.
   left: LeftWrites<Change>;
-  // Hears what the view shows each time it's told of the workspace.
-  heard?: (heard: Heard<Value, Change>) => void;
 }
 
 // How many milliseconds after a write couldn't be kept it's tried again.
@@ -94,7 +93,7 @@ interface Written<Change> {
 // where it fails.
 export function writing<Value, Change>(
   { none, changedBy, read, shownNext, joined }: Changing<Value, Change>,
-  { writer, send, failed, left, heard: hear }: Keeping<Value, Change>,
+  { writer, send, failed, left }: Keeping<Change>,
 ): Writing<Value, Change> {
   const listeners = new Set<() => void>();
   let heard = none;
@@ -252,20 +251,24 @@ export function writing<Value, Change>(
       });
     },
     told: (told) => {
-      if (told !== undefined) {
-        const before = shown;
-        const changes = [...resent, ...untold()];
+      const before = shown;
 
-        heard = told.value;
-        unseen = unseen.filter(({ write }) => write > told.taken);
-        show();
-        hear?.({ before, now: shown, changes });
-
-        // Told of once they're kept, they're news no more.
-        if (resending.length === 0) {
-          resent = [];
-        }
+      if (told === undefined) {
+        return { before, now: shown, changes: [] };
       }
+
+      const changes = [...resent, ...untold()];
+
+      heard = told.value;
+      unseen = unseen.filter(({ write }) => write > told.taken);
+      show();
+
+      // Told of once they're kept, they're news no more.
+      if (resending.length === 0) {
+        resent = [];
+      }
+
+      return { before, now: shown, changes };
     },
     leave: () => {
       writeUnsent();

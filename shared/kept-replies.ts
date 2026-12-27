@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { Metadata } from "./kept-review";
 import { takenOf, takenWrites, unmadeOf } from "./kept-writes";
+import { changedOf, keptOf, withoutOne } from "./late-edits";
 import { reply } from "./replies";
 import type { Reply, ReplyChange, replyChangeRpc } from "./replies";
 import { asUnfinished, isUnfinished } from "./unfinished";
@@ -52,7 +53,7 @@ type Edit = Extract<ReplyChange, { kind: "edit" }>;
 
 // The reply once it's edited, which resolves its thread, answers what's in it, and is unfinished, only
 // where the edit says so.
-function edited(
+function editedAs(
   { id, pullRequest, thread }: Reply,
   { body, resolves, answers, ...edit }: Edit,
 ): Reply {
@@ -68,21 +69,41 @@ function edited(
   return isUnfinished(edit) ? asUnfinished(now) : now;
 }
 
+// The replies with the one made after them, unless one has its id.
+function added(replies: readonly Reply[], made: Reply): readonly Reply[] {
+  return replies.some(({ id }) => id === made.id) ? replies : [...replies, made].toSorted(byId);
+}
+
+// What a late edit is kept as, which answers nothing until it's finished.
+function keptAs(late: Reply, { resolves }: Edit): Reply {
+  const { resolves: _resolves, ...rest } = late;
+
+  return resolves === undefined ? rest : { ...rest, resolves };
+}
+
+// The replies once one's edited, or with the edit, where that came late, as a review's comments are.
+function edited(replies: readonly Reply[], change: Edit): readonly Reply[] {
+  const of = changedOf(replies, change);
+
+  if (of === undefined) {
+    const late = keptOf(replies, change);
+
+    return late === undefined ? replies : added(replies, keptAs(late, change));
+  }
+
+  const now =
+    of.id === change.id ? editedAs(of, change) : keptAs({ ...of, body: change.body }, change);
+
+  return replies.map((each) => (each === of ? now : each));
+}
+
 // The replies once the change is made.
 function changed(replies: readonly Reply[], change: ReplyChange): readonly Reply[] {
   if (change.kind === "add") {
-    return replies.some(({ id }) => id === change.reply.id)
-      ? replies
-      : [...replies, change.reply].toSorted(byId);
+    return added(replies, change.reply);
   }
 
-  if (change.kind === "delete") {
-    return replies.filter(({ id }) => id !== change.id);
-  }
-
-  return replies.map((each) =>
-    each.id === change.id && each.body === change.said ? edited(each, change) : each,
-  );
+  return change.kind === "delete" ? withoutOne(replies, change) : edited(replies, change);
 }
 
 // The replies once the changes are made, one after another.

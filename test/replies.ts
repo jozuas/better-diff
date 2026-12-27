@@ -52,5 +52,8 @@ export const replyChange: fc.Arbitrary<ReplyChange> = fc.oneof(
     },
     { noNullPrototype: true, requiredKeys: ["kind", "id", "body", "said"] },
   ),
-  fc.record({ kind: fc.constant("delete" as const), id }, { noNullPrototype: true }),
+  fc.record(
+    { kind: fc.constant("delete" as const), id, said: body },
+    { requiredKeys: ["kind", "id"], noNullPrototype: true },
+  ),
 );

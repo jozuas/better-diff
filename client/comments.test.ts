@@ -226,20 +226,26 @@ const oneOfSome = reviewComments
   .filter((comments) => comments.length > 0)
   .chain((comments) => fc.constantFrom(...comments).map((each) => ({ comments, each })));
 
-test("an edit is saved to a comment that still says what it said as the edit started, and not to one that says something else by then, as one another view has edited, or made since with its id", () => {
+test("an edit is saved to a comment that still says what it said as the edit started, and beside one that says something else by then, as one another view has edited, or made since with its id, or no longer pends, as a new one on its line, unfinished", () => {
   fc.assert(
-    fc.property(oneOfSome, kept, commentBody, ({ comments, each }, body, since) => {
+    fc.property(oneOfSome, kept, commentBody, ({ comments, each }, text, since) => {
+      const body = `${text}?`;
       const index = comments.indexOf(each);
+      const late = { ...finished(each), body, unfinished: true, lateOf: each.id };
       const edit = { target: each, id: each.id, said: each.body };
       const edited = comments.toSpliced(index, 1, { ...each, body: `${each.body}${since}!` });
 
       expect(savedIn(comments, edit, body)).toStrictEqual(
         comments.toSpliced(index, 1, { ...finished(each), body }),
       );
-      expect(savedIn(edited, edit, body)).toStrictEqual(edited);
-      expect(savedIn(without(comments, each.id), edit, body)).toStrictEqual(
-        without(comments, each.id),
-      );
+
+      for (const pending of [edited, without(comments, each.id)]) {
+        const after = savedIn(pending, edit, body);
+        const id = after.at(-1)?.id;
+
+        expect(after).toStrictEqual([...pending, { ...late, id }]);
+        expect(pending.every((other) => other.id < Number(id))).toBe(true);
+      }
     }),
   );
 });

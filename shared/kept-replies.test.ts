@@ -36,7 +36,9 @@ function modelled(changes: readonly ReplyChange[]): Reply[] {
     const now = said.get(id);
 
     if (change.kind === "delete") {
-      said.delete(id);
+      if ([undefined, now?.body].includes(change.said)) {
+        said.delete(id);
+      }
     } else if (change.kind === "add") {
       said.set(id, now ?? change.reply);
     } else if (now !== undefined && now.body === change.said) {

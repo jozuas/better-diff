@@ -8,7 +8,7 @@ import { commentIn, isNowhere, replyIn } from "./being-written";
 import type { BeingWritten, Held } from "./being-written";
 import { BesideSidebar } from "./beside-sidebar";
 import type { CommentedRead } from "./commented-diffs";
-import { commentSetAside, restored, saved } from "./comments";
+import { commentDeleted, commentSetAside, restored, saved } from "./comments";
 import type { ReviewComment, SentReview } from "./comments";
 import type { GivenBases } from "./comparison";
 import { draftPlace } from "./draft-place";
@@ -289,7 +289,7 @@ export function Reviewing({
       },
       onDelete: (id) => {
         visits.onVisit(id);
-        onChange({ kind: "delete", id });
+        onChange(...comments.filter((each) => each.id === id).map(commentDeleted));
       },
       onSend: keys.sendComment,
       questions,

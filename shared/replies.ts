@@ -1,6 +1,7 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
+import { lateOf } from "./late-edits";
 import { unfinished } from "./unfinished";
 
 const replyId = z.int().positive();
@@ -13,17 +14,17 @@ export const seenComments = z.array(z.string());
 // and when that was, in milliseconds since 1970.
 const answers = z.object({ last: z.string(), at: z.int() });
 
+const replyTo = z.object({ id: replyId, pullRequest: z.string(), thread: z.string() });
+
 // A reply that's pending, kept until it's posted, and edited or deleted until then: to a thread, by
 // GitHub's id, of the pull request with the page, as a workspace's branch can come to have another.
-export const reply = z.object({
-  id: replyId,
-  pullRequest: z.string(),
-  thread: z.string(),
+export const reply = replyTo.extend({
   body: z.string(),
   resolves: seenComments.exactOptional(),
   // None where the thread wasn't there to tell, or while it's unfinished.
   answers: answers.exactOptional(),
   unfinished,
+  lateOf,
 });
 
 export type Reply = z.infer<typeof reply>;
@@ -33,7 +34,8 @@ export const replyChange = z.discriminatedUnion("kind", [
   // A reply made: pending after those made before it, unless one already has its id.
   z.object({ kind: z.literal("add"), reply }),
   // What a reply edited says, whether it resolves its thread from then on, what it answers, and whether
-  // it's finished, but only while it says what it said as the edit started.
+  // it's finished, but only while it says what it said as the edit started. Else the edit's kept as a reply of
+  // its own instead, unfinished, to the thread, and with the id, it says, if it does, as a comment's is.
   z.object({
     kind: z.literal("edit"),
     id: replyId,
@@ -41,9 +43,10 @@ export const replyChange = z.discriminatedUnion("kind", [
     said: z.string(),
     resolves: seenComments.exactOptional(),
     answers: answers.exactOptional(),
+    instead: replyTo.exactOptional(),
     unfinished,
   }),
-  z.object({ kind: z.literal("delete"), id: replyId }),
+  z.object({ kind: z.literal("delete"), id: replyId, said: z.string().exactOptional() }),
 ]);
 
 export type ReplyChange = z.infer<typeof replyChange>;

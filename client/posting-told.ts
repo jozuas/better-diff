@@ -42,6 +42,12 @@ interface ToastOptions {
   durationMs: number;
 }
 
+// What a toast says, and how it shows.
+export interface Toasted {
+  said: string;
+  options: ToastOptions;
+}
+
 const severities = { success: "done", warning: "warning", error: "error" } as const;
 
 // What came of sending the review to an agent.

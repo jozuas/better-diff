@@ -1,17 +1,22 @@
-import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { vi } from "vitest";
 
-import { leftWrites } from "../client/left-writes";
+import { leftReplies, leftWrites } from "../client/left-writes";
 import type { PageStorage } from "../client/left-writes";
+import { repliesThrough } from "../client/workspace-replies";
+import type { WrittenReplies } from "../client/workspace-replies";
 import { reviewingThrough } from "../client/workspace-review";
 import type { Reviewing } from "../client/workspace-review";
 import { messageItem } from "../server/attempt-contents";
 import { postingOn } from "../server/attempts";
 import type { Started } from "../server/attempts";
+import { repliesKept } from "../server/replies";
 import { reviewsKept } from "../server/reviews";
 import { inTurns } from "../server/workspace-metadata";
+import { repliesKeptIn, repliesToldIn } from "../shared/kept-replies";
+import type { KeptReplies } from "../shared/kept-replies";
 import { toldIn } from "../shared/kept-review";
 import type { Metadata } from "../shared/kept-review";
+import { replyChangeRpc } from "../shared/replies";
 import { reviewChangeRpc } from "../shared/review";
 import type { Review } from "../shared/review";
 import { pageStorage } from "./page-storage";
@@ -22,9 +27,12 @@ import { hostWith, keptReview } from "./review-writes";
 // arrives before it's let to, or loses it, or loses only what the host answers and tells it.
 type Network = "up" | "down" | "deaf";
 
+function failed(): void {}
+
 // A device with a workspace open in the plugin, whose page reloads.
 export interface Device {
   review: () => Reviewing;
+  replies: () => WrittenReplies;
   // Its connection from now on. One that's up again hears of the workspace as it is, as Paseo asks for it.
   connect: (network: Network) => void;
   // Lets the oldest of what it's sent arrive, or has it hear the oldest of what the host told it.
@@ -38,21 +46,27 @@ export interface Device {
 
 interface Page {
   review: Reviewing;
+  replies: WrittenReplies;
   // Lets each that it's sent, the oldest first, arrive, or never.
   sent: ((arrives: boolean) => void)[];
   told: Metadata[];
 }
 
-function deviceOn(host: ReviewHost, reviews: ReturnType<typeof reviewsKept>): Device {
+function deviceOn(
+  host: ReviewHost,
+  {
+    reviews,
+    replies,
+  }: { reviews: ReturnType<typeof reviewsKept>; replies: ReturnType<typeof repliesKept> },
+): Device {
   const storage: PageStorage = pageStorage();
   let network: Network = "up";
 
-  async function change(
+  // Has the host keep what's sent, once that has arrived, and answer.
+  async function across(
     sent: Page["sent"],
-    write: RpcInput<typeof reviewChangeRpc>,
-  ): Promise<RpcOutput<typeof reviewChangeRpc>> {
-    const input = reviewChangeRpc.input.parse(structuredClone(write));
-
+    keep: () => Promise<void>,
+  ): Promise<Record<string, never>> {
     const arrives =
       network !== "down" &&
       (await new Promise<boolean>((resolve) => {
@@ -63,38 +77,63 @@ function deviceOn(host: ReviewHost, reviews: ReturnType<typeof reviewsKept>): De
       throw new Error("The host can't be reached.");
     }
 
-    const answer = await reviews.change(input, { paseo: host.paseo });
+    await keep();
 
     if (network !== "up") {
       throw new Error("The host's answer is lost.");
     }
 
-    return reviewChangeRpc.output.parse(answer);
+    return {};
   }
 
   function opened(): Page {
     const sent: Page["sent"] = [];
+    const context = { paseo: host.paseo };
 
     const review = reviewingThrough(
       "w",
       {
         current: {
           change: async (write) => {
-            const answer = await change(sent, write);
+            const input = reviewChangeRpc.input.parse(structuredClone(write));
+
+            const answer = await across(sent, async () => {
+              await reviews.change(input, context);
+            });
 
             return answer;
           },
-          failed: () => {},
+          failed,
         },
       },
       leftWrites("w", storage),
     );
 
+    const written = repliesThrough(
+      "w",
+      {
+        current: {
+          change: async (write) => {
+            const input = replyChangeRpc.input.parse(structuredClone(write));
+
+            const answer = await across(sent, async () => {
+              await replies.change(input, context);
+            });
+
+            return answer;
+          },
+          failed,
+        },
+      },
+      leftReplies("w", storage),
+    );
+
     const now = network === "up" ? [host.metadata("w") ?? {}] : [];
 
     review.resend();
+    written.resend();
 
-    return { review, sent, told: now };
+    return { review, replies: written, sent, told: now };
   }
 
   let page = opened();
@@ -107,6 +146,7 @@ function deviceOn(host: ReviewHost, reviews: ReturnType<typeof reviewsKept>): De
 
   return {
     review: () => page.review,
+    replies: () => page.replies,
     connect: (next) => {
       if (next === "up" && network !== "up") {
         page.told = [host.metadata("w") ?? {}];
@@ -128,10 +168,12 @@ function deviceOn(host: ReviewHost, reviews: ReturnType<typeof reviewsKept>): De
 
       if (metadata !== undefined) {
         page.review.told(toldIn(metadata, page.review.writer));
+        page.replies.told(repliesToldIn(metadata, page.replies.writer));
       }
     },
     reload: (arrives) => {
       page.review.leave();
+      page.replies.leave();
 
       for (const arrive of page.sent.splice(0)) {
         arrive(arrives);
@@ -148,6 +190,7 @@ interface Devices {
   devices: Device[];
   // What the host keeps.
   kept: () => Review;
+  replies: () => KeptReplies["replies"];
   // Has what the message says no longer pend, as it's posted by itself.
   post: (message: string) => Promise<void>;
   // Once each is connected, and has sent all it has and heard all it's told.
@@ -178,8 +221,8 @@ export async function goOn(): Promise<void> {
 export function devicesOn(count: number): Devices {
   const host = hostWith();
   const turns = inTurns();
-  const reviews = reviewsKept(turns);
-  const devices = Array.from({ length: count }, () => deviceOn(host, reviews));
+  const servers = { reviews: reviewsKept(turns), replies: repliesKept(turns) };
+  const devices = Array.from({ length: count }, () => deviceOn(host, servers));
 
   async function finish(rounds: number): Promise<void> {
     for (const device of devices) {
@@ -197,6 +240,11 @@ export function devicesOn(count: number): Devices {
   return {
     devices,
     kept: () => keptReview(host),
+    replies: () => {
+      const kept = repliesKeptIn(host.metadata("w"));
+
+      return kept === "unreadable" ? [] : kept.replies;
+    },
     post: async (message) => {
       const sent = startedOf(messageItem(message, message));
 

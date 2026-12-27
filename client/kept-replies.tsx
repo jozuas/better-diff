@@ -3,11 +3,13 @@ import { useToast } from "@getpaseo/plugin/client/ui";
 import type { ReactNode } from "react";
 import { useCallback, useMemo } from "react";
 
+import { postedIn } from "../shared/attempts-kept";
 import { repliesKeptIn, repliesToldIn } from "../shared/kept-replies";
 import type { Metadata } from "../shared/kept-review";
 import { replyChangeRpc } from "../shared/replies";
 import type { Reply } from "../shared/replies";
 import { KeptWrites } from "./kept-writes";
+import { lateRepliesSaid } from "./late";
 import { leftReplies } from "./left-writes";
 import { KeptRepliesContext } from "./replying";
 import { useLatest } from "./web";
@@ -67,7 +69,9 @@ export function KeptReplies({ workspace, children }: KeptRepliesProps): ReactNod
 
   const onTold = useCallback(
     (metadata: Metadata) => {
-      replies.told(repliesToldIn(metadata, replies.writer));
+      const heard = replies.told(repliesToldIn(metadata, replies.writer));
+
+      return lateRepliesSaid(heard, postedIn(metadata));
     },
     [replies],
   );

@@ -54,14 +54,15 @@ test("a review kept before comments could be on lines of the merge base is read 
 });
 
 // The change as an app from before comments could be on lines of the merge base makes it, of
-// comments it has without which merge base their lines are of. It finishes each comment it edits.
+// comments it has without which merge base their lines are of. It finishes each comment it edits, and says
+// nowhere to keep an edit that comes late.
 function asEarlier(change: ReviewChange): ReviewChange {
   if (change.kind === "add") {
     return { ...change, comment: withoutBase(change.comment) };
   }
 
   if (change.kind === "edit") {
-    const { unfinished: _unfinished, ...edit } = change;
+    const { unfinished: _unfinished, instead: _instead, ...edit } = change;
 
     return edit;
   }

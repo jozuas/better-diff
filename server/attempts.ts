@@ -58,6 +58,9 @@ const posted = z.object({
   state: z.literal("posted"),
   at: z.int(),
   items: z.array(z.string()),
+  // The IDs of the comments and the replies that no longer pend as it did, for a client that hears of that
+  // late: none that an earlier version of the plugin kept.
+  ids: z.array(z.int()).default([]),
   message: z.string().nullable(),
   // What that comes to, which an earlier version of the plugin didn't keep, or not what came of threads.
   summary: postedSummary
@@ -232,6 +235,7 @@ function postedOf(
     state: "posted",
     at,
     items: [...done.comments, ...done.replies].map((each) => each.kept),
+    ids: [],
     message: done.message?.kept ?? null,
     summary: {
       verdict: given,
@@ -242,6 +246,15 @@ function postedOf(
     },
     resolves: threads.length === 0 ? null : { host, threads },
   };
+}
+
+// The IDs of the comments and the replies that pend, but for those left.
+function goneFrom({ kept, replies }: Postable, left: Pending): number[] {
+  const pending = new Set([...left.comments, ...left.replies].map(({ id }) => id));
+
+  return [...kept.review.comments, ...replies.replies].flatMap(({ id }) =>
+    pending.has(id) ? [] : [id],
+  );
 }
 
 // The review with the threads that replies posted are to resolve as they were when that was asked, so that
@@ -262,21 +275,22 @@ function resolving(review: Review, { resolves }: Posted): Review {
 // What of a workspace's metadata has what an attempt posted no longer pend, nor what any before it did,
 // but for what's changed since, and keeps that it's posted, how the threads it's to resolve were, and as
 // many of those before it as a workspace keeps. All at once, so that nothing's cleared that isn't known
-// to be posted, or the other way round.
+// to be posted, or the other way round. With what's kept of the attempt itself.
 function keepingPosted(
   now: Postable,
   id: string,
-  own: Posted,
+  posting: Cleared,
   { message, ...said }: Pick<MessageLeft, "message" | "posted">,
-): MetadataPatch {
-  const left = leftOf(now, new Map([...now.attempts, [id, own]]));
+): [MetadataPatch, Cleared] {
+  const left = leftOf(now, new Map([...now.attempts, [id, posting]]));
+  const own = { ...posting, ids: goneFrom(now, left) };
 
   const forgotten = [...now.attempts]
     .filter(([, each]) => each.state === "posted")
     .toSorted(([, one], [, other]) => other.at - one.at)
     .slice(postedKept - 1);
 
-  return {
+  const patch = {
     ...Object.fromEntries(forgotten.map(([each]) => [attemptKey(each), null])),
     ...keepingLeft(
       {
@@ -287,6 +301,8 @@ function keepingPosted(
     ),
     ...keepingAttempt(id, own),
   };
+
+  return [patch, own];
 }
 
 // What came of the threads that replies posted were to resolve.
@@ -333,9 +349,9 @@ export function postingOn(host: Host, workspace: string, inTurn: InTurn): Postin
         const pending = await read();
         const { message } = leftOf(pending, pending.attempts);
         const { since, ...left } = messageLeft({ ...pending.kept.review, message }, now, done);
-        const own = postedOf(now, done, since);
+        const [patch, own] = keepingPosted(pending, id, postedOf(now, done, since), left);
 
-        await setMetadata(keepingPosted(pending, id, own, left));
+        await setMetadata(patch);
 
         return own;
       });

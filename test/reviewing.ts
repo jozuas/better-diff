@@ -1,9 +1,17 @@
-import { discarded, messageTyped, saved } from "../client/comments";
+import {
+  commentDeleted,
+  commentSetAside,
+  discarded,
+  messageTyped,
+  saved,
+} from "../client/comments";
 import { changesAfter } from "../client/feedback";
 import { leftBehind, reviewHere } from "../client/left-behind";
 import type { LeftItem } from "../client/left-behind";
 import type { Reviewing, ReviewState } from "../client/workspace-review";
+import type { Reply } from "../shared/replies";
 import type { Review } from "../shared/review";
+import { finishedOf } from "../shared/unfinished";
 import { pullRequest } from "./posting";
 
 // What a user does to a review as it shows, with the pull request its branch has then, if it has one: `at`
@@ -16,6 +24,8 @@ export interface Doing {
     | "deleteLate"
     | "forget"
     | "add"
+    | "edit"
+    | "setAside"
     | "delete"
     | "discard"
     | "send";
@@ -25,7 +35,7 @@ export interface Doing {
 }
 
 // The texts that did away with, and the one it made.
-interface Done {
+export interface Done {
   gone: string[];
   made: string[];
 }
@@ -116,29 +126,46 @@ export function reviewed(
 
   const picked = comments[at % Math.max(1, comments.length)];
 
-  if (kind === "delete") {
-    onChange(...(picked === undefined ? [] : [{ kind: "delete", id: picked.id } as const]));
-
-    return { gone: picked === undefined ? [] : [picked.body], made: [] };
-  }
-
-  const gone = [message, ...comments.map(({ body }) => body)];
-
   if (kind === "discard") {
     onChange(...discarded(comments, message));
 
-    return { gone, made: [] };
+    return { gone: [message, ...comments.map(({ body }) => body)], made: [] };
   }
 
-  onChange(...changesAfter({ sent: [...comments], reviewed: nothing }, message));
+  if (kind === "send") {
+    const sent = finishedOf(comments);
 
-  return { gone: comments.length === 0 ? [] : gone, made: [] };
+    onChange(...changesAfter({ sent, reviewed: nothing }, message));
+
+    return { gone: sent.length === 0 ? [] : [message, ...sent.map(({ body }) => body)], made: [] };
+  }
+
+  if (picked === undefined) {
+    return { gone: [], made: [] };
+  }
+
+  if (kind === "delete") {
+    onChange(commentDeleted(picked));
+
+    return { gone: [picked.body], made: [] };
+  }
+
+  const editing = { target: picked, id: picked.id, said: picked.body };
+  const set = commentSetAside(comments, editing, text);
+  const change = saved(comments, editing, text);
+
+  onChange(...(kind === "setAside" || change === undefined ? set : [change]));
+
+  return { gone: [picked.body], made: [text] };
 }
 
-// All that the review says, in the order of the words.
-export function textsIn({ comments, message, aside = [], late = [] }: Review): string[] {
+// All that the review and the replies say, in the order of the words.
+export function textsIn(
+  { comments, message, aside = [], late = [] }: Review,
+  replies: readonly Reply[],
+): string[] {
   return [
-    ...comments.map(({ body }) => body),
+    ...[...comments, ...replies].map(({ body }) => body),
     ...[...aside, ...late].map(({ text }) => text),
     message,
   ]
