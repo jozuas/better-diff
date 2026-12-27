@@ -28,7 +28,7 @@ test(
   "commits rewritten here since they were pushed say so, rather than that the ones before that aren't here, until they're pushed by force, though the pull request was read before that",
   async () => {
     await fc.assert(
-      fc.asyncProperty(few, some, few, few, async (kept, old, rewritten, onBase) => {
+      fc.asyncProperty(few, some, some, few, async (kept, old, rewritten, onBase) => {
         await inRepository(async (repository) => {
           pushWork(repository, kept, old);
 
@@ -53,6 +53,86 @@ test(
         });
       }),
       { numRuns: 12 },
+    );
+  },
+  timeout,
+);
+
+test(
+  "commits only taken off here are ones on GitHub that aren't here, rather than rewritten, and so they are once the branch is started anew from its base",
+  async () => {
+    await fc.assert(
+      fc.asyncProperty(few, some, few, async (kept, old, onBase) => {
+        await inRepository(async (repository) => {
+          pushWork(repository, kept, old);
+
+          runGit(repository, ["reset", "--quiet", "--hard", "kept"]);
+
+          await expect(apartFrom(repository, "old")).resolves.toStrictEqual({
+            behind: old,
+            ahead: 0,
+          });
+
+          runGit(repository, ["checkout", "--quiet", "main"]);
+          commitFiles(repository, "base", onBase);
+          runGit(repository, ["checkout", "--quiet", "work"]);
+          runGit(repository, ["reset", "--quiet", "--hard", "main"]);
+
+          await expect(apartFrom(repository, "old")).resolves.toStrictEqual({
+            behind: kept + old,
+            ahead: 0,
+          });
+        });
+      }),
+      { numRuns: 12 },
+    );
+  },
+  timeout,
+);
+
+// Where a branch that's pushed is put, here or by someone else on GitHub: at commits it has been at.
+const revisions = ["kept", "old", "main", "HEAD", "work@{1}"];
+
+const step = fc.oneof(
+  fc
+    .constantFrom(
+      ["commit", "--quiet", "--allow-empty", "--message", "Go on"],
+      ["commit", "--quiet", "--allow-empty", "--amend", "--message", "Say it better"],
+      ["push", "--quiet", "--force"],
+      ["fetch", "--quiet"],
+      ...revisions.map((revision) => ["reset", "--quiet", "--hard", revision]),
+    )
+    .map((args) => (repository: string) => void runGit(repository, args)),
+  fc.constantFrom(...revisions).map((revision) => (repository: string) => {
+    pushedByAnother(repository, "work", revision);
+  }),
+);
+
+// Whether pushing by force is what's said to do, where all it would do is take commits off GitHub.
+async function losesOnly(repository: string): Promise<boolean> {
+  const there = hashOf(join(repository, ".git", "origin.git"), "work");
+  const apart = await apartFrom(repository, there);
+  const news = runGit(repository, ["rev-list", "HEAD", `^${there}`, "^main"]);
+
+  return apart?.rewritten === "here" && news === "";
+}
+
+test(
+  "whenever commits are said to be rewritten here, which is to be pushed by force, there's one here that GitHub hasn't",
+  async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(step, { minLength: 1, maxLength: 5 }), async (steps) => {
+        await inRepository(async (repository) => {
+          pushWork(repository, 1, 2);
+
+          for (const take of steps) {
+            take(repository);
+          }
+
+          await expect(losesOnly(repository)).resolves.toBe(false);
+        });
+      }),
+      { numRuns: 40 },
     );
   },
   timeout,

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { CommentPlace, Unpostable } from "../shared/posting";
 import type { CommentTarget } from "../shared/review";
-import { branchAt, commit, hashOf, startOn } from "../test/commits";
+import { branchAt, commit, startOn } from "../test/commits";
 import { addOrigin, pushedByAnother } from "../test/origin";
 import { commentPlaces, threadPlaces } from "../test/pull-places";
 import { lines } from "../test/pulled";
@@ -114,7 +114,7 @@ test("a comment on a line the pull request had until someone else pushed another
   });
 });
 
-test("a thread's line that commits taken off the branch change, there or here, isn't said to be changed by some that aren't pushed or pulled", async () => {
+test("a thread's line that commits taken off the branch change is changed by some that aren't pulled where they were taken off here, but not by some that aren't pushed where they were on GitHub", async () => {
   await inRepository(async (repository) => {
     const { base, head } = pushChanged(repository, { 3: "kept" });
     const last = change(repository, { 3: "kept", 5: "taken off" });
@@ -129,9 +129,6 @@ test("a thread's line that commits taken off the branch change, there or here, i
     pushedByAnother(repository, "work", last);
     runGit(repository, ["fetch", "--quiet"]);
     runGit(repository, ["reset", "--quiet", "--hard", head]);
-    await expect(changedBy(repository, base, last)).resolves.toBeNull();
-
-    branchAt(repository, "another", hashOf(repository, "HEAD"));
     await expect(changedBy(repository, base, last)).resolves.toBe("unpulled");
   });
 });

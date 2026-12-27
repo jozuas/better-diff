@@ -103,7 +103,8 @@ export async function apartOf(
     return { apart: { behind, ahead, rewritten: "onGitHub" }, at, had };
   }
 
-  return behind > 0 && wasThere
+  // Pushing by force would only take commits off GitHub where there are none here in their place.
+  return behind > 0 && ahead > 0 && wasThere
     ? { apart: { behind: 0, ahead, rewritten: "here" }, at, had }
     : { apart: { behind, ahead }, at, had };
 }

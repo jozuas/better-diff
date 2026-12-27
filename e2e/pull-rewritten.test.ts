@@ -66,6 +66,32 @@ test("once pushed commits are rewritten here, the panel says so, rather than tha
   ]);
 });
 
+test("a commit that's only taken off here is said to be one on GitHub that isn't here, to pull, rather than rewritten, to push by force", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await openPullOf(repository, pullRequest);
+
+  runGit(repository, ["reset", "--quiet", "--hard", "HEAD~1"]);
+  await openOverview(page, app, pull);
+
+  await expect(standingAt(page, "#12, 1 commit on GitHub isn't here")).toBeVisible();
+
+  const listed = await showPull(page);
+  const notice = listed.getByRole("status");
+
+  await expect(notice).toHaveText(
+    "1 commit on GitHub isn't herePull the branch to see what it changes.",
+  );
+
+  runGit(repository, ["pull", "--quiet", "--ff-only"]);
+
+  await expect(notice).toHaveCount(0);
+  await expect(standingAt(page, "#12")).toBeVisible();
+});
+
 test("once the branch is rewritten on GitHub, the panel says so, and calls only the commits GitHub never had unpushed, and the Pull request tab says how to take it over, which keeps those", async ({
   app,
   context,
