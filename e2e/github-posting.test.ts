@@ -177,6 +177,8 @@ test("the comments GitHub can't have stay pending as the others are posted, with
   const reviewer = await agents.start("Reviewer");
 
   await comment(page, "changed 20", "Not committed");
+  // Which moves the lines under it down once it shows.
+  await expect(pending(page, "Not committed")).toContainText("Commit and push its line to post it");
   await comment(page, "line 21", "Not shown there");
   await showCommitted(page);
   await expect(threadOf(page, "bob")).toBeVisible();
