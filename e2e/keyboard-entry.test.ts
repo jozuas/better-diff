@@ -231,12 +231,16 @@ test("Tab and Shift+Tab stop at the panel once, where focus last was in it, with
   changeA(repository);
 
   await app.openPanel();
+  // What's after the panel, for Tab to move on to.
+  await button(page, "Open Explorer sidebar").click();
+  await expect(button(page, "Browse workspace files")).toBeVisible();
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
   await hunkBar(page, "a.txt").focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Shift+ArrowDown");
   await page.keyboard.press("Tab");
 
+  await expect(button(page, "Browse workspace files")).toBeFocused();
   expect(await page.evaluate(tabbing)).toStrictEqual({ focused: false, reached: 0 });
 
   await page.keyboard.press("Shift+Tab");

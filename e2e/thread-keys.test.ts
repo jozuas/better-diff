@@ -4,7 +4,7 @@ import { threadComment } from "../test/pull-threads";
 import { writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { heading, hint, hunkBar, selectionOf, strip } from "./keyboard";
-import { box, button, openFile, selectLines } from "./panel";
+import { box, button, line, openFile, selectLines } from "./panel";
 import { changeA, changeAAndB, saveWithEnter } from "./review";
 import {
   answerGitHub,
@@ -127,7 +127,7 @@ test("T and Shift+T go on from the file or the line focus is in, wherever they w
   await expect(threadOf(page, "ada")).toBeFocused();
 });
 
-test("T shows a thread taller than the view from its top, under the bars", async ({
+test("T shows a thread taller than the view from its line, right under the bars", async ({
   app,
   page,
   repository,
@@ -150,10 +150,13 @@ test("T shows a thread taller than the view from its top, under the bars", async
   await expect(threadOf(page, "grace")).toBeFocused();
   await expect(async () => {
     const bar = await box(hunkBar(page, "a.txt"));
-    const { y } = await box(threadOf(page, "grace"));
+    const { y, height } = await box(line(page, "delta"));
+    const thread = await box(threadOf(page, "grace"));
 
     expect(y).toBeGreaterThanOrEqual(bar.y + bar.height);
     expect(y).toBeLessThan(bar.y + bar.height + 10);
+    expect(thread.y).toBeGreaterThanOrEqual(y + height);
+    expect(thread.y).toBeLessThan(y + height + 10);
   }).toPass();
 });
 

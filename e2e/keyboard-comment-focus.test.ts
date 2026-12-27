@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
 
-import { runGit, writeFile } from "../test/repository";
+import { deleteFile, runGit, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
-import { hint, hunkBar, selectionOf, strip } from "./keyboard";
+import { heading, hint, hunkBar, selectionOf, strip } from "./keyboard";
 import { button, line, openFile } from "./panel";
 import {
   changeA,
@@ -69,25 +69,38 @@ test("N and Shift+N move focus through the pending comments, in the order the re
   await expect(pending(page, "Only one of b")).toBeFocused();
 });
 
-test("N passes over a comment no diff has the line of", async ({ app, page, repository }) => {
-  changeAAndB(repository);
+test("N passes over a comment no diff can show, as one on a file that's gone", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  writeFile(repository, "b.txt", "one\ntwo\n");
 
   await app.openPanel();
-  await commentOnThree(page);
-  writeFile(repository, "a.txt", "kept\nalpha\nbravo\ncharlie\ndelta\n");
-  await openFile(page, "MODIFIED FILES (2)", "a.txt");
-
-  await expect(pending(page, "Last of a")).toBeVisible();
-  await expect(pending(page, "First of a")).toHaveCount(0);
-
+  await openFile(page, "UNTRACKED FILES (1)", "b.txt");
+  await comment(page, "two", "Only one of b");
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "delta", "Last of a");
+  await comment(page, "BRAVO", "First of a");
+  deleteFile(repository, "b.txt");
+  await expect(heading(page, "UNTRACKED FILES (1)")).toBeHidden();
   await button(page, "a.txt").focus();
+  await page.keyboard.press("n");
+
+  await expect(pending(page, "First of a")).toBeFocused();
+
   await page.keyboard.press("n");
 
   await expect(pending(page, "Last of a")).toBeFocused();
 
+  await page.keyboard.press("n");
+
+  await expect(pending(page, "First of a")).toBeFocused();
+
   await page.keyboard.press("Shift+N");
 
-  await expect(pending(page, "Only one of b")).toBeFocused();
+  await expect(pending(page, "Last of a")).toBeFocused();
 });
 
 test("with focus on a comment, Enter edits it, and focus goes back to it once the edit's saved or left, and the arrow left and Escape move focus back to its lines, selected again", async ({
