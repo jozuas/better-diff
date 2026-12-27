@@ -144,7 +144,7 @@ test("the key that takes back what a button asks keeps what it would lose", () =
 function everyHint(name: GroupName, mac: boolean): Hint[] {
   const file = on(fileActions[name]);
   const acted = { part: on(hunkActions[name]), file, list, markable, more: true, moreFile: true };
-  const lines = { commentable: true, widens: true, moves: true, crosses: true };
+  const lines = { commentable: true, widens: true, moves: true, crosses: "old" } as const;
   const beside = { list, markable, moves: true, files: true };
 
   return [

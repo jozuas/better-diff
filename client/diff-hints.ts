@@ -1,5 +1,6 @@
 import { acting, elsewhere, keyed, listOf, marking, reviewing } from "./key-hints";
 import type { Acted, BarKeys, Hint, MarkKeys } from "./key-hints";
+import type { Side } from "./side-by-side";
 import type { SidebarTab } from "./tab-state";
 
 // What a file's bar's keys act on: its actions, once its diff is read, what E does there, if anything,
@@ -26,13 +27,29 @@ interface HunkKeys extends PartKeys {
 }
 
 // What a hunk's selected lines' keys act on: whether a comment can be on any of them, whether there are
-// others in the hunk to select with them, or after them or before, in it or another, and whether the
-// other side has any, side by side.
+// others in the hunk to select with them, or after them or before, in it or another, and the other
+// side, side by side, where it has any.
 export interface LineKeys {
   commentable: boolean;
   widens: boolean;
   moves: boolean;
-  crosses: boolean;
+  crosses: Side | undefined;
+}
+
+// The keys that cross to the other side, where that has lines, and that go back to the hunk, as the one
+// that would cross from the new side does from the old.
+function sideways(crosses: Side | undefined, mac: boolean): Hint[] {
+  if (crosses === "new") {
+    return [
+      ...keyed("lines", ["right"], "Side", mac),
+      ...keyed("lines", ["left", "leave"], "Hunk", mac),
+    ];
+  }
+
+  return [
+    ...(crosses === undefined ? [] : keyed("lines", ["left"], "Side", mac)),
+    ...keyed("lines", ["leave"], "Hunk", mac),
+  ];
 }
 
 // The keys that move focus from a bar out of its file, and then those that work anywhere.
@@ -97,8 +114,7 @@ export const diffHintsIn = {
     ...(moves ? keyed("lines", ["down", "up"], "Move", mac) : []),
     ...reviewing(mac),
     ...(widens ? keyed("lines", ["extendDown", "extendUp"], "Select", mac) : []),
-    ...(crosses ? keyed("lines", ["left", "right"], "Side", mac) : []),
-    ...keyed("lines", ["leave"], "Hunk", mac),
+    ...sideways(crosses, mac),
     ...marking("lines", { markable }, mac),
     ...acting("lines", "file", file, mac, " File"),
     ...unchangedKeys("lines", unchanged, mac),

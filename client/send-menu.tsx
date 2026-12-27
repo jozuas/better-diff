@@ -13,7 +13,7 @@ import { agentsIn, agentsNotice } from "./feedback";
 import type { AgentServer, Destination } from "./feedback";
 import { caretAtEnd, handled, heard } from "./key-events";
 import { Hinted } from "./key-strip";
-import { useKeys } from "./keyboard";
+import { useKeys, useTabRound } from "./keyboard";
 import type { MenuItem, Rect } from "./menu";
 import { Popup } from "./popup";
 import { pullHintsIn } from "./pull-hints";
@@ -188,6 +188,7 @@ function Choosing(props: Omit<SendMenuProps, "of" | "onClose">): ReactElement {
   const choices = items.flat().filter(({ disabled }) => !disabled).length;
 
   useCaretAtEnd(menu);
+  useTabRound(menu);
 
   const rowId = useCallback((row: number) => `${agents}-${row}`, [agents]);
 

@@ -179,16 +179,22 @@ test("no lines are selected in a hunk without a selection, or with one in anothe
 });
 
 test("a selection widens exactly where a key takes in another line on its side, and crosses exactly where the other side has a line", () => {
-  const others: Record<Side, Kind> = { old: "added", new: "removed" };
+  const others: Record<Side, { side: Side; kind: Kind }> = {
+    old: { side: "new", kind: "added" },
+    new: { side: "old", kind: "removed" },
+  };
 
   fc.assert(
     fc.property(cursorIn, fc.constantFrom<Side>("old", "new"), ({ kinds, cursor }, side) => {
       const one = at(cursor.head, cursor.side);
       const wider = ([1, -1] as const).map((step) => extended(one, kinds, step).head);
-      const sideBySide = kinds.some((each) => ["context", others[side]].includes(each));
+
+      const across = kinds
+        .filter((each) => ["context", others[side].kind].includes(each))
+        .map(() => others[side].side);
 
       expect(reachOf(kinds, cursor.side).widens).toBe(wider.some((head) => head !== one.head));
-      expect(reachOf(kinds, side).crosses).toBe(sideBySide);
+      expect(reachOf(kinds, side).crosses).toBe(across[0]);
     }),
     {
       examples: [
@@ -198,5 +204,5 @@ test("a selection widens exactly where a key takes in another line on its side, 
       ],
     },
   );
-  expect(reachOf(["added", "removed"], nothing[0]).crosses).toBe(false);
+  expect(reachOf(["added", "removed"], nothing[0]).crosses).toBeUndefined();
 });

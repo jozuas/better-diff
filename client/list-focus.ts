@@ -11,10 +11,11 @@ interface Focusable {
 // it says.
 export type MessageKey = `message:${number}:${string}`;
 
-// Where focus is in a list: the review's message, its verdict, a comment, reply or message it lists, the
-// button that asks to post it, or its buttons, of which the last that can be pressed, or a place of the pull
-// request's tab.
+// Where focus is in a list: what the review says over its message, of whose links and buttons the last,
+// its message, its verdict, a comment, reply or message it lists, the button that asks to post it, or its
+// buttons, of which the last that can be pressed, or a place of the pull request's tab.
 export type ListPlace =
+  | "notices"
   | "message"
   | "verdict"
   | "post"

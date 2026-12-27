@@ -1,5 +1,5 @@
 import type { Destinations } from "./destinations";
-import type { Hint } from "./key-hints";
+import type { Hint, InReview } from "./key-hints";
 import type { CommandIn } from "./keymap";
 import type { ListPlace } from "./list-focus";
 import type { PostQuestion } from "./post-question";
@@ -88,15 +88,18 @@ export function canPress(
   return [asked, first, second].some((each) => each !== undefined) || discardable;
 }
 
-// The keys that press the review's buttons from anywhere in it: while the question's asked, the one that
-// answers it.
-export function submitHints(view: Submitting, { asked, isSendable }: Now, mac: boolean): Hint[] {
-  return hintsInReview.submits(
-    asked === undefined
-      ? submitsOf(view, isSendable)
-      : { first: confirmLabel(asked.verdict), second: undefined },
-    mac,
-  );
+// The keys that work from anywhere in the review: those that press its buttons, and close it, or while the
+// question's asked, those that answer it and take it back.
+export function inReview(view: Submitting, { asked, isSendable }: Now, mac: boolean): InReview {
+  return asked === undefined
+    ? { submits: hintsInReview.submits(submitsOf(view, isSendable), mac), leaves: "Close" }
+    : {
+        submits: hintsInReview.submits(
+          { first: confirmLabel(asked.verdict), second: undefined },
+          mac,
+        ),
+        leaves: "Cancel",
+      };
 }
 
 // What the strip of keys names of what's under a place, which has the place after it, if any.
@@ -108,15 +111,33 @@ function underSaid(next: ListPlace | undefined): string | undefined {
   return next === "verdict" ? "Verdict" : "Comments";
 }
 
-// The keys that work in the review's message, or on its verdict, which has the place after it, if any:
-// while the question's asked, those that answer it.
+// What the review has around what the user writes in it, or chooses: whether keys move to anything over
+// its message, and the place after it, if any.
+interface Around extends Now {
+  hasNotices?: boolean;
+  next: ListPlace | undefined;
+}
+
+// The keys that work in the review's message, or on its verdict: while the question's asked, those that
+// answer it.
 export function writingHints(
   place: "message" | "verdict",
   view: Submitting,
-  { asked, isSendable, next }: Now & { next: ListPlace | undefined },
+  { asked, isSendable, hasNotices, next }: Around,
   mac: boolean,
 ): Hint[] {
-  return asked === undefined
-    ? hintsInReview[place](submitsOf(view, isSendable), underSaid(next), mac)
-    : hintsInReview.question(confirmLabel(asked.verdict), mac);
+  if (asked !== undefined) {
+    return hintsInReview.question(confirmLabel(asked.verdict), mac);
+  }
+
+  const submits = submitsOf(view, isSendable);
+  const under = underSaid(next);
+
+  return place === "message"
+    ? hintsInReview.message(
+        submits,
+        { over: hasNotices === true ? "Notice" : undefined, under },
+        mac,
+      )
+    : hintsInReview.verdict(submits, under, mac);
 }

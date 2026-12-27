@@ -1,7 +1,7 @@
 import { createContext } from "react";
 
 import { viewSettings } from "../shared/settings";
-import type { Hint, Needed } from "./key-hints";
+import type { Hint, InReview, Needed } from "./key-hints";
 import type { SidebarTab } from "./tab-state";
 
 // Which of what some keys act on the panel has.
@@ -140,8 +140,8 @@ export function tabsToShow(
 // The panel's, which the places focus is in show their hints with.
 export const KeyHintsContext = createContext(keyHints());
 
-// The keys that press the review's buttons, from anywhere in it, and none outside it.
-export const SubmitHintsContext = createContext(none);
+// The keys that work from anywhere in the review, which it gives what's in it.
+export const InReviewContext = createContext<InReview>({ submits: none, leaves: "Close" });
 
 // Whether the panel shows its strip of keys, as the settings say, and until they do, as they start.
 export const KeysShownContext = createContext(viewSettings.schema.parse({}).showKeys);

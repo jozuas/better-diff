@@ -25,15 +25,18 @@ test("the keys that press the review's buttons from anywhere in it are each ther
   ]);
 });
 
-test("the review's message has the keys that press its buttons, while those can be pressed, and the one that moves on, where there's anywhere to", () => {
-  expect(said(hintsInReview.message(submits, "Verdict", false))).toStrictEqual([
+test("the review's message has the keys that press its buttons, while those can be pressed, and those that move on and back, where there's anywhere to", () => {
+  expect(
+    said(hintsInReview.message(submits, { over: "Notice", under: "Verdict" }, false)),
+  ).toStrictEqual([
     "Enter: Approve\u2026",
     "Ctrl+Shift+Enter: Send to agent\u2026",
     "Shift+Enter: New line",
     "↓: Verdict",
+    "↑: Notice",
     "Esc: Close",
   ]);
-  expect(said(hintsInReview.message(neither, none, true))).toStrictEqual([
+  expect(said(hintsInReview.message(neither, { over: none, under: none }, true))).toStrictEqual([
     "⇧↩: New line",
     "Esc: Close",
   ]);
@@ -55,17 +58,18 @@ test("the review's verdict has the keys that choose another, beside those of its
   ]);
 });
 
-test("a button of the review has Enter for what it does, beside the keys that press its others, and the one that moves focus up from its footer, and Escape for what that does then", () => {
-  const pressing = hintsInReview.submits(submits, false);
+test("a button of the review has Enter for what it does, beside the keys that press its others, and those that move focus where it is, and Escape for what that does then", () => {
+  const pressing = { submits: hintsInReview.submits(submits, false), leaves: "Cancel" };
 
-  const dismissing = { does: "Dismiss", leaves: "Close", movesUp: false };
-  const sending = { does: submits.second, leaves: "Keep", movesUp: true };
+  const dismissing = { does: "Dismiss", among: "notices" } as const;
+  const sending = { does: submits.second, leaves: "Keep", among: "footer" } as const;
 
   expect(said(hintsInReview.button(dismissing, pressing, false))).toStrictEqual([
     "Enter: Dismiss",
     "Ctrl+Enter: Approve\u2026",
     "Ctrl+Shift+Enter: Send to agent\u2026",
-    "Esc: Close",
+    "↓ ↑: Move",
+    "Esc: Cancel",
   ]);
   expect(said(hintsInReview.button(sending, pressing, false))).toStrictEqual([
     "Enter: Send to agent\u2026",

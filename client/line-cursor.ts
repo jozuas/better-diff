@@ -76,17 +76,19 @@ export function extended(cursor: Cursor, kinds: readonly Kind[], step: 1 | -1): 
   return head === undefined ? cursor : { ...cursor, head };
 }
 
-// Whether a hunk has other lines on a side to select with one of them, and any on the other side to
-// cross to, side by side.
+// Whether a hunk has other lines on a side to select with one of them, and side by side, the other side,
+// where it has any there to cross to.
 interface Reach {
   widens: boolean;
-  crosses: boolean;
+  crosses: Side | undefined;
 }
 
 export function reachOf(kinds: readonly Kind[], side: Side | undefined): Reach {
+  const other = side === "old" ? "new" : "old";
+
   return {
     widens: linesOn(kinds, side).length > 1,
-    crosses: side !== undefined && linesOn(kinds, side === "old" ? "new" : "old").length > 0,
+    crosses: side !== undefined && linesOn(kinds, other).length > 0 ? other : undefined,
   };
 }
 

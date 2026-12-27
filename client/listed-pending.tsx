@@ -9,7 +9,7 @@ import { useBarFocus } from "./bar-focus";
 import { DeleteButton } from "./delete-button";
 import type { CommentKey } from "./focus-into";
 import { useMovesOn } from "./focus-return";
-import { SubmitHintsContext } from "./hint-store";
+import { InReviewContext } from "./hint-store";
 import { IconButton } from "./icon-button";
 import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
@@ -72,7 +72,7 @@ export function ListedPending({
   const description = useId();
   const element = useRef<View>(null);
   const { focused, handlers } = useBarFocus(id);
-  const submits = useContext(SubmitHintsContext);
+  const review = useContext(InReviewContext);
   const button = deleteButton(where, place);
 
   useLayoutEffect(
@@ -130,8 +130,7 @@ export function ListedPending({
               does: first.does,
               button,
               shows: onShow !== undefined,
-              discardable: onDiscard !== undefined,
-              submits,
+              review: where === "review" ? review : undefined,
             },
             onMac(),
           )

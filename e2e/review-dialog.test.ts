@@ -149,6 +149,43 @@ test("moves focus from the last thing the review lists to its last button with t
   await expect(pending(opened, "Why uppercase?")).toBeFocused();
 });
 
+test("moves focus up from the start of the message to what's said over it with the arrow up, from one link or button to another, and back to the message with the arrow down", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+  await onThreaded(page);
+  await app.openPanel();
+  await comment(page, "BRAVO", "Why uppercase?");
+
+  const opened = await openReview(page, 1);
+
+  await expect(hint(page, "↑", "Notice")).toHaveCount(0);
+  await page.keyboard.press("ArrowUp");
+  await expect(messageBox(opened)).toBeFocused();
+  await postAs(opened, "Comment", "Post 1 comment to octo/sample #12, as ada?");
+
+  const said = notice(opened, "Nothing was posted");
+  const link = said.getByRole("link", { name: "Open on GitHub", exact: true });
+  const dismiss = said.getByRole("button", { name: "Dismiss", exact: true });
+
+  await expect(said).toBeVisible();
+  await messageBox(opened).focus();
+  await expect(hint(page, "↑", "Notice")).toBeVisible();
+  await page.keyboard.press("ArrowUp");
+  await expect(dismiss).toBeFocused();
+  await expect(hint(page, "↓ ↑", "Move")).toBeVisible();
+  await page.keyboard.press("ArrowUp");
+  await expect(link).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(link).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(dismiss).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(messageBox(opened)).toBeFocused();
+});
+
 test("presses the review's second button with Shift and the key that presses its first, from anywhere in the review, as its tip and the strip of keys say", async ({
   agents,
   app,
@@ -175,6 +212,9 @@ test("presses the review's second button with Shift and the key that presses its
   await expect(postButton(opened).getByText(/^(?:⌘↩|Ctrl\+Enter)$/u)).toBeVisible();
 
   await page.keyboard.press("ControlOrMeta+Shift+Enter");
+  await expect(agentItem(page, "Reviewer")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
   await expect(agentItem(page, "Reviewer")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(agentMenu(page)).toHaveCount(0);
@@ -245,9 +285,18 @@ test("the question asked before a review's posted, asked from what it lists, has
   await expect(hint(page, "↩|Enter", "Request changes")).toBeVisible();
   await expect(hint(page, "Esc", "Cancel")).toBeVisible();
 
+  await page.keyboard.press("ArrowUp");
+  await expect(pending(opened, "Why uppercase?")).toBeFocused();
+  await expect(hint(page, "⌘↩|Ctrl\\+Enter", "Request changes")).toBeVisible();
+  await expect(hint(page, "Esc", "Cancel")).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(confirmButton(opened, "Request changes")).toBeFocused();
+
   await page.keyboard.press("Escape");
   await expect(postQuestion(opened)).toHaveCount(0);
   await expect(pending(opened, "Why uppercase?")).toBeFocused();
+  await expect(hint(page, "↩|Enter", "Edit")).toBeVisible();
+  await expect(hint(page, "Esc", "Close")).toBeVisible();
 
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(confirmButton(opened, "Request changes")).toBeFocused();

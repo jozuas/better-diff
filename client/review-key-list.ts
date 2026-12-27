@@ -43,6 +43,16 @@ export const reviewKeyLines: readonly KeyLine[] = [
     does: "Move from the end of the review's message to its verdict, or without one, to what it lists",
   },
   {
+    place: "message",
+    commands: ["intoNotices"],
+    does: "Move from the start of the review's message to the links and buttons of what's said over it",
+  },
+  {
+    place: "notices",
+    commands: ["down", "up"],
+    does: "Move from one of those to the next, and from the last back to the message, or to the one before",
+  },
+  {
     place: "verdict",
     commands: ["previousVerdict", "nextVerdict"],
     does: "Choose the review's verdict",

@@ -1,7 +1,16 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { atRest, caretAtEnd, handled, heard, isHeldEnter, restMark, takesText } from "./key-events";
+import {
+  atRest,
+  caretAtEnd,
+  caretAtStart,
+  handled,
+  heard,
+  isHeldEnter,
+  restMark,
+  takesText,
+} from "./key-events";
 import type { KeyEvent } from "./key-events";
 import type { Place } from "./keymap";
 
@@ -202,4 +211,12 @@ test("nothing that isn't a text field has a caret", () => {
   expect(caretAtEnd(null)).toBe(false);
   expect(caretAtEnd({ tagName: "DIV" })).toBe(false);
   expect(caretAtEnd({ value: "", selectionStart: null })).toBe(false);
+  expect(caretAtStart(null)).toBe(false);
+  expect(caretAtStart({ value: "", selectionEnd: null })).toBe(false);
+});
+
+test("the caret is at the start of a text field only before all of it, with nothing selected", () => {
+  expect(
+    [0, 1, 2].map((selectionEnd) => caretAtStart({ value: "ab", selectionStart: 0, selectionEnd })),
+  ).toStrictEqual([true, false, false]);
 });

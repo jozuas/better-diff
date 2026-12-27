@@ -4,7 +4,7 @@ import type { Hint } from "./key-hints";
 import type { CommandIn } from "./keymap";
 import type { ListPlace } from "./list-focus";
 import type { PostQuestion } from "./post-question";
-import { canPress, orderOf, submitHints, submitReview, writingHints } from "./review-submits";
+import { canPress, inReview, orderOf, submitReview, writingHints } from "./review-submits";
 import type { ReviewView } from "./review-view";
 
 type Submitting = Pick<ReviewView, "primary" | "secondary" | "asks" | "postSays">;
@@ -107,18 +107,30 @@ function said(hints: readonly Hint[]): string[] {
   return hints.map(({ keys, does }) => `${keys}: ${does}`);
 }
 
-test("the keys that press the review's buttons are said by what those say, while they can be pressed, and while the question's asked, only what answers it", () => {
-  const now = { asked: unasked, isSendable: true };
+// The keys said anywhere in the review, and what Escape does.
+function saidAnywhere(view: Submitting, change: Partial<Parameters<typeof inReview>[1]>): string[] {
+  const { submits, leaves } = inReview(
+    view,
+    { asked: unasked, isSendable: true, ...change },
+    false,
+  );
 
-  expect(said(submitHints(toPull, now, false))).toStrictEqual([
+  return [...said(submits), leaves];
+}
+
+test("the keys that work anywhere in the review press its buttons, said by what those say, while they can be pressed, and close it, and while the question's asked, answer it and take it back", () => {
+  expect(saidAnywhere(toPull, {})).toStrictEqual([
     "Ctrl+Enter: Request changes\u2026",
     "Ctrl+Shift+Enter: Send to agent\u2026",
+    "Close",
   ]);
-  expect(said(submitHints(toAgent, { ...now, isSendable: false }, false))).toStrictEqual([
+  expect(saidAnywhere(toAgent, { isSendable: false })).toStrictEqual([
     "Ctrl+Shift+Enter: Request changes\u2026",
+    "Close",
   ]);
-  expect(said(submitHints(toPull, { ...now, asked: question }, false))).toStrictEqual([
+  expect(saidAnywhere(toPull, { asked: question })).toStrictEqual([
     "Ctrl+Enter: Request changes",
+    "Cancel",
   ]);
 });
 
@@ -139,4 +151,16 @@ test("where the user writes or chooses the verdict, the keys say what's under it
     "Esc: Close",
   ]);
   expect(saidIn("verdict", 1, question)).toStrictEqual(["Enter: Request changes", "Esc: Cancel"]);
+  expect(
+    [true, false].map((hasNotices) =>
+      said(
+        writingHints(
+          "message",
+          toPull,
+          { asked: unasked, isSendable: false, hasNotices, next: 1 },
+          false,
+        ),
+      ).filter((hint) => hint.startsWith("\u2191")),
+    ),
+  ).toStrictEqual([["\u2191: Notice"], []]);
 });

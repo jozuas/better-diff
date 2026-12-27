@@ -1,7 +1,14 @@
 import { expect, test } from "vitest";
 
 import { pullThread } from "../test/pull-threads";
-import { agentTold, openness, sayingOf, stillUnresolved, toastOptions } from "./posting-told";
+import {
+  agentTold,
+  canPressAny,
+  openness,
+  sayingOf,
+  stillUnresolved,
+  toastOptions,
+} from "./posting-told";
 import type { ReviewNotice, Told } from "./posting-told";
 import { listedThreads } from "./pull-threads";
 
@@ -87,4 +94,19 @@ test("those of the threads it says weren't resolved that still aren't are named"
     stillUnresolved({ ...notice, unresolved }, listed).map(({ thread }) => thread.id),
   ).toStrictEqual(["t1"]);
   expect(stillUnresolved(notice, listed)).toStrictEqual([]);
+});
+
+test("something the review says can be pressed where it has a page to go to, or something to try again, or says what came of the last try", () => {
+  const last = { ...notice };
+  const { none } = { none: undefined };
+
+  expect([
+    canPressAny([notice, last], last),
+    canPressAny([notice, { ...notice, url: "https://github.com" }], none),
+    canPressAny([{ ...notice, retries: true }], none),
+  ]).toStrictEqual([true, true, true]);
+  expect([
+    canPressAny([notice, { ...notice, retries: false, url: undefined }], last),
+    canPressAny([], none),
+  ]).toStrictEqual([false, false]);
 });

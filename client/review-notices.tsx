@@ -1,18 +1,22 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { ExternalLink, Icon } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
-import { useContext, useMemo } from "react";
+import { useContext, useId, useLayoutEffect, useMemo } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
 import { IconButton } from "./icon-button";
+import { useCommands } from "./keyboard";
+import type { ListFocus } from "./list-focus";
 import { stillUnresolved } from "./posting-told";
 import type { ReviewNotice, Severity } from "./posting-told";
 import { PullThreadsContext } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
+import { noticesCommand } from "./review-commands";
 import { SaidText } from "./said-text";
 import { TabStop } from "./tab-stop";
+import { focusLastStop, focusStep } from "./tab-stops";
 import { TextButton } from "./text-button";
 import { wholeWhere, whereSaid } from "./thread-listing";
 import { pageOf } from "./thread-said";
@@ -102,7 +106,7 @@ function Page({
   const styles = useStyles(theme);
 
   return url === undefined ? null : (
-    <TabStop does="Open on GitHub">
+    <TabStop does="Open on GitHub" among="notices">
       <ExternalLink href={url} accessibilityLabel="Open on GitHub">
         <Text style={styles.link}>Open on GitHub</Text>
       </ExternalLink>
@@ -127,7 +131,7 @@ function Unresolved({
   const where = <Text style={styles.link}>{whereSaid(listed)}</Text>;
 
   return listed.file === undefined ? (
-    <TabStop does="Open on GitHub">
+    <TabStop does="Open on GitHub" among="notices">
       <ExternalLink
         href={pageOf(listed.thread)}
         accessibilityLabel={`Open thread on ${wholeWhere(listed)} on GitHub`}
@@ -136,7 +140,7 @@ function Unresolved({
       </ExternalLink>
     </TabStop>
   ) : (
-    <TabStop does="Show thread">
+    <TabStop does="Show thread" among="notices">
       <Hoverable
         accessibilityRole="button"
         accessibilityLabel={`Show thread on ${wholeWhere(listed)}`}
@@ -187,7 +191,7 @@ function NoticeButtons({ onRetry, onDismiss, theme }: NoticeButtonsProps): React
   return (
     <>
       {onRetry === undefined ? null : (
-        <TabStop does="Try again">
+        <TabStop does="Try again" among="notices">
           <TextButton
             label="Try again"
             accessibilityLabel="Try again"
@@ -199,7 +203,7 @@ function NoticeButtons({ onRetry, onDismiss, theme }: NoticeButtonsProps): React
         </TabStop>
       )}
       {onDismiss === undefined ? null : (
-        <TabStop does="Dismiss">
+        <TabStop does="Dismiss" among="notices">
           <IconButton
             label="Dismiss"
             icon="X"
@@ -250,7 +254,32 @@ interface NoticesProps extends Pick<UnresolvedProps, "onShowThread"> {
   last: ReviewNotice | undefined;
   onRetry: () => void;
   onDismiss: () => void;
+  focus: ListFocus;
   theme: PluginTheme;
+}
+
+// Has keys move focus to the last of the links and buttons in the notices, with the id, and from one to
+// another, and on from the last to the message under them.
+function useNoticeKeys(id: string, focus: ListFocus): void {
+  useLayoutEffect(
+    () =>
+      focus.add("notices", {
+        focus: () => {
+          focusLastStop(id);
+        },
+      }),
+    [focus, id],
+  );
+  useCommands(id, "notices", (command) => {
+    noticesCommand(command, {
+      onStep: (by) => focusStep(id, by),
+      onMessage: () => {
+        focus.to("message");
+      },
+    });
+
+    return true;
+  });
 }
 
 // What the review says at its top, one under another.
@@ -260,19 +289,27 @@ export function Notices({
   onRetry,
   onDismiss,
   onShowThread,
+  focus,
   theme,
-}: NoticesProps): ReactElement[] {
+}: NoticesProps): ReactElement {
   const listed = useContext(PullThreadsContext)?.listed ?? [];
+  const id = useId();
 
-  return notices.map((notice) => (
-    <NoticeBox
-      key={notice.said}
-      notice={notice}
-      onRetry={notice.retries === true ? onRetry : undefined}
-      onDismiss={notice === last ? onDismiss : undefined}
-      unresolved={stillUnresolved(notice, listed)}
-      onShowThread={onShowThread}
-      theme={theme}
-    />
-  ));
+  useNoticeKeys(id, focus);
+
+  return (
+    <View nativeID={id}>
+      {notices.map((notice) => (
+        <NoticeBox
+          key={notice.said}
+          notice={notice}
+          onRetry={notice.retries === true ? onRetry : undefined}
+          onDismiss={notice === last ? onDismiss : undefined}
+          unresolved={stillUnresolved(notice, listed)}
+          onShowThread={onShowThread}
+          theme={theme}
+        />
+      ))}
+    </View>
+  );
 }

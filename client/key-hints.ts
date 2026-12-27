@@ -195,19 +195,27 @@ export function marking(
   return markable ? hinted(place, ["reviewed"], "Reviewed", mac) : [];
 }
 
+// The keys that work from anywhere in the review: those that press its buttons, and Escape, by what it does.
+export interface InReview {
+  submits: readonly Hint[];
+  leaves: string;
+}
+
 // What a comment or a reply that's listed has: what Enter does with it, the button that deletes it,
-// whether a diff shows it, and whether it's in the review, with the keys that press that one's buttons.
+// whether a diff shows it, and what it's in, unless that's the sidebar.
 interface ReviewItem {
   does?: "Edit" | "Copy";
   button: string;
   shows: boolean;
-  discardable: boolean;
-  submits: readonly Hint[];
+  review: InReview | undefined;
 }
 
-// The key that discards the review.
-function discarding(mac: boolean): Hint[] {
-  return pressing(discardReview, keyed("reviewItem", ["discardReview"], "Discard review", mac));
+// The keys that discard the review, from what it lists, and close it.
+function leavingReview({ leaves }: InReview, mac: boolean): Hint[] {
+  return [
+    ...pressing(discardReview, keyed("reviewItem", ["discardReview"], "Discard review", mac)),
+    { keys: chordText({ key: "Escape" }, mac), does: leaves },
+  ];
 }
 
 // The keys that work with focus in each place, on a Mac or another computer, and what each does
@@ -302,25 +310,21 @@ export const hintsIn = {
     { keys: chordText({ key: "Escape" }, mac), does: asks ? "Discard draft" : "Cancel" },
   ],
   // A comment or a reply that's listed, whose button deletes it, which a diff shows or not: in the
-  // review, whose keys, those given, which press its buttons, and the one that discards it, work there
-  // too, or in the sidebar.
-  reviewItem: (
-    { does = "Edit", button, shows, discardable, submits }: ReviewItem,
-    mac: boolean,
-  ): Hint[] => [
+  // review, whose keys work there too, or in the sidebar, where those that work anywhere in the panel do.
+  reviewItem: ({ does = "Edit", button, shows, review }: ReviewItem, mac: boolean): Hint[] => [
     ...keyed("reviewItem", ["edit"], does, mac),
     ...pressing(button, keyed("reviewItem", ["delete"], "Delete", mac)),
-    ...submits,
+    ...(review?.submits ?? []),
     ...keyed("reviewItem", ["down", "up"], "Move", mac),
     ...(shows ? keyed("reviewItem", ["show"], "Diff", mac) : []),
-    ...(discardable ? discarding(mac) : []),
+    ...(review === undefined ? [...reviewing(mac), ...elsewhere(mac)] : leavingReview(review, mac)),
   ],
   // What's being written, as the review lists it, with the same.
-  unsavedItem: (submits: readonly Hint[], mac: boolean): Hint[] => [
+  unsavedItem: (review: InReview, mac: boolean): Hint[] => [
     ...keyed("reviewItem", ["edit"], "Go on writing", mac),
-    ...submits,
+    ...review.submits,
     ...keyed("reviewItem", ["down", "up"], "Move", mac),
-    ...discarding(mac),
+    ...leavingReview(review, mac),
   ],
   // The find bar, by whether what it finds has any match.
   findBar: (matches: boolean, mac: boolean): Hint[] => [

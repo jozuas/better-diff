@@ -7,7 +7,7 @@ import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "r
 import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
 import { isHeldEnter } from "./key-events";
-import { useCommands, useContextMenu, useKeys } from "./keyboard";
+import { useCommands, useContextMenu, useKeys, useTabRound } from "./keyboard";
 import { itemLook, itemName, menuPosition, menuStep, sectionsShown } from "./menu";
 import type { MenuItem, Point, Position, Size } from "./menu";
 import { useReadFirst } from "./typed-keys";
@@ -273,6 +273,7 @@ export function Menu({
   const [pointed, setPointed] = useState<number>();
 
   useKeys(id, isHeldEnter, true);
+  useTabRound(id);
   useReadFirst(id, readsFirst);
   useCommands(id, "menu", (command) => {
     const next = menuStep(command, focused.current, count);

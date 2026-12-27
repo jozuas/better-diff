@@ -52,59 +52,72 @@ test("where a reply that can be saved another way is written, that one's key doe
   );
 });
 
-const submits = [{ keys: "Ctrl+Enter", does: "Approve\u2026" }];
+const review = { submits: [{ keys: "Ctrl+Enter", does: "Approve\u2026" }], leaves: "Cancel" };
+const { sidebar } = { sidebar: undefined };
 
-test("a comment the review lists has the keys that edit it and delete it, those given that press the review's buttons, those that move focus on from it, and the one that discards the review, and a reply the sidebar lists, neither of those that act on the review", () => {
-  const item = { button: "delete it", shows: true };
-
-  expect(said(hintsIn.reviewItem({ ...item, discardable: true, submits }, false))).toStrictEqual([
+test("a comment the review lists has the keys that edit it and delete it, those that press the review's buttons, those that move focus on from it, and those that discard the review and leave it", () => {
+  expect(
+    said(hintsIn.reviewItem({ button: "delete it", shows: true, review }, false)),
+  ).toStrictEqual([
     "Enter: Edit",
     "Backspace: Delete",
     "Ctrl+Enter: Approve\u2026",
     "↓ ↑: Move",
     "→: Diff",
     "Shift+Backspace: Discard review",
+    "Esc: Cancel",
   ]);
-  expect(
-    said(hintsIn.reviewItem({ ...item, discardable: false, submits: [] }, false)),
-  ).toStrictEqual(["Enter: Edit", "Backspace: Delete", "↓ ↑: Move", "→: Diff"]);
 });
 
 test("what the review lists only to be read is copied, rather than edited", () => {
-  const item = { button: "delete it", shows: false, discardable: true, submits: [] };
+  const item = { button: "delete it", shows: false, review };
 
   expect(said(hintsIn.reviewItem({ ...item, does: "Copy" }, false))).toStrictEqual([
     "Enter: Copy",
     "Backspace: Delete",
+    "Ctrl+Enter: Approve\u2026",
     "↓ ↑: Move",
     "Shift+Backspace: Discard review",
+    "Esc: Cancel",
   ]);
 });
 
-test("a comment or a reply that's listed has the key that moves into its diff only while one shows it, and those that lose anything say which button they press", () => {
-  const item = { button: "delete it", shows: false, discardable: true, submits };
-  const hints = hintsIn.reviewItem(item, false);
-  const discards = { keys: "Shift+Backspace", does: "Discard review", button: "review:discard" };
+test("a reply the sidebar lists has none of the keys of the review, but those that work anywhere in the panel, and move on from it, to itself in its diff too", () => {
+  const hints = hintsIn.reviewItem({ button: "delete it", shows: true, review: sidebar }, false);
 
   expect(said(hints)).toStrictEqual([
     "Enter: Edit",
     "Backspace: Delete",
-    "Ctrl+Enter: Approve\u2026",
     "↓ ↑: Move",
-    "Shift+Backspace: Discard review",
+    "→: Diff",
+    ...reviewing,
+    ...elsewhere,
   ]);
-  expect(hints).toStrictEqual(
-    expect.arrayContaining([{ keys: "Backspace", does: "Delete", button: "delete it" }, discards]),
-  );
-  expect(hintsIn.unsavedItem(submits, false)).toContainEqual(discards);
+  expect(hints).toContainEqual({ keys: "N", does: "Comments", needs: "comments" });
+});
+
+test("a comment or a reply that's listed has the key that moves into its diff only while one shows it, and those that lose anything say which button they press", () => {
+  const item = { button: "delete it", shows: false };
+  const discards = { keys: "Shift+Backspace", does: "Discard review", button: "review:discard" };
+
+  for (const place of [review, sidebar]) {
+    const hints = hintsIn.reviewItem({ ...item, review: place }, false);
+
+    expect(said(hints)).not.toContain("→: Diff");
+    expect(hints).toContainEqual({ keys: "Backspace", does: "Delete", button: "delete it" });
+  }
+
+  expect(hintsIn.reviewItem({ ...item, review }, false)).toContainEqual(discards);
+  expect(hintsIn.unsavedItem(review, false)).toContainEqual(discards);
 });
 
 test("what's being written, as the review lists it, has the key that goes on with it, beside those that act on the review", () => {
-  expect(said(hintsIn.unsavedItem(submits, false))).toStrictEqual([
+  expect(said(hintsIn.unsavedItem(review, false))).toStrictEqual([
     "Enter: Go on writing",
     "Ctrl+Enter: Approve\u2026",
     "↓ ↑: Move",
     "Shift+Backspace: Discard review",
+    "Esc: Cancel",
   ]);
 });
 

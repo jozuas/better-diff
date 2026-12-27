@@ -102,3 +102,32 @@ test("where GitHub doesn't resolve the thread a reply was to, the reply's there 
     { author: viewer, state: "COMMENTED", comments: [{ body: "So it's heard" }] },
   ]);
 });
+
+test("the review says it's being posted, and not that it needs anything, once all it had is posted, while its replies' threads are yet to be resolved", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await askAbout(repository, pullRequest);
+
+  await openDiscussed(page, app, pull);
+  await replyAndResolve(page, "Why loud?", "So it's heard");
+
+  const release = await pull.hold("resolveReviewThread");
+  const opened = await openReview(page, 1);
+
+  await postAs(
+    opened,
+    "Comment",
+    `Post 1 reply to ${pull.repository} #12, and resolve 1 thread, as ${viewer}?`,
+  );
+  await expect(pendingReply(opened, "So it's heard")).toHaveCount(0);
+  await expect(notice(opened, "Posting to #12\u2026")).toBeVisible();
+  await expect(opened.getByText("Needs a comment or a message", { exact: true })).toHaveCount(0);
+
+  await release();
+
+  await expect(opened).toHaveCount(0);
+  await expect(buttonIn(threadOf(page, "bob"), `Resolved by ${viewer}`)).toBeVisible();
+});

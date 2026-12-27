@@ -2,7 +2,7 @@
 import { createContext, useEffect } from "react";
 import { Platform } from "react-native";
 
-import { tabbedTo } from "./tabbing";
+import { steppedTo, tabbedTo } from "./tabbing";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 interface PageElement {
@@ -88,6 +88,17 @@ function isStop(element: PageElement): boolean {
 // -1, and round from the last to the first and back.
 export function focusRound(id: string, by: 1 | -1): void {
   tabbedTo(elementsIn(id), isStop, document.activeElement, by)?.focus();
+}
+
+// Moves focus from what has it to what Tab reaches before that in the element with the id, -1, or after
+// it, 1, and says whether it reaches anything there.
+export function focusStep(id: string, by: 1 | -1): boolean {
+  const { activeElement } = document;
+  const next = activeElement === null ? null : steppedTo(elementsIn(id), isStop, activeElement, by);
+
+  next?.focus();
+
+  return next !== undefined;
 }
 
 // Moves focus to the last thing Tab reaches in the element with the id, if it reaches any.

@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { tabbedBy, tabbedTo } from "./tabbing";
+import { steppedTo, tabbedBy, tabbedTo } from "./tabbing";
 
 const unheld = { code: "Tab", shiftKey: false, altKey: false, ctrlKey: false, metaKey: false };
 
@@ -70,4 +70,14 @@ test("where there's nothing to stop on, neither goes anywhere", () => {
     tabbedTo(["its button"], isStop, "its button", 1),
     tabbedTo(["its button"], isStop, null, -1),
   ]).toStrictEqual([undefined, undefined]);
+});
+
+// Where a step on, 1, or back, -1, goes from each of them.
+function stepped(by: 1 | -1): (string | undefined)[] {
+  return inside.map((item) => steppedTo(inside, isStop, item, by));
+}
+
+test("stepping goes to what's before or after what has focus, of what's stopped on, and past neither end", () => {
+  expect(stepped(1)).toStrictEqual(["row", "footer", "footer", undefined]);
+  expect(stepped(-1)).toStrictEqual([undefined, "message", "row", "row"]);
 });

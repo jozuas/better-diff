@@ -10,7 +10,7 @@ import { useCaretAtEnd } from "./caret";
 import { isComposing } from "./comments";
 import { KeyboardFocusContext } from "./focus";
 import { FontSizesContext } from "./fonts";
-import { caretAtEnd, handled, heard } from "./key-events";
+import { caretAtEnd, caretAtStart, handled, heard } from "./key-events";
 import type { Hint } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands, useKeys } from "./keyboard";
@@ -69,6 +69,9 @@ interface MessageBoxProps extends MessageText {
   onSubmit: (command: CommandIn<"review">) => void;
   // Moves focus on to what's under it.
   onList: () => void;
+  // Whether anything the review says over it can be pressed, and what moves focus there.
+  hasNotices: boolean;
+  onNotices: () => void;
   focus: Pick<ListFocus, "add">;
   hints: () => Hint[];
   theme: PluginTheme;
@@ -78,8 +81,8 @@ interface MessageBoxProps extends MessageText {
 // empty, or the text it has on the pull request it's posted to, with focus, and the caret at its end,
 // once the review opens, unless it opens for what's being written in it. Enter presses the review's
 // first button, as Paseo's message box sends a message, and leaves focus here, as the keys that press
-// them from anywhere in it do, and ↓ with the caret
-// at its end moves focus on under it.
+// them from anywhere in it do, and ↓ with the caret at its end moves focus on under it, and ↑ at its start
+// to what's said over it.
 export function MessageBox({
   message,
   to,
@@ -88,6 +91,8 @@ export function MessageBox({
   onMessage,
   onSubmit,
   onList,
+  hasNotices,
+  onNotices,
   focus,
   hints,
   theme,
@@ -116,10 +121,12 @@ export function MessageBox({
       handled(heard("message", event, onMac()), (command) =>
         messageCommand(command, {
           isAtEnd: caretAtEnd(event.target),
+          isUnderNotices: hasNotices && caretAtStart(event.target),
           onSubmit: () => {
             onSubmit("submit");
           },
           onList,
+          onNotices,
         }),
       ),
   );
@@ -181,7 +188,7 @@ export function DiscardReview({
   return (
     <>
       <Asked asks={armed} question={label} />
-      <TabStop does={does} leaves={leaves} movesUp>
+      <TabStop does={does} leaves={leaves} among="footer">
         <TextButton
           label={label}
           accessibilityLabel={label}

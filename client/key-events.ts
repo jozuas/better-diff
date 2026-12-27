@@ -8,9 +8,10 @@ interface KeyTarget {
   readonly tagName?: string;
   readonly isContentEditable?: boolean;
   readonly dataset?: Readonly<Record<string, string | undefined>>;
-  // A text field's: what's typed in it, and where in it the caret is, or what's selected starts.
+  // A text field's: what's typed in it, and where in it the caret is, or what's selected starts, and ends.
   readonly value?: string;
   readonly selectionStart?: number | null;
+  readonly selectionEnd?: number | null;
 }
 
 // A key's event, as the element it's pressed in hears it.
@@ -54,6 +55,11 @@ export function caretAtEnd(element: KeyTarget | null): boolean {
   const { value, selectionStart } = element ?? {};
 
   return value !== undefined && selectionStart === value.length;
+}
+
+// Whether it's at its start, rather than after it, or after what's selected.
+export function caretAtStart(element: KeyTarget | null): boolean {
+  return element?.selectionEnd === 0;
 }
 
 // Whether the key is Enter held down, which would press what's been opened, or asked, since it was

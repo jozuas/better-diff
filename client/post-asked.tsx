@@ -1,11 +1,11 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement, RefObject } from "react";
-import { useContext, useId, useLayoutEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { useBarFocus } from "./bar-focus";
 import { FontSizesContext } from "./fonts";
-import { SubmitHintsContext } from "./hint-store";
+import { InReviewContext } from "./hint-store";
 import { Hinted } from "./key-strip";
 import type { PostQuestion } from "./post-question";
 import { confirmLabel } from "./posting-said";
@@ -14,7 +14,7 @@ import { TabStopsContext } from "./tab-stops";
 import { TextButton } from "./text-button";
 import { onMac, useLatest } from "./web";
 
-const cancelling = { does: "Cancel", leaves: "Cancel", movesUp: true };
+const cancelling = { does: "Cancel", among: "footer" } as const;
 
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
@@ -77,7 +77,7 @@ export function PostAsked({
   const { focused, handlers } = useBarFocus(id);
   const cancel = useId();
   const { focused: onCancelButton, handlers: cancelHandlers } = useBarFocus(cancel);
-  const submits = useContext(SubmitHintsContext);
+  const review = useContext(InReviewContext);
   const said = useRef<View>(null);
   const confirm = useRef<View>(null);
   const label = confirmLabel(question.verdict);
@@ -86,7 +86,8 @@ export function PostAsked({
   useFocusOnce(said, takesFocus);
   useFocusOnce(confirm, takesFocus && isReadable);
 
-  useLayoutEffect(
+  // Once the page is changed, as nothing on it hears focus come while it is.
+  useEffect(
     () => () => {
       if (latest.current.focused) {
         latest.current.onBack();
@@ -102,7 +103,7 @@ export function PostAsked({
           focused={focused}
           hints={() =>
             onCancelButton
-              ? hintsInReview.button(cancelling, submits, onMac())
+              ? hintsInReview.button(cancelling, review, onMac())
               : hintsInReview.question(label, onMac())
           }
         />

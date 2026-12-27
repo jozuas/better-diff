@@ -96,6 +96,17 @@ export function openness(): Openness {
   };
 }
 
+// Whether anything the review says there can be pressed, by which says what came of the last try, which can
+// be dismissed.
+export function canPressAny(
+  notices: readonly ReviewNotice[],
+  last: ReviewNotice | undefined,
+): boolean {
+  return notices.some(
+    (notice) => notice === last || notice.url !== undefined || notice.retries === true,
+  );
+}
+
 // Those of the threads the notice says aren't resolved that still aren't, as they're listed.
 export function stillUnresolved(
   { unresolved }: ReviewNotice,

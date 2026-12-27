@@ -4,7 +4,16 @@ import { expect, test } from "./fixtures";
 import { changeTwoHunks, heading, hint, hunkBar, strip } from "./keyboard";
 import { box, button, line, openFile } from "./panel";
 import { changeA, comment, pending } from "./review";
-import { answerGitHub, onLine, threadBy, threadOf } from "./threads";
+import {
+  answerGitHub,
+  onLine,
+  pendingReply,
+  pullIn,
+  reply,
+  threadBy,
+  threadOf,
+  threadRow,
+} from "./threads";
 
 // Expects the strip to show the keys a review goes on by whole, and to have no room for those that find.
 async function expectGoingOn(page: Page): Promise<void> {
@@ -253,4 +262,59 @@ test("while a comment asks before it's deleted, the strip names first the key th
 
   await expect(strip(page)).toHaveText(/^(?:↩|Enter) Edit(?:⌫|Backspace) DeleteA Review← Lines/u);
   await expect(pending(page, "Why uppercase?")).toBeFocused();
+});
+
+test("the strip names the keys that work anywhere in the panel on a reply pending in the Pull request tab, as on it in its diff", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(2) }]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await reply(page, "grace", "Renamed it");
+  await page.keyboard.press("p");
+  await threadRow(page, "grace").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(pendingReply(pullIn(page), "Renamed it")).toBeFocused();
+
+  await expect(strip(page)).toHaveText(
+    /^(?:↩|Enter) Edit(?:⌫|Backspace) Delete↓ ↑ Move→ DiffA ReviewT ThreadsN Comments/u,
+  );
+  await expect(hint(page, "F", "Files")).toBeInViewport({ ratio: 1 });
+
+  await page.keyboard.press("n");
+
+  await expect(pendingReply(threadOf(page, "grace"), "Renamed it")).toBeFocused();
+});
+
+test("side by side, the strip names each arrow by where it goes from lines selected: to the other side, or from the removals', back to the hunk", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeTwoHunks(repository);
+  // Wide enough for the shared daemon's Auto style to show diffs side by side.
+  await page.setViewportSize({ width: 2300, height: 900 });
+  await app.openPanel();
+  await expect(button(page, "a.txt")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+
+  await expect(hint(page, "→", "Side")).toBeVisible();
+  await expect(hint(page, "← Esc", "Hunk")).toBeVisible();
+
+  await page.keyboard.press("ArrowRight");
+
+  await expect(hint(page, "←", "Side")).toBeVisible();
+  await expect(hint(page, "Esc", "Hunk")).toBeVisible();
+
+  await page.keyboard.press("ArrowLeft");
+  await expect(hint(page, "→", "Side")).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+
+  await expect(hint(page, "→", "Lines")).toBeVisible();
 });

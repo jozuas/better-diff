@@ -6,31 +6,32 @@ import type { ItemMoves } from "./list-focus";
 
 // What keys do in the review's message.
 interface MessageKeys {
-  // Whether the caret is at its end.
+  // Whether the caret is at its end, and whether it's at its start, under something that can be pressed.
   isAtEnd: boolean;
+  isUnderNotices: boolean;
   // Presses the review's first button, or answers what it asks.
   onSubmit: () => void;
   // Moves focus on to what's under it.
   onList: () => void;
+  // Moves focus to that.
+  onNotices: () => void;
 }
 
 // Does what the command does in the review's message, and says whether it did anything: before its end,
-// ↓ moves the caret.
+// ↓ moves the caret, and so does ↑ after its start.
 export function messageCommand(
   command: CommandIn<"message">,
-  { isAtEnd, onSubmit, onList }: MessageKeys,
+  { isAtEnd, isUnderNotices, onSubmit, onList, onNotices }: MessageKeys,
 ): boolean {
-  if (command === "submit") {
-    onSubmit();
+  const moves = {
+    submit: onSubmit,
+    intoList: isAtEnd ? onList : undefined,
+    intoNotices: isUnderNotices ? onNotices : undefined,
+  };
 
-    return true;
-  }
+  moves[command]?.();
 
-  if (isAtEnd) {
-    onList();
-  }
-
-  return isAtEnd;
+  return moves[command] !== undefined;
 }
 
 // The verdict that's so many places after the one given in the order they're shown in, or before it,
@@ -71,4 +72,23 @@ export function verdictCommand(command: CommandIn<"verdict">, keys: VerdictKeys)
   verdictCommands[command](keys);
 
   return true;
+}
+
+// What keys do in what the review says over its message: move focus to the button or link after the one
+// with focus, 1, or before it, -1, which says whether there's one, and to the message.
+interface NoticesKeys {
+  onStep: (by: 1 | -1) => boolean;
+  onMessage: () => void;
+}
+
+// Does what the command does there: past the last, moves focus to the message under it.
+export function noticesCommand(
+  command: CommandIn<"notices">,
+  { onStep, onMessage }: NoticesKeys,
+): void {
+  if (command === "up") {
+    onStep(-1);
+  } else if (!onStep(1)) {
+    onMessage();
+  }
 }

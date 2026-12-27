@@ -2,34 +2,83 @@ import { expect, test } from "vitest";
 
 import type { Verdict } from "../shared/posting";
 import type { ListPlace } from "./list-focus";
-import { messageCommand, verdictCommand } from "./review-commands";
+import { messageCommand, noticesCommand, verdictCommand } from "./review-commands";
 
-// What a key does in the review's message, with the caret at its end or not, and whether it's handled.
-function inMessage(command: "submit" | "intoList", isAtEnd: boolean): [boolean, string[]] {
+type InMessage = Parameters<typeof messageCommand>;
+
+// What a key does in the review's message, by where the caret is, and whether it's handled.
+function inMessage(
+  command: InMessage[0],
+  at: Partial<Pick<InMessage[1], "isAtEnd" | "isUnderNotices">> = {},
+): [boolean, string[]] {
   const done: string[] = [];
 
   const isHandled = messageCommand(command, {
-    isAtEnd,
+    isAtEnd: false,
+    isUnderNotices: false,
+    ...at,
     onSubmit: () => {
       done.push("submitted");
     },
     onList: () => {
       done.push("moved on");
     },
+    onNotices: () => {
+      done.push("moved up");
+    },
   });
 
   return [isHandled, done];
 }
 
-test("in the review's message, Enter presses its first button wherever the caret is, and ↓ moves on from its end alone", () => {
-  expect([inMessage("submit", true), inMessage("submit", false)]).toStrictEqual([
+test("in the review's message, Enter presses its first button wherever the caret is, ↓ moves on from its end alone, and ↑ up from its start alone, to what's said over it", () => {
+  const ends = { isAtEnd: true, isUnderNotices: true };
+
+  expect([inMessage("submit", ends), inMessage("submit")]).toStrictEqual([
     [true, ["submitted"]],
     [true, ["submitted"]],
   ]);
-  expect([inMessage("intoList", true), inMessage("intoList", false)]).toStrictEqual([
+  expect([
+    inMessage("intoList", { isAtEnd: true }),
+    inMessage("intoList", { isUnderNotices: true }),
+  ]).toStrictEqual([
     [true, ["moved on"]],
     [false, []],
   ]);
+  expect([
+    inMessage("intoNotices", { isUnderNotices: true }),
+    inMessage("intoNotices", { isAtEnd: true }),
+  ]).toStrictEqual([
+    [true, ["moved up"]],
+    [false, []],
+  ]);
+});
+
+// What a key does in what's said over the message, by whether there's more to press that way.
+function inNotices(command: "up" | "down", hasNext: boolean): (number | "message")[] {
+  const done: (number | "message")[] = [];
+
+  noticesCommand(command, {
+    onStep: (by) => {
+      done.push(by);
+
+      return hasNext;
+    },
+    onMessage: () => {
+      done.push("message");
+    },
+  });
+
+  return done;
+}
+
+test("in what's said over the message, ↓ and ↑ move from one thing to press to another, and ↓ from the last to the message, and ↑ from the first nowhere", () => {
+  expect([
+    inNotices("down", true),
+    inNotices("down", false),
+    inNotices("up", true),
+    inNotices("up", false),
+  ]).toStrictEqual([[1], [1, "message"], [-1], [-1]]);
 });
 
 const verdicts: readonly Verdict[] = ["COMMENT", "APPROVE", "REQUEST_CHANGES"];

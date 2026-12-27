@@ -1,5 +1,5 @@
-import { keyed } from "./key-hints";
-import type { Hint } from "./key-hints";
+import { hinted, keyed } from "./key-hints";
+import type { Hint, InReview } from "./key-hints";
 import { chordText } from "./keymap";
 import type { Submits } from "./review-submits";
 
@@ -21,12 +21,18 @@ function submittingOther({ second }: Submits, mac: boolean): Hint[] {
   return second === undefined ? [] : keyed("review", ["submitOther"], second, mac);
 }
 
-// What pressing a button of the review does, and Escape while it has focus, and whether it's in its footer,
-// from which a key moves focus up.
+// What pressing a button of the review does, and Escape while it has focus, where that isn't what it does
+// anywhere in the review, and where it is, whose keys move focus on from it.
 export interface Pressed {
   does: string;
-  leaves: string;
-  movesUp: boolean;
+  leaves?: string | undefined;
+  among: "footer" | "notices";
+}
+
+// What's over the review's message, and under it, if anything keys move to is.
+interface Beside {
+  over: string | undefined;
+  under: string | undefined;
 }
 
 // The keys that work with focus in each place of the review but what it lists, as hintsIn has the panel's.
@@ -36,15 +42,16 @@ export const hintsInReview = {
     ...(submits.first === undefined ? [] : keyed("review", ["submit"], submits.first, mac)),
     ...submittingOther(submits, mac),
   ],
-  // Its message, whose Enter presses the first, and what's under it, if anything keys move to is.
-  message: (submits: Submits, under: string | undefined, mac: boolean): Hint[] => [
+  // Its message, whose Enter presses the first.
+  message: (submits: Submits, { over, under }: Beside, mac: boolean): Hint[] => [
     ...entering(submits.first, mac),
     ...submittingOther(submits, mac),
     { keys: chordText({ ...enter, shift: true }, mac), does: "New line" },
     ...(under === undefined ? [] : keyed("message", ["intoList"], under, mac)),
+    ...(over === undefined ? [] : keyed("message", ["intoNotices"], over, mac)),
     leaving("Close", mac),
   ],
-  // Its verdict, by the same.
+  // Its verdict, by the same, and what's under that.
   verdict: (submits: Submits, under: string | undefined, mac: boolean): Hint[] => [
     ...entering(submits.first, mac),
     ...submittingOther(submits, mac),
@@ -55,11 +62,11 @@ export const hintsInReview = {
   ],
   // One of its buttons, or a link in it, with the keys that press its first button and its second, but for
   // the one it is.
-  button: ({ does, leaves, movesUp }: Pressed, submits: readonly Hint[], mac: boolean): Hint[] => [
+  button: ({ does, leaves, among }: Pressed, review: InReview, mac: boolean): Hint[] => [
     ...entering(does, mac),
-    ...submits.filter((submit) => submit.does !== does),
-    ...(movesUp ? keyed("footer", ["up"], "Move", mac) : []),
-    leaving(leaves, mac),
+    ...review.submits.filter((submit) => submit.does !== does),
+    ...hinted(among, ["down", "up"], "Move", mac),
+    leaving(leaves ?? review.leaves, mac),
   ],
   // The question asked before it's posted, by what the button that answers it says.
   question: (answers: string, mac: boolean): Hint[] => [

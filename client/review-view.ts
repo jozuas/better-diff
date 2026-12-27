@@ -153,7 +153,8 @@ export function reviewView({ unsaved, ...pending }: Given): ReviewView {
   const starts = destinationsOf(whose.kind, hasComments);
   const messageTo = given ?? startsTo(whose, starts);
   const goes = given === undefined ? starts : destinationsTo(given, whose, hasComments);
-  const refused = refusedSaid(shown, verdict);
+  // While it's on its way, what it had is gone, and it needs nothing.
+  const refused = trying.sending ? undefined : refusedSaid(shown, verdict);
 
   return {
     ...goes,
@@ -177,7 +178,7 @@ export function reviewView({ unsaved, ...pending }: Given): ReviewView {
     notices: noticesNow(shown),
     refusals: (option) => refusalIn(whose, state, option),
     refused,
-    needs: needsNow(shown, goes.primary, refused),
+    needs: trying.sending ? undefined : needsNow(shown, goes.primary, refused),
     agentNotes: [
       ...misaddressed(given, "agent"),
       ...repliesStay(replies.length, pullRequest),

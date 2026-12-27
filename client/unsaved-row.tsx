@@ -4,7 +4,7 @@ import { useContext, useId, useLayoutEffect, useRef } from "react";
 import { View } from "react-native";
 
 import { useBarFocus } from "./bar-focus";
-import { SubmitHintsContext } from "./hint-store";
+import { InReviewContext } from "./hint-store";
 import { Hoverable } from "./hoverable";
 import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
@@ -42,7 +42,7 @@ export function UnsavedRow({
   const id = useId();
   const element = useRef<View>(null);
   const { focused, handlers } = useBarFocus(id);
-  const submits = useContext(SubmitHintsContext);
+  const review = useContext(InReviewContext);
 
   useLayoutEffect(
     () =>
@@ -77,7 +77,7 @@ export function UnsavedRow({
       style={styles.row}
       {...handlers}
     >
-      <Hinted focused={focused} hints={() => hintsIn.unsavedItem(submits, onMac())} />
+      <Hinted focused={focused} hints={() => hintsIn.unsavedItem(review, onMac())} />
       <Hoverable
         accessibilityRole="button"
         accessibilityLabel="Go on writing"

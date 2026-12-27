@@ -74,7 +74,7 @@ function AgentButton({ sent, notes, theme, ...which }: AgentButtonProps): ReactE
 
   return (
     <>
-      <TabStop does={sendLabel} movesUp>
+      <TabStop does={sendLabel} among="footer">
         <TextButton
           buttonRef={button}
           label={sendLabel}
@@ -119,7 +119,7 @@ function PostButton({ label, focus, ...props }: PostButtonProps): ReactElement {
   );
 
   return (
-    <TabStop does={label} movesUp>
+    <TabStop does={label} among="footer">
       <TextButton buttonRef={button} label={label} accessibilityLabel={label} {...props} />
     </TabStop>
   );

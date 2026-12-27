@@ -16,9 +16,9 @@ const shown = { list: "files", markable: true } as const;
 const beside = { ...shown, moves: true, files: true };
 const nothing = on([]);
 
-// A hunk with unchanged lines above it, and in its lines, others beside it, on both sides.
+// A hunk with unchanged lines above it, and in its lines, on the new side, others beside it, on both sides.
 const hunk = { ...shown, more: true, moreFile: true };
-const lines = { commentable: true, widens: true, moves: true, crosses: true };
+const lines = { commentable: true, widens: true, moves: true, crosses: "old" } as const;
 
 test("a file's bar has its actions' keys, once its diff is read, and E while it shows or hides the diff", () => {
   const { untracked } = fileActions;
@@ -107,7 +107,7 @@ test("a hunk's selected lines have their actions' keys, and those that comment o
     "↓ ↑: Move",
     ...reviewing,
     "Shift+↓ Shift+↑: Select",
-    "← →: Side",
+    "←: Side",
     "Esc: Hunk",
     "V: Reviewed",
     "Shift+Enter: Stage File",
@@ -122,7 +122,6 @@ test.each([
   ["commentable", "M: Comment"],
   ["moves", "↓ ↑: Move"],
   ["widens", "Shift+↓ Shift+↑: Select"],
-  ["crosses", "← →: Side"],
 ])("a hunk's selected lines have the key that needs it only where they're %s: %s", (need, hint) => {
   const keys = { part: nothing, file: undefined, ...hunk };
   const all = said(diffHintsIn.lines(keys, lines, false));
@@ -130,6 +129,19 @@ test.each([
   expect(said(diffHintsIn.lines(keys, { ...lines, [need]: false }, false))).toStrictEqual(
     all.filter((each) => each !== hint),
   );
+});
+
+test("a hunk's selected lines cross to the side that has lines, and from the removed one, the key that would cross from the other goes back to the hunk", () => {
+  const { crosses: across, ...inline } = lines;
+  const keys = { part: nothing, file: undefined, ...hunk };
+
+  expect(
+    ([across, "new", undefined] as const).map((crosses) =>
+      said(diffHintsIn.lines(keys, { ...inline, crosses }, false)).filter((hint) =>
+        /: (?:Side|Hunk)$/u.test(hint),
+      ),
+    ),
+  ).toStrictEqual([["←: Side", "Esc: Hunk"], ["→: Side", "← Esc: Hunk"], ["Esc: Hunk"]]);
 });
 
 test("a hunk, and its lines, have E only with unchanged lines above it to show or hide, and ⇧E only with any in the file", () => {

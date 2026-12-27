@@ -8,7 +8,7 @@ import { discarded, editorKeyUp, messageTyped } from "./comments";
 import type { Sending } from "./feedback-sending";
 import type { CommentKey } from "./focus-into";
 import { focusedElement, returnerTo } from "./focus-return";
-import { SubmitHintsContext } from "./hint-store";
+import { InReviewContext } from "./hint-store";
 import { isHeldEnter } from "./key-events";
 import { useCommands, useContextMenu, useKeys, useKeyUp, useTabRound } from "./keyboard";
 import type { CommandIn } from "./keymap";
@@ -16,6 +16,7 @@ import { listFocus } from "./list-focus";
 import type { ListFocus } from "./list-focus";
 import { panelPosition } from "./menu";
 import type { Rect } from "./menu";
+import { canPressAny } from "./posting-told";
 import type { ListedThread } from "./pull-threads";
 import { discardReview } from "./questions";
 import type { Questions } from "./questions";
@@ -29,7 +30,7 @@ import type { Showing } from "./review-lists";
 import { Notices } from "./review-notices";
 import type { Posting, PostingProps } from "./review-posting";
 import { useReviewStyles } from "./review-styles";
-import { canPress, orderOf, submitHints, submitReview, writingHints } from "./review-submits";
+import { canPress, inReview, orderOf, submitReview, writingHints } from "./review-submits";
 import { isDiscardable } from "./review-text";
 import type { ReviewView } from "./review-view";
 import { VerdictChoice } from "./verdict-choice";
@@ -94,7 +95,7 @@ function useSubmitting({ view, asking, sent, questions, focus }: SubmittingProps
   function ask(stays: boolean): void {
     setTakesFocus(!stays);
     back.current = returnerTo(focusedElement(), () => {
-      focus.backTo("post");
+      focus.to("post");
     });
   }
 
@@ -151,6 +152,7 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
   const now = { asked, isSendable: !sent.choice.unsendable };
   const discardable = !attempts.sending && isDiscardable(props, message);
 
+  const hasNotices = canPressAny(view.notices, attempts.last);
   const order = orderOf(view.takesVerdict, listing.places, canPress(view, now, discardable));
 
   // From where the user writes, or chooses the verdict, focus stays there.
@@ -185,7 +187,7 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
   });
 
   return (
-    <SubmitHintsContext value={submitHints(view, now, onMac())}>
+    <InReviewContext value={inReview(view, now, onMac())}>
       <Modal transparent visible onRequestClose={onClose}>
         <View
           nativeID={dialog}
@@ -207,6 +209,7 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
               attempts.onDismiss();
             }}
             onShowThread={showThread}
+            focus={focus}
             theme={theme}
           />
           <MessageBox
@@ -220,8 +223,14 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
             onList={() => {
               focus.to(order[0] ?? "message");
             }}
+            hasNotices={hasNotices}
+            onNotices={() => {
+              focus.to("notices");
+            }}
             focus={focus}
-            hints={() => writingHints("message", view, { ...now, next: order[0] }, onMac())}
+            hints={() =>
+              writingHints("message", view, { ...now, hasNotices, next: order[0] }, onMac())
+            }
             theme={theme}
           />
           {view.takesVerdict ? (
@@ -306,6 +315,6 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
           onPress={onClose}
         />
       </Modal>
-    </SubmitHintsContext>
+    </InReviewContext>
   );
 }

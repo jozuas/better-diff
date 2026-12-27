@@ -231,6 +231,23 @@ test("while the review's on its way, it says where to, and asks nothing", () => 
   expect([posting.asks, sending.asks]).toStrictEqual(["never", "never"]);
 });
 
+test("the review needs nothing while it's on its way, though what it had is gone by then", () => {
+  const trying = { ...commenting, sending: true };
+  const emptied = { comments: [], state: nothing, trying };
+
+  expect(
+    [
+      viewOf(emptied),
+      viewOf({ ...emptied, whose: own }),
+      viewOf({ ...emptied, whose: own, messageTo: "agent" }),
+    ].map(({ refused, needs }) => [refused, needs]),
+  ).toStrictEqual([
+    [undefined, undefined],
+    [undefined, undefined],
+    [undefined, undefined],
+  ]);
+});
+
 test("the review says what came of the last try, unless something keeps it from being posted", () => {
   const last = {
     severity: "warning",
