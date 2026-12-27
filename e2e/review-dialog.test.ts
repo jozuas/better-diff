@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { pullThread, threadsRead } from "../test/pull-threads";
+import { threadsRead } from "../test/pull-threads";
 import { commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
 import { hint } from "./keyboard";
@@ -25,13 +25,13 @@ import {
   review,
   sendButton,
 } from "./review";
-import { onSide, pendingReply, reply } from "./threads";
+import { onSide, pendingReply, reply, threadBy } from "./threads";
 
 // The branch's pull request, someone else's, with a thread by grace on the line `delta`.
 async function onThreaded(page: Page): Promise<OnPull> {
   const pull = await onPull(page, {
-    read: threadsRead({ threads: [pullThread()] }),
-    threadPlaces: [["t1", onSide("new", 5)]],
+    read: threadsRead({ threads: [threadBy("grace")] }),
+    threadPlaces: [["grace", onSide("new", 5)]],
     post: () => ({
       kind: "stopped",
       why: "pending",
