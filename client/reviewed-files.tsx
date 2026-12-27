@@ -64,6 +64,7 @@ export function ReviewedFiles({ children, ...props }: ReviewedFilesProps): React
 
       void pressReviewed(group, paths, {
         ...now,
+        marks: now.review.marks,
         shownDiff: (file) => shownDiffs.get(shownFileKey(file)),
         marking,
         mark: async (input) => {

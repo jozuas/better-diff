@@ -1,8 +1,9 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { commentBody, mark, reviewChange, reviewComments } from "../test/comments";
+import { commentBody, reviewChange, reviewComments } from "../test/comments";
 import { lineText } from "../test/line-texts";
+import { mark } from "../test/marks";
 import { markedAs, reviewBefore } from "../test/review-before";
 import {
   changedBy,
@@ -251,7 +252,7 @@ test("files marked are marked after those marked before, each once as each versi
   );
 });
 
-test("files unmarked aren't marked as any version, and the others stay as they were", () => {
+test("files unmarked by an earlier version of Better Diff aren't marked as any version, and the others stay as they were", () => {
   fc.assert(
     fc.property(reviewBefore, fc.array(mark, { maxLength: 2 }), (before, some) => {
       const paths = some.map(({ path }) => path);
@@ -261,6 +262,32 @@ test("files unmarked aren't marked as any version, and the others stay as they w
       expect(others).toStrictEqual(unchanged);
       expect(marks).toStrictEqual(earlier.filter(({ path }) => !paths.includes(path)));
     }),
+  );
+});
+
+test("files unmarked are no longer marked as they were where that was done, and stay marked as they've been since", () => {
+  fc.assert(
+    fc.property(
+      reviewBefore,
+      fc.uniqueArray(mark, { selector: markedAs, maxLength: 3 }),
+      fc.subarray(["a.txt", "b.txt"]),
+      (before, since, paths) => {
+        const marksSince = since.map((each) => ({ ...each, version: `since ${each.version}` }));
+        const shown = before.marks.map((each) => ({ ...each, path: "a.txt" }));
+        const others = shown.map((each) => ({ ...each, path: "b.txt" }));
+        const all = { ...before, marks: [...shown, ...others, ...marksSince] };
+        const unmark = { kind: "unmark" as const, paths, marks: [...shown, ...others] };
+
+        expect(changedBy(all, [unmark])).toStrictEqual({
+          ...before,
+          marks: [
+            ...shown.filter(() => !paths.includes("a.txt")),
+            ...others.filter(() => !paths.includes("b.txt")),
+            ...marksSince,
+          ],
+        });
+      },
+    ),
   );
 });
 

@@ -7,11 +7,12 @@ import type { NumberedLine } from "../client/lines";
 import { versionOf } from "../client/numbering";
 import type { Numbering } from "../client/numbering";
 import type { diffRpc } from "../shared/diff";
-import type { Mark, ReviewChange } from "../shared/review";
+import type { ReviewChange } from "../shared/review";
 import { review } from "../shared/review";
 import { addressee, asideChange } from "./aside";
 import { filePath } from "./file-names";
 import { hunkLines } from "./hunk-lines";
+import { markChange } from "./marks";
 import { mergeBase } from "./merge-base";
 import { branch, keptByBranch, reviewedWorktree, seenThread } from "./review-parts";
 
@@ -91,17 +92,6 @@ export const keptComment = review.shape.comments.element;
 // A comment's id, few, so that changes are often of the same comment.
 const commentId = fc.integer({ min: 1, max: 20 });
 
-// A file marked as reviewed, as one of few versions, so that a file's often marked as it was before,
-// or again as another.
-export const mark: fc.Arbitrary<Mark> = fc.record(
-  {
-    path,
-    version: fc.constantFrom("100644 1111aaaa", "100644 2222bbbb", "none"),
-    kept: fc.constantFrom("7777aaaa", "8888bbbb"),
-  },
-  { requiredKeys: ["path", "version"], noNullPrototype: true },
-);
-
 // Any change of a review, as a view makes it.
 export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
   reviewComment.map((comment): ReviewChange => ({ kind: "add", comment })),
@@ -148,14 +138,7 @@ export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
     },
     { requiredKeys: ["kind", "comments", "message"], noNullPrototype: true },
   ),
-  fc.record(
-    { kind: fc.constant("mark" as const), marks: fc.array(mark, { maxLength: 3 }) },
-    { noNullPrototype: true },
-  ),
-  fc.record(
-    { kind: fc.constant("unmark" as const), paths: fc.array(path, { maxLength: 2 }) },
-    { noNullPrototype: true },
-  ),
+  markChange,
   fc.record({ kind: fc.constant("seen" as const), thread: seenThread }, { noNullPrototype: true }),
   asideChange,
 );

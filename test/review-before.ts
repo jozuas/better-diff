@@ -2,7 +2,8 @@ import * as fc from "fast-check";
 
 import type { Mark, Review } from "../shared/review";
 import { addressee, asideMessage } from "./aside";
-import { commentBody, mark, reviewComments } from "./comments";
+import { commentBody, reviewComments } from "./comments";
+import { mark } from "./marks";
 import { reviewedOn, reviewedWorktree } from "./review-parts";
 
 // A review with comments, of worktrees reviewed before, if any was.

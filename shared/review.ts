@@ -192,9 +192,15 @@ export const reviewChange = z.discriminatedUnion("kind", [
   // One that came late the review's own, which takes its place among those that did, and one deleted.
   z.object({ kind: z.literal("useLate"), message: lateMessage }),
   z.object({ kind: z.literal("deleteLate"), message: lateMessage }),
-  // Files marked as reviewed, as they are, and those at the paths unmarked, however they were.
+  // Files marked as reviewed, as they are, and those at the paths unmarked, however they were marked where
+  // it was done, by the marks there, so that one marked since elsewhere stays so. An earlier version of
+  // Better Diff doesn't give those.
   z.object({ kind: z.literal("mark"), marks }),
-  z.object({ kind: z.literal("unmark"), paths: z.array(z.string()) }),
+  z.object({
+    kind: z.literal("unmark"),
+    paths: z.array(z.string()),
+    marks: marks.exactOptional(),
+  }),
   // A resolved thread the viewer's been on, as it is, or one they resolve.
   z.object({ kind: z.literal("seen"), thread: seenThread }),
 ]);
@@ -304,14 +310,11 @@ function sentFrom(
   return reviewedAs({ ...left, marks: marksNow }, branch ?? null, reviewed ?? "none");
 }
 
-// The marks with those made after them, each file's of a version once, as many as a workspace keeps.
-function markedAlso(before: readonly Mark[], made: readonly Mark[]): Mark[] {
-  const again = new Set(made.map(({ path, version }) => JSON.stringify([path, version])));
+// The marks without those of the same files as the others, each at the same version.
+function marksWithout(marksNow: readonly Mark[], others: readonly Mark[]): Mark[] {
+  const without = new Set(others.map(({ path, version }) => JSON.stringify([path, version])));
 
-  return [
-    ...before.filter(({ path, version }) => !again.has(JSON.stringify([path, version]))),
-    ...made,
-  ].slice(-marksKept);
+  return marksNow.filter(({ path, version }) => !without.has(JSON.stringify([path, version])));
 }
 
 // The review once files are marked, or unmarked.
@@ -319,12 +322,20 @@ function remarked(
   current: Review,
   change: Extract<ReviewChange, { kind: "mark" | "unmark" }>,
 ): Review {
+  if (change.kind === "mark") {
+    const kept = [...marksWithout(current.marks, change.marks), ...change.marks].slice(-marksKept);
+
+    return { ...current, marks: kept };
+  }
+
+  const unmarked = change.marks ?? current.marks;
+
   return {
     ...current,
-    marks:
-      change.kind === "mark"
-        ? markedAlso(current.marks, change.marks)
-        : current.marks.filter(({ path }) => !change.paths.includes(path)),
+    marks: marksWithout(
+      current.marks,
+      unmarked.filter(({ path }) => change.paths.includes(path)),
+    ),
   };
 }
 

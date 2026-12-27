@@ -303,6 +303,8 @@ function unmarkedSaid(count: number): string {
 // What pressing Reviewed acts with.
 export interface Marker {
   marked: MarkedFiles;
+  // The marks that the workspace keeps, as the view shows them.
+  marks: readonly Mark[];
   // The uncommitted files that are submodules, or repositories inside the worktree, once they're
   // listed.
   repositories: Partial<Record<GroupName, Repositories[keyof Repositories]>> | undefined;
@@ -386,7 +388,11 @@ export async function pressReviewed(
 
   if (unmarked.length === 0 && already.length > 0) {
     marking.end(marking.files().filter(({ path }) => already.includes(path)));
-    marker.onChange({ kind: "unmark", paths: already });
+    marker.onChange({
+      kind: "unmark",
+      paths: already,
+      marks: marker.marks.filter(({ path }) => already.includes(path)),
+    });
     marker.say(unmarkedSaid(already.length));
   } else if (to !== undefined && unmarked.length > 0) {
     await mark(group, unmarked, to, marker);

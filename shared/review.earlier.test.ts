@@ -1,7 +1,8 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { commentBody, mark, needsBranch, reviewChange, reviewComments } from "../test/comments";
+import { commentBody, needsBranch, reviewChange, reviewComments } from "../test/comments";
+import { mark } from "../test/marks";
 import { reviewedWorktree } from "../test/review-parts";
 import { review as earlierSchema } from "../test/review-schema-75321cb";
 import { changedBy, review as reviewSchema } from "./review";

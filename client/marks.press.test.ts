@@ -63,6 +63,14 @@ test("those that listen hear each time the files being marked change, and only t
   expect(heard).toHaveBeenCalledTimes(3);
 });
 
+// The marks the workspace keeps, two of them of one file.
+const marksKept = [
+  { path: "a", version: "100644 1111" },
+  { path: "a", version: "100644 2222" },
+  { path: "b", version: "none" },
+  { path: "c", version: "100644 3333" },
+];
+
 type Made = Awaited<ReturnType<Marker["mark"]>>;
 
 interface Recorded {
@@ -94,6 +102,7 @@ function markerOf(marked: MarkedFiles, given: Partial<Marker> = {}): Recorded {
     },
     marker: {
       marked,
+      marks: marksKept,
       repositories: undefined,
       committed: undefined,
       hideWhitespace: true,
@@ -199,7 +208,9 @@ test("pressing Reviewed on several files marks those that aren't marked yet, or 
   void pressReviewed("modified", ["a", "b"], all.marker);
 
   expect(some.done).toMatchObject([{ files: [{ path: "b" }] }]);
-  expect(all.done).toStrictEqual([{ kind: "unmark", paths: ["a", "b"] }]);
+  expect(all.done).toStrictEqual([
+    { kind: "unmark", paths: ["a", "b"], marks: marksKept.slice(0, 3) },
+  ]);
   expect(all.marker.marking.files()).toStrictEqual([]);
 });
 
@@ -304,7 +315,7 @@ test("a file unmarked while it's being marked stays unmarked, and only that's re
   answer({ marks: [markOf(a)], stale: [] });
   await pressed;
 
-  expect(done.slice(1)).toStrictEqual([{ kind: "unmark", paths: ["a"] }]);
+  expect(done.slice(1)).toMatchObject([{ kind: "unmark", paths: ["a"] }]);
   expect(said).toStrictEqual(["Not reviewed any more"]);
 });
 
@@ -322,7 +333,7 @@ test("a file unmarked in one group is no longer being marked in another, nor is 
   await pressed;
 
   expect(marker.marking.files()).toStrictEqual(left);
-  expect(done.slice(1)).toStrictEqual([
+  expect(done.slice(1)).toMatchObject([
     { kind: "unmark", paths: ["a"] },
     { kind: "mark", marks: [markOf(b)] },
   ]);

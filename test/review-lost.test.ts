@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { commentBody } from "./comments";
 import { devicesOn, goOn } from "./devices";
 import type { Device } from "./devices";
+import { marked } from "./marking";
 import { inTurn } from "./review-writes";
 import { reviewed, textsIn } from "./reviewing";
 import type { Doing, Done } from "./reviewing";
@@ -16,6 +17,7 @@ type Step = { on: number } & (
   | { does: "review"; doing: Doing }
   | { does: "replies"; doing: DoingReplies }
   | { does: "connect"; network: Parameters<Device["connect"]>[0] }
+  | { does: "mark" | "unmark"; path: string }
   | { does: "reload"; arrives: boolean }
   | { does: "arrive" | "hear" }
 );
@@ -89,6 +91,14 @@ function step(devices: number, ...more: Doing["kind"][]): fc.Arbitrary<Step> {
     },
     {
       weight: 1,
+      arbitrary: fc.record({
+        on,
+        does: fc.constantFrom("mark" as const, "unmark" as const),
+        path: fc.constantFrom("a.txt", "b.txt"),
+      }),
+    },
+    {
+      weight: 1,
       arbitrary: fc.record({ on, does: fc.constant("reload" as const), arrives: fc.boolean() }),
     },
     {
@@ -106,6 +116,10 @@ function doneOn(device: Device, each: Step, at: number): Done {
 
   if (each.does === "replies") {
     return replied(device.replies(), each.doing, at);
+  }
+
+  if (each.does === "mark" || each.does === "unmark") {
+    return marked(device.review(), each, at);
   }
 
   if (each.does === "connect") {
@@ -155,7 +169,7 @@ async function happen(count: number, steps: readonly Step[]) {
   };
 }
 
-test("nothing written in a review, or in reply to its pull request's threads, on either of two devices is lost, but what was deleted, replaced or sent where it showed, whatever order the host hears of it in, as either's cut off from it, and reloads", async () => {
+test("nothing written in a review, or in reply to its pull request's threads, and no file marked as reviewed, on either of two devices is lost, but what was deleted, replaced, sent or unmarked where it showed, whatever order the host hears of it in, as either's cut off from it, and reloads", async () => {
   await fc.assert(
     fc.asyncProperty(
       fc.array(step(2, "deleteLate"), { maxLength: 30, size: "max" }),

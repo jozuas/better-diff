@@ -159,14 +159,15 @@ export function reviewed(
   return { gone: [picked.body], made: [text] };
 }
 
-// All that the review and the replies say, in the order of the words.
+// All that the review and the replies say, and the versions marked as reviewed, in the order of the words.
 export function textsIn(
-  { comments, message, aside = [], late = [] }: Review,
+  { comments, message, marks, aside = [], late = [] }: Review,
   replies: readonly Reply[],
 ): string[] {
   return [
     ...[...comments, ...replies].map(({ body }) => body),
     ...[...aside, ...late].map(({ text }) => text),
+    ...marks.map(({ version }) => version),
     message,
   ]
     .filter((text) => text !== "")
