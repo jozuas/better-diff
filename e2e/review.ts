@@ -38,6 +38,13 @@ export async function startComment(page: Page, text: string): Promise<void> {
   await button(page, "Add review comment").click();
 }
 
+// Saves what's being written with Enter, and waits for long enough that what's typed next isn't typed
+// on, which does nothing.
+export async function saveWithEnter(page: Page): Promise<void> {
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(600);
+}
+
 // The lines of the branch's diff of `a.txt` as commitTwice commits it, as a review of the branch sends
 // them around one.
 export const committedLines = [

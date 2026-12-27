@@ -33,6 +33,19 @@ test("a comment has the keys that edit it and delete it, and then those that mov
   ]);
 });
 
+test("where a comment's written, the keys save it, start a new line and leave it, or discard it once that's asked", () => {
+  expect(said(hintsIn.editor("Comment", false, false))).toStrictEqual([
+    "Enter: Comment",
+    "Shift+Enter: New line",
+    "Esc: Cancel",
+  ]);
+  expect(said(hintsIn.editor("Save", true, true))).toStrictEqual([
+    "↩: Save",
+    "⇧↩: New line",
+    "Esc: Discard draft",
+  ]);
+});
+
 test("a comment the review lists has the keys that edit it, delete it and discard the review, and then those that move focus on from it", () => {
   expect(said(hintsIn.reviewItem(false))).toStrictEqual([
     "Enter: Edit",

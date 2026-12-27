@@ -20,7 +20,7 @@ const unstaging = "In STAGED, the keys that stage or discard unstage instead";
 
 // The keys that write a comment, or the review's message, which are Paseo's message box's.
 const writing =
-  "In a comment being written, Enter saves it, Shift+Enter starts a new line, and Escape cancels it. In the review's message, Enter does what Send feedback does";
+  "In a comment being written, Enter saves it, Shift+Enter starts a new line, and Escape cancels it, once it's asked where that loses what's written. In the review's message, Enter does what Send feedback does";
 
 // The panel's keys, by where focus is, as Better Diff's page in Paseo's settings lists them.
 export const keyList: readonly KeySection[] = [

@@ -12,6 +12,7 @@ import {
   deleteButton,
   editor,
   pending,
+  saveWithEnter,
 } from "./review";
 
 // Comments on two lines of `a.txt`, one that names each, and then on one of `b.txt`, whose diff
@@ -103,7 +104,7 @@ test("with focus on a comment, Enter edits it, and focus goes back to it once th
   await page.keyboard.press("Shift+ArrowDown");
   await page.keyboard.press("m");
   await page.keyboard.type("Why uppercase?");
-  await page.keyboard.press("Enter");
+  await saveWithEnter(page);
 
   await expect(hunkBar(page, "a.txt")).toBeFocused();
 
@@ -126,6 +127,7 @@ test("with focus on a comment, Enter edits it, and focus goes back to it once th
 
   await page.keyboard.press("Enter");
   await editor(page).fill("Never mind");
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
   await expect(pending(page, "Why so loud?")).toBeFocused();

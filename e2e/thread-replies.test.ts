@@ -59,7 +59,7 @@ test("a reply's written at the thread's end, shows there as pending, though it's
     ]);
 });
 
-test("Cancel leaves a reply being written, and one being edited as it was", async ({
+test("Cancel leaves a reply being written, and one being edited as it was, once it's asked", async ({
   app,
   page,
   repository,
@@ -75,12 +75,14 @@ test("Cancel leaves a reply being written, and one being edited as it was", asyn
   await buttonIn(pendingReply(shown, "So it's heard"), "Edit reply").click();
   await replyEditor(page).fill("Never mind");
   await buttonIn(shown, "Cancel reply").click();
+  await buttonIn(shown, "Discard draft?").click();
 
   await expect(pendingReply(shown, "So it's heard")).toBeVisible();
 
   await buttonIn(shown, "Reply to thread").click();
   await replyEditor(page).fill("Never mind");
   await buttonIn(shown, "Cancel reply").click();
+  await buttonIn(shown, "Discard draft?").click();
 
   await expect(replyEditor(page)).toHaveCount(0);
   await expect(button(page, "Review (1)")).toBeVisible();

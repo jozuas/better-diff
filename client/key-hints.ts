@@ -315,6 +315,13 @@ export const hintsIn = {
     ...keyed("comment", ["toLines"], "Lines", mac),
     ...anywhere(mac),
   ],
+  // Where a comment or a reply is written, by what its button that saves it says, and whether it asks
+  // before it's left.
+  editor: (saves: string, asks: boolean, mac: boolean): Hint[] => [
+    { keys: chordText({ key: "Enter" }, mac), does: saves },
+    { keys: chordText({ key: "Enter", shift: true }, mac), does: "New line" },
+    { keys: chordText({ key: "Escape" }, mac), does: asks ? "Discard draft" : "Cancel" },
+  ],
   // A comment the review lists.
   reviewItem: (mac: boolean): Hint[] => [
     ...keyed("reviewItem", ["edit"], "Edit", mac),

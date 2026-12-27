@@ -84,6 +84,7 @@ test("a comment is saved with Enter, unless it's only whitespace, Shift+Enter st
   await startComment(page, "kept");
   await editor(page).fill("Never mind");
   await button(page, "Cancel review comment").click();
+  await button(page, "Discard draft?").click();
 
   await expect(editor(page)).toBeHidden();
   await expect(pending(page, "Never mind")).toBeHidden();

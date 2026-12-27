@@ -43,6 +43,7 @@ function EditedComment({ comment, editing, review, theme }: EditedCommentProps):
     <CommentEditor
       review={review}
       target={editing.target}
+      kept={editing.said}
       onLeave={() => {
         focus.backToComment(comment);
       }}

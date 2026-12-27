@@ -101,7 +101,7 @@ test("a comment edited in the review is edited there, and shows edited under its
   await expect(pending(page, "Keep it lowercase.")).toBeVisible();
 });
 
-test("Escape leaves a comment being edited in the review, and the review stays open", async ({
+test("Escape leaves a comment being edited in the review, once it's asked, and the review stays open", async ({
   app,
   page,
   repository,
@@ -116,6 +116,10 @@ test("Escape leaves a comment being edited in the review, and the review stays o
 
   await opened.getByRole("button", { name: "Edit review comment", exact: true }).click();
   await editor(opened).fill("Changed my mind");
+  await editor(opened).press("Escape");
+
+  await expect(opened.getByRole("button", { name: "Discard draft?", exact: true })).toBeVisible();
+
   await editor(opened).press("Escape");
 
   await expect(editor(opened)).toHaveCount(0);

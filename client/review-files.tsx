@@ -109,6 +109,7 @@ function ListedEditor({
       <CommentEditor
         review={review}
         target={target}
+        kept={review.editing?.said}
         onLeave={() => {
           focus.backTo(comment.id);
         }}

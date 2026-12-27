@@ -94,6 +94,6 @@ test("the sections of keys that stage and discard parts of files say what they d
   expect(infos()).toStrictEqual([
     expect.stringContaining("STAGED"),
     expect.stringContaining("STAGED"),
-    expect.stringContaining("Enter saves it"),
+    expect.stringMatching(/Enter saves it.*Escape cancels it, once it's asked/u),
   ]);
 });

@@ -36,6 +36,7 @@ test("M comments on the selected lines, and focus goes back to them, selected ag
   await page.keyboard.press("m");
   await page.keyboard.type("Never mind");
   await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
 
   await expect(editor(page)).toHaveCount(0);
   await expect(hunkBar(page, "a.txt")).toBeFocused();

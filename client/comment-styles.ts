@@ -61,7 +61,7 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     // The replies pending to a thread.
     replies: { gap: 6 },
     // What replies to a thread, and resolves it, at its end.
-    actions: { flexDirection: "row", gap: 6 },
+    actions: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
     body: { fontSize: fonts.commentText, color: theme.colors.foreground },
     input: {
       minHeight: Math.round(3.5 * fonts.commentText),
@@ -70,7 +70,7 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       color: theme.colors.foreground,
       outlineWidth: 0,
     },
-    buttons: { flexDirection: "row", justifyContent: "flex-end", gap: 6 },
+    buttons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 },
   });
 }
 

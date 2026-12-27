@@ -31,6 +31,8 @@ interface PageMouseEvent {
 export interface PageKeyboardEvent extends KeyEvent {
   readonly isComposing: boolean;
   readonly keyCode: number;
+  // When it was pressed, in milliseconds since the page started.
+  readonly timeStamp: number;
   preventDefault: () => void;
   stopPropagation: () => void;
 }

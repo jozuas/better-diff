@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import { hint, hunkBar, selectionOf, strip } from "./keyboard";
 import { openFile } from "./panel";
-import { changeA, changeAAndB, messageBox, review } from "./review";
+import { changeA, changeAAndB, messageBox, review, saveWithEnter } from "./review";
 import {
   answerGitHub,
   buttonIn,
@@ -90,7 +90,7 @@ test("with focus on a thread, Enter replies, with focus back on it once saved, a
   await page.keyboard.press("Enter");
   await expect(replyEditor(page)).toBeFocused();
   await page.keyboard.type("So it's heard");
-  await page.keyboard.press("Enter");
+  await saveWithEnter(page);
 
   await expect(shown).toBeFocused();
 
