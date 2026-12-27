@@ -122,6 +122,7 @@ test("a screen reader reads out that a comment's saved, and what's asked before 
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
   await hunkBar(page, "a.txt").focus();
   await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("m");
   await page.keyboard.type("Why uppercase?");
   await saveWithEnter(page);

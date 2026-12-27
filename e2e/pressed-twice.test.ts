@@ -81,6 +81,7 @@ test("Backspace pressed twice by a slip on a comment or a reply, or Shift+Backsp
   await page.keyboard.press("Escape");
   await page.keyboard.press("a");
   await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
   await expect(pending(review(page), "Not needed")).toBeFocused();
   await pressTwice(page, "Shift+Backspace");
 
