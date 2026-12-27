@@ -16,6 +16,9 @@ export interface Note {
   isWarning: boolean;
 }
 
+// What's said of a comment whose line none of its file's diffs has now.
+export const goneSaid = "No longer in its diffs";
+
 // How many comments and replies are pending.
 export function pendingCount({ comments, replies }: PendingContents): number {
   return comments.length + replies.length;

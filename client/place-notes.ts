@@ -4,6 +4,7 @@ import type { CommentPlace } from "../shared/posting";
 import { isOnSameLine } from "./being-written";
 import type { Editing, ReviewComment } from "./comments";
 import { placeNote } from "./posting-said";
+import { goneSaid } from "./review-text";
 import type { Note } from "./review-text";
 
 // Where each of some comments goes on the pull request, by its ID, once that's known: null while the
@@ -38,6 +39,14 @@ function noteOf(at: CommentPlace | undefined): Note | undefined {
   return said === undefined ? undefined : { said, isWarning: false };
 }
 
+// What there is to say of it in the box of the comment being written: of one whose line is gone, that
+// too, as the review only says so of a comment whose box doesn't show.
+function writtenNote(at: CommentPlace | undefined): Note | undefined {
+  return at?.kind === "not" && at.why === "gone"
+    ? { said: goneSaid, isWarning: false }
+    : noteOf(at);
+}
+
 // What's known of where comments go.
 interface Placed {
   // Those pending, and where they go.
@@ -58,20 +67,25 @@ export function placeNotes({ comments, places, last, started, writing }: Placed)
   const [first] = started ?? [];
   const startedAt = first?.[1];
 
-  const pending = new Map(
-    comments.flatMap((comment) => {
+  const goes = new Map(
+    comments.map((comment) => {
       const isLast = last !== undefined && isOnSameLine(comment, last.target);
-      const note = noteOf(known.get(comment.id) ?? (isLast ? startedAt : undefined));
 
-      return note === undefined ? [] : [[comment.id, note] as const];
+      return [comment.id, known.get(comment.id) ?? (isLast ? startedAt : undefined)];
     }),
   );
 
-  function writtenNote({ id }: Pick<Editing, "id">): Note | undefined {
-    return id === undefined ? noteOf(startedAt) : pending.get(id);
-  }
+  const pending = new Map(
+    [...goes].flatMap(([id, at]) => {
+      const note = noteOf(at);
 
-  return { pending, written: writing && writtenNote(writing) };
+      return note === undefined ? [] : [[id, note] as const];
+    }),
+  );
+
+  const at = writing?.id === undefined ? startedAt : goes.get(writing.id);
+
+  return { pending, written: writing && writtenNote(at) };
 }
 
 // The panel's, around what shows comments under their lines.

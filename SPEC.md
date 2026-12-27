@@ -628,7 +628,7 @@ So that whoever opens a colleague's branch sees what it's for before how.
   - the pull request's base doesn't have its line, "The pull request's base doesn't have its line",
   - or the pull request's diff doesn't show it, "GitHub takes comments only within three lines of a change".
 
-  It stays pending, and can still go to an agent.
+  It stays pending, and can still go to an agent. One whose line is gone can't be posted, nor sent to one: its box, as the review has for an edit of it, says "No longer in its diffs" rather than where it goes, as the review does of it once it's saved.
 
 - One on several lines is posted on them from the first to the last. Where GitHub can't have them so, as where its diff doesn't show the first, it's posted on the last alone, and the review says so before. But where the first isn't committed or pushed, or the pull request hasn't it, it can't be posted, for the same reason as on that line alone, as what it says may be about that line.
 - The comments and replies posted no longer pend, nor does the message, unless they were changed meanwhile, as with those sent to an agent. What's changed since the last review goes from the review posted then (see Changes since the last review), and the files marked as reviewed stay so.

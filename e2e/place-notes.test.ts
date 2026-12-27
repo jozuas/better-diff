@@ -1,11 +1,15 @@
 import type { CommentPlace } from "../shared/posting";
+import { writeFile } from "../test/repository";
 import { commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
-import { box, button, line } from "./panel";
+import { box, button, line, openFile } from "./panel";
 import { onPull } from "./posting";
-import { changeA, comment, editor, pending, startComment } from "./review";
+import { changeA, comment, editor, openReview, pending, startComment } from "./review";
+import { buttonIn } from "./threads";
 
 const why = "Push its line to post it";
+const goes = "Posted with your review";
+const gone = "No longer in its diffs";
 
 // Where comments go: the last of the lines hasn't been pushed.
 function placeOf({ path, line: number }: { path: string; line: number }): CommentPlace {
@@ -52,6 +56,38 @@ test("a comment that can't be posted says why as it's written, and under what it
 
   await expect(pending(page, "Too loud")).toBeVisible();
   await expect(pending(page, "Too loud")).not.toContainText(why);
+});
+
+test("the box of an edit says where the comment goes while its line is in the diffs, and in the review, that it's no longer in them once it isn't", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  const pull = await onPull(page);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "BRAVO", "Why uppercase?");
+  await buttonIn(pending(page, "Why uppercase?"), "Edit review comment").click();
+
+  await expect(editor(page)).toBeFocused();
+  await expect(page.getByText(goes, { exact: true })).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  pull.change({ placeOf: () => ({ kind: "not", why: "gone" }) });
+  writeFile(repository, "a.txt", "kept\nalpha\nBravo\ncharlie\ndelta\n");
+  await expect(line(page, "Bravo")).toBeVisible();
+
+  const opened = await openReview(page, 1);
+
+  await expect(pending(opened, "Why uppercase?")).toContainText(gone);
+  await buttonIn(pending(opened, "Why uppercase?"), "Edit review comment").click();
+
+  await expect(editor(opened)).toBeFocused();
+  await expect(opened.getByText(gone, { exact: true })).toBeVisible();
+  await expect(page.getByText(goes, { exact: true })).toHaveCount(0);
 });
 
 test("a comment on a branch without a pull request says nothing of posting it", async ({

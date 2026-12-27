@@ -75,6 +75,18 @@ test("the comment being written says where it goes, as the one started does, or 
   expect(writtenAs(nothing)).toBeUndefined();
 });
 
+test("one whose line is gone says so as it's written, new or an edit, though not with it once it's saved, as the review says so where its line would be", () => {
+  const gone = { said: "No longer in its diffs", isWarning: false };
+  const given = { places: [[1, not("gone")]], last: started } as const;
+  const edited = notesOf({ ...given, writing: { id: 1 } });
+
+  expect(edited.written).toStrictEqual(gone);
+  expect([...edited.pending]).toStrictEqual([]);
+  expect(
+    notesOf({ ...given, started: [[1, not("gone")]], writing: started }).written,
+  ).toStrictEqual(gone);
+});
+
 test("a comment just written says at once what it said as it was, until it's known where it goes, and no other does", () => {
   const written = commentOn({ id: 5, line: 5 });
   const saved = [...comments, written, commentOn({ id: 6, line: 5, path: "b.txt" })];

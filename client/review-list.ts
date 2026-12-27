@@ -11,6 +11,7 @@ import type { GroupName, OpenFile } from "./groups";
 import type { NumberedLine } from "./lines";
 import { numberIn } from "./numbering";
 import type { CommentedFile } from "./numbering";
+import { goneSaid } from "./review-text";
 import type { Selected } from "./tab-state";
 
 type Diff = RpcOutput<typeof diffRpc>;
@@ -227,7 +228,7 @@ interface LineNote {
 // diffs has it now, or that it's blank. Nothing while they aren't read.
 export function lineNote({ placed, text }: Pick<ListedComment, "placed" | "text">): LineNote {
   if (placed === "gone") {
-    return { note: "No longer in its diffs", isText: false };
+    return { note: goneSaid, isText: false };
   }
 
   return placed !== "unread" && text.trim() === ""
