@@ -95,7 +95,7 @@ An image in a comment shows as a link, as loading it would tell whoever wrote th
 
 - Paseo's mobile app isn't supported.
 - No git operations beyond staging: fetch, pull and push, commit, amend, checkout, merge, rebase, cherry-pick, revert, stash, and making, renaming or deleting a branch or setting its upstream are planned for v4. Until then, commit from Paseo itself, and a remote branch is as it was last fetched.
-- Only the pull request of the branch checked out can be reviewed, and only one on GitHub. GitHub takes no comment on a line more than three lines from any change of the pull request's, so one stays pending, and can still go to an agent.
+- Only the pull request of the branch checked out can be reviewed, and only one on GitHub. One just opened can take two minutes to show, as Paseo looks for a new one that often. GitHub takes no comment on a line more than three lines from any change of the pull request's, so one stays pending, and can still go to an agent.
 - No commit graph, tags in the pickers, or history of one file.
 - Merge conflicts aren't handled: a conflicted file shows "Merge conflicts" instead of its diff.
 - Submodules are only staged and unstaged whole, to the commit they're at: one shows "Submodule" instead of its diff, and can't be discarded.
