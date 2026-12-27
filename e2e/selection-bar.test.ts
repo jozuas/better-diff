@@ -4,7 +4,7 @@ import { runGit, worktreeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { changeTwoHunks, changeTwoTallHunks, hunkBar, staged } from "./keyboard";
 import { box, findInput, line, openFile, selectLines, selectionBar } from "./panel";
-import { changeA, comment } from "./review";
+import { changeA, comment, pending } from "./review";
 
 // What the file at the path in the worktree says.
 function inWorktree(repository: string, path: string): () => string {
@@ -72,6 +72,35 @@ test("the bar over a line under one that has a comment is below it, clear of the
   await selectLines(page, "charlie");
 
   await expect.poll(aboveLine(page, "charlie")).toBeLessThan(0);
+});
+
+test("the bar over a line between comments, as once one's saved on it, is level with the line, clear of them both", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "bravo", "Was fine");
+  await hunkBar(page, "a.txt").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("m");
+  await page.keyboard.type("Why uppercase?");
+  await page.keyboard.press("Enter");
+
+  const over = await box(pending(page, "Was fine"));
+  const under = await box(pending(page, "Why uppercase?"));
+
+  await expect(selectionBar(page)).toBeVisible();
+  await expect.poll(barBottom(page)).toBeLessThan(under.y + 8);
+
+  const shown = await box(selectionBar(page));
+
+  expect(shown.y).toBeGreaterThan(over.y + over.height - 8);
+  expect(shown.x + shown.width).toBeGreaterThan(under.x + under.width);
 });
 
 test("the bar's Discard Lines discards the selected lines once pressed again", async ({

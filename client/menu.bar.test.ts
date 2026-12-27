@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { barPosition, ceilingUnder } from "./menu";
+import { barPosition, roomAround } from "./menu";
 
 const length = fc.integer({ min: 0, max: 2000 });
 
@@ -31,10 +31,13 @@ const shownBar = fc
     }),
   );
 
+const { nothing } = { nothing: undefined };
+
 test("shows a bar where the pointer let go of a selection inside its area, above the point by the gap where it's room under the area's top and the ceiling, and else below it", () => {
   fc.assert(
     fc.property(shownBar, fc.boolean(), ({ area, bar, point, origin, ceiling, gap }, centred) => {
-      const { left, top } = barPosition({ point, area, origin, ceiling, centred }, bar, gap);
+      const from = { point, area, origin, ceiling, under: nothing, centred };
+      const { left, top } = barPosition(from, bar, gap);
       const room = point.y - gap - bar.height >= Math.max(area.y, ceiling);
 
       expect(origin.x + left).toBeGreaterThanOrEqual(area.x);
@@ -45,40 +48,82 @@ test("shows a bar where the pointer let go of a selection inside its area, above
   );
 });
 
-test("shows a bar clear of what's said under the lines above the point, wherever the ceiling is", () => {
-  const box = fc.record({
-    x: fc.constant(0),
-    y: fc.integer({ min: -500, max: 500 }),
-    width: length,
-    height: length,
-  });
+test("shows a bar clear of what's said under the lines above the point and below it, wherever the ceiling is, or level with the point where it would cover either", () => {
+  const said = fc
+    .array(fc.record({ y: fc.integer({ min: -500, max: 1500 }), height: fc.nat(300) }))
+    .map((boxes) => boxes.toSorted((one, other) => one.y - other.y));
 
   fc.assert(
-    fc.property(shownBar, fc.array(box), ({ area, bar, point, origin, ceiling, gap }, boxes) => {
+    fc.property(shownBar, said, ({ area, bar, point, origin, ceiling, gap }, spans) => {
+      const boxes = spans.map((span) => ({ ...area, ...span }));
+      const room = roomAround(point, area, boxes, ceiling);
+      const from = { point, area, origin, ...room, centred: true };
+      const top = origin.y + barPosition(from, bar, gap).top;
+      const foot = top + bar.height;
       const above = boxes.filter(({ y, height }) => y + height <= point.y);
-      const under = ceilingUnder(boxes, point, ceiling);
-      const top = barPosition({ point, area, origin, ceiling: under, centred: true }, bar, gap).top;
+      const below = boxes.filter(({ y }) => y > point.y);
 
-      expect(above.every(({ y, height }) => y + height <= origin.y + top)).toBe(true);
-      expect(under).toBeGreaterThanOrEqual(ceiling);
-      expect(ceilingUnder([], point, ceiling)).toBe(ceiling);
+      const isClear = [
+        above.every(({ y, height }) => y + height <= top),
+        below.every(({ y }) => foot <= y),
+      ];
+
+      const isLevel = [
+        top === point.y - bar.height / 2,
+        below.some(({ y }) => y < point.y + gap + bar.height),
+      ];
+
+      expect([isClear, isLevel]).toContainEqual([true, true]);
+      expect(room.ceiling).toBeGreaterThanOrEqual(ceiling);
     }),
   );
 });
 
-test("leaves a bar above the point though what's under its line, or lines below it, says something", () => {
+test("what's said spanning the point takes none of the room around it, as what's under its line", () => {
   const point = { x: 0, y: 100 };
+  const area = { x: 0, y: 0, width: 9, height: 900 };
+  const spanning = { x: 0, y: 90, width: 9, height: 11 };
 
-  expect(ceilingUnder([{ x: 0, y: 90, width: 9, height: 11 }], point, 7)).toBe(7);
-  expect(ceilingUnder([{ x: 0, y: 90, width: 9, height: 10 }], point, 7)).toBe(100);
+  expect(roomAround(point, area, [spanning], 7)).toStrictEqual({ ceiling: 7, under: undefined });
+  expect(roomAround(point, area, [{ ...spanning, height: 10 }], 7).ceiling).toBe(100);
+  expect(roomAround(point, area, [{ ...spanning, y: 100 }], 7).under).toBeUndefined();
+});
+
+test("side by side, only what's said on the point's side takes room around it, or where the pointer let go past them, on the nearer one", () => {
+  const area = { x: 100, y: 0, width: 800, height: 900 };
+  const left = { x: 100, y: 200, width: 400, height: 50 };
+  const right = { ...left, x: 501, y: 300 };
+  const said = [left, right];
+
+  const under = [50, 100, 500, 501, 900, 950].map(
+    (x) => roomAround({ x, y: 80 }, area, said, 0).under,
+  );
+
+  expect(under).toStrictEqual([left, left, left, right, right, right]);
+  expect(roomAround({ x: 700, y: 280 }, area, said, 0).ceiling).toBe(0);
+  expect(roomAround({ x: 300, y: 280 }, area, said, 0).ceiling).toBe(250);
 });
 
 const placedIn = { x: 100, y: 50, width: 400, height: 300 };
 
 // Where the bar is let go of at the point, in an area from its own corner.
 function letGo(x: number, y: number, centred: boolean, area = placedIn) {
-  return { point: { x, y }, area, origin: { x: area.x, y: area.y }, ceiling: 0, centred };
+  const origin = { x: area.x, y: area.y };
+
+  return { point: { x, y }, area, origin, ceiling: 0, under: nothing, centred };
 }
+
+test("a bar with no room above the point nor below it is level with it, at the end of what's said there", () => {
+  const under = { x: 100, y: 230, width: 300, height: 60 };
+  const from = { ...letGo(120, 200, false), ceiling: 190 };
+  const bar = { width: 60, height: 20 };
+
+  expect(barPosition({ ...from, under }, bar, 10)).toStrictEqual({ left: 20, top: 160 });
+  expect(barPosition({ ...from, under: { ...under, y: 229 } }, bar, 10)).toStrictEqual({
+    left: 240,
+    top: 140,
+  });
+});
 
 test("centres a bar on where the pointer let go of a selection, as far as its area leaves room", () => {
   const bar = { width: 60, height: 20 };

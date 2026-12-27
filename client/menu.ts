@@ -26,15 +26,25 @@ export function menuPosition(point: Point, menu: Size, window: Size): Position {
   };
 }
 
-// Where a bar over a selection of lines shows from: the point, where the lines are on the page, the
-// top left corner of what it's placed in, the highest the page shows the lines from, under bars
-// that stay at the top, and whether it's centred on the point, as where the pointer let go of the
-// selection, or starts at it, as at the start of the text of the line the keyboard selected up to.
-export interface LetGo {
+// Where something is on the page: its top left corner, and its size.
+export interface Rect extends Point, Size {}
+
+// The room there is around a point in lines: up to the ceiling, the highest the page shows the lines
+// from, under bars that stay at the top and what's said under lines above, and down to what's said first
+// under them from there, if anything is.
+interface Room {
+  ceiling: number;
+  under: Rect | undefined;
+}
+
+// Where a bar over a selection of lines shows from: the point, with the room around it, where the lines
+// are on the page, the top left corner of what it's placed in, and whether it's centred on the point, as
+// where the pointer let go of the selection, or starts at it, as at the start of the text of the line the
+// keyboard selected up to.
+export interface LetGo extends Room {
   point: Point;
   area: Rect;
   origin: Point;
-  ceiling: number;
   centred: boolean;
 }
 
@@ -44,33 +54,51 @@ export function movedWith(point: Point, from: Point, to: Point): Point {
   return { x: point.x + to.x - from.x, y: point.y + to.y - from.y };
 }
 
-// The ceiling of a bar over lines that shows from the point, so that it covers nothing said under the
-// lines above it, which is where given on the page: the lowest foot of what's above the point, or the
-// ceiling given, where that's lower.
-export function ceilingUnder(said: readonly Rect[], point: Point, ceiling: number): number {
-  const feet = said.map(({ y, height }) => y + height);
+// The room around the point clear of what's said under the lines in the area, which is where given on the
+// page, from the top down, and below the ceiling. What's said under the lines beside them, side by side,
+// takes none.
+export function roomAround(point: Point, area: Rect, said: readonly Rect[], ceiling: number): Room {
+  const at = Math.min(Math.max(point.x, area.x), area.x + area.width);
+  const near = said.filter(({ x, width }) => x <= at && at <= x + width);
+  const feet = near.map(({ y, height }) => y + height);
 
-  return Math.max(ceiling, ...feet.filter((foot) => foot <= point.y));
+  return {
+    ceiling: Math.max(ceiling, ...feet.filter((foot) => foot <= point.y)),
+    under: near.find(({ y }) => y > point.y),
+  };
 }
 
 // Where the bar goes, by its top left corner from the origin: above the point by the gap, or as far
 // below it where it would show above the lines' area's top or the ceiling, and never past the
-// area's left edge, nor its right one where the area leaves room for that. A point above the area
-// or below it, as where the pointer let go past the lines it selected, is taken to be at the area's
-// edge.
+// area's left edge, nor its right one where the area leaves room for that. Where what's said under the
+// lines is in the way there too, level with the point, at the end of the room that has under them, over
+// the end of the line, if that reaches there. A point above the area or below it, as where the pointer
+// let go past the lines it selected, is taken to be at the area's edge.
 export function barPosition(
-  { point, area, origin, ceiling, centred }: LetGo,
+  { point, area, origin, ceiling, under, centred }: LetGo,
   bar: Size,
   gap: number,
 ): Position {
   const y = Math.min(Math.max(point.y, area.y), area.y + area.height);
   const above = y - gap - bar.height;
-  const left = centred ? point.x - bar.width / 2 : point.x;
+  const below = y + gap;
 
-  return {
-    left: Math.max(area.x, Math.min(left, area.x + area.width - bar.width)) - origin.x,
-    top: (above < Math.max(area.y, ceiling) ? y + gap : above) - origin.y,
-  };
+  function at(left: number, top: number): Position {
+    return {
+      left: Math.max(area.x, Math.min(left, area.x + area.width - bar.width)) - origin.x,
+      top: top - origin.y,
+    };
+  }
+
+  const start = centred ? point.x - bar.width / 2 : point.x;
+
+  if (above >= Math.max(area.y, ceiling)) {
+    return at(start, above);
+  }
+
+  return under === undefined || below + bar.height <= under.y
+    ? at(start, below)
+    : at(under.x + under.width - bar.width, y - bar.height / 2);
 }
 
 // Where a menu that ends at the point goes, as one opened from a button above it does: above the
@@ -145,9 +173,6 @@ const steps: Record<CommandIn<"menu">, number> = { down: 1, up: -1 };
 export function menuStep(command: CommandIn<"menu">, index: number, count: number): number {
   return (index + steps[command] + count) % count;
 }
-
-// Where something is on the page: its top left corner, and its size.
-export interface Rect extends Point, Size {}
 
 // Where a panel goes, by its right and bottom edges' distances from the window's, how wide it is,
 // and how tall it can be.

@@ -18,7 +18,7 @@ import { BarHostContext, nextTicket } from "./bar-layer";
 import type { CommentTarget } from "./comments";
 import type { OpenFile } from "./groups";
 import { useContextMenu, useSelecting } from "./keyboard";
-import { ceilingUnder, movedWith } from "./menu";
+import { roomAround, movedWith } from "./menu";
 import type { LetGo, Point } from "./menu";
 import { actionItems, commentItems } from "./menu-items";
 import { Menu } from "./popup";
@@ -195,15 +195,16 @@ export function LinesArea({
   // Shows the bar for the selection there is now, if there is one, from the point.
   const showAt = useLatest((point: Point, centred: boolean) => {
     const mark = selectionMark();
+    const area = rectOf(id);
 
     show(
       mark === undefined
         ? undefined
         : {
             point,
-            area: rectOf(id),
+            area,
             origin: rectOf(host?.id),
-            ceiling: ceilingUnder(rectsIn(id, commentsMarked), point, ceiling()),
+            ...roomAround(point, area, rectsIn(id, commentsMarked), ceiling()),
             centred,
             mark,
             target: commentOn(false),
