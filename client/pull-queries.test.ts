@@ -202,6 +202,16 @@ test("where the threads are here is asked of git, by where GitHub has them, the 
   ]);
 });
 
+test("a thread's file that commits only here have changed isn't said to be, once the pull request's merged", async () => {
+  const ask = vi
+    .fn<AskPlaces>()
+    .mockResolvedValue({ places: [["t1", { ...place, file: "unpushed" }]] });
+
+  await expect(
+    placesQuery(directory, { ...read, state: "merged" }, by, ask).queryFn(),
+  ).resolves.toStrictEqual([["t1", place]]);
+});
+
 test("where the threads are is asked again as the worktree or its commits change, staying as it was until it's answered, once there are threads, and it's known whether the branch left a base", () => {
   const ask = vi.fn<AskPlaces>();
   const query = placesQuery(directory, read, by, ask);
@@ -245,6 +255,7 @@ test("where the threads are is another question once anything it's asked by chan
     keyOf({ head: "3333cccc" }),
     keyOf({ base: "3333cccc" }),
     keyOf({ unfetched: "Offline" }),
+    keyOf({ state: "merged" }),
     keyOf({ threads: [moved] }),
   ];
 

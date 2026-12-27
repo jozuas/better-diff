@@ -13,6 +13,7 @@ import type {
   threadsBetweenRpc,
   ThreadsRead,
 } from "../shared/pull-threads";
+import { threadAfter } from "./after-pull";
 import type { MergeBase } from "./comments";
 import { answered } from "./github-answer";
 import type { InCommits } from "./pull-threads";
@@ -165,6 +166,8 @@ export function placesQuery(
   { reviewBase, hideWhitespace, versions }: PlacedBy,
   ask: AskPlaces,
 ): PlacesQuery {
+  const state = read?.state;
+
   const asked =
     read === undefined || read.threads.length === 0 || reviewBase === undefined
       ? undefined
@@ -184,7 +187,7 @@ export function placesQuery(
       ...numberedOf(directory),
       "thread places",
       hideWhitespace,
-      JSON.stringify([asked, read?.unfetched]),
+      JSON.stringify([asked, read?.unfetched, state]),
     ],
     queryFn: async () => {
       if (asked === undefined) {
@@ -193,7 +196,7 @@ export function placesQuery(
 
       const { places } = await ask({ directory, hideWhitespace, ...asked });
 
-      return places;
+      return places.map(([id, place]) => [id, threadAfter(state, place)]);
     },
     enabled: asked !== undefined,
     staleTime: Infinity,

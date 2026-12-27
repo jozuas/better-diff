@@ -58,6 +58,18 @@ test("where the comments go is asked of git, by the pull request's commits, wher
   ]);
 });
 
+test("a comment on a line that's only here goes nowhere once the pull request's merged", async () => {
+  const ask = vi
+    .fn<AskPlaces>()
+    .mockResolvedValue({ places: [[1, { kind: "not", why: "unpushed" }]] });
+
+  const merged = { ...read, state: "merged" } as const;
+
+  await expect(
+    new QueryClient().fetchQuery(commentPlacesQuery(directory, merged, null, false, comments, ask)),
+  ).resolves.toStrictEqual([[1, { kind: "not", why: "merged" }]]);
+});
+
 test("where the comments go is asked again as the worktree or its commits change, staying as it was until it's answered, and not until the pull request's read, and it's known whether the branch left a base", () => {
   const ask = vi.fn<AskPlaces>();
   const query = commentPlacesQuery(directory, read, null, false, comments, ask);
@@ -108,6 +120,7 @@ test("where the comments go is another question once anything it's asked by chan
     keyOf({ ...read, head: "3333cccc" }, null, false, comments),
     keyOf({ ...read, base: "3333cccc" }, null, false, comments),
     keyOf({ ...read, unfetched: "Offline" }, null, false, comments),
+    keyOf({ ...read, state: "merged" }, null, false, comments),
     keyOf(read, null, false, [commentOn({ line: 2 })]),
   ];
 

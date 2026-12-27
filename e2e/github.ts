@@ -110,8 +110,8 @@ export interface PullOnGitHub {
   // As `ada/app`.
   repository: string;
   change: (change: z.input<typeof pullChange>) => Promise<void>;
-  // Has someone merge it there, with a merge commit.
-  merge: () => Promise<void>;
+  // Has someone merge it there, with a merge commit, or its commits squashed into one.
+  merge: (squashes?: "squashed") => Promise<void>;
   // Has someone leave a review on GitHub's own page, and gives its ID and its threads'.
   review: (review: z.input<typeof newReview>) => Promise<z.infer<typeof startedReview>>;
   // Those posted to it, and those pending, which only who they're by sees.
@@ -179,13 +179,21 @@ async function openPull(
     url,
     repository: name,
     change: changeTo,
-    merge: async () => {
+    merge: async (squashes) => {
       await changeTo({ state: "MERGED" });
 
       const last = `refs/pull/${opening.number ?? 12}/head`;
-      const merged = ["commit-tree", `${last}^{tree}`, "-p", base, "-p", last, "-m", "Merge it"];
+      const parents = squashes === undefined ? [base, last] : [base];
 
-      runGit(directory, ["update-ref", `refs/heads/${base}`, runGit(directory, merged).trim()]);
+      const merged = runGit(directory, [
+        "commit-tree",
+        `${last}^{tree}`,
+        ...parents.flatMap((parent) => ["-p", parent]),
+        "-m",
+        "Merge it",
+      ]);
+
+      runGit(directory, ["update-ref", `refs/heads/${base}`, merged.trim()]);
     },
     review: async (review) => {
       const made = await tell({ do: "review", url, review }, startedReview);

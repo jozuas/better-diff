@@ -9,6 +9,7 @@ import { pullApartRpc } from "../shared/pull-apart";
 import type { BranchAt } from "../shared/pull-apart";
 import type { PullRequest } from "../shared/pull-request";
 import { lastReadRpc, pullThreadsRpc, resolveThreadRpc } from "../shared/pull-threads";
+import { apartAfter } from "./after-pull";
 import { toastOptions } from "./posting-told";
 import { apartQuery, isUnfetched, PullApartContext, UnfetchedContext } from "./pull-apart";
 import { PullReadContext, pullRead, PullReadingContext } from "./pull-context";
@@ -147,14 +148,14 @@ function useReadsPushed(
   useEffect(() => moves.stop, [moves]);
 }
 
-// How far the pull request's branch, as that's read, and HEAD are apart, once it's known, and the commits
-// here that's by, and whether it's being asked.
+// How far the pull request's branch, as that's read, and HEAD are apart, once it's known, while that says
+// what to pull or push, and the commits here that's by, and whether it's being asked.
 function useApart(directory: string, known: ThreadsKnown | undefined) {
-  const { data, isFetching } = useQuery(
-    apartQuery(directory, known?.read?.threads, useRpc(pullApartRpc)),
-  );
+  const read = known?.read?.threads;
+  const { data, isFetching } = useQuery(apartQuery(directory, read, useRpc(pullApartRpc)));
+  const { apart, at } = { ...data };
 
-  return { ...data, isAsking: isFetching };
+  return { apart: apartAfter(read, apart), at, isAsking: isFetching };
 }
 
 // The pull request's threads, where it's one of GitHub's, as that has them, read as the panel in it

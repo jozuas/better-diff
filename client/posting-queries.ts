@@ -6,6 +6,7 @@ import type { GitHubFailure } from "../shared/github";
 import type { Came, CommentPlace, commentPlacesRpc, settlePostingRpc } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import type { ThreadsRead } from "../shared/pull-threads";
+import { commentAfter } from "./after-pull";
 import type { MergeBase, ReviewComment } from "./comments";
 import type { CommentPlaces } from "./posting";
 import { numberedOf } from "./refresh";
@@ -38,12 +39,14 @@ interface CommentPlacesQuery {
 // did, and until the pull request's read, nowhere.
 export function commentPlacesQuery(
   directory: string,
-  read: Pick<ThreadsRead, "head" | "base" | "unfetched"> | undefined,
+  read: Pick<ThreadsRead, "head" | "base" | "unfetched" | "state"> | undefined,
   reviewBase: MergeBase | null | undefined,
   hideWhitespace: boolean,
   comments: readonly ReviewComment[],
   ask: AskPlaces,
 ): CommentPlacesQuery {
+  const state = read?.state;
+
   const asked =
     read === undefined || reviewBase === undefined
       ? undefined
@@ -53,7 +56,7 @@ export function commentPlacesQuery(
     queryKey: [
       ...commentPlacesOf(directory),
       hideWhitespace,
-      JSON.stringify([asked, read?.unfetched]),
+      JSON.stringify([asked, read?.unfetched, state]),
     ],
     queryFn:
       asked === undefined
@@ -61,7 +64,7 @@ export function commentPlacesQuery(
         : async () => {
             const { places } = await ask({ directory, hideWhitespace, ...asked });
 
-            return places;
+            return places?.map(([id, place]) => [id, commentAfter(state, place)]) ?? null;
           },
     staleTime: Infinity,
     retry: false,

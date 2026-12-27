@@ -9,6 +9,7 @@ const reasons: Record<Unpostable, string | undefined> = {
   unpushed: "Push its line to post it",
   rewritten: "Its line is no longer on GitHub",
   changed: "Its line was changed on GitHub: pull to post it",
+  merged: "Can't be posted: the pull request was merged without its line. Put it in your message",
   notInBase:
     "Can't be posted: the pull request's base doesn't have its line. Put it in your message, or on a line it has",
   outside:
@@ -23,6 +24,7 @@ const agentsReasons: Partial<typeof reasons> = {
   unpushed: "To post it, push its line",
   rewritten: "It can't be posted: its line is no longer on GitHub",
   changed: "To post it, pull: its line was changed on GitHub",
+  merged: "It can't be posted: the pull request was merged without its line",
   notInBase: "It can't be posted: the pull request's base doesn't have its line",
   outside: "It can't be posted: GitHub takes comments only within three lines of a change",
 };
