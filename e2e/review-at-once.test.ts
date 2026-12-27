@@ -7,14 +7,14 @@ import { changeA, comment, deleteComment, editor, messageBox, openReview, pendin
 
 const notSaved = "The review isn't saved on the workspace yet. Better Diff will keep trying.";
 
-// Has the page show both comments, and only them.
-async function expectBoth(page: Page, mine: string, theirs: string): Promise<void> {
+// Has the page show both comments, of so many.
+async function expectBoth(page: Page, mine: string, theirs: string, count = 2): Promise<void> {
   await expect(pending(page, mine)).toBeVisible();
   await expect(pending(page, theirs)).toBeVisible();
-  await expect(button(page, "Review (2)")).toBeVisible();
+  await expect(button(page, `Review (${String(count)})`)).toBeVisible();
 }
 
-test("an edit isn't saved to a comment that another client has edited since the edit started, which stays as that client saved it", async ({
+test("an edit of a comment that another client has edited since the edit started is saved as a new one on its line, and that one stays as that client saved it", async ({
   app,
   page,
   otherDevice,
@@ -45,9 +45,8 @@ test("an edit isn't saved to a comment that another client has edited since the 
 
   await button(page, "Save review comment").click();
 
-  await expect(pending(page, "Theirs.")).toBeVisible();
-  await expect(pending(page, "Mine.")).toBeHidden();
-  await expect(pending(other, "Theirs.")).toBeVisible();
+  await expectBoth(page, "Mine.", "Theirs.", 3);
+  await expectBoth(other, "Mine.", "Theirs.", 3);
 });
 
 // Has the page show the comment the other client made while the first couldn't keep its own, and
