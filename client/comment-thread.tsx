@@ -14,6 +14,7 @@ import { commentsMark, usePageMenu } from "./keyboard";
 import { LinesChanged } from "./lines-changed";
 import { lineMark } from "./marked";
 import { PendingComment } from "./pending-comment";
+import { commentDescribed } from "./pending-said";
 import { PullThreadCard } from "./pull-thread";
 import type { Quotes } from "./quoted-lines";
 import { ReviewContext } from "./review-context";
@@ -24,6 +25,7 @@ import type { Thread } from "./under-line";
 interface EditedCommentProps {
   comment: ReviewComment;
   editing: Editing;
+  isRemoved: boolean;
   quotes: Quotes;
   review: Review;
   theme: PluginTheme;
@@ -34,6 +36,7 @@ interface EditedCommentProps {
 function EditedComment({
   comment,
   editing,
+  isRemoved,
   quotes,
   review,
   theme,
@@ -56,6 +59,7 @@ function EditedComment({
     <CommentEditor
       review={review}
       target={editing.target}
+      described={commentDescribed(editing.target, { isRemoved })}
       changed={<LinesChanged change={review.changes.written} quotes={quotes} theme={theme} />}
       kept={editing.said}
       isUnfinished={isUnfinished(comment)}
@@ -68,9 +72,10 @@ function EditedComment({
   );
 }
 
-// What moves focus back to the lines a comment's on, or without one, to their hunk's bar, what gives
-// those lines, to mark them, and which of those something was on, as they were, show with it.
-type OnLines = Pick<LineComments, "onLines" | "linesOn" | "quotes">;
+// Whether the line, which is the last a comment's on, is removed, what moves focus back to those, or
+// without a comment, to their hunk's bar, what gives them, to mark them, and which of those something was
+// on, as they were, show with it.
+type OnLines = Pick<LineComments, "isRemoved" | "onLines" | "linesOn" | "quotes">;
 
 interface ThreadCommentProps extends OnLines {
   comment: ReviewComment;
@@ -86,6 +91,7 @@ function ThreadComment({ comment, editing, ...shown }: ThreadCommentProps): Reac
     <EditedComment
       comment={comment}
       editing={editing}
+      isRemoved={shown.isRemoved}
       quotes={shown.quotes}
       review={shown.review}
       theme={shown.theme}
@@ -95,7 +101,10 @@ function ThreadComment({ comment, editing, ...shown }: ThreadCommentProps): Reac
   );
 }
 
-interface NewCommentProps extends Pick<EditedCommentProps, "quotes" | "review" | "theme"> {
+interface NewCommentProps extends Pick<
+  EditedCommentProps,
+  "isRemoved" | "quotes" | "review" | "theme"
+> {
   editing: Editing | undefined;
   // Moves focus back to the lines the comment's on, or without it, to their hunk's bar.
   onLines: ((comment?: CommentTarget) => void) | undefined;
@@ -105,6 +114,7 @@ interface NewCommentProps extends Pick<EditedCommentProps, "quotes" | "review" |
 // their key started, and else to their hunk's bar, from where it moves on to the comment once saved.
 function NewComment({
   editing,
+  isRemoved,
   onLines,
   quotes,
   review,
@@ -114,6 +124,7 @@ function NewComment({
     <CommentEditor
       review={review}
       target={editing.target}
+      described={commentDescribed(editing.target, { isRemoved })}
       changed={<LinesChanged change={review.changes.written} quotes={quotes} theme={theme} />}
       onLeave={() => {
         onLines?.(editing.keyed === true ? editing.target : undefined);
@@ -146,6 +157,7 @@ function ShownThread({
   thread,
   line,
   place = 0,
+  isRemoved,
   onLines,
   linesOn,
   quotes,
@@ -155,7 +167,7 @@ function ShownThread({
 }: ShownThreadProps): ReactElement {
   const styles = useCommentStyles(theme);
   const id = useId();
-  const shown = { review, onLines, linesOn, quotes, theme };
+  const shown = { review, isRemoved, onLines, linesOn, quotes, theme };
 
   usePageMenu(id);
 
@@ -175,6 +187,7 @@ function ShownThread({
       </LineAboveContext>
       <NewComment
         editing={thread.editing}
+        isRemoved={isRemoved}
         onLines={onLines}
         quotes={quotes}
         review={review}

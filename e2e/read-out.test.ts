@@ -6,6 +6,7 @@ import { openFile } from "./panel";
 import {
   changeA,
   editor,
+  openReview,
   pending,
   review,
   saveWithEnter,
@@ -16,6 +17,7 @@ import {
   answerGitHub,
   buttonIn,
   onLine,
+  onSide,
   pendingReply,
   pullTab,
   replyEditor,
@@ -63,7 +65,53 @@ test("a screen reader reads out the lines keys select, one with what it says and
   await expect(readOut(page, "No lines selected")).toBeAttached();
 });
 
-test("a screen reader reads out that a comment's saved, and what's asked before it's deleted, under its line and in the review, and says of it which line it's on", async ({
+test("a screen reader reads out what a comment's box asks before it discards what's written, as Escape has it ask", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await startComment(page, "BRAVO");
+  await page.keyboard.type("Why");
+  await page.keyboard.press("Escape");
+
+  await expect(readOut(page, "Discard draft?")).toBeAttached();
+  await expect(editor(page)).toBeFocused();
+});
+
+test("to a screen reader, a comment on a removed line, its box, and a thread on one, say that it's removed", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, [{ thread: threadBy("grace"), place: onSide("old", 3) }]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+
+  await expect(threadOf(page, "grace")).toHaveAccessibleName(
+    "Unresolved thread 1 of 1 by grace, removed line 3 of a.txt, 1 comment",
+  );
+
+  await startComment(page, "bravo");
+
+  await expect(editor(page)).toHaveAccessibleDescription("On removed line 3 of a.txt");
+
+  await page.keyboard.type("Keep it?");
+  await saveWithEnter(page);
+
+  await expect(pending(page, "Keep it?")).toHaveAccessibleDescription(
+    "On removed line 3 of a.txt: “Keep it?”",
+  );
+  await expect(pending(await openReview(page, 1), "Keep it?")).toHaveAccessibleDescription(
+    "On removed line 3 of a.txt: “Keep it?”",
+  );
+});
+
+test("a screen reader reads out that a comment's saved, and what's asked before it's deleted, under its line and in the review, and says of it which line it's on, and how it starts", async ({
   app,
   page,
   repository,
@@ -83,7 +131,9 @@ test("a screen reader reads out that a comment's saved, and what's asked before 
   await page.keyboard.press("n");
 
   await expect(pending(page, "Why uppercase?")).toBeFocused();
-  await expect(pending(page, "Why uppercase?")).toHaveAccessibleDescription("On line 3 of a.txt");
+  await expect(pending(page, "Why uppercase?")).toHaveAccessibleDescription(
+    "On line 3 of a.txt: “Why uppercase?”",
+  );
 
   await page.keyboard.press("Backspace");
 
@@ -94,7 +144,9 @@ test("a screen reader reads out that a comment's saved, and what's asked before 
 
   const opened = review(page);
 
-  await expect(pending(opened, "Why uppercase?")).toHaveAccessibleDescription("On line 3 of a.txt");
+  await expect(pending(opened, "Why uppercase?")).toHaveAccessibleDescription(
+    "On line 3 of a.txt: “Why uppercase?”",
+  );
   await expect(readOut(opened, "Confirm delete?")).toHaveCount(0);
 
   await page.keyboard.press("ArrowDown");
@@ -103,7 +155,7 @@ test("a screen reader reads out that a comment's saved, and what's asked before 
   await expect(readOut(opened, "Confirm delete?")).toBeAttached();
 });
 
-test("a screen reader reads out that a reply's saved, and says of it whose thread it's to, and where, and that it resolves that, and of the thread, and its row, that a reply's pending", async ({
+test("a screen reader reads out that a reply's saved, and says of it whose thread it's to, and where, how it starts, and that it resolves that, and of the thread how it starts, and that a reply's pending, as its row does", async ({
   app,
   page,
   repository,
@@ -116,7 +168,7 @@ test("a screen reader reads out that a reply's saved, and says of it whose threa
   await page.keyboard.press("t");
   await expect(threadOf(page, "grace")).toBeFocused();
 
-  await expect(threadOf(page, "grace")).toHaveAccessibleDescription("");
+  await expect(threadOf(page, "grace")).toHaveAccessibleDescription("“Why grace?”");
 
   await page.keyboard.press("Enter");
 
@@ -127,9 +179,11 @@ test("a screen reader reads out that a reply's saved, and says of it whose threa
 
   await expect(readOut(page, "Reply saved, resolves once posted")).toBeAttached();
   await expect(pendingReply(page, "Renamed it")).toHaveAccessibleDescription(
-    "To grace, line 2 of a.txt, resolves once posted",
+    "To grace, line 2 of a.txt: “Renamed it”. Resolves once posted",
   );
-  await expect(threadOf(page, "grace")).toHaveAccessibleDescription("1 reply pending");
+  await expect(threadOf(page, "grace")).toHaveAccessibleDescription(
+    "“Why grace?”. 1 reply pending",
+  );
 
   await pullTab(page).click();
 
@@ -151,12 +205,14 @@ test("a screen reader reads out that a comment half written is kept, as a reply'
 
   await expect(readOut(page, "Review comment kept, unfinished")).toBeAttached();
   await expect(unfinished(page, "Half a thought")).toHaveAccessibleDescription(
-    "On line 3 of a.txt",
+    "On line 3 of a.txt: “Half a thought”",
   );
 
   await page.keyboard.type("So it's");
   await startComment(page, "delta");
 
   await expect(readOut(page, "Reply kept, unfinished")).toBeAttached();
-  await expect(threadOf(page, "grace")).toHaveAccessibleDescription("1 reply pending");
+  await expect(threadOf(page, "grace")).toHaveAccessibleDescription(
+    "“Why grace?”. 1 reply pending",
+  );
 });

@@ -63,7 +63,7 @@ test("a line the branch removed is commented on as a line of where it left its b
   const opened = await openReview(page, 1);
 
   await expect(pending(opened, body)).toContainText(
-    /^On line 3 of a\.txt−3\s*bravo\s*on origin\/main/u,
+    /^On removed line 3 of a\.txt: “.+”−3\s*bravo\s*on origin\/main/u,
   );
 
   await button(page, "Show line 3 of a.txt").click();
@@ -110,13 +110,13 @@ test("a comment on a line the branch removed follows it as the branch is rebased
   const opened = await openReview(page, 1);
 
   await expect(pending(opened, body)).toContainText(
-    /^On line 4 of a\.txt−4\s*bravo\s*on origin\/main/u,
+    /^On removed line 4 of a\.txt: “.+”−4\s*bravo\s*on origin\/main/u,
   );
 
   rebaseOnto(repository, "first\nkept\nalpha\nBRAVO\ncharlie\n");
 
   await expect(pending(opened, body)).toContainText(
-    /^On line 4 of a\.txt4\s*BRAVO\s*on origin\/main/u,
+    /^On line 4 of a\.txt: “.+”4\s*BRAVO\s*on origin\/main/u,
   );
   await expect(pending(opened, body)).toContainText("Its line's changed since");
 });
@@ -138,14 +138,14 @@ test("a comment on a line the branch removed stays on it whichever base a tab pi
   await expect(comparisonBar(page, "later...fix-login")).toBeVisible();
   await expect(pending(page, body)).toHaveCount(0);
   await expect(pending(await openReview(page, 1), body)).toContainText(
-    /^On line 3 of a\.txt−3.*on origin\/main/u,
+    /^On removed line 3 of a\.txt: “.+”−3.*on origin\/main/u,
   );
 
   await page.keyboard.press("Escape");
   await pressOn(page, "later", "later", "Shift+Enter");
 
   await expect(pending(await openReview(page, 1), body)).toContainText(
-    /^On line 3 of a\.txt3\s*No longer in its diffs/u,
+    /^On removed line 3 of a\.txt: “.+”\. No longer in its diffs.+3\s*No longer in its diffs/u,
   );
 
   await page.keyboard.press("Escape");
@@ -153,7 +153,7 @@ test("a comment on a line the branch removed stays on it whichever base a tab pi
   await expectBetween(page, body, "bravo", "BRAVO");
 
   await expect(pending(await openReview(page, 1), body)).toContainText(
-    /^On line 3 of a\.txt−3.*on same/u,
+    /^On removed line 3 of a\.txt: “.+”−3.*on same/u,
   );
 });
 

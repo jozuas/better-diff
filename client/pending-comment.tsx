@@ -17,6 +17,8 @@ import { pendingMark } from "./unfinished";
 interface PendingCommentProps {
   comment: ReviewComment;
   review: Review;
+  // Whether the last line it's on is removed.
+  isRemoved: boolean;
   // Moves focus back to the lines the comment's on, or without it, to their hunk's bar.
   onLines: ((comment?: CommentTarget) => void) | undefined;
   linesOn: LineComments["linesOn"];
@@ -29,6 +31,7 @@ interface PendingCommentProps {
 export function PendingComment({
   comment,
   review,
+  isRemoved,
   onLines,
   linesOn,
   quotes,
@@ -58,7 +61,7 @@ export function PendingComment({
         />
       }
       body={comment.body}
-      described={commentDescribed(comment, note)}
+      described={commentDescribed(comment, { isRemoved, body: comment.body, note: note?.said })}
       note={note}
       face={deleteComment}
       review={review}

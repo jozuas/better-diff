@@ -66,14 +66,15 @@ export function commentedBy(
 
 // What a line is commented on with, where it can be: what hears the pointer, what starts a comment
 // on it while the pointer is over it, what shows under it, if anything does, and where that is among
-// the lines of the file in the worktree, what moves focus from a comment under it back to the lines
-// the comment's on, and those lines, where they're several and shown together, to mark them, and
-// which of the lines something was on, as they were, show with it.
+// the lines of the file in the worktree, whether it's removed, what moves focus from a comment under it
+// back to the lines the comment's on, and those lines, where they're several and shown together, to mark
+// them, and which of the lines something was on, as they were, show with it.
 export interface LineComments {
   pointer: PointerHandlers | undefined;
   onComment: (() => void) | undefined;
   thread: Thread | undefined;
   place: number | undefined;
+  isRemoved: boolean;
   onLines: ((comment?: CommentTarget) => void) | undefined;
   linesOn: ((comment: CommentTarget) => LinesOn | undefined) | undefined;
   quotes: Quotes;
@@ -84,6 +85,7 @@ const uncommented: LineComments = {
   onComment: undefined,
   thread: undefined,
   place: undefined,
+  isRemoved: false,
   onLines: undefined,
   linesOn: undefined,
   quotes: quotesAll,
@@ -137,6 +139,7 @@ export function commentsOn(
         : undefined,
     thread,
     place: thread && placeOfLine(commented.lines, shown.index, file),
+    isRemoved: shown.line.kind === "removed",
     onLines: (comment) => {
       commented.onEnter(
         comment &&

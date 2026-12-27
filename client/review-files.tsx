@@ -16,12 +16,20 @@ import type { ListFocus, ListPlace } from "./list-focus";
 import { ListedPending } from "./listed-pending";
 import { paseoMonospace, useListedStyles } from "./listed-styles";
 import type { ListedStyles } from "./listed-styles";
-import { commentDescribed } from "./pending-said";
+import { commentDescribed, listedDescribed } from "./pending-said";
 import { plainText } from "./plain-text";
 import { quotesAll } from "./quoted-lines";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
-import { fileOf, lineLabel, lineNote, lineTag, linkLabel, notesOn } from "./review-list";
+import {
+  fileOf,
+  isOnRemoved,
+  lineLabel,
+  lineNote,
+  lineTag,
+  linkLabel,
+  notesOn,
+} from "./review-list";
 import type { ListedComment, ListedFile, ShownFile } from "./review-list";
 import { pendingMark } from "./unfinished";
 import { UnfinishedMark } from "./unfinished-mark";
@@ -154,12 +162,13 @@ interface ReviewedCommentProps extends CommentLinkProps, Listing {
 
 // Where a comment is edited, there in the list. Focus goes back to it once it's saved or left.
 function ListedEditor({
-  listed: { comment, target },
+  listed,
   review,
   focus,
   styles,
   theme,
 }: ReviewedCommentProps): ReactElement {
+  const { comment, target } = listed;
   const input = useRef<DraftInput>(null);
 
   useLayoutEffect(
@@ -177,6 +186,7 @@ function ListedEditor({
       <CommentEditor
         review={review}
         target={target}
+        described={commentDescribed(target, { isRemoved: isOnRemoved(listed) })}
         changed={<LinesChanged change={review.changes.written} quotes={quotesAll} theme={theme} />}
         kept={review.editing?.said}
         isUnfinished={isUnfinished(comment)}
@@ -207,7 +217,7 @@ function ListedRow({
       place={comment.id}
       where="review"
       label={`${pendingMark(comment)} review comment`}
-      described={commentDescribed(listed.target)}
+      described={listedDescribed(listed, props.places, props.isQuiet)}
       first={editFace("Edit review comment")}
       face={deleteComment}
       order={order}
@@ -245,11 +255,11 @@ function ListedRow({
 
 // A comment pending, or where it's edited, while it is, or the one being written.
 function ReviewedComment(props: ReviewedCommentProps): ReactElement {
-  const { listed, review } = props;
+  const { listed, review, places, isQuiet } = props;
 
   if (listed.comment.id === unsavedId) {
     return (
-      <UnsavedRow {...props}>
+      <UnsavedRow described={listedDescribed(listed, places, isQuiet)} {...props}>
         <CommentSaid {...props} />
       </UnsavedRow>
     );

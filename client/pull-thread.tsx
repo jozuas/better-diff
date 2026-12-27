@@ -19,7 +19,7 @@ import { allOf, commentsShown, withOne } from "./long-threads";
 import { OriginalLines } from "./original-lines";
 import { PendingCard, RangeLabel } from "./pending-card";
 import { PendingReplies } from "./pending-replies";
-import { repliesPending, replyDescribed } from "./pending-said";
+import { replyDescribed, threadDescribed } from "./pending-said";
 import { PullApartContext, isBehind } from "./pull-apart";
 import { PullThreadsContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
@@ -103,7 +103,10 @@ function RepliesShown({
           mark={pendingMark(reply)}
           kind="reply"
           body={reply.body}
-          described={replyDescribed(threads, thread.id, replies.noteOf(reply))}
+          described={replyDescribed(threads, thread.id, {
+            body: reply.body,
+            note: replies.noteOf(reply)?.said,
+          })}
           note={replies.noteOf(reply)}
           face={deleteReply}
           review={review}
@@ -219,7 +222,7 @@ function ShownThread(props: ShownProps): ReactElement {
   const box = useRef<View>(null);
   const link = useId();
   const sentTo = useId();
-  const pending = useId();
+  const description = useId();
   const { notes, onSend } = useContext(SendsThreadsContext);
   const { toListed } = useContext(KeyboardFocusContext);
   const list = useContext(ListShownContext);
@@ -257,7 +260,7 @@ function ShownThread(props: ShownProps): ReactElement {
     <UnderLineBox
       shown={threadKey(thread)}
       label={threadName(thread, threads.listed)}
-      describedBy={[describedBy(notes, thread, sentTo), pending].join(" ")}
+      describedBy={[description, describedBy(notes, thread, sentTo)].join(" ")}
       box={box}
       visits={threads}
       on={linesOn?.(target)}
@@ -289,7 +292,9 @@ function ShownThread(props: ShownProps): ReactElement {
       hints={() => threadHints({ ...thread, ...folding, folded, hasMore, list }, onMac())}
       theme={theme}
     >
-      <Description id={pending}>{repliesPending(replies.to(thread.id).length)}</Description>
+      <Description id={description}>
+        {threadDescribed(thread, replies.to(thread.id).length)}
+      </Description>
       <ThreadFold
         thread={thread}
         isFolded={folded}

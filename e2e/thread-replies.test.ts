@@ -37,7 +37,11 @@ test("a reply's written at the thread's end, shows there as pending, though it's
   const pendingOne = pendingReply(shown, "So it's heard");
 
   await expect(pendingOne).toContainText("Pending");
-  await expectDown(shown.getByText("Why grace?"), pendingOne, buttonIn(shown, "Reply to thread"));
+  await expectDown(
+    shown.getByText("Why grace?", { exact: true }),
+    pendingOne,
+    buttonIn(shown, "Reply to thread"),
+  );
   await expect(button(page, "Review (1)")).toBeVisible();
 
   await buttonIn(pendingOne, "Edit reply").click();

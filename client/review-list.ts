@@ -210,6 +210,14 @@ export function pendingOn(counts: ReadonlyMap<string, number>, { path }: OpenFil
   return counts.get(path) ?? 0;
 }
 
+// Whether a comment's line, or the last of several, is removed in the diff that has it, or while none is
+// known to, whether it was as the comment was made.
+export function isOnRemoved({ target, placed }: Pick<ListedComment, "target" | "placed">): boolean {
+  const kind = placedLine(placed)?.line.kind ?? (target.side === "old" ? "removed" : "context");
+
+  return kind === "removed";
+}
+
 const marks = { context: "", removed: "\u2212", added: "+" };
 
 // What a comment's line is labelled with in the review: its number in the diff that has it, marked

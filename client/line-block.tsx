@@ -139,6 +139,7 @@ function ThreadsRow({ comments, lines, theme, styles }: ThreadsRowProps): ReactE
             place={comments[side].place}
             onLines={comments[side].onLines}
             linesOn={comments[side].linesOn}
+            isRemoved={comments[side].isRemoved}
             quotes={comments[side].quotes}
             indent={fonts.number + textPadding}
             theme={theme}

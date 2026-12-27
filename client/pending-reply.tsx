@@ -70,7 +70,7 @@ function ReplyRow({
       place={replyKey(reply.id)}
       where={where}
       label={`${pendingMark(reply)} reply`}
-      described={replyDescribed(threads, reply.thread, note)}
+      described={replyDescribed(threads, reply.thread, { body: reply.body, note: note?.said })}
       first={editFace("Edit reply")}
       face={deleteReply}
       onShow={onShowReply}

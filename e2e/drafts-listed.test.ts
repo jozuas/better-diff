@@ -39,6 +39,7 @@ test("a comment that's still being written is listed first in its file, and goes
 
   await expect(listed.getByRole("listitem")).toHaveText([/Half a thought/u, /Why uppercase\?/u]);
   await expect(unsaved).toContainText("Half a thought");
+  await expect(unsaved).toHaveAccessibleDescription("On line 5 of a.txt: “Half a thought”");
 
   await sendButton(opened).click();
   await expect(agentMenu(page)).toHaveAccessibleDescription(
@@ -113,9 +114,9 @@ test("a reply that's still being written is listed under its thread's file, with
   const listed = opened.getByRole("list", { name: "Replies on a.txt", exact: true });
 
   await expect(listed).toContainText("grace");
-  await expect(listed.getByRole("group", { name: "Unfinished", exact: true })).toContainText(
-    "Half a thought",
-  );
+  await expect(
+    listed.getByRole("group", { name: "Unfinished", exact: true }),
+  ).toHaveAccessibleDescription(/^To grace, line \d of a\.txt: “Half a thought”$/u);
   await expect(
     opened.getByText("Finish your reply, or add a message", { exact: true }),
   ).toBeVisible();

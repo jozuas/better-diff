@@ -64,11 +64,11 @@ test("the review lists the comments under their files, in the order of their lin
   await expect(files).toHaveCount(2);
   await expect(files.first()).toHaveAccessibleName("a.txt");
   await expect(files.first().getByRole("group")).toHaveText([
-    /^On line 3 of a\.txt\+3\s*BRAVO\s*uncommitted\s*Why uppercase\?/u,
-    /^On line 5 of a\.txt\+5\s*delta\s*uncommitted\s*Not needed/u,
+    /^On line 3 of a\.txt: “.+”\+3\s*BRAVO\s*uncommitted\s*Why uppercase\?/u,
+    /^On line 5 of a\.txt: “.+”\+5\s*delta\s*uncommitted\s*Not needed/u,
   ]);
   await expect(files.last().getByRole("group")).toHaveText([
-    /^On line 2 of b\.txt\+2\s*TWO\s*uncommitted\s*In b/u,
+    /^On line 2 of b\.txt: “.+”\+2\s*TWO\s*uncommitted\s*In b/u,
   ]);
 
   await opened.getByRole("button", { name: "Show line 2 of b.txt", exact: true }).click();
@@ -91,7 +91,7 @@ test("the review lists a comment on a blank line as that", async ({ app, page, r
   await button(page, "Save review comment").click();
 
   await expect(pending(await openReview(page, 1), "Why the space?")).toHaveText(
-    /^On line 2 of a\.txt\+2\s*Blank line\s*uncommitted\s*Why the space\?/u,
+    /^On line 2 of a\.txt: “.+”\+2\s*Blank line\s*uncommitted\s*Why the space\?/u,
   );
 });
 

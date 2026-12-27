@@ -13,6 +13,7 @@ import {
   rowTint,
   threadName,
   unfoldedIn,
+  whereRead,
   wholeWhere,
   whereParts,
   whereSaid,
@@ -245,6 +246,30 @@ test("a thread's called by which of the unresolved ones it is, who started it, w
   expect(threadName(answered, [listedAt(undefined, { thread: answered })])).toBe(
     "Unresolved thread 1 of 1 by ada, src/a.txt, 2 comments",
   );
+});
+
+test("where a thread is says that its lines are removed, unless only some of them are, as those before what's in their place", () => {
+  const removed = { ...target, side: "old" } as const;
+  const from = { side: "old", line: 1 } as const;
+
+  const said = [
+    removed,
+    { ...removed, start: from },
+    { ...target, start: from },
+    { ...removed, start: { side: "new", line: 1 } } as const,
+  ].map((at) => whereRead(listedAt(at)));
+
+  expect(said).toStrictEqual([
+    "removed line 3 of src/a.txt",
+    "removed lines 1\u20133 of src/a.txt",
+    "lines \u22121 to +3 of src/a.txt",
+    "lines +1 to \u22123 of src/a.txt",
+  ]);
+});
+
+test("a line of the old version that the diff doesn't show removed isn't said to be, as an unchanged one", () => {
+  expect(whereRead(listedAt({ ...target, side: "old" }), false)).toBe("line 3 of src/a.txt");
+  expect(whereRead(listedAt(target), true)).toBe("removed line 3 of src/a.txt");
 });
 
 test("a thread that's resolved, or that GitHub hides, is called so, without a number, and one that's not listed, without a place", () => {

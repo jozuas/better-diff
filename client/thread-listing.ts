@@ -1,6 +1,7 @@
 import { rangeNumbers } from "./comments";
 import type { CommentTarget } from "./comments";
 import type { ThreadSection } from "./groups";
+import { versionOf } from "./numbering";
 import { unresolvedOf } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
 import {
@@ -121,11 +122,21 @@ function countSaid(comments: number): string {
   return `${comments} ${comments === 1 ? "comment" : "comments"}`;
 }
 
-// Where a thread is, in words: its line, or lines, of its file, or only that, where it's on none.
-export function whereRead({ target, path }: Pick<ListedThread, "target" | "path">): string {
-  return target === undefined
-    ? path
-    : `${target.start === undefined ? "line" : "lines"} ${numbersOf(target)} of ${path}`;
+// Where a thread is, in words: its line, or lines, of its file, or only that, where it's on none, and that
+// they're removed, as those on the old side are, unless it's told, but where they're on both.
+export function whereRead(
+  { target, path }: Pick<ListedThread, "target" | "path">,
+  isRemoved = target?.side === "old",
+): string {
+  if (target === undefined) {
+    return path;
+  }
+
+  const { start } = target;
+  const isOnBoth = start !== undefined && versionOf(start) !== versionOf(target);
+  const lines = `${start === undefined ? "line" : "lines"} ${numbersOf(target)} of ${path}`;
+
+  return isRemoved && !isOnBoth ? `removed ${lines}` : lines;
 }
 
 // Whether a thread's resolved, and of the unresolved ones, which it is, or else, that GitHub hides it.

@@ -67,8 +67,8 @@ test("a comment made on a committed line is the line's, whichever diff it's made
   const opened = await openReview(page, 2);
 
   await expect(opened.getByRole("group", { name: "Pending review comment" })).toContainText([
-    /^On line 3 of a\.txt3\s*alpha/u,
-    /^On line 4 of a\.txt\+4\s*BRAVO/u,
+    /^On line 3 of a\.txt: “.+”3\s*alpha/u,
+    /^On line 4 of a\.txt: “.+”\+4\s*BRAVO/u,
   ]);
 
   await sendTo(page, opened, "Reviewer");
@@ -156,7 +156,9 @@ test("a comment on a line committed in a worktree that's clean since is listed u
   const opened = await openReview(page, 1);
 
   await expect(opened.getByRole("list")).toHaveAccessibleName("a.txt");
-  await expect(pending(opened, "Why uppercase?")).toContainText(/^On line 3 of a\.txt\+3\s*BRAVO/u);
+  await expect(pending(opened, "Why uppercase?")).toContainText(
+    /^On line 3 of a\.txt: “.+”\+3\s*BRAVO/u,
+  );
 
   await sendTo(page, opened, "Reviewer");
 
@@ -212,7 +214,9 @@ test("a comment on uncommitted work stays in the review once the work's committe
   const reviewer = await agents.start("Reviewer");
   const opened = await openReview(page, 1);
 
-  await expect(pending(opened, "Why uppercase?")).toContainText(/^On line 3 of a\.txt\+3\s*BRAVO/u);
+  await expect(pending(opened, "Why uppercase?")).toContainText(
+    /^On line 3 of a\.txt: “.+”\+3\s*BRAVO/u,
+  );
 
   await sendTo(page, opened, "Reviewer");
 
@@ -239,7 +243,9 @@ test("a comment follows its committed line as HEAD moves, as by another commit t
 
   const opened = await openReview(page, 1);
 
-  await expect(pending(opened, "Why uppercase?")).toContainText(/^On line 5 of a\.txt\+5\s*BRAVO/u);
+  await expect(pending(opened, "Why uppercase?")).toContainText(
+    /^On line 5 of a\.txt: “.+”\+5\s*BRAVO/u,
+  );
 });
 
 test("pressing a comment in the review opens a diff that has its line: an uncommitted one where one does, or else the branch's, with COMMITS's heading selected", async ({
@@ -304,6 +310,6 @@ test("pressing a comment in the review opens none where neither the uncommitted 
 
   const opened = await openReview(page, 1);
 
-  await expect(pending(opened, "Why alpha?")).toContainText(/^On line 2 of a\.txt2\s*alpha/u);
+  await expect(pending(opened, "Why alpha?")).toContainText(/^On line 2 of a\.txt: “.+”2\s*alpha/u);
   await expect(opened.getByRole("button", { name: "Show line 2 of a.txt" })).toBeDisabled();
 });

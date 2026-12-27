@@ -14,7 +14,7 @@ import { Text, View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
 import { bodyOf } from "../shared/review";
-import { Description } from "./announcements";
+import { Asked, Description } from "./announcements";
 import { AnnouncerContext } from "./announcer";
 import { useAnswers } from "./answering";
 import { BoxFocusContext } from "./box-focus";
@@ -30,7 +30,6 @@ import { Hinted } from "./key-strip";
 import { useKeyUp, useKeys } from "./keyboard";
 import { chordOf, chordText } from "./keymap";
 import { RangeLabel } from "./pending-card";
-import { commentDescribed } from "./pending-said";
 import { PlaceNotesContext } from "./place-notes";
 import { PullReadContext } from "./pull-context";
 import type { Review } from "./review-context";
@@ -52,7 +51,7 @@ export interface CommentEditorProps {
   review: Pick<Review, keyof DraftBox | "onSave">;
   // The lines the comment written is on now, where it's written: a reply has its thread's.
   target?: CommentTarget;
-  // What's said of the box after what it's called, of one without lines of its own.
+  // What's said of the box after what it's called.
   described?: string | undefined;
   // That those lines have changed since it was started, or made, where they have.
   changed?: ReactNode;
@@ -269,9 +268,8 @@ export function CommentEditor({
   return (
     <View nativeID={id} style={[styles.box, focused && styles.focused]}>
       <Hinted focused={focused} hints={() => hintsIn.editor(saves, asks, onMac(), otherwise)} />
-      <Description id={on}>
-        {target === undefined ? described : commentDescribed(target)}
-      </Description>
+      <Asked asks={asks} question={leaves.label} />
+      <Description id={on}>{described}</Description>
       <RangeLabel target={target} theme={theme} />
       {changed}
       <TextInput

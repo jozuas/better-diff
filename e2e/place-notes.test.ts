@@ -19,7 +19,7 @@ function placeOf({ path, line: number }: { path: string; line: number }): Commen
     : { kind: "postable", place: { path, line: number, side: "RIGHT" }, isWhole: true };
 }
 
-test("a comment that can't be posted says why as it's written, and under what it says once it's saved, and one that can doesn't", async ({
+test("a comment that can't be posted says why as it's written, and under what it says once it's saved, and in the review, to a screen reader too, and one that can doesn't", async ({
   app,
   page,
   repository,
@@ -57,6 +57,12 @@ test("a comment that can't be posted says why as it's written, and under what it
 
   await expect(pending(page, "Too loud")).toBeVisible();
   await expect(pending(page, "Too loud")).not.toContainText(why);
+
+  const opened = await openReview(page, 2);
+
+  await expect(pending(opened, "Not needed, is it?")).toHaveAccessibleDescription(
+    `On line 5 of a.txt: “Not needed, is it?”. ${why}`,
+  );
 });
 
 test("the box of an edit says where the comment goes while its line is in the diffs, and in the review, that it's no longer in them once its file's gone", async ({
@@ -132,6 +138,6 @@ test("a comment on a branch without a pull request says nothing of posting it", 
   await comment(page, "delta", "Not needed");
 
   await expect(pending(page, "Not needed")).toHaveText(
-    /^On line 5 of a\.txtPending\s*Not needed$/u,
+    /^On line 5 of a\.txt: “.+”Pending\s*Not needed$/u,
   );
 });

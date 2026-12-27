@@ -71,7 +71,7 @@ const sides = fc.constantFrom<Side | undefined>(undefined, "old", "new");
 const pointedAt = fc.option(fc.record({ index: fc.nat(4), side: sides }), { nil: undefined });
 
 // What commenting on the lines gives each, in parts that compare as values: whether it hears the
-// pointer, whether it can start a comment, and what shows under it.
+// pointer, whether it can start a comment, what shows under it, and whether it's removed.
 function partsOf(commented: Commented, lines: readonly NumberedLine[], side: Side | undefined) {
   return lines.map((line, index) => {
     const comments = commentsOn(commented, { index, line }, side);
@@ -80,12 +80,13 @@ function partsOf(commented: Commented, lines: readonly NumberedLine[], side: Sid
       pointer: comments.pointer === commented.pointer({ index, side }),
       starts: comments.onComment !== undefined,
       thread: comments.thread,
+      isRemoved: comments.isRemoved,
     };
   });
 }
 
 // What each line the side shows, or that shows inline, is commented on with: what hears the pointer
-// come over it, a button that starts a comment while it's over it, and its comments.
+// come over it, a button that starts a comment while it's over it, its comments, and whether it's removed.
 function expectedParts(
   commented: Commented,
   lines: readonly NumberedLine[],
@@ -100,6 +101,7 @@ function expectedParts(
       pointer: shown,
       starts: shown && pointed?.index === index && pointed.side === side,
       thread: shown ? threadAt(commented.shown, shownOn(file, line, side)) : undefined,
+      isRemoved: shown && line.kind === "removed",
     };
   });
 }
@@ -199,6 +201,7 @@ test("lines that can't be commented on, or aren't there, have nothing to comment
     onComment: undefined,
     thread: undefined,
     place: undefined,
+    isRemoved: false,
     onLines: undefined,
     linesOn: undefined,
     quotes: quotesAll,

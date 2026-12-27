@@ -7,6 +7,8 @@ import type { Reply } from "../shared/replies";
 import type { ListFocus, ListPlace } from "./list-focus";
 import { paseoMonospace, useListedStyles } from "./listed-styles";
 import { PendingReply } from "./pending-reply";
+import { replyDescribed } from "./pending-said";
+import { PullThreadsContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
 import type { Questions } from "./questions";
@@ -76,9 +78,10 @@ interface ListedReplyProps extends Omit<ReviewRepliesProps, "listed" | "onShow" 
 function ListedReply(props: ListedReplyProps): ReactElement {
   const { reply, children, theme } = props;
   const styles = useListedStyles(theme);
+  const threads = useContext(PullThreadsContext);
 
   return reply.id === unsavedId ? (
-    <UnsavedRow {...props}>
+    <UnsavedRow described={replyDescribed(threads, reply.thread, { body: reply.body })} {...props}>
       {children}
       <Text numberOfLines={3} style={styles.body}>
         {startOf(reply.body)}

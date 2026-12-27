@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { CommentTarget } from "./comments";
 import type { NumberedLine } from "./lines";
-import { lineLabel, lineNote, lineTag, linkLabel, notesOn } from "./review-list";
+import { isOnRemoved, lineLabel, lineNote, lineTag, linkLabel, notesOn } from "./review-list";
 import type { ListedComment } from "./review-list";
 import { goneFor } from "./review-text";
 
@@ -86,6 +86,25 @@ test.each(rangePlacings)(
     expect(lineLabel(listedOn(onSeveral, placed))).toBe(label);
   },
 );
+
+test("a comment is on a removed line where its diff has that removed, or where none has it, but it was made on one", () => {
+  const onNew = { ...comment, side: "new" } as const;
+
+  const [context, removed, added] = (["context", "removed", "added"] as const).map((kind) =>
+    isOnRemoved(listedOn(comment, { line: { ...line, kind }, diff: "unstaged" })),
+  );
+
+  expect([context, removed, added]).toStrictEqual([false, true, false]);
+
+  expect(
+    (["gone", "unread"] as const).map((placed) =>
+      [comment, onNew].map((target) => isOnRemoved(listedOn(target, placed))),
+    ),
+  ).toStrictEqual([
+    [true, false],
+    [true, false],
+  ]);
+});
 
 test("what shows a comment in its diff is named by its line, or its lines", () => {
   const placed: ListedComment["placed"] = { line, diff: "unstaged" };

@@ -54,7 +54,9 @@ test("a thread says it's queued for the agent it was sent to, then with it, and 
   await send(page, "grace", "Reviewer");
 
   await expect(threadOf(page, "grace")).toContainText("Queued for Reviewer");
-  await expect(threadOf(page, "grace")).toHaveAccessibleDescription("Queued for Reviewer");
+  await expect(threadOf(page, "grace")).toHaveAccessibleDescription(
+    "“Why grace?” Queued for Reviewer",
+  );
   await expectApart(threadOf(page, "grace"), "Queued for Reviewer");
   await expect(threadOf(other, "grace")).toContainText("Queued for Reviewer");
   await expect(threadOf(page, "linus")).not.toContainText("Reviewer");

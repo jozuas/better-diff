@@ -30,7 +30,7 @@ test("Resolve folds a thread at once, before GitHub answers, and Unresolve undoe
 
   await buttonIn(shown, "Resolve thread").click();
 
-  await expect(shown).toHaveText(/^Resolved by ada\s*grace Why grace\?GitHub$/u);
+  await expect(shown).toHaveText(/^“Why grace\?”Resolved by ada\s*grace Why grace\?GitHub$/u);
   await expect(standingAt(page, "#12, 1 thread resolved")).toBeVisible();
   await expect(page.getByText("Thread resolved, 0 unresolved", { exact: true })).toHaveCount(0);
 
