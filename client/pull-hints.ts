@@ -1,4 +1,4 @@
-import { anywhere, hinted, onThread } from "./key-hints";
+import { anywhere, hinted, keyed, onThread } from "./key-hints";
 import type { Hint, ThreadActions } from "./key-hints";
 import { chordText } from "./keymap";
 
@@ -69,5 +69,12 @@ export const pullHintsIn = {
     ...folding("pullItem", unfolded, mac),
     ...(linked ? onGitHub("pullItem", mac) : []),
     ...through("pullItem", mac),
+  ],
+  // The note threads are sent to an agent with, over the agents to choose from.
+  sendNote: (mac: boolean): Hint[] => [
+    { keys: chordText({ key: "Enter" }, mac), does: "Send" },
+    ...keyed("sendNote", ["down", "up"], "Agent", mac),
+    { keys: chordText({ key: "Enter", shift: true }, mac), does: "New line" },
+    { keys: chordText({ key: "Escape" }, mac), does: "Close" },
   ],
 };

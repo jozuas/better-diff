@@ -97,3 +97,18 @@ test("what Enter presses says what that does, and has no key that opens GitHub w
     said(pullHintsIn.item({ enter: "Overview", onGitHub: false }, true)).slice(0, 2),
   ).toStrictEqual(["↩: Overview", "↓ ↑: Move"]);
 });
+
+test("the note to an agent has the keys that send it, move to another agent, start a new line and close the menu", () => {
+  expect(said(pullHintsIn.sendNote(false))).toStrictEqual([
+    "Enter: Send",
+    "↓ ↑: Agent",
+    "Shift+Enter: New line",
+    "Esc: Close",
+  ]);
+  expect(said(pullHintsIn.sendNote(true))).toStrictEqual([
+    "↩: Send",
+    "↓ ↑: Agent",
+    "⇧↩: New line",
+    "Esc: Close",
+  ]);
+});

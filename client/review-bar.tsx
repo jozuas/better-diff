@@ -95,7 +95,7 @@ function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
     () =>
       keys.addCloser(() => {
         leave();
-        setAnchor(undefined);
+        setAt(undefined);
       }),
     [keys, leave],
   );

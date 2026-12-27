@@ -351,13 +351,6 @@ export const hintsIn = {
     ...keyed("thread", ["toLines"], "Lines", mac),
     ...anywhere(mac),
   ],
-  // The note threads are sent to an agent with, over the agents to choose from.
-  sendNote: (mac: boolean): Hint[] => [
-    { keys: chordText({ key: "Enter" }, mac), does: "Send" },
-    ...keyed("sendNote", ["down", "up"], "Agent", mac),
-    { keys: chordText({ key: "Enter", shift: true }, mac), does: "New line" },
-    { keys: chordText({ key: "Escape" }, mac), does: "Close" },
-  ],
   findBar: (mac: boolean): Hint[] => [
     ...keyed("find", ["next"], "Next", mac),
     ...keyed("find", ["previous"], "Previous", mac),

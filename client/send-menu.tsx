@@ -12,11 +12,11 @@ import { editorKey } from "./comments";
 import { agentsIn, agentsNotice } from "./feedback";
 import type { AgentServer, Destination } from "./feedback";
 import { caretAtEnd, handled, heard } from "./key-events";
-import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useKeys } from "./keyboard";
 import type { MenuItem, Rect } from "./menu";
 import { Popup } from "./popup";
+import { pullHintsIn } from "./pull-hints";
 import { besidePosition, choiceOf, nextChoice } from "./send-choice";
 import { Agents } from "./send-menu-agents";
 import { useSendMenuStyles } from "./send-menu-styles";
@@ -181,7 +181,7 @@ function Choosing(props: Omit<SendMenuProps, "of" | "onClose">): ReactElement {
 
   return (
     <View nativeID={menu} style={styles.menu}>
-      <Hinted focused hints={() => hintsIn.sendNote(onMac())} />
+      <Hinted focused hints={() => pullHintsIn.sendNote(onMac())} />
       <NoteField
         note={note}
         onNote={onNote}

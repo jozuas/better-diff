@@ -26,6 +26,7 @@ export function repliesListed(
   pending: readonly Reply[],
   threads: readonly ListedThread[],
 ): RepliesListed {
+  const gone = straysOf(threads, pending);
   const byPath = new Map<string, PendingReply[]>();
 
   for (const to of threads) {
@@ -39,7 +40,7 @@ export function repliesListed(
 
   return {
     files: [...byPath].map(([path, replies]) => ({ path, replies })),
-    strays: straysOf(threads, pending),
+    strays: pending.filter(({ thread }) => gone.includes(thread)),
   };
 }
 

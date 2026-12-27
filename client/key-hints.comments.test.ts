@@ -148,18 +148,3 @@ test("a thread has no key that replies to it, nor one that resolves it, where Gi
     "↓ ↑: Move",
   ]);
 });
-
-test("the note to an agent has the keys that send it, move to another agent, start a new line and close the menu", () => {
-  expect(said(hintsIn.sendNote(false))).toStrictEqual([
-    "Enter: Send",
-    "↓ ↑: Agent",
-    "Shift+Enter: New line",
-    "Esc: Close",
-  ]);
-  expect(said(hintsIn.sendNote(true))).toStrictEqual([
-    "↩: Send",
-    "↓ ↑: Agent",
-    "⇧↩: New line",
-    "Esc: Close",
-  ]);
-});
