@@ -15,7 +15,7 @@ import { fileBar, heading, headingOf, hunkBar } from "./keyboard";
 import { hold, requestOf } from "./messages";
 import { box, button, line, openFile } from "./panel";
 import { openOverview, openPullOf, paragraphs, pullBar, reviewBy } from "./pull-overview";
-import { buttonIn, openedBy } from "./threads";
+import { buttonIn, openedBy, pullIn } from "./threads";
 
 test("a tab opened on a branch with someone else's pull request, and nothing uncommitted, opens all of its files, under what it's for, whose it is and who reviewed it", async ({
   app,
@@ -216,6 +216,52 @@ test("keys move focus from the first file's bar into the overview and back, E sh
   await page.keyboard.press("ArrowLeft");
 
   await expect(headingOf(page, "COMMITTED FILES")).toBeFocused();
+});
+
+test("once the pull request is read, → on its bar in the Pull request tab moves focus into its overview, showing that if one of its files is opened on its own, and ← goes back", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await openPullOf(repository, pullRequest, { title: "Fix it" });
+  const read = await hold(page, requestOf("pull-request.threads"));
+  const bar = pullIn(page).getByRole("button", { name: /^#12/u });
+
+  await app.openPanel(pull.found);
+  await expect(saying(page, "Reading #12…").first()).toBeVisible();
+  await page.keyboard.press("p");
+
+  await expect(bar).toBeFocused();
+  await expect(hint(page, "↩|Enter", "Open")).toBeVisible();
+  await expect(hint(page, "→", "Overview")).toHaveCount(0);
+
+  read.release();
+
+  await expect(hint(page, "→", "Overview")).toBeVisible();
+
+  await page.keyboard.press("ArrowRight");
+
+  await expect(pullBar(page)).toBeFocused();
+  await expect(hint(page, "←", "Pull request")).toBeVisible();
+
+  await page.keyboard.press("ArrowLeft");
+
+  await expect(bar).toBeFocused();
+
+  await showTab(page, "Files");
+  await openFile(page, "COMMITTED FILES (2)", "b.txt");
+  await expect(fact(pullBar(page), "Author")).toHaveCount(0);
+  await page.keyboard.press("p");
+  await expect(bar).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+
+  await expect(pullBar(page)).toBeFocused();
+  await expect(fact(pullBar(page), "Author")).toBeVisible();
+
+  await page.keyboard.press("ArrowLeft");
+
+  await expect(bar).toBeFocused();
 });
 
 test("a tab opened on the viewer's own pull request opens the first of its files", async ({

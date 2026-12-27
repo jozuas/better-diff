@@ -1,6 +1,7 @@
+import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { crossing, recorded, shown } from "../test/keyboard-focus";
+import { crossing, places, recorded, shown } from "../test/keyboard-focus";
 import { fileBar } from "./focus";
 import { overDiffs } from "./focus-stops";
 
@@ -81,4 +82,67 @@ test("once an action's done, focus moves on to no part of what's over the diffs"
   focus.settle(false, true);
 
   expect(done).toStrictEqual(["focus 0,1"]);
+});
+
+test("→ on the pull request's bar moves focus to the first part of its overview, whichever bars are under it, at once while the view shows all the branch's commits, or else once it does, and only once", () => {
+  fc.assert(
+    fc.property(places, fc.integer({ min: 1, max: 4 }), (added, parts) => {
+      const open = recorded();
+      const opening = recorded();
+
+      for (const { add, addOver } of [open, opening]) {
+        add(...added);
+        addOver(parts);
+      }
+
+      open.focus.shown({ group: "committed" }, "commits");
+      open.focus.toOverview();
+      opening.focus.toOverview();
+
+      const before = [...opening.done];
+
+      opening.focus.shown({ group: "committed" }, "commits");
+      opening.focus.shown({ group: "committed" }, "commits");
+
+      expect(open.done).toStrictEqual(shown([overDiffs, 0]));
+      expect([before, opening.done]).toStrictEqual([[], shown([overDiffs, 0])]);
+    }),
+  );
+});
+
+test("→ on the pull request's bar waits for the view of all the branch's commits while another shows: of a file of theirs, of a commit's files, or of the uncommitted changes", () => {
+  const { done, focus, add, addOver } = recorded();
+
+  add([0, fileBar], [0, 0]);
+  addOver(1);
+
+  for (const [view, shows] of [
+    [{ group: "committed", path: "0" }, "commits"],
+    [{ group: "committed" }, { group: "commits", hash: "a" }],
+    [{ group: "modified" }, "uncommitted"],
+  ] as const) {
+    focus.shown(view, shows);
+    focus.toOverview();
+    focus.shown(view, shows);
+  }
+
+  expect(done).toStrictEqual([]);
+
+  focus.shown({ group: "committed" }, "commits");
+
+  expect(done).toStrictEqual(shown([overDiffs, 0]));
+});
+
+test("focus no longer moves to the overview once the pointer's pressed before that shows, and stays on the pull request's bar until then", () => {
+  const { done, focus, addOver } = recorded();
+
+  addOver(1);
+  focus.toOverview();
+
+  expect(focus.waiting()).toBe(false);
+
+  focus.abandon();
+  focus.shown({ group: "committed" }, "commits");
+
+  expect(done).toStrictEqual([]);
 });

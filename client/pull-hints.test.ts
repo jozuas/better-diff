@@ -94,8 +94,18 @@ test("a review has the key that opens it on GitHub, and where it says anything, 
 
 test("what Enter presses says what that does, and has no key that opens GitHub while there's no page to open", () => {
   expect(
-    said(pullHintsIn.item({ enter: "Overview", onGitHub: false }, true)).slice(0, 2),
-  ).toStrictEqual(["↩: Overview", "↓ ↑: Move"]);
+    said(pullHintsIn.item({ enter: "Try again", onGitHub: false }, true)).slice(0, 2),
+  ).toStrictEqual(["↩: Try again", "↓ ↑: Move"]);
+});
+
+test("the pull request's bar has the keys that move focus into its overview and open it on GitHub only once it's read", () => {
+  expect(said(pullHintsIn.bar(true, false))).toStrictEqual([
+    "Enter: Open",
+    "→: Overview",
+    "O: GitHub",
+    ...through,
+  ]);
+  expect(said(pullHintsIn.bar(false, false))).toStrictEqual(["Enter: Open", ...through]);
 });
 
 test("the note to an agent has the keys that send it, move to another agent, start a new line and close the menu", () => {

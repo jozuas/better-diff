@@ -3,12 +3,12 @@ import { createContext } from "react";
 import { added } from "./added";
 import { settled } from "./focus-held";
 import { crossing, isInto, isOf, sameFile } from "./focus-into";
-import type { CommentKey, FileInto, Pending, Showing } from "./focus-into";
+import type { CommentKey, FileInto, Into, IntoBar, Pending, Showing } from "./focus-into";
 import { compared, indexIn, inOrder, isHunk, landings, moveTo, toComment } from "./focus-stops";
-import type { Focusable, ShownComment, Stop } from "./focus-stops";
+import type { ShownComment, Stop } from "./focus-stops";
 import type { GroupName, Open, OpenFile } from "./groups";
-import { shownFileKey } from "./shown-diffs";
-import type { SidebarStop, StopGroup } from "./sidebar-stops";
+import { rowFocus } from "./row-focus";
+import type { RowFocus } from "./row-focus";
 import { tabFocus } from "./tab-focus";
 import type { TabFocus } from "./tab-focus";
 import type { Selected } from "./tab-state";
@@ -24,13 +24,6 @@ export const modeBar = -1;
 // Which line of a hunk a selection starts at once keys move it into the hunk.
 export type HunkEnd = "first" | "last";
 
-// A row of the sidebar: a file's, in its group, or in a group of commits, a commit's, by its hash,
-// or the one that lists more, or the uncommitted changes'.
-interface Row {
-  group: StopGroup;
-  path: string;
-}
-
 // The files the sidebar lists, in which keys open the next file from a view of one.
 interface ListedFiles {
   // The file listed after the file, 1, or before it, -1, if any.
@@ -38,24 +31,14 @@ interface ListedFiles {
   open: (file: OpenFile) => void;
 }
 
-// Where keys move focus to in a panel: the sidebar's filter, headings and rows, and the bars of the
-// diffs it shows, as they're added until the functions adding them return are called, and the
-// sidebar's tabs.
-export interface KeyboardFocus extends TabFocus {
-  addRow: (file: Row, row: Focusable) => () => void;
-  addHeading: (group: StopGroup, heading: Focusable) => () => void;
-  addFilter: (filter: Focusable) => () => void;
+// Where keys move focus to in a panel: the sidebar's tabs, and its filter, headings and rows, and the
+// bars of the diffs it shows, as they're added until the functions adding them return are called.
+export interface KeyboardFocus extends TabFocus, RowFocus {
   addListed: (listed: ListedFiles) => () => void;
   addStop: (stop: Stop) => () => void;
   // Has keys open the next file or the one before past the view's bars, as they do in a view of
   // one file.
   addCrossing: () => () => void;
-  // Moves focus to the file's row, or while the sidebar doesn't list it, to its group's heading.
-  toRow: (file: Row) => void;
-  toHeading: (group: StopGroup) => void;
-  // Moves focus to the heading, or the row, if there's one.
-  toStop: (stop: SidebarStop | undefined) => void;
-  toFilter: () => void;
   // Moves focus to the file's first hunk, or its bar if it has none, and shows it, or while the view
   // doesn't show the file, opens it with `open`, and moves focus there once it shows.
   toFile: (file: OpenFile, open: () => void) => void;
@@ -67,6 +50,9 @@ export interface KeyboardFocus extends TabFocus {
   // group, into a view of any group, or file, that shows that. `isCrossing` where what had focus goes
   // meanwhile.
   toGroup: (group: GroupName | undefined, shows?: Selected, isCrossing?: boolean) => void;
+  // Moves focus into the view of all the branch's commits, to what it shows first, its pull request's
+  // overview, and shows that: at once while the view shows them, or else once it does.
+  toOverview: () => void;
   // Adds the comment, thread or reply, as a diff shows it.
   addComment: (key: CommentKey, comment: ShownComment) => () => void;
   // Moves focus to it, at once while a diff shows it, or else once one does, after opening its file's
@@ -114,9 +100,6 @@ export interface KeyboardFocus extends TabFocus {
 }
 
 export function keyboardFocus(): KeyboardFocus {
-  const rows = new Map<string, Focusable>();
-  const headings = new Map<StopGroup, Focusable>();
-  const filters = new Set<Focusable>();
   const listings = new Set<ListedFiles>();
   const stops = new Set<Stop>();
   const crossings = new Set<object>();
@@ -125,6 +108,12 @@ export function keyboardFocus(): KeyboardFocus {
   let held: number | undefined;
   let pending: Pending | undefined;
   let showing: Showing | undefined;
+
+  function abandon(): void {
+    pending = undefined;
+  }
+
+  const rows = rowFocus(abandon);
 
   function ofFile(file: OpenFile): Stop[] {
     return inOrder(stops).filter((stop) => sameFile(stop.file, file));
@@ -201,59 +190,28 @@ export function keyboardFocus(): KeyboardFocus {
     }
   }
 
-  function toHeading(group: StopGroup): void {
+  // Moves focus into the view that shows, to its first hunk, or to its top.
+  function enter(bar: IntoBar): void {
     pending = undefined;
-    headings.get(group)?.focus();
+    moveTo(bar === "top" ? inOrder(stops)[0] : first());
   }
 
-  function toFilter(): void {
-    pending = undefined;
-
-    for (const filter of filters) {
-      filter.focus();
-    }
-  }
-
-  // Moves focus to the first hunk of the view keys move focus into, of any without a group, at once
-  // while it shows, or else once it does, as until then it can have the file's bar without its hunks.
-  function toGroup(group?: GroupName, shows?: Selected, isCrossing = false): void {
-    const into = { group, shows, isCrossing };
-    const shown = showing !== undefined && isInto(into, showing);
-
-    pending = shown ? undefined : { bar: "first", ...into };
-    moveTo(shown ? first() : undefined);
-  }
-
-  // To the file's row, or while the sidebar doesn't list it, as while its group is collapsed or the
-  // filter hides it, to its group's heading.
-  function toRow(file: Row): void {
-    const row = rows.get(shownFileKey(file));
-
-    pending = undefined;
-
-    if (row === undefined) {
-      toHeading(file.group);
+  // Moves focus into the view, at once while it shows, or else once it does, as until then it can have
+  // a file's bar without its hunks.
+  function toInto(into: { bar: IntoBar } & Into): void {
+    if (showing !== undefined && isInto(into, showing)) {
+      enter(into.bar);
     } else {
-      row.focus();
+      pending = into;
     }
+  }
+
+  function toGroup(group?: GroupName, shows?: Selected, isCrossing = false): void {
+    toInto({ bar: "first", group, shows, isCrossing });
   }
 
   return {
-    addRow: (file, row) => {
-      rows.set(shownFileKey(file), row);
-
-      return () => {
-        rows.delete(shownFileKey(file));
-      };
-    },
-    addHeading: (group, heading) => {
-      headings.set(group, heading);
-
-      return () => {
-        headings.delete(group);
-      };
-    },
-    addFilter: (filter) => added(filters, filter),
+    ...rows,
     addListed: (listed) => added(listings, listed),
     addStop: (stop) => {
       const remove = added(stops, stop);
@@ -266,28 +224,16 @@ export function keyboardFocus(): KeyboardFocus {
       return remove;
     },
     addCrossing: () => added(crossings, {}),
-    toRow,
-    toHeading,
-    toStop: (stop) => {
-      if (stop?.path !== undefined) {
-        toRow({ group: stop.group, path: stop.path });
-      } else if (stop !== undefined) {
-        toHeading(stop.group);
-      }
-    },
-    toFilter,
     ...tabFocus({
-      toFilter,
-      toRow,
+      toFilter: rows.toFilter,
+      toRow: rows.toRow,
       toDraft: () => {
         stayOnComment("draft");
       },
       toFirst: () => {
         toGroup();
       },
-      abandon: () => {
-        pending = undefined;
-      },
+      abandon,
     }),
     toFile: (file, open) => {
       const target = entry(file);
@@ -301,6 +247,9 @@ export function keyboardFocus(): KeyboardFocus {
       }
     },
     toGroup,
+    toOverview: () => {
+      toInto({ bar: "top", group: "committed", shows: "commits" });
+    },
     addComment: (key, comment) => {
       comments.set(key, comment);
 
@@ -370,9 +319,7 @@ export function keyboardFocus(): KeyboardFocus {
         .find((stop) => compared(stop.at, at) === 0)
         ?.focus();
     },
-    abandon: () => {
-      pending = undefined;
-    },
+    abandon,
     hold: (at) => {
       held = landings(inOrder(stops)).filter((stop) => compared(stop.at, at) < 0).length;
     },
@@ -410,9 +357,8 @@ export function keyboardFocus(): KeyboardFocus {
         untilComment(pending.key, pending.file);
       }
 
-      if (pending?.bar === "first" && isInto(pending, now)) {
-        pending = undefined;
-        moveTo(first());
+      if ((pending?.bar === "first" || pending?.bar === "top") && isInto(pending, now)) {
+        enter(pending.bar);
       }
 
       return () => {

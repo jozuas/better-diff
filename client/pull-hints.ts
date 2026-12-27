@@ -63,6 +63,14 @@ export const pullHintsIn = {
       : hinted("pullItem", ["unfold"], "Expand", mac)),
     ...through("pullItem", mac),
   ],
+  // The pull request's bar, whose overview has parts to move focus to, and a page to open, once it's read.
+  bar: (isRead: boolean, mac: boolean): Hint[] => [
+    { keys: chordText({ key: "Enter" }, mac), does: "Open" },
+    ...(isRead
+      ? [...hinted("pullItem", ["unfold"], "Overview", mac), ...onGitHub("pullItem", mac)]
+      : []),
+    ...through("pullItem", mac),
+  ],
   // What else there is.
   item: ({ enter, unfolded, onGitHub: linked }: PullItemKeys, mac: boolean): Hint[] => [
     ...(enter === undefined ? [] : [{ keys: chordText({ key: "Enter" }, mac), does: enter }]),

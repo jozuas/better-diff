@@ -32,15 +32,18 @@ export interface FileInto extends OpenFile {
   shows?: Selected;
 }
 
+// Where in a view keys move focus: to its first file's first hunk, or to what's at its top, over that.
+export type IntoBar = "first" | "top";
+
 // A file the keys opened, and which of its bars focus moves to once it shows: past the bars of the
 // view they were pressed in, its own or its last, and from the sidebar, its first hunk's, or its own
-// if it has none. Or what they move focus into the view of, whose first file's first hunk focus
-// moves to once it shows. Or the comment, thread or reply they move focus to once a diff shows it,
-// with the file they opened to show it, until its diff shows, or focus goes back to once it's written.
+// if it has none. Or what they move focus into the view of, once it shows, and where in it. Or the
+// comment, thread or reply they move focus to once a diff shows it, with the file they opened to show
+// it, until its diff shows, or focus goes back to once it's written.
 export type Pending =
   | { file: OpenFile; bar: "file" | "last" | "entry" }
   | { bar: "comment"; key: CommentKey; file: FileInto | undefined; isBack?: boolean }
-  | ({ bar: "first" } & Into);
+  | ({ bar: IntoBar } & Into);
 
 export function sameFile(file: OpenFile | undefined, other: Pick<Open, "group" | "path">): boolean {
   return file !== undefined && file.group === other.group && file.path === other.path;

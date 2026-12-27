@@ -41,9 +41,10 @@ export const threadKeyLines: readonly KeyLine[] = [
   },
   {
     place: "pullItem",
-    commands: ["unfold", "fold"],
-    does: "Expand a section, or a review, or collapse it",
+    commands: ["unfold"],
+    does: "Expand a section, or a review, or move from the pull request's bar into its overview",
   },
+  { place: "pullItem", commands: ["fold"], does: "Collapse a section, or a review" },
   {
     place: "pullItem",
     commands: ["onGitHub"],

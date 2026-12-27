@@ -162,6 +162,9 @@ const moves: ((focus: KeyboardFocus) => void)[] = [
     focus.toGroup(undefined, "commits");
   },
   (focus) => {
+    focus.toOverview();
+  },
+  (focus) => {
     focus.toBarAt([0, 0]);
   },
   (focus) => {

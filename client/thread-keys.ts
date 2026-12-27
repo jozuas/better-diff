@@ -149,15 +149,17 @@ export function threadItemCommand(
 
 // What they do with focus on what else it lists: a section's heading, a review, or what's at its top.
 export interface PullItemKeys extends PullMoves {
-  // Folds it, or unfolds it, and opens it on GitHub, where it does either.
+  // Folds it, or unfolds it, moves focus into what it shows, and opens it on GitHub, where it does any.
   onFold?: (isFolded: boolean) => void;
+  onInto?: (() => void) | undefined;
   onGitHub?: () => void;
 }
 
 const pullItemCommands: Record<CommandIn<"pullItem">, (keys: PullItemKeys) => void> = {
   ...pullMoves,
-  unfold: ({ onFold }) => {
+  unfold: ({ onFold, onInto }) => {
     onFold?.(false);
+    onInto?.();
   },
   fold: ({ onFold }) => {
     onFold?.(true);

@@ -164,8 +164,8 @@ test("with focus on a thread the sidebar lists, keys move through what it lists,
   ]).toStrictEqual([[], [], [["not its own"]], [["resolve"]]]);
 });
 
-// The same, of what else it lists.
-function doneOn(command: CommandIn<"pullItem">, foldsAndOpens: boolean): Did {
+// The same, of what else it lists, which does each of what only some of that does, or none.
+function doneOn(command: CommandIn<"pullItem">, doesAll: boolean): Did {
   const { did, heard, moves } = noted();
 
   const its: PullItemKeys = {
@@ -174,14 +174,15 @@ function doneOn(command: CommandIn<"pullItem">, foldsAndOpens: boolean): Did {
     onFold: (isFolded) => {
       did.push(["fold", isFolded]);
     },
+    onInto: heard("into"),
   };
 
-  pullItemCommand(command, foldsAndOpens ? its : moves);
+  pullItemCommand(command, doesAll ? its : moves);
 
   return did;
 }
 
-test("with focus on what else the sidebar lists of the pull request, keys move on from it, and fold it or open it on GitHub where that can be done", () => {
+test("with focus on what else the sidebar lists of the pull request, keys move on from it, and unfold it, go into what it shows, fold it or open it on GitHub where that can be done", () => {
   for (const [command, done] of moving) {
     expect(doneOn(command, false)).toStrictEqual([done]);
   }
@@ -189,7 +190,7 @@ test("with focus on what else the sidebar lists of the pull request, keys move o
   const others = ["unfold", "fold", "onGitHub"] as const;
 
   expect(others.map((command) => doneOn(command, true))).toStrictEqual([
-    [["fold", false]],
+    [["fold", false], ["into"]],
     [["fold", true]],
     [["GitHub"]],
   ]);

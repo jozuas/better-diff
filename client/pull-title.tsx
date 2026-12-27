@@ -1,10 +1,11 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
 import { Text, View } from "react-native";
 
 import type { PullRequest } from "../shared/pull-request";
 import type { ThreadsRead } from "../shared/pull-threads";
+import { KeyboardFocusContext } from "./focus";
 import { followLink } from "./follow-link";
 import { GitHubLink } from "./github-link";
 import { TintLayer } from "./hoverable";
@@ -62,12 +63,20 @@ export function PullTitle({
   const bar = useId();
   const id = useId();
   const link = useId();
+  const keyboard = useContext(KeyboardFocusContext);
   const [hovered, setHovered] = useState(false);
   const { number, title, whole } = pullNamed(pullRequest, read);
 
   useCommands(bar, "pullItem", (command) => {
     pullItemCommand(command, {
       ...movesFrom("bar"),
+      onInto:
+        read === undefined
+          ? undefined
+          : () => {
+              onOverview();
+              keyboard.toOverview();
+            },
       onGitHub: () => {
         followLink(link);
       },
@@ -92,7 +101,7 @@ export function PullTitle({
         place="bar"
         focus={focus}
         label={whole}
-        hints={() => pullHintsIn.item({ enter: "Overview", onGitHub: read !== undefined }, onMac())}
+        hints={() => pullHintsIn.bar(read !== undefined, onMac())}
         style={styles.title}
         onPress={onOverview}
       >
