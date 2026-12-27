@@ -27,19 +27,16 @@ function awaitsMerged(pull: PullAwaited): boolean {
 }
 
 // What the default base is worked out by, with where the pull request is on GitHub, as far as it's
-// known, and that it's closed where either Paseo or GitHub says so.
+// known.
 export function basesGiven(
   { bases, pullRequest }: Pick<GivenBases, "bases" | "pullRequest">,
   pull: PullAwaited,
 ): GivenBases {
   const { read } = pull;
 
-  const known =
-    pullRequest && read?.state === "closed" ? { ...pullRequest, state: read.state } : pullRequest;
-
   return {
     bases,
-    pullRequest: awaitsMerged(pull) ? undefined : known,
+    pullRequest: awaitsMerged(pull) ? undefined : pullRequest,
     pullAt: read && {
       commits: { head: read.head, base: read.base },
       isMerged: read.state === "merged",

@@ -112,18 +112,13 @@ test("a tab says that it's reading a merged pull request, while what's compared 
   });
 });
 
-test("what the branch of any other is compared with doesn't wait, and it's closed as soon as GitHub says so, though Paseo doesn't yet", () => {
+test("what the branch of any other is compared with doesn't wait", () => {
   const given = { bases: {}, pullRequest: asked };
-  const closed = { ...asked, state: "closed" } as const;
   const { pullAt } = basesGiven(given, theirs);
 
   expect(basesGiven(given, unread)).toStrictEqual({ ...given, pullAt: undefined });
-  expect(basesGiven({ ...given, pullRequest: closed }, unread).pullRequest).toBe(closed);
   expect(basesGiven({ ...given, pullRequest: null }, noPull).pullRequest).toBeNull();
   expect(pullAt?.isMerged).toBe(false);
-  expect(
-    basesGiven(given, { ...unread, read: threadsRead({ state: "closed" }) }).pullRequest,
-  ).toStrictEqual(closed);
 });
 
 test("a tab that starts with uncommitted changes opens the first of them at once, whoever's the pull request is", () => {

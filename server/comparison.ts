@@ -190,12 +190,9 @@ function defaultBaseOf(
   return first;
 }
 
-// The pull request, if it's of the branch checked out, as Paseo can have read it before another was,
-// and unless it's closed, as that branch isn't going into its base any more.
+// The pull request, if it's of the branch checked out, as Paseo can have read it before another was.
 function pullRequestOn({ ref }: Compared, pullRequest: PullRequest | null): PullRequest | null {
-  const isOn = ref === `refs/heads/${pullRequest?.branch}` && pullRequest?.state !== "closed";
-
-  return isOn ? pullRequest : null;
+  return ref === `refs/heads/${pullRequest?.branch}` ? pullRequest : null;
 }
 
 // Whether the base a pull request's into has its commits, as once it's merged with a merge commit,

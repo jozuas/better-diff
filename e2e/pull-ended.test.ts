@@ -118,7 +118,7 @@ test("a closed pull request whose commits are rewritten here isn't said to be, a
   await expect(listed.getByRole("status")).toHaveCount(0);
 });
 
-test("a pull request closed without being merged stays, with its overview, its threads and what's written for it, which can still be posted, once it's said that it's closed, but its branch isn't compared with its base any more", async ({
+test("a pull request closed without being merged stays, with its overview, its threads, what's written for it, which can still be posted, once it's said that it's closed, and its base, which its branch is still compared with", async ({
   app,
   page,
   pullRequest,
@@ -139,12 +139,10 @@ test("a pull request closed without being merged stays, with its overview, its t
 
   await pull.change({ state: "CLOSED" });
   await pull.found();
-
-  await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible({ timeout: 15_000 });
-
   await page.reload();
 
   await expect(fact(pullBar(page), "State")).toContainText("Closed");
+  await expect(comparisonBar(page, "origin/next...fix-login")).toBeVisible();
   await expect(pullTab(page)).toBeVisible();
   await expect(pendingReply(threadOf(page, "bob"), "Because")).toBeVisible();
 

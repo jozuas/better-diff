@@ -171,18 +171,27 @@ test("what's picked in place of a merged pull request's branch, or of its base, 
   });
 });
 
-test("a pull request that's closed without being merged says nothing of the default base", async () => {
+test("the base of a pull request that's closed without being merged is the default one, as that of an open one is", async () => {
   await inRepository(async (repository) => {
-    const pullCommits = merge(repository);
-    const closed: PullRequest = { ...pullRequest, base: "next", state: "closed" };
-
+    startOn(repository, "main");
+    commit(repository, "Start");
+    runGit(repository, ["remote", "add", "origin", "https://github.com/ada/app"]);
+    remoteBranch(repository, "origin/main", "main");
     remoteBranch(repository, "origin/next", "main");
+    branchAt(repository, "work");
+    commits(repository, 2, "Own");
 
-    await expect(
-      compare(repository, { pullRequest: { ...closed, state: "merged" } }),
-    ).resolves.toMatchObject({ defaultBase: { ref: "refs/remotes/origin/next" } });
-    await expect(compare(repository, { pullRequest: closed, pullCommits })).resolves.toStrictEqual(
-      await compare(repository),
+    const open: PullRequest = { ...pullRequest, base: "next" };
+    const closed: PullRequest = { ...open, state: "closed" };
+    const now = await compare(repository, { pullRequest: closed });
+
+    expect(now).toMatchObject({
+      defaultBase: { ref: "refs/remotes/origin/next" },
+      defaultFrom: "pullRequest",
+      ahead: 2,
+    });
+    expect({ ...now, pullRequest: open }).toStrictEqual(
+      await compare(repository, { pullRequest: open }),
     );
   });
 });
