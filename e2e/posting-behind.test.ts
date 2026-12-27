@@ -76,6 +76,7 @@ test("what's asked before a review's posted says which threads it resolves are c
 
   commitFile(repository, "a.txt", quiet, "Quieten bravo");
   await expect(postQuestion(opened)).toHaveCount(0);
+  await expect(threadOf(page, "bob")).toContainText("Changed, not pushed");
   await postButton(opened).click();
 
   await expect(postQuestion(opened)).toHaveText(

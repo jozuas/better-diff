@@ -46,10 +46,10 @@ test("a message written to the pull request stays for it, and Enter posts it the
   commitTwice(repository);
 
   const pull = await onOwnPull(page);
-  const reviewer = await agents.start("Reviewer");
 
   await app.openPanel();
 
+  const reviewer = await agents.start("Reviewer");
   const opened = await openEmptyReview(page);
 
   await expect(opened.getByText("To #12", { exact: true })).toBeVisible();
@@ -92,9 +92,10 @@ test("Enter in a message written to the pull request asks to post it, with a com
   commitTwice(repository);
   await onOwnPull(page);
 
+  await app.openPanel();
+
   const reviewer = await agents.start("Reviewer");
 
-  await app.openPanel();
   await messageBox(await openEmptyReview(page)).fill("Thanks, all in");
   await page.keyboard.press("Escape");
   await expect(review(page)).toHaveCount(0);
@@ -131,9 +132,11 @@ test("a message written to the pull request doesn't go to an agent with Enter on
   commitTwice(repository);
 
   const pull = await onPull(page);
-  const reviewer = await agents.start("Reviewer");
 
   await app.openPanel();
+
+  const reviewer = await agents.start("Reviewer");
+
   await comment(page, "BRAVO", "Why uppercase?");
 
   const opened = await openReview(page, 1);

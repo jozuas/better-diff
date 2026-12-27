@@ -73,8 +73,8 @@ test("goes round all the review has with Tab, its message, the verdict, what's p
 }) => {
   commitTwice(repository);
   await onThreaded(page);
-  await agents.start("Reviewer");
   await app.openPanel();
+  await agents.start("Reviewer");
   await comment(page, "BRAVO", "Why uppercase?");
   await reply(page, "grace", "Renamed it");
 
@@ -157,9 +157,11 @@ test("presses the review's second button with Shift and the key that presses its
   commitTwice(repository);
 
   const pull = await onPull(page);
-  const reviewer = await agents.start("Reviewer");
 
   await app.openPanel();
+
+  const reviewer = await agents.start("Reviewer");
+
   await comment(page, "BRAVO", "Why uppercase?");
 
   const opened = await openReview(page, 1);
@@ -201,8 +203,8 @@ test("asks to post the review of the viewer's own pull request with its second b
 
   const pull = await onPull(page, { read: threadsRead({ threads: [], isOwn: true }) });
 
-  await agents.start("Reviewer");
   await app.openPanel();
+  await agents.start("Reviewer");
   await comment(page, "BRAVO", "Why uppercase?");
 
   const opened = await openReview(page, 1);

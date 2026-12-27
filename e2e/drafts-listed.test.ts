@@ -27,8 +27,8 @@ test("a comment that's still being written is listed first in its file, and goes
 
   const pull = await onPull(page);
 
-  await agents.start("Reviewer");
   await app.openPanel();
+  await agents.start("Reviewer");
   await comment(page, "BRAVO", "Why uppercase?");
   await startComment(page, "delta");
   await editor(page).fill("Half a thought");
