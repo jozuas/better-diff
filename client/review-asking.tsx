@@ -1,11 +1,13 @@
 import type { ReactElement, ReactNode } from "react";
 import { useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
 
+import type { GitHubFailure } from "../shared/github";
 import { useReadable } from "./answering";
 import { askedNow, askPressed, isToAsk, questionShown } from "./asking";
 import type { Asking } from "./asking";
 import { questionOf } from "./post-question";
 import type { PostQuestion, ToAsk } from "./post-question";
+import { unreadSaid } from "./posting-said";
 import { PullApartContext } from "./pull-apart";
 import { PullReadContext, PullReadingContext, PullThreadsContext } from "./pull-context";
 import type { Questions } from "./questions";
@@ -33,16 +35,27 @@ export interface PostAsking {
 }
 
 // Asks what's to be asked before the review's posted, once the pull request has been read again, unless
-// it just was, until it's answered, which posts it, or taken back, or it would be another question.
+// it just was, until it's answered, which posts it, or taken back, or it would be another question. Where
+// the pull request couldn't be read, it says why instead.
 function usePostAsking(
   toAsk: ToAsk,
   onPost: (question: PostQuestion) => void,
+  onUnread: (failure: GitHubFailure) => void,
 ): Omit<PostAsking, "armed"> {
   const [asking, setAsking] = useState<Asking>("nothing");
   const { onOpened } = useContext(PullReadContext);
   const now = askedNow(asking, toAsk, useContext(PullReadingContext));
   const shown = questionShown(now, toAsk);
-  const latest = useLatest(now);
+
+  function onRead(failure: GitHubFailure | undefined): void {
+    setAsking(failure === undefined ? "soon" : "nothing");
+
+    if (failure !== undefined) {
+      onUnread(failure);
+    }
+  }
+
+  const latest = useLatest({ now, onRead });
 
   if (now !== asking) {
     setAsking(now);
@@ -52,10 +65,10 @@ function usePostAsking(
     const over = new AbortController();
 
     async function read(): Promise<void> {
-      await onOpened();
+      const failure = await onOpened();
 
       if (!over.signal.aborted) {
-        setAsking("soon");
+        latest.current.onRead(failure);
       }
     }
 
@@ -66,12 +79,12 @@ function usePostAsking(
     return () => {
       over.abort();
     };
-  }, [now, onOpened]);
+  }, [now, onOpened, latest]);
 
   const cancel = useCallback(() => {
     setAsking("nothing");
 
-    return latest.current !== "nothing";
+    return latest.current.now !== "nothing";
   }, [latest]);
 
   const asked = questionOf(toAsk, shown);
@@ -139,9 +152,19 @@ export function ReviewAsking({ posting, children, ...props }: ReviewAskingProps)
     threads: useContext(PullThreadsContext)?.listed ?? [],
   });
 
-  const asking = usePostAsking(view.asks, ({ verdict, review }) => {
-    posting.onPost(verdict, review);
-  });
+  const { pullRequest } = view;
+
+  const asking = usePostAsking(
+    view.asks,
+    ({ verdict, review }) => {
+      posting.onPost(verdict, review);
+    },
+    (failure) => {
+      if (pullRequest !== undefined) {
+        props.attempts.tell(unreadSaid(failure, pullRequest));
+      }
+    },
+  );
 
   const armed = useArmed(props.questions, asking.cancel);
 

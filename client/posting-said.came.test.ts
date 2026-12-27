@@ -4,7 +4,7 @@ import type { Posting, Verdict } from "../shared/posting";
 import { placedComments, postable, pullRequest } from "../test/posting";
 import { replyOf } from "../test/replies";
 import type { Outcome } from "./posting";
-import { cameSaid, toldOf } from "./posting-said";
+import { cameSaid, toldOf, unreadSaid } from "./posting-said";
 
 const url = "https://github.com/octo/sample/pull/12#pullrequestreview-1";
 
@@ -153,6 +153,25 @@ test("where GitHub couldn't be asked, or not as who's signed in, nothing was pos
   expect(each).toMatchObject(said.map((one) => ({ severity: "error", said: one, toast: one })));
   expect(each.map((one) => one?.isUntilRead)).toStrictEqual([true, true, true]);
   expect(each.map((one) => one?.url)).toStrictEqual([undefined, undefined, url]);
+});
+
+test("where the pull request couldn't be read as it's to be asked whether to post to it, it says why, and what to do, as where it couldn't be posted to, until it's read again", () => {
+  const reason = "Could not resolve host";
+  const signedOut = { kind: "signedOut" } as const;
+  const unanswered = { kind: "unanswered", reason } as const;
+
+  expect(unreadSaid(signedOut, pullRequest)).toStrictEqual(told(signedOut));
+  expect(unreadSaid(unanswered, pullRequest)).toStrictEqual({
+    ...told(unanswered),
+    isUntilRead: true,
+  });
+  expect(unreadSaid({ kind: "refused", reason: "Not Found" }, pullRequest)).toStrictEqual({
+    severity: "error",
+    said: "Nothing was posted: GitHub doesn't show you #12.",
+    toast: "Nothing was posted: GitHub doesn't show you #12.",
+    reason: "Not Found",
+    isUntilRead: true,
+  });
 });
 
 test("where GitHub refused the review, it says so, and then what GitHub says, as a toast does in one", () => {

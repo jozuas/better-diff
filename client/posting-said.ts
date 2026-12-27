@@ -1,10 +1,11 @@
+import type { GitHubFailure } from "../shared/github";
 import type { Came, Verdict } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import { bodyOf } from "../shared/review";
 import type { Addressee } from "../shared/review";
 import type { Outcome, PostableReview, Refusal } from "./posting";
 import type { Severity, Told } from "./posting-told";
-import { troubleSaid } from "./pull-said";
+import { failureSaid, troubleSaid } from "./pull-said";
 import { unresolvedSaid, withThreads } from "./resolved-said";
 import { counted, listed, pendingAre } from "./review-text";
 import { whereSaid } from "./thread-listing";
@@ -248,12 +249,42 @@ function stoppedSaid(
       };
 }
 
+// What's said where GitHub couldn't be asked to post a review, or couldn't do it.
+function failedSaid(
+  failure: Exclude<GitHubFailure, { kind: "refused" }>,
+  pullRequest: Named,
+): Told {
+  return "reason" in failure
+    ? {
+        ...same("error", `Nothing was posted: ${troubleSaid(failure)}.`),
+        reason: failure.reason,
+      }
+    : {
+        ...same("error", unasked[failure.kind](toPull(pullRequest), pullRequest.host)),
+        ...(failure.kind === "unauthorized" && { url: failure.url }),
+        isUntilRead: true,
+      };
+}
+
+// What's said, until the pull request's read again, where it couldn't be read as it's to be asked whether to
+// post a review to it: it couldn't be posted either.
+export function unreadSaid(failure: GitHubFailure, pullRequest: Named): Told {
+  const told =
+    failure.kind === "refused"
+      ? {
+          ...same("error", `Nothing was posted: ${failureSaid(pullRequest, failure).said}.`),
+          reason: failure.reason,
+        }
+      : failedSaid(failure, pullRequest);
+
+  return { ...told, isUntilRead: true };
+}
+
 // What's said once posting a review is over: what was posted, and how many of its comments weren't, or
 // why it wasn't, and what to do about it. Nothing where it isn't known whether it was, which the review
 // says for as long as it's being found out.
 export function toldOf(outcome: Outcome, posted: Posted): Told | undefined {
-  const { pullRequest } = posted;
-  const to = toPull(pullRequest);
+  const { pullRequest, review } = posted;
 
   if (outcome.kind === "lost") {
     return undefined;
@@ -264,23 +295,12 @@ export function toldOf(outcome: Outcome, posted: Posted): Told | undefined {
   }
 
   if (outcome.kind === "stopped") {
-    return stoppedSaid(outcome, to);
-  }
-
-  if (!("reason" in outcome)) {
-    return {
-      ...same("error", unasked[outcome.kind](to, pullRequest.host)),
-      ...(outcome.kind === "unauthorized" && { url: outcome.url }),
-      isUntilRead: true,
-    };
+    return stoppedSaid(outcome, toPull(pullRequest));
   }
 
   return outcome.kind === "refused"
-    ? refusedSaid(outcome.reason, posted.review.comments)
-    : {
-        ...same("error", `Nothing was posted: ${troubleSaid(outcome)}.`),
-        reason: outcome.reason,
-      };
+    ? refusedSaid(outcome.reason, review.comments)
+    : failedSaid(outcome, pullRequest);
 }
 
 function lowered(said: string): string {

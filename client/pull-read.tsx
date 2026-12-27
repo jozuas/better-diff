@@ -87,7 +87,7 @@ function useReading(
     threadsQuery(directory, asked, shows, askThreads, askLast),
   );
 
-  const answered = useLatest(dataUpdatedAt);
+  const answered = useLatest({ data, at: dataUpdatedAt });
 
   useEffect(() => {
     if (isKept && shows) {
@@ -100,9 +100,13 @@ function useReading(
   }, [refetch]);
 
   const onOpened = useCallback(async () => {
-    if (rereads(answered.current, Date.now())) {
-      await refetch({ cancelRefetch: false });
-    }
+    const { data: known, at } = answered.current;
+
+    const now = rereads(known, at, Date.now())
+      ? await refetch({ cancelRefetch: false })
+      : { data: known };
+
+    return now.data?.failure;
   }, [answered, refetch]);
 
   const reads = asked !== undefined && shows;

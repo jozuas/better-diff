@@ -342,14 +342,17 @@ test("a pull request of another host's than GitHub is reviewed as none is", () =
   expect(onGitHub(null)).toBeUndefined();
 });
 
-test("the threads are read again as what shows them opens, but for within five seconds of when they last were, and until they first are, as they're being read then", () => {
+test("the threads are read again as what shows them opens, but for within five seconds of when they last were, unless they couldn't be, and until they first are, as they're being read then", () => {
   const readAt = 60_000;
 
-  expect([0, 4999, 5000, 90_000].map((after) => rereads(readAt, readAt + after))).toStrictEqual([
-    false,
-    false,
-    true,
-    true,
-  ]);
-  expect(rereads(0, 90_000)).toBe(false);
+  const { failure: none } = { failure: undefined };
+  const known = { read: none, failure: none };
+  const failed = { read: none, failure: { kind: "signedOut" } } as const;
+
+  expect(
+    [0, 4999, 5000, 90_000].map((after) => rereads(known, readAt, readAt + after)),
+  ).toStrictEqual([false, false, true, true]);
+  expect(rereads(failed, readAt, readAt)).toBe(true);
+  expect(rereads(none, readAt, readAt)).toBe(false);
+  expect(rereads(none, 0, 90_000)).toBe(false);
 });

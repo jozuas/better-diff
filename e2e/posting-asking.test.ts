@@ -127,6 +127,41 @@ test("Enter held down asks, and does nothing more", async ({ app, page, reposito
   expect(pull.posts).toStrictEqual([]);
 });
 
+test("where the pull request can't be read again before it's asked, as signed out, Enter says why, and what to do, rather than ask, and asks as soon as it can be", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const signedOut =
+    "Nothing was posted. Sign in with gh auth login --hostname github.com to post to pull request #12.";
+
+  commitTwice(repository);
+
+  const pull = await onPull(page);
+
+  await page.clock.install();
+  await app.openPanel();
+  await comment(page, "BRAVO", "Why uppercase?");
+
+  const opened = await openReview(page, 1);
+
+  pull.change({ read: { kind: "signedOut" } });
+  await page.clock.runFor(6000);
+  await messageBox(opened).press("Enter");
+
+  await expect(opened.getByRole("alert")).toHaveText(signedOut);
+  await expect(postQuestion(opened)).toHaveCount(0);
+  await expect(messageBox(opened)).toBeFocused();
+
+  pull.change({ read: threadsRead({ threads: [] }) });
+  await page.clock.runFor(1000);
+  await messageBox(opened).press("Enter");
+
+  await expect(postQuestion(opened)).toContainText("Post 1 comment to octo/sample #12, as ada?");
+  await expect(opened.getByText(signedOut, { exact: true })).toHaveCount(0);
+  expect(pull.posts).toStrictEqual([]);
+});
+
 test("the question stays for as long as it takes, until Escape, which leaves the review open, Cancel, another verdict or more of the message takes it back", async ({
   app,
   page,

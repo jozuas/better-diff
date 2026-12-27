@@ -27,8 +27,8 @@ export interface PullRead {
   // Reads them again, as once something's posted, and resolves once they have been, or couldn't be.
   onRefresh: () => Promise<void>;
   // Reads them again as what shows them opens, or what they say is asked about, unless they've just been
-  // read, and resolves once they have been, or couldn't be.
-  onOpened: () => Promise<void>;
+  // read, and resolves once they have been, or couldn't be, with why.
+  onOpened: () => Promise<GitHubFailure | undefined>;
   // Resolves one of its threads, or unresolves it, which shows at once.
   onResolve: Resolving["resolve"];
 }

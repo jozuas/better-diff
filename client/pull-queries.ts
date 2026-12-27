@@ -58,9 +58,10 @@ const askedEvery = 60_000;
 const freshFor = 5000;
 
 // Whether threads read then, in milliseconds since 1970, or none yet, at 0, are read again as what shows
-// them opens: not until they're first read, as they're being read already.
-export function rereads(readAt: number, now: number): boolean {
-  return readAt > 0 && now - readAt >= freshFor;
+// them opens: not until they're first read, as they're being read already, and at once where they couldn't
+// be, as that may have been seen to since.
+export function rereads(known: ThreadsKnown | undefined, readAt: number, now: number): boolean {
+  return readAt > 0 && (known?.failure !== undefined || now - readAt >= freshFor);
 }
 
 // The query of a pull request's threads, as TanStack Query takes it.
