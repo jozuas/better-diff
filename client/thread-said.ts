@@ -8,6 +8,11 @@ export function authorOf({ author }: Pick<ThreadComment, "author">): string {
   return author ?? gone;
 }
 
+// Whether the viewer wrote it, once it's known who that is.
+export function isBy({ author }: Pick<ThreadComment, "author">, viewer?: string): boolean {
+  return author === viewer;
+}
+
 // What shows of a comment hidden on GitHub, in place of what it says.
 export function hiddenSaid(reason: string): string {
   return `Hidden as ${reason}`;
@@ -46,9 +51,14 @@ export function lastReply({ comments }: Commented): ThreadComment | undefined {
   return replies.findLast(({ hidden }) => hidden === null) ?? replies.at(-1);
 }
 
+// Who wrote a thread's first comment, as GitHub says.
+export function firstOf({ comments: [first] }: Commented): Pick<ThreadComment, "author"> {
+  return { author: first?.author ?? null };
+}
+
 // Who started a thread.
-export function starterOf({ comments: [first] }: Commented): string {
-  return first === undefined ? gone : authorOf(first);
+export function starterOf(thread: Commented): string {
+  return authorOf(firstOf(thread));
 }
 
 // The thread's page on GitHub, which is its first comment's.

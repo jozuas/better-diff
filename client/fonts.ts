@@ -48,6 +48,10 @@ export function widthOf(labels: readonly string[], size: number): number {
 // The room either side of a diff line's text.
 export const textPadding = 8;
 
+// The room either side of the label of a button that isn't filled, which it's put that much to the left
+// for, to have its label start where the text over it does.
+export const bareRoom = 6;
+
 // The sizes of the panel's text, its smaller text, files' icons, buttons and rows scaled from the
 // panel font size as Paseo scales its own text from its interface size, and its lines spaced as
 // Paseo's diff spaces them.

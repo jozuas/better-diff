@@ -4,9 +4,10 @@ import { Text, View } from "react-native";
 
 import type { PullThread, ThreadComment } from "../shared/pull-threads";
 import { Ago } from "./ago-label";
+import { Author } from "./author";
 import { useCommentStyles } from "./comment-styles";
 import { CommentText } from "./comment-text";
-import { authorOf, hiddenSaid } from "./thread-said";
+import { hiddenSaid } from "./thread-said";
 
 interface BodyProps {
   comment: ThreadComment;
@@ -36,7 +37,7 @@ function Said({ comment, children, theme }: SaidProps): ReactElement {
   return (
     <View style={styles.said}>
       <View style={styles.saidBy}>
-        <Text style={styles.author}>{authorOf(comment)}</Text>
+        <Author comment={comment} theme={theme} />
         <Ago since={comment.written} theme={theme} />
         {children}
       </View>

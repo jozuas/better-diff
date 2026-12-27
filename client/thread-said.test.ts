@@ -7,6 +7,7 @@ import {
   authorOf,
   commentStart,
   hiddenSaid,
+  isBy,
   lastReply,
   markOf,
   pageOf,
@@ -144,4 +145,10 @@ test("the start of a thread leaves out what no line has room for", () => {
   const long = threadStart({ comments: [threadComment({ body: `  ${"a".repeat(100_000)}` })] });
 
   expect(long).toBe("a".repeat(200));
+});
+
+test("a comment's the viewer's only where they wrote it, once it's known who they are", () => {
+  expect(isBy({ author: "ada" }, "ada")).toBe(true);
+  expect(isBy({ author: "grace" }, "ada")).toBe(false);
+  expect(isBy({ author: null })).toBe(false);
 });

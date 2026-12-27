@@ -3,7 +3,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { useContext, useMemo } from "react";
 import { StyleSheet } from "react-native";
 
-import { FontSizesContext } from "./fonts";
+import { bareRoom, FontSizesContext } from "./fonts";
 import type { FontSizes } from "./fonts";
 
 function stylesOf(theme: PluginTheme, fonts: FontSizes) {
@@ -62,6 +62,7 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     },
     // Under its summary's text.
     inDetails: { paddingLeft: fonts.buttonIcon + 4 },
+    you: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
     hidden: { fontSize: fonts.commentText, color: theme.colors.foregroundMuted },
     // How a thread's lines have changed, in a pill.
     outdated: {
@@ -82,7 +83,7 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     // The replies pending to a thread.
     replies: { gap: 6 },
     // What replies to a thread, and resolves it, at its end.
-    actions: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+    actions: { flexDirection: "row", flexWrap: "wrap", marginLeft: -bareRoom, marginBottom: -2 },
     input: {
       minHeight: Math.round(3.5 * fonts.commentText),
       padding: 0,

@@ -26,7 +26,7 @@ export function SendThread({ onSend, theme }: SendButtonProps): ReactElement {
     <TextButton
       label="Send to agent"
       accessibilityLabel="Send to agent"
-      look="plain"
+      look="quiet"
       disabled={false}
       onPress={onSend}
       shortcut={shortcutText(chordOf("thread", "send", onMac()), onMac())}

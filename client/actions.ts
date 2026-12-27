@@ -234,18 +234,23 @@ export function buttonLook(
   return action.confirmation === undefined ? "hovered" : "warning";
 }
 
-// How a text button looks: plain, filled with a tint of its label's colour; primary, in the accent
-// colour, as the one that does what what it's in is for; or armed, in the danger colour, as one
-// that asks to be pressed again.
-export type TextLook = "plain" | "primary" | "armed";
+// How a text button looks: plain, filled with a tint of its label's colour; bare, without that; quiet,
+// so too, and dimmed, as one of many beside what's read; primary, in the accent colour, as the one that
+// does what what it's in is for; or armed, in the danger colour, as one that asks to be pressed again.
+export type TextLook = "plain" | "bare" | "quiet" | "primary" | "armed";
 
-// How a text button looks, as it's given, but for a plain one that asks for confirmation: in the
-// danger colour while the pointer is over it, as an action's button that loses work is.
+// How a text button looks, as it's given, but while the pointer is over it, one that's quiet as one
+// that's bare, and a plain one that asks for confirmation in the danger colour, as an action's button that
+// loses work is.
 export function textButtonLook(
   look: TextLook,
   confirms: boolean,
   hovered: boolean,
 ): TextLook | "warning" {
+  if (look === "quiet") {
+    return hovered ? "bare" : look;
+  }
+
   return confirms && hovered && look === "plain" ? "warning" : look;
 }
 

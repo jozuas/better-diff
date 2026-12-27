@@ -5,10 +5,11 @@ import { useContext } from "react";
 import { Text, View } from "react-native";
 
 import type { PullThread } from "../shared/pull-threads";
+import { Author } from "./author";
 import { useCommentStyles } from "./comment-styles";
 import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
-import { resolvedSaid, starterOf, threadStart } from "./thread-said";
+import { firstOf, resolvedSaid, threadStart } from "./thread-said";
 
 interface FoldedProps {
   thread: PullThread;
@@ -24,7 +25,7 @@ function Folded({ thread, replies, theme }: FoldedProps): ReactElement {
   return (
     <>
       <Text numberOfLines={1} style={styles.start}>
-        <Text style={styles.author}>{starterOf(thread)}</Text> {threadStart(thread)}
+        <Author comment={firstOf(thread)} theme={theme} /> {threadStart(thread)}
       </Text>
       {replies === 0 ? null : (
         <Text selectable={false} style={styles.pending}>

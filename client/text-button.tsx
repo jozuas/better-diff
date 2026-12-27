@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { textButtonLook } from "./actions";
 import type { TextLook } from "./actions";
-import { FontSizesContext } from "./fonts";
+import { bareRoom, FontSizesContext } from "./fonts";
 import { Hoverable, TintLayer } from "./hoverable";
 import type { restMark } from "./key-events";
 import { ShortcutTip } from "./shortcut-tip";
@@ -16,6 +16,8 @@ function useStyles(theme: PluginTheme) {
   return useMemo(() => {
     const labels: Record<ReturnType<typeof textButtonLook>, string> = {
       plain: theme.colors.foreground,
+      bare: theme.colors.foreground,
+      quiet: theme.colors.foregroundMuted,
       primary: theme.colors.accentForeground,
       armed: theme.colors.surface0,
       warning: theme.colors.statusDanger,
@@ -34,6 +36,9 @@ function useStyles(theme: PluginTheme) {
           overflow: "hidden",
         },
         plain: {},
+        // As tall as their labels need, and as near each other as words are.
+        bare: { height: fonts.small + 10, paddingHorizontal: bareRoom },
+        quiet: { height: fonts.small + 10, paddingHorizontal: bareRoom },
         warning: {},
         primary: { backgroundColor: theme.colors.accent },
         armed: { backgroundColor: theme.colors.statusDanger },

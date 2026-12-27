@@ -3,7 +3,6 @@ import type { ReactElement } from "react";
 import { useContext, useId, useMemo, useRef } from "react";
 import { Text, View } from "react-native";
 
-import type { PullThread } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import { deleteReply } from "./actions";
 import { useCommentStyles } from "./comment-styles";
@@ -13,7 +12,6 @@ import { followLink } from "./follow-link";
 import { describedBy } from "./handed";
 import { ListShownContext } from "./hint-store";
 import { hintsIn } from "./key-hints";
-import { chordOf } from "./keymap";
 import { OriginalLines } from "./original-lines";
 import { PendingCard, RangeLabel } from "./pending-card";
 import { PendingReplies } from "./pending-replies";
@@ -23,15 +21,14 @@ import { threadKey } from "./pull-threads";
 import { isReplying, RepliesContext, replyKey, showsFolded, startedInRow } from "./replying";
 import type { Replies } from "./replying";
 import type { Review } from "./review-context";
-import { HandedTo, SendThread } from "./send-buttons";
 import { SendsThreadsContext } from "./send-context";
-import { shortcutText } from "./shortcuts";
-import { TextButton } from "./text-button";
+import { ThreadButtons } from "./thread-buttons";
+import type { ThreadButtonsProps } from "./thread-buttons";
 import { ThreadComments } from "./thread-comments";
 import { ThreadFold } from "./thread-fold";
 import { threadCommand } from "./thread-keys";
 import { ThreadLink } from "./thread-link";
-import { markOf, resolveLabel, threadLabel } from "./thread-said";
+import { markOf, threadLabel } from "./thread-said";
 import type { ThreadOnLines } from "./under-line";
 import { UnderLineBox } from "./under-line-box";
 import { onMac } from "./web";
@@ -108,62 +105,6 @@ function RepliesShown({
   );
 }
 
-interface ButtonsProps {
-  thread: PullThread;
-  // Whether a new reply can be started.
-  canReply: boolean;
-  onReply: () => void;
-  onResolve: () => void;
-  onSend: () => void;
-  // The ID of what's said of the agent it was sent to.
-  sentTo: string;
-  theme: PluginTheme;
-}
-
-// What replies to the thread, and what resolves it, or unresolves it, where GitHub lets the viewer,
-// what sends it to an agent, and which it was sent to.
-function Buttons({
-  thread,
-  canReply,
-  onReply,
-  onResolve,
-  onSend,
-  sentTo,
-  theme,
-}: ButtonsProps): ReactElement {
-  const styles = useCommentStyles(theme);
-  const resolve = resolveLabel(thread);
-
-  return (
-    <View style={styles.actions}>
-      {canReply ? (
-        <TextButton
-          label="Reply"
-          accessibilityLabel="Reply to thread"
-          look="plain"
-          disabled={false}
-          onPress={onReply}
-          shortcut={shortcutText(chordOf("thread", "reply", onMac()), onMac())}
-          theme={theme}
-        />
-      ) : null}
-      {thread.canResolve ? (
-        <TextButton
-          label={resolve}
-          accessibilityLabel={`${resolve} thread`}
-          look="plain"
-          disabled={false}
-          onPress={onResolve}
-          shortcut={shortcutText(chordOf("thread", "resolve", onMac()), onMac())}
-          theme={theme}
-        />
-      ) : null}
-      <SendThread onSend={onSend} theme={theme} />
-      <HandedTo id={sentTo} thread={thread} theme={theme} />
-    </View>
-  );
-}
-
 interface MarksProps extends Pick<ShownProps, "on" | "theme"> {
   // The ID of what the link to the thread is in.
   link: string;
@@ -188,7 +129,7 @@ interface UnfoldedProps
   extends
     RepliesShownProps,
     MarksProps,
-    Pick<ButtonsProps, "onReply" | "onResolve" | "onSend" | "sentTo"> {}
+    Pick<ThreadButtonsProps, "onReply" | "onResolve" | "onSend" | "sentTo"> {}
 
 // All of the thread: the lines it was on, where the diff has others in their place, its comments, the
 // replies pending to it, and what replies to it and resolves it.
@@ -213,7 +154,7 @@ function Unfolded({
         <Marks on={shown.on} link={link} theme={theme} />
       </ThreadComments>
       <RepliesShown {...shown} />
-      <Buttons
+      <ThreadButtons
         thread={thread}
         canReply={thread.canReply && !isReplying(replying, thread.id, "line")}
         onReply={onReply}

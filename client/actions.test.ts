@@ -300,6 +300,9 @@ test.each<[TextLook, boolean, boolean, ReturnType<typeof textButtonLook>]>([
   ["armed", true, true, "armed"],
   ["armed", true, false, "armed"],
   ["primary", false, true, "primary"],
+  ["quiet", false, false, "quiet"],
+  ["quiet", false, true, "bare"],
+  ["bare", true, true, "bare"],
 ])(
   "a %s text button that asks for confirmation %s, with the pointer over it %s, looks %s",
   (look, confirms, hovered, shown) => {
