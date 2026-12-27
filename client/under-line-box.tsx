@@ -60,7 +60,7 @@ function Marked({ marked, lines: { anchor, head, side } }: LinesOn): null {
 
 interface Standing {
   stands: boolean;
-  pointer: PointerHandlers;
+  pointer: Pick<PointerHandlers, "onPointerEnter" | "onPointerLeave">;
 }
 
 // Whether focus or the pointer is on a box, and what the box hears the pointer with.
