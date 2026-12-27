@@ -1,5 +1,5 @@
 import type { GitHubFailure } from "../shared/github";
-import type { LastReviewed } from "../shared/kept-review";
+import type { LastReviewed } from "../shared/last-reviewed";
 import { ownReview } from "../shared/own-review";
 import type { PullRequest } from "../shared/pull-request";
 import type { PullReview, ThreadsRead } from "../shared/pull-threads";

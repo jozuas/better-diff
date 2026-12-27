@@ -4,7 +4,7 @@ import type { changesRpc } from "../shared/changes";
 import type { diffRpc, groupRpc } from "../shared/diff";
 
 // The files changes.list lists in each of the worktree's groups.
-type WorktreeChanges = Omit<RpcOutput<typeof changesRpc>, "repositories" | "version" | "head">;
+type WorktreeChanges = Pick<RpcOutput<typeof changesRpc>, "modified" | "untracked" | "staged">;
 
 // The groups of the worktree's uncommitted files, whose changes can be staged, unstaged or
 // discarded.

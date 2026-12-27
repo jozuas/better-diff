@@ -1,8 +1,10 @@
 import { z } from "zod";
 
 import { takenOf, takenWrites } from "./kept-writes";
+import { lastReviews } from "./last-reviewed";
+import type { LastReviews } from "./last-reviewed";
 import { byId, noReview, review, reviewComment } from "./review";
-import type { Review, ReviewComment, ReviewedWorktree } from "./review";
+import type { Review, ReviewComment } from "./review";
 import { finishedOf, isUnfinished } from "./unfinished";
 
 // The key of a workspace's metadata its review is kept under, and the one those of its comments are that
@@ -72,17 +74,14 @@ export function pendingIn(metadata: Metadata): number {
   return readIn(metadata).comments.length;
 }
 
-// The worktree as the last review was sent of it from a workspace, or that none is, as before the
-// first.
-export type LastReviewed = ReviewedWorktree | "none";
-
-export function reviewedIn(metadata?: Metadata): LastReviewed {
-  return readIn(metadata).reviewed ?? "none";
+// The worktrees as the last reviews were sent of them from a workspace.
+export function reviewsIn(metadata?: Metadata): LastReviews {
+  return lastReviews.parse(readIn(metadata));
 }
 
-// Whether the two are the same worktree reviewed, or neither is any, as each is read anew from the
-// workspace's metadata: null until it's known.
-export function sameReviewed(one: LastReviewed | null, other: LastReviewed | null): boolean {
+// Whether the two are the same worktrees reviewed, as each is read anew from the workspace's metadata:
+// null until they're known.
+export function sameReviews(one: LastReviews | null, other: LastReviews | null): boolean {
   return JSON.stringify(one) === JSON.stringify(other);
 }
 

@@ -2,8 +2,9 @@ import type { RpcOutput } from "@getpaseo/plugin";
 import type { PluginCommandCapabilities } from "@getpaseo/plugin/client";
 
 import type { diffRpc } from "../shared/diff";
+import type { ReviewedWorktree } from "../shared/last-reviewed";
 import { bodyOf } from "../shared/review";
-import type { ReviewChange, ReviewedWorktree } from "../shared/review";
+import type { ReviewChange } from "../shared/review";
 import { agoLabel } from "./ago";
 import { reviewOf, reviewedDiffs } from "./attachment";
 import type { Reviewed, Unsent } from "./attachment";

@@ -1,11 +1,36 @@
 import * as fc from "fast-check";
 
-import type { ReviewedWorktree, SeenThread } from "../shared/review";
+import type { LastReviews, ReviewedWorktree } from "../shared/last-reviewed";
+import type { Addressee, ReviewChange, SeenThread } from "../shared/review";
 
 // The worktree as a review was sent of it.
 export const reviewedWorktree: fc.Arbitrary<ReviewedWorktree> = fc.record(
   { tree: fc.constantFrom("7777aaaa", "8888bbbb"), sent: fc.integer({ min: 0, max: 3 }) },
   { noNullPrototype: true },
+);
+
+// Whom a review's message is for.
+export const addressee = fc.constantFrom<Addressee[]>("agent", 12, 13);
+
+// A branch checked out, one of a few.
+export const branch = fc.constantFrom("refs/heads/fix-login", "refs/heads/typo");
+
+// The change that has what's kept without a branch be kept by one.
+export const keptByBranch: fc.Arbitrary<ReviewChange> = fc.record(
+  { kind: fc.constant("branch" as const), branch },
+  { noNullPrototype: true },
+);
+
+// The worktrees last reviewed on a few branches.
+export const reviewedOn = fc.dictionary(branch, reviewedWorktree, {
+  minKeys: 1,
+  noNullPrototype: true,
+});
+
+// What a workspace keeps of the worktrees last reviewed, on those, and without a branch.
+export const lastReviews: fc.Arbitrary<LastReviews> = fc.record(
+  { reviewed: reviewedWorktree, reviewedOn },
+  { requiredKeys: [], noNullPrototype: true },
 );
 
 // A resolved thread the viewer's been on, one of a few, with one of a few comments its last then.

@@ -1,7 +1,8 @@
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
 import type { AsideMessage } from "../shared/aside";
-import type { LastReviewed, Told } from "../shared/kept-review";
+import type { Told } from "../shared/kept-review";
+import type { LastReviewed, LastReviews } from "../shared/last-reviewed";
 import { changedBy, noReview, reviewChange } from "../shared/review";
 import type {
   Addressee,
@@ -22,7 +23,8 @@ export interface ReviewState {
   message: string;
   // Whom that's for, while it says something, once that's known.
   messageTo: Addressee | undefined;
-  // The worktree as the last review was sent of it, or that there's none, once it's known.
+  // The worktree as the last review was sent of it on the branch checked out, or that there's none, once
+  // it's known.
   reviewed: LastReviewed | undefined;
   // The files marked as reviewed.
   marks: readonly Mark[];
@@ -31,6 +33,11 @@ export interface ReviewState {
   // The messages set aside, each for a pull request.
   aside: readonly AsideMessage[];
   onChange: (...changes: ReviewChange[]) => void;
+}
+
+// The same, as the workspace keeps it: with the worktrees last reviewed on each branch, once they're known.
+export interface ReviewKept extends Omit<ReviewState, "reviewed"> {
+  reviewed: LastReviews | undefined;
 }
 
 // A view's review of the workspace, as the plugin's server has the workspace keep it, whose comments,

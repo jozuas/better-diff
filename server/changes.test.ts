@@ -18,7 +18,7 @@ import {
 } from "../test/repository";
 import { indexOf, listChanges } from "./changes";
 
-type Changes = Omit<RpcOutput<typeof changesRpc>, "version" | "head">;
+type Changes = Omit<RpcOutput<typeof changesRpc>, "version" | "head" | "branch">;
 
 // A file's version in HEAD, in the index and in the worktree, null where it's absent. A file the
 // index has can instead be moved in the worktree, unchanged, as `mv` moves it.

@@ -1,9 +1,9 @@
 import type { HandedThread } from "../shared/handed";
-import type { LastReviewed } from "../shared/kept-review";
+import type { LastReviewed, ReviewedWorktree } from "../shared/last-reviewed";
 import type { PullThread } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import { bodyOf } from "../shared/review";
-import type { ReviewChange, ReviewedWorktree } from "../shared/review";
+import type { ReviewChange } from "../shared/review";
 import { saidShort } from "./agent-said";
 import { fileName } from "./copy";
 import { reviewedOf, sentTo, wentTo, worktreeKept } from "./feedback";

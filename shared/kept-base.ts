@@ -8,7 +8,7 @@ const key = "better-diff.bases";
 
 // The full name of a branch a base is kept for, which a worktree can have checked out, and of one
 // kept as a base, a local one or a remote's, as `refs/remotes/origin/main`.
-const checkedOut = z.string().regex(/^refs\/heads\/./u);
+export const checkedOut = z.string().regex(/^refs\/heads\/./u);
 const base = z.string().regex(/^refs\/(?:heads|remotes)\/./u);
 
 // The bases kept on a workspace, by the branch each is kept for.

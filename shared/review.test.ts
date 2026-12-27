@@ -1,17 +1,16 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { asideMessage } from "../test/aside";
-import { addressee, commentBody, mark, reviewChange, reviewComments } from "../test/comments";
+import { commentBody, mark, reviewChange, reviewComments } from "../test/comments";
 import { lineText } from "../test/line-texts";
-import { reviewedWorktree } from "../test/review-parts";
+import { markedAs, reviewBefore } from "../test/review-before";
 import {
   changedBy,
   noReview,
   review as reviewSchema,
   reviewChange as reviewChangeSchema,
 } from "./review";
-import type { Addressee, Mark, Review, ReviewChange, ReviewComment } from "./review";
+import type { Addressee, Review, ReviewChange, ReviewComment } from "./review";
 
 const comment: ReviewComment = { path: "a.txt", side: "new", line: 3, id: 2, body: "Why?" };
 
@@ -223,19 +222,6 @@ test("changes are made one after another, each on what those before it made", ()
   ).toStrictEqual({ ...noReview, comments: [comment] });
 });
 
-// A review with comments, of a worktree reviewed before, if any was.
-const reviewBefore: fc.Arbitrary<Review> = fc.record(
-  {
-    comments: reviewComments,
-    message: commentBody,
-    messageTo: addressee,
-    reviewed: reviewedWorktree,
-    marks: fc.array(mark, { maxLength: 6 }),
-    aside: fc.array(asideMessage, { maxLength: 3 }),
-  },
-  { requiredKeys: ["comments", "message", "marks"], noNullPrototype: true },
-);
-
 test("making a change leaves the review it's made on as it was", () => {
   fc.assert(
     fc.property(reviewBefore, reviewChange, (review, change) => {
@@ -246,33 +232,6 @@ test("making a change leaves the review it's made on as it was", () => {
       expect(review).toStrictEqual(before);
     }),
   );
-});
-
-// Changes that send no comments.
-const unsending = reviewChange.filter(({ kind }) => kind !== "sent");
-
-test("the worktree reviewed stays the one the last review was sent of, whatever else changes", () => {
-  fc.assert(
-    fc.property(reviewBefore, fc.array(unsending, { maxLength: 6 }), (before, changes) => {
-      expect(changedBy(before, changes).reviewed).toStrictEqual(before.reviewed);
-    }),
-  );
-});
-
-test("once comments are sent, the worktree reviewed is the one they were sent of, in place of any before", () => {
-  fc.assert(
-    fc.property(reviewBefore, reviewComments, reviewedWorktree, (before, comments, reviewed) => {
-      expect(changedBy(before, [{ kind: "sent", comments, reviewed }]).reviewed).toStrictEqual(
-        reviewed,
-      );
-    }),
-  );
-});
-
-test("a review sent without the worktree it was of leaves the review without one", () => {
-  const review = { ...noReview, comments: [comment], reviewed: { tree: "7777aaaa", sent: 1 } };
-
-  expect(changedBy(review, [{ kind: "sent", comments: [comment] }])).toStrictEqual(noReview);
 });
 
 test("a review sent while what's changed since is still told from the one before only has its comments pend no more", () => {
@@ -286,11 +245,6 @@ test("a review sent while what's changed since is still told from the one before
     }),
   );
 });
-
-// What tells a file marked as one version from the same file marked as another.
-function markedAs({ path, version }: Mark): string {
-  return JSON.stringify([path, version]);
-}
 
 test("files marked are marked after those marked before, each once as each version, with what they were marked with last", () => {
   fc.assert(
@@ -328,16 +282,6 @@ test("a workspace keeps the 500 files marked last", () => {
   const made = Array.from({ length: 501 }, (_, at) => ({ path: String(at), version: "none" }));
 
   expect(changedBy(noReview, [{ kind: "mark", marks: made }]).marks).toStrictEqual(made.slice(1));
-});
-
-test("files marked stay so once a review is sent, but not as marked since the one before it", () => {
-  fc.assert(
-    fc.property(reviewBefore, reviewComments, reviewedWorktree, (before, comments, reviewed) => {
-      expect(changedBy(before, [{ kind: "sent", comments, reviewed }]).marks).toStrictEqual(
-        before.marks.map(({ path, version }) => ({ path, version })),
-      );
-    }),
-  );
 });
 
 test("a review kept before files could be marked has none marked", () => {

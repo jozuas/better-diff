@@ -17,12 +17,13 @@ import type { ChangesProps } from "./changes-panel";
 import { agentsToRead, KeptHandedContext, withAgentsSince } from "./handed";
 import { KeptPanel } from "./kept-panel";
 import { basesGiven, longestWait } from "./landing";
+import { changesOn, keptBy, lastReviewOf, lastReviewQuery, toldLast } from "./last-review";
 import {
-  leftBehind,
   LeftBehindContext,
+  TypingToContext,
+  leftBehind,
   nothingLeft,
   reviewHere,
-  TypingToContext,
 } from "./left-behind";
 import { PullReadContext } from "./pull-context";
 import { PullRequestRead } from "./pull-read";
@@ -33,6 +34,7 @@ import { ReadReviewed } from "./reviewed-read";
 import { lastSince, LastSinceContext, SinceReadContext } from "./since-review";
 import { WorkspaceBases } from "./workspace-bases";
 import type { BasesState } from "./workspace-bases";
+import type { ReviewKept, ReviewState } from "./workspace-review";
 
 type Listed = RpcOutput<typeof changesRpc>;
 
@@ -78,7 +80,47 @@ function useLate(reading: boolean): boolean {
   return isLate;
 }
 
-interface ComparedChangesProps extends ChangesProps {
+// The review as the branch checked out has it, once that's listed, of what the workspace keeps: with the
+// worktree last reviewed on it, once that's known, and what's sent kept by it, as is what's kept without a
+// branch.
+function useReviewOn(
+  workspace: string,
+  listed: string | null | undefined,
+  kept: ReviewKept,
+): ReviewState {
+  const paseo = usePaseo();
+  const { onChange } = kept;
+  const branch = listed ?? null;
+  const told = toldLast(kept.reviewed, listed);
+
+  const asked = useQuery(
+    lastReviewQuery(workspace, branch, told, async () => {
+      const now = await paseo.workspaces.ref(workspace).refresh();
+
+      return now;
+    }),
+  );
+
+  const reviewed = lastReviewOf(told, asked);
+  const change = useMemo(() => changesOn(branch, onChange), [branch, onChange]);
+
+  useEffect(() => {
+    const now = keptBy(kept.reviewed, branch);
+
+    if (now !== undefined) {
+      onChange(now);
+    }
+  }, [onChange, kept.reviewed, branch]);
+
+  return useMemo(() => ({ ...kept, reviewed, onChange: change }), [kept, reviewed, change]);
+}
+
+// The panel's, with the review as the workspace keeps it.
+interface KeptChangesProps extends Omit<ChangesProps, "review"> {
+  review: ReviewKept;
+}
+
+interface ComparedChangesProps extends KeptChangesProps {
   changes: UseQueryResult<Listed>;
   bases: BasesState;
 }
@@ -86,7 +128,8 @@ interface ComparedChangesProps extends ChangesProps {
 // The panel, by what the pull request of the branch checked out says of what's been reviewed, and of
 // what to open.
 function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps): ReactElement {
-  const { workspace, directory, review: kept } = panel;
+  const { workspace, directory } = panel;
+  const kept = useReviewOn(workspace, changes.data?.branch, panel.review);
   const pullRead = useContext(PullReadContext);
   const { read, failure } = pullRead;
   const replies = useContext(KeptRepliesContext);
@@ -156,7 +199,7 @@ function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps
 
 // The workspace's changed files, uncommitted and committed, and the diff of the one opened, as the
 // tab kept what it shows and compares.
-export function Changes(panel: ChangesProps): ReactElement {
+export function Changes(panel: KeptChangesProps): ReactElement {
   const listChanges = useRpc(changesRpc);
   const { workspace, directory } = panel;
 

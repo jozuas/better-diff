@@ -25,6 +25,9 @@ export const changesRpc = defineRpc({
     }),
     // The commit HEAD is at as they're listed: none while it has none, as in a new repository.
     head: z.string().nullable(),
+    // The branch their work is on, by its full name: the one checked out, or the one being rebased, or
+    // none where HEAD is detached otherwise.
+    branch: z.string().nullable(),
     // The version changes.watch tells of while the files are as listed.
     version: z.string(),
   }),

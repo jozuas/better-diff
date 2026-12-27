@@ -7,13 +7,13 @@ import type { NumberedLine } from "../client/lines";
 import { versionOf } from "../client/numbering";
 import type { Numbering } from "../client/numbering";
 import type { diffRpc } from "../shared/diff";
-import type { Addressee, Mark, ReviewChange } from "../shared/review";
+import type { Mark, ReviewChange } from "../shared/review";
 import { review } from "../shared/review";
 import { asideChange } from "./aside";
 import { filePath } from "./file-names";
 import { hunkLines } from "./hunk-lines";
 import { mergeBase } from "./merge-base";
-import { reviewedWorktree, seenThread } from "./review-parts";
+import { addressee, branch, keptByBranch, reviewedWorktree, seenThread } from "./review-parts";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -102,9 +102,6 @@ export const mark: fc.Arbitrary<Mark> = fc.record(
   { requiredKeys: ["path", "version"], noNullPrototype: true },
 );
 
-// Whom a review's message is for.
-export const addressee = fc.constantFrom<Addressee[]>("agent", 12, 13);
-
 // Any change of a review, as a view makes it.
 export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
   reviewComment.map((comment): ReviewChange => ({ kind: "add", comment })),
@@ -119,11 +116,13 @@ export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
     { requiredKeys: ["kind", "id", "body"], noNullPrototype: true },
   ),
   fc.record({ kind: fc.constant("delete" as const), id: commentId }, { noNullPrototype: true }),
+  keptByBranch,
   fc.record(
     {
       kind: fc.constant("sent" as const),
       comments: fc.array(reviewComment, { maxLength: 3 }),
       reviewed: fc.oneof(reviewedWorktree, fc.constant("still" as const)),
+      branch,
     },
     { requiredKeys: ["kind", "comments"], noNullPrototype: true },
   ),

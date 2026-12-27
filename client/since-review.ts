@@ -2,7 +2,7 @@ import type { RpcOutput } from "@getpaseo/plugin";
 import { createContext } from "react";
 
 import type { CommittedFile } from "../shared/comparison";
-import type { LastReviewed } from "../shared/kept-review";
+import type { LastReviewed } from "../shared/last-reviewed";
 import type { reviewedRpc } from "../shared/snapshots";
 import type { SinceReview } from "./committed-files";
 import type { Read } from "./compared-model";

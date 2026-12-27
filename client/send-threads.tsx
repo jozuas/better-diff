@@ -14,7 +14,7 @@ import {
 } from "react";
 import { View } from "react-native";
 
-import type { LastReviewed } from "../shared/kept-review";
+import type { LastReviewed } from "../shared/last-reviewed";
 import type { ReviewChange, SeenThread } from "../shared/review";
 import { fileVersionsRpc, keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
 import { agentServer } from "./agent-server";

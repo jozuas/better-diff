@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { commentBody, reviewComments } from "../test/comments";
-import { reviewedWorktree } from "../test/review-parts";
+import { lastReviews } from "../test/review-parts";
 import { review as earlierSchema } from "../test/review-schema-75321cb";
 import { laterReview, reviewKey, unfinishedKey } from "../test/review-writes";
 import {
@@ -10,8 +10,8 @@ import {
   keeping,
   keptIn,
   pendingIn,
-  reviewedIn,
-  sameReviewed,
+  reviewsIn,
+  sameReviews,
   toldIn,
 } from "./kept-review";
 import type { Kept } from "./kept-review";
@@ -32,7 +32,7 @@ test("a review another version keeps that this one can't read isn't told of as n
 
   expect(isUnreadable(later)).toBe(true);
   expect(toldIn(later, "later")).toBeUndefined();
-  expect(reviewedIn(later)).toBe("none");
+  expect(reviewsIn(later)).toStrictEqual({});
 
   for (const none of [{}, { other: laterReview }]) {
     expect(isUnreadable(none)).toBe(false);
@@ -88,44 +88,34 @@ test("a version of the plugin that can't tell unfinished comments from the other
 
 const reviewed = { tree: "7777aaaa", sent: 1_700_000_000_000 };
 
-test("the worktree last reviewed from a workspace is the one its metadata keeps with the review", () => {
-  expect(
-    reviewedIn({
-      "better-diff.review": { review: { comments: [], message: "", reviewed }, taken: [] },
-    }),
-  ).toStrictEqual(reviewed);
-});
-
-test("the worktree reviewed is of threads sent, where its metadata says so", () => {
+test("the worktrees last reviewed from a workspace are those its metadata keeps with the review, by the branches, and the one it kept without one", () => {
   const ofThreads = { ...reviewed, of: "threads" };
+  const kept = { reviewed: ofThreads, reviewedOn: { "refs/heads/fix-login": reviewed } };
 
   expect(
-    reviewedIn({
-      "better-diff.review": {
-        review: { comments: [], message: "", reviewed: ofThreads },
-        taken: [],
-      },
+    reviewsIn({
+      "better-diff.review": { review: { comments: [comment], message: "", ...kept }, taken: [] },
     }),
-  ).toStrictEqual(ofThreads);
+  ).toStrictEqual(kept);
 });
 
 test("no worktree was reviewed from a workspace whose metadata keeps no review, or one from before any was sent", () => {
   expect([
-    reviewedIn(),
-    reviewedIn({}),
-    reviewedIn({
+    reviewsIn(),
+    reviewsIn({}),
+    reviewsIn({
       "better-diff.review": { review: { comments: [comment], message: "" }, taken: [] },
     }),
-  ]).toStrictEqual(["none", "none", "none"]);
+  ]).toStrictEqual([{}, {}, {}]);
 });
 
-test("the worktree reviewed is the same as read again where it's of the same tree, sent at the same time, or where neither is any", () => {
-  const last = fc.oneof(reviewedWorktree, fc.constantFrom("none" as const, null));
+test("the worktrees reviewed are the same as read again where each is of the same tree, sent at the same time from the same branch, or where there's none", () => {
+  const last = fc.option(lastReviews);
 
   fc.assert(
     fc.property(last, last, (one, other) => {
-      expect(sameReviewed(one, structuredClone(one))).toBe(true);
-      expect(sameReviewed(one, other)).toBe(fc.stringify(one) === fc.stringify(other));
+      expect(sameReviews(one, structuredClone(one))).toBe(true);
+      expect(sameReviews(one, other)).toBe(fc.stringify(one) === fc.stringify(other));
     }),
   );
 });

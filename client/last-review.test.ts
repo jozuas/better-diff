@@ -3,12 +3,20 @@ import { expect, test, vi } from "vitest";
 
 import { keeping } from "../shared/kept-review";
 import type { Metadata } from "../shared/kept-review";
+import type { LastReviews } from "../shared/last-reviewed";
 import { noReview } from "../shared/review";
-import { lastReviewOf, lastReviewQuery } from "./last-review";
+import type { ReviewChange } from "../shared/review";
+import { changesOn, keptBy, lastReviewOf, lastReviewQuery, toldLast } from "./last-review";
 
 const reviewed = { tree: "7777aaaa", sent: 1_700_000_000_000 };
 const other = { tree: "9999cccc", sent: 1_700_000_001_000 };
-const sent: Metadata = keeping({ review: { ...noReview, reviewed }, taken: [] });
+const branch = "refs/heads/fix-login";
+const elsewhere = "refs/heads/typo";
+
+const sent: Metadata = keeping({
+  review: { ...noReview, reviewedOn: { [branch]: reviewed, [elsewhere]: other } },
+  taken: [],
+});
 
 test.each([
   ["the worktree it has reviewed", { metadata: sent }, reviewed],
@@ -18,7 +26,7 @@ test.each([
 ] as const)(
   "with none told of, the last review is as the host has the workspace: %s",
   async (_, workspace, answer) => {
-    const query = lastReviewQuery("w", "none", async () => {
+    const query = lastReviewQuery("w", branch, "none", async () => {
       const now = await Promise.resolve(workspace);
 
       return now;
@@ -34,20 +42,20 @@ test("the host is asked for the last review again each time none is told of, but
   refresh.mockResolvedValueOnce({ metadata: sent }).mockResolvedValue({ metadata: {} });
 
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-  const observer = new QueryObserver(client, lastReviewQuery("w", undefined, refresh));
+  const observer = new QueryObserver(client, lastReviewQuery("w", branch, undefined, refresh));
   const stop = observer.subscribe(vi.fn<() => void>());
 
   expect(refresh).toHaveBeenCalledTimes(0);
 
-  observer.setOptions(lastReviewQuery("w", "none", refresh));
+  observer.setOptions(lastReviewQuery("w", branch, "none", refresh));
   await vi.waitFor(() => {
     expect(observer.getCurrentResult().data).toStrictEqual(reviewed);
   });
-  observer.setOptions(lastReviewQuery("w", reviewed, refresh));
+  observer.setOptions(lastReviewQuery("w", branch, reviewed, refresh));
 
   expect(refresh).toHaveBeenCalledTimes(1);
 
-  observer.setOptions(lastReviewQuery("w", "none", refresh));
+  observer.setOptions(lastReviewQuery("w", branch, "none", refresh));
 
   expect(lastReviewOf("none", observer.getCurrentResult())).toBeUndefined();
 
@@ -60,18 +68,21 @@ test("the host is asked for the last review again each time none is told of, but
   stop();
 });
 
-test("the last review is asked for under its own name, of each workspace on its own", async () => {
+test("the last review is asked for under its own name, of each branch of each workspace on its own", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
 
   const answers = await Promise.all(
     (
       [
-        ["w", sent],
-        ["v", {}],
+        ["w", branch, sent],
+        ["w", elsewhere, sent],
+        ["w", null, sent],
+        ["v", branch, {}],
       ] as const
-    ).map(async ([workspace, metadata]) => {
+    ).map(async ([workspace, on, metadata]) => {
       const { queryKey, queryFn } = lastReviewQuery(
         workspace,
+        on,
         "none",
         vi.fn<() => Promise<{ metadata: Metadata }>>().mockResolvedValue({ metadata }),
       );
@@ -84,7 +95,7 @@ test("the last review is asked for under its own name, of each workspace on its 
     }),
   );
 
-  expect(answers).toStrictEqual([reviewed, "none"]);
+  expect(answers).toStrictEqual([reviewed, other, "none", "none"]);
 });
 
 const answered = { data: other, error: null, isFetching: false };
@@ -100,4 +111,43 @@ test.each([
   ["none, where the host can't be asked", "none", { ...answered, error: failed }, "none"],
 ] as const)("the last review is %s", (_, told, asked, last) => {
   expect(lastReviewOf(told, asked)).toStrictEqual(last);
+});
+
+test("the last review told of is that on the branch checked out, once both are known, and on none while none is", () => {
+  const { nothing } = { nothing: undefined };
+  const told: LastReviews = { reviewedOn: { [branch]: reviewed, [elsewhere]: other } };
+
+  expect([
+    toldLast(told, branch),
+    toldLast(told, elsewhere),
+    toldLast(told, null),
+    toldLast({ reviewed }, null),
+    toldLast(told, nothing),
+    toldLast(nothing, branch),
+  ]).toStrictEqual([reviewed, other, "none", reviewed, undefined, undefined]);
+});
+
+test("what's sent is said to be from the branch checked out, if one is, and whatever else changes the review isn't", () => {
+  const onChange = vi.fn<(...changes: ReviewChange[]) => void>();
+  const sending: ReviewChange = { kind: "sent", comments: [], reviewed };
+  const typed: ReviewChange = { kind: "message", text: "" };
+
+  changesOn(branch, onChange)(sending, typed);
+  changesOn(null, onChange)(sending, typed);
+
+  expect(onChange.mock.calls).toStrictEqual([
+    [{ ...sending, branch }, typed],
+    [sending, typed],
+  ]);
+});
+
+test("the worktree reviewed that's kept without a branch is to be kept by the one checked out, if one is", () => {
+  const { nothing } = { nothing: undefined };
+
+  expect([
+    keptBy({ reviewed, reviewedOn: { [branch]: other } }, branch),
+    keptBy({ reviewed }, null),
+    keptBy({ reviewedOn: { [elsewhere]: other } }, branch),
+    keptBy(nothing, branch),
+  ]).toStrictEqual([{ kind: "branch", branch }, undefined, undefined, undefined]);
 });

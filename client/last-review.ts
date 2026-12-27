@@ -1,32 +1,46 @@
 import { skipToken } from "@tanstack/react-query";
 import type { SkipToken } from "@tanstack/react-query";
 
-import { reviewedIn } from "../shared/kept-review";
-import type { LastReviewed, Metadata } from "../shared/kept-review";
+import { reviewsIn } from "../shared/kept-review";
+import type { Metadata } from "../shared/kept-review";
+import { reviewedLastOn } from "../shared/last-reviewed";
+import type { LastReviewed, LastReviews } from "../shared/last-reviewed";
+import type { ReviewChange } from "../shared/review";
+import type { ReviewState } from "./workspace-review";
 
-// The query of the last review of a workspace, as TanStack Query takes it.
+// The last review on the branch checked out, or while none is, as what's told of the workspace has it,
+// once both are known.
+export function toldLast(
+  told: LastReviews | undefined,
+  branch: string | null | undefined,
+): LastReviewed | undefined {
+  return told === undefined || branch === undefined ? undefined : reviewedLastOn(told, branch);
+}
+
+// The query of the last review on a branch of a workspace, as TanStack Query takes it.
 interface LastReviewQuery {
-  queryKey: string[];
+  queryKey: (string | null)[];
   queryFn: (() => Promise<LastReviewed>) | SkipToken;
   staleTime: number;
 }
 
-// The query of the last review of the workspace, as the host has it, asked each time what's told of
-// the workspace turns out to have none: Paseo first tells of the workspace as the browser last saved
-// it, which may be from before the review was sent.
+// The query of the last review on the branch, or while none is checked out, as the host has the
+// workspace, asked each time what's told of the workspace turns out to have none: Paseo first tells of
+// the workspace as the browser last saved it, which may be from before the review was sent.
 export function lastReviewQuery(
   workspace: string,
+  branch: string | null,
   told: LastReviewed | undefined,
   refresh: () => Promise<{ metadata?: Metadata | undefined } | null>,
 ): LastReviewQuery {
   return {
-    queryKey: ["last review", workspace],
+    queryKey: ["last review", workspace, branch],
     queryFn:
       told === "none"
         ? async () => {
             const now = await refresh();
 
-            return reviewedIn(now?.metadata);
+            return reviewedLastOn(reviewsIn(now?.metadata), branch);
           }
         : skipToken,
     staleTime: 0,
@@ -56,4 +70,32 @@ export function lastReviewOf(
   }
 
   return error === null ? data : "none";
+}
+
+function sentFrom(branch: string, change: ReviewChange): ReviewChange {
+  return change.kind === "sent" ? { ...change, branch } : change;
+}
+
+// What changes the review, with what's sent said to be from the branch checked out, if one is, which the
+// worktree reviewed is kept by.
+export function changesOn(
+  branch: string | null,
+  onChange: ReviewState["onChange"],
+): ReviewState["onChange"] {
+  if (branch === null) {
+    return onChange;
+  }
+
+  return (...changes) => {
+    onChange(...changes.map((change) => sentFrom(branch, change)));
+  };
+}
+
+// What has the worktree reviewed that's kept without a branch, if one is, be kept by the one checked out,
+// if one is, which it counts for.
+export function keptBy(
+  told: LastReviews | undefined,
+  branch: string | null,
+): ReviewChange | undefined {
+  return branch === null || told?.reviewed === undefined ? undefined : { kind: "branch", branch };
 }

@@ -62,7 +62,7 @@ export async function forgetSentReview(page: Page): Promise<boolean> {
         for (const row of reading.result) {
           const copy = JSON.parse(row.payload);
 
-          if (copy.metadata?.["better-diff.review"]?.review.reviewed !== undefined) {
+          if (copy.metadata?.["better-diff.review"]?.review.reviewedOn !== undefined) {
             delete copy.metadata["better-diff.review"];
             sent = true;
           }

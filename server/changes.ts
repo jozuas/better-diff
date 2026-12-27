@@ -12,6 +12,7 @@ import { groupsOf, repositoriesOf } from "./grouping";
 import { askedOnce, gitPathOf } from "./repository";
 import { branchOf, headOf, unmergedOf } from "./status-fields";
 import { versionOf } from "./version";
+import { workedOn } from "./worked-on";
 
 // A file git status lists.
 export interface Entry {
@@ -401,6 +402,7 @@ export async function listChanges({
     ...groupsOf(entries),
     repositories: repositoriesOf(entries),
     head: status.head,
+    branch: await workedOn(directory, status.branch),
     version,
   };
 }

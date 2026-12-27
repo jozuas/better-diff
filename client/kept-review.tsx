@@ -1,28 +1,26 @@
 import type { PluginTab } from "@getpaseo/plugin/client";
-import { usePaseo, useRpc, useWorkspace } from "@getpaseo/plugin/client";
+import { useRpc, useWorkspace } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
-import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo } from "react";
 
 import type { AsideMessage } from "../shared/aside";
-import { isUnreadable, reviewedIn, sameReviewed, toldIn } from "../shared/kept-review";
+import { isUnreadable, reviewsIn, sameReviews, toldIn } from "../shared/kept-review";
 import type { Metadata } from "../shared/kept-review";
 import { reviewChangeRpc } from "../shared/review";
 import type { Review, SeenThread } from "../shared/review";
 import { KeptWrites } from "./kept-writes";
-import { lastReviewOf, lastReviewQuery } from "./last-review";
 import { leftWrites } from "./left-writes";
 import { useLatest } from "./web";
 import { pageStorage } from "./window-events";
 import { reviewingThrough } from "./workspace-review";
-import type { Reviewing, ReviewState } from "./workspace-review";
+import type { ReviewKept, Reviewing } from "./workspace-review";
 
 interface KeptReviewProps {
   workspace: string;
   tab: PluginTab;
   // What shows the review.
-  children: (review: ReviewState) => ReactNode;
+  children: (review: ReviewKept) => ReactNode;
 }
 
 const noneSeen: readonly SeenThread[] = [];
@@ -35,14 +33,14 @@ const unreadable =
 
 interface ReviewShownProps extends Pick<KeptReviewProps, "children"> {
   shown: Review;
-  reviewed: ReviewState["reviewed"];
+  reviewed: ReviewKept["reviewed"];
   onChange: Reviewing["change"];
 }
 
 // Shows the review, the same until it's another, and what changes it the same whatever it says, so that
 // what shows its comments isn't rendered again for what changes nothing of them.
 function ReviewShown({ shown, reviewed, onChange, children }: ReviewShownProps): ReactNode {
-  const change = useCallback<ReviewState["onChange"]>(
+  const change = useCallback<ReviewKept["onChange"]>(
     (...changes) => {
       void onChange(...changes);
     },
@@ -50,7 +48,7 @@ function ReviewShown({ shown, reviewed, onChange, children }: ReviewShownProps):
   );
 
   const state = useMemo(
-    (): ReviewState => ({
+    (): ReviewKept => ({
       comments: shown.comments,
       message: shown.message,
       messageTo: shown.messageTo,
@@ -72,7 +70,6 @@ function ReviewShown({ shown, reviewed, onChange, children }: ReviewShownProps):
 // host's other clients, as Paseo tells each of them of the workspace's metadata.
 export function KeptReview({ workspace, tab, children }: KeptReviewProps): ReactNode {
   const toast = useToast();
-  const paseo = usePaseo();
   const change = useRpc(reviewChangeRpc);
 
   const latest = useLatest({
@@ -95,18 +92,8 @@ export function KeptReview({ workspace, tab, children }: KeptReviewProps): React
     [review],
   );
 
-  const told =
-    useWorkspace(workspace, (each) => reviewedIn(each.metadata), sameReviewed) ?? undefined;
-
-  const asked = useQuery(
-    lastReviewQuery(workspace, told, async () => {
-      const now = await paseo.workspaces.ref(workspace).refresh();
-
-      return now;
-    }),
-  );
-
-  const reviewed = lastReviewOf(told, asked);
+  const reviewed =
+    useWorkspace(workspace, (each) => reviewsIn(each.metadata), sameReviews) ?? undefined;
 
   // A tab showed unsaved work while it kept comments, before reviews were kept on the workspace,
   // and Paseo goes on showing it, though Better Diff is updated, until it's told it has none.

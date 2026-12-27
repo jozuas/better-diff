@@ -4,6 +4,9 @@ import { z } from "zod";
 import { asideFor, asideMessage, asideWith, asideWithout, isLeftBehind } from "./aside";
 import type { AsideMessage } from "./aside";
 import { hash } from "./comparison";
+import { checkedOut } from "./kept-base";
+import { lastReviews, reviewedLastOn, reviewedNext, reviewedWorktree } from "./last-reviewed";
+import type { LastReviewed } from "./last-reviewed";
 import { asUnfinished, isUnfinished, unfinished } from "./unfinished";
 
 const side = z.enum(["old", "new"]);
@@ -61,17 +64,6 @@ export const reviewComment = commentTarget.extend({ id: commentId, body: z.strin
 
 export type ReviewComment = z.infer<typeof reviewComment>;
 
-// The worktree as it was when a review of it was sent: the tree worktree.keep kept it as, and when
-// that was, in milliseconds since 1970, or when threads of its pull request were, where it's of
-// those.
-const reviewedWorktree = z.object({
-  tree: hash,
-  sent: z.int(),
-  of: z.literal("threads").exactOptional(),
-});
-
-export type ReviewedWorktree = z.infer<typeof reviewedWorktree>;
-
 // A file marked as reviewed, as it was then: its path, and its version there, as git has it, by its
 // mode and its blob, or that there was no file. The version is the one the diff it was marked in
 // went to, so whichever diffs go to that version show the file as marked, whatever's been staged,
@@ -103,16 +95,16 @@ const seenKept = 200;
 
 // The review comments pending on a workspace, in the order of their ids, which is the order they
 // were made in, and the message they're to be sent with, with whom it was started for, while it says
-// anything, and that's known, and the worktree as the last review was sent of it: none before the
-// first, or where it couldn't be kept. And the files marked as reviewed, the latest last: none in what
-// a workspace kept before files could be marked. And the resolved
-// threads the viewer's been on, the latest last, once there are any. And the messages set aside for
-// another, as each was for a pull request the branch didn't have any more, once any is.
+// anything, and that's known, and the worktree as the last review sent from each branch was of it. And
+// the files marked as reviewed, the latest last: none in what a workspace kept before files could be
+// marked. And the resolved threads the viewer's been on, the latest last, once there are any. And the
+// messages set aside for another, as each was for a pull request the branch didn't have any more, once
+// any is.
 export const review = z.object({
   comments: z.array(reviewComment),
   message: z.string(),
   messageTo: addressee.exactOptional(),
-  reviewed: reviewedWorktree.exactOptional(),
+  ...lastReviews.shape,
   marks: marks.default([]),
   seen: z.array(seenThread).exactOptional(),
   aside: z.array(asideMessage).exactOptional(),
@@ -147,14 +139,19 @@ export const reviewChange = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("delete"), id: commentId }),
   // Comments sent to an agent, which no longer pend, but for those changed since, and the worktree
-  // as they were sent of it, which takes the place of the one the review before was sent of, and
-  // where it couldn't be kept, leaves none, or that one still, as while an agent has threads sent
-  // before, whose changes are told since. None of them, where threads of a pull request were sent.
+  // as they were sent of it, which takes the place of the one the review before was sent of on the
+  // branch, if one's checked out, and where it couldn't be kept, leaves none, or that one still, as
+  // while an agent has threads sent before, whose changes are told since. None of them, where threads
+  // of a pull request were sent.
   z.object({
     kind: z.literal("sent"),
     comments: z.array(reviewComment),
     reviewed: z.union([reviewedWorktree, z.literal("still")]).exactOptional(),
+    branch: checkedOut.exactOptional(),
   }),
+  // The worktree reviewed that's kept without a branch, if one is, kept by the one checked out, unless
+  // the one kept by that was reviewed later.
+  z.object({ kind: z.literal("branch"), branch: checkedOut }),
   // The message as it's typed, and whom it's for, once that's known, or where the change says what it
   // said, only while it still does.
   z.object({
@@ -252,26 +249,32 @@ function added(comments: readonly ReviewComment[], comment: ReviewComment): Revi
     : [...comments, comment].toSorted(byId);
 }
 
+// The review once the worktree given is the last one reviewed on the branch, or while none is checked out.
+function reviewedAs(current: Review, branch: string | null, worktree: LastReviewed): Review {
+  const { reviewed: _reviewed, reviewedOn: _reviewedOn, ...rest } = current;
+
+  return { ...rest, ...reviewedNext(current, branch, worktree) };
+}
+
 // The review once the comments are sent, of the worktree as it was then, if it was kept. The files
 // marked stay so, and so do the threads the viewer's been on, but what's changed since then is read from
-// the worktree reviewed, rather than from how any was marked before, unless that's still the one it was.
+// the worktree reviewed, rather than from how any was marked before, where that's since one that was the
+// same, unless it's still the one it was.
 function sentFrom(
   current: Review,
-  { comments: sent, reviewed }: Extract<ReviewChange, { kind: "sent" }>,
+  { comments: sent, reviewed, branch }: Extract<ReviewChange, { kind: "sent" }>,
 ): Review {
+  const left = { ...current, comments: unsent(current.comments, sent) };
+
   if (reviewed === "still") {
-    return { ...current, comments: unsent(current.comments, sent) };
+    return left;
   }
 
-  const { reviewed: _reviewed, ...rest } = current;
+  const marksNow = current.marks.map((each) =>
+    each.kept === reviewed?.tree ? { path: each.path, version: each.version } : each,
+  );
 
-  const left = {
-    ...rest,
-    comments: unsent(rest.comments, sent),
-    marks: rest.marks.map(({ path, version }) => ({ path, version })),
-  };
-
-  return reviewed === undefined ? left : { ...left, reviewed };
+  return reviewedAs({ ...left, marks: marksNow }, branch ?? null, reviewed ?? "none");
 }
 
 // The marks with those made after them, each file's of a version once, as many as a workspace keeps.
@@ -379,6 +382,10 @@ function changed(current: Review, change: ReviewChange): Review {
 
   if (change.kind === "sent") {
     return sentFrom(current, change);
+  }
+
+  if (change.kind === "branch") {
+    return reviewedAs(current, change.branch, reviewedLastOn(current, change.branch));
   }
 
   if (change.kind === "message") {

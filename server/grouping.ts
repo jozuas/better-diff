@@ -28,7 +28,7 @@ function pathsIn(entries: readonly Entry[], group: Group): string[] {
 
 export function groupsOf(
   entries: readonly Entry[],
-): Omit<RpcOutput<typeof changesRpc>, "repositories" | "version" | "head"> {
+): Pick<RpcOutput<typeof changesRpc>, "modified" | "untracked" | "staged"> {
   return {
     modified: pathsIn(entries, "modified"),
     untracked: pathsIn(entries, "untracked"),
