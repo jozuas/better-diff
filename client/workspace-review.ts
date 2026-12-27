@@ -50,8 +50,9 @@ function isTyped(change: ReviewChange): boolean {
   return change.kind === "message" && change.said === undefined;
 }
 
+// Whether the change sets the message aside, if it's for another pull request.
 function setsAside({ kind }: ReviewChange): boolean {
-  return kind === "setAside";
+  return kind === "setAside" || kind === "takeBack";
 }
 
 // The changes not sent yet but for the messages that those made after them take the place of: any typed

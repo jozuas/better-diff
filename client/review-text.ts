@@ -2,6 +2,7 @@ import type { LineChange } from "../shared/placing";
 import type { PullRequest } from "../shared/pull-request";
 import { isLockedOut } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
+import type { Addressee } from "../shared/review";
 import type { TextLook } from "./actions";
 import type { BeingWritten } from "./being-written";
 import type { ReviewComment, SentReview } from "./comments";
@@ -98,21 +99,25 @@ export function reviewTitle(
 }
 
 // Whether there's a review to open: something pending, a pull request that can be reviewed, or what was
-// written for another, as only the review shows that.
+// written for one, the branch's or another, as only the review shows that.
 export function isReviewing({
   reviewable,
+  messageTo,
   left,
   ...pending
-}: PendingContents & Pick<BarContents, "reviewable" | "left">): boolean {
-  return pendingCount(pending) > 0 || reviewable || left.groups.length > 0;
+}: PendingContents & Pick<BarContents, "reviewable" | "messageTo" | "left">): boolean {
+  const isForOne = (messageTo ?? "agent") !== "agent" || left.groups.length > 0;
+
+  return pendingCount(pending) > 0 || reviewable || isForOne;
 }
 
 // What the bar under the diff has: what's pending, whether the branch has a pull request, and whether
-// that can be reviewed, what was written for other pull requests, and the review last sent, while it can be
-// restored.
+// that can be reviewed, whom the review's message is for, if it has one, what was written for other pull
+// requests, and the review last sent, while it can be restored.
 export interface BarContents extends PendingContents {
   hasPull: boolean;
   reviewable: boolean;
+  messageTo: Addressee | undefined;
   left: LeftBehind;
   restorable: SentReview | undefined;
 }

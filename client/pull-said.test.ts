@@ -154,6 +154,9 @@ test("there's a review to open for a pull request that's read, or that couldn't 
   expect(isReviewable({ ...unread, read: threadsRead() })).toBe(true);
   expect(isReviewable({ ...unread, failure })).toBe(true);
   expect(isReviewable({ pullRequest: undefined, read: threadsRead(), failure })).toBe(false);
+  expect(
+    [pullRequest, undefined].map((has) => isReviewable({ ...unread, pullRequest: has }, true)),
+  ).toStrictEqual([true, false]);
 });
 
 test("a thread GitHub doesn't resolve, or unresolve, is said to show as it did, and why, or what to do about it", () => {

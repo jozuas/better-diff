@@ -153,13 +153,13 @@ export function resolveRefused(
 }
 
 // Whether there's a review to open for the pull request, though nothing's pending: once it's read, or
-// it couldn't be, as the review says what to do about it.
-export function isReviewable({
-  pullRequest,
-  read,
-  failure,
-}: Pick<PullRead, "pullRequest" | "read" | "failure">): boolean {
-  return pullRequest !== undefined && (read !== undefined || failure !== undefined);
+// it couldn't be, as the review says what to do about it, and where there was one of the pull request the
+// branch had, while its own is read.
+export function isReviewable(
+  { pullRequest, read, failure }: Pick<PullRead, "pullRequest" | "read" | "failure">,
+  was = false,
+): boolean {
+  return pullRequest !== undefined && (was || read !== undefined || failure !== undefined);
 }
 
 // When what shows of the pull request was read, where it couldn't be since: its time, and on another

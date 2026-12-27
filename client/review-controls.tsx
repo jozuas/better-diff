@@ -5,8 +5,9 @@ import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useStat
 import { StyleSheet, Text, View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
+import type { Addressee, ReviewChange } from "../shared/review";
 import { Asked } from "./announcements";
-import { putCaret, useCaretAtEnd } from "./caret";
+import { caretIn, putCaret, useCaretAtEnd } from "./caret";
 import { isComposing } from "./comments";
 import { KeyboardFocusContext } from "./focus";
 import { FontSizesContext } from "./fonts";
@@ -16,6 +17,7 @@ import { Hinted } from "./key-strip";
 import { useCommands, useKeys } from "./keyboard";
 import { chordOf } from "./keymap";
 import type { CommandIn } from "./keymap";
+import { LeftBehindContext, TypingToContext } from "./left-behind";
 import type { ListFocus } from "./list-focus";
 import type { MessageText } from "./posting-said";
 import { messageCommand } from "./review-commands";
@@ -62,7 +64,41 @@ function useStyles(theme: PluginTheme) {
   );
 }
 
-interface MessageBoxProps extends MessageText {
+interface AddresseeProps {
+  // Whom the message is for, or would be, started now, once that's known.
+  messageTo: Addressee | undefined;
+  // Has the review have the message set aside for the branch's pull request again.
+  onTakeBack: (change: ReviewChange) => void;
+}
+
+// What hears whom what's typed is for, or nobody once it isn't typed on, so that it stays for them while it
+// is, though the branch comes to have another pull request meanwhile. As the review opens, or its message is
+// for another, the one set aside for the branch's pull request, if one is, is its own again.
+function useTypingTo({ messageTo, onTakeBack }: AddresseeProps): (to?: Addressee) => void {
+  const { takesBack } = useContext(LeftBehindContext);
+  const typingTo = useContext(TypingToContext);
+  const was = useRef<Addressee>(undefined);
+
+  useLayoutEffect(
+    () => () => {
+      typingTo();
+    },
+    [typingTo],
+  );
+  useLayoutEffect(() => {
+    const isAnother = was.current !== messageTo;
+
+    was.current = messageTo;
+
+    if (isAnother && takesBack !== undefined) {
+      onTakeBack(takesBack);
+    }
+  }, [messageTo, takesBack, onTakeBack]);
+
+  return typingTo;
+}
+
+interface MessageBoxProps extends MessageText, AddresseeProps {
   message: string;
   onMessage: (text: string) => void;
   // Presses the review's first button, or its second, or answers what it asks.
@@ -87,6 +123,8 @@ interface MessageBoxProps extends MessageText {
 // to what's said over it. Text started with a key elsewhere in the review goes on at its end.
 export function MessageBox({
   message,
+  messageTo,
+  onTakeBack,
   to,
   label,
   hint,
@@ -105,6 +143,13 @@ export function MessageBox({
   const id = useId();
   const input = useRef<NativeTextInput>(null);
   const [focused, setFocused] = useState(false);
+  const typingTo = useTypingTo({ messageTo, onTakeBack });
+
+  // One written for a pull request that the branch doesn't have any more isn't what's submitted.
+  function submit(command: CommandIn<"review">): void {
+    typingTo();
+    onSubmit(command);
+  }
 
   useCaretAtEnd(id);
 
@@ -135,7 +180,7 @@ export function MessageBox({
           isAtEnd: caretAtEnd(event.target),
           isUnderNotices: hasNotices && caretAtStart(event.target),
           onSubmit: () => {
-            onSubmit("submit");
+            submit("submit");
           },
           onList,
           onNotices,
@@ -143,7 +188,7 @@ export function MessageBox({
       ),
   );
   useCommands(id, "review", (command) => {
-    onSubmit(command);
+    submit(command);
 
     return true;
   });
@@ -161,12 +206,21 @@ export function MessageBox({
           multiline
           autoFocus={!isAwaited("draft")}
           value={message}
-          onChangeText={onMessage}
+          onChangeText={(text) => {
+            typingTo(messageTo);
+            onMessage(text);
+          }}
           onFocus={() => {
             setFocused(true);
+            typingTo(messageTo);
           }}
           onBlur={() => {
             setFocused(false);
+
+            // Not as the page is left with focus in it.
+            if (caretIn(id) === undefined) {
+              typingTo();
+            }
           }}
           style={styles.input}
         />

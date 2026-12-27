@@ -1,8 +1,10 @@
 import type { Locator, Page } from "@playwright/test";
 
 import type { PullRequest } from "../shared/pull-request";
+import { commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
 import { clipboardOf, openFile } from "./panel";
+import { confirmButton, onPull, openEmptyReview, postQuestion } from "./posting";
 import {
   agentMenu,
   answerWith,
@@ -167,4 +169,51 @@ test("discarding a review leaves what was written for another pull request", asy
   await expect(messageBox(opened)).toHaveValue("");
   await expect(left(opened, "Reply")).toBeVisible();
   await expect(left(opened, "Message")).toContainText("but for this");
+});
+
+test("a message that's being typed stays for the pull request it was begun for, though the branch comes to have another, until its box is left, and is back in it, to be posted, once the branch has that again", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+
+  const pull = await onPull(page);
+
+  await page.clock.install();
+  await app.openPanel();
+
+  const opened = await openEmptyReview(page);
+  const box = messageBox(opened);
+
+  async function giveNumber(number: number): Promise<void> {
+    pull.give({ number });
+    await page.clock.fastForward(10_000);
+    await expect(opened).toContainText(`REVIEW OF #${number}`);
+  }
+
+  await page.keyboard.type("Good to ");
+  await giveNumber(13);
+  await page.keyboard.type("go");
+  await expect(box).toHaveValue("Good to go");
+  await expect(box).toHaveAccessibleName("Message for pull request #12");
+
+  await page.keyboard.press("ArrowDown");
+  await expect(left(opened, "Message")).toContainText("Good to go");
+  await expect(box).toHaveValue("");
+  await expect(box).toHaveAccessibleName("Message for pull request #13");
+
+  await box.fill("Into next too?");
+  await page.keyboard.press("ArrowDown");
+  await giveNumber(12);
+  await expect(box).toHaveValue("Good to go");
+  await expect(listedUnder(opened, "For #13, which this branch doesn't have now")).toContainText(
+    "Into next too?",
+  );
+
+  await box.press("Enter");
+  await expect(postQuestion(opened)).toContainText("What's listed for #13 isn't part of it");
+  await confirmButton(opened).click();
+  await expect(opened).toBeHidden();
+  expect(pull.posts).toMatchObject([{ message: "Good to go", pullRequest: { number: 12 } }]);
 });

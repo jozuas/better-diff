@@ -26,6 +26,8 @@ export interface PostFacts {
   // Its number, and whom the message was written to, while it says something.
   number: number;
   messageTo: Addressee | undefined;
+  // The numbers of the pull requests that the review lists something else for, which isn't posted.
+  listedFor: readonly string[];
   // What's not finished, and so not posted.
   unfinished: Unfinished;
   // Where its threads are here.
@@ -86,6 +88,7 @@ export function postWarnings(facts: PostFacts): string[] {
       "can't be posted and stays pending",
       "can't be posted and stay pending",
     ),
+    ...facts.listedFor.map((number) => `What's listed for #${number} isn't part of it`),
     ...unfinishedNote(facts.unfinished),
     ...staysSaid(facts.review.resolving),
   ];

@@ -165,7 +165,7 @@ type BarProps = Omit<ReviewBarProps, "onPosted"> & {
 // review, what opens it. Pressing the pointer on it leaves focus, and the lines selected, as they are
 // in the panel, for the review to give back.
 function Bar({ reviewable, onPull, restorable, onRestore, ...props }: BarProps): ReactElement {
-  const { comments, replies, left, theme } = props;
+  const { comments, replies, messageTo, left, theme } = props;
   const fonts = useContext(FontSizesContext);
   const id = useId();
 
@@ -201,14 +201,19 @@ function Bar({ reviewable, onPull, restorable, onRestore, ...props }: BarProps):
       {restorable === undefined ? null : (
         <RestoreButton keys={props.keys} to={restorable.to} onRestore={onRestore} theme={theme} />
       )}
-      {isReviewing({ comments, replies, left, reviewable }) ? <ReviewButton {...props} /> : null}
+      {isReviewing({ comments, replies, left, messageTo, reviewable }) ? (
+        <ReviewButton {...props} />
+      ) : null}
     </View>
   );
 }
 
 // Tells the strip of keys whether there's a review to open, or one to restore, which a key does.
 function useReviewHints(
-  props: Pick<BarProps, "comments" | "replies" | "left" | "reviewable" | "restorable">,
+  props: Pick<
+    BarProps,
+    "comments" | "replies" | "left" | "reviewable" | "messageTo" | "restorable"
+  >,
 ): void {
   const hints = useContext(KeyHintsContext);
   const review = isReviewing(props);
@@ -225,10 +230,15 @@ function useReviewHints(
 // sent, or posted, once at a time, though it's closed and opened again while it is.
 export function ReviewBar({ onPosted, ...props }: ReviewBarProps): ReactElement {
   const pull = useContext(PullReadContext);
-
   const left = useContext(LeftBehindContext);
+  const [wasReviewable, setWasReviewable] = useState(false);
+  const reviewable = isReviewable(pull, wasReviewable);
 
-  const bar = { ...props, left, reviewable: isReviewable(pull) };
+  if (reviewable !== wasReviewable) {
+    setWasReviewable(reviewable);
+  }
+
+  const bar = { ...props, left, reviewable };
   const shows = barShows({ ...bar, hasPull: pull.pullRequest !== undefined });
 
   useReviewHints(bar);

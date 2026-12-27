@@ -94,17 +94,19 @@ test("discarding the review asks once it's pressed, and says how much it deletes
   );
 });
 
-test("the bar under the diff shows while comments or replies are pending, or the branch has a pull request, though it can't be reviewed yet, or something was written for another, or a review sent can be restored, and else not", () => {
+test("the bar under the diff shows while comments or replies are pending, or the branch has a pull request, though it can't be reviewed yet, or something was written for one, or for another, or a review sent can be restored, and else not", () => {
   const nothing = {
     comments: [],
     replies: [],
     hasPull: false,
     reviewable: false,
+    messageTo: undefined,
     left: nothingLeft,
     restorable: undefined,
   };
 
   expect(barShows(nothing)).toBe(false);
+  expect(barShows({ ...nothing, messageTo: "agent" })).toBe(false);
   expect([
     barShows({ ...nothing, comments: [pendingOne] }),
     barShows({ ...nothing, replies: [replyOf()] }),
@@ -112,11 +114,12 @@ test("the bar under the diff shows while comments or replies are pending, or the
   expect([
     barShows({ ...nothing, hasPull: true }),
     barShows({ ...nothing, reviewable: true }),
+    barShows({ ...nothing, messageTo: 12 }),
     barShows({
       ...nothing,
-      left: { groups: [{ number: "12", heading: "", items: [] }], replies: 0 },
+      left: { ...nothingLeft, groups: [{ number: "12", heading: "", items: [] }] },
     }),
-  ]).toStrictEqual([true, true, true]);
+  ]).toStrictEqual([true, true, true, true]);
   expect(
     barShows({
       ...nothing,

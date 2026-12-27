@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import type { ReviewComment } from "../client/comments";
 import { commentPlacesRpc, postReviewRpc, settlePostingRpc } from "../shared/posting";
 import type { CommentPlace, Posting } from "../shared/posting";
+import type { PullRequest } from "../shared/pull-request";
 import { pullThreadsRpc, threadPlacesRpc } from "../shared/pull-threads";
 import type { ThreadPlace } from "../shared/pull-threads";
 import { threadsRead } from "../test/pull-threads";
@@ -33,8 +34,9 @@ interface Pull {
 
 // What a test sees of the pull request, and changes of it.
 export interface OnPull {
-  // Has the branch have it no more, as Paseo has it from now on.
+  // Has the branch have it no more, as Paseo has it from now on, or have one that differs from it as given.
   close: () => void;
+  give: (given: Partial<PullRequest>) => void;
   change: (given: Partial<Pull>) => void;
   // The reviews the page asked to have posted.
   posts: Posted[];
@@ -94,17 +96,16 @@ export async function onPull(page: Page, given: Partial<Pull> = {}): Promise<OnP
   const posts: Posted[] = [];
   const asked = { reads: 0, places: 0, settles: 0 };
 
-  const answer = await answerPullRequest(page, {
-    read: true,
-    pullRequest: {
-      number: 12,
-      branch: "fix-login",
-      base: "main",
-      repository: "octo/sample",
-      host: "github.com",
-      isGitHub: true,
-    },
-  });
+  const pullRequest = {
+    number: 12,
+    branch: "fix-login",
+    base: "main",
+    repository: "octo/sample",
+    host: "github.com",
+    isGitHub: true,
+  };
+
+  const answer = await answerPullRequest(page, { read: true, pullRequest });
 
   await answerInPage(page, pullThreadsRpc, async () => {
     asked.reads += 1;
@@ -133,6 +134,9 @@ export async function onPull(page: Page, given: Partial<Pull> = {}): Promise<OnP
   return {
     close: () => {
       answer({ read: true, pullRequest: null });
+    },
+    give: (its) => {
+      answer({ read: true, pullRequest: { ...pullRequest, ...its } });
     },
     change: (changed) => {
       Object.assign(pull, changed);

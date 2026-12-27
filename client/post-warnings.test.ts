@@ -36,6 +36,7 @@ function warnings({
     uncommitted: 0,
     number: 12,
     messageTo: none,
+    listedFor: [],
     unfinished: noneUnfinished,
     threads: [],
     ...given,
@@ -111,6 +112,14 @@ test("the question asked before a review's posted says first whom its message wa
   expect(warnings({ messageTo: 7, state: "closed" })).toStrictEqual([
     "It's closed",
     "With your message to #7",
+  ]);
+});
+
+test("the question asked before a review's posted says which of what the review lists isn't part of it, by the pull request it's for", () => {
+  expect(warnings({ left: [1], listedFor: ["7", "12"] })).toStrictEqual([
+    "1 comment can't be posted and stays pending",
+    "What's listed for #7 isn't part of it",
+    "What's listed for #12 isn't part of it",
   ]);
 });
 

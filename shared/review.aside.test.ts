@@ -39,7 +39,7 @@ test("only the message for the pull request given is set aside", () => {
   expect(changedBy(unknown, [{ kind: "setAside", to: 12 }])).toStrictEqual(unknown);
 });
 
-test("setting messages aside loses none, whatever's written after each", () => {
+test("setting messages aside, and taking them back, loses none, whatever's written after each", () => {
   fc.assert(
     fc.property(
       fc.array(
@@ -52,7 +52,10 @@ test("setting messages aside loses none, whatever's written after each", () => {
           written.flatMap(({ to, text }) => [
             { kind: "setAside" as const, to: 12 },
             { kind: "setAside" as const, to: 13 },
+            { kind: "takeBack" as const, to },
+            { kind: "setAside" as const, to },
             { kind: "message" as const, text, messageTo: to },
+            { kind: "takeBack" as const, to: 12 },
           ]),
         );
 
@@ -60,6 +63,46 @@ test("setting messages aside loses none, whatever's written after each", () => {
       },
     ),
   );
+});
+
+const takesBack = { kind: "takeBack", to: 12 } as const;
+
+test("a review without a message has the one last set aside for a pull request again", () => {
+  const other = { to: 13, text: "Hm" };
+  const aside = [{ to: 12, text: "Hm" }, { to: 12, text: "Fix." }, other];
+
+  expect(changedBy({ ...noReview, aside }, [takesBack])).toStrictEqual({
+    ...noReview,
+    message: "Fix.",
+    messageTo: 12,
+    aside: [{ to: 12, text: "Hm" }, other],
+  });
+  expect(changedBy({ ...noReview, message: " \n", aside: [other] }, [takesBack])).toStrictEqual({
+    ...noReview,
+    message: " \n",
+    aside: [other],
+  });
+});
+
+test("a message for another pull request is set aside as one set aside is the review's again, and stays where none is", () => {
+  const forOther: Review = { ...started, messageTo: 13 };
+  const aside = [{ to: 12, text: "Fix." }];
+
+  expect(changedBy({ ...forOther, aside }, [takesBack])).toStrictEqual({
+    ...started,
+    message: "Fix.",
+    aside: [{ to: 13, text: "Hm" }],
+  });
+  expect(changedBy(forOther, [takesBack])).toStrictEqual(forOther);
+});
+
+test("a message set aside stays so while the review has one for the same pull request, for an agent, or for whom it isn't known", () => {
+  const { messageTo: _nobody, ...unknown } = started;
+  const aside = [{ to: 12, text: "Fix." }];
+
+  for (const now of [started, { ...started, messageTo: "agent" as const }, unknown]) {
+    expect(changedBy({ ...now, aside }, [takesBack])).toStrictEqual({ ...now, aside });
+  }
 });
 
 test("a message for a pull request is deleted wherever it is, and no other", () => {
@@ -79,7 +122,10 @@ test("a message for a pull request is deleted wherever it is, and no other", () 
 });
 
 test("what's set aside stays so whatever else changes", () => {
-  const others = reviewChange.filter(({ kind }) => !["setAside", "forget"].includes(kind));
+  const others = reviewChange.filter(
+    ({ kind }) => !["setAside", "takeBack", "forget"].includes(kind),
+  );
+
   const aside = [{ to: 12, text: "Hm" }];
 
   fc.assert(

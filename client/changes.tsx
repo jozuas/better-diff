@@ -7,6 +7,7 @@ import { useContext, useEffect, useMemo, useState } from "react";
 
 import { changesRpc } from "../shared/changes";
 import type { PullThread } from "../shared/pull-threads";
+import type { Addressee } from "../shared/review";
 import { agentServer } from "./agent-server";
 import { agentsNowQueries } from "./agents-now";
 import { Announcing } from "./announcements";
@@ -16,7 +17,13 @@ import type { ChangesProps } from "./changes-panel";
 import { agentsToRead, KeptHandedContext, withAgentsSince } from "./handed";
 import { KeptPanel } from "./kept-panel";
 import { basesGiven, longestWait } from "./landing";
-import { leftBehind, LeftBehindContext, nothingLeft, reviewHere } from "./left-behind";
+import {
+  leftBehind,
+  LeftBehindContext,
+  nothingLeft,
+  reviewHere,
+  TypingToContext,
+} from "./left-behind";
 import { PullReadContext } from "./pull-context";
 import { PullRequestRead } from "./pull-read";
 import { KeptRepliesContext } from "./replying";
@@ -83,7 +90,8 @@ function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps
   const pullRead = useContext(PullReadContext);
   const { read, failure } = pullRead;
   const replies = useContext(KeptRepliesContext);
-  const review = useMemo(() => reviewHere(kept, pullRead), [kept, pullRead]);
+  const [typingTo, setTypingTo] = useState<Addressee>();
+  const review = useMemo(() => reviewHere(kept, pullRead, typingTo), [kept, pullRead, typingTo]);
 
   const left = useMemo(
     () => (replies === undefined ? nothingLeft : leftBehind(replies, review, pullRead)),
@@ -125,13 +133,15 @@ function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps
                 {(state) => (
                   <Announcing>
                     <LeftBehindContext value={left}>
-                      <ChangesView
-                        {...panel}
-                        review={review}
-                        changes={changes}
-                        kept={state}
-                        marked={marked}
-                      />
+                      <TypingToContext value={setTypingTo}>
+                        <ChangesView
+                          {...panel}
+                          review={review}
+                          changes={changes}
+                          kept={state}
+                          marked={marked}
+                        />
+                      </TypingToContext>
                     </LeftBehindContext>
                   </Announcing>
                 )}

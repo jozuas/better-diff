@@ -1,7 +1,7 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
-import { asideMessage, asideWith, asideWithout } from "./aside";
+import { asideFor, asideMessage, asideWith, asideWithout, isLeftBehind } from "./aside";
 import type { AsideMessage } from "./aside";
 import { hash } from "./comparison";
 import { asUnfinished, isUnfinished, unfinished } from "./unfinished";
@@ -174,6 +174,9 @@ export const reviewChange = z.discriminatedUnion("kind", [
   }),
   // The message set aside, while it's for the pull request with the number, so that another's written.
   z.object({ kind: z.literal("setAside"), to: asideMessage.shape.to }),
+  // The message set aside for the pull request with the number, the review's again, while that has none, or
+  // one for another pull request, which is set aside then.
+  z.object({ kind: z.literal("takeBack"), to: asideMessage.shape.to }),
   // A message for a pull request deleted, set aside or not.
   z.object({ kind: z.literal("forget"), message: asideMessage }),
   // Files marked as reviewed, as they are, and those at the paths unmarked, however they were.
@@ -317,16 +320,30 @@ function settingAside(current: Review, { to }: { to: number }): Review {
     : current;
 }
 
-// The review without the message, set aside or not.
-function forgetting(
-  { aside: before = [], ...current }: Review,
-  { message }: { message: AsideMessage },
-): Review {
-  const isOwn = current.messageTo === message.to && current.message === message.text;
-  const now = isOwn ? saying(current, { text: "" }) : current;
+// The review without the message among those set aside.
+function notAside({ aside: before = [], ...current }: Review, message: AsideMessage): Review {
   const aside = asideWithout(before, message);
 
-  return aside.length === 0 ? now : { ...now, aside };
+  return aside.length === 0 ? current : { ...current, aside };
+}
+
+// The review with the message that was set aside for the pull request with the number as its own, unless it
+// has one, but for one for another pull request, which is set aside.
+function takingBack(current: Review, { to }: { to: number }): Review {
+  const { messageTo, aside = [] } = current;
+  const back = asideFor(aside, to);
+  const left = isLeftBehind(messageTo, to) ? settingAside(current, { to: messageTo }) : current;
+
+  return back === undefined || bodyOf(left.message) !== undefined
+    ? current
+    : saying(notAside(left, back), { text: back.text, messageTo: to });
+}
+
+// The review without the message, set aside or not.
+function forgetting(current: Review, { message }: { message: AsideMessage }): Review {
+  const isOwn = current.messageTo === message.to && current.message === message.text;
+
+  return notAside(isOwn ? saying(current, { text: "" }) : current, message);
 }
 
 // The review with the comments and the message of the one restored.
@@ -378,6 +395,10 @@ function changed(current: Review, change: ReviewChange): Review {
 
   if (change.kind === "setAside") {
     return settingAside(current, change);
+  }
+
+  if (change.kind === "takeBack") {
+    return takingBack(current, change);
   }
 
   if (change.kind === "forget") {

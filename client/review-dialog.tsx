@@ -172,6 +172,10 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
     }
   }
 
+  function post(): void {
+    submitting.post(false);
+  }
+
   // What's typed goes into the message, and answers nothing.
   function startText(): void {
     if (!attempts.sending) {
@@ -228,6 +232,8 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
           <MessageBox
             {...view.message}
             message={message}
+            messageTo={view.messageTo}
+            onTakeBack={onChange}
             onMessage={(text) => {
               cancelPosting();
               sent.choice.close();
@@ -292,17 +298,13 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
             post={{
               label: view.postSays,
               disabled: view.asks === "never",
-              onPress: () => {
-                submitting.post(false);
-              },
+              onPress: post,
             }}
             question={{
               asked,
               isReadable: asking.isReadable,
               takesFocus: submitting.takesFocus,
-              onAnswer: () => {
-                submitting.post(false);
-              },
+              onAnswer: post,
               onCancel: () => {
                 cancelPosting();
               },

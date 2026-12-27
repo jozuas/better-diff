@@ -9,7 +9,7 @@ import { commentBody } from "../test/comments";
 import { pullRequest } from "../test/posting";
 import { threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
-import { leftBehind, leftPlaces, leftSaid, reviewHere } from "./left-behind";
+import { leftBehind, leftPlaces, leftSaid, nothingLeft, reviewHere } from "./left-behind";
 import type { LeftBehind } from "./left-behind";
 import type { ReviewState } from "./workspace-review";
 
@@ -59,6 +59,15 @@ test("the review is as it's kept while its message is for the branch's pull requ
   expect(reviewHere(state, twelve)).toBe(state);
   expect(reviewHere(state, unknown)).toBe(state);
   expect(reviewHere(agents, none)).toBe(agents);
+});
+
+test("a message that's being typed stays its review's though the branch comes to have another pull request, and no other does", () => {
+  const state = stateOf(forTwelve);
+
+  expect(reviewHere(state, having(13), 12)).toBe(state);
+  expect(reviewHere(state, none, 12)).toBe(state);
+  expect(reviewHere(state, having(13), 13).message).toBe("");
+  expect(reviewHere(state, having(13), "agent").message).toBe("");
 });
 
 test("a message for a pull request the branch doesn't have is no message of its review's, and is left behind", () => {
@@ -145,13 +154,37 @@ test("replies to another pull request's threads, and messages for it, are listed
   expect(headings(leftOf(state, unknown, replies))[1]?.[0]).toBe("For #7");
 });
 
+test("a message set aside for the pull request the branch has is to be its review's again, while that has none", () => {
+  const aside = [
+    { to: 7, text: "Fix." },
+    { to: 12, text: "Hm" },
+  ];
+
+  const state = stateOf({ ...noReview, aside });
+
+  expect(leftOf(state, twelve).takesBack).toStrictEqual({ kind: "takeBack", to: 12 });
+  expect(leftOf({ ...state, message: " " }, having(7)).takesBack).toStrictEqual({
+    kind: "takeBack",
+    to: 7,
+  });
+
+  const others = [
+    leftOf({ ...state, message: "Fix." }, twelve),
+    leftOf(state, having(13)),
+    leftOf(state, none),
+    leftOf(state, { ...twelve, isKnown: false }),
+  ];
+
+  expect(others.filter(({ takesBack }) => takesBack !== undefined)).toStrictEqual([]);
+});
+
 test("only the replies are counted, as Paseo's sidebar counts them, and each has a place, in the order listed", () => {
   const state = stateOf({ ...noReview, aside: [{ to: 12, text: "Hm" }] });
   const left = leftOf(state, none, [replyOf({ id: 4 }), replyOf({ id: 9 })]);
 
   expect(left.replies).toBe(2);
   expect(leftPlaces(left.groups)).toStrictEqual(["reply:4", "reply:9", "message:12:Hm"]);
-  expect(leftOf(stateOf(noReview), twelve)).toStrictEqual({ groups: [], replies: 0 });
+  expect(leftOf(stateOf(noReview), twelve)).toStrictEqual(nothingLeft);
 });
 
 test("each deletes itself alone", () => {

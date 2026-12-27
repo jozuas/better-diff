@@ -27,6 +27,7 @@ const saved: Parameters<typeof toAsk>[3] = {
   apart: undefined,
   uncommitted: 0,
   messageTo: undefined,
+  listedFor: [],
   unfinished: noneUnfinished,
   threads: [],
 };

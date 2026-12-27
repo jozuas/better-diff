@@ -5,6 +5,7 @@ import type { GitHubFailure } from "../shared/github";
 import { useReadable } from "./answering";
 import { askedNow, askPressed, isToAsk, questionShown } from "./asking";
 import type { Asking } from "./asking";
+import { LeftBehindContext } from "./left-behind";
 import { questionOf } from "./post-question";
 import type { PostQuestion, ToAsk } from "./post-question";
 import { unreadSaid } from "./posting-said";
@@ -149,6 +150,7 @@ export function ReviewAsking({ posting, children, ...props }: ReviewAskingProps)
     trying: props.attempts,
     written: writtenIn(useContext(ReviewContext), useContext(RepliesContext)),
     apart: useContext(PullApartContext),
+    listedFor: useContext(LeftBehindContext).groups.map(({ number }) => number),
     threads: useContext(PullThreadsContext)?.listed ?? [],
   });
 

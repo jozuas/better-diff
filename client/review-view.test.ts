@@ -36,6 +36,7 @@ function viewOf(given: Partial<Parameters<typeof reviewView>[0]> = {}): ReviewVi
     uncommitted: 0,
     message: "",
     messageTo: undefined,
+    listedFor: [],
     unsaved: undefined,
     threads: [],
     ...given,
