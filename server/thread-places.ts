@@ -15,6 +15,7 @@ import { betweenIn, fileHere, keptAt, lineAt, linesHere, nthBetween } from "./li
 import type { FileHere, LineHere, LinesHere, LocalVersion } from "./lines-here";
 import { numberedFiles } from "./numbering";
 import type { NumberedFile } from "./numbering";
+import { apartOf } from "./pull-apart";
 import { byCommit, findThreads } from "./thread-spots";
 import type { FileInCommit, LineInCommit, ThreadSpot } from "./thread-spots";
 import { linesAt } from "./version-lines";
@@ -253,14 +254,16 @@ function placeOf(
 }
 
 // What changed lines of the pull request's commit that HEAD hasn't, if that commit's here, and one of
-// the two has all of the other's commits. Lines of any other commit could be changed by either.
+// the two has all of the other's commits, and has none that were taken off the other. Lines of any other
+// commit could be changed by either.
 async function readCommittedBy(
   directory: string,
-  pull: string,
+  { pull, base }: Record<"pull" | "base", string>,
   head: string,
 ): Promise<(commit: string) => CommittedBy> {
-  const here = await hashOf(directory, pull);
-  const common = here === undefined ? null : await mergeBaseOf(directory, here, head);
+  const { apart } = await apartOf(directory, { head: pull, base });
+  const isEither = apart === null || apart.rewritten !== undefined;
+  const common = isEither ? null : await mergeBaseOf(directory, pull, head);
 
   const by = new Map<string | null, CommittedBy>([
     [head, "unpulled"],
@@ -322,7 +325,7 @@ export async function placeThreads({
       reviewBase?.commit ?? head,
       every.map(({ basePath }) => basePath),
     ),
-    readCommittedBy(directory, pull, head),
+    readCommittedBy(directory, { pull, base }, head),
   ]);
 
   const known = { inHead, inBase };

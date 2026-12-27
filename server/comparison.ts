@@ -12,7 +12,7 @@ import type {
   comparisonRpc,
 } from "../shared/comparison";
 import type { PullRequest } from "../shared/pull-request";
-import { distanceBetween, hashOf, mergeBaseOf, namedCommit, reaches } from "./commits";
+import { distanceBetween, forkPointOf, hashOf, mergeBaseOf, namedCommit, reaches } from "./commits";
 import { git } from "./git";
 import { pullRequestBases } from "./pull-requests";
 import { nameOf, namesAmong, pushedTo, refsAt, refsOf, tipsOf, worktreeOf } from "./refs";
@@ -71,7 +71,10 @@ interface Branches {
 
 // A branch, as one of the two compared, by its name among the branches, unless it names a commit
 // the repository hasn't, which nothing can be compared with.
-function comparedRef({ ref, commit }: Ref, { name }: Branches): Compared | undefined {
+function comparedRef(
+  { ref, commit }: Ref,
+  { name }: Branches,
+): (Compared & Record<"ref" | "commit", string>) | undefined {
   return commit === null ? undefined : { name: name(ref), ref, commit };
 }
 
@@ -235,15 +238,24 @@ async function beforeMerged(
 
 // The remote branch the head is pushed to, as one of the two compared, if the repository has it, as
 // it does once it's been pushed, and it isn't the base, whose commits the head's are listed without
-// already.
-function pushTargetOf(
+// already: at the last of the head's commits it has had, though it's been rewritten since.
+async function pushTargetOf(
+  directory: string,
   branches: Branches,
   target: string | undefined,
-  base: Compared | null,
-): Compared | null {
+  { base, head }: { base: Compared | null; head: string | null },
+): Promise<Compared | null> {
   const branch = branches.refs.find(({ ref }) => ref === target && ref !== base?.ref);
+  const pushed = branch && comparedRef(branch, branches);
 
-  return branch === undefined ? null : (comparedRef(branch, branches) ?? null);
+  if (pushed === undefined) {
+    return null;
+  }
+
+  // Stryker disable next-line ConditionalExpression: a head without a commit is a branch git doesn't list yet, which is pushed nowhere.
+  const had = head === null ? undefined : await forkPointOf(directory, pushed.ref, head);
+
+  return { ...pushed, commit: had ?? pushed.commit };
 }
 
 // Where a comparison of the two starts from, and how many commits each has that the other hasn't:
@@ -346,12 +358,18 @@ export async function readComparison({
     head === undefined || pickedHead === "worktree" || isCheckedOut(head, worktree) ? null : head;
 
   const comparedWith = base ?? defaultBase ?? null;
+  const { ref, commit } = otherHead ?? worktree;
 
   const target = pushedTo(
     sources.tips,
-    (otherHead ?? worktree).ref,
-    candidates.map(([, ref]) => ref),
+    ref,
+    candidates.map(([, candidate]) => candidate),
   );
+
+  const [pushed, distance] = await Promise.all([
+    pushTargetOf(directory, branches, target, { base: comparedWith, head: commit }),
+    between(directory, comparedWith?.commit ?? null, commit),
+  ]);
 
   return {
     worktree,
@@ -364,8 +382,8 @@ export async function readComparison({
     defaultBase: defaultBase ?? null,
     defaultFrom: byDefault?.from ?? null,
     pullRequest: ofBranch,
-    pushed: pushTargetOf(branches, target, comparedWith),
-    ...(await between(directory, comparedWith?.commit ?? null, (otherHead ?? worktree).commit)),
+    pushed,
+    ...distance,
     version: commitsVersion(
       {
         branch: worktree.ref === null ? detached : nameOf(worktree.ref),

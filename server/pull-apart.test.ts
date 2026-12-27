@@ -74,20 +74,20 @@ test(
 );
 
 test(
-  "commits here that the remote's branch HEAD's is pushed to has are none that GitHub hasn't, though the pull request was read before they were pushed",
+  "the pull request's branch is where the remote's branch HEAD's is pushed to is, though it was read before that was pushed or fetched",
   async () => {
     await fc.assert(
-      fc.asyncProperty(few, few, few, async (published, unpublished, there) => {
+      fc.asyncProperty(few, few, few, few, async (read, since, unpulled, unpublished) => {
         await inRepository(async (repository) => {
           startOn(repository, "main");
           commit(repository, "main");
-          commitsOn(repository, "pull", "main", there);
-          commitsOn(repository, "here", "main", published);
-          pushedAt(repository, "here", "here");
-          commitsOn(repository, "here", "here", unpublished);
+          commitsOn(repository, "pull", "main", read);
+          commitsOn(repository, "pushed", "pull", since + unpulled);
+          pushedAt(repository, "here", "pushed");
+          commitsOn(repository, "here", `pushed~${unpulled}`, unpublished);
 
           await expect(readOf(repository, "pull")).resolves.toStrictEqual({
-            apart: { behind: there, ahead: unpublished },
+            apart: { behind: unpulled, ahead: unpublished },
             at: {
               here: hashOf(repository, "here"),
               pushed: hashOf(repository, "refs/remotes/origin/here"),

@@ -7,6 +7,7 @@ const reasons: Record<Unpostable, string | undefined> = {
   unread: "Can't be posted: its diffs couldn't be read. Put it in your message",
   uncommitted: "Commit and push its line to post it",
   unpushed: "Push its line to post it",
+  rewritten: "Its line is no longer on GitHub",
   changed: "Its line was changed on GitHub: pull to post it",
   notInBase:
     "Can't be posted: the pull request's base doesn't have its line. Put it in your message, or on a line it has",
@@ -20,6 +21,7 @@ const reasons: Record<Unpostable, string | undefined> = {
 const agentsReasons: Partial<typeof reasons> = {
   uncommitted: "To post it, commit and push its line",
   unpushed: "To post it, push its line",
+  rewritten: "It can't be posted: its line is no longer on GitHub",
   changed: "To post it, pull: its line was changed on GitHub",
   notInBase: "It can't be posted: the pull request's base doesn't have its line",
   outside: "It can't be posted: GitHub takes comments only within three lines of a change",

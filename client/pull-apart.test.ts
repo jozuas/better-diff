@@ -6,7 +6,7 @@ import { reviewSent } from "../test/compared";
 import {
   apartQuery,
   apartText,
-  behindAdvice,
+  apartNotice,
   behindSaid,
   behindText,
   emptyText,
@@ -130,17 +130,93 @@ test("what's said to be done about commits that aren't here is to pull, and unti
   const one = { behind: 1, ahead: 0 };
   const two = { behind: 2, ahead: 0 };
 
-  expect([one, two, null].map((apart) => behindAdvice(apart, false))).toStrictEqual([
-    { advice: "Pull the branch to see what it changes." },
-    { advice: "Pull the branch to see what they change." },
-    { advice: "Pull the branch to see what they change." },
+  expect([one, two, null].map((apart) => apartNotice(apart, false))).toStrictEqual([
+    {
+      said: "1 commit on GitHub isn't here",
+      advice: "Pull the branch to see what it changes.",
+    },
+    {
+      said: "2 commits on GitHub aren't here",
+      advice: "Pull the branch to see what they change.",
+    },
+    {
+      said: "Commits on GitHub aren't here",
+      advice: "Pull the branch to see what they change.",
+    },
   ]);
-  expect([one, two, null].map((apart) => behindAdvice(apart, true))).toStrictEqual(
-    ["it", "them", "them"].map((them) => ({
+  expect([one, two, null].map((apart) => apartNotice(apart, true))).toStrictEqual(
+    [
+      ["1 commit on GitHub isn't here", "it"],
+      ["2 commits on GitHub aren't here", "them"],
+      ["Commits on GitHub aren't here", "them"],
+    ].map(([said, them]) => ({
+      said,
       advice: `Paseo hasn't fetched ${them} yet. Pull in Paseo once it has, or run:`,
       command: "git pull",
     })),
   );
+  expect(apartNotice({ behind: 0, ahead: 1 }, false)).toBeUndefined();
+});
+
+const rewrittenHere = { behind: 0, ahead: 2, rewritten: "here" } as const;
+const rewrittenThere = { behind: 1, ahead: 0, rewritten: "onGitHub" } as const;
+
+test("what's said to be done about commits that were rewritten is never to merge the ones before back in, whether or not GitHub's are fetched", () => {
+  const push = {
+    said: "You've rewritten commits that are on GitHub",
+    advice: "Push with:",
+    command: "git push --force-with-lease",
+  };
+
+  const takeOver = {
+    said: "The branch was rewritten on GitHub",
+    advice: "Take it over with:",
+    command: "git pull --rebase",
+  };
+
+  expect(
+    [true, false].map((hasToFetch) => [
+      apartNotice(rewrittenHere, hasToFetch),
+      apartNotice(rewrittenThere, hasToFetch),
+      apartNotice({ ...rewrittenThere, behind: 0 }, hasToFetch),
+    ]),
+  ).toStrictEqual([
+    [push, takeOver, takeOver],
+    [push, takeOver, takeOver],
+  ]);
+});
+
+test("that commits were rewritten is said in place of how many aren't here, and of how many aren't pushed where that says so too", () => {
+  const isOn = { ...rewrittenThere, ahead: 1 };
+
+  expect([behindSaid, behindText].map((said) => said(rewrittenHere))).toStrictEqual([
+    "Rewritten here, not pushed",
+    "Rewritten here, not pushed",
+  ]);
+  expect([behindSaid, behindText].map((said) => said(rewrittenThere))).toStrictEqual([
+    "Rewritten on GitHub",
+    "Rewritten on GitHub",
+  ]);
+  expect([rewrittenHere, rewrittenThere, isOn].map(unpushedText)).toStrictEqual([
+    undefined,
+    undefined,
+    "1 commit isn't pushed yet",
+  ]);
+});
+
+test("the row of what's changed here says that the branch was rewritten on GitHub, and Commits then doesn't, but does that it was here, which changes nothing of that", () => {
+  const rows = [rewrittenHere, rewrittenThere, { ...rewrittenThere, ahead: 1 }];
+
+  expect(rows.map((apart) => [missingText(apart), apartText(apart, true)])).toStrictEqual([
+    [undefined, "Rewritten here, not pushed"],
+    ["Rewritten on GitHub", undefined],
+    ["Rewritten on GitHub", "Rewritten on GitHub \u00B7 1 commit isn't pushed yet"],
+  ]);
+  expect(rows.map((apart) => apartText(apart, false))).toStrictEqual([
+    "Rewritten here, not pushed",
+    "Rewritten on GitHub",
+    "Rewritten on GitHub \u00B7 1 commit isn't pushed yet",
+  ]);
 });
 
 test("which commits aren't here is said shorter among other things, and shorter still at the end of a row", () => {

@@ -9,7 +9,7 @@ import { Copying } from "./copying";
 import { TintLayer } from "./hoverable";
 import { useCommands } from "./keyboard";
 import { paseoMonospace } from "./listed-styles";
-import { behindAdvice, behindSaid, PullApartContext, UnfetchedContext } from "./pull-apart";
+import { apartNotice, PullApartContext, UnfetchedContext } from "./pull-apart";
 import { pullHintsIn } from "./pull-hints";
 import { PullItem } from "./pull-item";
 import type { PullMoving } from "./pull-moving";
@@ -188,24 +188,22 @@ function Retry({ onRetry, ...props }: RetryProps): ReactElement {
 
 type PlacedNoticeProps = Pick<NoticeButtonProps, "moving" | "theme">;
 
-// That the pull request has commits that aren't here, while it has some, and how to have them, over its threads, which can be on
-// lines those have changed.
+// That the pull request has commits that aren't here, while it has some, or that they were rewritten,
+// here or there, and what to do about it, over its threads, which can be on lines those have changed.
 export function BehindNotice({ moving, theme }: PlacedNoticeProps): ReactElement | null {
   const styles = usePullStyles(theme);
-  const apart = useContext(PullApartContext);
-  const behind = behindSaid(apart);
-  const { advice, command } = behindAdvice(apart, useContext(UnfetchedContext));
+  const notice = apartNotice(useContext(PullApartContext), useContext(UnfetchedContext));
 
-  return behind === undefined ? null : (
+  return notice === undefined ? null : (
     <View role="status" style={styles.notice}>
       <Text selectable style={styles.noticeSaid}>
-        {behind}
+        {notice.said}
       </Text>
       <Text selectable style={styles.advice}>
-        {advice}
+        {notice.advice}
       </Text>
-      {command === undefined ? null : (
-        <Command command={command} place="notice:pull" moving={moving} theme={theme} />
+      {notice.command === undefined ? null : (
+        <Command command={notice.command} place="notice:pull" moving={moving} theme={theme} />
       )}
     </View>
   );

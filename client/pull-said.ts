@@ -116,16 +116,17 @@ export function failureSaid({ number, host }: Named, failure: GitHubFailure): Fa
 }
 
 // The buttons of the notices over what the pull request's tab lists, by their names, in their order: those
-// of what says so, where it couldn't be read, what copies how to have commits git has yet to fetch, and what
-// shows the changes since the viewer's review, where there are any.
+// of what says so, where it couldn't be read, what copies the command that brings the branch here and on
+// GitHub together, where one does, and what shows the changes since the viewer's review, where there are
+// any.
 export function noticeButtons(
   failure: Pick<FailureSaid, "command"> | undefined,
-  { hasToFetch, hasSince }: Record<"hasToFetch" | "hasSince", boolean>,
+  { hasCommand, hasSince }: Record<"hasCommand" | "hasSince", boolean>,
 ): string[] {
   return [
     ...(failure?.command === undefined ? [] : ["copy"]),
     ...(failure === undefined ? [] : ["retry"]),
-    ...(hasToFetch ? ["pull"] : []),
+    ...(hasCommand ? ["pull"] : []),
     ...(hasSince ? ["since"] : []),
   ];
 }

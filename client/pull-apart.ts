@@ -78,23 +78,6 @@ export function isUnfetched(
 // The same, around all that the panel shows.
 export const UnfetchedContext = createContext(false);
 
-// What to do about the commits on GitHub that aren't here, with the command to run, if there's one.
-export function behindAdvice(
-  apart: PullApart | null | undefined,
-  hasToFetch: boolean,
-): { advice: string; command?: string } {
-  const them = apart?.behind === 1 ? "it" : "them";
-
-  return hasToFetch
-    ? {
-        advice: `Paseo hasn't fetched ${them} yet. Pull in Paseo once it has, or run:`,
-        command: "git pull",
-      }
-    : {
-        advice: `Pull the branch to see what ${apart?.behind === 1 ? "it changes" : "they change"}.`,
-      };
-}
-
 // Which commits aren't here, while there are some, as they're counted.
 function missing(apart: PullApart | null | undefined): string | undefined {
   if (!isBehind(apart)) {
@@ -108,8 +91,19 @@ function missing(apart: PullApart | null | undefined): string | undefined {
   return apart.behind === 1 ? "1 commit" : `${apart.behind} commits`;
 }
 
-// What's said of the commits on GitHub that aren't here, while there are some, among other things.
+// What's said among other things of commits that were rewritten.
+const rewrittenSaid = {
+  here: "Rewritten here, not pushed",
+  onGitHub: "Rewritten on GitHub",
+};
+
+// What's said of the commits on GitHub that aren't here, while there are some, or that either's were
+// rewritten, among other things.
 export function behindSaid(apart: PullApart | null | undefined): string | undefined {
+  if (apart?.rewritten !== undefined) {
+    return rewrittenSaid[apart.rewritten];
+  }
+
   const commits = missing(apart);
 
   return commits === undefined
@@ -121,19 +115,61 @@ export function behindSaid(apart: PullApart | null | undefined): string | undefi
 export function behindText(apart: PullApart | null | undefined): string | undefined {
   const said = behindSaid(apart);
 
-  return said === undefined ? undefined : `${said} yet`;
+  return said === undefined || apart?.rewritten !== undefined ? said : `${said} yet`;
 }
 
-// The same, at the end of a row that says what's changed here.
+// What the tab says of the same over all it lists, and what to do about it, with the command to run, if
+// there's one: what `git pull` would do to commits rewritten is merge those they were before back in.
+export function apartNotice(
+  apart: PullApart | null | undefined,
+  hasToFetch: boolean,
+): { said: string; advice: string; command?: string } | undefined {
+  const said = behindSaid(apart);
+
+  if (said === undefined) {
+    return undefined;
+  }
+
+  if (apart?.rewritten !== undefined) {
+    return apart.rewritten === "here"
+      ? {
+          said: "You've rewritten commits that are on GitHub",
+          advice: "Push with:",
+          command: "git push --force-with-lease",
+        }
+      : {
+          said: "The branch was rewritten on GitHub",
+          advice: "Take it over with:",
+          command: "git pull --rebase",
+        };
+  }
+
+  const isOne = apart?.behind === 1;
+
+  return hasToFetch
+    ? {
+        said,
+        advice: `Paseo hasn't fetched ${isOne ? "it" : "them"} yet. Pull in Paseo once it has, or run:`,
+        command: "git pull",
+      }
+    : { said, advice: `Pull the branch to see what ${isOne ? "it changes" : "they change"}.` };
+}
+
+// What's said of the commits that aren't here at the end of a row that says what's changed here, which
+// those rewritten here change nothing of.
 export function missingText(apart: PullApart | null | undefined): string | undefined {
+  if (apart?.rewritten === "onGitHub") {
+    return rewrittenSaid.onGitHub;
+  }
+
   const commits = missing(apart);
 
   return commits === undefined ? undefined : `${commits} not here`;
 }
 
-// What's said of the commits here that aren't on GitHub, while there are some.
+// What's said of the commits here that aren't on GitHub, while there are some, and nothing else says so.
 export function unpushedText(apart: PullApart | null | undefined): string | undefined {
-  if (!apart || apart.ahead === 0) {
+  if (!apart || apart.ahead === 0 || apart.rewritten === "here") {
     return undefined;
   }
 
@@ -158,9 +194,9 @@ export function uncommittedText(files: number): string | undefined {
   return files === 1 ? "1 file isn't committed" : `${files} files aren't committed`;
 }
 
-// What Commits says over its groups: which commits on GitHub aren't here, and while there are some,
-// which of those here aren't there, as neither of the two can then just take the other's. Nothing where
-// the row above has said which aren't here, and there's no more to say.
+// What Commits says over its groups: which commits on GitHub aren't here, or that either's were
+// rewritten, and then which of those here aren't there, as neither of the two can then just take the
+// other's. Nothing where the row above has said which aren't here, and there's no more to say.
 export function apartText(
   apart: PullApart | null | undefined,
   isSaidAbove: boolean,
@@ -172,7 +208,7 @@ export function apartText(
     return `${behind} \u00B7 ${unpushed}`;
   }
 
-  return isSaidAbove ? undefined : behind;
+  return isSaidAbove && missingText(apart) !== undefined ? undefined : behind;
 }
 
 // What the view says of the committed files where there are none. Those changed since the last review

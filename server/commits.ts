@@ -231,6 +231,19 @@ export async function mergeBaseOf(
   return printed === "" ? null : printed;
 }
 
+// The last commit of its history that the branch has been at, by its reflog, or where it has none, is at,
+// or none where that doesn't tell, as `git pull --rebase` finds which commits aren't the user's own.
+export async function forkPointOf(
+  directory: string,
+  ref: string,
+  commit: string,
+): Promise<string | undefined> {
+  const output = await git(directory, "merge-base", ["--fork-point", ref, commit]);
+  const printed = output.toString().trim();
+
+  return printed === "" ? undefined : printed;
+}
+
 // Whether the other has the commit in its history.
 export async function reaches(directory: string, other: string, commit: string): Promise<boolean> {
   const common = await mergeBaseOf(directory, other, commit);

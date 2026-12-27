@@ -38,15 +38,22 @@ const states: Record<ThreadsRead["state"], string[]> = {
   closed: ["It's closed"],
 };
 
-// That the review's of a commit past what's here to read.
-function pastRead({ read: { head }, verdict, apart }: PostFacts): string[] {
-  if (!apart || apart.behind === 0) {
-    return [];
+// That the review's of another commit than what's here to read, by how the one became the other: by
+// commits since, or by their being rewritten on either side.
+function notRead({ read: { head }, verdict, apart }: PostFacts): string[] {
+  const does = `${verdict === "APPROVE" ? "Approves" : "Reviews"} ${head.slice(0, 7)}`;
+
+  if (apart?.rewritten !== undefined) {
+    return [
+      apart.rewritten === "here"
+        ? `${does}: what you've rewritten since isn't pushed yet`
+        : `${does}, rewritten on GitHub since what you've read`,
+    ];
   }
 
-  const does = verdict === "APPROVE" ? "Approves" : "Reviews";
-
-  return [`${does} ${head.slice(0, 7)}, ${commitsText(apart.behind)} newer than what you've read`];
+  return !apart || apart.behind === 0
+    ? []
+    : [`${does}, ${commitsText(apart.behind)} newer than what you've read`];
 }
 
 function unpushed({ apart }: PostFacts): string[] {
@@ -70,7 +77,7 @@ export function postWarnings(facts: PostFacts): string[] {
   return [
     ...states[facts.read.state],
     ...misaddressed(facts.messageTo, facts.number),
-    ...pastRead(facts),
+    ...notRead(facts),
     ...unpushed(facts),
     ...onlyHere(facts),
     ...pendingAre(

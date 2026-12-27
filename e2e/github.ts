@@ -117,8 +117,9 @@ export interface PullOnGitHub {
   // Those posted to it, and those pending, which only who they're by sees.
   reviews: () => Promise<PostedReview[]>;
   // Has someone else push a commit to its branch, of what the function makes of a clone they have, so
-  // that the test's repository hasn't it. Gives its hash.
-  push: (change: (clone: string) => void) => string;
+  // that the test's repository hasn't it. Gives its hash. After another of its commits than the last, it's
+  // pushed by force.
+  push: (change: (clone: string) => void, after?: string) => string;
   // Has the next request that's of it, and that the failure is of, fail as it says.
   fail: (failing: Omit<z.input<typeof failure>, "pull">) => Promise<void>;
   // Has the next request that's of it, and asks for the field, wait until what it gives is called.
@@ -196,16 +197,17 @@ async function openPull(
 
       return reviews;
     },
-    push: (change) => {
+    push: (change, after = "HEAD") => {
       const clone = join(servedFor(repository), randomUUID());
       const from = fork?.directory ?? directory;
 
       runGit(repository, ["clone", "--quiet", "--branch", head, from, clone]);
+      runGit(clone, ["reset", "--quiet", "--hard", after]);
       change(clone);
 
       const pushed = commit(clone, "Pushed by someone else");
 
-      runGit(clone, ["push", "--quiet"]);
+      runGit(clone, ["push", "--quiet", "--force"]);
 
       return pushed;
     },

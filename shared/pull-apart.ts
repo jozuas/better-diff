@@ -11,6 +11,10 @@ const pullApart = z.object({
   // HEAD's that the branch on GitHub hasn't, nor had once they were pushed, as the remote's branch here
   // has it.
   ahead: z.int().nonnegative(),
+  // Where the commits that differ are ones that were rewritten, as by an amend or a rebase: `here`, where
+  // HEAD's branch has been at the one the branch on GitHub is at still, or `onGitHub`, where the branch
+  // there was, as the remote's branch here had it, at commits HEAD has.
+  rewritten: z.enum(["here", "onGitHub"]).exactOptional(),
 });
 
 export type PullApart = z.infer<typeof pullApart>;

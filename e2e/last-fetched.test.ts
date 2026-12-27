@@ -1,16 +1,9 @@
 import { rmSync } from "node:fs";
 
 import { gitAt, writtenAt } from "../test/fetches";
+import { addOrigin } from "../test/origin";
 import { runGit } from "../test/repository";
-import {
-  addOrigin,
-  branchOff,
-  commitFile,
-  commitOnto,
-  hoursAgo,
-  pickerRow,
-  showTab,
-} from "./commits";
+import { branchOff, commitFile, commitOnto, hoursAgo, pickerRow, showTab } from "./commits";
 import { expect, test } from "./fixtures";
 import { button } from "./panel";
 

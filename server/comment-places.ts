@@ -4,6 +4,7 @@ import { isRead, placedIn } from "../shared/placing";
 import type { CommentPlace, commentPlacesRpc } from "../shared/posting";
 import type { ReviewComment } from "../shared/review";
 import { readLocalFiles } from "./local-files";
+import { apartOf } from "./pull-apart";
 import { pullBaseOf } from "./pull-commits";
 import { listPullFiles, readPullRows } from "./pull-diff";
 import type { Row } from "./pull-diff";
@@ -78,16 +79,27 @@ export async function placeComments({
 
   const paths = [...new Set(comments.map(({ path }) => path))];
 
-  const [files, local] = await Promise.all([
+  const [files, local, { apart, had }] = await Promise.all([
     listPullFiles(directory, { from: pullBase, to: pull }),
     readLocalFiles(directory, paths, hideWhitespace),
+    apartOf(directory, { head: pull, base }),
   ]);
 
   if (local === undefined) {
     return { places: comments.map(({ id }) => [id, { kind: "not", why: "unread" }]) };
   }
 
-  const compared = { pull, pullBase, files };
+  // Stryker disable next-line OptionalChaining: with HEAD's files read, both commits are here.
+  const rewritten = apart?.rewritten;
+
+  const compared = {
+    pull,
+    pullBase,
+    files,
+    had: rewritten === "onGitHub" ? had : undefined,
+    isRewrittenHere: rewritten === "here",
+  };
+
   const pulled = await readPulledFiles(directory, compared, local, reviewBase, hideWhitespace);
 
   const placed = pulled.flatMap((file) =>

@@ -81,7 +81,8 @@ export const comparisonRpc = defineRpc({
     pullRequest: pullRequest.nullable(),
     // The remote branch the head is pushed to, where it's a branch: the one `@{push}` names, or
     // where git finds none, its upstream, where that's on the remote it's pushed to and isn't one
-    // of those the default base can be. None before it's first pushed, or where that's the base.
+    // of those the default base can be. None before it's first pushed, or where that's the base. At the
+    // last of the head's commits it has had, or where git can't tell, the one it's at.
     pushed: compared.nullable(),
     // Where the comparison starts from, as `git diff base...head` does: none without a base, while
     // the head has no commit, or where the two have no common history.

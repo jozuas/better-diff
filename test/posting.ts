@@ -13,6 +13,7 @@ export const unpostables = [
   "unread",
   "uncommitted",
   "unpushed",
+  "rewritten",
   "changed",
   "notInBase",
   "outside",

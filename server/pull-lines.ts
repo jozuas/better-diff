@@ -28,15 +28,17 @@ export type Found = PullLine | { why: Unpostable };
 type Pairs = (path: string) => Pair | undefined;
 
 // How HEAD compares with the pull request's commit, and with the last commit the two have in common,
-// or where they have none, with no files at all.
+// or where they have none, or HEAD's were rewritten here since GitHub had them, with no files at all, and
+// with the last of HEAD's commits that GitHub had, where it was rewritten there since.
 interface ByHead {
   fromPull: Pairs;
   fromCommon: Pairs;
+  fromHad: Pairs | undefined;
 }
 
 async function readByHead(
   directory: string,
-  pull: string,
+  { pull, had, isRewrittenHere }: Pick<PullCompared, "pull" | "had" | "isRewrittenHere">,
   head: string,
   headPaths: readonly string[],
   hideWhitespace: boolean | undefined,
@@ -50,14 +52,20 @@ async function readByHead(
   // Awaited in here rather than between the two, where one that fails meanwhile would have nothing
   // to hear of it, and stop the plugin.
   async function pairsFromCommon(): Promise<Pairs> {
-    const pairs = await pairsFrom(await mergeBaseOf(directory, pull, head));
+    const pairs = await pairsFrom(
+      isRewrittenHere ? null : await mergeBaseOf(directory, pull, head),
+    );
 
     return pairs;
   }
 
-  const [fromPull, fromCommon] = await Promise.all([pairsFrom(pull), pairsFromCommon()]);
+  const [fromPull, fromCommon, fromHad] = await Promise.all([
+    pairsFrom(pull),
+    pairsFromCommon(),
+    had === undefined ? undefined : pairsFrom(had),
+  ]);
 
-  return { fromPull, fromCommon };
+  return { fromPull, fromCommon, fromHad };
 }
 
 // The number HEAD has the line of HEAD's or the worktree's at, if it has it.
@@ -75,9 +83,13 @@ function inHead(
 }
 
 // Where the pull request's commit has the line of HEAD's or the worktree's, by the line HEAD has it
-// at. Where HEAD has it and that hasn't, whether the last commit both have in common has it says
-// which of the two changed it since.
-function onRight(on: LineOnSide, file: LocalFile, { fromPull, fromCommon }: ByHead): Found {
+// at. Where HEAD has it and that hasn't, whether GitHub had it before the branch was rewritten there says
+// so, and else whether the last commit both have in common has it, which of the two changed it since.
+function onRight(
+  on: LineOnSide,
+  file: LocalFile,
+  { fromPull, fromCommon, fromHad }: ByHead,
+): Found {
   const line = inHead(on, file);
 
   if (line === undefined) {
@@ -95,6 +107,12 @@ function onRight(on: LineOnSide, file: LocalFile, { fromPull, fromCommon }: ByHe
 
   if (inPull !== undefined) {
     return { path: pair?.from ?? file.headPath, side: "RIGHT", line: inPull };
+  }
+
+  const then = fromHad && numberedBy(fromHad(file.headPath));
+
+  if (then && backward(then, line) !== undefined) {
+    return { why: "rewritten" };
   }
 
   const common = numberedBy(fromCommon(file.headPath));
@@ -164,11 +182,14 @@ function onLeft(
 }
 
 // What the pull request is compared by: its commit, the merge base GitHub compares that with, and the
-// files that differ between them.
+// files that differ between them, the last of HEAD's commits that GitHub had, where it was rewritten
+// there since, and whether it's HEAD's that were rewritten since GitHub had them.
 export interface PullCompared {
   pull: string;
   pullBase: string;
   files: readonly CommittedFile[];
+  had: string | undefined;
+  isRewrittenHere: boolean;
 }
 
 // A file the uncommitted changes have at a path: its versions that comments are placed in, as the view
@@ -189,7 +210,7 @@ function squeezedLines(lines: Lines | null | undefined): Versions["head"] {
 // comes back on the line it was made on.
 export async function readPulledFiles(
   directory: string,
-  { pull, pullBase, files }: PullCompared,
+  { pullBase, files, ...compared }: PullCompared,
   local: LocalFiles,
   reviewBase: MergeBase | null,
   hideWhitespace: boolean | undefined,
@@ -199,7 +220,7 @@ export async function readPulledFiles(
   const headPaths = local.files.map(({ headPath }) => headPath);
 
   const [byHead, byBase] = await Promise.all([
-    readByHead(directory, pull, head, headPaths, hideWhitespace),
+    readByHead(directory, compared, head, headPaths, hideWhitespace),
     reviewBase && readByBase(directory, reviewBase, pullBase, head, paths, hideWhitespace),
   ]);
 

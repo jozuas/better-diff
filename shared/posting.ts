@@ -22,13 +22,15 @@ const place = z.object({
 export type PullPlace = z.infer<typeof place>;
 
 // Why a comment can't be posted: neither of its file's diffs has its line now, or they can't be read,
-// its line isn't committed, or isn't pushed, the pull request has changed it since, the pull request's
-// base doesn't have it, the pull request's diff doesn't show it, or it's posted already.
+// its line isn't committed, or isn't pushed, the pull request had it until it was rewritten on GitHub, or
+// has changed it since, the pull request's base doesn't have it, the pull request's diff doesn't show it,
+// or it's posted already.
 const unpostable = z.enum([
   "gone",
   "unread",
   "uncommitted",
   "unpushed",
+  "rewritten",
   "changed",
   "notInBase",
   "outside",

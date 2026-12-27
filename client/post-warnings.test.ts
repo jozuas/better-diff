@@ -74,6 +74,22 @@ test("the question asked before a review's posted says which commit it's of, whe
   }
 });
 
+test("the question asked before a review's posted says that its commit is from before its commits were rewritten here, or that they were since on GitHub, by what the review does", () => {
+  const here = { behind: 0, ahead: 2, rewritten: "here" } as const;
+  const there = { behind: 3, ahead: 1, rewritten: "onGitHub" } as const;
+
+  expect(warnings({ apart: here, verdict: "COMMENT" })).toStrictEqual([
+    "Reviews fe724fb: what you've rewritten since isn't pushed yet",
+  ]);
+  expect(warnings({ apart: there })).toStrictEqual([
+    "Approves fe724fb, rewritten on GitHub since what you've read",
+    "1 commit isn't pushed yet",
+  ]);
+  expect(warnings({ apart: { ...there, behind: 0, ahead: 0 } })).toStrictEqual([
+    "Approves fe724fb, rewritten on GitHub since what you've read",
+  ]);
+});
+
 test("the question asked before a review's posted says how many commits aren't pushed yet, after which commit it's of, and before what it leaves", () => {
   expect(warnings({ apart: { behind: 0, ahead: 0 } })).toStrictEqual([]);
   expect(warnings({ apart: null })).toStrictEqual([]);

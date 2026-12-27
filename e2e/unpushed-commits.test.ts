@@ -3,9 +3,9 @@ import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 
 import { commit, startOn } from "../test/commits";
+import { addOrigin } from "../test/origin";
 import { runGit, writeFile } from "../test/repository";
 import {
-  addOrigin,
   branchOff,
   commitFile,
   commitOnBase,

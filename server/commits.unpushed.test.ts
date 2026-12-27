@@ -2,6 +2,9 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { commitsRpc } from "../shared/comparison";
+import { branchAt } from "../test/commits";
+import { compare } from "../test/comparison";
+import { commitFiles, pushedByAnother, pushWork, rewrite } from "../test/origin";
 import { inRepository, runGit, timeout } from "../test/repository";
 import { listCommits } from "./commits";
 
@@ -107,5 +110,41 @@ test("no commit is unpushed of a head that's pushed nowhere", async () => {
     );
 
     expect(commits.map(({ unpushed }) => unpushed)).toStrictEqual([false, false]);
+  });
+});
+
+// The subjects of the commits that aren't pushed, of those the worktree's HEAD has that its base hasn't.
+async function unpushedNow(repository: string): Promise<string[]> {
+  const { base, pushed } = await compare(repository);
+
+  const { commits } = await listCommits({
+    directory: repository,
+    to: "HEAD",
+    not: base?.commit ?? null,
+    pushed: pushed?.commit ?? null,
+    limit: 9,
+  });
+
+  return commits.filter(({ unpushed }) => unpushed).map(({ subject }) => subject);
+}
+
+test("once the branch is rewritten where it's pushed, the commits it had there are none that aren't pushed, as the ones made here since are, or those rewritten here", async () => {
+  await inRepository(async (repository) => {
+    pushWork(repository, 1, 2);
+    branchAt(repository, "theirs", "kept");
+    rewrite(repository, 1, 0);
+    pushedByAnother(repository, "work", "theirs");
+    runGit(repository, ["checkout", "--quiet", "work"]);
+    runGit(repository, ["fetch", "--quiet"]);
+    commitFiles(repository, "own", 2);
+
+    await expect(unpushedNow(repository)).resolves.toStrictEqual(["own 1", "own 0"]);
+
+    runGit(repository, ["pull", "--quiet", "--rebase"]);
+    await expect(unpushedNow(repository)).resolves.toStrictEqual(["own 1", "own 0"]);
+
+    runGit(repository, ["push", "--quiet"]);
+    rewrite(repository, 1, 1);
+    await expect(unpushedNow(repository)).resolves.toStrictEqual(["new 0", "kept 0"]);
   });
 });

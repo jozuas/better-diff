@@ -16,7 +16,7 @@ import type { PullRequest } from "../shared/pull-request";
 import type { PullReview } from "../shared/pull-threads";
 import { heldOf } from "./held-threads";
 import { restingView, useKeyUp, useListener, useSelecting } from "./keyboard";
-import { UnfetchedContext } from "./pull-apart";
+import { apartNotice, PullApartContext, UnfetchedContext } from "./pull-apart";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
 import type { PullRead, PullThreads } from "./pull-context";
 import type { PullFocus } from "./pull-focus";
@@ -141,7 +141,8 @@ function useListed(
   const news = useMemo(() => newsOf(read, seen, answered), [read, seen, answered]);
   const held = useHeld(tab, threads, news, turns);
   const hasSince = useContext(SinceYoursContext) !== undefined;
-  const hasToFetch = useContext(UnfetchedContext);
+  const apart = useContext(PullApartContext);
+  const hasCommand = apartNotice(apart, useContext(UnfetchedContext))?.command !== undefined;
 
   return useMemo(() => {
     const reviews = reviewersOf(read?.reviews ?? []);
@@ -150,13 +151,13 @@ function useListed(
       reviews,
       news: newsShown(read, seen, answered, held),
       listed: {
-        notice: noticeButtons(failure, { hasToFetch, hasSince }),
+        notice: noticeButtons(failure, { hasCommand, hasSince }),
         reviews: reviews.map(({ id }) => id),
         sections: threadsBySection(listed, turns, held),
         strays: straysOf(listed, pending),
       },
     };
-  }, [failure, hasToFetch, hasSince, read, listed, pending, seen, answered, turns, held]);
+  }, [failure, hasCommand, hasSince, read, listed, pending, seen, answered, turns, held]);
 }
 
 // What moves focus through the tab, showing each thread it reaches in its diff, once keys stop, or
