@@ -157,3 +157,28 @@ test("the review says it's being posted, and not that it needs anything, once al
   await expect(opened).toHaveCount(0);
   await expect(buttonIn(threadOf(page, "bob"), `Resolved by ${viewer}`)).toBeVisible();
 });
+
+test("a thread resolved, or unresolved, on one client of the host shows so on the others at once", async ({
+  app,
+  otherDevice,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const other = otherDevice.page;
+  const pull = await askAbout(repository, pullRequest);
+
+  await openDiscussed(page, app, pull);
+  await openDiscussed(other, otherDevice.app, pull);
+  await buttonIn(threadOf(page, "bob"), "Resolve thread").click();
+
+  const theirs = buttonIn(threadOf(other, "bob"), `Resolved by ${viewer}`);
+
+  await expect(theirs).toBeVisible();
+  await expect(standingAt(other, "#12, 1 thread resolved")).toBeVisible();
+
+  await theirs.click();
+  await buttonIn(threadOf(other, "bob"), "Unresolve thread").click();
+
+  await expect(buttonIn(threadOf(page, "bob"), "Resolve thread")).toBeVisible();
+});

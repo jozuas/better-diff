@@ -1,7 +1,12 @@
-import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
+import type { RpcInput, RpcOutput, SubscriptionEvent } from "@getpaseo/plugin";
 
 import type { GitHubFailure } from "../shared/github";
-import type { PullThread, resolveThreadRpc, ThreadsRead } from "../shared/pull-threads";
+import type {
+  PullThread,
+  resolvedRpc,
+  resolveThreadRpc,
+  ThreadsRead,
+} from "../shared/pull-threads";
 import { answered } from "./github-answer";
 
 // Which thread's to be resolved, or unresolved, by its ID, and the pull request it's of.
@@ -22,6 +27,8 @@ export type AskedOf = ReadonlyMap<string, Asked>;
 export interface Resolving {
   // Resolves the thread, or unresolves it, and once GitHub's answered, gives why it didn't, or null.
   resolve: (request: Request) => Promise<GitHubFailure | null>;
+  // Has a thread show as GitHub has it since another client asked, unless it's being asked for here.
+  heard: (told: SubscriptionEvent<typeof resolvedRpc>) => void;
   // The same until it changes, and what hears that it has, until the function it gives is called.
   state: () => AskedOf;
   subscribe: (listener: () => void) => () => void;
@@ -97,6 +104,16 @@ export function resolving({ ask, onAnswered, onRefused }: Asking): Resolving {
       const failure = await turn;
 
       return failure;
+    },
+    heard: ({ thread, isResolved }) => {
+      const now = { isResolved, said: Date.now() };
+      const shown = state.get(thread);
+
+      said.set(thread, now);
+
+      if (shown === undefined || shown.said !== undefined) {
+        show(thread, now);
+      }
     },
     state: () => state,
     subscribe: (listener) => {

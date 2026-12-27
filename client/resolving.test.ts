@@ -153,6 +153,42 @@ test("each request is answered, after which the threads are read again, and says
   expect(ask).toHaveBeenLastCalledWith(request);
 });
 
+test("a thread another client resolved, or unresolved, shows so, after what was asked here before, until it's read again", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: 5 });
+
+  const ask = vi.fn<Asking["ask"]>().mockResolvedValue({ kind: "done" });
+  const listener = vi.fn<() => void>();
+  const { resolve, heard, state, subscribe } = resolving({ ask, ...quiet });
+
+  await resolve({ pullRequest, thread: "t1", isResolved: true });
+  subscribe(listener);
+  heard({ thread: "t1", isResolved: false });
+  heard({ thread: "t2", isResolved: true });
+  vi.useRealTimers();
+
+  expect(listener).toHaveBeenCalledTimes(2);
+  expect(state()).toStrictEqual(
+    new Map([
+      ["t1", { isResolved: false, said: 5 }],
+      ["t2", { isResolved: true, said: 5 }],
+    ]),
+  );
+});
+
+test("a thread being asked for here shows as it's asked to be, whatever another client has it be meanwhile, and as that has it where GitHub refuses", async () => {
+  const ask = vi.fn<Asking["ask"]>().mockResolvedValue({ kind: "missing" });
+  const { resolve, heard, state } = resolving({ ask, ...quiet });
+  const asked = resolve({ pullRequest, thread: "t1", isResolved: false });
+
+  heard({ thread: "t1", isResolved: true });
+
+  expect(state().get("t1")?.isResolved).toBe(false);
+
+  await asked;
+
+  expect(state().get("t1")?.isResolved).toBe(true);
+});
+
 test("a thread shows as it's asked to be until it's read from GitHub as it was after that was done, and who resolved it", () => {
   const read = threadsRead({
     viewer: "grace",

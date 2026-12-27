@@ -8,7 +8,7 @@ import type { versionRpc, watchRpc } from "../shared/changes";
 import { changesVersion, statsOf, statusOf } from "./changes";
 import type { Entry, Status } from "./changes";
 import { commitsVersion, comparedSources } from "./comparison";
-import { subscribe } from "./subscribers";
+import { pushTo, subscribe } from "./subscribers";
 import { watchRepository } from "./watch";
 
 // Whether git reads commits by the file at the path, whatever commits it reads: a committed file's
@@ -59,15 +59,6 @@ async function versionsOf(directory: string, signal?: AbortSignal): Promise<Vers
 
 type Push = PluginSubscriptionContext<SubscriptionEvent<typeof watchRpc>>["push"];
 
-// Tells the subscriber of the versions, if it still can be.
-async function tell(push: Push, versions: Versions): Promise<void> {
-  try {
-    await push(versions);
-  } catch {
-    // Once the plugin is cut off from Paseo, no view is left to refresh.
-  }
-}
-
 // The versions as one, which is another whenever either is, as subscribers are told of one.
 const told = z.tuple([z.string(), z.string()]);
 
@@ -99,7 +90,7 @@ export function watchChanges(
     (versions) => {
       const [version, commits] = told.parse(JSON.parse(versions));
 
-      void tell(push, { version, commits });
+      void pushTo(push, { version, commits });
     },
   );
 

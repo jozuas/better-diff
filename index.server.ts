@@ -36,12 +36,12 @@ import { fetchCommits } from "./server/pull-commits";
 import { pullRequestsRead } from "./server/pull-requests";
 import { pullThreadsRead, readsKept } from "./server/pull-threads";
 import { repliesKept } from "./server/replies";
-import { resolveThread } from "./server/resolve-thread";
 import { reviewsKept } from "./server/reviews";
 import { keepReviewed, keepWorktree } from "./server/snapshots";
 import { unsubscribeAll } from "./server/subscribers";
 import { placeThreads } from "./server/thread-places";
 import { placeThreadsBetween } from "./server/threads-between";
+import { threadsResolved } from "./server/threads-resolved";
 import { turns } from "./server/turns";
 import { readVersion, watchChanges } from "./server/versions";
 import { inTurns } from "./server/workspace-metadata";
@@ -81,6 +81,7 @@ import { pullRequestRpc } from "./shared/pull-request";
 import {
   lastReadRpc,
   pullThreadsRpc,
+  resolvedRpc,
   resolveThreadRpc,
   threadPlacesRpc,
   threadsBetweenRpc,
@@ -105,6 +106,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   const { post, settle } = postings(inTurn);
   const bases = basesKept();
   const { readThreads, lastRead } = readsKept(pullThreadsRead(fetchCommits));
+  const threads = threadsResolved();
   const { first, after } = turns();
 
   server.registerSettings(viewSettings);
@@ -128,7 +130,8 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(pullThreadsRpc, readThreads);
   server.handle(lastReadRpc, lastRead);
   server.handle(pullApartRpc, readApart);
-  server.handle(resolveThreadRpc, resolveThread);
+  server.handle(resolveThreadRpc, threads.resolve);
+  server.handle(resolvedRpc, threads.watch);
   server.handle(threadPlacesRpc, placeThreads);
   server.handle(threadsBetweenRpc, placeThreadsBetween);
   server.handle(commentPlacesRpc, placeComments);

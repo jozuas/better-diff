@@ -8,7 +8,7 @@ import { View } from "react-native";
 import { pullApartRpc } from "../shared/pull-apart";
 import type { BranchAt } from "../shared/pull-apart";
 import type { PullRequest } from "../shared/pull-request";
-import { lastReadRpc, pullThreadsRpc, resolveThreadRpc } from "../shared/pull-threads";
+import { lastReadRpc, pullThreadsRpc, resolvedRpc, resolveThreadRpc } from "../shared/pull-threads";
 import { apartAfter } from "./after-pull";
 import { toastOptions } from "./posting-told";
 import { apartQuery, PullApartContext, UnfetchedContext, unfetchedOf } from "./pull-apart";
@@ -22,6 +22,7 @@ import { resolving } from "./resolving";
 import type { Resolving } from "./resolving";
 import { saidPlain } from "./said-words";
 import { isShown } from "./shown";
+import { Subscribed } from "./subscribed";
 import { useLatest } from "./web";
 
 interface PullRequestReadProps {
@@ -183,7 +184,7 @@ export function PullRequestRead({
     shows,
   );
 
-  const { resolve, subscribe, state } = useResolving(onRefresh);
+  const { resolve, heard, subscribe, state } = useResolving(onRefresh);
   const resolved = useSyncExternalStore(subscribe, state);
 
   const read = useMemo(
@@ -209,6 +210,7 @@ export function PullRequestRead({
         setShows(isShown(layout));
       }}
     >
+      <Subscribed contract={resolvedRpc} input={{}} onEvent={heard} />
       <PullReadContext value={read}>
         <PullReadingContext value={isFetching || isAsking}>
           <PullApartContext value={apart}>

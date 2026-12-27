@@ -1,4 +1,4 @@
-import { defineRpc } from "@getpaseo/plugin";
+import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 
 import { hash } from "./comparison";
@@ -273,4 +273,12 @@ export const resolveThreadRpc = defineRpc({
     z.object({ kind: z.literal("done") }),
     ...gitHubFailure.options,
   ]),
+});
+
+// Tells of each thread that any of the host's clients has resolved, or unresolved, once GitHub has it so, so
+// that the others needn't read it to show it.
+export const resolvedRpc = defineSubscription({
+  name: "pull-request.resolved",
+  input: z.object({}),
+  event: z.object({ thread: z.string(), isResolved: z.boolean() }),
 });

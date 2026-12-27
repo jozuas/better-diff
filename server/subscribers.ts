@@ -309,6 +309,18 @@ export function subscribe(
   };
 }
 
+// Tells a subscriber of the event, if it still can be.
+export async function pushTo<Event>(
+  push: (event: Event) => Promise<void>,
+  event: Event,
+): Promise<void> {
+  try {
+    await push(event);
+  } catch {
+    // Once the plugin is cut off from Paseo, no view is left to hear of it.
+  }
+}
+
 // Tells no subscriber any more, and stops listening, as the plugin stops.
 export function unsubscribeAll(): void {
   for (const watch of watches.values()) {
