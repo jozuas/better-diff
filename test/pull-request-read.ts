@@ -12,6 +12,18 @@ export type WorkspaceRead = Awaited<ReturnType<ReturnType<Host["workspaces"]["re
 
 type Read = RpcOutput<typeof pullRequestRpc>;
 
+export type IsOwn = Parameters<typeof pullRequestsRead>[1];
+
+export type Keep = ReturnType<Host["workspaces"]["ref"]>["setMetadata"];
+
+// Whose a pull request is that's never been read.
+function unknown(): undefined {}
+
+// What lets a workspace keep all it's to.
+async function keepsAll(): Promise<void> {
+  await Promise.resolve();
+}
+
 // What the plugin's server reads of the workspace `w`, or another, as the RPC's schema gives it, where
 // Paseo has read this of it by then.
 export interface Reading {
@@ -22,8 +34,10 @@ export interface Reading {
   restart: () => void;
 }
 
-export function reading(): Reading {
-  let readPullRequest = pullRequestsRead(inTurns());
+// The same, with whose pull requests have been read to be, and what hears of each change to what a workspace
+// keeps, which it doesn't keep where that fails.
+export function reading(isOwn: IsOwn = unknown, keep: Keep = keepsAll): Reading {
+  let readPullRequest = pullRequestsRead(inTurns(), isOwn);
   const kept = new Map<string, Metadata>();
   let changes = 0;
 
@@ -41,7 +55,7 @@ export function reading(): Reading {
                   : null;
               },
               setMetadata: async (patch) => {
-                await Promise.resolve();
+                await keep(patch);
                 kept.set(asked, { ...kept.get(asked), ...patch });
                 changes += 1;
               },
@@ -54,7 +68,7 @@ export function reading(): Reading {
     },
     changes: () => changes,
     restart: () => {
-      readPullRequest = pullRequestsRead(inTurns());
+      readPullRequest = pullRequestsRead(inTurns(), isOwn);
     },
   };
 }

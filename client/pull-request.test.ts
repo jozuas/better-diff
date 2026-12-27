@@ -6,6 +6,7 @@ import type { pullRequestRpc } from "../shared/pull-request";
 import {
   isPullRequestKept,
   isPullRequestKnown,
+  isPullRequestOwn,
   pullRequestAsked,
   pullRequestQuery,
   pullRequestsBefore,
@@ -122,4 +123,14 @@ test("the pull requests the workspace's branches had before are known once they'
 
   expect(pullRequestsBefore({ data: { ...found, before } })).toStrictEqual(before);
   expect(pullRequestsBefore({ data: unasked })).toStrictEqual([]);
+});
+
+test("whether the pull request is the viewer's is known once it's been read of GitHub", () => {
+  const { data: unasked } = { data: undefined };
+
+  expect(
+    [{ ...found, isOwn: true }, { ...found, isOwn: false }, found, unasked].map((data) =>
+      isPullRequestOwn({ data }),
+    ),
+  ).toStrictEqual([true, false, undefined, undefined]);
 });

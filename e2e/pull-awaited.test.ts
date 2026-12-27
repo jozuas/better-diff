@@ -13,8 +13,13 @@ import { box, button, line } from "./panel";
 import { openPullOf, paragraphs, pullBar } from "./pull-overview";
 import { pullIn } from "./threads";
 
+// Whether focus is on the heading of the branch's files. A string, since the tests typecheck without the
+// DOM library.
+const onHeading = `document.activeElement?.ariaLabel?.startsWith("COMMITTED FILES (")`;
+
 // Opens the panel on a branch with the author's pull request, and more changed than shows at once, whose
-// reading waits until what it gives is released, and waits until the panel has focus.
+// reading waits until what it gives is released, and waits until the panel has focus, and no longer, as
+// the panel only waits for a second to know whose the pull request is.
 async function openAwaited(
   page: Page,
   app: App,
@@ -33,7 +38,7 @@ async function openAwaited(
   const read = await hold(page, requestOf("pull-request.threads"));
 
   await app.openPanel(pull.found);
-  await expect(headingOf(page, "COMMITTED FILES")).toBeFocused();
+  await page.waitForFunction(onHeading);
 
   return read;
 }
@@ -46,9 +51,8 @@ test("while someone else's pull request is read, focus is on the heading of the 
 }) => {
   const read = await openAwaited(page, app, repository, pullRequest);
 
-  await expect(headingOf(page, "COMMITTED FILES")).toBeFocused();
-  await expect(saying(page, "Reading #12…").first()).toBeVisible();
   await expect(committedBars(page)).toHaveCount(0);
+  await expect(saying(page, "Reading #12…").first()).toBeVisible();
 
   read.release();
 

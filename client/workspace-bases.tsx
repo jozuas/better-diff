@@ -14,6 +14,7 @@ import type { Keeping } from "./keeping-base";
 import {
   isPullRequestKept,
   isPullRequestKnown,
+  isPullRequestOwn,
   pullRequestAsked,
   pullRequestQuery,
   pullRequestsBefore,
@@ -33,6 +34,8 @@ export interface BasesState {
   isPullRequestKept: boolean;
   // The others that the workspace's branches have had.
   pullRequestsBefore: readonly PullRequest[];
+  // Whether it's the viewer's, as it was last read of GitHub, if it has been.
+  isPullRequestOwn: boolean | undefined;
   onKeep: (keeping: Keeping, onPicked: ChangePicked) => void;
 }
 
@@ -83,6 +86,7 @@ export function WorkspaceBases({ workspace, directory, children }: WorkspaceBase
         isPullRequestKnown: isPullRequestKnown(pullRequest),
         isPullRequestKept: isPullRequestKept(pullRequest),
         pullRequestsBefore: pullRequestsBefore(pullRequest),
+        isPullRequestOwn: isPullRequestOwn(pullRequest),
         onKeep: (keeping, onPicked) => {
           mutate({ keeping, onPicked });
         },

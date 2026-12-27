@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
+import { keepingOwn, ownIn } from "../shared/kept-own";
 import { comingToHave, keepingPulls, pullsIn } from "../shared/kept-pulls";
 import type { Metadata } from "../shared/kept-review";
 import { pullRequest } from "../shared/pull-request";
@@ -48,13 +49,13 @@ interface WorkspaceRead {
 }
 
 // What of Paseo's API the plugin's server reads a workspace with, and keeps things on it.
+interface HostWorkspace {
+  refresh: () => Promise<WorkspaceRead | null>;
+  setMetadata: (patch: MetadataPatch) => Promise<void>;
+}
+
 interface Host {
-  workspaces: {
-    ref: (workspace: string) => {
-      refresh: () => Promise<WorkspaceRead | null>;
-      setMetadata: (patch: MetadataPatch) => Promise<void>;
-    };
-  };
+  workspaces: { ref: (workspace: string) => HostWorkspace };
 }
 
 // The pull request of the workspace's branch, whether or not it's open still.
@@ -165,11 +166,46 @@ async function hadBefore(
   return had !== undefined && areBeside(had, given) ? had : undefined;
 }
 
-// What reads the pull request of a workspace's branch as Paseo does, but for two things that it keeps on
-// the workspace. Of several open from one branch, Paseo gives one, and then another: here the first one
+// Has the workspace keep whether the pull request is the viewer's. Where it can't, the pull request is
+// still read, and it's asked to again as that's read again.
+async function keepOwn(at: HostWorkspace, of: PullRequest, isOwn: boolean): Promise<void> {
+  try {
+    await at.setMetadata(keepingOwn(of, isOwn));
+  } catch {
+    // The next read finds it isn't kept.
+  }
+}
+
+type IsOwnRead = (pullRequest: PullRequest) => boolean | undefined;
+
+// Whether the pull request is the viewer's, as it was last read of GitHub, which the workspace is had to
+// keep, or else as that keeps it.
+async function ownOf(
+  at: HostWorkspace,
+  { metadata }: WorkspaceRead,
+  of: PullRequest,
+  isOwnRead: IsOwnRead,
+): Promise<{ isOwn?: boolean }> {
+  const kept = ownIn(metadata, of);
+  const isOwn = isOwnRead(of) ?? kept;
+
+  if (isOwn === undefined) {
+    return {};
+  }
+
+  if (isOwn !== kept) {
+    await keepOwn(at, of, isOwn);
+  }
+
+  return { isOwn };
+}
+
+// What reads the pull request of a workspace's branch as Paseo does, but for what it keeps on the
+// workspace. Of several open from one branch, Paseo gives one, and then another: here the first one
 // that the branch had, or that Paseo made the worktree from, stays the branch's until it's merged or closed.
-// And while Paseo can't ask the host for it, as once it's signed out, it's the one the branch had last.
-export function pullRequestsRead(inTurn: InTurn): ReadPullRequest {
+// While Paseo can't ask the host for it, as once it's signed out, it's the one the branch had last. And
+// whether it's the viewer's is known once that's been read of GitHub, though the plugin's server starts anew.
+export function pullRequestsRead(inTurn: InTurn, isOwnRead: IsOwnRead): ReadPullRequest {
   // What GitHub last said of the one a workspace's branch had, beside the one given, and when.
   const last = new Map<string, { of: string; asked: number; came: PullRequest[] }>();
 
@@ -234,6 +270,7 @@ export function pullRequestsRead(inTurn: InTurn): ReadPullRequest {
         pullRequest: now,
         isKept,
         before: pulls.filter((each) => each !== now),
+        ...(now && (await ownOf(at, read, now, isOwnRead))),
       };
     });
 

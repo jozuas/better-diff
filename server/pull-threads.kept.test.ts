@@ -61,3 +61,26 @@ test.each([
 
   expect(lastRead(other)).toStrictEqual({ last: null });
 });
+
+test("whose a pull request is is known once it's been read, in any worktree, as it last was, and not of another", async () => {
+  const read = vi
+    .fn<Read>()
+    .mockResolvedValueOnce({ kind: "signedOut" })
+    .mockResolvedValueOnce(threadsRead({ isOwn: true }))
+    .mockResolvedValueOnce(threadsRead({ isOwn: false }));
+
+  const { readThreads, isOwn } = readsKept(read);
+
+  await readThreads(asked);
+
+  expect(isOwn(pullRequest)).toBeUndefined();
+
+  await readThreads(asked);
+
+  expect(isOwn({ ...pullRequest, branch: "another-name", state: "merged" })).toBe(true);
+  expect(isOwn({ ...pullRequest, number: 99 })).toBeUndefined();
+
+  await readThreads({ ...asked, directory: "/other" });
+
+  expect(isOwn(pullRequest)).toBe(false);
+});

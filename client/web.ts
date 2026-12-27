@@ -1,5 +1,5 @@
 // Stryker disable all: this module imports react-native, which Vitest can't load.
-import { createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 
 import { KeyboardFocusContext } from "./focus";
@@ -275,6 +275,18 @@ export function useLatest<Value>(value: Value): { readonly current: Value } {
   });
 
   return latest;
+}
+
+// The last of what was read, while more is being read.
+export function useLastRead<Data>(read: Data | undefined): Data | undefined {
+  const [last, setLast] = useState<Data>();
+  const now = read ?? last;
+
+  if (now !== last) {
+    setLast(now);
+  }
+
+  return now;
 }
 
 // Calls the latest listener each time the element with the id changes size, while it's `listening`, and

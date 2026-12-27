@@ -71,3 +71,9 @@ const none: readonly PullRequest[] = [];
 export function pullRequestsBefore({ data }: { data: Read | undefined }): readonly PullRequest[] {
   return data?.before ?? none;
 }
+
+// Whether it's the viewer's, as it was last read of GitHub, before this client has read it: undefined
+// where it never was.
+export function isPullRequestOwn({ data }: { data: Read | undefined }): boolean | undefined {
+  return data?.isOwn;
+}

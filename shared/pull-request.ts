@@ -48,5 +48,8 @@ export const pullRequestRpc = defineRpc({
     isKept: z.boolean(),
     // The others the workspace's branches have had, as they were last known.
     before: z.array(pullRequest),
+    // Whether it's the viewer's, where it's been read of GitHub, by any client, and it's the last one
+    // the workspace had that was.
+    isOwn: z.boolean().exactOptional(),
   }),
 });

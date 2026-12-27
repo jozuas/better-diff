@@ -28,13 +28,13 @@ import { applyAndTell, controlsStore, runBusy } from "./controls";
 import type { Layout } from "./diff-style";
 import { usePanelFind } from "./find-page";
 import { KeyboardFocusContext, keyboardFocus } from "./focus";
-import { useFocusBack } from "./focus-back";
+import { useFocusBack, useFocusOnOpen } from "./focus-back";
 import { useFocusFallback } from "./focus-fallback";
 import { fileAfter } from "./groups";
 import { ListShownContext } from "./hint-store";
 import type { KeptPanelState } from "./kept-panel";
 import { WithKeyStrip } from "./key-strip";
-import { useFocusOnOpen, usePanelKeys } from "./keyboard";
+import { usePanelKeys, useTouches } from "./keyboard";
 import { OpenDiffs } from "./open-diffs";
 import { showing } from "./panel-keys";
 import { PullReadContext } from "./pull-context";
@@ -231,6 +231,7 @@ export function ChangesView({
   useFocusFallback(id, focus, controls);
   useFocusOnOpen(requests, { workspace, panel: id }, focus, kept);
   useFocusBack(id, focus);
+  useTouches(id, kept.onTouched);
 
   const styles = useMemo(
     () =>

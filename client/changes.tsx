@@ -70,7 +70,7 @@ function useLate(reading: boolean): boolean {
   useEffect(() => {
     const late = setTimeout(() => {
       setIsLate(reading);
-    }, longestWait);
+    }, longestWait.toCompare);
 
     return () => {
       clearTimeout(late);
@@ -144,7 +144,7 @@ function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps
   const asked = bases.given.pullRequest;
   const pull = useMemo<PullKnown>(() => ({ asked, read, failure }), [asked, read, failure]);
   const isLate = useLate(isAwaited(pull));
-  const awaited = useMemo(() => ({ ...pull, isLate }), [pull, isLate]);
+  const awaited = { ...pull, isOwn: bases.isPullRequestOwn, isLate };
   const box = useMemo(() => boxFocus(), []);
   const withAgents = useWithAgentsSince(workspace, read?.threads);
 

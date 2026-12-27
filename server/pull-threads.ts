@@ -3,6 +3,7 @@ import type { z } from "zod";
 
 import type { PullSide } from "../shared/github";
 import { ownReview } from "../shared/own-review";
+import { pullKey } from "../shared/pull-request";
 import type { PullRequest } from "../shared/pull-request";
 import type {
   LastRead,
@@ -25,6 +26,8 @@ type ReadThreads = (
 
 interface ReadsKept {
   readThreads: ReadThreads;
+  // Whether the pull request is the viewer's, as it was last read in any worktree, if it has been.
+  isOwn: (pullRequest: PullRequest) => boolean | undefined;
   lastRead: (input: RpcInput<typeof lastReadRpc>) => RpcOutput<typeof lastReadRpc>;
 }
 
@@ -37,6 +40,7 @@ function keyOf({ directory, pullRequest }: RpcInput<typeof pullThreadsRpc>): str
 // The same as what's given to read pull requests, with each as it was last read.
 export function readsKept(read: ReadThreads): ReadsKept {
   const kept = new Map<string, LastRead>();
+  const own = new Map<string, boolean>();
 
   return {
     readThreads: async (input) => {
@@ -45,10 +49,12 @@ export function readsKept(read: ReadThreads): ReadsKept {
 
       if (answer.kind === "read") {
         kept.set(keyOf(input), { threads: answer, asked });
+        own.set(pullKey(input.pullRequest), answer.isOwn);
       }
 
       return answer;
     },
+    isOwn: (pullRequest) => own.get(pullKey(pullRequest)),
     lastRead: (input) => ({ last: kept.get(keyOf(input)) ?? null }),
   };
 }

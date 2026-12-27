@@ -117,6 +117,19 @@ function after(milliseconds: number | undefined, act: () => void): () => void {
   };
 }
 
+// Does it, as the latest render has it, once it's been given milliseconds to do it after for that long.
+export function useAfter(milliseconds: number | undefined, act: () => void): void {
+  const latest = useLatest(act);
+
+  useEffect(
+    () =>
+      after(milliseconds, () => {
+        latest.current();
+      }),
+    [milliseconds, latest],
+  );
+}
+
 // Opens the file, if any, after as many milliseconds as it's to be, once each time it's another's.
 function useOpened(opens: Opens | undefined, onOpen: DraftPlace["onOpen"]): void {
   const file = opens && JSON.stringify(opens.file);
@@ -225,7 +238,7 @@ export function useSetAside(
   const waits = isNowhere(useSyncExternalStore(box.subscribe, box.isShown));
   const toast = useToast();
 
-  const latest = useLatest(() => {
+  useAfter(waits ? whileUnknown : undefined, () => {
     const held = drafts.now();
 
     drafts.end();
@@ -235,12 +248,4 @@ export function useSetAside(
       toast.show(setAsideSaid(held.writing));
     }
   });
-
-  useEffect(
-    () =>
-      after(waits ? whileUnknown : undefined, () => {
-        latest.current();
-      }),
-    [waits, latest],
-  );
 }

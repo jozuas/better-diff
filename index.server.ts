@@ -105,7 +105,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   const handed = handedKept(inTurn);
   const { post, settle } = postings(inTurn);
   const bases = basesKept();
-  const { readThreads, lastRead } = readsKept(pullThreadsRead(fetchCommits));
+  const { readThreads, isOwn, lastRead } = readsKept(pullThreadsRead(fetchCommits));
   const threads = threadsResolved();
   const { first, after } = turns();
 
@@ -126,7 +126,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(syntaxColorsRpc, syntaxColors);
   server.handle(comparisonRpc, readComparison);
   server.handle(keepBaseRpc, bases.keep);
-  server.handle(pullRequestRpc, pullRequestsRead(inTurn));
+  server.handle(pullRequestRpc, pullRequestsRead(inTurn, isOwn));
   server.handle(pullThreadsRpc, readThreads);
   server.handle(lastReadRpc, lastRead);
   server.handle(pullApartRpc, readApart);

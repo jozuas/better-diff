@@ -10,13 +10,14 @@ import { isAwaited } from "./review-starts";
 import type { PullKnown } from "./review-starts";
 import type { Shown } from "./tab-state";
 
-// How long a tab waits for what the pull request says, in milliseconds, before it opens what it would
-// without one.
-export const longestWait = 4000;
+// How long a tab waits for what the pull request says, in milliseconds: before it compares what it would
+// without one, and once it has compared it, before it opens what it would without one.
+export const longestWait = { toCompare: 4000, toOpen: 1000 };
 
-// The pull request of the branch checked out, as far as it's known, and whether reading it has taken
-// longer than a tab waits for it.
+// The pull request of the branch checked out, as far as it's known, whether it's the viewer's, as it was
+// last read before, if it was, and whether reading it has taken longer than a tab waits for it.
 export interface PullAwaited extends PullKnown {
+  isOwn: boolean | undefined;
   isLate: boolean;
 }
 
@@ -44,15 +45,19 @@ export function basesGiven(
   };
 }
 
+// Whether a tab still starts: `anew` until it opens something, but `unsure` once it has waited to know
+// whose the branch's pull request is for as long as it does, and opens what it would without one until
+// that's known.
+type Starts = "anew" | "unsure" | "done";
+
 // What a tab has open, and had last, once nothing is, what listed that, as the tab compared it, whether
-// it still starts, and whether what it opened as it did is still the last thing opened, rather than what
-// someone has since.
+// it still starts, and what it opened by itself as it did, while nobody has opened anything since.
 export interface Opened {
   open: Open | undefined;
   last: Open | undefined;
   listed: ListedOf | undefined;
-  starts: boolean;
-  landed: boolean;
+  starts: Starts;
+  landed: Open | undefined;
 }
 
 // The same, as a tab kept it: one that kept nothing open, nor selected, starts anew.
@@ -61,14 +66,25 @@ export function openedAs({ open, selected }: Pick<Shown, "open" | "selected">): 
     open,
     last: open,
     listed: undefined,
-    starts: open === undefined && selected === undefined,
-    landed: false,
+    starts: open === undefined && selected === undefined ? "anew" : "done",
+    landed: undefined,
   };
 }
 
 // The same, once someone has it open that, or nothing.
 export function openedBy(was: Opened, next: Open | undefined): Opened {
-  return { ...was, open: next, last: next ?? was.last, starts: false, landed: false };
+  return { ...was, open: next, last: next ?? was.last, starts: "done", landed: undefined };
+}
+
+// The same, once it has waited to know whose the pull request is for as long as it does.
+export function waited(was: Opened): Opened {
+  return was.starts === "anew" ? { ...was, starts: "unsure" } : was;
+}
+
+// The same, once someone has pressed a key or the pointer in the panel, or scrolled it: what's open stays
+// so, whoever's the pull request turns out to be.
+export function touched(was: Opened): Opened {
+  return was.starts === "unsure" ? { ...was, starts: "done" } : was;
 }
 
 // What a tab opens the first of: what lists it, once it's read, what it opens in place of that, if
@@ -80,45 +96,55 @@ interface Opening extends Pick<Showing, "opens" | "selected"> {
   awaits: Open | undefined;
 }
 
-// The same, with whether the tab still starts.
+// The same, with whether the tab still starts, and how many milliseconds it waits to know whose the
+// branch's pull request is, while it does.
 interface Started extends Opening {
-  starts: boolean;
+  starts: Starts;
+  waits: number | undefined;
 }
 
 const theirs: Open = { group: "committed" };
 
 // What a tab that starts with nothing opens the first of: once the branch's commits are what it starts
-// with, as nothing's uncommitted, nothing until the branch's pull request is read, if it has one, and
-// then all the files of someone else's, as its overview is over those. Where the pull request is the
-// viewer's, or can't be read, or not in time, and in a tab that's started, what it has already.
-function startedAs(starts: boolean, pull: PullAwaited, opening: Opening): Started {
+// with, as nothing's uncommitted, nothing until it's known whose the branch's pull request is, if it has
+// one, and then all the files of someone else's, as its overview is over those. Where the pull request is
+// the viewer's, or can't be read, and in a tab that's started, what it has already, as it does where
+// that isn't known in time, until it is.
+function startedAs(starts: Starts, pull: PullAwaited, opening: Opening): Started {
   const { selected } = opening;
 
-  if (!starts || selected === undefined) {
-    return { ...opening, starts };
+  if (starts === "done" || selected === undefined) {
+    return { ...opening, starts, waits: undefined };
   }
 
-  if (selected === "commits" && pull.asked && isAwaited(pull) && !pull.isLate) {
-    return {
-      listing: undefined,
-      opens: undefined,
-      selected: undefined,
-      placeholder: readingSaid(pull.asked),
-      awaits: (opening.listing?.committed ?? []).length > 0 ? theirs : undefined,
-      starts,
-    };
+  const asked = selected === "commits" ? pull.asked : undefined;
+  const isOwn = pull.read?.isOwn ?? pull.isOwn;
+
+  if (asked && isOwn === undefined && isAwaited(pull)) {
+    return starts === "unsure" || pull.isLate
+      ? { ...opening, starts: "unsure", waits: undefined }
+      : {
+          listing: undefined,
+          opens: undefined,
+          selected: undefined,
+          placeholder: readingSaid(asked),
+          awaits: (opening.listing?.committed ?? []).length > 0 ? theirs : undefined,
+          starts,
+          waits: longestWait.toOpen,
+        };
   }
 
   return {
     ...opening,
-    opens: selected === "commits" && pull.read?.isOwn === false ? { open: theirs } : opening.opens,
-    starts: false,
+    opens: asked && isOwn === false ? { open: theirs } : opening.opens,
+    starts: "done",
+    waits: undefined,
   };
 }
 
 // What the panel opens the first of, of what the tab compares, and what's selected of that.
 export function openingOf(
-  starts: boolean,
+  starts: Starts,
   pull: PullAwaited,
   compared: Compared | undefined,
   { opens, selected, keep }: Pick<SelectionNow, "opens" | "selected" | "keep">,
@@ -164,6 +190,6 @@ export function openedNow(
         last: open ?? was.last,
         listed: next ?? was.listed,
         starts,
-        landed: was.landed || (was.starts && !starts),
+        landed: was.starts === "done" ? was.landed : open,
       };
 }

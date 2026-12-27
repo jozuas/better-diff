@@ -3,7 +3,10 @@ import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 
 import type { KeyboardFocus } from "./focus";
+import { entersOnList } from "./focus-requests";
+import type { FocusRequests } from "./focus-requests";
 import { focusedElement, returnerTo } from "./focus-return";
+import type { Open } from "./groups";
 import { useListener } from "./keyboard";
 import { isShown } from "./shown";
 import { keepsFocus, rectOf, useResized } from "./web";
@@ -148,4 +151,46 @@ export function useFocusBack(panel: string, focus: KeyboardFocus): void {
       }
     }, 0);
   });
+}
+
+// Moves focus to what's open in the sidebar's tab that shows, or with nothing open, to the tab
+// itself, and without tabs nowhere, once the changes are first listed in the panel with the id,
+// unless focus is in a text field then, as in a message being written, already in the panel, or in
+// what's been opened over it since, as the review is, as once Better Diff opens, and each time Paseo's
+// command center asks for the workspace's panel, once it shows. Where the panel only then waits to
+// know what to open, focus goes on to that once it has `landed` on something, and to what it opens in
+// place of that, if it's still where it went last.
+export function useFocusOnOpen(
+  requests: FocusRequests,
+  { workspace, panel }: { workspace: string; panel: string },
+  focus: KeyboardFocus,
+  { listed, landed }: { listed: boolean; landed: Open | undefined },
+): void {
+  const entered = useRef<ReturnType<typeof focusedElement>>(null);
+
+  useEffect(() => {
+    function enter(): void {
+      focus.toSidebar("openOnly");
+    }
+
+    if (!listed) {
+      return () => {};
+    }
+
+    if (entersOnList(requests.take(workspace), keepsFocus(panel))) {
+      enter();
+      entered.current = focusedElement();
+    }
+
+    return requests.subscribe(workspace, () => {
+      setTimeout(enter, 0);
+    });
+  }, [requests, workspace, panel, focus, listed]);
+
+  useEffect(() => {
+    if (landed && entered.current !== null && entered.current === focusedElement()) {
+      focus.toSidebar("openOnly");
+      entered.current = focusedElement();
+    }
+  }, [focus, landed]);
 }

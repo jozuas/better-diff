@@ -25,9 +25,9 @@ import { toggled } from "./groups";
 import type { Hidden, Open } from "./groups";
 import { heldStill, selecting, selectionNow, showing } from "./kept-selection";
 import type { Selection, SelectionNow } from "./kept-selection";
-import { openedAs, openedBy, openedNow, openingOf } from "./landing";
+import { openedAs, openedBy, openedNow, openingOf, touched, waited } from "./landing";
 import type { PullAwaited } from "./landing";
-import { useHeldBox } from "./lost-box";
+import { useAfter, useHeldBox } from "./lost-box";
 import type { Picking } from "./picker";
 import { selectedQuery, selectionGone } from "./selected-read";
 import type { SelectedCommits, SelectedRead } from "./selected-read";
@@ -38,7 +38,7 @@ import { sinceReviewIn } from "./since-review";
 import type { SinceReviewState } from "./since-review";
 import { keptOf, shownIn, startingTab, tabState } from "./tab-state";
 import type { Narrowed, Selected } from "./tab-state";
-import { useLatest } from "./web";
+import { useLastRead, useLatest } from "./web";
 import type { BasesState } from "./workspace-bases";
 
 type Listed = RpcOutput<typeof changesRpc>;
@@ -91,18 +91,6 @@ function useForgetting(
       latest.current.onGone();
     }
   }, [latest, commits, since]);
-}
-
-// The last of what was read, while more is being read.
-function useLastRead<Data>(read: Data | undefined): Data | undefined {
-  const [last, setLast] = useState<Data>();
-  const now = read ?? last;
-
-  if (now !== last) {
-    setLast(now);
-  }
-
-  return now;
 }
 
 // What the tab compares, as read, and its commits, each as last read: the worktree's changes as
@@ -192,10 +180,12 @@ export interface KeptPanelState {
   sidebar: SidebarState;
   // What it says while nothing is open, as while it waits to open something.
   placeholder: string;
-  // Whether it's listed what it compares, and whether it has opened something of that by itself, as
-  // nobody has since.
+  // Whether it's listed what it compares, and what it has opened of that by itself, while nobody has
+  // opened anything since.
   listed: boolean;
-  landed: boolean;
+  landed: Open | undefined;
+  // Someone has pressed a key or the pointer in it, or scrolled it.
+  onTouched: () => void;
   compared: Compared | undefined;
   commits: CommitsRead | undefined;
   comparison: UseQueryResult<Comparison>;
@@ -211,8 +201,9 @@ export interface KeptPanelState {
 // nothing uncommitted while the uncommitted changes are selected, as once an agent commits them
 // all, COMMITS's heading is selected in their place, where the branch has commits, and what was open
 // opens as they list it, or else the first committed file. As a tab starts on a branch with someone
-// else's pull request, all of the committed files open. What's open and selected stays while focus is
-// in a box under a line, until that's shown somewhere else, or can't be.
+// else's pull request, all of the committed files open, in place of the first where that's only known
+// once that has, unless someone has touched the panel since. What's open and selected stays while focus
+// is in a box under a line, until that's shown somewhere else, or can't be.
 function useKeptState({
   tab,
   directory,
@@ -260,6 +251,10 @@ function useKeptState({
   if (now !== opened) {
     setOpened(now);
   }
+
+  useAfter(opening.waits, () => {
+    setOpened(waited);
+  });
 
   const setOpen = leaving((next: Open | undefined) => {
     setOpened((was) => openedBy(was, next));
@@ -355,6 +350,9 @@ function useKeptState({
     placeholder: opening.placeholder,
     listed: compared !== undefined,
     landed: now.landed,
+    onTouched: () => {
+      setOpened(touched);
+    },
     compared,
     commits,
     comparison,
