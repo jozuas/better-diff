@@ -69,11 +69,12 @@ export function roomAround(point: Point, area: Rect, said: readonly Rect[], ceil
 }
 
 // Where the bar goes, by its top left corner from the origin: above the point by the gap, or as far
-// below it where it would show above the lines' area's top or the ceiling, and never past the
-// area's left edge, nor its right one where the area leaves room for that. Where what's said under the
-// lines is in the way there too, level with the point, at the end of the room that has under them, over
-// the end of the line, if that reaches there. A point above the area or below it, as where the pointer
-// let go past the lines it selected, is taken to be at the area's edge.
+// below it where it would show above the lines' area's top or the ceiling, with a margin to the area's
+// left and right edges, which its shadow shows in, as far as the area leaves room for one, and never past
+// the left one. Where what's said under the lines is in the way there too, level with the point, at the
+// end of the room that has under them, over the end of the line, if that reaches there. A point above the
+// area or below it, as where the pointer let go past the lines it selected, is taken to be at the area's
+// edge.
 export function barPosition(
   { point, area, origin, ceiling, under, centred }: LetGo,
   bar: Size,
@@ -82,10 +83,12 @@ export function barPosition(
   const y = Math.min(Math.max(point.y, area.y), area.y + area.height);
   const above = y - gap - bar.height;
   const below = y + gap;
+  const spare = area.width - bar.width;
+  const margin = Math.max(0, Math.min(8, spare / 2));
 
   function at(left: number, top: number): Position {
     return {
-      left: Math.max(area.x, Math.min(left, area.x + area.width - bar.width)) - origin.x,
+      left: Math.max(area.x + margin, Math.min(left, area.x + spare - margin)) - origin.x,
       top: top - origin.y,
     };
   }

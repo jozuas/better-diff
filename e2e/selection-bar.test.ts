@@ -103,6 +103,34 @@ test("the bar over a line between comments, as once one's saved on it, is level 
   expect(shown.x + shown.width).toBeGreaterThan(under.x + under.width);
 });
 
+test("the bar over a selection let go of at the view's right edge is clear of the edge", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeTwoHunks(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+
+  const text = await box(line(page, "first"));
+  const { x, width } = await box(hunkBar(page, "a.txt"));
+  const y = text.y + text.height / 2;
+
+  await page.mouse.move(text.x + 1, y);
+  await page.mouse.down();
+  await page.mouse.move(x + width - 2, y, { steps: 5 });
+  await page.mouse.up();
+
+  await expect
+    .poll(async () => {
+      const shown = await box(selectionBar(page));
+
+      return x + width - shown.x - shown.width;
+    })
+    .toBeCloseTo(8, 0);
+});
+
 test("the bar's Discard Lines discards the selected lines once pressed again", async ({
   app,
   page,

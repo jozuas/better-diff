@@ -33,17 +33,31 @@ const shownBar = fc
 
 const { nothing } = { nothing: undefined };
 
-test("shows a bar where the pointer let go of a selection inside its area, above the point by the gap where it's room under the area's top and the ceiling, and else below it", () => {
+test("shows a bar where the pointer let go of a selection above the point by the gap where it's room under the area's top and the ceiling, and else below it", () => {
   fc.assert(
     fc.property(shownBar, fc.boolean(), ({ area, bar, point, origin, ceiling, gap }, centred) => {
       const from = { point, area, origin, ceiling, under: nothing, centred };
-      const { left, top } = barPosition(from, bar, gap);
+      const { top } = barPosition(from, bar, gap);
       const room = point.y - gap - bar.height >= Math.max(area.y, ceiling);
 
-      expect(origin.x + left).toBeGreaterThanOrEqual(area.x);
-      expect(origin.x + left + bar.width).toBeLessThanOrEqual(area.x + area.width);
       expect(origin.y + top + bar.height === point.y - gap).toBe(room);
       expect(origin.y + top === point.y + gap).toBe(!room);
+    }),
+  );
+});
+
+test("keeps a bar 8 clear of its area's left and right edges, or in the middle of an area with less room than that", () => {
+  // An area, by how much wider than the bar it is.
+  const spare = fc.oneof(fc.integer({ min: 0, max: 20 }), length);
+
+  fc.assert(
+    fc.property(shownBar, spare, fc.boolean(), ({ area, bar, ...from }, wider, centred) => {
+      const width = bar.width + wider;
+      const at = { ...from, area: { ...area, width }, under: nothing, centred };
+      const before = from.origin.x + barPosition(at, bar, from.gap).left - area.x;
+      const after = wider - before;
+
+      expect(Math.min(before, after)).toBeGreaterThanOrEqual(Math.min(8, wider / 2));
     }),
   );
 });
@@ -129,15 +143,15 @@ test("centres a bar on where the pointer let go of a selection, as far as its ar
   const bar = { width: 60, height: 20 };
 
   expect(barPosition(letGo(300, 200, true), bar, 10)).toStrictEqual({ left: 170, top: 120 });
-  expect(barPosition(letGo(110, 200, true), bar, 10).left).toBe(0);
-  expect(barPosition(letGo(490, 200, true), bar, 10).left).toBe(340);
+  expect(barPosition(letGo(110, 200, true), bar, 10).left).toBe(8);
+  expect(barPosition(letGo(490, 200, true), bar, 10).left).toBe(332);
 });
 
 test("starts a bar shown for lines the keyboard selected at the start of the line's text, as far as its area leaves room", () => {
   const bar = { width: 60, height: 20 };
 
   expect(barPosition(letGo(130, 200, false), bar, 10)).toStrictEqual({ left: 30, top: 120 });
-  expect(barPosition(letGo(480, 200, false), bar, 10).left).toBe(340);
+  expect(barPosition(letGo(480, 200, false), bar, 10).left).toBe(332);
 });
 
 test("places a bar from the corner of what it's in", () => {
