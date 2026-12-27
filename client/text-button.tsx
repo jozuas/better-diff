@@ -7,6 +7,7 @@ import { textButtonLook } from "./actions";
 import type { TextLook } from "./actions";
 import { FontSizesContext } from "./fonts";
 import { Hoverable, TintLayer } from "./hoverable";
+import type { restMark } from "./key-events";
 import { ShortcutTip } from "./shortcut-tip";
 
 function useStyles(theme: PluginTheme) {
@@ -57,6 +58,8 @@ interface TextButtonProps {
   // How its key is written, if it has one, which shows above it once the pointer rests on it, as
   // the panel ends under it.
   shortcut?: string | undefined;
+  // What it's marked with, as an icon button is.
+  dataSet?: typeof restMark | undefined;
   theme: PluginTheme;
 }
 
@@ -71,6 +74,7 @@ export function TextButton({
   disabled,
   buttonRef,
   shortcut,
+  dataSet,
   theme,
 }: TextButtonProps): ReactElement {
   const styles = useStyles(theme);
@@ -78,6 +82,7 @@ export function TextButton({
   return (
     <Hoverable
       ref={buttonRef}
+      dataSet={dataSet}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}

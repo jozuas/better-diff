@@ -1,10 +1,12 @@
 import type { Page } from "@playwright/test";
 
-import { commitAll, writeFile } from "../test/repository";
-import { branchOff, commitFile, hint, saying, sidebarTab, uncommittedRow } from "./commits";
+import { commitAll, deleteFile, writeFile } from "../test/repository";
+import { branchOff, commitFile, saying, sidebarTab, uncommittedRow } from "./commits";
 import { expect, test } from "./fixtures";
-import { fileBar, hunkBar, status } from "./keyboard";
-import { box, button, group, line } from "./panel";
+import { fileBar, hint, hunkBar, selectionOf, status } from "./keyboard";
+import { box, button, group, line, openFile } from "./panel";
+import { changeA, editor } from "./review";
+import { answerGitHub, onLine, threadBy, threadOf } from "./threads";
 
 // Expects the key to show under the button with the name, from its right edge.
 async function expectKeyUnder(page: Page, name: string, key: RegExp): Promise<void> {
@@ -112,6 +114,13 @@ test("Better Diff in Paseo's command center opens the panel with focus in the op
   await expect(button(page, "a.txt")).toBeFocused();
 });
 
+// Shows a new agent's tab in place of the panel's, as switching to an agent's chat does.
+async function showAgent(page: Page): Promise<void> {
+  await button(page, "New tab").click();
+  await page.getByRole("menuitem", { name: /^Agent\b/u }).click();
+  await expect(page.getByRole("textbox", { name: "Message agent..." })).toBeVisible();
+}
+
 // Whether focus is in the panel, which has the filter and the hunk's bar, and how many elements in
 // it Tab reaches. A string, since the tests typecheck without the DOM library.
 const tabbing = `(() => {
@@ -149,6 +158,86 @@ test("Tab reaches nothing in the panel: every action has a key of its own, and T
   await page.keyboard.press("Tab");
 
   expect(await page.evaluate(tabbing)).toStrictEqual({ focused: false, reached: 0 });
+});
+
+test("Tab reaches nothing of a thread's either: not its link to GitHub, those in what it says, nor what copies its code", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, [
+    {
+      thread: threadBy("grace", {
+        body: "As [the docs](https://example.com) say:\n\n```\nrun()\n```",
+      }),
+      place: onLine(2),
+    },
+  ]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+
+  const shown = threadOf(page, "grace");
+
+  await expect(shown.getByRole("link", { name: "the docs" })).toBeVisible();
+  await expect(shown.getByText("run()")).toBeVisible();
+  await shown.focus();
+
+  expect(await page.evaluate(tabbing)).toStrictEqual({ focused: true, reached: 0 });
+
+  await page.keyboard.press("Tab");
+
+  expect(await page.evaluate(tabbing)).toStrictEqual({ focused: false, reached: 0 });
+});
+
+test("coming back to the panel from another tab moves focus back to where it was in it, with the lines selected then, so that its keys work at once", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await hunkBar(page, "a.txt").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Shift+ArrowDown");
+  await showAgent(page);
+  await button(page, "Better Diff").click();
+
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+  await expect.poll(selectionOf(page)).toStrictEqual(["bravo", "BRAVO"]);
+  await expect(hint(page, "M", "Comment")).toBeVisible();
+
+  await page.keyboard.press("m");
+  await page.keyboard.type("Why");
+  await button(page, "New Agent").click();
+  await expect(page.getByRole("textbox", { name: "Message agent..." })).toBeVisible();
+  await button(page, "Better Diff").click();
+
+  await expect(editor(page)).toBeFocused();
+
+  await page.keyboard.type(" uppercase?");
+
+  await expect(editor(page)).toHaveValue("Why uppercase?");
+});
+
+test("coming back to the panel once what had focus in it is gone moves focus to what's open in the sidebar", async ({
+  app,
+  page,
+  repository,
+}) => {
+  writeFile(repository, "a.txt", "a\n");
+  writeFile(repository, "b.txt", "b\n");
+
+  await app.openPanel();
+  await openFile(page, "UNTRACKED FILES (2)", "b.txt");
+  await expect(button(page, "b.txt")).toBeFocused();
+  await showAgent(page);
+  deleteFile(repository, "b.txt");
+  await button(page, "Better Diff").click();
+
+  await expect(button(page, "a.txt")).toBeFocused();
 });
 
 test("Better Diff's settings page lists all the keys, by where focus is", async ({ app, page }) => {

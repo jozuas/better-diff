@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { hint, hunkBar, selectionOf } from "./keyboard";
+import { hint, hunkBar, selectionOf, staged } from "./keyboard";
 import { button, openFile } from "./panel";
 import {
   changeA,
@@ -8,6 +8,7 @@ import {
   editor,
   openReview,
   pending,
+  review,
   sendTo,
   startComment,
 } from "./review";
@@ -101,6 +102,43 @@ test("focus goes to the thread once a reply started with its button is saved, or
 
   await expect(hint(page, "↩|Enter", "Stage")).toBeVisible();
   await expect(hint(page, "D", "Resolve")).toHaveCount(0);
+});
+
+test("closing the review gives focus back with the lines selected before it was opened, with its key or its button", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await startComment(page, "delta");
+  await editor(page).fill("Why a fourth?");
+  await button(page, "Save review comment").click();
+  await expect(pending(page, "Why a fourth?")).toBeFocused();
+  await hunkBar(page, "a.txt").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("a");
+  await expect(review(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await expect(review(page)).toHaveCount(0);
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+  await expect.poll(selectionOf(page)).toStrictEqual(["bravo", "BRAVO"]);
+
+  await openReview(page, 1);
+  await page.keyboard.press("Escape");
+
+  await expect(review(page)).toHaveCount(0);
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+  await expect.poll(selectionOf(page)).toStrictEqual(["bravo", "BRAVO"]);
+
+  await page.keyboard.press("Enter");
+
+  await expect.poll(() => staged(repository)).toContain("+BRAVO\n");
+  expect(staged(repository)).not.toContain("+delta");
 });
 
 test("once the review's sent with focus on a comment, focus moves to the lines the comment was on, selected", async ({

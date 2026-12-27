@@ -1,12 +1,14 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import type { SentReview } from "./comments";
 import { useFocusReturn } from "./focus-return";
 import { FontSizesContext } from "./fonts";
 import { KeyHintsContext } from "./hint-store";
+import { restMark } from "./key-events";
+import { useKeptSelection } from "./keyboard";
 import { chordOf } from "./keymap";
 import type { Rect } from "./menu";
 import type { WrittenNowhere } from "./placing";
@@ -38,8 +40,8 @@ type ButtonProps = PanelProps & {
 };
 
 // The button that opens the review, as its key does, which says how many comments and replies are
-// pending, and the review, above it, until it's closed. Focus then goes back where it was, but once the review
-// shows a comment in its diff.
+// pending, and the review, above it, until it's closed. Focus then goes back where it was, with the
+// lines selected then, but once the review shows a comment in its diff.
 function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
   const { theme } = props;
   const label = reviewLabel(pendingCount(props));
@@ -66,6 +68,7 @@ function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
         disabled={false}
         onPress={open}
         shortcut={shortcutText(chordOf("panel", "review", onMac()), onMac())}
+        dataSet={restMark}
         theme={theme}
       />
       {anchor === undefined ? null : (
@@ -166,7 +169,8 @@ function Unresolved({ count, theme }: UnresolvedProps): ReactElement | null {
 
 // The bar's buttons: while what's being written under a line shows under none, what says so, and
 // what discards it, what restores the review last sent, while it can be, and while there's a review,
-// what opens it, and how many of the pull request's threads are unresolved.
+// what opens it, and how many of the pull request's threads are unresolved. Pressing the pointer on it
+// leaves focus, and the lines selected, as they are in the panel, for the review to give back.
 function Bar({
   reviewable,
   unresolved,
@@ -177,6 +181,9 @@ function Bar({
   ...props
 }: BarProps): ReactElement {
   const { comments, replies, theme } = props;
+  const id = useId();
+
+  useKeptSelection(id, props.panel);
 
   const styles = useMemo(
     () =>
@@ -197,7 +204,7 @@ function Bar({
   );
 
   return (
-    <View style={styles.bar}>
+    <View nativeID={id} style={styles.bar}>
       <NowhereNote written={writtenNowhere} onDiscard={onDiscardWritten} theme={theme} />
       {restorable === undefined ? null : (
         <TextButton
@@ -206,6 +213,7 @@ function Bar({
           look="plain"
           disabled={false}
           onPress={onRestore}
+          dataSet={restMark}
           theme={theme}
         />
       )}

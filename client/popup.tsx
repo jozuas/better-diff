@@ -135,7 +135,7 @@ export function Popup({
         nativeID={backdrop}
         accessibilityRole="button"
         accessibilityLabel="Close menu"
-        focusable={false}
+        tabIndex={-1}
         style={StyleSheet.absoluteFill}
         onPress={onClose}
       />

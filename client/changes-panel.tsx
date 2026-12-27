@@ -36,6 +36,7 @@ import { DiffWithFind } from "./find-bar";
 import { usePanelFind } from "./find-page";
 import { KeyboardFocusContext, keyboardFocus } from "./focus";
 import { useFocusFallback } from "./focus-fallback";
+import { useFocusWhenShown } from "./focus-shown";
 import { fileAfter } from "./groups";
 import type { KeptPanelState } from "./kept-panel";
 import { ListShownContext } from "./key-hints";
@@ -258,6 +259,7 @@ export function ChangesView({
   );
   useFocusFallback(id, focus, controls);
   useFocusOnOpen(requests, { workspace, panel: id }, focus, listing !== undefined);
+  useFocusWhenShown(id, focus);
 
   const styles = useMemo(
     () =>

@@ -2,8 +2,9 @@ import type { Page } from "@playwright/test";
 
 import { commitAll, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
-import { heading, hunkBar, writeLong } from "./keyboard";
-import { box, button, line } from "./panel";
+import { heading, hint, hunkBar, selectionOf, writeLong } from "./keyboard";
+import { box, button, line, openFile } from "./panel";
+import { changeA, comment, openReview, pending, sendTo } from "./review";
 
 // Presses the pointer on the strip of keys along the bottom of the panel, which takes no focus of
 // its own, so focus is then on the panel itself.
@@ -115,4 +116,61 @@ test("Tab from the file list doesn't stop at a diff taller than the view, which 
       `document.querySelector('[aria-label="Filter files"]').closest('[tabindex="-1"]:has([role="note"])').contains(document.activeElement)`,
     ),
   ).toBe(false);
+});
+
+test("focus on the bar's Review, or on what restores a review sent, is nowhere keys act on: the strip has the keys that work there, and an arrow moves focus into the panel", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await app.openPanel();
+  await agents.start("Reviewer");
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "BRAVO", "Why uppercase?");
+  await button(page, "Review (1)").focus();
+
+  await expect(hint(page, "↓", "File list")).toBeVisible();
+  await expect(hint(page, "A", "Review")).toBeVisible();
+
+  await page.keyboard.press("ArrowDown");
+
+  await expect(button(page, "a.txt")).toBeFocused();
+  await expect(hint(page, "↩|Enter", "Stage")).toBeVisible();
+
+  await sendTo(page, await openReview(page, 1), "Reviewer");
+  await button(page, "Restore sent review").focus();
+
+  await expect(hint(page, "↓", "File list")).toBeVisible();
+
+  await button(page, "Restore sent review").click();
+  await expect(pending(page, "Why uppercase?")).toBeVisible();
+  await page.keyboard.press("n");
+
+  await expect(pending(page, "Why uppercase?")).toBeFocused();
+});
+
+test("a click on a button of the bar under the diff leaves focus, and the lines selected, as they are in the panel", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await app.openPanel();
+  await agents.start("Reviewer");
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "BRAVO", "Why uppercase?");
+  await sendTo(page, await openReview(page, 1), "Reviewer");
+  await expect(button(page, "Restore sent review")).toBeVisible();
+  await expect.poll(selectionOf(page)).toStrictEqual(["BRAVO"]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(selectionOf(page)).toStrictEqual(["bravo"]);
+  await button(page, "Restore sent review").click();
+
+  await expect(pending(page, "Why uppercase?")).toBeVisible();
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+  await expect.poll(selectionOf(page)).toStrictEqual(["bravo"]);
 });

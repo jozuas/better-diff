@@ -208,7 +208,7 @@ function ReviewDialog(props: ReviewPanelProps & { sent: Sending; posting: Postin
         nativeID={backdrop}
         accessibilityRole="button"
         accessibilityLabel="Close review"
-        focusable={false}
+        tabIndex={-1}
         style={StyleSheet.absoluteFill}
         onPress={onClose}
       />
