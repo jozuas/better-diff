@@ -199,10 +199,10 @@ test("a key gives a command in a place only as one of the place's keys", () => {
   );
 });
 
-test("no key but the find bar's and the review's gives a command with Cmd or Ctrl, which Paseo's own shortcuts take", () => {
+test("no key but the find bar's, the review's and a reply's gives a command with Cmd or Ctrl, which Paseo's own shortcuts take", () => {
   fc.assert(
     fc.property(
-      fc.constantFrom(...places.filter((place) => place !== "review")),
+      fc.constantFrom(...places.filter((place) => !["review", "reply"].includes(place))),
       anyPress,
       fc.constantFrom({ ctrlKey: true }, { metaKey: true }),
       fc.boolean(),
