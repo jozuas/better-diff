@@ -1,9 +1,9 @@
 import { runGit, writeFile } from "../test/repository";
 import { askAbout, openDiscussed, threadSaying } from "./discussed";
 import { expect, test } from "./fixtures";
-import { openFile } from "./panel";
+import { clipboardOf, openFile } from "./panel";
 import { openOverview, openPullOf, pullBar } from "./pull-overview";
-import { listedThread, showPull, standingAt } from "./threads";
+import { buttonIn, listedThread, showPull, standingAt } from "./threads";
 
 test("while the pull request has commits that aren't here, the bar under the diff says so, as do its own over a file, and its tab", async ({
   app,
@@ -30,6 +30,8 @@ test("while the pull request has commits that aren't here, the bar under the dif
 
   await expect(pullBar(page)).toHaveText("#12 Fix it \u00B7 ada2 commits on GitHub aren't here");
 
+  runGit(repository, ["fetch", "--quiet", "origin"]);
+
   const listed = await showPull(page);
 
   await expect(listed.getByRole("status")).toHaveText(
@@ -41,6 +43,48 @@ test("while the pull request has commits that aren't here, the bar under the dif
   await expect(standingAt(page, "#12")).toBeVisible();
   await expect(listed.getByRole("status")).toHaveCount(0);
   await expect(pullBar(page)).toHaveText("#12 Fix it \u00B7 ada");
+});
+
+test("while Paseo has yet to fetch the commits that aren't here, and so has none to pull, the tab says how to, with the command to copy", async ({
+  app,
+  context,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+
+  const pull = await openPullOf(repository, pullRequest);
+  const ssh = runGit(repository, ["config", "core.sshCommand"]).trim();
+
+  // Has Paseo's own fetches, which go over ssh, fail, as if it had yet to fetch.
+  runGit(repository, ["config", "core.sshCommand", "false"]);
+  pull.push((clone) => {
+    writeFile(clone, "c.txt", "c\n");
+  });
+  await openOverview(page, app, pull);
+
+  const listed = await showPull(page);
+  const notice = listed.getByRole("status");
+
+  await expect(notice).toContainText(
+    "1 commit on GitHub isn't herePaseo hasn't fetched it yet. Pull in Paseo once it has, or run:git pull",
+  );
+
+  await listed.getByRole("button", { name: /^#12 /u }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(buttonIn(listed, "Copy command")).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect.poll(clipboardOf(page)).toBe("git pull");
+
+  runGit(repository, ["config", "core.sshCommand", ssh]);
+  runGit(repository, ["fetch", "--quiet", "origin"]);
+
+  await expect(notice).toHaveText(
+    "1 commit on GitHub isn't herePull the branch to see what it changes.",
+  );
+  await expect(buttonIn(listed, "Copy command")).toHaveCount(0);
 });
 
 test("a thread whose lines commits that aren't here change says so, under them and in its row, and once they're here, that they've changed", async ({

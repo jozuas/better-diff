@@ -10,7 +10,7 @@ import type { BranchAt } from "../shared/pull-apart";
 import type { PullRequest } from "../shared/pull-request";
 import { lastReadRpc, pullThreadsRpc, resolveThreadRpc } from "../shared/pull-threads";
 import { toastOptions } from "./posting-told";
-import { apartQuery, PullApartContext } from "./pull-apart";
+import { apartQuery, isUnfetched, PullApartContext, UnfetchedContext } from "./pull-apart";
 import { PullReadContext, pullRead, PullReadingContext } from "./pull-context";
 import type { PullRead } from "./pull-context";
 import { headOf, onGitHub, rereads, threadsQuery } from "./pull-queries";
@@ -196,7 +196,11 @@ export function PullRequestRead({
     >
       <PullReadContext value={read}>
         <PullReadingContext value={isFetching || isAsking}>
-          <PullApartContext value={apart}>{children}</PullApartContext>
+          <PullApartContext value={apart}>
+            <UnfetchedContext value={isUnfetched(apart, at, headOf(known))}>
+              {children}
+            </UnfetchedContext>
+          </PullApartContext>
         </PullReadingContext>
       </PullReadContext>
     </View>

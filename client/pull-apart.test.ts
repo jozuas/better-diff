@@ -6,10 +6,12 @@ import { reviewSent } from "../test/compared";
 import {
   apartQuery,
   apartText,
+  behindAdvice,
   behindSaid,
   behindText,
   emptyText,
   isBehind,
+  isUnfetched,
   missingText,
   uncommittedFiles,
   uncommittedText,
@@ -107,6 +109,38 @@ test("how many files aren't committed is said while any aren't, each once howeve
       { ...none, modified: ["a.txt"], untracked: ["b.txt"], staged: ["a.txt", "c.txt"] },
     ].map((listed) => uncommittedText(uncommittedFiles(listed))),
   ).toStrictEqual([undefined, undefined, "1 file isn't committed", "3 files aren't committed"]);
+});
+
+test("commits that aren't here are yet to be fetched while the remote's branch here isn't where the pull request's is, if there's one", () => {
+  const behind = { behind: 1, ahead: 0 };
+  const same = { behind: 0, ahead: 0 };
+
+  expect([
+    isUnfetched(behind, { pushed: "4444dddd" }, "1111aaaa"),
+    isUnfetched(null, { pushed: "4444dddd" }, "1111aaaa"),
+    isUnfetched(behind, { pushed: "1111aaaa" }, "1111aaaa"),
+    isUnfetched(behind, { pushed: null }, "1111aaaa"),
+    isUnfetched(behind, undefined, "1111aaaa"),
+    isUnfetched(same, { pushed: "4444dddd" }, "1111aaaa"),
+    isUnfetched(undefined, { pushed: "4444dddd" }, "1111aaaa"),
+  ]).toStrictEqual([true, true, false, false, false, false, false]);
+});
+
+test("what's said to be done about commits that aren't here is to pull, and until they're fetched, how that can be done", () => {
+  const one = { behind: 1, ahead: 0 };
+  const two = { behind: 2, ahead: 0 };
+
+  expect([one, two, null].map((apart) => behindAdvice(apart, false))).toStrictEqual([
+    { advice: "Pull the branch to see what it changes." },
+    { advice: "Pull the branch to see what they change." },
+    { advice: "Pull the branch to see what they change." },
+  ]);
+  expect([one, two, null].map((apart) => behindAdvice(apart, true))).toStrictEqual(
+    ["it", "them", "them"].map((them) => ({
+      advice: `Paseo hasn't fetched ${them} yet. Pull in Paseo once it has, or run:`,
+      command: "git pull",
+    })),
+  );
 });
 
 test("which commits aren't here is said shorter among other things, and shorter still at the end of a row", () => {

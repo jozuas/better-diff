@@ -77,17 +77,30 @@ test.each<[GitHubFailure, FailureSaid, string[]]>([
   "where the pull request can't be read, as %o, it's said why in the plugin's words, with what to do about it, and to try again",
   (failure, said, buttons) => {
     expect(failureSaid(pullRequest, failure)).toStrictEqual(said);
-    expect(noticeButtons(said, false)).toStrictEqual(buttons);
+    expect(noticeButtons(said, { hasToFetch: false, hasSince: false })).toStrictEqual(buttons);
   },
 );
 
 test("nothing's to be tried again of a pull request that was read, but what's changed since the viewer's review can be shown, as it can under why it couldn't be read since", () => {
-  expect(noticeButtons(undefined, false)).toStrictEqual([]);
-  expect(noticeButtons(undefined, true)).toStrictEqual(["since"]);
-  expect(noticeButtons({ command: "gh auth login" }, true)).toStrictEqual([
+  const since = { hasToFetch: false, hasSince: true };
+
+  expect(noticeButtons(undefined, { hasToFetch: false, hasSince: false })).toStrictEqual([]);
+  expect(noticeButtons(undefined, since)).toStrictEqual(["since"]);
+  expect(noticeButtons({ command: "gh auth login" }, since)).toStrictEqual([
     "copy",
     "retry",
     "since",
+  ]);
+});
+
+test("the command that has commits git has yet to fetch can be copied, as can one under why the pull request couldn't be read since", () => {
+  const toFetch = { hasToFetch: true, hasSince: false };
+
+  expect(noticeButtons(undefined, toFetch)).toStrictEqual(["pull"]);
+  expect(noticeButtons({ command: "gh auth login" }, toFetch)).toStrictEqual([
+    "copy",
+    "retry",
+    "pull",
   ]);
 });
 

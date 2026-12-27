@@ -63,6 +63,38 @@ export function isBehind(apart: PullApart | null | undefined): boolean {
   return apart === null || (apart?.behind ?? 0) > 0;
 }
 
+// Whether git has yet to fetch commits on GitHub that aren't here, by where the pull request's branch was
+// last read to be there, and the remote's branch here is: until it has, Paseo has none to pull.
+export function isUnfetched(
+  apart: PullApart | null | undefined,
+  at: Pick<BranchAt, "pushed"> | undefined,
+  head: string | undefined,
+): boolean {
+  const pushed = at?.pushed ?? undefined;
+
+  return isBehind(apart) && pushed !== undefined && pushed !== head;
+}
+
+// The same, around all that the panel shows.
+export const UnfetchedContext = createContext(false);
+
+// What to do about the commits on GitHub that aren't here, with the command to run, if there's one.
+export function behindAdvice(
+  apart: PullApart | null | undefined,
+  hasToFetch: boolean,
+): { advice: string; command?: string } {
+  const them = apart?.behind === 1 ? "it" : "them";
+
+  return hasToFetch
+    ? {
+        advice: `Paseo hasn't fetched ${them} yet. Pull in Paseo once it has, or run:`,
+        command: "git pull",
+      }
+    : {
+        advice: `Pull the branch to see what ${apart?.behind === 1 ? "it changes" : "they change"}.`,
+      };
+}
+
 // Which commits aren't here, while there are some, as they're counted.
 function missing(apart: PullApart | null | undefined): string | undefined {
   if (!isBehind(apart)) {

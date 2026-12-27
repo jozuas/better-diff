@@ -16,6 +16,7 @@ import type { PullRequest } from "../shared/pull-request";
 import type { PullReview } from "../shared/pull-threads";
 import { heldOf } from "./held-threads";
 import { restingView, useKeyUp, useListener, useSelecting } from "./keyboard";
+import { UnfetchedContext } from "./pull-apart";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
 import type { PullRead, PullThreads } from "./pull-context";
 import type { PullFocus } from "./pull-focus";
@@ -140,6 +141,7 @@ function useListed(
   const news = useMemo(() => newsOf(read, seen, answered), [read, seen, answered]);
   const held = useHeld(tab, threads, news, turns);
   const hasSince = useContext(SinceYoursContext) !== undefined;
+  const hasToFetch = useContext(UnfetchedContext);
 
   return useMemo(() => {
     const reviews = reviewersOf(read?.reviews ?? []);
@@ -148,13 +150,13 @@ function useListed(
       reviews,
       news: newsShown(read, seen, answered, held),
       listed: {
-        notice: noticeButtons(failure, hasSince),
+        notice: noticeButtons(failure, { hasToFetch, hasSince }),
         reviews: reviews.map(({ id }) => id),
         sections: threadsBySection(listed, turns, held),
         strays: straysOf(listed, pending),
       },
     };
-  }, [failure, hasSince, read, listed, pending, seen, answered, turns, held]);
+  }, [failure, hasToFetch, hasSince, read, listed, pending, seen, answered, turns, held]);
 }
 
 // What moves focus through the tab, showing each thread it reaches in its diff, once keys stop, or
@@ -207,7 +209,7 @@ function Contents({ pull, wrong, ...props }: ContentsProps): ReactElement {
           theme={props.theme}
         />
       )}
-      <BehindNotice theme={props.theme} />
+      <BehindNotice moving={props.moving} theme={props.theme} />
       <SinceNotice moving={props.moving} theme={props.theme} />
       {read === undefined ? null : <PullSections {...props} read={read} />}
     </>

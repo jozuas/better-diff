@@ -9,7 +9,7 @@ import { Copying } from "./copying";
 import { TintLayer } from "./hoverable";
 import { useCommands } from "./keyboard";
 import { paseoMonospace } from "./listed-styles";
-import { behindSaid, PullApartContext } from "./pull-apart";
+import { behindAdvice, behindSaid, PullApartContext, UnfetchedContext } from "./pull-apart";
 import { pullHintsIn } from "./pull-hints";
 import { PullItem } from "./pull-item";
 import type { PullMoving } from "./pull-moving";
@@ -89,12 +89,13 @@ function NoticeButton({
 
 interface CommandProps {
   command: string;
+  place: PullPlace;
   moving: PullMoving;
   theme: PluginTheme;
 }
 
 // A command to run, with what copies it, and then, for a moment, says it has.
-function Command({ command, moving, theme }: CommandProps): ReactElement {
+function Command({ command, place, moving, theme }: CommandProps): ReactElement {
   const styles = usePullStyles(theme);
 
   return (
@@ -107,7 +108,7 @@ function Command({ command, moving, theme }: CommandProps): ReactElement {
       <Copying text={command}>
         {(isCopied, onCopy) => (
           <NoticeButton
-            place="notice:copy"
+            place={place}
             label={isCopied ? "Copied" : "Copy"}
             name="Copy command"
             onPress={onCopy}
@@ -133,7 +134,7 @@ function Advice({ command, page, ...props }: AdviceProps): ReactElement {
 
   return (
     <>
-      {command === undefined ? null : <Command command={command} {...props} />}
+      {command === undefined ? null : <Command command={command} place="notice:copy" {...props} />}
       {page === undefined ? null : (
         <ExternalLink href={page} accessibilityLabel={page}>
           <Text style={styles.page}>{page}</Text>
@@ -177,11 +178,15 @@ function Retry({ onRetry, ...props }: RetryProps): ReactElement {
   );
 }
 
-// That the pull request has commits that aren't here, while it has some, over its threads, which can be on
+type PlacedNoticeProps = Pick<NoticeButtonProps, "moving" | "theme">;
+
+// That the pull request has commits that aren't here, while it has some, and how to have them, over its threads, which can be on
 // lines those have changed.
-export function BehindNotice({ theme }: { theme: PluginTheme }): ReactElement | null {
+export function BehindNotice({ moving, theme }: PlacedNoticeProps): ReactElement | null {
   const styles = usePullStyles(theme);
-  const behind = behindSaid(useContext(PullApartContext));
+  const apart = useContext(PullApartContext);
+  const behind = behindSaid(apart);
+  const { advice, command } = behindAdvice(apart, useContext(UnfetchedContext));
 
   return behind === undefined ? null : (
     <View role="status" style={styles.notice}>
@@ -189,18 +194,18 @@ export function BehindNotice({ theme }: { theme: PluginTheme }): ReactElement | 
         {behind}
       </Text>
       <Text selectable style={styles.advice}>
-        Pull the branch to see what they change.
+        {advice}
       </Text>
+      {command === undefined ? null : (
+        <Command command={command} place="notice:pull" moving={moving} theme={theme} />
+      )}
     </View>
   );
 }
 
 // What's changed since the viewer's review, while anything has and the pull request has no commits that
 // aren't here, which it shows once pressed.
-export function SinceNotice({
-  moving,
-  theme,
-}: Pick<NoticeButtonProps, "moving" | "theme">): ReactElement | null {
+export function SinceNotice({ moving, theme }: PlacedNoticeProps): ReactElement | null {
   const styles = usePullStyles(theme);
   const since = useContext(SinceYoursContext);
 
