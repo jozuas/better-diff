@@ -147,7 +147,11 @@ const viewed = fc.record({
       })
       .map(({ how, at, base, kept, from, now }): Narrowing => ({
         kind: "sinceReview",
-        reviewed: { how, at, start: { commit: "5555eeee", base, head: "3333cccc" } },
+        reviewed: {
+          how,
+          at,
+          start: { review: "PRR_1", commit: "5555eeee", base, head: "3333cccc" },
+        },
         kept,
         from,
         now,

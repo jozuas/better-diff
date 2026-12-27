@@ -139,6 +139,7 @@ function copyOf({ reviews, resolve }: Asked, stage: number): ReturnType<typeof p
         ]),
       );
     },
+    keepPostedFrom: async () => {},
     resolve,
     now: () => stage * apart,
   });

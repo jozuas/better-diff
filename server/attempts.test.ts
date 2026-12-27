@@ -85,6 +85,7 @@ async function settled(host: ReviewHost, now: number, attempt: string | null): P
   const { settle } = postings(inTurns(), {
     reviewsOf: () => reviews,
     placesOf: unasked,
+    keepPostedFrom: unasked,
     resolve: unasked,
     now: () => now,
   });

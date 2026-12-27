@@ -26,7 +26,13 @@ function reviewed(submitted: number): PullKnown {
       base: "2222bbbb",
       head: "3333cccc",
       reviews: [
-        pullReview({ author: "ada", verdict: "approved", submitted, commit: "5555eeee" }),
+        pullReview({
+          id: "PRR_2",
+          author: "ada",
+          verdict: "approved",
+          submitted,
+          commit: "5555eeee",
+        }),
         pullReview({ author: "grace", verdict: "approved", submitted: 9000 }),
       ],
     }),
@@ -35,7 +41,11 @@ function reviewed(submitted: number): PullKnown {
 }
 
 function onGitHub(at: number) {
-  return { how: "approved", at, start: { commit: "5555eeee", base: "2222bbbb", head: "3333cccc" } };
+  return {
+    how: "approved",
+    at,
+    start: { review: "PRR_2", commit: "5555eeee", base: "2222bbbb", head: "3333cccc" },
+  };
 }
 
 const failure = { kind: "unanswered", reason: "Offline" } as const;
@@ -120,7 +130,7 @@ test("reviews are told apart by which they are and when they were made, though t
   const made = {
     how: "approved",
     at: 1000,
-    start: { commit: "5555eeee", base: "a", head: "3333cccc" },
+    start: { review: "PRR_1", commit: "5555eeee", base: "a", head: "3333cccc" },
   } as const;
 
   const keys = [

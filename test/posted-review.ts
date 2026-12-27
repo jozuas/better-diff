@@ -25,8 +25,13 @@ export async function sinceOf(
 
 // A review of the commit, of a pull request into `main`, whose branch is at the commit on GitHub, or
 // at another, where one's given.
-export function reviewOf(directory: string, reviewed: string, head = reviewed): ReviewStart {
-  return { commit: reviewed, base: hashOf(directory, "main"), head };
+export function reviewOf(
+  directory: string,
+  reviewed: string,
+  head = reviewed,
+  review = "PRR_1",
+): ReviewStart {
+  return { review, commit: reviewed, base: hashOf(directory, "main"), head };
 }
 
 // The files changed since the review of the commit, both paths of a renamed one, or null where what's
@@ -35,8 +40,9 @@ export async function changedSince(
   directory: string,
   reviewed: string,
   head?: string,
+  review?: string,
 ): Promise<string[] | null> {
-  const since = await sinceOf(directory, [reviewOf(directory, reviewed, head)]);
+  const since = await sinceOf(directory, [reviewOf(directory, reviewed, head, review)]);
   const files = since === null ? null : await listFiles(directory, since.from, since.now);
 
   return files && bothPaths(files);

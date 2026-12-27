@@ -29,17 +29,22 @@ const anHour = 3_600_000;
 // How many bytes an object directory of the worktree as it is now can take before it's ever full.
 const roomForAny = 16_000_000;
 
-async function directoryOf(directory: string, kind: Kind): Promise<string> {
-  return join(dirname(await indexOf(directory)), "better-diff", kind);
+// Where Better Diff keeps what has the name, in the worktree's git directory.
+export async function ownPathOf(directory: string, name: Kind | "posted"): Promise<string> {
+  return join(dirname(await indexOf(directory)), "better-diff", name);
+}
+
+// Whether the object directory with the name, made for a review, has all it's to have: its name has the
+// tree by then.
+function isWritten(name: string): boolean {
+  return name.split("-").length > 2;
 }
 
 // Whether the object directory with the name is still being written for a review: its name starts with
-// when it was made, and has no tree yet. One an hour old was left by a process that was stopped. None of
-// the worktree as it is now is: as a time, the hours since 1970 their names start with are long ago.
+// when it was made. One an hour old was left by a process that was stopped. None of the worktree as it is
+// now is: as a time, the hours since 1970 their names start with are long ago.
 function isBeingWritten(name: string): boolean {
-  const [made, , written] = name.split("-");
-
-  return written === undefined && Date.now() - Number(made) < anHour;
+  return !isWritten(name) && Date.now() - Number(name.split("-")[0]) < anHour;
 }
 
 // Removes all but the latest of the object directories in the one given, by their names, which
@@ -93,7 +98,7 @@ async function keepIn(
   kind: Kind,
   write: (store: string) => Promise<string>,
 ): Promise<string> {
-  const stores = await directoryOf(directory, kind);
+  const stores = await ownPathOf(directory, kind);
 
   await mkdir(stores, { recursive: true });
 
@@ -125,7 +130,7 @@ export async function keepWorktree({
 
 // The object directories in the one of the kind, if there are any.
 async function storesOf(directory: string, kind: Kind): Promise<string[]> {
-  const stores = await directoryOf(directory, kind);
+  const stores = await ownPathOf(directory, kind);
   const names = await readdir(stores).catch(() => []);
 
   return names.map((name) => join(stores, name));
@@ -169,7 +174,7 @@ export async function keptAs(
 // The worktree reviewed that was kept with the name, if one was, which says what it's kept of.
 async function keptNamed(directory: string, name: string): Promise<Kept | undefined> {
   const stores = await storesOf(directory, "reviewed");
-  const named = stores.find((store) => existsSync(join(store, name)));
+  const named = stores.find((store) => isWritten(basename(store)) && existsSync(join(store, name)));
   const reviewed = named === undefined ? undefined : await keptAs(directory, treeOf(named));
 
   return reviewed;
@@ -211,7 +216,7 @@ export async function keepReviewed({
   tree,
 }: RpcInput<typeof keepReviewedRpc>): Promise<RpcOutput<typeof keepReviewedRpc>> {
   const sending = await storesHaving(directory, "sending", tree);
-  const stores = await directoryOf(directory, "reviewed");
+  const stores = await ownPathOf(directory, "reviewed");
 
   await mkdir(stores, { recursive: true });
   await Promise.allSettled(
@@ -306,7 +311,7 @@ async function isFull(store: string): Promise<boolean> {
 // The object directory to write the worktree as it is now to, the hour's last, or the next once
 // that's full. They're numbered, so that reads at once go on to the same one.
 async function storeForNow(directory: string): Promise<string> {
-  const hour = join(await directoryOf(directory, "now"), `${Math.floor(Date.now() / anHour)}-`);
+  const hour = join(await ownPathOf(directory, "now"), `${Math.floor(Date.now() / anHour)}-`);
   const stores = await nowStores(directory);
 
   const last = stores

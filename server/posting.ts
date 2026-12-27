@@ -11,6 +11,7 @@ import { placeComments } from "./comment-places";
 import { finish } from "./finishing";
 import { gitHubReviews, isTooFast } from "./github-reviews";
 import type { GitHubReviews, ViewerReview } from "./github-reviews";
+import { keepPostedFrom } from "./posted-from";
 import { fetchCommits } from "./pull-commits";
 import { resolveSeen } from "./resolve-thread";
 import { attemptOf, markerOf } from "./review-marker";
@@ -26,6 +27,8 @@ export interface Around extends Omit<AroundSettling, "own"> {
   // Where the comments given go on the pull request, by their IDs, once its commits are here: none
   // where they can't be.
   placesOf: (input: Input) => Promise<ReadonlyMap<number, CommentPlace> | null>;
+  // Keeps what's in the directory for whoever posts the review with GitHub's ID to have read.
+  keepPostedFrom: (directory: string, review: string) => Promise<void>;
 }
 
 async function placesOf(input: Input): Promise<ReadonlyMap<number, CommentPlace> | null> {
@@ -44,6 +47,7 @@ async function placesOf(input: Input): Promise<ReadonlyMap<number, CommentPlace>
 const real: Around = {
   reviewsOf: (pullRequest) => gitHubReviews(pullRequest),
   placesOf,
+  keepPostedFrom,
   resolve: resolveSeen,
   now: () => Date.now(),
 };
@@ -180,12 +184,19 @@ async function outdated(
   return own !== undefined && isReady(own, id, attempt) ? undefined : stopped("changed");
 }
 
+// Keeps what's here to have been read by whoever posts the review. It's posted all the same where that
+// can't be kept, as with no room left on the disk.
+async function keepRead(around: Around, { directory }: Input, review: string): Promise<void> {
+  await around.keepPostedFrom(directory, review).catch(() => {});
+}
+
 // Has the review say all it's to say, and submits it, once nothing says it isn't to be, and says why
 // it isn't known to be posted, unless it is.
 async function submit(trying: Trying, made: string, input: Input): Promise<Posting | undefined> {
-  const { reviews, on, id, attempt, review } = trying;
+  const { reviews, on, around, id, attempt, review } = trying;
 
   await on.keep(id, { ...attempt, review: made });
+  await keepRead(around, input, made);
 
   const stop = (await addReplies(reviews, made, review.replies)) ?? (await outdated(trying, made));
 
@@ -295,6 +306,8 @@ async function post(on: PostingOn, around: AroundServer, input: Input): Promise<
   const approval = isBare ? approvalOf(mine.reviews, head) : undefined;
 
   if (approval !== undefined) {
+    await keepRead(around, input, approval.id);
+
     return posted(approval.url, review, review, { resolved: 0, unresolved: [] });
   }
 

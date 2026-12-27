@@ -5,6 +5,7 @@ import { askAbout, openDiscussed } from "./discussed";
 import { expect, test } from "./fixtures";
 import { heading, hint } from "./keyboard";
 import { button, group, line } from "./panel";
+import { confirmButton, openEmptyReview, postButton, postQuestion, verdictOption } from "./posting";
 import { openOverview, openPullOf, pullBar } from "./pull-overview";
 import { agentItem } from "./review";
 import { changedBars, sendReview } from "./since-review";
@@ -96,6 +97,52 @@ test("the pull request says what's changed since the viewer's review, in its ove
 
   await expect(sinceReviewBar(page)).toBeVisible();
   await expect(listed).toBeVisible();
+});
+
+test("what a review was posted over that wasn't here to read is what's changed since it, once that's pulled", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await openPullOf(repository, pullRequest);
+  const said = "1 file changed since your review";
+
+  const head = pull.push((clone) => {
+    writeFile(clone, "c.txt", "c\n");
+  });
+
+  await openOverview(page, app, pull);
+
+  const opened = await openEmptyReview(page);
+
+  await verdictOption(opened, "Approve").click();
+  await postButton(opened, "Approve").click();
+  await expect(postQuestion(opened)).toContainText("1 commit newer than what you've read");
+  await confirmButton(opened, "Approve").click();
+  await expect(opened).toHaveCount(0);
+  expect(await pull.reviews()).toMatchObject([{ author: viewer, state: "APPROVED", commit: head }]);
+
+  await showTab(page, "Commits");
+
+  await expect(button(page, "Changes since last review, 1 commit not here")).toBeVisible();
+
+  runGit(repository, ["pull", "--quiet", "origin", "fix-login"]);
+
+  await expect(sinceReviewRow(page)).toHaveText("Changes since last review1 file");
+
+  const listed = await showPull(page);
+
+  await expect(listed.getByRole("status")).toHaveText(said);
+
+  await listed.getByRole("button", { name: said }).click();
+
+  await expect(sinceReviewBar(page)).toHaveText(/^Since you approved /u);
+  await expect(changedBars(page)).toHaveText([/c\.txt/u]);
+
+  await page.reload();
+
+  await expect(changedBars(page)).toHaveText([/c\.txt/u]);
 });
 
 test("the changes since a review on GitHub go from its commit, though it was force-pushed away, and never here", async ({

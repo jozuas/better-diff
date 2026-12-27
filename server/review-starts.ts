@@ -1,6 +1,7 @@
 import type { ReviewStart } from "../shared/snapshots";
 import { mergeBaseOf } from "./commits";
 import { git } from "./git";
+import { postedFrom } from "./posted-from";
 import { gitPathOf } from "./repository";
 import { keepOnce, keptAs } from "./snapshots";
 import type { Kept } from "./snapshots";
@@ -65,14 +66,16 @@ async function sharedBy(directory: string, one: string, other: string): Promise<
   return shared ?? "";
 }
 
-// Where the worktree's HEAD, and the commit a review on GitHub is of, leave the base: of a commit HEAD
-// is yet to get to, HEAD itself, as all that's here was reviewed. But not where the pull request's
-// branch is where HEAD is, and so has dropped what the commit had after that.
+// Where the worktree's HEAD, and the commit a review on GitHub is of, leave the base: of one posted from
+// here, the commit HEAD was at then, as no more could be read here, and of a commit HEAD is yet to get
+// to, HEAD itself, as all that's here was reviewed. But not where the pull request's branch is where HEAD
+// is, and so has dropped what the commit had after that.
 async function movedOf(
   directory: string,
-  { commit: reviewed, base, head: there }: Posted,
+  { review, commit: posted, base, head: there }: Posted,
 ): Promise<Moved> {
   const head = await named(directory, "HEAD");
+  const reviewed = (await postedFrom(directory, review)) ?? posted;
   const isBehind = head !== there && (await sharedBy(directory, head, reviewed)) === head;
   const commit = isBehind ? head : reviewed;
 

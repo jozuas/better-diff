@@ -1,7 +1,10 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { branchAt, commit, startOn } from "../test/commits";
+import { branchAt, commit, hashOf, startOn } from "../test/commits";
 import { fileVersions } from "../test/file-contents";
 import { canCoexist, filePath } from "../test/file-names";
 import { changedSince, fromReview, rebase, reviewedAt } from "../test/posted-review";
@@ -223,6 +226,18 @@ test("a file the pull request renames, or adds to a directory, that its base cha
       { a: forty({ 5: "theirs" }), "in/b": undefined, "moved/b": other },
       { a: undefined, renamed: forty({ 5: "theirs" }), "moved/new": "new\n" },
     );
+
+    await expect(changedSince(repository, reviewed)).resolves.toStrictEqual([]);
+  });
+});
+
+test("what's still being written of a review, as it's read for another client, isn't read from", async () => {
+  await inRepository(async (repository) => {
+    const reviewed = reviewedAt(repository, { a: "a\n" }, { a: "changed\n" });
+    const writing = join(repository, ".git", "better-diff", "reviewed", `${Date.now()}-AbCdEf`);
+
+    mkdirSync(writing, { recursive: true });
+    writeFileSync(join(writing, `posted-${reviewed}-${hashOf(repository, "main")}`), "");
 
     await expect(changedSince(repository, reviewed)).resolves.toStrictEqual([]);
   });

@@ -34,11 +34,11 @@ export const fileVersionsRpc = defineRpc({
 });
 
 // Where what's changed since a review goes from: the tree the worktree was kept as as the review was
-// sent to an agent, or the commit that one on GitHub is of, with those its pull request's base and its
-// branch are at there.
+// sent to an agent, or the commit that one on GitHub is of, by its ID there, with those its pull
+// request's base and its branch are at.
 const reviewStart = z.union([
   z.object({ tree: hash }),
-  z.object({ commit: hash, base: hash, head: hash }),
+  z.object({ review: z.string(), commit: hash, base: hash, head: hash }),
 ]);
 
 export type ReviewStart = z.infer<typeof reviewStart>;

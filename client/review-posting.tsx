@@ -18,6 +18,7 @@ import { commentPlacesOf, commentPlacesQuery, placesRead } from "./posting-queri
 import { toldOf } from "./posting-said";
 import { PullReadContext } from "./pull-context";
 import type { Questions } from "./questions";
+import { reviewedOf } from "./reviewed-query";
 import { useLatest } from "./web";
 
 // What the review's posted with.
@@ -122,6 +123,7 @@ export function ReviewPosting({ children, ...props }: ReviewPostingProps): React
   function onRetry(): void {
     void onRefresh();
     void client.invalidateQueries({ queryKey: commentPlacesOf(directory) });
+    void client.invalidateQueries({ queryKey: reviewedOf(directory) });
   }
 
   const post = usePost(props, whose, onRetry);

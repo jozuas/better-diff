@@ -7,6 +7,8 @@ import { inDirectory, inRepository, makeExecutable, runGit, writeFile } from "..
 import { keep, markAs, reviewedDirectory } from "../test/snapshots";
 import { withVariable } from "../test/variables";
 
+const of = { review: "PRR_1" };
+
 // Runs the action with a git that can't merge trees, as one before 2.43 can't as it's asked to.
 async function withoutMerging(action: () => Promise<void>): Promise<void> {
   await inDirectory(async (directory) => {
@@ -34,9 +36,9 @@ test("what's changed goes from the first of the reviews that it can be read from
 
     const none: ReviewStart[] = [
       { tree: gone },
-      { commit: gone, base, head: reviewed },
-      { commit: reviewed, base: gone, head: reviewed },
-      { commit: unrelated, base, head: reviewed },
+      { ...of, commit: gone, base, head: reviewed },
+      { ...of, commit: reviewed, base: gone, head: reviewed },
+      { ...of, commit: unrelated, base, head: reviewed },
     ];
 
     await expect(sinceOf(repository, none)).resolves.toBeNull();
@@ -70,7 +72,7 @@ test("what's changed since a review of a branch that shares no history with the 
     const base = runGit(repository, ["commit-tree", tree, "-m", "Unrelated"]).trim();
 
     await expect(
-      sinceOf(repository, [{ commit: reviewed, base, head: reviewed }]),
+      sinceOf(repository, [{ ...of, commit: reviewed, base, head: reviewed }]),
     ).resolves.toMatchObject({ start: 0, kept: tree });
   });
 });

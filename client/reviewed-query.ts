@@ -24,6 +24,11 @@ interface ReviewedQuery {
   queryFn: (() => Promise<ReviewedData>) | SkipToken;
 }
 
+// What the queries of what of the directory's worktree has been reviewed start with.
+export function reviewedOf(directory: string): string[] {
+  return [directory, "reviewed"];
+}
+
 // The query of what of the directory's worktree has been reviewed, as it is now, by the reviews, once
 // they're known: nothing while there's none, and no file is marked.
 export function reviewedQuery(
@@ -35,7 +40,7 @@ export function reviewedQuery(
   const key = reviewsKey(reviews);
 
   return {
-    queryKey: [directory, "reviewed", key, JSON.stringify([starts, marks])],
+    queryKey: [...reviewedOf(directory), key, JSON.stringify([starts, marks])],
     queryFn:
       starts.length === 0 && marks.length === 0
         ? skipToken

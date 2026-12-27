@@ -10,12 +10,12 @@ import { markedReadOf, reviewedQuery, sinceOf } from "./reviewed-query";
 const posted: ReviewMade = {
   how: "approved",
   at: 1_600_000_000_000,
-  start: { commit: "5555eeee", base: "2222bbbb", head: "3333cccc" },
+  start: { review: "PRR_1", commit: "5555eeee", base: "2222bbbb", head: "3333cccc" },
 };
 
 const baseMoved: ReviewMade = {
   ...posted,
-  start: { commit: "5555eeee", base: "4444bbbb", head: "3333cccc" },
+  start: { review: "PRR_1", commit: "5555eeee", base: "4444bbbb", head: "3333cccc" },
 };
 
 const reviews = [reviewSent, posted];

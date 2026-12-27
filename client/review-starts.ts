@@ -60,7 +60,12 @@ function postedToGitHub(read: PullKnown["read"]): ReviewMade[] {
         {
           how: posted.verdict,
           at: posted.submitted,
-          start: { commit: posted.commit, base: read.base, head: read.head },
+          start: {
+            review: posted.id,
+            commit: posted.commit,
+            base: read.base,
+            head: read.head,
+          },
         },
       ];
 }
