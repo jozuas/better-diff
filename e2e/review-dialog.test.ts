@@ -18,6 +18,7 @@ import type { OnPull } from "./posting";
 import {
   agentItem,
   agentMenu,
+  answerWith,
   comment,
   messageBox,
   openReview,
@@ -186,7 +187,7 @@ test("presses the review's second button with Shift and the key that presses its
   await expect(hint(page, "⇧⌘↩|Ctrl\\+Shift\\+Enter", "Send to agent…")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+Shift+Enter");
   await expect(agentItem(page, "Reviewer")).toBeFocused();
-  await page.keyboard.press("Enter");
+  await answerWith(page, "Enter");
 
   await expect.poll(reviewer.sent).toHaveLength(1);
   await expect(opened).toHaveCount(0);

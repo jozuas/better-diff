@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { draftSaid, losesWords, resolvesOnce, savedBy } from "./drafts";
+import { draftSaid, leavingDraft, losesWords, resolvesOnce, savedBy } from "./drafts";
 import type { DraftSaid, SavesOtherwise } from "./drafts";
 import { editorSaid } from "./review-text";
 
@@ -27,6 +27,17 @@ test("leaving an edit loses what's written of it only once it's no longer what w
     fc.property(words, blank, blank, words, (kept, before, after, more) => {
       expect(losesWords({ kept, text: `${before}${kept}${after}` })).toBe(false);
       expect(losesWords({ kept, text: `${kept}${more}` })).toBe(true);
+    }),
+  );
+});
+
+test("what loses nothing is left at once, and else it's asked first, and left once that's answered", () => {
+  fc.assert(
+    fc.property(words, fc.boolean(), fc.boolean(), (text, asks, answers) => {
+      expect(leavingDraft({ kept: text, text }, asks, answers)).toBe("leaves");
+      expect(leavingDraft({ kept: undefined, text }, false, answers)).toBe("asks");
+      expect(leavingDraft({ kept: undefined, text }, true, true)).toBe("leaves");
+      expect(leavingDraft({ kept: undefined, text }, true, false)).toBe("nothing");
     }),
   );
 });

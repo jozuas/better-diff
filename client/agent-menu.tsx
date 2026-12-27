@@ -38,6 +38,7 @@ export function AgentMenu({
         place={menuEndingAt}
         maxWidth={400}
         sections={agentItems(shown, onChoose)}
+        readsFirst
         onClose={onClose}
         theme={theme}
       />

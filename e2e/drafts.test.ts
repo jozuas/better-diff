@@ -3,7 +3,15 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { hint, hunkBar, selectionOf, strip } from "./keyboard";
 import { button, openFile } from "./panel";
-import { changeA, comment, editor, pending, saveWithEnter, startComment } from "./review";
+import {
+  answerWith,
+  changeA,
+  comment,
+  editor,
+  pending,
+  saveWithEnter,
+  startComment,
+} from "./review";
 import {
   answerGitHub,
   buttonIn,
@@ -48,7 +56,7 @@ test("Escape asks before it discards what's written of a comment, which writing 
   await expect(editor(page)).toHaveValue("Why uppercase?");
 
   await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
+  await answerWith(page, "Escape");
 
   await expect(editor(page)).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Pending review comment" })).toHaveCount(0);

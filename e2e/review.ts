@@ -45,6 +45,13 @@ export async function saveWithEnter(page: Page): Promise<void> {
   await page.waitForTimeout(600);
 }
 
+// Answers what's asked with the key, once that has shown for long enough to be read, as before that no key
+// does.
+export async function answerWith(page: Page, key: string): Promise<void> {
+  await page.waitForTimeout(500);
+  await page.keyboard.press(key);
+}
+
 // The lines of the branch's diff of `a.txt` as commitTwice commits it, as a review of the branch sends
 // them around one.
 export const committedLines = [

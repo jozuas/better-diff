@@ -16,12 +16,13 @@ import type { TextInput as NativeTextInput } from "react-native";
 import { bodyOf } from "../shared/review";
 import { Description } from "./announcements";
 import { AnnouncerContext } from "./announcer";
+import { useAnswers } from "./answering";
 import { BoxFocusContext } from "./box-focus";
 import { caretIn, focusText, putCaret } from "./caret";
 import { useCommentStyles } from "./comment-styles";
 import { editorKeyUp } from "./comments";
 import type { CommentTarget } from "./comments";
-import { draftSaid, losesWords, resolvesOnce, savedBy } from "./drafts";
+import { draftSaid, leavingDraft, losesWords, resolvesOnce, savedBy } from "./drafts";
 import type { DraftBox, DraftSaid, SavesOtherwise } from "./drafts";
 import { KeyboardFocusContext } from "./focus";
 import { hintsIn } from "./key-hints";
@@ -210,6 +211,7 @@ export function CommentEditor({
   const [text, setText] = useState(review.written);
   const [focused, setFocused] = useState(false);
   const { asks } = review;
+  const answers = useAnswers(asks);
   const on = useId();
   const { say } = useContext(AnnouncerContext);
   const saveable = bodyOf(text) !== undefined;
@@ -229,11 +231,15 @@ export function CommentEditor({
 
   // Leaves it, once it's asked whether to discard what's written, where that would be lost.
   function cancel(): void {
-    if (asks || !losesWords(draft)) {
+    const leaving = leavingDraft(draft, asks, answers());
+
+    if (leaving === "leaves") {
       leave();
     }
 
-    review.onCancel();
+    if (leaving !== "nothing") {
+      review.onCancel();
+    }
   }
 
   useKeys(id, (event) => {

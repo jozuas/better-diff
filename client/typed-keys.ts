@@ -1,7 +1,10 @@
 // Stryker disable all: this module imports react-native, which Vitest can't load.
+import { useState } from "react";
 import { Platform } from "react-native";
 
+import { useReadable, wasKeyed } from "./answering";
 import { takesText } from "./key-events";
+import { useKeys } from "./keyboard";
 import type { PageKeyboardEvent } from "./keyboard";
 import { typedOnAfter } from "./typed-on";
 
@@ -64,4 +67,17 @@ export function ignoreTypedOn(saved = performance.now()): void {
     window.removeEventListener("pointerdown", stopHearing, true);
     stop = undefined;
   };
+}
+
+// Has the keys that press what has focus do nothing in the element with the id that opens with the
+// caller, where that `waits` and a key opened it, until it has shown for long enough to be read.
+export function useReadFirst(id: string, waits: boolean | undefined): void {
+  const [asked, setAsked] = useState(() => (waits === true && wasKeyed() ? id : undefined));
+  const isReadable = useReadable(asked);
+
+  if (isReadable) {
+    setAsked(undefined);
+  }
+
+  useKeys(id, ({ key }) => asked !== undefined && (key === "Enter" || key === " "), true);
 }

@@ -26,19 +26,24 @@ function confirmations() {
     heard,
     ran,
     running: () => ends.length,
-    press: (button: string, confirms: boolean) => {
-      confirm.press(button, confirms, async () => {
-        ran.push(button);
-        await new Promise<void>((resolve, reject) => {
-          ends.push((fails) => {
-            if (fails) {
-              reject(new Error(`${button} failed`));
-            } else {
-              resolve();
-            }
+    press: (button: string, confirms: boolean, reads?: boolean) => {
+      confirm.press(
+        button,
+        confirms,
+        async () => {
+          ran.push(button);
+          await new Promise<void>((resolve, reject) => {
+            ends.push((fails) => {
+              if (fails) {
+                reject(new Error(`${button} failed`));
+              } else {
+                resolve();
+              }
+            });
           });
-        });
-      });
+        },
+        reads,
+      );
     },
     // Ends the actions running, as they succeed or fail, once the confirmation hears they have.
     end: async (fails: boolean) => {
@@ -74,6 +79,46 @@ test("arms a button whose action needs confirmation on its first press, and runs
 
   expect(ran).toStrictEqual(["discard"]);
   expect(heard).toStrictEqual(["discard", undefined]);
+});
+
+test("a press that reads first runs nothing until the armed button has asked for 0.4 seconds, and leaves it asking", () => {
+  const { heard, ran, press } = confirmations();
+
+  press("discard", true, true);
+  vi.advanceTimersByTime(399);
+  press("discard", true, true);
+
+  expect(ran).toStrictEqual([]);
+
+  vi.advanceTimersByTime(1);
+  press("discard", true, true);
+
+  expect(ran).toStrictEqual(["discard"]);
+  expect(heard).toStrictEqual(["discard", undefined]);
+});
+
+test("a press that reads first and comes too soon leaves the button asking no longer than its first press had it", () => {
+  const { heard, press } = confirmations();
+
+  press("discard", true, true);
+  vi.advanceTimersByTime(300);
+  press("discard", true, true);
+  vi.advanceTimersByTime(2699);
+
+  expect(heard).toStrictEqual(["discard"]);
+
+  vi.advanceTimersByTime(1);
+
+  expect(heard).toStrictEqual(["discard", undefined]);
+});
+
+test("a press that reads first arms another button at once, though one has only just asked", () => {
+  const { heard, press } = confirmations();
+
+  press("discard file", true, true);
+  press("discard hunk", true, true);
+
+  expect(heard).toStrictEqual(["discard file", "discard hunk"]);
 });
 
 test("disarms a button three seconds after its first press, so the next press arms it again", () => {

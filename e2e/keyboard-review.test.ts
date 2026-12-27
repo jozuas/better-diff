@@ -2,6 +2,7 @@ import { expect, test } from "./fixtures";
 import { hint, hunkBar, strip } from "./keyboard";
 import { button, line, openFile } from "./panel";
 import {
+  answerWith,
   changeA,
   changeAAndB,
   comment,
@@ -10,6 +11,7 @@ import {
   messageBox,
   pending,
   review,
+  saveWithEnter,
 } from "./review";
 
 test("A opens the review while comments are pending, and once Escape closes it, focus is back where it was", async ({
@@ -116,7 +118,7 @@ test("in the review's list, Enter edits a comment there, with focus back on it o
   await expect(editor(opened)).toBeFocused();
 
   await editor(opened).fill("Why so loud?");
-  await page.keyboard.press("Enter");
+  await saveWithEnter(page);
 
   await expect(pending(opened, "Why so loud?")).toBeFocused();
 
@@ -129,7 +131,7 @@ test("in the review's list, Enter edits a comment there, with focus back on it o
 
   await expect(confirmDelete(pending(opened, "Why so loud?"))).toBeVisible();
 
-  await page.keyboard.press("Backspace");
+  await answerWith(page, "Backspace");
 
   await expect(pending(opened, "Why so loud?")).toHaveCount(0);
   await expect(pending(opened, "Not needed")).toBeFocused();
@@ -167,7 +169,7 @@ test("shift+Backspace in the review's list discards the review once confirmed, w
   await expect(pending(opened, "Why uppercase?")).toBeFocused();
 
   await page.keyboard.press("Shift+Backspace");
-  await page.keyboard.press("Shift+Backspace");
+  await answerWith(page, "Shift+Backspace");
 
   await expect(opened).toHaveCount(0);
   await expect(pending(page, "Why uppercase?")).toHaveCount(0);

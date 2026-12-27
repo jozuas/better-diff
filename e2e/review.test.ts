@@ -6,6 +6,7 @@ import { button, openFile } from "./panel";
 import {
   agentItem,
   agentMenu,
+  answerWith,
   changeA,
   changeAAndB,
   comment,
@@ -148,7 +149,7 @@ test("the review is sent with the message written for the agent, Enter in it ask
 
   await expect(agentItem(page, "Reviewer")).toBeFocused();
 
-  await page.keyboard.press("Enter");
+  await answerWith(page, "Enter");
 
   await expect(page.getByText("Feedback sent to Reviewer.", { exact: true })).toBeVisible();
   await expect
@@ -260,7 +261,7 @@ test("the review is sent once at a time: while it's sent, which the review says,
 
   await expect(agentItem(page, "Reviewer")).toBeFocused();
 
-  await page.keyboard.press("Enter");
+  await answerWith(page, "Enter");
 
   await expect.poll(sends.held).toBe(1);
 

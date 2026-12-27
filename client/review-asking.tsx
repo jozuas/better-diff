@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
 
+import { useReadable } from "./answering";
 import { askedNow, askPressed, questionShown } from "./asking";
 import type { Asking } from "./asking";
 import { questionOf } from "./post-question";
@@ -15,10 +16,6 @@ import { reviewView, writtenIn } from "./review-view";
 import type { ReviewView } from "./review-view";
 import type { Unsaved } from "./unsaved";
 import { useLatest } from "./web";
-
-// How long a question shows before anything answers it, in milliseconds, so that a press meant for what
-// was there before it, as the second of two quick ones, doesn't.
-const readIn = 400;
 
 // What asks before the review's posted, or something of it's deleted.
 export interface PostAsking {
@@ -42,7 +39,6 @@ function usePostAsking(
   onPost: (question: PostQuestion) => void,
 ): Omit<PostAsking, "armed"> {
   const [asking, setAsking] = useState<Asking>("nothing");
-  const [readable, setReadable] = useState<string>();
   const now = askedNow(asking, toAsk);
   const shown = questionShown(now, toAsk);
   const latest = useLatest(now);
@@ -51,21 +47,6 @@ function usePostAsking(
     setAsking(now);
   }
 
-  useEffect(() => {
-    if (shown === undefined) {
-      return () => {};
-    }
-
-    const wait = setTimeout(() => {
-      setReadable(shown);
-    }, readIn);
-
-    return () => {
-      clearTimeout(wait);
-      setReadable(undefined);
-    };
-  }, [shown]);
-
   const cancel = useCallback(() => {
     setAsking("nothing");
 
@@ -73,7 +54,7 @@ function usePostAsking(
   }, [latest]);
 
   const asked = questionOf(toAsk, shown);
-  const isReadable = asked !== undefined && readable === asked.key;
+  const isReadable = useReadable(asked?.key);
 
   return {
     asked,

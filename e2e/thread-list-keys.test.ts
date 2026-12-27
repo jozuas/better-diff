@@ -2,7 +2,7 @@ import { threadComment } from "../test/pull-threads";
 import { expect, test } from "./fixtures";
 import { hint, strip } from "./keyboard";
 import { line, openFile } from "./panel";
-import { changeA, changeAAndB, saveWithEnter } from "./review";
+import { answerWith, changeA, changeAAndB, saveWithEnter } from "./review";
 import {
   answerGitHub,
   buttonIn,
@@ -185,7 +185,7 @@ test("Escape asks before it discards what's written of a reply in a thread's row
   await expect(buttonIn(listedThread(page, "linus"), "Discard draft?")).toBeVisible();
   await expect(replyEditor(page)).toHaveValue("Gone since");
 
-  await page.keyboard.press("Escape");
+  await answerWith(page, "Escape");
 
   await expect(replyEditor(page)).toHaveCount(0);
   await expect(threadRow(page, "linus")).toBeFocused();

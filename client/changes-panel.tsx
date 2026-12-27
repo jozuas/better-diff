@@ -11,6 +11,7 @@ import { StyleSheet, View } from "react-native";
 import { changesRpc, versionRpc } from "../shared/changes";
 import { applyFileRpc, applyGroupRpc, applyLinesRpc, applyModeRpc, diffRpc } from "../shared/diff";
 import type { Controls } from "./actions";
+import { wasKeyed } from "./answering";
 import type { Server, Where } from "./apply";
 import { canStep } from "./commit-steps";
 import { committedIn, comparisonIn, listingIn, tabShown, tabTargets } from "./compared-model";
@@ -115,7 +116,7 @@ function useControls(
           );
         });
       },
-      ask: askWith(confirm),
+      ask: askWith(confirm, wasKeyed),
       cancel: confirm.cancel,
     }),
     [store, confirm, latest],

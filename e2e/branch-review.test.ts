@@ -5,6 +5,7 @@ import { expect, test } from "./fixtures";
 import { fileBar } from "./keyboard";
 import { button, openFile } from "./panel";
 import {
+  answerWith,
   comment,
   confirmDelete,
   messageBox,
@@ -247,7 +248,7 @@ test("N goes on to comments on lines the branch added by their files' lines, and
 
   await expect(confirmDelete(pending(opened, "Why uppercase?"))).toBeVisible();
 
-  await page.keyboard.press("Backspace");
+  await answerWith(page, "Backspace");
 
   await expect(pending(opened, "Why uppercase?")).toHaveCount(0);
   await expect(pending(opened, "Why one?")).toBeFocused();

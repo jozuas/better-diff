@@ -5,6 +5,7 @@ import { expect, test } from "./fixtures";
 import { heading, hint, hunkBar, selectionOf, strip } from "./keyboard";
 import { button, line, openFile } from "./panel";
 import {
+  answerWith,
   changeA,
   changeAAndB,
   comment,
@@ -132,14 +133,14 @@ test("with focus on a comment, Enter edits it, and focus goes back to it once th
   await expect(editor(page)).toHaveValue("Why uppercase?");
 
   await editor(page).fill("Why so loud?");
-  await page.keyboard.press("Enter");
+  await saveWithEnter(page);
 
   await expect(pending(page, "Why so loud?")).toBeFocused();
 
   await page.keyboard.press("Enter");
   await editor(page).fill("Never mind");
   await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
+  await answerWith(page, "Escape");
 
   await expect(pending(page, "Why so loud?")).toBeFocused();
 
@@ -182,7 +183,7 @@ test("backspace on a comment deletes it once confirmed, which Escape takes back,
   await expect(pending(page, "First of a")).toBeFocused();
 
   await page.keyboard.press("Backspace");
-  await page.keyboard.press("Backspace");
+  await answerWith(page, "Backspace");
 
   await expect(pending(page, "First of a")).toHaveCount(0);
   await expect(hunkBar(page, "a.txt")).toBeFocused();

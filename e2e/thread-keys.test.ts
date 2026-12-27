@@ -5,7 +5,7 @@ import { writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { heading, hint, hunkBar, selectionOf, strip } from "./keyboard";
 import { box, button, line, openFile, selectLines } from "./panel";
-import { changeA, changeAAndB, saveWithEnter } from "./review";
+import { answerWith, changeA, changeAAndB, saveWithEnter } from "./review";
 import {
   answerGitHub,
   buttonIn,
@@ -219,7 +219,7 @@ test("with focus on a thread, Enter replies, with focus back on it once saved, a
   await expect(pendingOne).toBeFocused();
 
   await page.keyboard.press("Backspace");
-  await page.keyboard.press("Backspace");
+  await answerWith(page, "Backspace");
 
   await expect(pendingReply(page, "")).toHaveCount(0);
   await expect(shown).toBeFocused();

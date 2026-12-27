@@ -33,6 +33,24 @@ export interface DraftBox {
   onCancel: () => void;
 }
 
+// What a press of what leaves a draft comes to: it's left, or asks first, as that loses words, or once
+// it asks, nothing, where the press doesn't answer it, as a key's doesn't until it can have been read.
+export function leavingDraft(
+  draft: Draft,
+  asks: boolean,
+  answers: boolean,
+): "leaves" | "asks" | "nothing" {
+  if (!losesWords(draft)) {
+    return "leaves";
+  }
+
+  if (!asks) {
+    return "asks";
+  }
+
+  return answers ? "leaves" : "nothing";
+}
+
 type Save = (text: string) => void;
 
 // Another way to save a reply than with what's chosen of its thread already: so that it resolves that

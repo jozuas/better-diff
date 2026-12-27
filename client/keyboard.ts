@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 
 import type { Controls } from "./actions";
+import { useHearsPresses } from "./answering";
 import type { KeyboardFocus } from "./focus";
 import { entersOnList } from "./focus-requests";
 import type { FocusRequests } from "./focus-requests";
@@ -245,6 +246,7 @@ export function usePanelKeys(
   review: ReviewTargets,
 ): void {
   useNoTabStops(id);
+  useHearsPresses();
   useCommands(id, "panel", (command) =>
     panelCommand(command, { focus, find, compare, sidebar, review }),
   );

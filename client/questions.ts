@@ -10,13 +10,22 @@ export interface Questions extends Pick<ControlsStore, "state" | "subscribe"> {
   cancel: () => boolean;
 }
 
-// Asks before running what's done at once, rather than what takes a while.
-export function askWith({ press }: Pick<Confirmation, "press">): Questions["ask"] {
+// Asks before running what's done at once, rather than what takes a while. Once a key is pressed, rather
+// than the pointer, as `isKeyed` says, it answers only what has shown for long enough to be read.
+export function askWith(
+  { press }: Pick<Confirmation, "press">,
+  isKeyed: () => boolean,
+): Questions["ask"] {
   return (button, run) => {
-    press(button, true, async () => {
-      run();
-      await Promise.resolve();
-    });
+    press(
+      button,
+      true,
+      async () => {
+        run();
+        await Promise.resolve();
+      },
+      isKeyed(),
+    );
   };
 }
 

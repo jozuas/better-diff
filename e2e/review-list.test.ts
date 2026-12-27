@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures";
 import { hunkBar } from "./keyboard";
 import { button, openFile } from "./panel";
 import {
+  answerWith,
   changeA,
   changeAAndB,
   comment,
@@ -142,7 +143,7 @@ test("Escape leaves a comment being edited in the review, once it's asked, and t
 
   await expect(opened.getByRole("button", { name: "Discard draft?", exact: true })).toBeVisible();
 
-  await editor(opened).press("Escape");
+  await answerWith(page, "Escape");
 
   await expect(editor(opened)).toHaveCount(0);
   await expect(pending(opened, "Why uppercase?")).toBeVisible();
