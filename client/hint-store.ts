@@ -141,6 +141,7 @@ export function tabsToShow(
 export const KeyHintsContext = createContext(keyHints());
 
 // The keys that work from anywhere in the review, which it gives what's in it.
+// Stryker disable next-line ObjectLiteral,StringLiteral: what reads them shows in the review, which gives its own.
 export const InReviewContext = createContext<InReview>({ submits: none, leaves: "Close" });
 
 // Whether the panel shows its strip of keys, as the settings say, and until they do, as they start.

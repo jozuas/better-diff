@@ -47,7 +47,10 @@ export type Pending =
   | { bar: "comment"; key: CommentKey; file: FileInto | undefined; isBack?: boolean }
   | ({ bar: IntoBar } & Into);
 
-export function sameFile(file: OpenFile | undefined, other: Pick<Open, "group" | "path">): boolean {
+export function sameFile<File extends OpenFile>(
+  file: File | undefined,
+  other: Pick<Open, "group" | "path">,
+): file is File {
   return file !== undefined && file.group === other.group && file.path === other.path;
 }
 
@@ -57,7 +60,7 @@ export function isListing({ shows }: FileInto, showing: Showing): boolean {
 }
 
 // Whether the view that shows is of the file, where it's to be opened.
-export function isOf(file: FileInto, showing: Showing): boolean {
+export function isOf(file: FileInto | undefined, showing: Showing): file is FileInto {
   return sameFile(file, showing.view) && isListing(file, showing);
 }
 

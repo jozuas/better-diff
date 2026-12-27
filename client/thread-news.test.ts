@@ -76,7 +76,7 @@ test("there's nothing new in a thread the viewer has answered in a reply that's 
   const pending = new Map([["waiting", 1]]);
 
   expect(newsOf(all, [], pending)).toStrictEqual(new Set(["silent", "answered"]));
-  expect(newsShown(all, seenAll, pending)).toStrictEqual(new Set());
+  expect(newsShown(all, seenAll, pending, [])).toStrictEqual(new Set());
 });
 
 test("a thread the viewer's been on is new again once someone's written in it since, and no other is for it", () => {
@@ -156,7 +156,7 @@ test("a thread that's held as new stays new, though the viewer's been on it, and
   expect(newsShown(all, seenAll, none, [{ ...held, isNew: false }])).toStrictEqual(
     new Set(["waiting"]),
   );
-  expect(newsShown(all, seenAll, none)).toStrictEqual(new Set(["waiting"]));
+  expect(newsShown(all, seenAll, none, [])).toStrictEqual(new Set(["waiting"]));
 });
 
 test("only the resolved ones' heading says how many of them there's something new in", () => {

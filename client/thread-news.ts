@@ -53,13 +53,11 @@ export function newsShown(
   read: Read | undefined,
   seen: readonly SeenThread[],
   answered: Answered,
-  held: readonly HeldThread[] = [],
+  held: readonly HeldThread[],
 ): ReadonlySet<string> {
-  const stillNew = new Set(held.flatMap((each) => (each.isNew ? [each.id] : [])));
-
   return newsOf(
     read,
-    seen.filter(({ thread }) => !stillNew.has(thread)),
+    seen.filter(({ thread }) => !held.some((each) => each.isNew && each.id === thread)),
     answered,
   );
 }

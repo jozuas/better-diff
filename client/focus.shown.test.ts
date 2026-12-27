@@ -35,6 +35,9 @@ test("a view that shows the file shows a comment it's asked to at once, leaving 
   const remove = add("thread:1");
 
   focus.showComment("thread:1", { ...file, shows: "commits" });
+
+  expect(done).toStrictEqual(["show thread:1"]);
+
   remove();
   add("thread:1");
   focus.shown(file, "commits");
@@ -73,6 +76,18 @@ test("a comment a view's asked to show shows as the diff adds it, whichever othe
   add("thread:2");
 
   expect(done).toStrictEqual(["show thread:2"]);
+});
+
+test("a comment that's being edited where it shows is left as it is when a view's asked to show it", () => {
+  const { done, focus, named } = recorded();
+
+  focus.shown(file, "commits");
+  focus.addComment(1, named("editor"));
+  focus.showComment(1, file);
+  focus.showComment(2, file);
+  focus.addComment(2, named("another"));
+
+  expect(done).toStrictEqual([]);
 });
 
 test("a view no longer shows a comment it was asked to once that's given up, which another asked for since isn't", () => {

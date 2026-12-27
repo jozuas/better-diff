@@ -14,6 +14,7 @@ import {
   commentedPaths,
   commentsByPath,
   keptPaths,
+  placedComment,
   threadsByPath,
   versionsByPath,
 } from "./placing";
@@ -160,6 +161,16 @@ test("the comments on a file show under the lines theirs are in its versions, or
     }),
   );
   expect(shown("b.txt")).toStrictEqual(underLines());
+});
+
+test("a comment is on another line, in another version too, as what it was: by its ID, with what it says, and finished or not", () => {
+  const comment = { ...commentOn(lines, 1, 7), body: "Why?" };
+  const inHead = { side: "old", line: 2, anchor: comment.anchor } as const;
+  const unfinished = { ...comment, unfinished: true } as const;
+  const versions: Versions = { head: lines, worktree: [] };
+
+  expect(placedComment(comment, versions)).toStrictEqual({ ...comment, ...inHead });
+  expect(placedComment(unfinished, versions)).toStrictEqual({ ...unfinished, ...inHead });
 });
 
 const target = commentOn(lines, 1);

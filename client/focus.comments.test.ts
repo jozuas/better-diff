@@ -27,8 +27,9 @@ test("keys move focus to a comment a diff shows at once, opening nothing", () =>
   focus.addComment(1, named("first"));
   focus.addComment(2, named("second"));
   focus.toComment(2, file, open);
+  focus.toComment(1, { group: "committed", path: "a", shows: "commits" }, open);
 
-  expect(done).toStrictEqual(["second"]);
+  expect(done).toStrictEqual(["second", "first"]);
   expect(focus.waiting()).toBe(false);
 });
 

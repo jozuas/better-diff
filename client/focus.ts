@@ -417,7 +417,7 @@ export function keyboardFocus(): KeyboardFocus {
         }
       }
 
-      if (pending?.bar === "comment" && pending.file !== undefined && isOf(pending.file, now)) {
+      if (pending?.bar === "comment" && isOf(pending.file, now)) {
         untilComment(pending.key, pending.file);
       }
 
