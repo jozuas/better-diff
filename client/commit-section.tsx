@@ -38,7 +38,7 @@ interface CommitSectionProps extends ListedSection {
   theme: PluginTheme;
 }
 
-// A group of commits: its heading, which shows all its commits' files, and while it's expanded,
+// A group of commits: its heading, which shows all its commits' files, from their top, and while it's expanded,
 // its commits' rows, the newest first, and the row that lists more of them, while it has more.
 // Once that row lists more with focus in it, focus moves to the commit above them, from which ↓
 // moves on to the first of them.
@@ -61,6 +61,7 @@ function CommitSection({
   const styles = useStyles(theme);
   const commitStyles = useCommitStyles(theme);
   const focus = useContext(KeyboardFocusContext);
+  const selects = headingSelects(section.group);
   // How many commits it listed as it was asked for more, until it lists more.
   const asked = useRef<number>(undefined);
   const moreFocused = useRef(false);
@@ -84,8 +85,11 @@ function CommitSection({
         shows="committed"
         files={undefined}
         open={open}
-        selects={headingSelects(section.group)}
-        onOpen={onOpen}
+        selects={selects}
+        onOpen={() => {
+          onOpen();
+          focus.showTop({ group: "committed", shows: selects });
+        }}
         expanded={expanded}
         onToggle={onToggle}
         onHeadingKey={stops.onHeadingKey}

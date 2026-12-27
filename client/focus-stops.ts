@@ -9,9 +9,11 @@ export interface Focusable {
   focus: () => void;
 }
 
-// A comment, a thread or a reply a diff shows, which scrolls to show it in the middle of the view as
-// it takes focus, or the box one's edited in.
+// A comment, a thread or a reply a diff shows, which scrolls to show it, with its line, as it takes
+// focus, or the box one's edited in.
 export interface ShownComment extends Focusable {
+  // Scrolls to show it so, leaving focus where it is.
+  show?: () => void;
   // Moves focus to it as once it's written, scrolling no further than to show it.
   back?: () => void;
 }

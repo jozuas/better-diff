@@ -6,6 +6,8 @@ import type { Selected } from "./tab-state";
 export interface Showing {
   view: Open;
   shows: Selected | undefined;
+  // Scrolls it to its top.
+  toTop?: (() => void) | undefined;
 }
 
 // What keys move focus into the view of: a group's, or without one any view, and what it's to show

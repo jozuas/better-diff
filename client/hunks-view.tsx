@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { restingView } from "./keyboard";
 import { SelectionBarLayer } from "./selection-bar";
 import { ShowBoxContext } from "./show-box";
+import type { UnderLine } from "./show-box";
 import { stopScrollAnchoring } from "./web";
 
 interface HunksViewProps {
@@ -16,8 +17,8 @@ interface HunksViewProps {
   scrolls: boolean;
   // Which of what's shown are bars, which stay at the view's top while they scroll on their own.
   bars: number[];
-  // Shows what's under a line, by its id.
-  onBox: (id: string) => void;
+  // Shows what's under a line.
+  onBox: (shown: UnderLine) => void;
   theme: PluginTheme;
   children: readonly ReactElement[];
 }

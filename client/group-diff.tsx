@@ -43,6 +43,7 @@ import { useSelectedLines } from "./text-selection";
 import {
   KeptPlaceContext,
   scrollToOffset,
+  scrollToTop,
   scrollUpTo,
   stopScrollAnchoring,
   useSettledFocus,
@@ -218,8 +219,12 @@ function GroupFiles({
   const barHeight = tallest(heights, listed);
   const placed = anyMeasured(heights, listed);
 
+  const toTop = useCallback(() => {
+    scrollToTop(view);
+  }, [view]);
+
   // Focus only moves into the view once it knows how far under the files' bars to show a hunk.
-  useLayoutEffect(() => (placed ? focus.shown(open, shows) : undefined));
+  useLayoutEffect(() => (placed ? focus.shown(open, shows, toTop) : undefined));
 
   const onHunkRun = useCallback(
     (top: string, hunkBarHeight: number) => {

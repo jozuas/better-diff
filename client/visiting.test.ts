@@ -17,15 +17,23 @@ afterEach(() => {
 const first: OpenFile = { group: "modified", path: "a.txt" };
 const second: OpenFile = { group: "staged", path: "b.txt" };
 
-// What moves focus in a panel, with what it's asked for noted: which comment or thread, of which file,
-// whether only the view of that file alone will do, and the files opened, as none of them shows.
+// What moves focus in a panel, with what it's asked for noted: which comment or thread to move to, of
+// which file, whether only the view of that file alone will do, which to show without, until when, and
+// the files opened, as none of them shows.
 function noted() {
   const done: unknown[] = [];
 
-  const focus: Pick<KeyboardFocus, "toComment"> = {
+  const focus: Pick<KeyboardFocus, "toComment" | "showComment"> = {
     toComment: (key, file, open, alone = false) => {
       done.push(["to", key, file, alone]);
       open();
+    },
+    showComment: (key, file) => {
+      done.push(["show", key, file]);
+
+      return () => {
+        done.push(["give up", key]);
+      };
     },
   };
 
@@ -208,15 +216,16 @@ test("focus stays where it is once another's shown that leaves it there, before 
 
   reveal(1, first, onOpen);
   reveal("thread:1", second, onOpen, false);
-  vi.runAllTimers();
+  vi.advanceTimersByTime(0);
 
   expect(done).toStrictEqual([
     ["open", first],
     ["open", second],
+    ["show", "thread:1", second],
   ]);
 });
 
-test("a thread the sidebar reaches shows in its diff, standing out for a moment, with focus left where it is", () => {
+test("a thread the sidebar reaches shows in its diff, which has as long to as it stands out for, with focus left where it is", () => {
   const { done, focus, onOpen } = noted();
 
   const reveal = revealer(focus, (revealing) => {
@@ -224,11 +233,17 @@ test("a thread the sidebar reaches shows in its diff, standing out for a moment,
   });
 
   reveal("thread:1", first, onOpen, false);
-  vi.runAllTimers();
+  vi.advanceTimersByTime(2999);
 
-  expect(done).toStrictEqual([
+  const shown = [
     ["open", first],
     ["revealing", "thread:1"],
-    ["revealing", undefined],
-  ]);
+    ["show", "thread:1", first],
+  ];
+
+  expect(done).toStrictEqual(shown);
+
+  vi.advanceTimersByTime(1);
+
+  expect(done).toStrictEqual([...shown, ["revealing", undefined], ["give up", "thread:1"]]);
 });

@@ -7,7 +7,7 @@ import type { OpenFile } from "./groups";
 import { inPlaces, visitAfter, visitFrom, visitOf } from "./review-keys";
 import type { Visitable, Visited } from "./review-keys";
 
-type Focus = Pick<KeyboardFocus, "toComment">;
+type Focus = Pick<KeyboardFocus, "toComment" | "showComment">;
 
 // Moves focus to the comment the change adds, once it shows, unless its key started it, `keyed`, as
 // focus goes back to its lines then.
@@ -40,7 +40,7 @@ export interface Visiting {
 // the files, if it's in one, or else from the one last visited, as while focus is still where it was
 // when it was asked to move to that, until that shows.
 export function visiting(
-  focus: Focus,
+  focus: Pick<Focus, "toComment">,
   now: () => Listed,
   focusedAt: () => FocusedAt | undefined,
 ): Visiting {
@@ -93,7 +93,7 @@ type Reveal = (
 
 // What shows a comment the review lists, or a thread the sidebar does, in its diff, and moves focus to it
 // once the review closes, which has focus until then: it stands out for a moment, as `onRevealing` is
-// told.
+// told, and the diff is waited for no longer than that to show one that's left focus where it is.
 export function revealer(focus: Focus, onRevealing: (revealing?: Revealing) => void): Reveal {
   let last: Revealing | undefined;
 
@@ -104,8 +104,14 @@ export function revealer(focus: Focus, onRevealing: (revealing?: Revealing) => v
     open(file);
     onRevealing(asked);
     setTimeout(() => {
-      if (focuses && last === asked) {
+      if (last !== asked) {
+        return;
+      }
+
+      if (focuses) {
         focus.toComment(key, file, () => {}, true);
+      } else {
+        setTimeout(focus.showComment(key, file), revealedFor);
       }
     }, 0);
     setTimeout(() => {

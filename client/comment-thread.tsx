@@ -16,6 +16,7 @@ import { PendingComment } from "./pending-comment";
 import { PullThreadCard } from "./pull-thread";
 import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
+import { LineAboveContext } from "./show-box";
 import type { Thread } from "./under-line";
 
 interface EditedCommentProps {
@@ -104,6 +105,8 @@ function NewComment({ editing, onLines, ...shown }: NewCommentProps): ReactEleme
 interface CommentThreadProps extends OnLines {
   // Undefined under a line that has none.
   thread: Thread | undefined;
+  // The line's, by its element's id.
+  line: string | undefined;
   // Where the line is among those of its file in the worktree.
   place: number | undefined;
   // How far from the left of the line its text starts.
@@ -120,6 +123,7 @@ interface ShownThreadProps extends CommentThreadProps {
 // or a right click, is theirs, rather than the lines'.
 function ShownThread({
   thread,
+  line,
   place = 0,
   onLines,
   linesOn,
@@ -139,12 +143,14 @@ function ShownThread({
       dataSet={{ ...commentsMark, ...lineMark(place) }}
       style={[styles.thread, { paddingLeft: indent }]}
     >
-      {thread.pullThreads.map((on) => (
-        <PullThreadCard key={on.thread.id} on={on} {...shown} />
-      ))}
-      {thread.comments.map((comment) => (
-        <ThreadComment key={comment.id} comment={comment} editing={thread.editing} {...shown} />
-      ))}
+      <LineAboveContext value={line}>
+        {thread.pullThreads.map((on) => (
+          <PullThreadCard key={on.thread.id} on={on} {...shown} />
+        ))}
+        {thread.comments.map((comment) => (
+          <ThreadComment key={comment.id} comment={comment} editing={thread.editing} {...shown} />
+        ))}
+      </LineAboveContext>
       <NewComment editing={thread.editing} onLines={onLines} review={review} theme={theme} />
     </View>
   );

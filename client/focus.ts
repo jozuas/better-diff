@@ -60,6 +60,9 @@ export interface KeyboardFocus extends TabFocus, RowFocus {
   // does. Where the diff shows without it, as a collapsed one does, focus moves to its first hunk, or
   // its file's bar if it has none, until the diff shows it.
   toComment: (key: CommentKey, file: FileInto, open: () => void, alone?: boolean) => void;
+  // Has the view of just the file show it, leaving focus where it is, once: at once while that shows it,
+  // or else once it does, unless the returned function is called before.
+  showComment: (key: CommentKey, file: FileInto) => () => void;
   // Moves focus to it, where it is in the view, once a diff shows it, or shows it again, as once it's
   // written, or an edit of it ends.
   backToComment: (key: CommentKey) => void;
@@ -95,7 +98,11 @@ export interface KeyboardFocus extends TabFocus, RowFocus {
   // Tells that the view of what's open shows, with its bars, once its diffs are read, or why they
   // can't be, and what it shows of what's selected in Commits, until the returned function is
   // called, as once it no longer does.
-  shown: (view: Open, shows?: Selected) => () => void;
+  // With what scrolls it to its top, where it can be asked to.
+  shown: (view: Open, shows?: Selected, toTop?: () => void) => () => void;
+  // Has the view asked for show its top, where it shows already, whatever else it was to show, or focus
+  // was to move to, once that shows.
+  showTop: (view: Into) => void;
   // Whether focus waits to move on: to the place held, once the action settles, or to a file keys
   // in the view opened past its bars, once it shows.
   waiting: () => boolean;
@@ -110,6 +117,8 @@ export function keyboardFocus(): KeyboardFocus {
   let held: number | undefined;
   let pending: Pending | undefined;
   let showing: Showing | undefined;
+  // What a view's to show, leaving focus where it is, once its diff shows it.
+  let unshown: { key: CommentKey; file: FileInto } | undefined;
 
   function abandon(): void {
     pending = undefined;
@@ -136,11 +145,19 @@ export function keyboardFocus(): KeyboardFocus {
     return file === undefined ? inOrder(stops)[0] : entry(file);
   }
 
-  // Moves focus to the first hunk of the file, whose diff shows, or its bar if it has none, until the
-  // diff shows the comment.
+  // Moves focus to the comment in the file's diff, which shows, or while that shows without it, to its
+  // first hunk, or its bar if it has none, until it shows it.
   function untilComment(key: CommentKey, file: OpenFile): void {
-    moveTo(entry(file));
-    pending = { bar: "comment", key, file: undefined };
+    const comment = comments.get(key);
+
+    pending = undefined;
+
+    if (comment === undefined) {
+      moveTo(entry(file));
+      pending = { bar: "comment", key, file: undefined };
+    } else {
+      comment.focus();
+    }
   }
 
   function backToComment(key: CommentKey): void {
@@ -189,6 +206,20 @@ export function keyboardFocus(): KeyboardFocus {
 
     if (from !== undefined) {
       cross(from, step, bar);
+    }
+  }
+
+  // Shows what the view's to show, where its diff shows it.
+  function showUnshown(): void {
+    if (unshown === undefined || showing === undefined || !isOf(unshown.file, showing)) {
+      return;
+    }
+
+    const comment = comments.get(unshown.key);
+
+    if (comment !== undefined) {
+      unshown = undefined;
+      comment.show?.();
     }
   }
 
@@ -262,6 +293,11 @@ export function keyboardFocus(): KeyboardFocus {
         toComment(comment, isBack);
       }
 
+      if (unshown?.key === key) {
+        unshown = undefined;
+        comment.show?.();
+      }
+
       return () => {
         if (comments.get(key) === comment) {
           comments.delete(key);
@@ -270,18 +306,25 @@ export function keyboardFocus(): KeyboardFocus {
     },
     toComment: (key, file, open, alone = false) => {
       const inFile = showing !== undefined && isOf(file, showing);
-      const comment = alone && !inFile ? undefined : comments.get(key);
 
-      pending = undefined;
-
-      if (comment !== undefined) {
-        comment.focus();
-      } else if (inFile) {
+      if (inFile || (!alone && comments.has(key))) {
         untilComment(key, file);
       } else {
         pending = { bar: "comment", key, file };
         open();
       }
+    },
+    showComment: (key, file) => {
+      const asked = { key, file };
+
+      unshown = asked;
+      showUnshown();
+
+      return () => {
+        if (unshown === asked) {
+          unshown = undefined;
+        }
+      };
     },
     backToComment,
     stayOnComment,
@@ -342,10 +385,19 @@ export function keyboardFocus(): KeyboardFocus {
       );
     },
     waiting: () => held !== undefined || crossing(pending),
-    shown: (view, shows) => {
-      const now = { view, shows };
+    showTop: (view) => {
+      pending = undefined;
+      unshown = undefined;
+
+      if (showing !== undefined && isInto(view, showing)) {
+        showing.toTop?.();
+      }
+    },
+    shown: (view, shows, toTop) => {
+      const now = { view, shows, toTop };
 
       showing = now;
+      showUnshown();
 
       if (pending?.bar === "last" || pending?.bar === "entry") {
         const { file, bar } = pending;

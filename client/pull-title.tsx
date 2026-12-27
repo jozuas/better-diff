@@ -51,7 +51,7 @@ interface PullTitleProps {
 }
 
 // The bar at the top of the pull request's tab: its number, and its title once it's read, cut short at
-// its end, and whole once the pointer rests on it. Pressed, it shows all of the pull request.
+// its end, and whole once the pointer rests on it. Pressed, it shows all of the pull request, from its overview.
 export function PullTitle({
   pullRequest,
   read,
@@ -103,7 +103,10 @@ export function PullTitle({
         label={whole}
         hints={() => pullHintsIn.bar(read !== undefined, onMac())}
         style={styles.title}
-        onPress={onOverview}
+        onPress={() => {
+          onOverview();
+          keyboard.showTop({ group: "committed", shows: "commits" });
+        }}
       >
         {({ hovered: over, pressed }) => (
           <>

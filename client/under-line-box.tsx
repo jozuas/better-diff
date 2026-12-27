@@ -23,7 +23,7 @@ import { visitMark } from "./marked";
 import type { LinesOn } from "./marked-lines";
 import type { PointerHandlers } from "./pointed";
 import { threadKey } from "./pull-threads";
-import { ShowBoxContext } from "./show-box";
+import { LineAboveContext, ShowBoxContext } from "./show-box";
 import { ThreadFocusContext } from "./thread-focus";
 import type { Revealing } from "./visiting";
 
@@ -105,7 +105,7 @@ function Marking({ on, shown, stands }: MarkingProps): ReactElement | null {
 const edges = { comment: "unsent", thread: "sent" } as const;
 
 // Around a comment, a reply or a thread, under its line, which keys move focus to, and which has keys
-// of its own then. What the view's been asked to show stands out, and the view scrolls to show it.
+// of its own then. What the view's been asked to show stands out.
 export function UnderLineBox<In extends "comment" | "thread">({
   shown,
   label,
@@ -124,35 +124,33 @@ export function UnderLineBox<In extends "comment" | "thread">({
   const id = useId();
   const focus = useContext(KeyboardFocusContext);
   const showBox = useContext(ShowBoxContext);
+  const line = useContext(LineAboveContext);
   const { focused, handlers } = useBarFocus(id);
   const revealed = revealing?.key === shown;
   const { stands, pointer } = useStanding(focused);
 
-  useLayoutEffect(
-    () =>
-      focus.addComment(shown, {
-        focus: () => {
-          box.current?.focus();
-          showBox(id);
-        },
-        back: () => {
-          box.current?.focus();
-        },
-      }),
-    [focus, shown, box, id, showBox],
-  );
+  useLayoutEffect(() => {
+    function show(): void {
+      showBox({ box: id, line });
+    }
+
+    return focus.addComment(shown, {
+      focus: () => {
+        box.current?.focus();
+        show();
+      },
+      back: () => {
+        box.current?.focus();
+      },
+      show,
+    });
+  }, [focus, shown, box, id, line, showBox]);
 
   useMovesOn(id, () => {
     if (!focus.stayOnComment(shown)) {
       onGone();
     }
   });
-
-  useLayoutEffect(() => {
-    if (revealed) {
-      showBox(id);
-    }
-  }, [revealed, id, showBox]);
 
   useCommands(id, place, onCommand);
 
