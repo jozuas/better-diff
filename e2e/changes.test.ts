@@ -5,7 +5,7 @@ import { commitTenLines, move, tenLines } from "../test/renames";
 import { commitAll, deleteFile, runGit, writeFile, writeSymlink } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { headingOf } from "./keyboard";
-import { box, button, group, line, openFile, row } from "./panel";
+import { box, button, group, line, openFile, row, rowsOf } from "./panel";
 
 test("changed files are grouped as modified, untracked and staged files, with how many each has", async ({
   app,
@@ -24,10 +24,9 @@ test("changed files are grouped as modified, untracked and staged files, with ho
   await app.openPanel();
 
   await expect(group(page, "MODIFIED FILES (1)")).toHaveText(["modified.txt"]);
-  await expect(group(page, "UNTRACKED FILES (2)")).toHaveText([
-    "dir/untracked.txt",
-    "untracked.txt",
-  ]);
+  await expect(group(page, "UNTRACKED FILES (2)")).toHaveText(
+    rowsOf("dir/untracked.txt", "untracked.txt"),
+  );
   await expect(group(page, "STAGED FILES (1)")).toHaveText(["staged.txt"]);
 });
 

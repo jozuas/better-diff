@@ -6,6 +6,7 @@ import {
   headingLabel,
   isMarked,
   lapsedFiles,
+  lapsedSaid,
   markedFiles,
   markingText,
   reviewedAs,
@@ -154,6 +155,15 @@ test.each([
     staged: [],
     committed: [],
   });
+});
+
+test("a file that has changed since it was marked says so, and no other says anything", () => {
+  expect(([undefined, "unmarked", "reviewed", "changed"] as const).map(lapsedSaid)).toStrictEqual([
+    undefined,
+    undefined,
+    undefined,
+    "Changed since you reviewed it",
+  ]);
 });
 
 test("a file is reviewed, changed since it was, or neither, if it can be marked", () => {

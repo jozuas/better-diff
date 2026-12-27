@@ -1,6 +1,6 @@
 import { commitAll, runGit, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
-import { button, group, line, openFile } from "./panel";
+import { button, group, line, openFile, rowsOf } from "./panel";
 
 // Two modified files, one in src, an untracked one in src, and a staged one.
 function changeFour(repository: string): void {
@@ -25,8 +25,8 @@ test("typing in the filter hides the files whose path doesn't have it, whatever 
   await app.openPanel();
   await page.getByRole("textbox", { name: "Filter files" }).pressSequentially("SRC");
 
-  await expect(group(page, "MODIFIED FILES (1 of 2)")).toHaveText(["src/app.ts"]);
-  await expect(group(page, "UNTRACKED FILES (1)")).toHaveText(["src/new.ts"]);
+  await expect(group(page, "MODIFIED FILES (1 of 2)")).toHaveText(rowsOf("src/app.ts"));
+  await expect(group(page, "UNTRACKED FILES (1)")).toHaveText(rowsOf("src/new.ts"));
   await expect(page.getByRole("heading", { name: "STAGED FILES (0 of 1)" })).toBeVisible();
   await expect(group(page, "STAGED FILES (0 of 1)")).toHaveCount(0);
 });
@@ -43,11 +43,13 @@ test("clearing the filter with the × on its right shows every file again", asyn
   const filter = page.getByRole("textbox", { name: "Filter files" });
 
   await filter.pressSequentially("readme");
-  await expect(group(page, "MODIFIED FILES (1 of 2)")).toHaveText(["docs/readme.md"]);
+  await expect(group(page, "MODIFIED FILES (1 of 2)")).toHaveText(rowsOf("docs/readme.md"));
   await button(page, "Clear filter").click();
 
   await expect(filter).toHaveValue("");
-  await expect(group(page, "MODIFIED FILES (2)")).toHaveText(["docs/readme.md", "src/app.ts"]);
+  await expect(group(page, "MODIFIED FILES (2)")).toHaveText(
+    rowsOf("docs/readme.md", "src/app.ts"),
+  );
   await expect(group(page, "STAGED FILES (1)")).toHaveText(["other.txt"]);
   await expect(button(page, "Clear filter")).toBeHidden();
 });
@@ -60,13 +62,15 @@ test("deleting the filter's letters shows every file again", async ({ app, page,
   const filter = page.getByRole("textbox", { name: "Filter files" });
 
   await filter.pressSequentially("app");
-  await expect(group(page, "MODIFIED FILES (1 of 2)")).toHaveText(["src/app.ts"]);
+  await expect(group(page, "MODIFIED FILES (1 of 2)")).toHaveText(rowsOf("src/app.ts"));
   await filter.press("Backspace");
   await filter.press("Backspace");
   await filter.press("Backspace");
 
-  await expect(group(page, "MODIFIED FILES (2)")).toHaveText(["docs/readme.md", "src/app.ts"]);
-  await expect(group(page, "UNTRACKED FILES (1)")).toHaveText(["src/new.ts"]);
+  await expect(group(page, "MODIFIED FILES (2)")).toHaveText(
+    rowsOf("docs/readme.md", "src/app.ts"),
+  );
+  await expect(group(page, "UNTRACKED FILES (1)")).toHaveText(rowsOf("src/new.ts"));
 });
 
 test("once the open file leaves its group, the view moves on to the next file in it the filter shows", async ({

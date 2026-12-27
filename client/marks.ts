@@ -105,6 +105,11 @@ export function markingText(
   return paths.every((path) => marked[group]?.has(path) === true) ? "Unmark" : "Reviewed";
 }
 
+// What's said of a file that has changed since it was marked.
+export function lapsedSaid(reviewed: Reviewed | undefined): string | undefined {
+  return reviewed === "changed" ? reviewedSaid.changed : undefined;
+}
+
 // How many of the files, of those that can be marked, are, once any is or was before it changed.
 export function countSaid(files: readonly (Reviewed | undefined)[]): string | undefined {
   const markable = files.filter((file) => file !== undefined);

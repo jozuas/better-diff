@@ -13,7 +13,7 @@ import {
 } from "./commits";
 import { expect, test } from "./fixtures";
 import { fileBar, heading, headingOf, status } from "./keyboard";
-import { button, group, line, openFile, row } from "./panel";
+import { button, group, line, openFile, row, rowsOf } from "./panel";
 
 // Commits `a.txt`, `b.txt` and `src/c.txt` on the branch, each changed or added.
 function commitThree(repository: string): void {
@@ -146,7 +146,7 @@ test("the filter is in Files, and filters COMMITTED FILES, and its view, and onl
   await expect(committedBars(page)).toHaveCount(3);
   await page.getByRole("textbox", { name: "Filter files" }).fill("C.TXT");
 
-  await expect(group(page, "COMMITTED FILES (1 of 3)")).toHaveText(["src/c.txt"]);
+  await expect(group(page, "COMMITTED FILES (1 of 3)")).toHaveText(rowsOf("src/c.txt"));
   await expect(committedBars(page)).toHaveCount(1);
   await expect(fileBar(page, "COMMITTED src/c.txt")).toBeVisible();
 
@@ -216,7 +216,9 @@ test("staging the last unstaged file moves the view on to it in STAGED FILES, ne
   runGit(repository, ["commit", "--quiet", "--message", "Change b"]);
 
   await expect(fileBar(page, "COMMITTED b.txt")).toBeVisible();
-  await expect(group(page, "COMMITTED FILES (3)")).toHaveText(["a.txt", "b.txt", "src/c.txt"]);
+  await expect(group(page, "COMMITTED FILES (3)")).toHaveText(
+    rowsOf("a.txt", "b.txt", "src/c.txt"),
+  );
   await expect(committedBars(page)).toHaveCount(1);
   expect(status(repository)).toBe("");
 });

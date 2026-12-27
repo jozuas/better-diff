@@ -2,6 +2,8 @@ import { rangeNumbers } from "./comments";
 import type { CommentTarget } from "./comments";
 import type { ThreadSection } from "./groups";
 import { versionOf } from "./numbering";
+import { pathParts } from "./path-parts";
+import type { PathParts } from "./path-parts";
 import { unresolvedOf } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
 import {
@@ -41,24 +43,16 @@ function lineAfter(listed: Pick<ListedThread, "target">): string {
   return line === undefined ? "" : `:${line}`;
 }
 
-// The end of a file's name that shows where the name's cut short, eight characters with their accents, so
-// that what kind of file it is does, as "….test.ts" does. With the spaces before it, as text cut short
-// shows none at its end.
-const nameEnd = /\s*(?:\P{Mark}\p{Mark}*){1,8}$/u;
-
 // The parts of where a thread is: how its file's name starts, which is cut short where there's no room for
 // it, how that ends, and its line, or lines, once they're known, where it's on any.
-interface WhereParts {
-  start: string;
-  end: string;
+interface WhereParts extends Omit<PathParts, "folders"> {
   line: string;
 }
 
 export function whereParts(listed: Pick<ListedThread, "target" | "path">): WhereParts {
-  const name = listed.path.slice(listed.path.lastIndexOf("/") + 1);
-  const start = name.replace(nameEnd, "");
+  const { start, end } = pathParts(listed.path);
 
-  return { start, end: name.slice(start.length), line: lineAfter(listed) };
+  return { start, end, line: lineAfter(listed) };
 }
 
 // The same, as one.

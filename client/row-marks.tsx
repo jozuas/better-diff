@@ -5,7 +5,7 @@ import { Text, View } from "react-native";
 import type { TextStyle } from "react-native";
 
 import { Description } from "./announcements";
-import { reviewedSaid } from "./marks";
+import { lapsedSaid, reviewedSaid } from "./marks";
 import type { Reviewed } from "./marks";
 import { fileDescribed } from "./pending-said";
 import { pendingLabel } from "./review-list";
@@ -48,11 +48,13 @@ function ReviewedMark({ reviewed, styles, theme }: ReviewedMarkProps): ReactElem
     );
   }
 
-  return reviewed === "changed" ? (
-    <View accessibilityRole="image" accessibilityLabel={reviewedSaid.changed} style={styles.lapsed}>
+  const lapsed = lapsedSaid(reviewed);
+
+  return lapsed === undefined ? null : (
+    <View accessibilityRole="image" accessibilityLabel={lapsed} style={styles.lapsed}>
       <View style={styles.dot} />
     </View>
-  ) : null;
+  );
 }
 
 interface RowMarksProps extends PendingProps, ReviewedMarkProps {

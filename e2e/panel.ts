@@ -13,6 +13,12 @@ export function row(page: Page, heading: string, path: string): Locator {
   });
 }
 
+// What the rows of the files at the paths say, with the marks that have folders read from left to right,
+// though they're cut short at their start.
+export function rowsOf(...paths: readonly string[]): string[] {
+  return paths.map((path) => path.replace(/^.*\//su, "\u200E$&\u200E"));
+}
+
 export async function openFile(page: Page, heading: string, path: string): Promise<void> {
   await row(page, heading, path).getByRole("button", { name: path, exact: true }).click();
 }

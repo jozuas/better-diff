@@ -15,7 +15,7 @@ import type { Ignoring } from "./ignore-prompt";
 import { restingView } from "./keyboard";
 import type { CommandIn } from "./keymap";
 import type { Point } from "./menu";
-import type { StopHandlers } from "./sidebar-rows";
+import type { StopHandlers } from "./stop-handlers";
 
 const styles = StyleSheet.create({
   // All the room under the filter.

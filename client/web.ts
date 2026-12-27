@@ -13,9 +13,12 @@ interface PageElement {
   readonly tagName: string;
   readonly isContentEditable: boolean;
   readonly parentElement: PageElement | null;
+  readonly previousElementSibling: PageElement | null;
   closest: (selectors: string) => PageElement | null;
   scrollTop: number;
   readonly clientHeight: number;
+  readonly clientWidth: number;
+  readonly scrollWidth: number;
   readonly style: {
     cursor: string;
     outlineOffset: string;
@@ -321,9 +324,17 @@ export function overlayId(id: string): string {
   return `${overlay}${id}`;
 }
 
+// Whether any of the text in the element with the id is cut short.
+export function isCut(id: string): boolean {
+  const element = Platform.OS === "web" ? document.querySelector(`#${CSS.escape(id)}`) : null;
+  const texts = element?.querySelectorAll("[dir]") ?? [];
+
+  return [...texts].some(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth);
+}
+
 // The width the element with the id takes to show all of its content, unwrapped and uncut, as it
 // does without a width of its own, and each of its rows' content beside what's laid over the row's
-// end rather than under it. Null without a page to measure it on.
+// end, right after it on the page, rather than under it. Null without a page to measure it on.
 export function fittingWidth(id: string): number | null {
   const element = Platform.OS === "web" ? document.querySelector(`#${CSS.escape(id)}`) : null;
 
@@ -332,11 +343,16 @@ export function fittingWidth(id: string): number | null {
   }
 
   const rows = [...element.querySelectorAll(`[id^="${overlay}"]`)].flatMap((laid) => {
-    const row = laid.parentElement;
+    const row = laid.previousElementSibling;
 
-    return row === null
-      ? []
-      : [{ row, padding: row.style.paddingRight, room: laid.getBoundingClientRect().width }];
+    if (row === null) {
+      return [];
+    }
+
+    const { left, width } = row.getBoundingClientRect();
+    const room = left + width - laid.getBoundingClientRect().left;
+
+    return [{ row, padding: row.style.paddingRight, room }];
   });
 
   const { width } = element.style;

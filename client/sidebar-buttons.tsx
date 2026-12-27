@@ -9,6 +9,7 @@ import { buttonLook, sidebarButtonName } from "./actions";
 import type { Controls, IconAction } from "./actions";
 import { Asked } from "./announcements";
 import type { Target } from "./apply";
+import { Extent } from "./extent";
 import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
 import type { Place } from "./keymap";
@@ -22,18 +23,21 @@ import { onMac, overlayId } from "./web";
 // What hears the pointer and focus coming into a row and leaving it.
 type RevealHandlers = Pick<PressableProps, "onHoverIn" | "onHoverOut" | "onFocus" | "onBlur">;
 
+// How much of each side of a row its focus ring takes.
+const ringed = 2;
+
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
 
   return useMemo(
     () =>
       StyleSheet.create({
-        // Over the end of the row, taking no room from what it shows, within its focus ring.
+        // Over the end of the row, within its focus ring.
         buttons: {
           position: "absolute",
-          top: 2,
-          bottom: 2,
-          right: 2,
+          top: ringed,
+          bottom: ringed,
+          right: ringed,
           flexDirection: "row",
           alignItems: "center",
           gap: 2,
@@ -156,6 +160,8 @@ interface SidebarButtonsProps {
   onRun: (() => void) | undefined;
   // Plain and selected hide them.
   look: Look;
+  // Hears how much of the row's end they take while they show, for what the row shows to leave them that.
+  onTaken?: (taken: number) => void;
   // The row's background, which they cover the end of the row with while they show.
   background: StyleProp<ViewStyle>;
   controls: Controls;
@@ -174,6 +180,7 @@ export function SidebarButtons({
   path,
   onRun,
   look,
+  onTaken,
   background,
   controls,
   reveal,
@@ -189,6 +196,12 @@ export function SidebarButtons({
       pointerEvents={hidden ? "none" : "auto"}
       style={[styles.buttons, !hidden && background]}
     >
+      <Extent
+        heard={!hidden}
+        onWidth={(width) => {
+          onTaken?.(width + ringed);
+        }}
+      />
       {actions.map((action) => (
         <SidebarButton
           key={action.operation}

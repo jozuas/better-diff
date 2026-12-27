@@ -4,7 +4,7 @@ import { z } from "zod";
 import { runGit, writeFile } from "../test/repository";
 import { branchOff, commitFile, showTab } from "./commits";
 import { expect, test } from "./fixtures";
-import { box, button, dragBy, dragFrom, group, openFile, row } from "./panel";
+import { box, button, dragBy, dragFrom, group, openFile, row, rowsOf } from "./panel";
 
 test("dragging the separator between the file list and the diff resizes the file list, which keeps its width in the tab", async ({
   app,
@@ -85,10 +85,10 @@ test("the separator can be grabbed a few pixels either side of its line", async 
 
 // Whether the file list cuts the path short, to fit the row it's in.
 async function cutShort(page: Page, path: string): Promise<boolean> {
-  const text = JSON.stringify(`[aria-label="${path}"] [dir="auto"]`);
+  const texts = JSON.stringify(`[aria-label="${path}"] [dir="auto"]`);
 
   const cut = await page.evaluate(
-    `(() => { const text = document.querySelector(${text}); return text.scrollWidth > text.clientWidth; })()`,
+    `[...document.querySelectorAll(${texts})].some((text) => text.scrollWidth > text.clientWidth)`,
   );
 
   return z.boolean().parse(cut);
@@ -107,7 +107,7 @@ test("double-clicking the separator fits the file list to its longest path", asy
 
   const separator = page.getByRole("separator", { name: "File list width" });
 
-  await expect(group(page, "UNTRACKED FILES (1)")).toHaveText([path]);
+  await expect(group(page, "UNTRACKED FILES (1)")).toHaveText(rowsOf(path));
   expect(await cutShort(page, path)).toBe(true);
 
   await separator.dblclick();
@@ -145,27 +145,25 @@ test("double-clicking the separator fits the file list to a path beside its row'
   await app.openPanel();
   await openFile(page, "UNTRACKED FILES (1)", path);
 
-  const text = `[aria-label="${path}"] [dir="auto"]`;
+  const name = row(page, "UNTRACKED FILES (1)", path).getByText("name.txt", { exact: true });
+  const deleteButton = button(page, `Delete ${path}`);
 
-  const deleteButton = row(page, "UNTRACKED FILES (1)", path).getByRole("button", {
-    name: `Delete ${path}`,
-  });
-
-  const before = await box(deleteButton);
-
-  expect(await textEnd(page, text)).toBeGreaterThan(before.x);
+  expect(await cutShort(page, path)).toBe(true);
 
   await page.getByRole("separator", { name: "File list width" }).dblclick();
 
   await expect
     .poll(async () => {
-      const end = await textEnd(page, text);
-      const after = await box(deleteButton);
+      const cut = await cutShort(page, path);
 
-      return end <= after.x;
+      return cut;
     })
-    .toBe(true);
-  expect(await cutShort(page, path)).toBe(false);
+    .toBe(false);
+
+  const { x, width } = await box(name);
+  const after = await box(deleteButton);
+
+  expect(x + width).toBeLessThanOrEqual(after.x);
 });
 
 test("double-clicking the separator narrows the file list to fit a group's heading beside its buttons", async ({

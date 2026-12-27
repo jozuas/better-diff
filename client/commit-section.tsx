@@ -19,10 +19,10 @@ import { restingView } from "./keyboard";
 import { apartText, missingText, PullApartContext } from "./pull-apart";
 import { sinceReviewText, uncommittedText } from "./selecting";
 import { GroupHeading } from "./sidebar-rows";
-import type { StopHandlers } from "./sidebar-rows";
 import { sinceReviewRow, uncommittedRow } from "./sidebar-stops";
 import { useStyles } from "./sidebar-styles";
 import { LastSinceContext } from "./since-review";
+import type { StopHandlers } from "./stop-handlers";
 import type { Selected } from "./tab-state";
 
 interface CommitSectionProps extends ListedSection {

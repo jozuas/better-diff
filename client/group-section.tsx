@@ -9,8 +9,8 @@ import type { Open, Repositories, SidebarGroup } from "./groups";
 import { countSaid, MarksContext, reviewedAs } from "./marks";
 import { pendingOn } from "./review-list";
 import { FileRow, GroupHeading } from "./sidebar-rows";
-import type { StopHandlers } from "./sidebar-rows";
 import { useStyles } from "./sidebar-styles";
+import type { StopHandlers } from "./stop-handlers";
 
 interface GroupSectionProps {
   group: SidebarGroup;

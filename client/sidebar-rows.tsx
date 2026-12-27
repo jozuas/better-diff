@@ -9,26 +9,23 @@ import type { Controls } from "./actions";
 import { FileLabel } from "./file-label";
 import { KeyboardFocusContext } from "./focus";
 import { isOpen, isReached } from "./groups";
-import type { GroupName, Open, OpenFile, SectionName } from "./groups";
+import type { GroupName, Open, SectionName } from "./groups";
 import { Hoverable } from "./hoverable";
 import { handled, heard } from "./key-events";
 import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands, useContextMenu, useKeys } from "./keyboard";
-import type { CommandIn } from "./keymap";
 import { fileMark } from "./marked";
-import { headingLabel } from "./marks";
+import { headingLabel, lapsedSaid } from "./marks";
 import type { Reviewed } from "./marks";
-import type { Point } from "./menu";
-import { lookOf } from "./reveal";
+import { lookOf, showsButtons } from "./reveal";
 import { RowHints } from "./row-hints";
 import { ReviewedCount, RowMarks } from "./row-marks";
 import { withShift } from "./shift";
 import { SidebarButtons } from "./sidebar-buttons";
 import { groupBar, rowBar } from "./sidebar-keys";
-import type { HeadingKeys, RowKeys } from "./sidebar-keys";
-import type { SidebarStop } from "./sidebar-stops";
 import type { SidebarStyles as Styles } from "./sidebar-styles";
+import type { StopHandlers } from "./stop-handlers";
 import type { Selected } from "./tab-state";
 import { onMac, pointUnder, useInsetFocusRing } from "./web";
 
@@ -57,21 +54,6 @@ function useReveal() {
       },
     },
   };
-}
-
-// What the sidebar's rows and headings hear things with, each with the row's file or the heading's
-// group.
-export interface StopHandlers {
-  // Hears whether Shift was held.
-  onPress: (file: OpenFile, shift: boolean) => void;
-  // Hear each command a key gives with focus in a file's row, or a group's heading, and whether the
-  // key is held down, and say whether they did anything with it.
-  onRowKey: (command: CommandIn<"row">, row: RowKeys, repeat: boolean) => boolean;
-  onHeadingKey: (command: CommandIn<"heading">, heading: HeadingKeys, repeat: boolean) => boolean;
-  // Hears where the row's menu opens, as where it was right-clicked.
-  onMenu: (file: OpenFile, point: Point) => void;
-  // Hears that an action runs from the row or heading while focus is in it.
-  onHold: (stop: SidebarStop) => void;
 }
 
 interface FileRowProps extends Omit<StopHandlers, "onHeadingKey"> {
@@ -119,6 +101,7 @@ function RowOfFile({
   const said = useId();
   const focus = useContext(KeyboardFocusContext);
   const actions = rowActions(open, file, kind);
+  const [taken, setTaken] = useState(0);
 
   const buttonRef = useRef<View>(null);
 
@@ -179,13 +162,18 @@ function RowOfFile({
         accessibilityLabel={path}
         aria-describedby={said}
         accessibilityState={{ selected: opened }}
-        style={[styles.row, styles[look]]}
+        style={[styles.row, styles[look], showsButtons(look) && { paddingRight: taken }]}
         onPress={(event) => {
           onPress(file, withShift(event));
         }}
         {...reveal}
       >
-        <FileLabel path={path} style={[styles.path, look === "plain" && styles.dimmedPath]}>
+        <FileLabel
+          path={path}
+          note={lapsedSaid(reviewed)}
+          style={[styles.path, look === "plain" && styles.dimmedPath]}
+          theme={theme}
+        >
           <RowMarks id={said} count={pending} reviewed={reviewed} styles={styles} theme={theme} />
         </FileLabel>
       </Pressable>
@@ -195,6 +183,7 @@ function RowOfFile({
         level="part"
         onRun={bar.onRun}
         look={look}
+        onTaken={setTaken}
         background={styles[look]}
         controls={controls}
         reveal={reveal}
