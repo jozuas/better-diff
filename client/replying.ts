@@ -133,7 +133,7 @@ export function showsFolded(
 // workspace, or an edit, which `resolves` its thread, while it has just the comments given, by their
 // IDs, or doesn't, and which answers all that's in that, where it's given, or where what it edits doesn't
 // say what it said any more, a new one, unfinished.
-export function replySaved(
+function replySaved(
   replies: readonly Reply[],
   { pullRequest, thread, id, said }: Replying,
   text: string,

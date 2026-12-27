@@ -1,5 +1,7 @@
-import { replyDeleted, replySaved, replySetAside } from "../client/replying";
+import { repliesOf, replyDeleted, replySetAside } from "../client/replying";
+import type { Replying } from "../client/replying";
 import type { WrittenReplies } from "../client/workspace-replies";
+import type { Reply, ReplyChange } from "../shared/replies";
 import { replyOf } from "./replies";
 import type { Done } from "./reviewing";
 
@@ -11,6 +13,29 @@ export interface DoingReplies {
 }
 
 const { nothing } = { nothing: undefined };
+
+// What the user's saving of what's written of a reply changes, as its box does.
+function saved(replies: readonly Reply[], replying: Replying, text: string): ReplyChange[] {
+  const changes: ReplyChange[] = [];
+
+  repliesOf(
+    {
+      replies,
+      onChange: (...made) => {
+        changes.push(...made);
+      },
+    },
+    nothing,
+    {
+      replying,
+      box: { written: () => text, onWrite: () => {}, asks: false, onCancel: () => {} },
+      onStart: () => {},
+      onEnd: () => {},
+    },
+  ).onSave(text);
+
+  return changes;
+}
 
 // Has the user do it, with a text of its own by its number, and gives what comes of it.
 export function replied(
@@ -32,9 +57,8 @@ export function replied(
 
   if (kind === "add") {
     const writing = { pullRequest, thread, id: nothing, said: "", where };
-    const made = replySaved(replies, writing, text, { resolves: nothing });
 
-    void change(...(made === undefined ? [] : [made]));
+    void change(...saved(replies, writing, text));
 
     return { gone: [], made: [text] };
   }
@@ -50,10 +74,9 @@ export function replied(
   }
 
   const writing = { ...picked, said: picked.body, where };
-  const set = replySetAside(replies, writing, text);
-  const saved = replySaved(replies, writing, text, { resolves: nothing });
+  const written = kind === "setAside" ? replySetAside : saved;
 
-  void change(...(kind === "setAside" || saved === undefined ? set : [saved]));
+  void change(...written(replies, writing, text));
 
   return { gone: [picked.body], made: [text] };
 }
