@@ -271,7 +271,7 @@ test("a thread the agent refuses says why, and its note is there to send again",
   await page.keyboard.type("Keep the API");
   await saveWithEnter(page);
 
-  await expect(page.getByText("Couldn't send the thread: Refused.", { exact: true })).toBeVisible();
+  await expect(threadOf(page, "grace")).toContainText("Couldn't send the thread: Refused.");
   await expect(threadOf(page, "grace")).toBeFocused();
   await expect(threadOf(page, "grace")).not.toContainText("Refusing");
 

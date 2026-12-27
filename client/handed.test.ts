@@ -8,7 +8,7 @@ import { agentNow, handedOne, known, knownOf, listed, reader } from "../test/han
 import { pullThread, threadComment } from "../test/pull-threads";
 import { saidWhole } from "./agent-said";
 import type { AgentNow } from "./comments";
-import { agentsRead, agentsToRead, describedBy, handedOf, withAgentsSince } from "./handed";
+import { agentsRead, agentsToRead, handedOf, withAgentsSince } from "./handed";
 import type { AgentsNow } from "./handed";
 import { listedThreads } from "./pull-threads";
 import { lastOf } from "./thread-turns";
@@ -220,15 +220,6 @@ test("the agents read are told by their IDs, those the host no longer has too, b
   expect([...agentsRead(toRead, [now, undefined, null])]).toStrictEqual([
     ["a1", now],
     ["a3", null],
-  ]);
-});
-
-test("a thread's described by what's said of the agent it was last sent to, while there's something to say", () => {
-  const { notes } = knownOf();
-
-  expect(["t1", "t2"].map((id) => describedBy(notes, { id }, "note"))).toStrictEqual([
-    "note",
-    undefined,
   ]);
 });
 

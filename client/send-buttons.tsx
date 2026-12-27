@@ -13,6 +13,7 @@ import { chordOf } from "./keymap";
 import { SendsThreadsContext } from "./send-context";
 import { nameTip, shortcutText } from "./shortcuts";
 import { TextButton } from "./text-button";
+import { sentSaid } from "./unsent";
 import { onMac } from "./web";
 
 interface SendButtonProps {
@@ -51,36 +52,16 @@ export function SendListedThread({ onSend, theme }: SendButtonProps): ReactEleme
   );
 }
 
-interface SendUnresolvedProps extends Pick<SendButtonProps, "theme"> {
-  // Whether the pull request's the viewer's own.
-  isOwn: boolean;
-}
-
-// Sends the pull request's threads that aren't resolved to an agent, but for those one has, over the
-// list of them, while there's one.
-export function SendUnresolved({ isOwn, theme }: SendUnresolvedProps): ReactElement | null {
-  const { all, onSendAll } = useContext(SendsThreadsContext);
-
-  return all.threads.length === 0 ? null : (
-    <TextButton
-      label={all.label}
-      accessibilityLabel={all.label}
-      look={sendAllLook(all, isOwn)}
-      disabled={false}
-      onPress={onSendAll}
-      shortcut={shortcutText(chordOf("panel", "sendThreads", onMac()), onMac())}
-      theme={theme}
-    />
-  );
-}
-
-function useNoteStyles(theme: PluginTheme) {
+function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
 
   return useMemo(
     () =>
       StyleSheet.create({
-        note: { flexDirection: "row", alignItems: "center", flexShrink: 1, gap: 4 },
+        all: { flexShrink: 1, alignItems: "flex-start", gap: 6 },
+        sent: { flexShrink: 1, gap: 2 },
+        note: { flexDirection: "row", alignItems: "center", gap: 4 },
+        why: { fontSize: fonts.small, color: theme.colors.statusDanger },
         text: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
         says: { flexDirection: "row", flexShrink: 1, minWidth: 0 },
         title: { flexShrink: 1 },
@@ -91,19 +72,62 @@ function useNoteStyles(theme: PluginTheme) {
   );
 }
 
+interface WhyProps {
+  // What says why, if there's something to say.
+  said: string | undefined;
+  theme: PluginTheme;
+}
+
+// Why threads couldn't be sent, where that was asked for.
+function Why({ said, theme }: WhyProps): ReactElement | null {
+  const styles = useStyles(theme);
+
+  return said === undefined ? null : (
+    <Text numberOfLines={4} style={styles.why}>
+      {said}
+    </Text>
+  );
+}
+
+interface SendUnresolvedProps extends Pick<SendButtonProps, "theme"> {
+  // Whether the pull request's the viewer's own.
+  isOwn: boolean;
+}
+
+// Sends the pull request's threads that aren't resolved to an agent, but for those one has, over the
+// list of them, while there's one, over why the last couldn't be sent so.
+export function SendUnresolved({ isOwn, theme }: SendUnresolvedProps): ReactElement | null {
+  const styles = useStyles(theme);
+  const { all, unsent, onSendAll } = useContext(SendsThreadsContext);
+
+  return all.threads.length === 0 ? null : (
+    <View style={styles.all}>
+      <TextButton
+        label={all.label}
+        accessibilityLabel={all.label}
+        look={sendAllLook(all, isOwn)}
+        disabled={false}
+        onPress={onSendAll}
+        shortcut={shortcutText(chordOf("panel", "sendThreads", onMac()), onMac())}
+        theme={theme}
+      />
+      <Why said={unsent.all} theme={theme} />
+    </View>
+  );
+}
+
 interface NoteProps {
-  id: string;
   note: HandedNote;
   theme: PluginTheme;
 }
 
-function Note({ id, note, theme }: NoteProps): ReactElement {
-  const styles = useNoteStyles(theme);
+function Note({ note, theme }: NoteProps): ReactElement {
+  const styles = useStyles(theme);
   const { says, since } = note;
   const text = [styles.text, isStuck(note) && styles.warning];
 
   return (
-    <View nativeID={id} style={styles.note}>
+    <View style={styles.note}>
       <View style={styles.says}>
         <Text style={[text, styles.around]}>{says.before}</Text>
         <Text numberOfLines={1} style={[text, styles.title]}>
@@ -130,10 +154,16 @@ interface HandedToProps {
   theme: PluginTheme;
 }
 
-// Which agent the thread was last sent to, how far it's got with it, and since when, while there's
-// something to say of that.
+// Which agent the thread was last sent to, how far it's got with it, and since when, and why it couldn't
+// be sent since, while there's something to say of either.
 export function HandedTo({ id, thread, theme }: HandedToProps): ReactElement | null {
-  const note = useContext(SendsThreadsContext).notes.get(thread.id);
+  const styles = useStyles(theme);
+  const said = sentSaid(useContext(SendsThreadsContext), thread);
 
-  return note === undefined ? null : <Note id={id} note={note} theme={theme} />;
+  return said === undefined ? null : (
+    <View nativeID={id} style={styles.sent}>
+      {said.note === undefined ? null : <Note note={said.note} theme={theme} />}
+      <Why said={said.why} theme={theme} />
+    </View>
+  );
 }

@@ -8,6 +8,7 @@ import { View } from "react-native";
 import { pullApartRpc } from "../shared/pull-apart";
 import type { PullRequest } from "../shared/pull-request";
 import { lastReadRpc, pullThreadsRpc, resolveThreadRpc } from "../shared/pull-threads";
+import { toastOptions } from "./posting-told";
 import { apartQuery, PullApartContext } from "./pull-apart";
 import { PullReadContext, pullRead } from "./pull-context";
 import type { PullRead } from "./pull-context";
@@ -52,7 +53,9 @@ function useResolving(refresh: () => Promise<void>): Resolving {
           void latest.current.refresh();
         },
         onRefused: (request, failure) => {
-          latest.current.toast.error(saidPlain(resolveRefused(request, failure)));
+          const said = saidPlain(resolveRefused(request, failure));
+
+          latest.current.toast.show(said, toastOptions({ severity: "error", toast: said }));
         },
       }),
     [latest],

@@ -5,11 +5,14 @@ import type { Answered } from "./answered";
 import type { ReviewComment } from "./comments";
 import type { Handing } from "./feedback";
 import type { HandedNote, SendAll } from "./handed";
+import type { Unsent } from "./unsent";
 
 // What sends threads of the branch's pull request to agents.
 export interface SendsThreads {
   // What each says of the agent it was last sent to, by its ID, where there's something to say.
   notes: ReadonlyMap<string, HandedNote>;
+  // What couldn't be sent, as it's said where that was asked for.
+  unsent: Unsent;
   // Those the viewer has answered in a reply that's pending.
   answered: Answered;
   // Those that sending all that aren't resolved sends, and what that's called.
@@ -34,6 +37,7 @@ const none: SendAll = { threads: [], isAgain: false, label: "" };
 // Stryker disable next-line ObjectLiteral,BooleanLiteral: what shows threads shows in the panel, which gives its own.
 export const SendsThreadsContext = createContext<SendsThreads>({
   notes: new Map(),
+  unsent: { threads: new Map(), all: undefined },
   answered: new Map(),
   all: none,
   onSend: () => {},

@@ -53,7 +53,7 @@ export function agentTold({
 
 // How a toast shows: long enough to be read, which is four seconds, and one more for each 40 characters
 // over 60.
-export function toastOptions({ severity, toast }: Told): ToastOptions {
+export function toastOptions({ severity, toast }: Pick<Told, "severity" | "toast">): ToastOptions {
   return {
     variant: variants[severity],
     durationMs: 4000 + 25 * Math.max(0, toast.length - 60),

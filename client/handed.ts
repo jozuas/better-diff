@@ -125,16 +125,6 @@ export function sentOf(
     : kept.find((each) => each.thread === thread.id && !isWrittenSince(thread, each.last, viewer));
 }
 
-// What a thread's described by, by its ID, that of what's said of the agent it was last sent to: nothing,
-// where nothing's said of that.
-export function describedBy(
-  notes: ReadonlyMap<string, HandedNote>,
-  { id }: Pick<PullThread, "id">,
-  note: string,
-): string | undefined {
-  return notes.has(id) ? note : undefined;
-}
-
 function noteOf(sent: HandedThread, agent: AgentNow | null | undefined): HandedNote {
   const standing = standingOf(sent, agent);
   const waits = standing === "queued" || standing === "dropped" || standing === "permission";

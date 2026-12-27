@@ -27,6 +27,7 @@ import { handedAgain } from "./handing";
 import { KeyHintsContext } from "./hint-store";
 import type { Rect } from "./menu";
 import { oneAfterAnother } from "./one-at-a-time";
+import { agentTold, toastOptions } from "./posting-told";
 import { PullReadContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
@@ -49,6 +50,8 @@ import {
   threadsTo,
   toSend,
 } from "./thread-sending";
+import { failedBut, failedToSend, unsentOf } from "./unsent";
+import type { Failed } from "./unsent";
 import { rectOf, useLatest } from "./web";
 import { worktreeKeeper } from "./worktree-keeper";
 
@@ -72,6 +75,12 @@ export interface ThreadSendingProps {
 
 const noneSent: ReadonlyMap<string, string> = new Map();
 
+// Threads to send, and whether that's from what sends all of them together, rather than from the one.
+interface ToSend {
+  sent: ThreadsToSend;
+  isOfAll: boolean;
+}
+
 // What's known of the threads agents were sent, as the workspace keeps them, and by the agents, whose
 // turns on them it keeps as ended once they are, with those being sent. And what sends threads, one
 // sending after another, says what came of each, and has the workspace keep which went to whom.
@@ -89,6 +98,7 @@ function useHanded(
   const replies = repliesKept(useContext(KeptRepliesContext));
   const viewer = reader?.viewer;
   const [sending, setSending] = useState(noneSent);
+  const [failed, setFailed] = useState<readonly Failed[]>([]);
   const inTurn = useMemo(() => oneAfterAnother(), []);
   const toRead = useMemo(() => agentsToRead(listed, kept, viewer), [listed, kept, viewer]);
 
@@ -101,7 +111,8 @@ function useHanded(
     [listed, kept, agents, sending, replies, reader],
   );
 
-  const { endings, isWith } = handed;
+  const { endings, isWith, answered } = handed;
+  const unsent = useMemo(() => unsentOf(failed, listed, answered), [failed, listed, answered]);
   const starts = startsAnew(reviewed, isWith);
 
   useEffect(() => {
@@ -123,7 +134,7 @@ function useHanded(
     sentBefore: { kept, viewer },
   });
 
-  async function send(sent: ThreadsToSend, to: Destination, note: string): Promise<boolean> {
+  async function send({ sent, isOfAll }: ToSend, to: Destination, note: string): Promise<boolean> {
     const { server: now, starts: isAnew, sentBefore } = latest.current;
 
     const told = await threadsTo(now, sent, to, {
@@ -132,11 +143,17 @@ function useHanded(
       before: sentBefore,
     });
 
-    latest.current.toast.show(told.message, { variant: told.variant });
+    const isSent = told.handed.length > 0;
+
+    latest.current.toast.show(told.message, toastOptions(agentTold(told)));
     latest.current.onChange(...reviewAfter(told));
 
-    if (told.handed.length > 0) {
+    if (isSent) {
       latest.current.onHanded({ kind: "handed", threads: told.handed });
+    } else {
+      const unsentNow = failedToSend(sent, { said: told.message, at: Date.now(), isOfAll });
+
+      setFailed((before) => [...before, unsentNow]);
     }
 
     setSending((before) => sendingBut(before, sent));
@@ -148,11 +165,12 @@ function useHanded(
       }, 0);
     });
 
-    return told.handed.length > 0;
+    return isSent;
   }
 
   return {
     ...handed,
+    unsent,
     starts,
     sending,
     replies,
@@ -168,10 +186,11 @@ function useHanded(
       [latest],
     ),
     // Calls `onSent` once they are.
-    onSend: (sent: ThreadsToSend, to: Destination, note: string, onSent: () => void) => {
-      setSending((before) => sendingAlso(before, sent, to));
+    onSend: (asked: ToSend, to: Destination, note: string, onSent: () => void) => {
+      setSending((before) => sendingAlso(before, asked.sent, to));
+      setFailed((before) => failedBut(before, asked.sent));
       void inTurn.run(async () => {
-        if (await send(sent, to, note)) {
+        if (await send(asked, to, note)) {
           onSent();
         }
       });
@@ -181,8 +200,7 @@ function useHanded(
 
 // Threads that an agent's to be chosen for: since when, in milliseconds since 1970, where on the page
 // what they're sent from is.
-interface Asked {
-  sent: ThreadsToSend;
+interface Asked extends ToSend {
   at: number;
   of: Rect;
 }
@@ -200,13 +218,13 @@ function useAsking(
   const { keep } = useFocusReturn(asked !== undefined, panel);
 
   const onAsk = useCallback(
-    (threads: readonly ListedThread[], of: Rect): boolean => {
+    (threads: readonly ListedThread[], of: Rect, isOfAll: boolean): boolean => {
       const sent = toSend(latest.current.pull, threads, latest.current);
 
       if (sent !== undefined) {
         keep();
         setNote(written.current.get(noteKey(sent)) ?? "");
-        setAsked({ sent, at: Date.now(), of });
+        setAsked({ sent, isOfAll, at: Date.now(), of });
       }
 
       return sent !== undefined;
@@ -242,7 +260,7 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
   const server = useMemo(() => agentServer(paseo, workspace), [paseo, workspace]);
   const [shows, setShows] = useState(false);
   const handed = useHanded(server, props, shows);
-  const { notes, answered, all, starts, onReviewed, onSend } = handed;
+  const { notes, unsent, answered, all, starts, onReviewed, onSend } = handed;
   const { asked, note, onAsk, onNote, onSent, onClose } = useAsking(handed, panel);
   const hints = useContext(KeyHintsContext);
   const hasUnresolved = all.threads.length > 0;
@@ -254,21 +272,22 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
 
     return {
       notes,
+      unsent,
       answered,
       all,
       onSend: (thread) => {
-        onAsk(sentAlone({ listed }, thread), besideFocus());
+        onAsk(sentAlone({ listed }, thread), besideFocus(), false);
       },
       onSendAll: () => {
-        onAsk(all.threads, besideFocus());
+        onAsk(all.threads, besideFocus(), true);
       },
       startsAnew: starts,
       onReviewed,
     };
-  }, [notes, answered, all, starts, onReviewed, listed, onAsk, panel]);
+  }, [notes, unsent, answered, all, starts, onReviewed, listed, onAsk, panel]);
 
   useLayoutEffect(
-    () => keys.addThreadSending(() => onAsk(all.threads, cornerOf(rectOf(panel)))),
+    () => keys.addThreadSending(() => onAsk(all.threads, cornerOf(rectOf(panel)), true)),
     [keys, onAsk, all, panel],
   );
   useLayoutEffect(() => {
@@ -298,7 +317,7 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
           }}
           onSend={(to) => {
             onClose();
-            onSend(asked.sent, to, note, () => {
+            onSend(asked, to, note, () => {
               onSent(asked.sent);
             });
           }}

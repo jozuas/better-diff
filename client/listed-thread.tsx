@@ -7,7 +7,6 @@ import { Description } from "./announcements";
 import type { CommentKey } from "./focus-into";
 import { foldsOf } from "./folds";
 import { followLink } from "./follow-link";
-import { describedBy } from "./handed";
 import { IconButton } from "./icon-button";
 import { chordOf } from "./keymap";
 import type { ListPlace } from "./list-focus";
@@ -36,6 +35,7 @@ import { rowLabel, unfoldedIn } from "./thread-listing";
 import { resolveIcon, resolveLabel, threadLabel } from "./thread-said";
 import { Marks, ThreadStart, Where, WholeThread } from "./thread-start";
 import type { ThreadProps } from "./thread-start";
+import { describedBy } from "./unsent";
 import { onMac } from "./web";
 import { WithFolds } from "./with-folds";
 import type { FoldedTexts } from "./with-folds";
@@ -215,7 +215,7 @@ function ThreadRow({
   const current = useSyncExternalStore(focused.subscribe, () => focused.state() === thread.id);
   const sentTo = useId();
   const pending = useId();
-  const { notes, onSend } = useContext(SendsThreadsContext);
+  const sends = useContext(SendsThreadsContext);
   const apart = useContext(PullApartContext);
   const unfolded = unfoldedIn(listed, isUnfolded);
 
@@ -235,7 +235,7 @@ function ThreadRow({
 
   function send(): void {
     moving.focus.to(place);
-    onSend(thread);
+    sends.onSend(thread);
   }
 
   return (
@@ -284,7 +284,7 @@ function ThreadRow({
         }
       }}
       marks={placeMark(placeOf(listed), place)}
-      describedBy={[describedBy(notes, thread, sentTo), pending].join(" ")}
+      describedBy={[describedBy(sends, thread, sentTo), pending].join(" ")}
       buttons={
         <ThreadButtons
           listed={listed}

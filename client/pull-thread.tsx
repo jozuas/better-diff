@@ -13,7 +13,6 @@ import type { CommentTarget } from "./comments";
 import { KeyboardFocusContext } from "./focus";
 import { foldsOf } from "./folds";
 import { followLink } from "./follow-link";
-import { describedBy } from "./handed";
 import { ListShownContext } from "./hint-store";
 import { allOf, commentsShown, withOne } from "./long-threads";
 import { OriginalLines } from "./original-lines";
@@ -42,6 +41,7 @@ import { markOf } from "./thread-said";
 import type { ThreadOnLines } from "./under-line";
 import { UnderLineBox } from "./under-line-box";
 import { pendingMark } from "./unfinished";
+import { describedBy } from "./unsent";
 import { onMac } from "./web";
 import { WithFolds } from "./with-folds";
 import type { FoldedTexts } from "./with-folds";
@@ -223,7 +223,7 @@ function ShownThread(props: ShownProps): ReactElement {
   const link = useId();
   const sentTo = useId();
   const description = useId();
-  const { notes, onSend } = useContext(SendsThreadsContext);
+  const sends = useContext(SendsThreadsContext);
   const { toListed } = useContext(KeyboardFocusContext);
   const list = useContext(ListShownContext);
   const { unfolding, hasMore } = useUnfolding(thread, threads);
@@ -239,7 +239,7 @@ function ShownThread(props: ShownProps): ReactElement {
 
   function send(): void {
     toThread();
-    onSend(thread);
+    sends.onSend(thread);
   }
 
   function fold(folds: boolean): void {
@@ -260,7 +260,7 @@ function ShownThread(props: ShownProps): ReactElement {
     <UnderLineBox
       shown={threadKey(thread)}
       label={threadName(thread, threads.listed)}
-      describedBy={[description, describedBy(notes, thread, sentTo)].join(" ")}
+      describedBy={[description, describedBy(sends, thread, sentTo)].join(" ")}
       box={box}
       visits={threads}
       on={linesOn?.(target)}
