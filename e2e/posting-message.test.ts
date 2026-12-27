@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import type { ThreadPlace } from "../shared/pull-threads";
 import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
+import { reviewKey } from "../test/review-writes";
 import { commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
 import { button } from "./panel";
@@ -19,6 +20,7 @@ import {
   sendTo,
 } from "./review";
 import { reply } from "./threads";
+import { metadataSetter } from "./workspace-metadata";
 
 const onBravo: ThreadPlace = { kind: "lines", on: [{ path: "a.txt", side: "new", line: 3 }] };
 
@@ -164,4 +166,39 @@ test("a message written to the pull request doesn't go to an agent with the revi
 
   await openEmptyReview(page);
   await expect(left).toContainText("Reads well, ada");
+});
+
+test("a message that 2.0 kept is for an agent, on someone else's pull request too, where Enter asks which agent it goes to rather than post it", async ({
+  agents,
+  app,
+  page,
+  repository,
+  workspace,
+}) => {
+  commitTwice(repository);
+
+  const setMetadata = await metadataSetter(page, workspace);
+  const pull = await onPull(page);
+
+  await agents.start("Reviewer");
+  await app.showWorkspace();
+  await setMetadata({
+    [reviewKey]: {
+      review: {
+        comments: [{ path: "a.txt", side: "new", line: 3, id: 2, body: "Why uppercase?" }],
+        message: "Please fix these.",
+      },
+      taken: [],
+    },
+  });
+  await app.openPanel();
+
+  const opened = await openReview(page, 1);
+
+  await expect(messageBox(opened)).toHaveValue("Please fix these.");
+  await expect(opened.getByText("To an agent", { exact: true })).toBeVisible();
+  await messageBox(opened).press("Enter");
+  await expect(agentMenu(page)).toBeVisible();
+  await expect(postQuestion(opened)).toHaveCount(0);
+  expect(pull.posts).toStrictEqual([]);
 });

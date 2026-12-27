@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { review } from "../shared/review";
 import { placedComments, postable, pullRequest } from "../test/posting";
 import { threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
@@ -33,6 +34,7 @@ function viewOf(given: Partial<Parameters<typeof reviewView>[0]> = {}): ReviewVi
     written: "",
     apart: undefined,
     uncommitted: 0,
+    message: "",
     messageTo: undefined,
     unsaved: undefined,
     threads: [],
@@ -172,6 +174,29 @@ test("a message goes first to whom it was started for, whatever's pending since"
     12,
     "agent",
   ]);
+});
+
+test("a message kept without whom it's for, as 2.0 kept each, is for an agent, whosever the pull request is, once that's known", () => {
+  const { message, messageTo } = review.parse({ comments: [], message: "Please fix these." });
+  const earlier = { message, messageTo };
+
+  for (const whose of [other, own, { kind: "unread", pullRequest } as const]) {
+    expect(viewOf({ ...earlier, whose, comments: [] })).toMatchObject({
+      primary: "agent",
+      secondary: "post",
+      messageTo: "agent",
+      message: { to: "To an agent" },
+    });
+  }
+
+  expect(viewOf(earlier).asks).toMatchObject({ warnings: ["With your message to an agent"] });
+  expect(viewOf({ ...earlier, messageTo: 12 }).messageTo).toBe(12);
+  expect(viewOf({ message: " \n" }).messageTo).toBe(12);
+  expect(viewOf({ ...earlier, whose: { kind: "unknown" } })).toMatchObject({
+    primary: undefined,
+    messageTo: undefined,
+    message: { to: "To an agent" },
+  });
 });
 
 test("before it goes to an agent, the review says what the agent gets that's not for it, and what stays", () => {

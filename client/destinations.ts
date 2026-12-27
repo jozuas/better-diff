@@ -1,5 +1,6 @@
 import type { PullRequest } from "../shared/pull-request";
 import type { ThreadsRead } from "../shared/pull-threads";
+import { bodyOf } from "../shared/review";
 import type { Addressee } from "../shared/review";
 import type { PullRead } from "./pull-context";
 
@@ -60,6 +61,15 @@ export function startsTo(whose: Whose, { primary }: Destinations): Addressee | u
   }
 
   return primary;
+}
+
+// Whom the message that's kept is for, while it says something, once it's known whose pull request the
+// branch has. One kept without that is for an agent, as each was in 2.0, and as its box says until then.
+export function keptFor(
+  { message, messageTo }: { message: string; messageTo: Addressee | undefined },
+  whose: Whose["kind"],
+): Addressee | undefined {
+  return messageTo ?? (whose === "unknown" || bodyOf(message) === undefined ? undefined : "agent");
 }
 
 // Where a review goes whose message says something, for whom that's given: to them first, whatever's

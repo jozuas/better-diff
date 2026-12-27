@@ -4,7 +4,7 @@ import type { Reply } from "../shared/replies";
 import type { Addressee, ReviewComment } from "../shared/review";
 import { finishedOf } from "../shared/unfinished";
 import { reviewPrompt } from "./comments";
-import { destinationsOf, destinationsTo, startsTo } from "./destinations";
+import { destinationsOf, destinationsTo, keptFor, startsTo } from "./destinations";
 import type { Destinations, Whose } from "./destinations";
 import { refusalIn, toAsk } from "./post-question";
 import type { PostedFrom, ToAsk } from "./post-question";
@@ -70,6 +70,8 @@ interface Shown extends Pending, PostedFrom {
 }
 
 interface Given extends Omit<Shown, "unfinished"> {
+  // The message, as it's kept.
+  message: string;
   // What's being written that isn't saved, if anything.
   unsaved: Unsaved | undefined;
 }
@@ -137,9 +139,10 @@ function needsNow(
   return primary === "post" && whose.kind === "own" && state.kind === "ready" ? refused : undefined;
 }
 
-export function reviewView({ unsaved, ...pending }: Given): ReviewView {
+export function reviewView({ unsaved, message, ...pending }: Given): ReviewView {
   const shown: Shown = {
     ...pending,
+    messageTo: keptFor({ message, messageTo: pending.messageTo }, pending.whose.kind),
     comments: finishedOf(pending.comments),
     replies: finishedOf(pending.replies),
     unfinished: unfinishedOf(pending, unsaved),
