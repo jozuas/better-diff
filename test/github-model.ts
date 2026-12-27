@@ -147,7 +147,7 @@ export function gitHubModel(others: Others | undefined): Model {
 
   function rootOf({ host, login, beside }: Asker, document: Document): Thing {
     const own = pulls.filter((pull) => pull.host === host);
-    const view = viewOf(login);
+    const view = viewOf(login, own);
     const nodes = nodesOf(own, view);
 
     if (document.operation === "mutation") {
@@ -204,7 +204,7 @@ export function gitHubModel(others: Others | undefined): Model {
       rootOf(asker, document),
       theirs === undefined
         ? unknownField
-        : (thing, name, args) => theirs.field(thing, name, args, viewOf(asker.login), pulls),
+        : (thing, name, args) => theirs.field(thing, name, args, viewOf(asker.login, pulls), pulls),
     );
 
     return { body: errors.length > 0 ? { data, errors } : { data }, problems: [] };
@@ -230,6 +230,7 @@ export function gitHubModel(others: Others | undefined): Model {
         isDraft: false,
         isLocked: false,
         permission: "WRITE",
+        isHeadGone: false,
         isTooSoon: false,
         goneAccounts: [],
         goneCommits: [],

@@ -22,11 +22,11 @@ function submittingOther({ second }: Submits, mac: boolean): Hint[] {
 }
 
 // What pressing a button of the review does, and Escape while it has focus, where that isn't what it does
-// anywhere in the review, and where it is, whose keys move focus on from it.
+// anywhere in the review, and where it is, if keys move focus on from it there.
 export interface Pressed {
   does: string;
   leaves?: string | undefined;
-  among: "footer" | "notices";
+  among?: "footer" | "notices" | undefined;
 }
 
 // What's over the review's message, and under it, if anything keys move to is.
@@ -65,7 +65,7 @@ export const hintsInReview = {
   button: ({ does, leaves, among }: Pressed, review: InReview, mac: boolean): Hint[] => [
     ...entering(does, mac),
     ...review.submits.filter((submit) => submit.does !== does),
-    ...hinted(among, ["down", "up"], "Move", mac),
+    ...(among === undefined ? [] : hinted(among, ["down", "up"], "Move", mac)),
     leaving(leaves ?? review.leaves, mac),
   ],
   // The question asked before it's posted, by what the button that answers it says.

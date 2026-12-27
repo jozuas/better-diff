@@ -75,6 +75,8 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes, room: number) {
     },
     // What's said, and what else shows that it leads to, after it, or under it.
     leads: { flexShrink: 1, flexDirection: "row", flexWrap: "wrap" },
+    // Links to other pull requests, one to a line.
+    others: { flexShrink: 1, alignItems: "flex-start" },
     link: { borderRadius: 4 },
     linkText: {
       fontSize: fonts.small,

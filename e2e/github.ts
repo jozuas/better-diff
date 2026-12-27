@@ -110,6 +110,9 @@ export interface PullOnGitHub {
   // As `ada/app`.
   repository: string;
   change: (change: z.input<typeof pullChange>) => Promise<void>;
+  // Opens another there from its branch, into the local branch that it's given, on GitHub by the same name,
+  // which no page asks of but as what's beside it.
+  openBeside: (opening: Pick<Opening, "title"> & { number: number; base: string }) => Promise<void>;
   // Has someone merge it there, with a merge commit, or its commits squashed into one.
   merge: (squashes?: "squashed") => Promise<void>;
   // Has someone leave a review on GitHub's own page, and gives its ID and its threads'.
@@ -179,6 +182,13 @@ async function openPull(
     url,
     repository: name,
     change: changeTo,
+    openBeside: async (beside) => {
+      runGit(repository, ["push", "--quiet", directory, beside.base]);
+      await tell(
+        { do: "open", pull: { ...beside, repository: name, directory, head, fork } },
+        z.string(),
+      );
+    },
     merge: async (squashes) => {
       await changeTo({ state: "MERGED" });
 

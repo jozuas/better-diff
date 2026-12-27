@@ -2,6 +2,7 @@ import { createContext } from "react";
 
 import { asideFor, isLeftBehind } from "../shared/aside";
 import type { AsideMessage } from "../shared/aside";
+import { pullPage } from "../shared/pull-request";
 import { bodyOf } from "../shared/review";
 import type { Addressee, ReviewChange } from "../shared/review";
 import type { ListPlace, MessageKey } from "./list-focus";
@@ -11,7 +12,7 @@ import type { KeptReplies } from "./replying";
 import type { ReviewState } from "./workspace-review";
 
 // Which pull request the branch has, so far as it's known, and it as read.
-type Pull = Pick<PullRead, "isKnown" | "pullRequest" | "read">;
+type Pull = Pick<PullRead, "isKnown" | "pullRequest" | "read" | "before">;
 
 // A reply or a message written for a pull request whose review the panel doesn't show.
 export interface LeftItem {
@@ -24,8 +25,9 @@ export interface LeftItem {
 // Those written for one pull request, by its number.
 export interface LeftGroup {
   number: string;
-  // What they're listed under.
+  // What they're listed under, and the pull request's page, where that's known.
   heading: string;
+  page: string | undefined;
   items: LeftItem[];
 }
 
@@ -84,11 +86,37 @@ function numberOf(page: string): string {
   return page.slice(page.lastIndexOf("/") + 1);
 }
 
-// What's written for the pull request with the number is listed under.
-function headingOf(number: string, { isKnown, pullRequest }: Pull): string {
-  const isElsewhere = isKnown && String(pullRequest?.number) !== number;
+// The first of the pull requests that has the number.
+function numbered<One extends { number: number }>(
+  number: string,
+  pulls: readonly One[] = [],
+): One | undefined {
+  return pulls.find((each) => String(each.number) === number);
+}
 
-  return isElsewhere ? `For #${number}, which this branch doesn't have now` : `For #${number}`;
+// What's become of the pull request with the number, which the branch doesn't have, so far as it's known.
+function becameOf(number: string, { read, before }: Pull): string {
+  if (numbered(number, read?.alsoOpen) !== undefined) {
+    return "is open from this branch too";
+  }
+
+  const state = numbered(number, before)?.state;
+
+  return state === undefined ? "this branch doesn't have now" : `is ${state}`;
+}
+
+// What's written for the pull request with the number is listed under.
+function headingOf(number: string, pull: Pull): string {
+  const isElsewhere = pull.isKnown && String(pull.pullRequest?.number) !== number;
+
+  return isElsewhere ? `For #${number}, which ${becameOf(number, pull)}` : `For #${number}`;
+}
+
+// The page of the pull request with the number, by those that the workspace's branches have or have had.
+function pageOf(number: string, { pullRequest, before }: Pull): string | undefined {
+  const its = numbered(number, pullRequest === undefined ? before : [pullRequest, ...before]);
+
+  return its === undefined ? undefined : pullPage(its);
 }
 
 // What has the review have the message set aside for the pull request the branch has again.
@@ -138,6 +166,9 @@ export function leftBehind(
     groups: [...new Set(items.map(({ number }) => number))].map((number) => ({
       number,
       heading: headingOf(number, pull),
+      page:
+        left.find(({ pullRequest }) => numberOf(pullRequest) === number)?.pullRequest ??
+        pageOf(number, pull),
       items: items.flatMap(({ number: its, ...item }) => (its === number ? [item] : [])),
     })),
     replies: left.length,

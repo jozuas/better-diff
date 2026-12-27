@@ -1,7 +1,4 @@
-import { readFile } from "node:fs/promises";
-
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
-import { z } from "zod";
 
 import { compared } from "../shared/comparison";
 import type {
@@ -14,46 +11,12 @@ import type {
 import type { PullRequest } from "../shared/pull-request";
 import { distanceBetween, forkPointOf, hashOf, mergeBaseOf, namedCommit, reaches } from "./commits";
 import { git } from "./git";
+import { paseoBaseOf } from "./paseo-worktree";
 import { pullRequestBases } from "./pull-requests";
 import { nameOf, namesAmong, pushedTo, refsAt, refsOf, tipsOf, worktreeOf } from "./refs";
 import type { Ref, Tip } from "./refs";
-import { gitPathOf, paseoWorktreeFile } from "./repository";
 import { detached } from "./status-fields";
 import { versionOf } from "./version";
-
-// What Paseo keeps of a worktree it made, in a file in the worktree's git directory, as its
-// versions 1 and 2 have it: the branch it made the worktree from, or the one picked as its base in
-// Paseo since, by its full name, and by its name without `refs/heads/`, or a remote's prefix, alone
-// where Paseo kept the worktree before it kept the full name. Paseo writes version 1 as it makes a
-// worktree, and version 2 once it gives it a port of its own. A branch of a remote other than
-// `origin`, as `upstream/main`, it keeps by the name it was picked by, without `refs/remotes/`.
-const paseoWorktree = z.object({
-  version: z.literal([1, 2]),
-  baseRef: z
-    .string()
-    .transform((ref) => (ref.startsWith("refs/") ? ref : `refs/remotes/${ref}`))
-    .optional(),
-  baseRefName: z
-    .string()
-    .transform((name) => `refs/heads/${name}`)
-    .optional(),
-});
-
-// The base Paseo keeps for the worktree, by its full name, if it keeps one: none for a worktree it
-// didn't make, or where the file isn't as versions 1 and 2 have it. Kept by its name alone, it's
-// the local branch of that name, as Paseo takes it.
-async function paseoBaseOf(directory: string): Promise<string | undefined> {
-  try {
-    const kept = await readFile(await gitPathOf(directory, paseoWorktreeFile));
-    const { baseRef, baseRefName } = paseoWorktree.parse(JSON.parse(kept.toString()));
-
-    return baseRef ?? baseRefName;
-  }
-  // Stryker disable next-line BlockStatement: an empty catch has it return undefined all the same.
-  catch {
-    return undefined;
-  }
-}
 
 // The branch checked out, by its full name, or none while HEAD names a commit.
 export async function checkedOut(directory: string): Promise<string | null> {

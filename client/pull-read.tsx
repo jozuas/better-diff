@@ -33,6 +33,8 @@ interface PullRequestReadProps {
   isKnown: boolean;
   // Whether it's the one Paseo last gave, as it can't ask for it now.
   isKept: boolean;
+  // The others that the workspace's branches have had.
+  before: readonly PullRequest[];
   // What shows it.
   children: ReactNode;
 }
@@ -166,6 +168,7 @@ export function PullRequestRead({
   pullRequest: asked,
   isKnown,
   isKept,
+  before,
   children,
 }: PullRequestReadProps): ReactElement {
   const [shows, setShows] = useState(false);
@@ -184,8 +187,14 @@ export function PullRequestRead({
 
   const read = useMemo(
     () =>
-      pullRead(pullRequest, known, resolved, { isKnown, onRefresh, onOpened, onResolve: resolve }),
-    [pullRequest, known, resolved, isKnown, onRefresh, onOpened, resolve],
+      pullRead(pullRequest, known, resolved, {
+        isKnown,
+        before,
+        onRefresh,
+        onOpened,
+        onResolve: resolve,
+      }),
+    [pullRequest, known, resolved, isKnown, before, onRefresh, onOpened, resolve],
   );
 
   const { apart, at, isAsking } = useApart(directory, known);

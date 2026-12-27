@@ -51,6 +51,11 @@ export function stateSaid(
   return isLocked ? `${said} \u00B7 conversation locked` : said;
 }
 
+// What's said of another pull request that's open from its branch.
+export function alsoOpenSaid({ number, base }: Pick<PullRequest, "number" | "base">): string {
+  return `#${number}, into ${base}, is open from this branch too`;
+}
+
 // What there is to say of it where it shows over the diffs: its title, and the same.
 export function overviewDescribed(
   pullRequest: Pick<PullRequest, "number" | "base">,

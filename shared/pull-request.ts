@@ -20,6 +20,20 @@ export const pullRequest = z.object({
 
 export type PullRequest = z.infer<typeof pullRequest>;
 
+// What tells the pull request apart from the others the workspace's branch may have had, or from none.
+export function pullKey(pull: PullRequest | undefined): string {
+  return pull === undefined ? "" : `${pull.host}/${pull.repository}#${pull.number}`;
+}
+
+// The address of its page, on GitHub.
+export function pullPage({
+  host,
+  repository,
+  number,
+}: Pick<PullRequest, "host" | "repository" | "number">): string {
+  return `https://${host}/${repository}/pull/${number}`;
+}
+
 export const pullRequestRpc = defineRpc({
   name: "pull-request.read",
   input: z.object({ workspace: z.string() }),
@@ -30,7 +44,9 @@ export const pullRequestRpc = defineRpc({
     // None where the branch checked out has none, or Paseo can't ask the host it's on, and hasn't read
     // one of the branch's before.
     pullRequest: pullRequest.nullable(),
-    // Where it's the one Paseo gave of the branch before, as it can't ask the host for it now.
-    isKept: z.literal(true).exactOptional(),
+    // Whether it's the one the branch had before, as Paseo can't ask the host for it now.
+    isKept: z.boolean(),
+    // The others the workspace's branches have had, as they were last known.
+    before: z.array(pullRequest),
   }),
 });

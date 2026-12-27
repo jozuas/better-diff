@@ -65,9 +65,9 @@ export function isPullRequestKept({ data }: { data: Read | undefined }): boolean
   return data?.isKept === true;
 }
 
-// What tells the pull request apart from the others the workspace's branch may have had, or from none.
-export function pullKey(pullRequest: PullRequest | undefined): string {
-  return pullRequest === undefined
-    ? ""
-    : `${pullRequest.host}/${pullRequest.repository}#${pullRequest.number}`;
+const none: readonly PullRequest[] = [];
+
+// The others that the workspace's branches have had, as they were last known.
+export function pullRequestsBefore({ data }: { data: Read | undefined }): readonly PullRequest[] {
+  return data?.before ?? none;
 }

@@ -5,6 +5,7 @@ import { pullReview } from "../test/pull-reviews";
 import { threadsRead } from "../test/pull-threads";
 import {
   commitsSaid,
+  alsoOpenSaid,
   comparedSaid,
   lineSaid,
   messageLabel,
@@ -87,6 +88,12 @@ test("a pull request says what it's to do to its base, or has done, and that one
     "Merged into main",
     "Closed",
   ]);
+});
+
+test("another pull request open from the branch is said to be, with what it's into", () => {
+  expect(alsoOpenSaid({ number: 42, base: "next" })).toBe(
+    "#42, into next, is open from this branch too",
+  );
 });
 
 test("a pull request whose conversation is locked says so after its state", () => {

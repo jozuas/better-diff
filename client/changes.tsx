@@ -220,6 +220,7 @@ export function Changes(panel: KeptChangesProps): ReactElement {
           pullRequest={bases.given.pullRequest}
           isKnown={bases.isPullRequestKnown}
           isKept={bases.isPullRequestKept}
+          before={bases.pullRequestsBefore}
         >
           <ComparedChanges {...panel} changes={changes} bases={bases} />
         </PullRequestRead>

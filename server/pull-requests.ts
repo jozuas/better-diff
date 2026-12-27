@@ -1,14 +1,24 @@
+import { isDeepStrictEqual } from "node:util";
+
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
+import { comingToHave, keepingPulls, pullsIn } from "../shared/kept-pulls";
+import type { Metadata } from "../shared/kept-review";
 import { pullRequest } from "../shared/pull-request";
 import type { PullRequest, pullRequestRpc } from "../shared/pull-request";
 import { repositoryAt } from "../shared/remote-urls";
+import { dataOf, pullVariables, readOrFailure } from "./github";
+import { standing } from "./open-from";
+import { madeForPull } from "./paseo-worktree";
 import { remotesConfigured, remotesFetched } from "./remotes";
+import type { InTurn, MetadataPatch } from "./workspace-metadata";
 
 // What of a workspace, as Paseo's API gives it, says which pull request its branch has. It has
 // neither part until Paseo has read the worktree's git state, and no pull request where the branch
 // has none, or Paseo can't ask the host it's on.
 interface WorkspaceRead {
+  metadata?: Metadata | undefined;
+  workspaceDirectory?: string | undefined;
   // What the host it's on runs, as `github` or `gitlab`. A Paseo that reads only GitHub's doesn't say.
   forge?: string | undefined;
   gitRuntime?: { currentBranch?: string | null | undefined } | null | undefined;
@@ -37,9 +47,14 @@ interface WorkspaceRead {
     | undefined;
 }
 
-// What of Paseo's API the plugin's server reads a workspace with.
+// What of Paseo's API the plugin's server reads a workspace with, and keeps things on it.
 interface Host {
-  workspaces: { ref: (workspace: string) => { refresh: () => Promise<WorkspaceRead | null> } };
+  workspaces: {
+    ref: (workspace: string) => {
+      refresh: () => Promise<WorkspaceRead | null>;
+      setMetadata: (patch: MetadataPatch) => Promise<void>;
+    };
+  };
 }
 
 // The pull request of the workspace's branch, whether or not it's open still.
@@ -88,31 +103,141 @@ type ReadPullRequest = (
   context: { paseo: Host },
 ) => Promise<RpcOutput<typeof pullRequestRpc>>;
 
-// What reads the pull request of a workspace's branch as Paseo does, and while Paseo can't ask the host
-// for it, as once it's signed out, gives the one the branch had when it last could, for as long as the
-// plugin's server runs.
-export function pullRequestsRead(): ReadPullRequest {
-  // By the workspace and the branch.
-  const last = new Map<string, PullRequest>();
+// How long GitHub has to say whether the pull request a branch had is still open, and how long what it
+// says of that holds, in milliseconds.
+const limit = 5000;
+const holds = 60_000;
 
-  return async ({ workspace }, { paseo }) => {
-    const read = (await paseo.workspaces.ref(workspace).refresh()) ?? {};
-    const isRead = Boolean(read.gitRuntime && read.githubRuntime);
-    const of = JSON.stringify([workspace, read.gitRuntime?.currentBranch]);
-    const given = pullRequestOf(read);
-    const kept = isUnasked(read) ? last.get(of) : undefined;
+// The pull request the branch had, as it is on GitHub now, and after it the one given, where that's the
+// branch's in place of it, as once it's merged or closed, or where the two aren't of the same branch there.
+// While GitHub can't be asked, the branch has the one it had.
+async function cameTo(had: PullRequest, given: PullRequest): Promise<PullRequest[]> {
+  const read = await readOrFailure(async () => {
+    const its = await dataOf({
+      host: had.host,
+      ...standing,
+      variables: pullVariables(had),
+      limit,
+    });
 
-    if (kept !== undefined) {
-      return { read: isRead, pullRequest: kept, isKept: true };
+    return { kind: "read" as const, ...its };
+  });
+
+  if (read.kind !== "read") {
+    return [read.kind === "refused" ? given : had];
+  }
+
+  const { number, branch, repository, host, isGitHub } = had;
+  const now = { number, branch, base: read.base, repository, host, isGitHub };
+
+  if (read.state !== "open") {
+    return [{ ...now, state: read.state }, given];
+  }
+
+  return [read.others.some((each) => each.number === given.number) ? now : given];
+}
+
+// Whether GitHub can say of the two whether they're open from one branch, as they're two of a repository's.
+function areBeside(one: PullRequest, other: PullRequest): boolean {
+  return (
+    one.isGitHub &&
+    one.host === other.host &&
+    one.repository === other.repository &&
+    one.number !== other.number
+  );
+}
+
+// The pull request the branch had before the one given, which that may not have taken the place of: the
+// last one that the workspace keeps of the branch, or without one, the one that Paseo made the worktree
+// from.
+async function hadBefore(
+  given: PullRequest,
+  kept: PullRequest | undefined,
+  directory: string | undefined,
+): Promise<PullRequest | undefined> {
+  const number =
+    kept === undefined && directory !== undefined
+      ? await madeForPull(directory, given.branch)
+      : undefined;
+
+  const had = number === undefined ? kept : { ...given, number };
+
+  return had !== undefined && areBeside(had, given) ? had : undefined;
+}
+
+// What reads the pull request of a workspace's branch as Paseo does, but for two things that it keeps on
+// the workspace. Of several open from one branch, Paseo gives one, and then another: here the first one
+// that the branch had, or that Paseo made the worktree from, stays the branch's until it's merged or closed.
+// And while Paseo can't ask the host for it, as once it's signed out, it's the one the branch had last.
+export function pullRequestsRead(inTurn: InTurn): ReadPullRequest {
+  // What GitHub last said of the one a workspace's branch had, beside the one given, and when.
+  const last = new Map<string, { of: string; asked: number; came: PullRequest[] }>();
+
+  async function cameLately(
+    workspace: string,
+    had: PullRequest,
+    given: PullRequest,
+  ): Promise<PullRequest[]> {
+    const of = JSON.stringify([had, given]);
+    const asked = Date.now();
+    const said = last.get(workspace);
+
+    if (said?.of === of && asked - said.asked < holds) {
+      return said.came;
     }
+
+    const came = await cameTo(had, given);
+
+    last.set(workspace, { of, asked, came });
+
+    return came;
+  }
+
+  // What the branch came to have, the one it has last, or nothing where it has none.
+  async function cameOf(
+    workspace: string,
+    read: WorkspaceRead,
+    kept: PullRequest | undefined,
+  ): Promise<PullRequest[]> {
+    const given = pullRequestOf(read);
 
     if (given === null) {
-      last.delete(of);
-    } else {
-      last.set(of, given);
+      return [];
     }
 
-    return { read: isRead, pullRequest: given };
+    const had = await hadBefore(given, kept, read.workspaceDirectory);
+
+    return had === undefined ? [given] : cameLately(workspace, had, given);
+  }
+
+  return async ({ workspace }, { paseo }) => {
+    const answer = await inTurn(workspace, async () => {
+      const at = paseo.workspaces.ref(workspace);
+      const read = (await at.refresh()) ?? {};
+      const kept = pullsIn(read.metadata);
+      const own = kept.filter(({ branch }) => branch === read.gitRuntime?.currentBranch);
+      const had = own.at(-1);
+      const isKept = isUnasked(read) && had !== undefined;
+      const came = isKept ? [had] : await cameOf(workspace, read, had);
+
+      const pulls =
+        came.length === 0 ? kept.filter((each) => !own.includes(each)) : comingToHave(kept, came);
+
+      if (!isDeepStrictEqual(pulls, kept)) {
+        await at.setMetadata(keepingPulls(pulls));
+      }
+
+      const now = came.at(-1) ?? null;
+
+      return {
+        read: Boolean(read.gitRuntime && read.githubRuntime),
+        pullRequest: now,
+        isKept,
+        before: pulls.filter((each) => each !== now),
+      };
+    });
+
+    return answer;
   };
 }
 

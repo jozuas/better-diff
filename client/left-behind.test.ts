@@ -2,6 +2,7 @@ import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
 
 import type { AsideMessage } from "../shared/aside";
+import type { PullRequest } from "../shared/pull-request";
 import type { ReplyChange } from "../shared/replies";
 import { changedBy, noReview } from "../shared/review";
 import type { Addressee, Review, ReviewChange } from "../shared/review";
@@ -17,12 +18,17 @@ type Pull = Parameters<typeof reviewHere>[1];
 
 const page = "https://github.com/octo/sample/pull/12";
 const read = threadsRead({ url: page });
-const twelve: Pull = { isKnown: true, pullRequest, read };
-const none: Pull = { isKnown: true, pullRequest: undefined, read: undefined };
+const twelve: Pull = { isKnown: true, pullRequest, read, before: [] };
+const none: Pull = { isKnown: true, pullRequest: undefined, read: undefined, before: [] };
 const unknown: Pull = { ...none, isKnown: false };
 
 function having(number: number): Pull {
-  return { isKnown: true, pullRequest: { ...pullRequest, number }, read: undefined };
+  return { ...none, pullRequest: { ...pullRequest, number } };
+}
+
+// What's known of one that the branch had, the seventh but for what's given.
+function hadSeven(given: Partial<PullRequest>): Partial<Pull> {
+  return { before: [{ ...pullRequest, number: 7, ...given }] };
 }
 
 // The review as a view has it, with what hears it change.
@@ -152,6 +158,53 @@ test("replies to another pull request's threads, and messages for it, are listed
   ]);
   expect(headings(leftOf(state, having(12), replies))[0]?.[0]).toBe("For #12");
   expect(headings(leftOf(state, unknown, replies))[1]?.[0]).toBe("For #7");
+});
+
+test("what's become of a pull request that something was written for is said, so far as it's known, where the branch doesn't have it", () => {
+  const url = "https://github.com/octo/sample/pull/7";
+  const alsoOpen = [{ number: 7, base: "next", url }];
+  const state = stateOf({ ...noReview, aside: [{ to: 7, text: "Fix." }] });
+
+  function headingOf(given: Partial<Pull>): string | undefined {
+    return leftOf(state, { ...twelve, ...given }, []).groups[0]?.heading;
+  }
+
+  expect([
+    headingOf(hadSeven({ state: "merged" })),
+    headingOf(hadSeven({ state: "closed" })),
+    headingOf({ ...hadSeven({ state: "closed" }), read: { ...read, alsoOpen } }),
+    headingOf(hadSeven({})),
+    headingOf(hadSeven({ number: 8, state: "closed" })),
+  ]).toStrictEqual([
+    "For #7, which is merged",
+    "For #7, which is closed",
+    "For #7, which is open from this branch too",
+    "For #7, which this branch doesn't have now",
+    "For #7, which this branch doesn't have now",
+  ]);
+  expect(headingOf({ ...hadSeven({ state: "closed" }), isKnown: false })).toBe("For #7");
+  expect(headingOf({ ...having(7), ...hadSeven({ state: "closed" }) })).toBe("For #7");
+});
+
+test("the page of the pull request that something was written for is known by a reply to it, or by those the branches have or had", () => {
+  const messages = stateOf({ ...noReview, aside: [{ to: 7, text: "Fix." }] });
+  const seven = { ...pullRequest, number: 7 };
+  const reply = replyOf({ pullRequest: "https://github.example.com/octo/sample/pull/7" });
+
+  function pageOf(pull: Pull, replies = [reply]): string | undefined {
+    return leftOf(messages, pull, replies).groups[0]?.page;
+  }
+
+  expect(pageOf({ ...none, before: [seven] })).toBe(reply.pullRequest);
+  expect(
+    [{ ...none, before: [{ ...seven, number: 8 }, seven] }, having(7), twelve].map((pull) =>
+      pageOf(pull, []),
+    ),
+  ).toStrictEqual([
+    "https://github.com/octo/sample/pull/7",
+    "https://github.com/octo/sample/pull/7",
+    undefined,
+  ]);
 });
 
 test("a message set aside for the pull request the branch has is to be its review's again, while that has none", () => {

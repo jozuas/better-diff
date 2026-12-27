@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { PullRequest } from "../shared/pull-request";
-import { commit, hashOf } from "../test/commits";
+import { branchAt, commit, hashOf } from "../test/commits";
 import { viewer } from "../test/github";
 import type { TestGitHub } from "../test/github";
 import { withPull } from "../test/github-asking";
@@ -54,12 +54,38 @@ test.each([
       head: hashOf(repository, "HEAD"),
       base: hashOf(repository, "main"),
       isOwn,
+      alsoOpen: [],
       pending: null,
       unfetched: null,
       threads: [],
       reviews: [],
     });
   }, author);
+});
+
+test("the others open from a pull request's branch into its repository are known, with what they're into, until the branch is gone", async () => {
+  await withPull(async ({ github, repository: directory, url }) => {
+    const next = { directory, base: "next", head: "fix-login" };
+
+    branchAt(directory, "next");
+    github.open({ ...next, number: 2 });
+    github.change(github.open({ ...next, number: 3 }), { state: "CLOSED" });
+    github.open({ ...next, number: 4, head: "main" });
+    github.open({
+      ...next,
+      number: 5,
+      repository: "grace/app",
+      fork: { repository: "ada/app", directory },
+    });
+
+    await expect(threadsRead()).resolves.toMatchObject({
+      alsoOpen: [{ number: 2, base: "next", url: url.replace(/1$/u, "2") }],
+    });
+
+    github.change(url, { state: "MERGED", isHeadGone: true });
+
+    await expect(threadsRead()).resolves.toMatchObject({ state: "merged", alsoOpen: [] });
+  });
 });
 
 test("a review the viewer has pending on GitHub is told of by its page, but for one Better Diff is posting", async () => {

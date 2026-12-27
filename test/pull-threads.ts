@@ -62,6 +62,7 @@ export function threadsRead(given: Partial<ThreadsRead> = {}): ThreadsRead {
     head: "1111aaaa",
     base: "2222bbbb",
     isOwn: false,
+    alsoOpen: [],
     pending: null,
     unfetched: null,
     threads: [pullThread()],

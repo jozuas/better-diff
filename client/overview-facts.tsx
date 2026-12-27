@@ -1,4 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
+import { ExternalLink } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
 import { Fragment, useContext } from "react";
 import { Text, View } from "react-native";
@@ -10,7 +11,14 @@ import { useBarStyles } from "./commit-bar-styles";
 import type { OfBranch } from "./committed-files";
 import type { DiffQueriesOf } from "./diff-queries";
 import { EachMinute } from "./minutes";
-import { comparedSaid, commitsSaid, openedSaid, reviewsSaid, stateSaid } from "./overview-said";
+import {
+  alsoOpenSaid,
+  comparedSaid,
+  commitsSaid,
+  openedSaid,
+  reviewsSaid,
+  stateSaid,
+} from "./overview-said";
 import { PullApartContext } from "./pull-apart";
 import { SinceYoursContext } from "./since-review";
 import { SinceYoursLink } from "./since-yours";
@@ -65,6 +73,26 @@ function Said({ label, value, theme }: SaidProps): ReactElement | null {
   );
 }
 
+// The others open from its branch, each a link to its page.
+function AlsoOpen({
+  alsoOpen,
+  theme,
+}: Pick<ThreadsRead, "alsoOpen"> & { theme: PluginTheme }): ReactElement | null {
+  const styles = useBarStyles(theme);
+
+  return alsoOpen.length === 0 ? null : (
+    <Fact label="Also" styles={styles}>
+      <View style={styles.others}>
+        {alsoOpen.map((pull) => (
+          <ExternalLink key={pull.url} href={pull.url} accessibilityLabel={alsoOpenSaid(pull)}>
+            <Text style={styles.value}>{alsoOpenSaid(pull)}</Text>
+          </ExternalLink>
+        ))}
+      </View>
+    </Fact>
+  );
+}
+
 interface ReviewsProps {
   read: ThreadsRead;
   now: number;
@@ -106,6 +134,7 @@ export function Facts({ pullRequest, read, ...changed }: FactsProps): ReactEleme
           <>
             <Said label="Author" value={openedSaid(read, now)} theme={theme} />
             <Said label="State" value={stateSaid(read, pullRequest)} theme={theme} />
+            <AlsoOpen alsoOpen={read.alsoOpen} theme={theme} />
             <Changed {...changed} />
             <Said label="Compared" value={comparedSaid(pullRequest, branch.base)} theme={theme} />
             <Reviews read={read} now={now} theme={theme} />

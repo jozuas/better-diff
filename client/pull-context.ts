@@ -18,6 +18,8 @@ export interface PullRead {
   pullRequest: PullRequest | undefined;
   // Whether it's known which the branch has, or that it has none.
   isKnown: boolean;
+  // The others that the workspace's branches have had, as they were last known.
+  before: readonly PullRequest[];
   // It and its threads, as last read, though they couldn't be read since: undefined until they are.
   read: ThreadsRead | undefined;
   // When GitHub was asked for that, in milliseconds since 1970.
@@ -39,7 +41,7 @@ export function pullRead(
   pullRequest: PullRequest | undefined,
   known: ThreadsKnown | undefined,
   asked: AskedOf,
-  given: Pick<PullRead, "isKnown" | "onRefresh" | "onOpened" | "onResolve">,
+  given: Pick<PullRead, "isKnown" | "before" | "onRefresh" | "onOpened" | "onResolve">,
 ): PullRead {
   const read = known?.read;
 
@@ -58,6 +60,7 @@ export const PullReadContext = createContext(
   pullRead(undefined, undefined, new Map(), {
     // Stryker disable next-line BooleanLiteral: so does what shows the review.
     isKnown: false,
+    before: [],
     onRefresh: async () => {},
     onOpened: async () => {},
     // Stryker disable next-line BlockStatement: so does what resolves them.

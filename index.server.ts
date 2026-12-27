@@ -124,7 +124,7 @@ export default function contribute(server: PluginServerContext): PluginCleanup {
   server.handle(syntaxColorsRpc, syntaxColors);
   server.handle(comparisonRpc, readComparison);
   server.handle(keepBaseRpc, bases.keep);
-  server.handle(pullRequestRpc, pullRequestsRead());
+  server.handle(pullRequestRpc, pullRequestsRead(inTurn));
   server.handle(pullThreadsRpc, readThreads);
   server.handle(lastReadRpc, lastRead);
   server.handle(pullApartRpc, readApart);

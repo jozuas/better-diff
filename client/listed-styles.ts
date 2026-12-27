@@ -22,6 +22,14 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       fontWeight: "600",
       color: theme.colors.foreground,
     },
+    // What's headed so, with what's at its end.
+    heading: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingRight: 12,
+    },
     // Where there's no room for what its last button asks, the rest is under that, so that it's still where
     // it was pressed. Reversed, what ends is at the top.
     row: {

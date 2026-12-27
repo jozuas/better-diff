@@ -25,6 +25,7 @@ function leftGroup(number: string, places: LeftItem["place"][]): LeftGroup {
   return {
     number,
     heading: `For #${number}`,
+    page: undefined,
     items: places.map((place) => ({ place, kind: "reply", body: "", onDelete: () => {} })),
   };
 }

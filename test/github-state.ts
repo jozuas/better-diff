@@ -48,6 +48,8 @@ export const pullChange = z.object({
   isLocked: z.boolean().optional(),
   // What the viewer may do in the repository.
   permission: permissions.optional(),
+  // Whether its branch has been deleted.
+  isHeadGone: z.boolean().optional(),
   // Whether a review with comments comes too soon after others, as after one with many.
   isTooSoon: z.boolean().optional(),
   // The accounts that are gone, and the commits GitHub no longer has.
@@ -143,6 +145,7 @@ export interface Pull extends Omit<z.output<typeof newPull>, "base" | "createdAt
   isDraft: boolean;
   isLocked: boolean;
   permission: z.infer<typeof permissions>;
+  isHeadGone: boolean;
   isTooSoon: boolean;
   goneAccounts: string[];
   goneCommits: string[];

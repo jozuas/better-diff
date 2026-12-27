@@ -6,9 +6,9 @@ import type { pullRequestRpc } from "../shared/pull-request";
 import {
   isPullRequestKept,
   isPullRequestKnown,
-  pullKey,
   pullRequestAsked,
   pullRequestQuery,
+  pullRequestsBefore,
 } from "./pull-request";
 
 type Read = RpcOutput<typeof pullRequestRpc>;
@@ -22,9 +22,9 @@ const pullRequest = {
   isGitHub: true,
 };
 
-const found: Read = { read: true, pullRequest };
-const none: Read = { read: true, pullRequest: null };
-const unread: Read = { read: false, pullRequest: null };
+const found: Read = { read: true, pullRequest, isKept: false, before: [] };
+const none: Read = { ...found, pullRequest: null };
+const unread: Read = { ...none, read: false };
 
 async function read(): Promise<Read> {
   await Promise.resolve();
@@ -112,26 +112,14 @@ test("the pull request is kept only where Paseo can't ask for it now", () => {
   const { data: unasked } = { data: undefined };
 
   expect(
-    [{ ...found, isKept: true as const }, found, none, unasked].map((data) =>
-      isPullRequestKept({ data }),
-    ),
+    [{ ...found, isKept: true }, found, none, unasked].map((data) => isPullRequestKept({ data })),
   ).toStrictEqual([true, false, false, false]);
 });
 
-test("a pull request is told apart from another, and from none", () => {
-  const { other } = { other: undefined };
+test("the pull requests the workspace's branches had before are known once they've been asked for", () => {
+  const before = [{ ...pullRequest, number: 13 }];
+  const { data: unasked } = { data: undefined };
 
-  expect([
-    pullKey(pullRequest),
-    pullKey({ ...pullRequest, number: 13 }),
-    pullKey({ ...pullRequest, repository: "ada/other" }),
-    pullKey({ ...pullRequest, host: "github.example.com" }),
-    pullKey(other),
-  ]).toStrictEqual([
-    "github.com/ada/app#12",
-    "github.com/ada/app#13",
-    "github.com/ada/other#12",
-    "github.example.com/ada/app#12",
-    "",
-  ]);
+  expect(pullRequestsBefore({ data: { ...found, before } })).toStrictEqual(before);
+  expect(pullRequestsBefore({ data: unasked })).toStrictEqual([]);
 });

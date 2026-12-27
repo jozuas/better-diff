@@ -1,4 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
+import { ExternalLink } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
 import { Text, View } from "react-native";
 
@@ -10,6 +11,7 @@ import type { ListFocus, ListPlace } from "./list-focus";
 import { ListedPending } from "./listed-pending";
 import { useListedStyles } from "./listed-styles";
 import type { Questions } from "./questions";
+import { TabStop } from "./tab-stop";
 import { startOf } from "./thread-said";
 
 interface ListedProps {
@@ -67,15 +69,25 @@ interface LeftBehindListProps extends ListedProps {
   groups: readonly LeftGroup[];
 }
 
-// The replies and messages written for pull requests whose review this isn't, each under which it's for.
+// The replies and messages written for pull requests whose review this isn't, each under which it's for,
+// with a link to that.
 export function LeftBehindList({ groups, ...listed }: LeftBehindListProps): ReactElement {
   const styles = useListedStyles(listed.theme);
 
   return (
     <>
-      {groups.map(({ number, heading, items }) => (
+      {groups.map(({ number, heading, page, items }) => (
         <View key={number} role="list" accessibilityLabel={heading} style={styles.file}>
-          <Text style={styles.path}>{heading}</Text>
+          <View style={styles.heading}>
+            <Text style={styles.path}>{heading}</Text>
+            {page === undefined ? null : (
+              <TabStop does="Open on GitHub">
+                <ExternalLink href={page} accessibilityLabel={`Open #${number} on GitHub`}>
+                  <Text style={styles.quiet}>GitHub</Text>
+                </ExternalLink>
+              </TabStop>
+            )}
+          </View>
           {items.map((item) => (
             <LeftRow key={item.place} item={item} number={number} {...listed} />
           ))}

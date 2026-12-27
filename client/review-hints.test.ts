@@ -58,7 +58,7 @@ test("the review's verdict has the keys that choose another, beside those of its
   ]);
 });
 
-test("a button of the review has Enter for what it does, beside the keys that press its others, and those that move focus where it is, and Escape for what that does then", () => {
+test("a button of the review has Enter for what it does, beside the keys that press its others, and those that move focus where it is, if any do, and Escape for what that does then", () => {
   const pressing = { submits: hintsInReview.submits(submits, false), leaves: "Cancel" };
 
   const dismissing = { does: "Dismiss", among: "notices" } as const;
@@ -76,6 +76,12 @@ test("a button of the review has Enter for what it does, beside the keys that pr
     "Ctrl+Enter: Approve\u2026",
     "↑: Move",
     "Esc: Keep",
+  ]);
+  expect(said(hintsInReview.button({ does: "Open on GitHub" }, pressing, false))).toStrictEqual([
+    "Enter: Open on GitHub",
+    "Ctrl+Enter: Approve\u2026",
+    "Ctrl+Shift+Enter: Send to agent\u2026",
+    "Esc: Cancel",
   ]);
 });
 

@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { basesIn, keepBaseRpc, sameBases } from "../shared/kept-base";
 import type { Bases } from "../shared/kept-base";
 import { pullRequestRpc } from "../shared/pull-request";
+import type { PullRequest } from "../shared/pull-request";
 import type { GivenBases, Picked } from "./comparison";
 import { isTold, onceTold } from "./keeping-base";
 import type { Keeping } from "./keeping-base";
@@ -15,6 +16,7 @@ import {
   isPullRequestKnown,
   pullRequestAsked,
   pullRequestQuery,
+  pullRequestsBefore,
 } from "./pull-request";
 
 // Changes what a tab picked, from what it has picked then.
@@ -29,6 +31,8 @@ export interface BasesState {
   isPullRequestKnown: boolean;
   // Whether it's the one Paseo last gave, as it can't ask for it now.
   isPullRequestKept: boolean;
+  // The others that the workspace's branches have had.
+  pullRequestsBefore: readonly PullRequest[];
   onKeep: (keeping: Keeping, onPicked: ChangePicked) => void;
 }
 
@@ -78,6 +82,7 @@ export function WorkspaceBases({ workspace, directory, children }: WorkspaceBase
         given: { bases, pullRequest: pullRequestAsked(pullRequest) },
         isPullRequestKnown: isPullRequestKnown(pullRequest),
         isPullRequestKept: isPullRequestKept(pullRequest),
+        pullRequestsBefore: pullRequestsBefore(pullRequest),
         onKeep: (keeping, onPicked) => {
           mutate({ keeping, onPicked });
         },

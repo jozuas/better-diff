@@ -79,6 +79,17 @@ const chosen = z.object({
     .nullish(),
 });
 
+const inStates = z.object({ states: z.array(z.enum(["OPEN", "CLOSED", "MERGED"])).nullish() });
+
+// Whether the two are of the same branch, in the same repository.
+function areOfOne(one: Pull, other: Pull): boolean {
+  const [first, second] = [one, other].map(
+    ({ repository, fork, head }) => `${fork?.repository ?? repository} ${head.name}`,
+  );
+
+  return first === second;
+}
+
 const numbered = z.object({ number: z.int() });
 
 // What someone sees of GitHub.
@@ -94,7 +105,7 @@ export interface View {
   comment: (pull: Pull, thread: Thread, comment: Comment) => Thing;
 }
 
-export function viewOf(viewer: string): View {
+export function viewOf(viewer: string, all: readonly Pull[]): View {
   function isSeen({ author, state }: Review): boolean {
     return state !== "PENDING" || author === viewer;
   }
@@ -165,6 +176,29 @@ export function viewOf(viewer: string): View {
           reviewDecision: null,
         },
         {
+          headRef: () =>
+            pull.isHeadGone
+              ? null
+              : new Thing(
+                  "Ref",
+                  { id: `REF_${id}`, name: head.name },
+                  {
+                    associatedPullRequests: (args) => {
+                      const { states } = inStates.parse(args);
+
+                      return connectionOf(
+                        "PullRequest",
+                        "associatedPullRequests",
+                        all.flatMap((one) =>
+                          areOfOne(one, pull) && states?.includes(one.state) !== false
+                            ? [view.pull(one)]
+                            : [],
+                        ),
+                        args,
+                      );
+                    },
+                  },
+                ),
           headRepository: () => view.repository(pull.fork?.repository ?? pull.repository, [pull]),
           reviews: (args) => {
             const { author: by, states } = chosen.parse(args);

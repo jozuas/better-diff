@@ -119,6 +119,8 @@ const threadsRead = z.object({
   base: hash,
   // Whether the viewer opened it, and so can only comment on it.
   isOwn: z.boolean(),
+  // The others open from its branch into its repository, each with what it's into, and its page.
+  alsoOpen: z.array(z.object({ number: z.int(), base: z.string(), url: z.string() })),
   // The page of a review the viewer has pending on GitHub, which Better Diff didn't make.
   pending: z.string().nullable(),
   // Why those of the commits that aren't here couldn't be fetched: none where they all are here.

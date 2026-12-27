@@ -4,6 +4,7 @@ import { pullSide } from "../shared/github";
 import type { PullReview } from "../shared/pull-threads";
 import { pageInfo, pageOf } from "./github";
 import type { Page } from "./github";
+import { openFromHead, othersOpen, pullState } from "./open-from";
 
 const account = z
   .object({ login: z.string() })
@@ -90,8 +91,6 @@ const review = z
     commit: commit?.oid ?? null,
   }));
 
-const pullStates = { OPEN: "open", MERGED: "merged", CLOSED: "closed" } as const;
-
 const commentsFragment = `
 fragment Comments on PullRequestReviewCommentConnection {
   nodes { id author { login } body createdAt url state isMinimized minimizedReason }
@@ -171,6 +170,7 @@ query PullRequestThreads($owner: String!, $name: String!, $number: Int!, $page: 
       headRefOid
       baseRefOid
       viewerDidAuthor
+      ${openFromHead.selected}
       pending: reviews(first: 50, states: [PENDING]) { nodes { url body } }
       reviews(first: $page, ${submitted}) { ...Reviews }
       reviewThreads(first: $page) { ...Threads }
@@ -189,7 +189,7 @@ ${threadsFragment}`,
             url: z.string(),
             title: z.string(),
             author: account,
-            state: z.enum(["OPEN", "MERGED", "CLOSED"]),
+            state: pullState,
             isDraft: z.boolean(),
             locked: z.boolean(),
             body: z.string(),
@@ -197,6 +197,7 @@ ${threadsFragment}`,
             headRefOid: z.string(),
             baseRefOid: z.string(),
             viewerDidAuthor: z.boolean(),
+            headRef: openFromHead.schema,
             pending: z.object({
               nodes: z.array(z.object({ url: z.string(), body: z.string() })),
             }),
@@ -210,7 +211,7 @@ ${threadsFragment}`,
         url: pullRequest.url,
         title: pullRequest.title,
         author: pullRequest.author,
-        state: pullStates[pullRequest.state],
+        state: pullRequest.state,
         isDraft: pullRequest.isDraft,
         isLocked: pullRequest.locked,
         canWrite: writing.has(viewerPermission),
@@ -219,6 +220,7 @@ ${threadsFragment}`,
         head: pullRequest.headRefOid,
         base: pullRequest.baseRefOid,
         isOwn: pullRequest.viewerDidAuthor,
+        alsoOpen: othersOpen(pullRequest.url, pullRequest.headRef),
         pending: pullRequest.pending.nodes,
         reviews: pullRequest.reviews,
         threads: pullRequest.reviewThreads,

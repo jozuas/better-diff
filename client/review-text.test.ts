@@ -117,7 +117,7 @@ test("the bar under the diff shows while comments or replies are pending, or the
     barShows({ ...nothing, messageTo: 12 }),
     barShows({
       ...nothing,
-      left: { ...nothingLeft, groups: [{ number: "12", heading: "", items: [] }] },
+      left: { ...nothingLeft, groups: [{ number: "12", heading: "", page: undefined, items: [] }] },
     }),
   ]).toStrictEqual([true, true, true, true]);
   expect(
