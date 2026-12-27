@@ -312,7 +312,7 @@ test("the bar under the diff says what the pull request stands at, which of the 
   await page.keyboard.press("t");
 
   await expect(threadOf(page, "linus")).toBeFocused();
-  await expect(page.getByText("2 of 2 unresolved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Thread 2 of 2", { exact: true })).toBeVisible();
 
   await page.keyboard.press("Escape");
   await standingAt(page, standing).click();

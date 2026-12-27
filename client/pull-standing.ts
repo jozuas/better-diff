@@ -98,7 +98,7 @@ function unresolvedSaid(
   const at = unresolved.findIndex(({ thread }) => thread.id === focused);
 
   if (at !== -1) {
-    return [`${at + 1} of ${unresolved.length} unresolved`];
+    return [`Thread ${at + 1} of ${unresolved.length}`];
   }
 
   if (unresolved.length > 0) {

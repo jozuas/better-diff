@@ -66,7 +66,7 @@ test("a thread GitHub doesn't resolve shows as it did, and says why", async ({
     page.getByText("The thread wasn't resolved: Resource not accessible", { exact: true }),
   ).toBeVisible();
   await expect(buttonIn(threadOf(page, "grace"), "Resolve thread")).toBeVisible();
-  await expect(page.getByText("1 of 1 unresolved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Thread 1 of 1", { exact: true })).toBeVisible();
 });
 
 test("in a locked conversation, a thread says so in place of Reply, but where GitHub lets the viewer reply all the same", async ({

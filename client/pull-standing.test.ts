@@ -167,12 +167,8 @@ test("how many threads wait for the viewer is said, and how many others are unre
   ];
 
   expect(saidOf({ threads })).toStrictEqual(["#12", "1 waiting for you", "1 other unresolved"]);
-  expect(saidOf({ threads }, "t3")).toStrictEqual([
-    "#12",
-    "1 waiting for you",
-    "2 of 2 unresolved",
-  ]);
-  expect(saidOf({ threads }, "t1").at(-1)).toBe("1 of 2 unresolved");
+  expect(saidOf({ threads }, "t3")).toStrictEqual(["#12", "1 waiting for you", "Thread 2 of 2"]);
+  expect(saidOf({ threads }, "t1").at(-1)).toBe("Thread 1 of 2");
   expect(saidOf({ threads }, "t2").at(-1)).toBe("1 other unresolved");
   expect(saidOf({ threads: threads.slice(0, 2) }).at(-1)).toBe("1 unresolved");
 });
@@ -212,7 +208,7 @@ test("on the viewer's own pull request, how many threads agents have is said aft
     "#12",
     "1 waiting for you",
     "2 with agents",
-    "2 of 3 unresolved",
+    "Thread 2 of 3",
   ]);
 
   const answered = ["t4", "t5"].map((id) =>
