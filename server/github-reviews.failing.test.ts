@@ -13,7 +13,7 @@ import type { PostedReview } from "../test/github-model";
 import { inDirectory, timeout } from "../test/repository";
 import { withVariable } from "../test/variables";
 import { gitHubReviews, isTooFast } from "./github-reviews";
-import type { DraftThread, NotDone } from "./github-reviews";
+import type { GitHubReviews } from "./github-reviews";
 
 const pull = { host, repository: "ada/app", number: 1 };
 
@@ -21,14 +21,16 @@ const reviews = gitHubReviews(pull);
 
 const why = { path: "a.txt", line: 5, body: "Why?" };
 
-const onLine: DraftThread = { place: { path: "a.txt", side: "RIGHT", line: 5 }, body: "Why?" };
+type Draft = Parameters<GitHubReviews["create"]>[2][number];
 
-const outside: DraftThread = { place: { path: "a.txt", side: "RIGHT", line: 15 }, body: "Why?" };
+const onLine: Draft = { place: { path: "a.txt", side: "RIGHT", line: 5 }, body: "Why?" };
 
-type Came = Promise<{ kind: "done" } | NotDone>;
+const outside: Draft = { place: { path: "a.txt", side: "RIGHT", line: 15 }, body: "Why?" };
+
+type Came = ReturnType<GitHubReviews["remove"]>;
 
 // Starts a review with the comments, on the pull request's last commit.
-async function startWith({ repository }: Opened, ...threads: DraftThread[]): Came {
+async function startWith({ repository }: Opened, ...threads: Draft[]): Came {
   const came = await reviews.create(hashOf(repository, "HEAD"), "", threads);
 
   return came;

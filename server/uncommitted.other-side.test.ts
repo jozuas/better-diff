@@ -1,10 +1,10 @@
-import { expect, test } from "vitest";
+import { assert, expect, test } from "vitest";
 
+import { hashOf } from "../test/commits";
 import { inRepository, runGit, writeFile } from "../test/repository";
 import { readStatus } from "./changes";
 import { changesOf } from "./file-changes";
-import { listingsOf } from "./grouping";
-import { changesOnSide, readOtherSide } from "./uncommitted";
+import { readOtherSide, uncommittedSince } from "./uncommitted";
 
 // A repository with the file `a` partly staged, `b` only changed in the worktree, `c` only staged,
 // and `d` untracked.
@@ -31,13 +31,12 @@ test("a file has changes on a side only where git status lists it in that side's
   await inRepository(async (repository) => {
     changed(repository);
 
-    const entries = await readStatus(repository);
-    const listings = listingsOf(entries, ["a", "b", "c", "d"]);
+    const head = hashOf(repository, "HEAD");
+    const read = await uncommittedSince(repository, head, ["a", "b", "c", "d"], false);
 
-    const [staged, unstaged] = await Promise.all([
-      changesOnSide(repository, listings, "staged", false),
-      changesOnSide(repository, listings, "unstaged", false),
-    ]);
+    assert(read !== undefined);
+
+    const { staged, unstaged } = read;
 
     expect([...staged.keys()]).toStrictEqual(["a", "c"]);
     expect([...unstaged.keys()]).toStrictEqual(["a", "b", "d"]);

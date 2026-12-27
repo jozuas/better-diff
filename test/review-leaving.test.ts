@@ -5,7 +5,7 @@ import { expect, test, vi } from "vitest";
 import { leftWrites } from "../client/left-writes";
 import { reviewingThrough } from "../client/workspace-review";
 import { reviewsKept } from "../server/reviews";
-import { takenOf } from "../shared/kept-review";
+import { takenOf } from "../shared/kept-writes";
 import { changedBy, noReview, reviewChangeRpc } from "../shared/review";
 import type { Review, ReviewChange } from "../shared/review";
 import { leavingView } from "./leaving-view";

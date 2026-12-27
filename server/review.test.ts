@@ -22,7 +22,7 @@ import { changesIn } from "./file-changes";
 import { readGroup } from "./groups";
 import { indexChanged, onSides, reviewIn } from "./review";
 import { untilUnchanged } from "./tries";
-import { changesOnSide } from "./uncommitted";
+import { readOtherSide } from "./uncommitted";
 
 type Group = RpcInput<typeof groupRpc>["group"];
 
@@ -210,14 +210,8 @@ test.each([
 
       const { listed, changes } = await readNow(repository, path, side);
 
-      const otherSide = await changesOnSide(
-        repository,
-        new Map([[path, listed]]),
-        others[side],
-        false,
-      );
-
-      const other = otherSide.get(path);
+      const onBothSides = await readOtherSide(repository, listed, [path], side, false);
+      const other = onBothSides(path, changes).changes[others[side]];
 
       const changedLine = [
         { oldStart: 1, newStart: 1, lines: [{ kind: "removed" }, { kind: "added" }] },

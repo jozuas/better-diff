@@ -1,7 +1,9 @@
-import type { DraftThread, GitHubReviews, ViewerReview } from "../server/github-reviews";
+import type { GitHubReviews, ViewerReview } from "../server/github-reviews";
 import { attemptOf } from "../server/review-marker";
 import type { Metadata } from "../shared/kept-review";
 import type { Verdict } from "../shared/posting";
+
+type Draft = Parameters<GitHubReviews["create"]>[2][number];
 
 // The commit the pull request's at.
 export const pullCommit = "a".repeat(40);
@@ -37,7 +39,7 @@ export type Hand = "submits" | "adds" | "takesOut" | "discards";
 export type Happening =
   | { to: "keep"; patch: Metadata }
   | { to: "there"; does: Hand }
-  | { to: "postThere"; commit: string; threads: readonly DraftThread[] };
+  | { to: "postThere"; commit: string; threads: readonly Draft[] };
 
 // That, and what else posting asks of the host and of GitHub, one at a time.
 export type Operation =
@@ -45,7 +47,7 @@ export type Operation =
   | { to: "keeps" }
   | { to: "mine" }
   | { to: "read"; id: string }
-  | { to: "create"; commit: string; body: string; threads: readonly DraftThread[] }
+  | { to: "create"; commit: string; body: string; threads: readonly Draft[] }
   | { to: "reply"; id: string; body: string }
   | { to: "submit"; id: string; verdict: Verdict; body: string }
   | { to: "remove"; id: string };
@@ -101,7 +103,7 @@ export function listed(reviews: readonly Review[]): Came<"mine"> {
   };
 }
 
-function commentOf(id: string, { place, body }: DraftThread): ViewerReview["comments"][number] {
+function commentOf(id: string, { place, body }: Draft): ViewerReview["comments"][number] {
   const { path, line, start } = place;
 
   return { id, path, line, start: start?.line ?? null, body, replyTo: null };
@@ -194,7 +196,7 @@ function changedReview(
   };
 }
 
-const onTheirs: DraftThread = {
+const onTheirs: Draft = {
   place: { path: "theirs.txt", side: "RIGHT", line: 1 },
   body: theirs,
 };

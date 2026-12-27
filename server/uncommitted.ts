@@ -74,7 +74,7 @@ async function readOnSide(
 
 // The changes on the side of each of the files that has some there, as git status lists them, as
 // readOnSide reads them. A file with none there, as withChangesOn has it, has none.
-export async function changesOnSide(
+async function changesOnSide(
   directory: string,
   listings: ReadonlyMap<string, readonly Entry[]>,
   side: Side,

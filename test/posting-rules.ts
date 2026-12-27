@@ -1,12 +1,14 @@
 import { z } from "zod";
 
-import type { GitHubReviews, NotDone, ViewerReview } from "../server/github-reviews";
+import type { GitHubReviews, ViewerReview } from "../server/github-reviews";
 import { attemptOf } from "../server/review-marker";
 import type { Metadata } from "../shared/kept-review";
 import type { Came } from "./posting-cases";
 import type { Runner } from "./posting-checker";
 import type { Asked } from "./posting-replay";
 import { theirs } from "./posting-world";
+
+type NotDone = Exclude<Awaited<ReturnType<GitHubReviews["remove"]>>, { kind: "done" }>;
 
 // The rules that keep a review from being posted twice, or being lost.
 export type Rule =

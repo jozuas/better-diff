@@ -15,14 +15,14 @@ export interface ViewerReview extends Omit<ReviewPage, "comments"> {
 }
 
 // A comment that starts a thread.
-export interface DraftThread {
+interface DraftThread {
   place: PullPlace;
   body: string;
 }
 
 // Why something wasn't done, and whether it certainly wasn't, or may have been, or be yet, though
 // GitHub says it failed, or says nothing, so that GitHub is to be asked what's there.
-export interface NotDone {
+interface NotDone {
   kind: "notDone" | "unsure";
   failure: GitHubFailure;
 }

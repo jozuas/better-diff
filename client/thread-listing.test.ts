@@ -15,7 +15,6 @@ import {
   listingShown,
   resolvedLabel,
   showLabel,
-  threadListing,
   whereSaid,
 } from "./thread-listing";
 import type { FileThreads } from "./thread-listing";
@@ -25,6 +24,11 @@ const line = { path: "a.txt", side: "new", line: 3 } as const;
 // Those of the replies that are to the thread.
 function repliesTo(pending: readonly Reply[]) {
   return (thread: string) => pending.filter((reply) => reply.thread === thread);
+}
+
+// What the review lists of the threads and the replies.
+function listingOf(listed: readonly ListedThread[], pending: readonly Reply[] = []) {
+  return listingShown({ listed }, { pending, to: repliesTo(pending) }, false).listing;
 }
 
 // Threads, as the review lists them, and replies pending, each with an ID of its own, to those or to
@@ -44,7 +48,7 @@ test("the review lists each thread once, under its file, the resolved ones apart
     fc.property(shown, ({ threads, replied }) => {
       const pending = replied.map((thread, at) => replyOf({ id: at + 1, thread }));
       const listed = listedThreads(threads, new Map());
-      const { unresolved, resolved, resolvedCount, strays } = threadListing(listed, pending);
+      const { unresolved, resolved, resolvedCount, strays } = listingOf(listed, pending);
       const files = [...unresolved, ...resolved];
 
       expect(threadsOf(files)).toStrictEqual(listed);
@@ -63,7 +67,7 @@ test("the review lists each thread once, under its file, the resolved ones apart
 test("a file's threads are under it once among the unresolved ones, and once among the resolved ones", () => {
   fc.assert(
     fc.property(pullThreads, (threads) => {
-      const { unresolved, resolved } = threadListing(listedThreads(threads, new Map()), []);
+      const { unresolved, resolved } = listingOf(listedThreads(threads, new Map()));
 
       for (const files of [unresolved, resolved]) {
         expect(new Set(files.map(({ path }) => path)).size).toBe(files.length);

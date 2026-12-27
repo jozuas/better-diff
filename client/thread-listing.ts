@@ -40,10 +40,7 @@ function byFile(listed: readonly ListedThread[]): FileThreads[] {
 }
 
 // What the review lists of the threads, as they're listed, and of the replies pending.
-export function threadListing(
-  listed: readonly ListedThread[],
-  pending: readonly Reply[],
-): ThreadListing {
+function threadListing(listed: readonly ListedThread[], pending: readonly Reply[]): ThreadListing {
   const resolved = listed.filter(({ thread }) => thread.isResolved);
   const ids = new Set(listed.map(({ thread }) => thread.id));
 

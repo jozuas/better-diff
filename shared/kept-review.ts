@@ -4,8 +4,6 @@ import { takenOf, takenWrites } from "./kept-writes";
 import { noReview, review } from "./review";
 import type { Review, ReviewedWorktree } from "./review";
 
-export { takenOf } from "./kept-writes";
-
 // The key of a workspace's metadata its review is kept under.
 const key = "better-diff.review";
 

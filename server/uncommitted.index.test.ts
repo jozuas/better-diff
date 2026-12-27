@@ -1,21 +1,17 @@
-import { expect, test } from "vitest";
+import { assert, expect, test } from "vitest";
 
+import { hashOf } from "../test/commits";
 import { commitAll, inRepository, runGit, writeFile } from "../test/repository";
-import { readStatus } from "./changes";
-import { listingsOf } from "./grouping";
-import { changesOnSide, uncommittedOf } from "./uncommitted";
+import { uncommittedOf, uncommittedSince } from "./uncommitted";
+import type { UncommittedRead } from "./uncommitted";
 
 // The entries git status lists files in now, and the changes of `a.txt` on each side, as they say.
-async function readNow(repository: string) {
-  const entries = await readStatus(repository);
-  const listings = listingsOf(entries, ["a.txt"]);
+async function readNow(repository: string): Promise<UncommittedRead> {
+  const read = await uncommittedSince(repository, hashOf(repository, "HEAD"), ["a.txt"], false);
 
-  const [staged, unstaged] = await Promise.all([
-    changesOnSide(repository, listings, "staged", false),
-    changesOnSide(repository, listings, "unstaged", false),
-  ]);
+  assert(read !== undefined);
 
-  return { entries, staged, unstaged };
+  return read;
 }
 
 // Stages the text as `a.txt`, and leaves the worktree's `a.txt` as `c`.
