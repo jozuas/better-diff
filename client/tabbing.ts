@@ -18,7 +18,8 @@ export function tabbedTo<Item>(
   focused: Item | null,
   by: 1 | -1,
 ): Item | undefined {
-  const at = focused === null ? -1 : inside.indexOf(focused);
+  const each: readonly (Item | null)[] = inside;
+  const at = each.indexOf(focused);
   const passed = inside.slice(0, by === 1 ? at + 1 : Math.max(at, 0)).filter(isStop).length;
   const stops = inside.filter(isStop);
 

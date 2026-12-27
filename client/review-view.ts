@@ -118,22 +118,20 @@ function refusedSaid(
 
 // What the review needs before it can go to the first of its destinations, but where its verdicts, or a
 // notice, say so.
-function needsNow(shown: Shown, primary: Destinations["primary"]): string | undefined {
-  const { whose, state, comments, messageTo, unsaved } = shown;
-
+function needsNow(
+  { whose, state, comments, messageTo, unsaved }: Shown,
+  primary: Destinations["primary"],
+  refused: string | undefined,
+): string | undefined {
   if (primary === "agent") {
     return comments.length === 0 ? agentNeedsSaid(unsaved) : undefined;
   }
 
   if (primary === "post") {
-    return whose.kind === "own" && state.kind === "ready"
-      ? refusedSaid(shown, "COMMENT")
-      : undefined;
+    return whose.kind === "own" && state.kind === "ready" ? refused : undefined;
   }
 
-  return messageTo === undefined || messageTo === "agent" || whose.kind !== "none"
-    ? undefined
-    : elsewhereSaid(messageTo);
+  return whose.kind === "none" ? elsewhereSaid(messageTo) : undefined;
 }
 
 export function reviewView(shown: Shown): ReviewView {
@@ -145,6 +143,7 @@ export function reviewView(shown: Shown): ReviewView {
   const starts = destinationsOf(whose.kind, hasComments);
   const messageTo = given ?? startsTo(whose, starts);
   const goes = given === undefined ? starts : destinationsTo(given, whose, hasComments);
+  const refused = refusedSaid(shown, verdict);
 
   return {
     ...goes,
@@ -158,8 +157,8 @@ export function reviewView(shown: Shown): ReviewView {
     messageTo,
     notices: noticesNow(shown),
     refusals: (option) => refusalIn(whose, state, option),
-    refused: refusedSaid(shown, verdict),
-    needs: needsNow(shown, goes.primary),
+    refused,
+    needs: needsNow(shown, goes.primary, refused),
     agentNotes: [
       ...misaddressed(given, "agent"),
       ...repliesStay(replies.length, pullRequest),

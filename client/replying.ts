@@ -188,23 +188,24 @@ export function repliesOf(
   const edited = pending.find(({ id }) => id === replying?.id);
 
   function savesOtherwise(): SavesOtherwise | undefined {
-    if (pull !== undefined && edited !== undefined && isToResolve(edited, pull)) {
+    if (isToResolve(edited, pull)) {
       return { command: "saveUnresolving", save };
     }
 
     const thread = threadOf(replying?.thread);
 
-    return isResolvable(thread)
-      ? {
-          command: "saveAndResolve",
-          save: (text) => {
-            save(
-              text,
-              thread?.comments.map(({ id }) => id),
-            );
-          },
-        }
-      : undefined;
+    if (thread === undefined || !isResolvable(thread)) {
+      return undefined;
+    }
+
+    const seen = thread.comments.map(({ id }) => id);
+
+    return {
+      command: "saveAndResolve",
+      save: (text) => {
+        save(text, seen);
+      },
+    };
   }
 
   return {

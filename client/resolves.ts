@@ -9,8 +9,8 @@ type Read = Pick<ThreadsRead, "threads" | "viewer">;
 
 // Whether a reply to the thread can have it resolved once it's posted: while GitHub lets the viewer
 // resolve it, and it isn't resolved.
-export function isResolvable(thread: PullThread | undefined): boolean {
-  return thread?.canResolve === true && !thread.isResolved;
+export function isResolvable({ canResolve, isResolved }: PullThread): boolean {
+  return canResolve && !isResolved;
 }
 
 // A thread that a reply pending is to resolve, by its ID, and who else has written in it since the reply
@@ -40,8 +40,13 @@ export function toResolveBy(replies: readonly Reply[], read: Read): ToResolve[] 
   return [...new Map(each.map((resolving) => [resolving.thread, resolving])).values()];
 }
 
-// Whether the reply's to resolve its thread, which nobody else has written in since that was asked for.
-export function isToResolve(reply: Reply, read: Read): boolean {
+// Whether the reply, if there's one, is to resolve its thread, which nobody else has written in since that
+// was asked for, as the pull request was last read, if it was.
+export function isToResolve(reply: Reply | undefined, read: Read | undefined): boolean {
+  if (reply === undefined || read === undefined) {
+    return false;
+  }
+
   return resolvedBy(reply, read).some(({ by }) => by === undefined);
 }
 

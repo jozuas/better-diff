@@ -11,7 +11,7 @@ export interface Unsaved {
 
 // The same, of what's being written, once the text is what's written of it, where leaving it loses words.
 export function unsavedOf({ writing, losing }: HeldDraft, text: string): Unsaved | undefined {
-  return writing === undefined || losing === "same" ? undefined : { writing, text };
+  return losing === "same" ? undefined : { writing, text };
 }
 
 function kindOf({ writing }: Unsaved): "comment" | "reply" | "edit" {
@@ -58,9 +58,11 @@ export function unsavedFirst<Listed>(
   listed: readonly Listed[],
   idOf: (each: Listed) => number,
 ): Listed[] {
-  return listed.toSorted(
-    (one, other) => Number(idOf(other) === unsavedId) - Number(idOf(one) === unsavedId),
-  );
+  function isUnsaved(each: Listed): boolean {
+    return idOf(each) === unsavedId;
+  }
+
+  return [...listed.filter(isUnsaved), ...listed.filter((each) => !isUnsaved(each))];
 }
 
 // The comment being written, as one of those the review lists, unless it's written in the review's own

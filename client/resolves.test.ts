@@ -4,18 +4,15 @@ import { expect, test } from "vitest";
 import type { Reply } from "../shared/replies";
 import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
-import { isResolvable, resolvesNote, toResolveBy, writtenSaid } from "./resolves";
+import { isResolvable, isToResolve, resolvesNote, toResolveBy, writtenSaid } from "./resolves";
 import type { ToResolve } from "./resolves";
 
 const first = threadComment({ author: "grace" });
 
 test("a reply can resolve its thread while the viewer may, and it isn't resolved", () => {
-  const { thread: none } = { thread: undefined };
-
   expect(isResolvable(pullThread())).toBe(true);
   expect(isResolvable(pullThread({ isResolved: true }))).toBe(false);
   expect(isResolvable(pullThread({ canResolve: false }))).toBe(false);
-  expect(isResolvable(none)).toBe(false);
 });
 
 // The pull request that ada reads, whose thread has those comments after its first.
@@ -42,6 +39,19 @@ test("a reply that's to resolve its thread says so, until someone else writes in
   expect(resolvesNote(resolving, readWith({ id: "c2", author: null }))).toMatchObject({
     said: "Won't resolve: ghost has written since",
   });
+});
+
+test("a reply is to resolve its thread where that was asked for, and nobody else has written in it since, as far as it's read", () => {
+  const { reply: none, read: unread } = { reply: undefined, read: undefined };
+  const since = readWith({ id: "c2", author: "eve" });
+
+  expect(isToResolve(resolving, readWith())).toBe(true);
+  expect([
+    isToResolve(resolving, since),
+    isToResolve(replyOf(), readWith()),
+    isToResolve(none, readWith()),
+    isToResolve(resolving, unread),
+  ]).toStrictEqual([false, false, false, false]);
 });
 
 test("a reply says nothing of its thread where it's not to resolve it, or that's resolved already, or gone", () => {
