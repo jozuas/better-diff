@@ -40,6 +40,11 @@ export interface ThreadsKnown {
   failure: GitHubFailure | undefined;
 }
 
+// The commit its branch was at on GitHub then, if it's been read.
+export function headOf(known: ThreadsKnown | undefined): string | undefined {
+  return known?.read?.threads.head;
+}
+
 // The branch's pull request, once it's been asked for, where it has one of GitHub's: nothing of the
 // review of one shows for another host's, as GitLab's.
 export function onGitHub(pullRequest: PullRequest | null | undefined): PullRequest | undefined {

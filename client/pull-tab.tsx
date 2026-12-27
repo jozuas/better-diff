@@ -229,7 +229,7 @@ function Shown(props: ShownProps): ReactElement {
   }, [focus, order, listed, replies]);
 
   useEffect(() => {
-    onOpened();
+    void onOpened();
   }, [onOpened]);
 
   return (

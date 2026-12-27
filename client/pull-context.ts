@@ -26,8 +26,9 @@ export interface PullRead {
   failure: GitHubFailure | undefined;
   // Reads them again, as once something's posted, and resolves once they have been, or couldn't be.
   onRefresh: () => Promise<void>;
-  // Reads them again as what shows them opens, unless they've just been read.
-  onOpened: () => void;
+  // Reads them again as what shows them opens, or what they say is asked about, unless they've just been
+  // read, and resolves once they have been, or couldn't be.
+  onOpened: () => Promise<void>;
   // Resolves one of its threads, or unresolves it, which shows at once.
   onResolve: Resolving["resolve"];
 }
@@ -58,7 +59,7 @@ export const PullReadContext = createContext(
     // Stryker disable next-line BooleanLiteral: so does what shows the review.
     isKnown: false,
     onRefresh: async () => {},
-    onOpened: () => {},
+    onOpened: async () => {},
     // Stryker disable next-line BlockStatement: so does what resolves them.
     onResolve: async () => {
       const none = await Promise.resolve(null);
@@ -67,6 +68,10 @@ export const PullReadContext = createContext(
     },
   }),
 );
+
+// The panel's: whether what's known of the pull request, or of where its threads are here, may be about to
+// change, as while it's read again.
+export const PullReadingContext = createContext(false);
 
 // The pull request's threads where they are here, and what the view does with them.
 export interface PullThreads extends Visiting {

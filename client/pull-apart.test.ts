@@ -19,13 +19,18 @@ const read = { head: "1111aaaa", base: "2222bbbb", unfetched: null };
 
 type Ask = Parameters<typeof apartQuery>[2];
 
-async function answers(): Promise<{ apart: PullApart }> {
-  const answer = await Promise.resolve({ apart: { behind: 1, ahead: 2 } });
+const twoAhead = {
+  apart: { behind: 1, ahead: 2 },
+  at: { here: "4444dddd", pushed: null },
+};
+
+async function answers(): ReturnType<Ask> {
+  const answer = await Promise.resolve(twoAhead);
 
   return answer;
 }
 
-test("how far apart HEAD and the pull request's branch are is asked of their commits", async () => {
+test("how far apart HEAD and the pull request's branch are is asked of their commits, with which here that's by", async () => {
   const asked: Parameters<Ask>[0][] = [];
 
   const query = apartQuery("/work", read, async (input) => {
@@ -36,10 +41,7 @@ test("how far apart HEAD and the pull request's branch are is asked of their com
     return answer;
   });
 
-  await expect(new QueryClient().fetchQuery(query)).resolves.toStrictEqual({
-    behind: 1,
-    ahead: 2,
-  });
+  await expect(new QueryClient().fetchQuery(query)).resolves.toStrictEqual(twoAhead);
   expect(asked).toStrictEqual([{ directory: "/work", head: "1111aaaa", base: "2222bbbb" }]);
 });
 

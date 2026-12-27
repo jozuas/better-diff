@@ -72,7 +72,7 @@ function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
 
   const open = useCallback(() => {
     keep();
-    onOpened();
+    void onOpened();
     place();
   }, [keep, onOpened, place]);
 

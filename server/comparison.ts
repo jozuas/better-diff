@@ -56,7 +56,7 @@ async function paseoBaseOf(directory: string): Promise<string | undefined> {
 }
 
 // The branch checked out, by its full name, or none while HEAD names a commit.
-async function checkedOut(directory: string): Promise<string | null> {
+export async function checkedOut(directory: string): Promise<string | null> {
   const output = await git(directory, "symbolic-ref", ["--quiet", "HEAD"]);
   const printed = output.toString().trim();
 

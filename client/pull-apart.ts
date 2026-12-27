@@ -3,17 +3,23 @@ import { keepPreviousData, skipToken } from "@tanstack/react-query";
 import type { SkipToken } from "@tanstack/react-query";
 import { createContext } from "react";
 
-import type { PullApart, pullApartRpc } from "../shared/pull-apart";
+import type { BranchAt, PullApart, pullApartRpc } from "../shared/pull-apart";
 import type { ThreadsRead } from "../shared/pull-threads";
 import type { Committed } from "./committed-files";
 import { commitsOf } from "./refresh";
+
+// How far they're apart, if it's known, and the commits here that's by.
+interface ApartRead {
+  apart: PullApart | null;
+  at: BranchAt;
+}
 
 type AskApart = (input: RpcInput<typeof pullApartRpc>) => Promise<RpcOutput<typeof pullApartRpc>>;
 
 // The query of how far HEAD and the pull request's branch are apart, as TanStack Query takes it.
 interface ApartQuery {
   queryKey: string[];
-  queryFn: (() => Promise<PullApart | null>) | SkipToken;
+  queryFn: (() => Promise<ApartRead>) | SkipToken;
   staleTime: number;
   placeholderData: typeof keepPreviousData;
 }
@@ -37,9 +43,9 @@ export function apartQuery(
         ? skipToken
         : async () => {
             const { head, base } = read;
-            const { apart } = await ask({ directory, head, base });
+            const answer = await ask({ directory, head, base });
 
-            return apart;
+            return answer;
           },
     staleTime: Infinity,
     placeholderData: keepPreviousData,

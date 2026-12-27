@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { askedNow, askPressed, questionShown } from "./asking";
+import { askedNow, askPressed, isToAsk, questionShown } from "./asking";
 import type { Askable, Asking } from "./asking";
 
 const key = fc.constantFrom("a", "b");
@@ -11,15 +11,24 @@ const askable = fc.oneof(
   key.map((each) => ({ key: each })),
 );
 
-// What can happen to the question: what it would ask changes, or it's pressed, once it can have been
-// read, or before that, or it's taken back.
+// What can happen to the question: what it would ask changes, while the pull request is being read or not,
+// or it has been read again to ask, or it's pressed, once it can have been read, or before that, or it's
+// taken back.
 type Step =
-  | { kind: "becomes"; now: Askable }
+  | { kind: "becomes"; now: Askable; isReading: boolean }
+  | { kind: "read" }
   | { kind: "press"; isReadable: boolean }
   | { kind: "cancel" };
 
 const step = fc.oneof(
-  { weight: 2, arbitrary: askable.map((now): Step => ({ kind: "becomes", now })) },
+  {
+    weight: 2,
+    arbitrary: fc.record(
+      { kind: fc.constant("becomes" as const), now: askable, isReading: fc.boolean() },
+      { noNullPrototype: true },
+    ),
+  },
+  { weight: 3, arbitrary: fc.constant<Step>({ kind: "read" }) },
   { weight: 4, arbitrary: fc.boolean().map((isReadable): Step => ({ kind: "press", isReadable })) },
   { weight: 1, arbitrary: fc.constant<Step>({ kind: "cancel" }) },
 );
@@ -29,11 +38,13 @@ function answered(steps: readonly Step[]): { shown: unknown; now: Askable }[] {
   const posts: { shown: unknown; now: Askable }[] = [];
   let asking: Asking = "nothing";
   let now: Askable = "never";
+  let isReading = false;
 
   for (const each of steps) {
     if (each.kind === "becomes") {
-      ({ now } = each);
-      asking = askedNow(asking, now);
+      ({ now, isReading } = each);
+    } else if (each.kind === "read") {
+      asking = asking === "reading" ? "soon" : asking;
     } else if (each.kind === "cancel") {
       asking = "nothing";
     } else {
@@ -46,6 +57,8 @@ function answered(steps: readonly Step[]): { shown: unknown; now: Askable }[] {
         posts.push({ shown, now });
       }
     }
+
+    asking = askedNow(asking, now, isReading);
   }
 
   return posts;
@@ -62,8 +75,9 @@ test("nothing's posted but by an answer to a question that showed, which asked o
       examples: [
         [
           [
-            { kind: "becomes", now: { key: "a" } },
+            { kind: "becomes", now: { key: "a" }, isReading: false },
             { kind: "press", isReadable: true },
+            { kind: "read" },
             { kind: "press", isReadable: true },
           ],
         ],
@@ -72,23 +86,36 @@ test("nothing's posted but by an answer to a question that showed, which asked o
   );
 });
 
-test("pressing asks, and pressing again answers it, but not before it can have been read", () => {
-  const review = { key: "a" };
-  const { asking } = askPressed("nothing", review, true);
+const review = { key: "a" };
 
-  expect(asking).toStrictEqual(review);
-  expect(questionShown(asking, review)).toBe("a");
-  expect(askPressed(asking, review, false)).toStrictEqual({ asking, posts: false });
-  expect(askPressed(asking, review, true)).toStrictEqual({ asking: "nothing", posts: true });
+test("pressing asks once the pull request has been read again, and pressing again answers it, but not before it can have been read", () => {
+  expect(askPressed("nothing", review, true)).toStrictEqual({ asking: "reading", posts: false });
+  expect(askedNow("reading", review, false)).toBe("reading");
+  expect(askedNow("soon", review, false)).toStrictEqual(review);
+  expect(askPressed(review, review, false)).toStrictEqual({ asking: review, posts: false });
+  expect(askPressed(review, review, true)).toStrictEqual({ asking: "nothing", posts: true });
 });
 
-test("pressing while it isn't known what would be posted asks as soon as it is", () => {
-  const { asking } = askPressed("nothing", "finding", true);
+test("what's asked once it's known what would be posted isn't asked before, nor while what's known may change", () => {
+  expect(askPressed("nothing", "finding", true)).toStrictEqual({ asking: "reading", posts: false });
+  expect(askedNow("soon", "finding", false)).toBe("soon");
+  expect(askedNow("soon", review, true)).toBe("soon");
+  expect(askedNow("soon", review, false)).toStrictEqual(review);
+});
 
-  expect(asking).toBe("soon");
-  expect(askPressed(asking, "finding", true)).toStrictEqual({ asking: "soon", posts: false });
-  expect(askedNow(asking, "finding")).toBe("soon");
-  expect(askedNow(asking, { key: "a" })).toStrictEqual({ key: "a" });
+test("pressing again before it's asked leaves it to be", () => {
+  expect(
+    (["reading", "soon"] as const).map((asking) => askPressed(asking, review, true)),
+  ).toStrictEqual([
+    { asking: "reading", posts: false },
+    { asking: "soon", posts: false },
+  ]);
+  expect((["nothing", "reading", "soon", review] as const).map(isToAsk)).toStrictEqual([
+    false,
+    true,
+    true,
+    false,
+  ]);
 });
 
 test("pressing asks nothing where nothing can be posted", () => {
@@ -97,17 +124,20 @@ test("pressing asks nothing where nothing can be posted", () => {
     asking: "nothing",
     posts: false,
   });
-  expect(askedNow("soon", "never")).toBe("nothing");
+  expect(askedNow("soon", "never", false)).toBe("nothing");
+  expect(askedNow("soon", "never", true)).toBe("nothing");
 });
 
-test("the question goes once it would be another, or nothing can be posted, and stays as it was while it's found out", () => {
+test("the question goes once it would be another, or nothing can be posted, and stays as it was while it's found out, or the pull request's read again", () => {
   const asking = { key: "a" };
 
-  expect(askedNow(asking, { key: "a" })).toBe(asking);
-  expect(askedNow(asking, { key: "b" })).toBe("nothing");
-  expect(askedNow(asking, "never")).toBe("nothing");
-  expect(askedNow(asking, "finding")).toBe(asking);
-  expect(askedNow("nothing", { key: "a" })).toBe("nothing");
+  expect([false, true].map((isReading) => askedNow(asking, { key: "a" }, isReading))).toStrictEqual(
+    [asking, asking],
+  );
+  expect(askedNow(asking, { key: "b" }, false)).toBe("nothing");
+  expect(askedNow(asking, "never", false)).toBe("nothing");
+  expect(askedNow(asking, "finding", false)).toBe(asking);
+  expect(askedNow("nothing", { key: "a" }, false)).toBe("nothing");
 });
 
 test("no question shows but the one asked, while that's the one to ask", () => {
@@ -115,13 +145,13 @@ test("no question shows but the one asked, while that's the one to ask", () => {
     (["never", "finding", { key: "b" }] as const).map((now) => questionShown({ key: "a" }, now)),
   ).toStrictEqual([undefined, undefined, undefined]);
   expect(
-    (["nothing", "soon"] as const).map((asking) => questionShown(asking, { key: "a" })),
-  ).toStrictEqual([undefined, undefined]);
+    (["nothing", "reading", "soon"] as const).map((asking) => questionShown(asking, { key: "a" })),
+  ).toStrictEqual([undefined, undefined, undefined]);
 });
 
-test("pressing where another question would be asked asks that", () => {
+test("pressing where another question would be asked asks anew", () => {
   expect(askPressed({ key: "a" }, { key: "b" }, true)).toStrictEqual({
-    asking: { key: "b" },
+    asking: "reading",
     posts: false,
   });
 });

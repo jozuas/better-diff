@@ -2,12 +2,12 @@ import type { ReactElement, ReactNode } from "react";
 import { useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
 
 import { useReadable } from "./answering";
-import { askedNow, askPressed, questionShown } from "./asking";
+import { askedNow, askPressed, isToAsk, questionShown } from "./asking";
 import type { Asking } from "./asking";
 import { questionOf } from "./post-question";
 import type { PostQuestion, ToAsk } from "./post-question";
 import { PullApartContext } from "./pull-apart";
-import { PullThreadsContext } from "./pull-context";
+import { PullReadContext, PullReadingContext, PullThreadsContext } from "./pull-context";
 import type { Questions } from "./questions";
 import { RepliesContext } from "./replying";
 import { ReviewContext } from "./review-context";
@@ -22,7 +22,7 @@ export interface PostAsking {
   // The question that shows, if one does, and whether it can be answered yet.
   asked: PostQuestion | undefined;
   isReadable: boolean;
-  // Whether it's to ask once it's known what it would post.
+  // Whether it's to ask once the pull request has been read again, and it's known what it would post.
   isFinding: boolean;
   // Asks, or answers the question that shows.
   press: () => void;
@@ -32,20 +32,41 @@ export interface PostAsking {
   armed: string | undefined;
 }
 
-// Asks what's to be asked before the review's posted, until it's answered, which posts it, or taken
-// back, or it would be another question.
+// Asks what's to be asked before the review's posted, once the pull request has been read again, unless
+// it just was, until it's answered, which posts it, or taken back, or it would be another question.
 function usePostAsking(
   toAsk: ToAsk,
   onPost: (question: PostQuestion) => void,
 ): Omit<PostAsking, "armed"> {
   const [asking, setAsking] = useState<Asking>("nothing");
-  const now = askedNow(asking, toAsk);
+  const { onOpened } = useContext(PullReadContext);
+  const now = askedNow(asking, toAsk, useContext(PullReadingContext));
   const shown = questionShown(now, toAsk);
   const latest = useLatest(now);
 
   if (now !== asking) {
     setAsking(now);
   }
+
+  useEffect(() => {
+    const over = new AbortController();
+
+    async function read(): Promise<void> {
+      await onOpened();
+
+      if (!over.signal.aborted) {
+        setAsking("soon");
+      }
+    }
+
+    if (now === "reading") {
+      void read();
+    }
+
+    return () => {
+      over.abort();
+    };
+  }, [now, onOpened]);
 
   const cancel = useCallback(() => {
     setAsking("nothing");
@@ -59,7 +80,7 @@ function usePostAsking(
   return {
     asked,
     isReadable,
-    isFinding: now === "soon",
+    isFinding: isToAsk(now),
     press: () => {
       const { asking: next, posts } = askPressed(now, toAsk, isReadable);
 

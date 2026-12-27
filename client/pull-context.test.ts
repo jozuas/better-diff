@@ -15,7 +15,7 @@ const pullRequest = {
 const changes = {
   isKnown: true,
   onRefresh: async () => {},
-  onOpened: () => {},
+  onOpened: async () => {},
   onResolve: async () => {
     const none = await Promise.resolve(null);
 

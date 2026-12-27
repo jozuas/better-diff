@@ -3,22 +3,31 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { pullApartRpc } from "../shared/pull-apart";
-import { branchAt, commit, hashOf, startOn } from "../test/commits";
-import { inRepository, runGit, timeout } from "../test/repository";
+import { branchAt, commit, hashOf, remoteBranch, startOn } from "../test/commits";
+import { inRepository, runGit, timeout, writeFile } from "../test/repository";
 import { readApart } from "./pull-apart";
 
 const gone = "1".repeat(40);
 
-// How far HEAD and the pull request's branch are apart, as the RPC's schemas take and give it.
-async function apartOf(
+// How far HEAD and the pull request's branch are apart, and the commits here that's by, as the RPC's
+// schemas take and give it.
+async function readOf(
   directory: string,
   head: string,
   base = "main",
-): Promise<RpcOutput<typeof pullApartRpc>["apart"]> {
+): Promise<RpcOutput<typeof pullApartRpc>> {
   const input = { directory, head: hashOf(directory, head), base: hashOf(directory, base) };
   const read = await readApart(pullApartRpc.input.parse(input));
 
-  return pullApartRpc.output.parse(read).apart;
+  return pullApartRpc.output.parse(read);
+}
+
+// Has the branch checked out be pushed to the remote's with its name, which is at the revision.
+function pushedAt(repository: string, branch: string, revision: string): void {
+  remoteBranch(repository, `origin/${branch}`, revision);
+  runGit(repository, ["config", "remote.origin.url", "https://github.com/octo/sample.git"]);
+  runGit(repository, ["config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"]);
+  runGit(repository, ["config", "push.default", "current"]);
 }
 
 function commitsOn(repository: string, branch: string, from: string, count: number): void {
@@ -52,9 +61,9 @@ test(
             runGit(repository, ["rev-list", "--count", "--merges", "pull"]).trim(),
           );
 
-          await expect(apartOf(repository, "pull")).resolves.toStrictEqual({
-            behind: there + merges,
-            ahead: here,
+          await expect(readOf(repository, "pull")).resolves.toStrictEqual({
+            apart: { behind: there + merges, ahead: here },
+            at: { here: hashOf(repository, "here"), pushed: null },
           });
         });
       }),
@@ -64,7 +73,61 @@ test(
   timeout,
 );
 
-test("how far they're apart isn't known while the pull request's commit isn't here, or HEAD has none", async () => {
+test(
+  "commits here that the remote's branch HEAD's is pushed to has are none that GitHub hasn't, though the pull request was read before they were pushed",
+  async () => {
+    await fc.assert(
+      fc.asyncProperty(few, few, few, async (published, unpublished, there) => {
+        await inRepository(async (repository) => {
+          startOn(repository, "main");
+          commit(repository, "main");
+          commitsOn(repository, "pull", "main", there);
+          commitsOn(repository, "here", "main", published);
+          pushedAt(repository, "here", "here");
+          commitsOn(repository, "here", "here", unpublished);
+
+          await expect(readOf(repository, "pull")).resolves.toStrictEqual({
+            apart: { behind: there, ahead: unpublished },
+            at: {
+              here: hashOf(repository, "here"),
+              pushed: hashOf(repository, "refs/remotes/origin/here"),
+            },
+          });
+        });
+      }),
+      { numRuns: 15 },
+    );
+  },
+  timeout,
+);
+
+test("the remote's branch doesn't count where the repository hasn't its commit, or HEAD names no branch", async () => {
+  await inRepository(async (repository) => {
+    startOn(repository, "main");
+    commit(repository);
+    commitsOn(repository, "here", "main", 1);
+    pushedAt(repository, "here", "here");
+
+    const here = hashOf(repository, "here");
+
+    writeFile(repository, ".git/refs/remotes/origin/here", `${gone}\n`);
+
+    await expect(readOf(repository, "main")).resolves.toStrictEqual({
+      apart: { behind: 0, ahead: 1 },
+      at: { here, pushed: null },
+    });
+
+    remoteBranch(repository, "origin/here", here);
+    runGit(repository, ["checkout", "--quiet", "--detach"]);
+
+    await expect(readOf(repository, "main")).resolves.toStrictEqual({
+      apart: { behind: 0, ahead: 1 },
+      at: { here, pushed: null },
+    });
+  });
+});
+
+test("how far they're apart isn't known while the pull request's commit isn't here, or HEAD has none, but the commits here are", async () => {
   await inRepository(async (repository) => {
     startOn(repository, "main");
 
@@ -72,11 +135,17 @@ test("how far they're apart isn't known while the pull request's commit isn't he
     const head = commit(repository, "Pull request");
     const directory = repository;
 
+    pushedAt(repository, "main", base);
+
     await expect(readApart({ directory, head: gone, base })).resolves.toStrictEqual({
       apart: null,
+      at: { here: head, pushed: base },
     });
     startOn(repository, "empty");
-    await expect(readApart({ directory, head, base })).resolves.toStrictEqual({ apart: null });
+    await expect(readApart({ directory, head, base })).resolves.toStrictEqual({
+      apart: null,
+      at: { here: null, pushed: null },
+    });
   });
 });
 
@@ -88,10 +157,12 @@ test("commits of the base's count too while it isn't here", async () => {
     const head = commit(repository, "Pull request");
 
     runGit(repository, ["checkout", "--quiet", "--orphan", "other"]);
-    commit(repository, "Here");
+
+    const here = commit(repository, "Here");
 
     await expect(readApart({ directory: repository, head, base: gone })).resolves.toStrictEqual({
       apart: { behind: 2, ahead: 1 },
+      at: { here, pushed: null },
     });
   });
 });

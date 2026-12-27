@@ -234,7 +234,7 @@ export function ReviewFooter({
     <View nativeID={id} style={styles.footer}>
       <FooterNote
         notes={[
-          isFinding ? "Finding where your comments go\u2026" : undefined,
+          isFinding ? "Checking the pull request\u2026" : undefined,
           needs,
           unsendableSaid(sent.choice.agents, hasComments),
         ]}

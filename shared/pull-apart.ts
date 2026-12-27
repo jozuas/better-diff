@@ -8,16 +8,26 @@ import { hash } from "./comparison";
 const pullApart = z.object({
   // The branch's on GitHub that HEAD hasn't.
   behind: z.int().nonnegative(),
-  // HEAD's that the branch on GitHub hasn't.
+  // HEAD's that the branch on GitHub hasn't, nor had once they were pushed, as the remote's branch here
+  // has it.
   ahead: z.int().nonnegative(),
 });
 
 export type PullApart = z.infer<typeof pullApart>;
 
+// The commits HEAD is at, and the remote's branch that the one checked out is pushed to, as last fetched
+// or pushed: none where there's no such commit here.
+const branchAt = z.object({ here: hash.nullable(), pushed: hash.nullable() });
+
+export type BranchAt = z.infer<typeof branchAt>;
+
 export const pullApartRpc = defineRpc({
   name: "pull-request.apart",
   // The commits the pull request's branch, and its base, are at on GitHub.
   input: z.object({ directory: z.string(), head: hash, base: hash }),
-  // None where the repository hasn't the branch's commit.
-  output: z.object({ apart: pullApart.nullable() }),
+  output: z.object({
+    // None where the repository hasn't the branch's commit.
+    apart: pullApart.nullable(),
+    at: branchAt,
+  }),
 });

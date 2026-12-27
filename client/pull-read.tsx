@@ -6,15 +6,17 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { View } from "react-native";
 
 import { pullApartRpc } from "../shared/pull-apart";
+import type { BranchAt } from "../shared/pull-apart";
 import type { PullRequest } from "../shared/pull-request";
 import { lastReadRpc, pullThreadsRpc, resolveThreadRpc } from "../shared/pull-threads";
 import { toastOptions } from "./posting-told";
 import { apartQuery, PullApartContext } from "./pull-apart";
-import { PullReadContext, pullRead } from "./pull-context";
+import { PullReadContext, pullRead, PullReadingContext } from "./pull-context";
 import type { PullRead } from "./pull-context";
-import { onGitHub, rereads, threadsQuery } from "./pull-queries";
+import { headOf, onGitHub, rereads, threadsQuery } from "./pull-queries";
 import type { ThreadsKnown } from "./pull-queries";
 import { resolveRefused } from "./pull-said";
+import { readsPushed } from "./reads-pushed";
 import { resolving } from "./resolving";
 import type { Resolving } from "./resolving";
 import { saidPlain } from "./said-words";
@@ -63,8 +65,11 @@ function useResolving(refresh: () => Promise<void>): Resolving {
 }
 
 interface Reading extends Pick<PullRead, "onRefresh" | "onOpened"> {
-  // What's known of it.
+  // What's known of it, and whether it's being read.
   known: ThreadsKnown | undefined;
+  isFetching: boolean;
+  // Reads it again while the panel shows, and says which commit it's then at, if that's read.
+  onMoved: () => Promise<string | undefined>;
 }
 
 // The pull request, read while the panel `shows`, and once Paseo can't ask for it, at once, so that why
@@ -78,7 +83,7 @@ function useReading(
   const askThreads = useRpc(pullThreadsRpc);
   const askLast = useRpc(lastReadRpc);
 
-  const { data, dataUpdatedAt, refetch } = useQuery(
+  const { data, dataUpdatedAt, isFetching, refetch } = useQuery(
     threadsQuery(directory, asked, shows, askThreads, askLast),
   );
 
@@ -94,13 +99,58 @@ function useReading(
     await refetch();
   }, [refetch]);
 
-  const onOpened = useCallback(() => {
+  const onOpened = useCallback(async () => {
     if (rereads(answered.current, Date.now())) {
-      void refetch({ cancelRefetch: false });
+      await refetch({ cancelRefetch: false });
     }
   }, [answered, refetch]);
 
-  return { known: data, onRefresh, onOpened };
+  const reads = asked !== undefined && shows;
+
+  const onMoved = useCallback(async () => {
+    const { data: known } = reads ? await refetch() : { data: undefined };
+
+    return headOf(known);
+  }, [reads, refetch]);
+
+  return { known: data, isFetching, onRefresh, onOpened, onMoved };
+}
+
+// Reads the pull request again as its branch moves here, or is pushed, or it's merged, closed or opened
+// again, as Paseo has it.
+function useReadsPushed(
+  at: BranchAt | undefined,
+  state: PullRequest["state"],
+  onMoved: Reading["onMoved"],
+): void {
+  const latest = useLatest(onMoved);
+
+  const moves = useMemo(
+    () =>
+      readsPushed(async () => {
+        const head = await latest.current();
+
+        return head;
+      }),
+    [latest],
+  );
+
+  useEffect(() => {
+    if (at !== undefined) {
+      moves.told({ ...at, state });
+    }
+  }, [moves, at, state]);
+  useEffect(() => moves.stop, [moves]);
+}
+
+// How far the pull request's branch, as that's read, and HEAD are apart, once it's known, and the commits
+// here that's by, and whether it's being asked.
+function useApart(directory: string, known: ThreadsKnown | undefined) {
+  const { data, isFetching } = useQuery(
+    apartQuery(directory, known?.read?.threads, useRpc(pullApartRpc)),
+  );
+
+  return { ...data, isAsking: isFetching };
 }
 
 // The pull request's threads, where it's one of GitHub's, as that has them, read as the panel in it
@@ -116,7 +166,13 @@ export function PullRequestRead({
   const [shows, setShows] = useState(false);
 
   const pullRequest = onGitHub(asked);
-  const { known, onRefresh, onOpened } = useReading(directory, pullRequest, isKept, shows);
+
+  const { known, isFetching, onRefresh, onOpened, onMoved } = useReading(
+    directory,
+    pullRequest,
+    isKept,
+    shows,
+  );
 
   const { resolve, subscribe, state } = useResolving(onRefresh);
   const resolved = useSyncExternalStore(subscribe, state);
@@ -127,9 +183,9 @@ export function PullRequestRead({
     [pullRequest, known, resolved, isKnown, onRefresh, onOpened, resolve],
   );
 
-  const { data: apart } = useQuery(
-    apartQuery(directory, known?.read?.threads, useRpc(pullApartRpc)),
-  );
+  const { apart, at, isAsking } = useApart(directory, known);
+
+  useReadsPushed(at, pullRequest?.state, onMoved);
 
   return (
     <View
@@ -139,7 +195,9 @@ export function PullRequestRead({
       }}
     >
       <PullReadContext value={read}>
-        <PullApartContext value={apart}>{children}</PullApartContext>
+        <PullReadingContext value={isFetching || isAsking}>
+          <PullApartContext value={apart}>{children}</PullApartContext>
+        </PullReadingContext>
       </PullReadContext>
     </View>
   );

@@ -123,7 +123,10 @@ export async function answerGitHub(
       github.failure ?? threadsRead({ ...github.read, threads: github.threads, url: pullPage })
     );
   });
-  await answerInPage(page, pullApartRpc, () => ({ apart: { behind: 0, ahead: 0 } }));
+  await answerInPage(page, pullApartRpc, () => ({
+    apart: { behind: 0, ahead: 0 },
+    at: { here: null, pushed: null },
+  }));
   await answerInPage(page, threadPlacesRpc, () => ({ places: [...github.places] }));
   await answerInPage(page, resolveThreadRpc, async (request): Promise<Resolved> => {
     const thread = github.threads.find(({ id }) => id === request.thread);

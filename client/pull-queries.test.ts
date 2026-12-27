@@ -4,7 +4,14 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ThreadPlace, ThreadsRead } from "../shared/pull-threads";
 import { mergeBase } from "../test/merge-base";
 import { pullThread, threadsRead } from "../test/pull-threads";
-import { inCommitsQuery, onGitHub, placesQuery, rereads, threadsQuery } from "./pull-queries";
+import {
+  headOf,
+  inCommitsQuery,
+  onGitHub,
+  placesQuery,
+  rereads,
+  threadsQuery,
+} from "./pull-queries";
 
 const directory = "/repository";
 
@@ -107,6 +114,18 @@ test("where a client that hasn't read the pull request can't, it has what any la
   await expect(first()).resolves.toStrictEqual({ read: undefined, failure: signedOut });
   await expect(first()).resolves.toStrictEqual({ read: undefined, failure: signedOut });
   expect(askLast.mock.calls[0]).toStrictEqual([{ directory, pullRequest }]);
+});
+
+test("the commit the pull request's branch is at is as it was last read, where it has been", () => {
+  const failure = { kind: "signedOut" } as const;
+
+  const known = [
+    { read: { threads: read, asked: 0 }, failure },
+    { read: undefined, failure },
+    undefined,
+  ];
+
+  expect(known.map(headOf)).toStrictEqual([read.head, undefined, undefined]);
 });
 
 test("what one pull request's threads were read as is no other's", async () => {
