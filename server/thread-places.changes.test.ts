@@ -259,6 +259,24 @@ test("a thread on several lines has changed where any of them has, or others are
   });
 });
 
+test("a thread on several lines that are all removed has changed while one added among them since is left, and they're removed once that's gone too", async () => {
+  await inRepository(async (repository) => {
+    const pull = pulled(repository, { [path]: lines(9) }, { [path]: pulledLines });
+
+    writeFile(repository, path, lines(9, { 5: "added\nfive" }));
+    commit(repository, "Add");
+    writeFile(repository, path, "1\n2\n3\nadded\n6\n7\n8\n9\n");
+    await expect(threadPlaces(repository, pull, [onLines(4, 5)])).resolves.toMatchObject([
+      { change: { how: "changed", was: was("4", "five") }, order: 4.5 },
+    ]);
+
+    writeFile(repository, path, "1\n2\n3\n6\n7\n8\n9\n");
+    await expect(threadPlaces(repository, pull, [onLines(4, 5)])).resolves.toMatchObject([
+      { change: { how: "removed", was: was("4", "five") }, order: 3.5 },
+    ]);
+  });
+});
+
 test("a thread on several lines from the file's first has changed where that's removed, which leaves the others the numbers of those before them", async () => {
   await inRepository(async (repository) => {
     const pull = pulled(repository, { [path]: lines(9) }, { [path]: pulledLines });

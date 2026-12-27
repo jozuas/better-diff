@@ -103,14 +103,15 @@ function hasAll(version: LocalVersion, lines: readonly LineThen[]): boolean {
   return kept.every((number, at) => number > 0 && number - at === kept[0]);
 }
 
-// Whether the version has none of the commit's lines, and nothing in their place: whether each was
-// between two lines that are now next to each other.
+// Whether the version has none of the commit's lines, and nothing in their place: whether they were all
+// between the same two lines, which are now next to each other.
 function hasNone(version: LocalVersion, lines: readonly LineThen[]): boolean {
-  return lines.every(({ number }) => {
-    const between = betweenIn(version, number);
+  const places = lines.map(({ number }) => betweenIn(version, number));
 
-    return (between && between.after - between.before) === 1;
-  });
+  return (
+    new Set(places.map((between) => between?.before)).size === 1 &&
+    places.every((between) => (between && between.after - between.before) === 1)
+  );
 }
 
 // What changed lines the pull request's commit has that HEAD hasn't, where one of the two has all of the
