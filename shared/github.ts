@@ -9,6 +9,10 @@ export const gitHubFailure = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("signedOut") }),
   // GitHub refused, and why, as it says.
   z.object({ kind: z.literal("refused"), reason: z.string() }),
+  // It refused for being asked too often, or posted to too fast, and how it says so.
+  z.object({ kind: z.literal("limited"), reason: z.string() }),
+  // It had an error of its own, or took too long, and what it says of that.
+  z.object({ kind: z.literal("failed"), reason: z.string() }),
   // No answer came, or not all of one, as offline, and why.
   z.object({ kind: z.literal("unanswered"), reason: z.string() }),
 ]);

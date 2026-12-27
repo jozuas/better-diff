@@ -32,7 +32,7 @@ function whyOf(why: NotResolved["why"], pullRequest: Pick<PullRequest, "number" 
     return writtenSaid(authorOf({ author: why.by }));
   }
 
-  return "reason" in why ? why.reason : failureSaid(pullRequest, why).said;
+  return why.kind === "refused" ? why.reason : failureSaid(pullRequest, why).said;
 }
 
 // Which of the threads weren't resolved, though the replies that were to resolve them were posted, and

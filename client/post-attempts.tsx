@@ -16,6 +16,7 @@ import type { ReviewNotice, Told } from "./posting-told";
 import { PullReadContext } from "./pull-context";
 import { pullKey } from "./pull-request";
 import type { Trying } from "./review-view";
+import { saidPlain } from "./said-words";
 import { isShown } from "./shown";
 
 // What an attempt to send or post the review came to: what to say of it, if anything yet, and whether
@@ -89,7 +90,7 @@ export function PostAttempts({ workspace, children }: PostAttemptsProps): ReactE
     const { toasts, last: kept } = sayingOf(told, showsReview);
 
     for (const toasted of toasts) {
-      toast.show(toasted.toast, toastOptions(toasted));
+      toast.show(saidPlain(toasted.toast), toastOptions(toasted));
     }
 
     setLast(kept);

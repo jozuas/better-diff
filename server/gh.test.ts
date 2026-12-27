@@ -86,14 +86,14 @@ const error = fc.record(
 );
 
 test(
-  "gives all the errors of a refusal, and all the data beside them, whatever the status",
+  "gives all the errors of a refusal, and all the data beside them, whatever its status",
   async () => {
     await withGitHub(async (github) => {
       await fc.assert(
         fc.asyncProperty(
           jsonOf(received),
           fc.array(error, { minLength: 1, maxLength: 3 }),
-          fc.constantFrom(200, 403, 404, 422, 500, 502),
+          fc.constantFrom(200, 403, 404, 422),
           async (data, errors, status) => {
             await expect(
               askedWith(github, { status, body: JSON.stringify({ data, errors }) }, z.json()),
@@ -128,7 +128,7 @@ test(
               viewerQuestion.schema,
             );
 
-            expect(["refused", "signedOut", "unanswered"]).toContain(came.kind);
+            expect(["refused", "signedOut", "failed", "unanswered"]).toContain(came.kind);
           },
         ),
         { numRuns: 12 },
@@ -153,7 +153,7 @@ test.each<[string, Failing, object]>([
   [
     "GitHub fails as it does it",
     { status: 502, body: '{"errors":[{"message":"Something went wrong"}]}' },
-    { kind: "refused", errors: [{ message: "Something went wrong" }], data: undefined },
+    { kind: "failed", reason: "gh: Something went wrong" },
   ],
   [
     "the token can't be used for it",
@@ -169,12 +169,12 @@ test.each<[string, Failing, object]>([
   [
     "the host fails",
     { status: 502, headers: { "content-type": "text/html" }, body: "<html>" },
-    { kind: "unanswered", reason: "gh: HTTP 502" },
+    { kind: "failed", reason: "gh: HTTP 502" },
   ],
   [
     "the host fails, in JSON",
     { status: 500, body: '{"message":"Oops"}' },
-    { kind: "unanswered", reason: "gh: Oops (HTTP 500)" },
+    { kind: "failed", reason: "gh: Oops (HTTP 500)" },
   ],
   [
     "the connection drops",

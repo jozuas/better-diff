@@ -4,6 +4,7 @@ import { bodyOf } from "../shared/review";
 import type { Outcome, PostableReview, Refusal } from "./posting";
 import type { Settled } from "./posting-queries";
 import type { ReviewNotice, Severity, Told } from "./posting-told";
+import { troubleSaid } from "./pull-said";
 import { unresolvedSaid, withThreads } from "./resolved-said";
 
 type Named = Pick<PullRequest, "number" | "host">;
@@ -183,16 +184,12 @@ function postedSaid(
 // What GitHub says of a comment's line, or its file, that it has no place for, though git does.
 const lineRefused = /\b(?:line|path) could not be resolved/iu;
 
-type Unanswered = Extract<Outcome, { reason: string }>["kind"];
-
-// Why the review wasn't posted, where GitHub refused it, or couldn't be asked, by the reason that gives.
-const unanswered: Record<Exclude<Unanswered, "lost">, (reason: string) => string> = {
-  refused: (reason) =>
-    lineRefused.test(reason)
-      ? "GitHub refused the line of one of the comments, and doesn't say which. Nothing was posted."
-      : `Nothing was posted, as GitHub refused the review: ${reason}`,
-  unanswered: (reason) => `Nothing was posted, as GitHub couldn't be reached: ${reason}`,
-};
+// Why the review wasn't posted, where GitHub refused it, by the reason that gives.
+function refusedSaid(reason: string): string {
+  return lineRefused.test(reason)
+    ? "GitHub refused the line of one of the comments, and doesn't say which. Nothing was posted."
+    : `Nothing was posted, as GitHub refused the review: ${reason}`;
+}
 
 // What to do for a review to be posted, where GitHub couldn't be asked to.
 const unasked: Record<"missing" | "signedOut", (to: string, host: string) => string> = {
@@ -235,12 +232,16 @@ export function toldOf(outcome: Outcome, posted: Posted): Told | undefined {
     return stoppedSaid(outcome, to);
   }
 
-  return same(
-    "error",
-    "reason" in outcome
-      ? unanswered[outcome.kind](outcome.reason)
-      : unasked[outcome.kind](to, pullRequest.host),
-  );
+  if (outcome.kind === "missing" || outcome.kind === "signedOut") {
+    return same("error", unasked[outcome.kind](to, pullRequest.host));
+  }
+
+  return outcome.kind === "refused"
+    ? same("error", refusedSaid(outcome.reason))
+    : {
+        ...same("error", `Nothing was posted: ${troubleSaid(outcome)}.`),
+        reason: outcome.reason,
+      };
 }
 
 function lowered(said: string): string {

@@ -133,7 +133,7 @@ test("a thread isn't said to be resolved where GitHub answers neither that it is
     opened.github.fail({ of: "node", answer: { status: 503, headers: {} } });
 
     await expect(resolved(thread, true)).resolves.toStrictEqual({
-      kind: "unanswered",
+      kind: "failed",
       reason: "gh: HTTP 502",
     });
   });
@@ -200,8 +200,8 @@ test.each<[string, Since]>([
 );
 
 test.each<[string, string, Awaited<ReturnType<typeof resolveSeen>>]>([
-  ["how it is", "node", { kind: "unanswered", reason: "gh: HTTP 502" }],
-  ["that it's resolved", "resolveReviewThread", { kind: "unanswered", reason: "gh: HTTP 502" }],
+  ["how it is", "node", { kind: "failed", reason: "gh: HTTP 502" }],
+  ["that it's resolved", "resolveReviewThread", { kind: "failed", reason: "gh: HTTP 502" }],
 ])(
   "a thread that's to be resolved as it was seen isn't, and says why, where GitHub doesn't say %s",
   async (_, of, expected) => {

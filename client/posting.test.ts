@@ -164,6 +164,8 @@ test("a review that wasn't posted stays open as it is", () => {
     { kind: "missing" },
     { kind: "signedOut" },
     { kind: "refused", reason: "Not yours" },
+    { kind: "limited", reason: "API rate limit exceeded" },
+    { kind: "failed", reason: "gh: HTTP 502" },
     { kind: "unanswered", reason: "Offline" },
   ];
 

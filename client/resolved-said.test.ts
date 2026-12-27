@@ -29,7 +29,7 @@ test("which threads won't be resolved is said by who has written in them since",
   ]);
 });
 
-test("which threads weren't resolved is said by why, as someone else, or GitHub, has it", () => {
+test("which threads weren't resolved is said by why, as someone else has it, or GitHub, where it refused", () => {
   expect(unresolvedSaid([], pullRequest)).toStrictEqual([]);
   expect(
     unresolvedSaid(
@@ -37,7 +37,7 @@ test("which threads weren't resolved is said by why, as someone else, or GitHub,
         { thread: "t1", why: { kind: "written", by: "grace" } },
         { thread: "t2", why: { kind: "refused", reason: "Not yours." } },
         { thread: "t3", why: { kind: "written", by: "grace" } },
-        { thread: "t4", why: { kind: "unanswered", reason: "gh: HTTP 502" } },
+        { thread: "t4", why: { kind: "failed", reason: "gh: HTTP 502" } },
         { thread: "t5", why: { kind: "written", by: null } },
         { thread: "t6", why: { kind: "signedOut" } },
       ],
@@ -46,7 +46,7 @@ test("which threads weren't resolved is said by why, as someone else, or GitHub,
   ).toStrictEqual([
     "2 threads weren't resolved: grace has written since.",
     "1 thread wasn't resolved: Not yours.",
-    "1 thread wasn't resolved: gh: HTTP 502.",
+    "1 thread wasn't resolved: GitHub had an error.",
     "1 thread wasn't resolved: ghost has written since.",
     "1 thread wasn't resolved: Signed out of github.com.",
   ]);

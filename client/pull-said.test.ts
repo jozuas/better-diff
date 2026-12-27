@@ -55,6 +55,20 @@ test.each<[GitHubFailure, FailureSaid, string[]]>([
     ["retry"],
   ],
   [
+    { kind: "limited", reason },
+    {
+      said: "GitHub is limiting how often you can ask",
+      advice: "It's tried again every minute.",
+      reason,
+    },
+    ["retry"],
+  ],
+  [
+    { kind: "failed", reason },
+    { said: "GitHub had an error", advice: "It's tried again every minute.", reason },
+    ["retry"],
+  ],
+  [
     { kind: "unanswered", reason },
     { said: "GitHub couldn't be reached", advice: "It's tried again every minute.", reason },
     ["retry"],
@@ -115,12 +129,26 @@ test("there's a review to open for a pull request that's read, or that couldn't 
 });
 
 test("a thread GitHub doesn't resolve, or unresolve, is said to show as it did, and why, or what to do about it", () => {
-  const refused = { kind: "refused", reason: "The conversation is locked" } as const;
+  function resolvedSaid(failure: GitHubFailure): string {
+    return resolveRefused({ pullRequest, isResolved: true }, failure);
+  }
 
-  expect(resolveRefused({ pullRequest, isResolved: true }, refused)).toBe(
+  expect(resolvedSaid({ kind: "refused", reason: "The conversation is locked" })).toBe(
     "The thread wasn't resolved: The conversation is locked",
+  );
+  expect(resolvedSaid({ kind: "signedOut" })).toBe(
+    "The thread wasn't resolved: Signed out of github.example.com",
   );
   expect(resolveRefused({ pullRequest, isResolved: false }, { kind: "missing" })).toBe(
     "The thread is still resolved: GitHub's CLI isn't installed",
   );
+  expect(
+    (["limited", "failed", "unanswered"] as const).map((kind) =>
+      resolvedSaid({ kind, reason: 'Post "http://api.github.com/graphql": EOF' }),
+    ),
+  ).toStrictEqual([
+    "The thread wasn't resolved: GitHub is limiting how often you can ask. Try again later",
+    "The thread wasn't resolved: GitHub had an error. Try again later",
+    "The thread wasn't resolved: GitHub couldn't be reached. Try again",
+  ]);
 });

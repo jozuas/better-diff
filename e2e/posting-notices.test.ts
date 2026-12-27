@@ -20,7 +20,7 @@ test("where nothing's posted, the review says why at its top, and what to do, in
   repository,
 }) => {
   const signedOut =
-    "Nothing was posted. Sign in with `gh auth login --hostname github.com` to post to pull request #12.";
+    "Nothing was posted. Sign in with gh auth login --hostname github.com to post to pull request #12.";
 
   commitTwice(repository);
 
@@ -42,6 +42,29 @@ test("where nothing's posted, the review says why at its top, and what to do, in
   await expect(page.getByText(signedOut, { exact: true })).toHaveCount(1);
   await expect(opened.getByText(changed, { exact: true })).toHaveCount(0);
   await expect(postButton(opened)).toBeEnabled();
+});
+
+test("where GitHub couldn't do what it was asked, the review says so in words, when to try again, and then what GitHub says", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const reason = "API rate limit already exceeded for user ID 1.";
+
+  const limited = "Nothing was posted: GitHub is limiting how often you can ask. Try again later.";
+
+  commitTwice(repository);
+  await onPull(page, { post: () => ({ kind: "limited", reason }) });
+  await app.openPanel();
+  await comment(page, "BRAVO", "Why uppercase?");
+
+  const opened = await openReview(page, 1);
+
+  await postAs(opened, "Comment", question);
+
+  await expect(notice(opened, limited)).toBeVisible();
+  await expect(opened.getByText(reason, { exact: true })).toBeVisible();
+  await expect(pending(opened, "Why uppercase?")).toBeVisible();
 });
 
 test("what came of posting while the review's closed is said in a toast, and in the review once it's opened, until it's dismissed", async ({

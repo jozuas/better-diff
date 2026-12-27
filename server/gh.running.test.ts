@@ -136,7 +136,7 @@ test.each(["GH_FORCE_TTY", "CLICOLOR_FORCE", "GH_DEBUG", "DEBUG"])(
 
       await withVariable(name, "1", async () => {
         await expect(ask(viewerQuestion)).resolves.toStrictEqual({
-          kind: "unanswered",
+          kind: "failed",
           reason: "gh: HTTP 502",
         });
       });

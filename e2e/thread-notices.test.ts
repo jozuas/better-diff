@@ -44,7 +44,7 @@ test("where GitHub can't be asked, as gh isn't installed or signed in, or can't 
   await expectSaid(
     page,
     "GitHub's CLI isn't installed",
-    /^GitHub's CLI isn't installed.*Install it.*https:\/\/cli\.github\.comTry again$/u,
+    /^GitHub's CLI isn't installedPull requests are read with gh\. Install it.*https:\/\/cli\.github\.comTry again$/u,
   );
 
   github.failure = { kind: "unanswered", reason: "Could not resolve host" };
@@ -52,6 +52,13 @@ test("where GitHub can't be asked, as gh isn't installed or signed in, or can't 
     page,
     "GitHub couldn't be reached",
     /^GitHub couldn't be reached.*Could not resolve hostTry again$/u,
+  );
+
+  github.failure = { kind: "limited", reason: "API rate limit exceeded" };
+  await expectSaid(
+    page,
+    "GitHub is limiting how often you can ask",
+    /^GitHub is limiting how often you can ask.*tried again every minute\.API rate limit exceededTry again$/u,
   );
 
   github.failure = { kind: "signedOut" };
@@ -107,7 +114,9 @@ test("threads read before still show once GitHub can't be reached, and the Pull 
   await buttonIn(threadOf(page, "grace"), "Resolve thread").click();
 
   await expect(
-    page.getByText("The thread wasn't resolved: Could not resolve host", { exact: true }),
+    page.getByText("The thread wasn't resolved: GitHub couldn't be reached. Try again", {
+      exact: true,
+    }),
   ).toBeVisible();
 
   const listed = await showPull(page);

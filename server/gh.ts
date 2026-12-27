@@ -23,6 +23,9 @@ export type Answer<T> =
   | { kind: "missing" }
   // gh isn't signed in to the host, or no longer: nothing was done.
   | { kind: "signedOut" }
+  // The host had an error of its own, or took too long, and what gh says of that. It may have done what it
+  // was asked or not.
+  | { kind: "failed"; reason: string }
   // No answer came, or none that can be read, so the host may have done what it was asked or not.
   | { kind: "unanswered"; reason: string };
 
@@ -74,6 +77,10 @@ function answerOf<T>(stdout: string, stderr: string, schema: z.ZodType<T>): Answ
 
   if (answer.status === "401") {
     return { kind: "signedOut" };
+  }
+
+  if (answer.status.startsWith("5")) {
+    return { kind: "failed", reason: stderr };
   }
 
   const { data, errors, message = stderr } = bodyIn(answer.body);

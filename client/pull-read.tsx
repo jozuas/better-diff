@@ -14,6 +14,7 @@ import { onGitHub, rereads, threadsQuery } from "./pull-queries";
 import { resolveRefused } from "./pull-said";
 import { resolving } from "./resolving";
 import type { Resolving } from "./resolving";
+import { saidPlain } from "./said-words";
 import { isShown } from "./shown";
 import { useLatest } from "./web";
 
@@ -47,7 +48,7 @@ function useResolving(refresh: () => Promise<void>): Resolving {
           void latest.current.refresh();
         },
         onRefused: (request, failure) => {
-          latest.current.toast.error(resolveRefused(request, failure));
+          latest.current.toast.error(saidPlain(resolveRefused(request, failure)));
         },
       }),
     [latest],

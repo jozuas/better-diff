@@ -74,7 +74,7 @@ function notDone(answer: Exclude<Answer<never>, { kind: "answered" }>): NotDone 
     answer.kind === "refused"
       ? answer.errors.every(({ type }) => refusals.has(type)) &&
         nothing.safeParse(answer.data).success
-      : answer.kind !== "unanswered";
+      : answer.kind === "missing" || answer.kind === "signedOut";
 
   return { kind: isCertain ? "notDone" : "unsure", failure: failureOf(answer) };
 }
@@ -82,7 +82,7 @@ function notDone(answer: Exclude<Answer<never>, { kind: "answered" }>): NotDone 
 // Whether GitHub refused for being posted to so fast, as it does for minutes after many comments.
 export function isTooFast(failure: GitHubFailure): boolean {
   return (
-    failure.kind === "refused" && /submitted too quickly|secondary rate limit/u.test(failure.reason)
+    failure.kind === "limited" && /submitted too quickly|secondary rate limit/u.test(failure.reason)
   );
 }
 

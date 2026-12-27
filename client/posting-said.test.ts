@@ -218,7 +218,6 @@ test("where GitHub couldn't be asked, or refused, nothing was posted, and it say
     { kind: "missing" },
     { kind: "signedOut" },
     { kind: "refused", reason: "Validation failed" },
-    { kind: "unanswered", reason: "Offline" },
   ];
 
   expect(failures.map((failure) => told(failure))).toStrictEqual(
@@ -226,8 +225,21 @@ test("where GitHub couldn't be asked, or refused, nothing was posted, and it say
       "Nothing was posted. Install GitHub's CLI, `gh`, to post to pull request #12.",
       "Nothing was posted. Sign in with `gh auth login --hostname github.com` to post to pull request #12.",
       "Nothing was posted, as GitHub refused the review: Validation failed",
-      "Nothing was posted, as GitHub couldn't be reached: Offline",
     ].map((said) => ({ severity: "error", said, toast: said })),
+  );
+});
+
+test("where GitHub couldn't do what it was asked, nothing was posted, and it says why, and when to try again, and then what GitHub says", () => {
+  const reason = "gh: HTTP 502";
+
+  expect(
+    (["limited", "failed", "unanswered"] as const).map((kind) => told({ kind, reason })),
+  ).toStrictEqual(
+    [
+      "Nothing was posted: GitHub is limiting how often you can ask. Try again later.",
+      "Nothing was posted: GitHub had an error. Try again later.",
+      "Nothing was posted: GitHub couldn't be reached. Try again.",
+    ].map((said) => ({ severity: "error", said, toast: said, reason })),
   );
 });
 

@@ -11,6 +11,7 @@ import { stillUnresolved } from "./posting-told";
 import type { ReviewNotice, Severity } from "./posting-told";
 import { PullThreadsContext } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
+import { SaidText } from "./said-text";
 import { TextButton } from "./text-button";
 import { wholeWhere, whereSaid } from "./thread-listing";
 import { pageOf } from "./thread-said";
@@ -46,6 +47,7 @@ function useStyles(theme: PluginTheme) {
           lineHeight: Math.round(1.4 * fonts.small),
           color: theme.colors.foreground,
         },
+        reason: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
         links: {
           flexDirection: "row",
           flexWrap: "wrap",
@@ -203,7 +205,7 @@ function NoticeBox({
   ...buttons
 }: NoticeProps): ReactElement {
   const styles = useStyles(theme);
-  const { severity, said, url } = notice;
+  const { severity, said, reason, url } = notice;
 
   return (
     <View role={severity === "error" ? "alert" : "status"} style={styles.notice}>
@@ -211,9 +213,8 @@ function NoticeBox({
         <Face severity={severity} theme={theme} />
       </View>
       <View style={styles.words}>
-        <Text selectable style={styles.said}>
-          {said}
-        </Text>
+        <SaidText said={said} style={styles.said} />
+        {reason === undefined ? null : <SaidText said={reason} style={styles.reason} />}
         <Links url={url} unresolved={unresolved} onShowThread={onShowThread} theme={theme} />
       </View>
       <NoticeButtons theme={theme} {...buttons} />

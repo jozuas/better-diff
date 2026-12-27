@@ -198,17 +198,6 @@ test.each<[string, string, Change["make"]]>([
     },
   ],
   [
-    "one too soon after many comments",
-    "was submitted too quickly, was submitted too quickly",
-    async (opened) => {
-      opened.github.change(opened.url, { isTooSoon: true });
-
-      const came = await startWith(opened, onLine, onLine);
-
-      return came;
-    },
-  ],
-  [
     "one by a token that may only read",
     "Resource not accessible by personal access token",
     async (opened) => {
@@ -271,6 +260,21 @@ test.each<[string, string, Change["make"]]>([
   }, viewer);
 });
 
+test("one too soon after many comments certainly isn't started, as GitHub limits that", async () => {
+  await withPull(async (opened) => {
+    opened.github.change(opened.url, { isTooSoon: true });
+
+    await expect(startWith(opened, onLine, onLine)).resolves.toStrictEqual({
+      kind: "notDone",
+      failure: {
+        kind: "limited",
+        reason: "was submitted too quickly, was submitted too quickly",
+      },
+    });
+    expect(opened.github.reviews(opened.url)).toStrictEqual([]);
+  }, viewer);
+});
+
 test("a review that's submitted but left pending isn't posted", async () => {
   await withPull(async ({ github, pend }) => {
     const id = pend([]);
@@ -294,7 +298,7 @@ test("a review isn't started where its pull request can't be read", async () => 
 
     await expect(startWith(opened, onLine)).resolves.toStrictEqual({
       kind: "notDone",
-      failure: { kind: "unanswered", reason: "gh: HTTP 502" },
+      failure: { kind: "failed", reason: "gh: HTTP 502" },
     });
     expect(opened.github.reviews(opened.url)).toStrictEqual([]);
   });
@@ -308,7 +312,7 @@ test("whether a review is started as it's given isn't known where the rest of it
       gitHubReviews(pull, 1).create(hashOf(repository, "HEAD"), "", [onLine, onLine]),
     ).resolves.toStrictEqual({
       kind: "unsure",
-      failure: { kind: "unanswered", reason: "gh: HTTP 502" },
+      failure: { kind: "failed", reason: "gh: HTTP 502" },
     });
     expect(github.reviews(url)).toHaveLength(1);
   });
@@ -353,8 +357,8 @@ test("fails where there's a gh that can't be run", async () => {
 test.each([
   ["was submitted too quickly, was submitted too quickly", true],
   ["You have exceeded a secondary rate limit. Please wait a few minutes", true],
-  ["Line could not be resolved", false],
+  ["API rate limit already exceeded for user ID 1", false],
 ])("%j says GitHub's posted to too fast: %s", (reason, isIt) => {
-  expect(isTooFast({ kind: "refused", reason })).toBe(isIt);
+  expect(isTooFast({ kind: "limited", reason })).toBe(isIt);
   expect(isTooFast({ kind: "unanswered", reason })).toBe(false);
 });

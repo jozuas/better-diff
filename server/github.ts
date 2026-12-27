@@ -9,14 +9,26 @@ type Question<T> = Parameters<typeof ask<T>>[0];
 
 type Unanswered = Exclude<Answer<never>, { kind: "answered" }>;
 
+// What GitHub says where it refuses what comes too often, or too fast.
+const limits = /rate limit|submitted too quickly/iu;
+
+// What it says of an error of its own, as of what takes it too long, which it can say as it does why it
+// refuses.
+const errs = /^something went wrong/iu;
+
 // What came of asking, as the client's told of it: each reason GitHub gives, once.
 export function failureOf(answer: Unanswered): GitHubFailure {
-  return answer.kind === "refused"
-    ? {
-        kind: "refused",
-        reason: [...new Set(answer.errors.map(({ message }) => message))].join("\n"),
-      }
-    : answer;
+  if (answer.kind !== "refused") {
+    return answer;
+  }
+
+  const reason = [...new Set(answer.errors.map(({ message }) => message))].join("\n");
+
+  if (limits.test(reason)) {
+    return { kind: "limited", reason };
+  }
+
+  return { kind: errs.test(reason) ? "failed" : "refused", reason };
 }
 
 // Thrown where what's asked needs an answer it didn't get, for whoever asked to say so.

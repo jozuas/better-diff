@@ -246,7 +246,7 @@ test.each<[string, string, (github: TestGitHub, url: string) => void]>([
     const { fetchCommits, asked } = fetching(null);
 
     await expect(threadsAnswered(1, fetchCommits)).resolves.toStrictEqual({
-      kind: "unanswered",
+      kind: "failed",
       reason: "gh: HTTP 502",
     });
     expect(asked).toStrictEqual([]);

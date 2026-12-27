@@ -9,6 +9,8 @@ export type Severity = "done" | "warning" | "error" | "waiting";
 export interface ReviewNotice {
   severity: Severity;
   said: string;
+  // What GitHub says of it, if that's to be said too.
+  reason?: string;
   // The page to go to for it, if there's one.
   url?: string | undefined;
   // Whether there's something to try again.

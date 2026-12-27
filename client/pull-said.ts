@@ -36,6 +36,23 @@ export function pullNamed(
   return { number: `#${number}`, title, whole: `#${number} ${title}`.trimEnd() };
 }
 
+// What went wrong where GitHub couldn't do what it was asked, though it might once it's asked again, and
+// when to.
+const troubles = {
+  limited: { said: "GitHub is limiting how often you can ask", again: "Try again later" },
+  failed: { said: "GitHub had an error", again: "Try again later" },
+  unanswered: { said: "GitHub couldn't be reached", again: "Try again" },
+} as const;
+
+type Trouble = Extract<GitHubFailure, { kind: keyof typeof troubles }>;
+
+// The same, as is said of what was asked of it.
+export function troubleSaid({ kind }: Pick<Trouble, "kind">): string {
+  const { said, again } = troubles[kind];
+
+  return `${said}. ${again}`;
+}
+
 // What keeps the pull request from being read, and what to do about it: with a command to run, or a page
 // to go to, and why GitHub, or what asks it, says so, where it does.
 export interface FailureSaid {
@@ -71,7 +88,7 @@ export function failureSaid({ number, host }: Named, failure: GitHubFailure): Fa
         reason: failure.reason,
       }
     : {
-        said: "GitHub couldn't be reached",
+        said: troubles[failure.kind].said,
         advice: "It's tried again every minute.",
         reason: failure.reason,
       };
@@ -86,6 +103,18 @@ export function noticeButtons(failure?: Pick<FailureSaid, "command">): string[] 
   return failure.command === undefined ? ["retry"] : ["copy", "retry"];
 }
 
+// Why something asked of GitHub of the pull request wasn't done: as GitHub says, where it refused that, and
+// else in words that say what to do about it.
+function whySaid(pullRequest: Named, failure: GitHubFailure): string {
+  if (failure.kind === "refused") {
+    return failure.reason;
+  }
+
+  return failure.kind === "missing" || failure.kind === "signedOut"
+    ? failureSaid(pullRequest, failure).said
+    : troubleSaid(failure);
+}
+
 // What a toast says once GitHub, or what asks it, refuses to resolve a thread of the pull request, or
 // unresolve it, which then shows as it did, and why.
 export function resolveRefused(
@@ -94,7 +123,7 @@ export function resolveRefused(
 ): string {
   const said = isResolved ? "The thread wasn't resolved" : "The thread is still resolved";
 
-  return `${said}: ${"reason" in failure ? failure.reason : failureSaid(pullRequest, failure).said}`;
+  return `${said}: ${whySaid(pullRequest, failure)}`;
 }
 
 // Whether there's a review to open for the pull request, though nothing's pending: once it's read, or

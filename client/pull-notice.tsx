@@ -15,6 +15,7 @@ import type { PullMoving } from "./pull-moving";
 import { asOfSaid } from "./pull-said";
 import type { FailureSaid } from "./pull-said";
 import { usePullStyles } from "./pull-styles";
+import { SaidText } from "./said-text";
 import { pullItemCommand } from "./thread-keys";
 import type { PullPlace } from "./thread-sections";
 import { Told } from "./told";
@@ -202,9 +203,7 @@ export function PullNotice({
       <Text selectable style={styles.noticeSaid}>
         {said}
       </Text>
-      <Text selectable style={styles.advice}>
-        {advice}
-      </Text>
+      <SaidText said={advice} style={styles.advice} />
       <Advice command={command} page={page} moving={moving} theme={theme} />
       {reason === undefined ? null : (
         <Text selectable style={styles.muted}>
