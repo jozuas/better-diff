@@ -3,14 +3,13 @@ import { createContext } from "react";
 
 import type { CommittedFile } from "../shared/comparison";
 import type { LastReviewed } from "../shared/kept-review";
-import type { ReviewedWorktree } from "../shared/review";
 import type { reviewedRpc } from "../shared/snapshots";
 import type { SinceReview } from "./committed-files";
 import type { Read } from "./compared-model";
 import type { Comparison } from "./comparison";
+import type { ReviewMade } from "./review-starts";
 
-// The changes since the last review, as read: null where there's no worktree reviewed to read them
-// from.
+// The changes since the last review, as read: null where there's none to read them from.
 export type SinceReviewRead = Read<SinceReview | null>;
 
 // The tree of the worktree reviewed, if one is known to be.
@@ -19,28 +18,31 @@ export function treeReviewed(reviewed?: LastReviewed): string | undefined {
   return reviewed === "none" ? undefined : reviewed?.tree;
 }
 
-// What was sent when the worktree reviewed was, where it wasn't a review.
-export function lastSentOf(reviewed?: LastReviewed): ReviewedWorktree["of"] {
-  // Stryker disable next-line ConditionalExpression,StringLiteral: "none" has none all the same.
-  return reviewed === "none" ? undefined : reviewed?.of;
-}
-
 const nothingReviewed: SinceReviewRead = { isPending: false, data: null, error: null };
 
-// The changes since the last review, of the worktree reviewed, once it's known, and the trees they
-// go between as their query has them, null where the worktree reviewed is no longer kept.
+// The changes since the last of the reviews, the last first, that they can be read from, once those are
+// known, and the trees they go between as their query has them, null where there's none.
 export function sinceReviewRead(
-  reviewed: LastReviewed | undefined,
+  reviews: readonly ReviewMade[] | undefined,
   since: RpcOutput<typeof reviewedRpc>["since"] | undefined,
   error: Error | null,
 ): SinceReviewRead {
-  if (reviewed === "none" || since === null) {
+  if (reviews?.length === 0 || since === null) {
     return nothingReviewed;
   }
 
-  return reviewed === undefined || since === undefined
-    ? { isPending: error === null, data: undefined, error }
-    : { isPending: false, data: { reviewed, ...since }, error: null };
+  const unread = { isPending: error === null, data: undefined, error };
+
+  if (since === undefined) {
+    return unread;
+  }
+
+  const { start, kept, from, now } = since;
+  const reviewed = reviews?.[start];
+
+  return reviewed === undefined
+    ? unread
+    : { isPending: false, data: { reviewed, kept, from, now }, error: null };
 }
 
 // The changes since the last review, as read, of what a tab compares, once that's read: none with a
@@ -53,7 +55,7 @@ export function sinceReviewIn(
 }
 
 // Commits' row of the changes since the last review: how many files they change, or none where it
-// has no row, as there's no worktree reviewed to read them from.
+// has no row, as there's no review to read them from.
 interface SinceReviewRow {
   count: number | undefined;
 }
@@ -75,9 +77,18 @@ export function sinceReviewRow(
   return since === undefined || files === undefined ? undefined : { count: files.length };
 }
 
-// The same, of the worktree reviewed that Commits' row tells the changes since of.
-export const LastSentContext = createContext<ReviewedWorktree["of"]>(undefined);
+// Which review the changes since are of, as Commits' row tells of them: as they're read, or until they
+// are, the first they could be.
+export function lastSince(
+  reviews: readonly ReviewMade[] | undefined,
+  { data }: SinceReviewRead,
+): ReviewMade["how"] | undefined {
+  return (data?.reviewed ?? reviews?.[0])?.how;
+}
 
-// The worktree reviewed that the committed files the view shows changed since, if they're those,
-// whose diffs go to the worktree as it is, whether or not what they change is committed.
-export const SinceReviewContext = createContext<ReviewedWorktree | undefined>(undefined);
+// The panel's.
+export const LastSinceContext = createContext<ReviewMade["how"] | undefined>(undefined);
+
+// The review that the committed files the view shows changed since, if they're those, whose diffs go to
+// the worktree as it is, whether or not what they change is committed.
+export const SinceReviewContext = createContext<ReviewMade | undefined>(undefined);

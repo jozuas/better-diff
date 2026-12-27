@@ -8,6 +8,7 @@ import {
   mergeBase,
   selectedCommit,
   selectedRange,
+  sinceSent,
 } from "../test/compared";
 import { betweenRead, committedOf, viewShows } from "./committed-files";
 import type { Narrowing } from "./committed-files";
@@ -26,17 +27,13 @@ const inRange: Narrowing = {
   commits,
 };
 
-const since = {
-  reviewed: { tree: "7777aaaa", sent: 1_700_000_000_000 },
-  from: "1111eeee",
-  now: "8888bbbb",
-};
+const since = sinceSent;
 
 const sinceReview: Narrowing = { kind: "sinceReview", ...since };
 
-const sinceSent: Narrowing = {
+const sinceThreads: Narrowing = {
   ...sinceReview,
-  reviewed: { ...since.reviewed, of: "threads" },
+  reviewed: { ...since.reviewed, how: "threads" },
 };
 
 const unborn = { name: "new", ref: "refs/heads/new", commit: null };
@@ -48,7 +45,7 @@ test.each([
   ["FILES IN a1b2c3d", inCommit],
   ["FILES IN 3 COMMITS", inRange],
   ["SINCE LAST REVIEW", sinceReview],
-  ["SINCE LAST SENT", sinceSent],
+  ["SINCE LAST SENT", sinceThreads],
 ])("the committed files are called %s", (title, narrowing) => {
   expect(committedOf(comparisonOf(), narrowing, [])).toHaveProperty("title", title);
 });
@@ -103,7 +100,7 @@ test.each([
   ["No changes", inRange, noBase],
   ["No changes since the last review", sinceReview, noBase],
   ["No changes since the last review", sinceReview, {}],
-  ["No changes since threads were last sent", sinceSent, {}],
+  ["No changes since threads were last sent", sinceThreads, {}],
 ])("the committed files' view says %j while it lists none of %j", (empty, narrowing, given) => {
   expect(committedOf(comparisonOf(given), narrowing, [])).toHaveProperty("empty", empty);
 });

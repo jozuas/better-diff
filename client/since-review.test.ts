@@ -1,55 +1,65 @@
 import { expect, test } from "vitest";
 
-import { committedFile, comparisonOf, feature } from "../test/compared";
+import { committedFile, comparisonOf, feature, reviewSent, sinceSent } from "../test/compared";
+import type { ReviewMade } from "./review-starts";
 import {
-  lastSentOf,
+  lastSince,
   sinceReviewIn,
   sinceReviewRead,
   sinceReviewRow,
   treeReviewed,
 } from "./since-review";
 
-const reviewed = { tree: "7777aaaa", sent: 1_700_000_000_000 };
-const trees = { from: "1111eeee", now: "8888bbbb" };
+const trees = { start: 0, kept: "7777aaaa", from: "1111eeee", now: "8888bbbb" };
 const failed = new Error("git failed");
 const nothing = { isPending: false, data: null, error: null };
 const pending = { isPending: true, data: undefined, error: null };
-const read = { isPending: false, data: { reviewed, ...trees }, error: null };
+const read = { isPending: false, data: sinceSent, error: null };
+
+const posted: ReviewMade = {
+  how: "approved",
+  at: 1_600_000_000_000,
+  start: { commit: "5555eeee", base: "2222bbbb", head: "3333cccc" },
+};
+
+const reviews = [reviewSent, posted];
 
 test("the tree of the worktree reviewed is known once there's one", () => {
-  expect([treeReviewed(reviewed), treeReviewed("none"), treeReviewed()]).toStrictEqual([
-    "7777aaaa",
-    undefined,
-    undefined,
-  ]);
+  expect([
+    treeReviewed({ tree: "7777aaaa", sent: 1 }),
+    treeReviewed("none"),
+    treeReviewed(),
+  ]).toStrictEqual(["7777aaaa", undefined, undefined]);
 });
 
-test("the worktree reviewed is told apart as one that threads were sent of", () => {
+test("which review the changes since are of is the one they're read from, or until they are, the first they could be", () => {
   expect([
-    lastSentOf({ ...reviewed, of: "threads" }),
-    lastSentOf(reviewed),
-    lastSentOf("none"),
-    lastSentOf(),
-  ]).toStrictEqual(["threads", undefined, undefined, undefined]);
+    lastSince([posted, reviewSent], read),
+    lastSince([posted, reviewSent], { isPending: true, data: undefined, error: null }),
+    lastSince([posted, reviewSent], { isPending: false, data: null, error: null }),
+    lastSince([], { isPending: true, data: undefined, error: null }),
+    lastSince(undefined, { isPending: true, data: undefined, error: null }),
+  ]).toStrictEqual(["review", "approved", "approved", undefined, undefined]);
 });
 
 test.each([
-  ["read, once the worktree is", reviewed, trees, null, read],
-  ["still read once the worktree can't be read again", reviewed, trees, failed, read],
-  ["none, with no worktree reviewed", "none", undefined, null, nothing],
-  ["none, with the worktree reviewed no longer kept", reviewed, null, null, nothing],
+  ["read, once they are", reviews, trees, null, read],
   [
-    "pending, until it's known whether a worktree was reviewed",
-    undefined,
-    undefined,
+    "those since the review they could be read from",
+    reviews,
+    { ...trees, start: 1 },
     null,
-    pending,
+    { ...read, data: { ...sinceSent, reviewed: posted } },
   ],
-  ["pending, until that's known, whatever's read of the worktree", undefined, trees, null, pending],
-  ["pending, until the worktree is read", reviewed, undefined, null, pending],
+  ["still read once they can't be read again", reviews, trees, failed, read],
+  ["none, with nothing reviewed", [], undefined, null, nothing],
+  ["none, where they can't be read from any of the reviews", reviews, null, null, nothing],
+  ["pending, until it's known what was reviewed", undefined, undefined, null, pending],
+  ["pending, until that's known, whatever's read of others", undefined, trees, null, pending],
+  ["pending, until they're read", reviews, undefined, null, pending],
   [
-    "failed to read, where the worktree can't be",
-    reviewed,
+    "failed to read, where they can't be",
+    reviews,
     undefined,
     failed,
     { isPending: false, data: undefined, error: failed },
@@ -72,7 +82,7 @@ test.each([
     { count: 2 },
   ],
   ["says none did", read.data, [], { count: 0 }],
-  ["isn't there, with no worktree reviewed", null, undefined, { count: undefined }],
+  ["isn't there, with nothing reviewed", null, undefined, { count: undefined }],
   ["isn't known until the files are listed", read.data, undefined, undefined],
   ["isn't known until the changes are read", undefined, [], undefined],
 ] as const)("the row of the changes since the last review %s", (_, since, files, row) => {

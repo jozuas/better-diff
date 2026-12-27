@@ -1,18 +1,20 @@
 import { listedAt, mostCommittedFiles } from "../shared/comparison";
 import type { CommittedFile } from "../shared/comparison";
-import type { ReviewedWorktree } from "../shared/review";
 import { headOf } from "./comparison";
 import type { Comparison, SelectedCommit, SelectedRange } from "./comparison";
 import { groups, underFilter } from "./groups";
 import type { CommitGroup, GroupName, OpenFile } from "./groups";
 import { commitsOf } from "./refresh";
+import { lastCalled, reviewsKey } from "./review-starts";
+import type { ReviewMade } from "./review-starts";
 import type { RangeIn, Selected } from "./tab-state";
 
-// The changes since the last review, as they're read: of the worktree it was sent of, from its tree,
+// The changes since the last review, as they're read: from the tree of what was reviewed, which is kept,
 // but with each file marked as reviewed since as it was marked, to the tree of the worktree as it is
 // now.
 export interface SinceReview {
-  reviewed: ReviewedWorktree;
+  reviewed: ReviewMade;
+  kept: string;
   from: string;
   now: string;
 }
@@ -128,7 +130,7 @@ function committedTitle(narrowing: Narrowing): string {
   }
 
   if (narrowing.kind === "sinceReview") {
-    return narrowing.reviewed.of === undefined ? "SINCE LAST REVIEW" : "SINCE LAST SENT";
+    return `SINCE ${lastCalled(narrowing.reviewed.how).toUpperCase()}`;
   }
 
   return narrowing.kind === "all" ? groups.committed.title : "FILES NEW ON BASE";
@@ -143,9 +145,9 @@ function emptyCommitted(comparison: Comparison, narrowing: Narrowing): string {
   }
 
   if (narrowing.kind === "sinceReview") {
-    return narrowing.reviewed.of === undefined
-      ? "No changes since the last review"
-      : "No changes since threads were last sent";
+    return narrowing.reviewed.how === "threads"
+      ? "No changes since threads were last sent"
+      : "No changes since the last review";
   }
 
   if (base === null) {
@@ -237,10 +239,9 @@ export interface Committed {
   commit: SelectedCommit | undefined;
   // The range of commits selected, if one is, whose bar shows above its files.
   commits: SelectedRange | undefined;
-  // The worktree reviewed, while they're the files changed since, committed or not, whose bar shows
-  // above them, and whose diffs go to the worktree as it is now, so that its lines can be commented
-  // on.
-  reviewed: ReviewedWorktree | undefined;
+  // The review, while they're the files changed since, committed or not, whose bar shows above them,
+  // and whose diffs go to the worktree as it is now, so that its lines can be commented on.
+  reviewed: ReviewMade | undefined;
   // What's selected in Commits that they're the files of: a commit, a range of them, all that's new
   // on the base, what changed since the last review, or all the head's commits.
   selected: Selected;
@@ -252,8 +253,8 @@ function commitView(hash: string): string {
 }
 
 // What a view of the committed files shows, as narrowed: the commit selected, by its hash, or the
-// range of commits, by its ends', or the changes since the last review, by the worktree reviewed,
-// which stays as the worktree changes, or else all the head's commits or all that's new on the base,
+// range of commits, by its ends', or the changes since the last review, by that review, which stays as
+// the worktree changes, or else all the head's commits or all that's new on the base,
 // of the base and the head as picked, by their names, which stay as they are while the branches they
 // name move.
 function viewOf({ picked }: Comparison, narrowing: Narrowing): string {
@@ -269,7 +270,7 @@ function viewOf({ picked }: Comparison, narrowing: Narrowing): string {
 
   return JSON.stringify([
     narrowing.kind,
-    narrowing.kind === "sinceReview" ? narrowing.reviewed : picked,
+    narrowing.kind === "sinceReview" ? reviewsKey([narrowing.reviewed]) : picked,
   ]);
 }
 

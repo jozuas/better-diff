@@ -51,6 +51,9 @@ const commandOptions = {
   "diff-tree": ["-r", "-z", "--find-renames"],
   "rev-list": [],
   "merge-base": [],
+  // The tree of the merge, and then the paths of the files with conflicts, each NUL-terminated and
+  // never quoted.
+  "merge-tree": ["--write-tree", "-z", "--name-only", "--no-messages"],
   remote: [],
   // Stryker disable next-line ArrayDeclaration: what follows its options are patterns, any of which a ref matches, so one more matches no fewer.
   "for-each-ref": [],
@@ -78,6 +81,8 @@ const commandOptions = {
 
 // Config a command is run with, whatever the user's says, where it has no option for it.
 const commandConfig: Partial<Record<keyof typeof commandOptions, readonly string[]>> = {
+  // What one side changed of a file follows it where the other renamed it, or its directory.
+  "merge-tree": ["merge.renames=true", "merge.directoryRenames=true"],
   fetch: [
     // The repository's hooks, as reference-transaction, which runs though no ref moves, are for what
     // the user fetches.
@@ -115,8 +120,8 @@ const reading = { GIT_NO_LAZY_FETCH: "1" };
 const readsPaths = new Set<keyof typeof commandOptions>(["add", "reset", "restore", "rm"]);
 
 // Commands that take no paths: `git config` reads a `--` after its options as a value to look for,
-// and `git update-index --index-info` takes nothing after it.
-const takesNoPaths = new Set<keyof typeof commandOptions>(["config", "update-index"]);
+// and `git update-index --index-info` and `git merge-tree` take nothing after theirs.
+const takesNoPaths = new Set<keyof typeof commandOptions>(["config", "merge-tree", "update-index"]);
 
 // Commands that take no pathspec that leaves files out, and list a directory a path names rather
 // than the files in it.
@@ -124,11 +129,13 @@ const takesNoExcludes = new Set<keyof typeof commandOptions>(["ls-tree"]);
 
 // Commands that exit with 1 to answer: `git check-ignore` when it ignores none of the paths,
 // `git config` when the config doesn't set what it looks for, `git merge-base` when the commits
-// have no common history, and `git symbolic-ref` when HEAD names a commit.
+// have no common history, `git merge-tree` when files have conflicts, and `git symbolic-ref` when
+// HEAD names a commit.
 const answersWithOne = new Set<keyof typeof commandOptions>([
   "check-ignore",
   "config",
   "merge-base",
+  "merge-tree",
   "symbolic-ref",
 ]);
 

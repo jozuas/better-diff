@@ -2,7 +2,7 @@ import type { RpcOutput } from "@getpaseo/plugin";
 import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
-import { committedFiles, comparisonOf } from "../test/compared";
+import { committedFiles, comparisonOf, reviewSent } from "../test/compared";
 import { committedOf } from "./committed-files";
 import type { Between } from "./committed-files";
 import { numberedDiff, numberedDiffs, numberedSince, numberedVersion } from "./numbered";
@@ -87,8 +87,7 @@ function committedBetween(between: Between | undefined, commentable: boolean) {
 
 test("the committed files' diffs that can be commented on have the lines of the commit they go to numbered, those since the last review those of the worktree reviewed, in the merge base too, if there's one, and others none", () => {
   const between = { from: "aaaa", to: "bbbb" };
-  const reviewed = { tree: "7777aaaa", sent: 1_700_000_000_000 };
-  const since = { ...committedBetween(between, false), reviewed };
+  const since = { ...committedBetween(between, false), reviewed: reviewSent };
   const older = { older: true, files: committedFiles };
 
   expect(numberedVersion(committedBetween(between, true), "cccc")).toStrictEqual({

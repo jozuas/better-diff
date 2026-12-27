@@ -2,6 +2,7 @@ import { QueryObserver } from "@tanstack/react-query";
 import { expect, test, vi } from "vitest";
 
 import { committedOver, queryClient, reading } from "../test/committed-reads";
+import { reviewSent } from "../test/compared";
 import { committedQueries } from "./committed-queries";
 
 const where = { directory: "/repository", hideWhitespace: true };
@@ -55,8 +56,7 @@ function keptFor(queries: ReturnType<typeof committedQueries>) {
 }
 
 // The committed files changed since a review, whose diffs go from the worktree reviewed.
-const reviewed = { tree: "aaaa", sent: 1_700_000_000_000 };
-const sinceReview = { ...committedOver(between, false, [renamed]), reviewed };
+const sinceReview = { ...committedOver(between, false, [renamed]), reviewed: reviewSent };
 
 test("the diffs since the last review are read with how the review numbers the lines of the worktree reviewed, at the paths its files had, in HEAD, and in the merge base, once that's known, as which they're read anew", async () => {
   const client = queryClient();

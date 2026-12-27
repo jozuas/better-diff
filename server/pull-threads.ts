@@ -2,6 +2,7 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import type { z } from "zod";
 
 import type { PullSide } from "../shared/github";
+import { ownReview } from "../shared/own-review";
 import type { PullRequest } from "../shared/pull-request";
 import type {
   pullThreadsRpc,
@@ -194,7 +195,14 @@ export function pullThreadsRead(fetchCommits: FetchCommits, page = 50): ReadThre
     );
 
     const commits = new Set([answer.head, answer.base, ...made]);
+    const unfetched = await fetchCommits(directory, pullRequest, [...commits]);
+    const reviewed = ownReview(answer);
 
-    return { ...answer, unfetched: await fetchCommits(directory, pullRequest, [...commits]) };
+    // Where it can't be, only what's changed since that review isn't here.
+    if (reviewed !== undefined) {
+      await fetchCommits(directory, pullRequest, [reviewed.commit]);
+    }
+
+    return { ...answer, unfetched };
   };
 }

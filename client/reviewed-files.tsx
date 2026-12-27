@@ -12,7 +12,6 @@ import type { GroupName, Repositories } from "./groups";
 import { markedFiles, markingFiles, MarksContext, pressReviewed } from "./marks";
 import type { MarkedRead } from "./reviewed-query";
 import { shownFileKey } from "./shown-diffs";
-import { treeReviewed } from "./since-review";
 import { useLatest } from "./web";
 import type { ReviewState } from "./workspace-review";
 
@@ -57,7 +56,7 @@ export function ReviewedFiles({ children, ...props }: ReviewedFilesProps): React
     (group: GroupName, paths: readonly string[]) => {
       const now = latest.current;
       const { directory, shownDiffs, toast } = now;
-      const kept = treeReviewed(now.review.reviewed);
+      const { kept } = now.read;
 
       void pressReviewed(group, paths, {
         ...now,

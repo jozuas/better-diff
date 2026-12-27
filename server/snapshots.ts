@@ -63,13 +63,12 @@ async function writeTree(directory: string, index: string, store: string): Promi
   return tree.toString().trim();
 }
 
-// Writes the worktree as a tree, as writeTree does, in an object directory of its own, which goes
-// where that fails.
-async function writeOwnTree(directory: string, index: string, store: string): Promise<string> {
+// What the function writes to the object directory, which goes where that fails.
+async function writtenTo<T>(store: string, write: (store: string) => Promise<T>): Promise<T> {
   try {
-    const tree = await writeTree(directory, index, store);
+    const written = await write(store);
 
-    return tree;
+    return written;
   } catch (error) {
     await rm(store, { recursive: true });
 
@@ -77,21 +76,36 @@ async function writeOwnTree(directory: string, index: string, store: string): Pr
   }
 }
 
+// Has the function write a tree in an object directory of its own among those of the kind, which it's
+// named for, and gives the tree's hash, which the function does.
+async function keepIn(
+  directory: string,
+  kind: Kind,
+  write: (store: string) => Promise<string>,
+): Promise<string> {
+  const stores = await directoryOf(directory, kind);
+
+  await mkdir(stores, { recursive: true });
+
+  const store = await mkdtemp(join(stores, `${Date.now()}-`));
+  const tree = await writtenTo(store, write);
+
+  await rename(store, `${store}-${tree}`);
+  await removeOld(stores, kind);
+
+  return tree;
+}
+
 // Keeps the worktree as it is, for the review that's about to be sent of it.
 export async function keepWorktree({
   directory,
 }: RpcInput<typeof keepWorktreeRpc>): Promise<RpcOutput<typeof keepWorktreeRpc>> {
   const tree = await withIndexCopy(directory, async (index) => {
-    const stores = await directoryOf(directory, "sending");
+    const written = await keepIn(directory, "sending", async (store) => {
+      const hash = await writeTree(directory, index, store);
 
-    await mkdir(stores, { recursive: true });
-
-    const store = await mkdtemp(join(stores, `${Date.now()}-`));
-
-    const written = await writeOwnTree(directory, index, store);
-
-    await rename(store, `${store}-${written}`);
-    await removeOld(stores, "sending");
+      return hash;
+    });
 
     return written;
   });
@@ -140,6 +154,42 @@ export async function keptAs(
   const store = stores.at(-1);
 
   return store === undefined ? undefined : { kept: treeOf(store), store, stores };
+}
+
+// The worktree reviewed that was kept with the name, if one was, which says what it's kept of.
+async function keptNamed(directory: string, name: string): Promise<Kept | undefined> {
+  const stores = await storesOf(directory, "reviewed");
+  const named = stores.find((store) => existsSync(join(store, name)));
+  const reviewed = named === undefined ? undefined : await keptAs(directory, treeOf(named));
+
+  return reviewed;
+}
+
+// The tree the function writes, and gives the hash of, kept as a worktree reviewed is. It's written
+// once, as long as it's kept: the name tells it from what else is.
+export async function keepOnce(
+  directory: string,
+  name: string,
+  write: (store: string) => Promise<string>,
+): Promise<Kept | undefined> {
+  const already = await keptNamed(directory, name);
+
+  if (already !== undefined) {
+    return already;
+  }
+
+  await keepIn(directory, "reviewed", async (store) => {
+    const tree = await write(store);
+
+    // Stryker disable next-line StringLiteral: that the file is there is all that's read of it.
+    await writeFile(join(store, name), "");
+
+    return tree;
+  });
+
+  const reviewed = await keptNamed(directory, name);
+
+  return reviewed;
 }
 
 // Has the worktree kept as the tree be one reviewed, now that its review's been sent, and says

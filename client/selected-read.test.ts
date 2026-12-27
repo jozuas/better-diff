@@ -1,6 +1,12 @@
 import { expect, test, vi } from "vitest";
 
-import { comparedCommit, comparisonOf, selectedCommit, selectedRange } from "../test/compared";
+import {
+  comparedCommit,
+  comparisonOf,
+  selectedCommit,
+  selectedRange,
+  sinceSent,
+} from "../test/compared";
 import type { Narrowing } from "./committed-files";
 import type { Comparison } from "./comparison";
 import { narrowingRead, selectedQuery, selectionGone } from "./selected-read";
@@ -18,11 +24,7 @@ const none = { commit: null, range: null };
 const oneRead = { commit, range: null };
 const rangeRead = { commit: null, range };
 
-const since = {
-  reviewed: { tree: "7777aaaa", sent: 1_700_000_000_000 },
-  from: "1111eeee",
-  now: "8888bbbb",
-};
+const since = sinceSent;
 
 const all: Narrowing = { kind: "all" };
 const unborn = { name: "new", ref: "refs/heads/new", commit: null };

@@ -2,7 +2,6 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { usePaseo, useRpc } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import { useQueries } from "@tanstack/react-query";
-import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
 import {
   useCallback,
@@ -19,11 +18,10 @@ import type { LastReviewed } from "../shared/kept-review";
 import type { ReviewChange } from "../shared/review";
 import { keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
 import { agentServer } from "./agent-server";
-import type { AgentNow } from "./comments";
+import { agentsNowQueries } from "./agents-now";
 import type { AgentServer, Destination } from "./feedback";
 import { focusedRect, useFocusReturn } from "./focus-return";
-import { agentsRead, agentsToRead, handedOf, KeptHandedContext } from "./handed";
-import type { AgentsNow } from "./handed";
+import { agentsToRead, handedOf, KeptHandedContext } from "./handed";
 import { KeyHintsContext } from "./hint-store";
 import type { Rect } from "./menu";
 import { oneAfterAnother } from "./one-at-a-time";
@@ -50,46 +48,6 @@ import {
 import type { ThreadsToSend } from "./thread-sending";
 import { rectOf, useLatest } from "./web";
 import { worktreeKeeper } from "./worktree-keeper";
-
-// How many milliseconds apart an agent that has threads is read.
-const readEvery = 10_000;
-
-// An agent as read, as a query's data can't be undefined, nor told from none read where it's null.
-interface ReadAgent {
-  now: AgentNow | null;
-}
-
-// The agents, as last read: again every so often while the panel shows, but not one the host no
-// longer has.
-function useAgentsNow(
-  server: AgentServer,
-  toRead: ReturnType<typeof agentsToRead>,
-  shows: boolean,
-): AgentsNow {
-  const combine = useCallback(
-    (results: UseQueryResult<ReadAgent>[]) =>
-      agentsRead(
-        toRead,
-        results.map(({ data }) => data?.now),
-      ),
-    [toRead],
-  );
-
-  return useQueries({
-    queries: toRead.map(({ agent, sent }) => ({
-      queryKey: ["better-diff agent sent threads", agent, sent],
-      queryFn: async (): Promise<ReadAgent> => {
-        const now = await server.readAgent(agent);
-
-        return { now };
-      },
-      enabled: shows,
-      refetchInterval: ({ state }: { state: { data: ReadAgent | undefined } }) =>
-        state.data?.now === null ? (false as const) : readEvery,
-    })),
-    combine,
-  });
-}
 
 export interface ThreadSendingProps {
   // The worktree's, and its workspace's ID, whose agents threads, and comments, are sent to.
@@ -126,7 +84,10 @@ function useHanded(
   const [sending, setSending] = useState(noneSent);
   const inTurn = useMemo(() => oneAfterAnother(), []);
   const toRead = useMemo(() => agentsToRead(listed, kept), [listed, kept]);
-  const agents = useAgentsNow(server, toRead, shows);
+
+  const agents = useQueries(
+    useMemo(() => agentsNowQueries(server, toRead, shows), [server, toRead, shows]),
+  );
 
   const handed = useMemo(
     () => handedOf({ listed, kept, agents, sending }),

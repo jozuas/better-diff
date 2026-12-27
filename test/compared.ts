@@ -1,6 +1,8 @@
+import type { SinceReview } from "../client/committed-files";
 import { commitsReadOf, comparedOf } from "../client/compared-model";
 import type { Compared as ComparedRead, Read, Reads } from "../client/compared-model";
 import type { Comparison, SelectedCommit, SelectedRange } from "../client/comparison";
+import type { ReviewMade } from "../client/review-starts";
 import type { Uncommitted } from "../client/selecting";
 import type { Selected } from "../client/tab-state";
 import type { Branch, Compared, CommittedFile, ListedCommit } from "../shared/comparison";
@@ -34,6 +36,21 @@ export const feature: Compared = {
 
 // Where fix-login left origin/main.
 export const mergeBase = "cccc3333";
+
+// A review sent to an agent.
+export const reviewSent: ReviewMade = {
+  how: "review",
+  at: 1_700_000_000_000,
+  start: { tree: "7777aaaa" },
+};
+
+// What's changed since that review, as read, with a file marked since.
+export const sinceSent: SinceReview = {
+  reviewed: reviewSent,
+  kept: "7777aaaa",
+  from: "1111eeee",
+  now: "8888bbbb",
+};
 
 // A commit, as one of the two compared.
 export function comparedCommit(hash: string): Compared {

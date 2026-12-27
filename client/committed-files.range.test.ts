@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { comparisonOf, feature, selectedCommit, selectedRange } from "../test/compared";
+import { comparisonOf, feature, selectedCommit, selectedRange, sinceSent } from "../test/compared";
 import { committedOf } from "./committed-files";
 import type { Narrowing } from "./committed-files";
 
@@ -15,12 +15,7 @@ const inRange: Narrowing = {
   commits: selectedRange(),
 };
 
-const sinceReview: Narrowing = {
-  kind: "sinceReview",
-  reviewed: { tree: "7777aaaa", sent: 1_700_000_000_000 },
-  from: "7777aaaa",
-  now: "8888bbbb",
-};
+const sinceReview: Narrowing = { kind: "sinceReview", ...sinceSent };
 
 test.each([
   ["fix-login since origin/main \u00B7 2 commits", all, {}],

@@ -9,6 +9,7 @@ import {
   readOf,
   selectedCommit,
   selectedRange,
+  sinceSent,
 } from "../test/compared";
 import type { Between } from "./committed-files";
 import { branchBetween, pendingShown, reviewOpens } from "./review-opens";
@@ -66,12 +67,6 @@ function nowOf(given: Parameters<typeof readCompared>[0]) {
   return reviewOpens(readCompared(given), listed, ["c"])?.now;
 }
 
-const since = {
-  reviewed: { tree: "7777aaaa", sent: 1_700_000_000_000 },
-  from: "1111eeee",
-  now: "8888bbbb",
-};
-
 const commit = selectedCommit();
 const commits = selectedRange();
 const hash = { group: "commits", hash: commit.hash } as const;
@@ -96,7 +91,7 @@ test.each<[string, NonNullable<Parameters<typeof readCompared>[0]>, Between | un
   ],
   [
     "the changes since the last review",
-    { selected: "sinceReview", narrowing: readOf({ kind: "sinceReview", ...since }) },
+    { selected: "sinceReview", narrowing: readOf({ kind: "sinceReview", ...sinceSent }) },
     undefined,
   ],
 ])(

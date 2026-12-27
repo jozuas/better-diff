@@ -149,14 +149,17 @@ test("the bar of a range of commits says which its files are diffed against, or 
 });
 
 test.each([
-  [0, {}, "Since the review sent 1 Dec 2026, 16:38 \u00B7 Just now"],
-  [2 * hour, {}, "Since the review sent 1 Dec 2026, 16:38 \u00B7 2h ago"],
-  [2 * hour, { of: "threads" } as const, "Since the threads sent 1 Dec 2026, 16:38 \u00B7 2h ago"],
-])(
-  "the bar over the changes since the last review, or since threads were last sent, says when it was, to the minute, and how long ago that was: %i ms, as %j",
-  (elapsed, what, label) => {
-    const sent = written * 1000;
+  ["review", 0, "Since the review sent 1 Dec 2026, 16:38 \u00B7 Just now"],
+  ["threads", 2 * hour, "Since the threads sent 1 Dec 2026, 16:38 \u00B7 2h ago"],
+  ["changesRequested", 2 * hour, "Since you requested changes 1 Dec 2026, 16:38 \u00B7 2h ago"],
+  ["approved", 2 * hour, "Since you approved 1 Dec 2026, 16:38 \u00B7 2h ago"],
+  ["commented", 2 * hour, "Since you commented 1 Dec 2026, 16:38 \u00B7 2h ago"],
+  ["dismissed", 2 * hour, "Since you reviewed 1 Dec 2026, 16:38 \u00B7 2h ago"],
+] as const)(
+  "the bar over the changes since the last review, or since threads were last sent, says which it was, and when, to the minute, and how long ago that was: %s, %i ms, as %j",
+  (how, elapsed, label) => {
+    const at = written * 1000;
 
-    expect(sinceReviewLabel({ sent, ...what }, sent + elapsed, format)).toBe(label);
+    expect(sinceReviewLabel({ how, at }, at + elapsed, format)).toBe(label);
   },
 );

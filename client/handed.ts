@@ -86,6 +86,9 @@ export interface HandedNote {
   since: number | undefined;
 }
 
+// A thread, wherever it is here.
+type OnGitHub = Pick<ListedThread, "thread">;
+
 // The thread's last comment, by its ID.
 export function lastOf({ comments }: Pick<PullThread, "comments">): string {
   return String(comments.at(-1)?.id);
@@ -93,7 +96,7 @@ export function lastOf({ comments }: Pick<PullThread, "comments">): string {
 
 // When a thread was last sent, where there's still something to say of that: until it's resolved, or
 // has a comment the agent wasn't sent.
-function sentOf({ thread }: ListedThread, kept: readonly HandedThread[]): HandedThread | undefined {
+function sentOf({ thread }: OnGitHub, kept: readonly HandedThread[]): HandedThread | undefined {
   return thread.isResolved
     ? undefined
     : kept.find((each) => each.thread === thread.id && each.last === lastOf(thread));
@@ -145,7 +148,7 @@ function notesOf(
 
 // Those last sent to agents whose turns on them haven't ended, as far as is kept, of the threads
 // listed.
-function underWay(listed: readonly ListedThread[], kept: readonly HandedThread[]): HandedThread[] {
+function underWay(listed: readonly OnGitHub[], kept: readonly HandedThread[]): HandedThread[] {
   return listed.flatMap((each) => {
     const sent = sentOf(each, kept);
 
@@ -162,10 +165,7 @@ interface ToRead {
 
 // The agents to read, each once, to say how far each has got with the threads listed that it was
 // sent.
-export function agentsToRead(
-  listed: readonly ListedThread[],
-  kept: readonly HandedThread[],
-): ToRead[] {
+export function agentsToRead(listed: readonly OnGitHub[], kept: readonly HandedThread[]): ToRead[] {
   const last = new Map<string, number>();
 
   for (const { agent, sent } of underWay(listed, kept)) {
@@ -220,17 +220,32 @@ function endingsOf(
   return [...endings.values()];
 }
 
-// Whether an agent still has any of the threads listed, or has it waiting.
-function anyWith(
-  listed: readonly ListedThread[],
+// Those of the threads listed that an agent still has, or has waiting, as they were sent.
+function withAgents(
+  listed: readonly OnGitHub[],
   kept: readonly HandedThread[],
   agents: AgentsNow,
-): boolean {
-  return underWay(listed, kept).some((sent) => {
+): HandedThread[] {
+  return underWay(listed, kept).filter((sent) => {
     const standing = standingOf(sent, agents.get(sent.agent));
 
     return standing === "queued" || standing === "with";
   });
+}
+
+// When the first of the threads that an agent still has was sent, in milliseconds since 1970, if any
+// has some.
+export function withAgentsSince(
+  threads: readonly PullThread[],
+  kept: readonly HandedThread[],
+  agents: AgentsNow,
+): number | undefined {
+  const listed = threads.map((thread) => ({ thread }));
+
+  return withAgents(listed, kept, agents)
+    .map(({ sent }) => sent)
+    .toSorted((one, other) => one - other)
+    .at(0);
 }
 
 // What of a thread sent there's nothing to send again: that an agent has it, or is being sent it, or
@@ -285,6 +300,6 @@ export function handedOf({ listed, kept, agents, sending }: HandedRead): Handed 
     endings,
     notes,
     all: sendAllOf(listed, notes),
-    isWith: anyWith(listed, kept, agents),
+    isWith: withAgents(listed, kept, agents).length > 0,
   };
 }

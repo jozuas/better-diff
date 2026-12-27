@@ -22,8 +22,8 @@ Pending review comments and replies, the review's message, which files you've ma
 
 Better Diff makes network requests only where the branch checked out has a pull request on GitHub, and only to the host that's on. It makes them through GitHub's CLI, `gh`, on the host Paseo's daemon runs on, as whoever is signed in to it there, and never has the token itself:
 
-- It reads the pull request's review threads as its panel opens, each minute while it shows, as you open its tab or the review, and after you post something.
-- It fetches the pull request's commits that the repository hasn't, to find the lines the threads are on. No branch, tag or other ref changes.
+- It reads the pull request, its reviews and their threads as its panel opens, each minute while it shows, as you open its tab or the review, and after you post something.
+- It fetches the pull request's commits that the repository hasn't, to find the lines the threads are on, and what's changed since your last review. No branch, tag or other ref changes.
 - It posts a review with your comments, replies and message once you press what posts it and confirm, and resolves or unresolves a thread as you press that. Nothing else is written there.
 
 An image in a comment shows as a link, as loading it would tell whoever wrote the comment that you read it. Without `gh`, or signed out of it, everything else works as before.

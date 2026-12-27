@@ -1,7 +1,8 @@
-import type { ReviewedWorktree } from "../shared/review";
 import { agoLabel } from "./ago";
 import { agoOf } from "./commit-lists";
 import type { SelectedCommit, SelectedRange } from "./comparison";
+import { sinceWhich } from "./review-starts";
+import type { ReviewMade } from "./review-starts";
 
 // How the bar of a commit dates it: its day and its time to the minute, in the user's locale, as
 // "1 Dec 2026, 16:38".
@@ -115,12 +116,12 @@ export function againstOf({ older, parent }: Pick<SelectedRange, "older" | "pare
   };
 }
 
-// What the bar over the changes since the last review says: when the review was sent, or the threads
-// sent after it were, in milliseconds since 1970, and how long ago that is as of `now`.
+// What the bar over the changes since the last review says: which review that is, when it was made, and
+// how long ago that is as of `now`, in milliseconds since 1970.
 export function sinceReviewLabel(
-  { sent, of }: Pick<ReviewedWorktree, "sent" | "of">,
+  { how, at }: Pick<ReviewMade, "how" | "at">,
   now: number,
   format: Intl.DateTimeFormat,
 ): string {
-  return `Since the ${of ?? "review"} sent ${format.format(sent)} · ${agoLabel(now - sent)}`;
+  return `${sinceWhich(how)} ${format.format(at)} · ${agoLabel(now - at)}`;
 }

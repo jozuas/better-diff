@@ -2,7 +2,14 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import type { Pickable } from "../shared/comparison";
-import { comparisonOf, fixLogin, mergeBase, selectedCommit, selectedRange } from "../test/compared";
+import {
+  comparisonOf,
+  fixLogin,
+  mergeBase,
+  selectedCommit,
+  selectedRange,
+  sinceSent,
+} from "../test/compared";
 import { filePath } from "../test/file-names";
 import {
   aboveFile,
@@ -18,8 +25,6 @@ import type { OpenFile } from "./groups";
 
 const commit = selectedCommit();
 const inCommit = committedOf(comparisonOf(), { kind: "commit", group: "commits", commit }, []);
-const reviewed = { tree: "7777aaaa", sent: 1_700_000_000_000 };
-const trees = { from: "1111eeee", now: "8888bbbb" };
 
 const ofAll = committedOf(comparisonOf(), { kind: "all" }, []);
 
@@ -44,7 +49,7 @@ test.each([
   ["what says which commits it's a file of, with none selected", ofAll],
   [
     "the review it changed since",
-    committedOf(comparisonOf(), { kind: "sinceReview", reviewed, ...trees }, []),
+    committedOf(comparisonOf(), { kind: "sinceReview", ...sinceSent }, []),
   ],
 ])("a committed file opened on its own has %s above it, as its files' view has", (_, committed) => {
   expect(aboveFile("committed", committed)).toBe(committed);
@@ -131,14 +136,18 @@ const viewed = fc.record({
       .map(([older, newer, fromOlder]) => rangeOf(older, newer, fromOlder)),
     fc
       .record({
-        tree: fc.constantFrom("7777aaaa", "9999cccc"),
-        sent: fc.constantFrom(1_700_000_000_000, 1_700_000_000_001),
+        how: fc.constantFrom("review" as const, "approved" as const),
+        at: fc.constantFrom(1_700_000_000_000, 1_700_000_000_001),
+        // Where the pull request's base has moved on, as it's read again.
+        base: fc.constantFrom("2222aaaa", "4444cccc"),
+        kept: fc.constantFrom("7777aaaa", "9999cccc"),
         from: fc.constantFrom("1111eeee", "3333ffff"),
         now: fc.constantFrom("8888bbbb", "0000dddd"),
       })
-      .map(({ from, now, ...of }): Narrowing => ({
+      .map(({ how, at, base, kept, from, now }): Narrowing => ({
         kind: "sinceReview",
-        reviewed: of,
+        reviewed: { how, at, start: { commit: "5555eeee", base, head: "3333cccc" } },
+        kept,
         from,
         now,
       })),
@@ -167,8 +176,8 @@ function sameNarrowed(one: Narrowing, other: Narrowing): boolean {
     one.commit?.hash === other.commit?.hash &&
     one.commits?.older.hash === other.commits?.older.hash &&
     one.commits?.newer.hash === other.commits?.newer.hash &&
-    one.reviewed?.tree === other.reviewed?.tree &&
-    one.reviewed?.sent === other.reviewed?.sent
+    one.reviewed?.how === other.reviewed?.how &&
+    one.reviewed?.at === other.reviewed?.at
   );
 }
 

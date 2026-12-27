@@ -6,7 +6,7 @@ import { handedChangedBy } from "../shared/kept-handed";
 import { agentNow, handedOne } from "../test/handed";
 import { pullThread, threadComment } from "../test/pull-threads";
 import type { AgentNow } from "./comments";
-import { agentsRead, agentsToRead, describedBy, handedOf } from "./handed";
+import { agentsRead, agentsToRead, describedBy, handedOf, withAgentsSince } from "./handed";
 import type { AgentsNow } from "./handed";
 import { listedThreads } from "./pull-threads";
 
@@ -282,6 +282,26 @@ test("an agent has threads while one's with it, or queued for it", () => {
       knownOf({ last: "c0" }),
     ].map(({ isWith }) => isWith),
   ).toStrictEqual([false, false, false, false, false]);
+});
+
+test("the first of the threads that agents still have is told of by when it was sent", () => {
+  const threads = listed.map(({ thread }) => thread);
+
+  const kept = [
+    handedOne({ thread: "t1", sent: 3000, agent: "a1" }),
+    handedOne({ thread: "t2", sent: 2000, agent: "a2" }),
+    handedOne({ thread: "t3", sent: 1000, agent: "a1" }),
+  ];
+
+  const finished = agentNow({ heard: 2500 });
+
+  expect([
+    withAgentsSince(threads, kept, unread),
+    withAgentsSince(threads, kept.toReversed(), new Map([["a1", agentNow(running)]])),
+    withAgentsSince(threads, kept, new Map([["a2", finished]])),
+    withAgentsSince(threads, kept.slice(1), new Map([["a2", finished]])),
+    withAgentsSince([], kept, unread),
+  ]).toStrictEqual([2000, 2000, 3000, undefined, undefined]);
 });
 
 // Any agent, by when it was last sent something, or one that's gone.

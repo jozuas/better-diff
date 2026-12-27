@@ -10,11 +10,12 @@ export function reviewersOf(reviews: readonly PullReview[]): PullReview[] {
   );
 }
 
-// What someone did by a review.
-const did: Record<Exclude<PullReview["verdict"], "dismissed">, string> = {
+// What someone did by a review, whatever's become of it since.
+export const did: Readonly<Record<PullReview["verdict"], string>> = {
   approved: "approved",
   changesRequested: "requested changes",
   commented: "commented",
+  dismissed: "reviewed",
 };
 
 // What a review says of who wrote it, before the rest of what it says of them: the viewer as `You`.

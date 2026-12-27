@@ -10,6 +10,7 @@ import {
   selectedCommit,
   selectedRange,
   uncommittedChanges,
+  sinceSent,
 } from "../test/compared";
 import { filePath } from "../test/file-names";
 import {
@@ -143,11 +144,7 @@ test("what was read of the commits before stays shown once the commit selected c
   ).toBeUndefined();
 });
 
-const since = {
-  reviewed: { tree: "7777aaaa", sent: 1_700_000_000_000 },
-  from: "1111eeee",
-  now: "8888bbbb",
-};
+const since = sinceSent;
 
 const sinceReview = { kind: "sinceReview", ...since } as const;
 const atCommit = { group: "commits", hash: commit.hash } as const;

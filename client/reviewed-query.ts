@@ -2,57 +2,62 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import { skipToken } from "@tanstack/react-query";
 import type { SkipToken } from "@tanstack/react-query";
 
-import type { LastReviewed } from "../shared/kept-review";
 import type { Mark } from "../shared/review";
 import type { reviewedRpc } from "../shared/snapshots";
 import type { Marked } from "./marks";
-import { sinceReviewRead, treeReviewed } from "./since-review";
+import { reviewsKey } from "./review-starts";
+import type { ReviewMade } from "./review-starts";
+import { sinceReviewRead } from "./since-review";
 import type { SinceReviewRead } from "./since-review";
 
 type ReviewedRead = RpcOutput<typeof reviewedRpc>;
 
-// What's read of what's been reviewed, with the tree of the worktree reviewed it was read of.
+// What's read of what's been reviewed, with which reviews it was read of.
 export interface ReviewedData extends ReviewedRead {
-  kept: string | undefined;
+  reviews: string;
 }
 
 interface ReviewedQuery {
-  queryKey: (string | undefined)[];
+  queryKey: string[];
   queryFn: (() => Promise<ReviewedData>) | SkipToken;
 }
 
-// The query of what of the directory's worktree has been reviewed, as it is now: nothing while
-// there's no worktree reviewed, and no file is marked.
+// The query of what of the directory's worktree has been reviewed, as it is now, by the reviews, once
+// they're known: nothing while there's none, and no file is marked.
 export function reviewedQuery(
   directory: string,
-  { reviewed, marks }: { reviewed: LastReviewed | undefined; marks: readonly Mark[] },
+  { reviews = [], marks }: { reviews: readonly ReviewMade[] | undefined; marks: readonly Mark[] },
   read: (input: RpcInput<typeof reviewedRpc>) => Promise<ReviewedRead>,
 ): ReviewedQuery {
-  const kept = treeReviewed(reviewed);
+  const starts = reviews.map(({ start }) => start);
+  const key = reviewsKey(reviews);
 
   return {
-    queryKey: [directory, "reviewed", kept, JSON.stringify(marks)],
+    queryKey: [directory, "reviewed", key, JSON.stringify([starts, marks])],
     queryFn:
-      kept === undefined && marks.length === 0
+      starts.length === 0 && marks.length === 0
         ? skipToken
         : async () => {
-            const { since, marked } = await read({ directory, kept, marks: [...marks] });
+            const { since, marked } = await read({ directory, starts, marks: [...marks] });
 
-            return { since, marked, kept };
+            return {
+              since,
+              marked,
+              reviews: key,
+            };
           },
   };
 }
 
-// The changes since the last review, of what the query has read, unless that's of the worktree
-// reviewed before it.
+// The changes since the last review, of what the query has read, unless that's of other reviews.
 export function sinceOf(
-  reviewed: LastReviewed | undefined,
+  reviews: readonly ReviewMade[] | undefined,
   data: ReviewedData | undefined,
   error: Error | null,
 ): SinceReviewRead {
-  const since = data === undefined || data.kept !== treeReviewed(reviewed) ? undefined : data.since;
+  const isOfThem = data !== undefined && data.reviews === reviewsKey(reviews);
 
-  return sinceReviewRead(reviewed, since, error);
+  return sinceReviewRead(reviews, isOfThem ? data.since : undefined, error);
 }
 
 // The files that are as they were marked, once they're read, and whether they're those of the marks
@@ -60,8 +65,14 @@ export function sinceOf(
 export interface MarkedRead {
   marked: Marked | undefined;
   latest: boolean;
+  // The tree kept that what's changed since the last review goes from, if one is.
+  kept: string | undefined;
 }
 
 export function markedReadOf(data: ReviewedData | undefined, isPlaceholder: boolean): MarkedRead {
-  return { marked: data?.marked, latest: data !== undefined && !isPlaceholder };
+  return {
+    marked: data?.marked,
+    latest: data !== undefined && !isPlaceholder,
+    kept: data?.since?.kept,
+  };
 }

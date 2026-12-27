@@ -36,7 +36,7 @@ async function sinceOf(
 ): Promise<{ from: string; now: string }> {
   const { since } = await readMarked({ directory, kept, marks });
 
-  return since ?? { from: "", now: "" };
+  return { from: since?.from ?? "", now: since?.now ?? "" };
 }
 
 // The file as the tree that what's changed since goes from has it, or undefined where it has none.

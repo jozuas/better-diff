@@ -4,10 +4,10 @@ import type { ReactElement } from "react";
 import { useMemo } from "react";
 
 import { committedFilesRpc } from "../shared/comparison";
-import type { LastReviewed } from "../shared/kept-review";
 import type { Mark } from "../shared/review";
 import { reviewedRpc } from "../shared/snapshots";
 import { betweenReviews, committedFilesQuery } from "./committed-files";
+import type { ReviewMade } from "./review-starts";
 import { markedReadOf, reviewedQuery, sinceOf } from "./reviewed-query";
 import type { MarkedRead, ReviewedData } from "./reviewed-query";
 import { sinceReviewRow } from "./since-review";
@@ -15,8 +15,8 @@ import type { SinceReviewState } from "./since-review";
 
 interface ReadReviewedProps {
   directory: string;
-  // The worktree as the last review was sent of it, or that there's none, once it's known.
-  reviewed: LastReviewed | undefined;
+  // The reviews what's changed since can go from, the last first, once they're known.
+  reviews: readonly ReviewMade[] | undefined;
   // The files marked as reviewed.
   marks: readonly Mark[];
   // Whether the worktree's changes are listed, before which what's read since could be out of date
@@ -30,7 +30,7 @@ interface ReadReviewedProps {
 // was read last stays while it's read again with other files marked.
 export function ReadReviewed({
   directory,
-  reviewed,
+  reviews,
   marks,
   listed,
   children,
@@ -39,12 +39,12 @@ export function ReadReviewed({
   const listFiles = useRpc(committedFilesRpc);
 
   const { data, error, isPlaceholderData } = useQuery({
-    ...reviewedQuery(directory, { reviewed, marks }, readNow),
+    ...reviewedQuery(directory, { reviews, marks }, readNow),
     enabled: listed,
     placeholderData: (previous: ReviewedData | undefined) => previous,
   });
 
-  const read = useMemo(() => sinceOf(reviewed, data, error), [reviewed, data, error]);
+  const read = useMemo(() => sinceOf(reviews, data, error), [reviews, data, error]);
   const between = betweenReviews(read.data);
 
   const files = useQuery({

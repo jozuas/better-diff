@@ -18,8 +18,9 @@ function push(repository: string): void {
   commit(repository);
 }
 
-// Answers why commits can't be fetched, or that they're all here, and keeps what it's asked for.
-function fetching(unfetched: string | null) {
+// Answers why commits can't be fetched, or only those with the one given, or that they're all here, and
+// keeps what it's asked for.
+function fetching(unfetched: string | null, gone?: string) {
   const asked: { directory: string; pullRequest: PullRequest; commits: readonly string[] }[] = [];
 
   return {
@@ -28,7 +29,7 @@ function fetching(unfetched: string | null) {
       asked.push({ directory, pullRequest: pull, commits });
       await Promise.resolve();
 
-      return unfetched;
+      return gone === undefined || commits.includes(gone) ? unfetched : null;
     },
   };
 }
@@ -183,6 +184,27 @@ test("no commits are fetched for threads on lines the pull request still has, bu
     expect(asked.map(({ commits }) => commits)).toStrictEqual([
       [hashOf(repository, "HEAD"), hashOf(repository, "main")],
     ]);
+  });
+});
+
+test("the commit of the viewer's last review is fetched after them, though it can't be, which isn't told of", async () => {
+  await withPull(async ({ github, repository, url }) => {
+    const reviewed = hashOf(repository, "HEAD");
+
+    github.review(url, { author: viewer, state: "APPROVED" });
+    github.review(url, { author: "bob", state: "APPROVED" });
+    push(repository);
+
+    const { fetchCommits, asked } = fetching("No route to host", reviewed);
+
+    await expect(threadsRead(50, fetchCommits)).resolves.toMatchObject({ unfetched: null });
+    expect(asked).toStrictEqual(
+      [[hashOf(repository, "HEAD"), hashOf(repository, "main")], [reviewed]].map((commits) => ({
+        directory: "/repository",
+        pullRequest,
+        commits,
+      })),
+    );
   });
 });
 

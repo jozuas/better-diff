@@ -5,7 +5,6 @@ import type { ReactElement, ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 
-import type { ReviewedWorktree } from "../shared/review";
 import { useBarStyles } from "./commit-bar-styles";
 import type { BarStyles } from "./commit-bar-styles";
 import { dateStyle, factsOf, sinceReviewLabel, titled } from "./commit-details";
@@ -14,32 +13,14 @@ import type { SelectedCommit } from "./comparison";
 import { totalsOf } from "./counts";
 import type { DiffQueriesOf } from "./diff-queries";
 import { IconButton } from "./icon-button";
+import { EachMinute } from "./minutes";
 import { notice } from "./notice";
+import type { ReviewMade } from "./review-starts";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, dateStyle);
 
 // Paseo sets its UI font on everything in the app but what's marked data-pmono.
 const paseoMonospace = { pmono: "" };
-
-const minute = 60 * 1000;
-
-// The time, in milliseconds since 1970, as of when the component first showed, and then of each
-// minute after.
-function useMinutes(): number {
-  const [now, setNow] = useState(Date.now);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(Date.now());
-    }, minute);
-
-    return () => {
-      clearInterval(timer);
-    };
-  }, []);
-
-  return now;
-}
 
 interface TotalsProps {
   between: Between;
@@ -151,7 +132,6 @@ interface CommitBarProps {
 // hash.
 export function CommitBar({ commit, countsQuery, theme }: CommitBarProps): ReactElement {
   const styles = useBarStyles(theme);
-  const now = useMinutes();
   const { subject, rest } = titled(commit);
 
   return (
@@ -164,13 +144,19 @@ export function CommitBar({ commit, countsQuery, theme }: CommitBarProps): React
         </Text>
       </View>
       <View style={styles.facts}>
-        {factsOf(commit, now, dateFormat).map(({ label, value }) => (
-          <Fact key={label} label={label} styles={styles}>
-            <Text selectable style={styles.value}>
-              {value}
-            </Text>
-          </Fact>
-        ))}
+        <EachMinute>
+          {(now) => (
+            <>
+              {factsOf(commit, now, dateFormat).map(({ label, value }) => (
+                <Fact key={label} label={label} styles={styles}>
+                  <Text selectable style={styles.value}>
+                    {value}
+                  </Text>
+                </Fact>
+              ))}
+            </>
+          )}
+        </EachMinute>
         <Fact label="Changed" styles={styles}>
           <Totals
             between={{ from: commit.parent, to: commit.hash }}
@@ -210,20 +196,21 @@ export function RangeBar({ range, label = "Commits shown", theme }: RangeBarProp
 }
 
 interface SinceReviewBarProps {
-  // The worktree as the review, or threads, were sent of it.
-  reviewed: ReviewedWorktree;
+  reviewed: ReviewMade;
   theme: PluginTheme;
 }
 
-// Which review the files under it changed since, above their diffs, by when it was sent.
+// Which review the files under it changed since, above their diffs, by when it was made.
 export function SinceReviewBar({ reviewed, theme }: SinceReviewBarProps): ReactElement {
-  const now = useMinutes();
-
   return (
-    <RangeBar
-      range={sinceReviewLabel(reviewed, now, dateFormat)}
-      label="Changes shown"
-      theme={theme}
-    />
+    <EachMinute>
+      {(now) => (
+        <RangeBar
+          range={sinceReviewLabel(reviewed, now, dateFormat)}
+          label="Changes shown"
+          theme={theme}
+        />
+      )}
+    </EachMinute>
   );
 }

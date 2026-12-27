@@ -1,8 +1,9 @@
-import type { ReviewedWorktree } from "../shared/review";
 import { headOf } from "./comparison";
 import type { Comparison } from "./comparison";
 import { worktreeGroups } from "./groups";
 import type { Changes, GroupName, WorktreeGroup } from "./groups";
+import { lastCalled } from "./review-starts";
+import type { ReviewMade } from "./review-starts";
 import type { Narrowed, RangeIn, Selected, SelectedIn } from "./tab-state";
 
 // The worktree's uncommitted changes, as listed, with the commit HEAD was at then, if it had one.
@@ -33,9 +34,9 @@ export function uncommittedText(count: number): { label: string; files: string |
 // since threads were last sent to an agent, where they were after it.
 export function sinceReviewText(
   count: number,
-  of: ReviewedWorktree["of"],
+  how: ReviewMade["how"] | undefined,
 ): { label: string; files: string | undefined } {
-  const since = of === undefined ? "since last review" : "since last sent";
+  const since = `since ${lastCalled(how)}`;
 
   return count === 0
     ? { label: `No changes ${since}`, files: undefined }

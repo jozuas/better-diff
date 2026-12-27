@@ -25,12 +25,22 @@ export const keepReviewedRpc = defineRpc({
 
 const paths = z.array(z.string());
 
+// Where what's changed since a review goes from: the tree the worktree was kept as as the review was
+// sent to an agent, or the commit that one on GitHub is of, with those its pull request's base and its
+// branch are at there.
+const reviewStart = z.union([
+  z.object({ tree: hash }),
+  z.object({ commit: hash, base: hash, head: hash }),
+]);
+
+export type ReviewStart = z.infer<typeof reviewStart>;
+
 export const reviewedRpc = defineRpc({
   name: "worktree.reviewed",
   input: z.object({
     directory: z.string(),
-    // The tree the worktree was kept as, as the last review was sent of it, if one was.
-    kept: hash.optional(),
+    // The reviews it could go from, the last first.
+    starts: z.array(reviewStart).readonly(),
     // The files marked as reviewed.
     marks,
   }),
@@ -38,8 +48,10 @@ export const reviewedRpc = defineRpc({
     // The trees that what's changed since the last review goes between, which commits.files and
     // commits.diff take with the one kept, as they take two commits: from the one kept, but with
     // each file marked since, and changed after that, as it was marked, to the worktree as it is
-    // now. None where the one kept no longer is, or never was in this worktree.
-    since: z.object({ from: hash, now: hash }).nullable(),
+    // now. The one kept is of the first of the reviews that it can be read from, `start` by its place
+    // among them: none of them where their worktrees are no longer kept, or never were in this one,
+    // or where the repository hasn't their commits.
+    since: z.object({ start: z.int().nonnegative(), kept: hash, from: hash, now: hash }).nullable(),
     // The paths of the files that are as they were marked, in the worktree, in the index, and in the
     // commit HEAD is at.
     marked: z.object({ worktree: paths, index: paths, head: paths }),
@@ -50,7 +62,7 @@ export const markRpc = defineRpc({
   name: "worktree.mark",
   input: z.object({
     directory: z.string(),
-    // The tree the worktree was kept as, as the last review was sent of it, if one was.
+    // The tree kept that what's changed since the last review goes from, if one is.
     kept: hash.optional(),
     // What the files' diffs go to: the worktree or the index, as an uncommitted diff on the side
     // does, or a commit or a tree, as a committed one does.

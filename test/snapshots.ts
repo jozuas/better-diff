@@ -5,6 +5,7 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
 import { markFiles, readReviewed } from "../server/marks";
 import { keepReviewed, keepWorktree } from "../server/snapshots";
+import type { Mark } from "../shared/review";
 import { keepReviewedRpc, keepWorktreeRpc, markRpc, reviewedRpc } from "../shared/snapshots";
 import { listFiles } from "./committed";
 
@@ -33,13 +34,32 @@ export async function keep(directory: string): Promise<string> {
   return tree;
 }
 
-// Reads what of the worktree has been reviewed as the RPC's schemas take and give it.
-export async function readMarked(
+// Reads what of the worktree has been reviewed, by the reviews, as the RPC's schemas take and give it.
+export async function readSince(
   input: RpcInput<typeof reviewedRpc>,
 ): Promise<RpcOutput<typeof reviewedRpc>> {
   const read = await readReviewed(reviewedRpc.input.parse(input));
 
   return reviewedRpc.output.parse(read);
+}
+
+// The same, of a review sent of the worktree kept as the tree, if one is given.
+export async function readMarked({
+  directory,
+  kept,
+  marks,
+}: {
+  directory: string;
+  kept?: string;
+  marks: Mark[];
+}): Promise<RpcOutput<typeof reviewedRpc>> {
+  const read = await readSince({
+    directory,
+    starts: kept === undefined ? [] : [{ tree: kept }],
+    marks,
+  });
+
+  return read;
 }
 
 // Marks files as the RPC's schemas take and give them.
