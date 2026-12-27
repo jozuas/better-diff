@@ -22,6 +22,10 @@ export interface KeyPress extends Keys {
 // pressed with ⌘ on a Mac and Ctrl elsewhere, and `mac` ones only on a Mac, or only elsewhere.
 export interface Chord {
   key: string;
+  // Where a US keyboard has the character, whose key gives the command there too on a keyboard that
+  // has another character on it, but a Latin letter or a key of the panel's, as many type brackets
+  // only with AltGr or Option.
+  code?: string;
   shift?: boolean;
   alt?: boolean;
   primary?: boolean;
@@ -175,6 +179,8 @@ const bindings = [
   { place: "panel", command: "base", chords: [{ key: "b" }] },
   { place: "panel", command: "head", chords: [{ key: "h" }] },
   { place: "panel", command: "swap", chords: [{ key: "r" }] },
+  { place: "panel", command: "olderCommit", chords: [{ key: "[", code: "BracketLeft" }] },
+  { place: "panel", command: "newerCommit", chords: [{ key: "]", code: "BracketRight" }] },
   { place: "panel", command: "review", chords: [{ key: "a" }] },
   { place: "panel", command: "nextComment", chords: [next] },
   { place: "panel", command: "previousComment", chords: [{ ...next, shift: true }] },
@@ -221,7 +227,7 @@ export type CommandIn<In extends Place> = Binding extends infer Each
   : never;
 
 // The commands that run once however long their key is held down, as an action does, while a move
-// runs again and again, but for one to another comment or thread, which may open a file's diff:
+// runs again and again, but for one to another comment, thread or commit, which may open diffs:
 // holding Backspace would confirm a discard.
 const once: ReadonlySet<Command | undefined> = new Set<Command | undefined>([
   "stage",
@@ -234,6 +240,8 @@ const once: ReadonlySet<Command | undefined> = new Set<Command | undefined>([
   "previousComment",
   "nextThread",
   "previousThread",
+  "olderCommit",
+  "newerCommit",
   "reply",
   "resolve",
   "onGitHub",
@@ -263,6 +271,23 @@ function typesLetter(letter: string, { key, code }: Keys): boolean {
   return otherScript(key) ? code === `Key${letter.toUpperCase()}` : key.toLowerCase() === letter;
 }
 
+// The keys of the panel's, by their events' `key`.
+const bound: ReadonlySet<string> = new Set(
+  bindings.flatMap(({ chords }) => chords.map(({ key }) => key)),
+);
+
+// Whether the key pressed types a character, or as a dead key, an accent, that's neither a Latin
+// letter nor a key of the panel's.
+function typesAnother(key: string): boolean {
+  return key === "Dead" || !(bound.has(key) || /[a-z]/iu.test(key));
+}
+
+// Whether the key pressed types the chord's character, or without Shift, types another where a US
+// keyboard has it.
+function typesCharacter({ key, code: at }: Chord, { key: pressed, code, shiftKey }: Keys): boolean {
+  return pressed === key || (code === at && !shiftKey && typesAnother(pressed));
+}
+
 // Whether the chord is one of the computer's, a Mac or another.
 function isOn({ mac: only }: Chord, mac: boolean): boolean {
   return only === undefined || only === mac;
@@ -288,7 +313,7 @@ function matches(chord: Chord, press: Keys, mac: boolean): boolean {
     return typesLetter(key, press) && press.shiftKey === shift;
   }
 
-  return press.key === key;
+  return typesCharacter(chord, press);
 }
 
 // The command the key gives in the place, on a Mac or another computer, if any: one of the place's.

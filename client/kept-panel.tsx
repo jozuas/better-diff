@@ -1,15 +1,23 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 import type { PluginTab } from "@getpaseo/plugin/client";
 import { useRpc, useTabState } from "@getpaseo/plugin/client";
-import { useQuery } from "@tanstack/react-query";
+import { useToast } from "@getpaseo/plugin/client/ui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useEffect, useMemo, useState } from "react";
 
 import type { changesRpc } from "../shared/changes";
-import { commitRpc, committedFilesRpc, comparisonRpc, rangeRpc } from "../shared/comparison";
+import {
+  commitRpc,
+  commitsRpc,
+  committedFilesRpc,
+  comparisonRpc,
+  rangeRpc,
+} from "../shared/comparison";
+import { commitStepper } from "./commit-steps";
 import { betweenRead, committedFilesQuery } from "./committed-files";
-import { commitsReadOf, comparedOf, narrowingReadOf } from "./compared-model";
+import { commitsReadOf, comparedOf, narrowingReadOf, sectionsOf } from "./compared-model";
 import type { CommitsRead, Compared, Read } from "./compared-model";
 import { comparisonQuery, forgotten } from "./comparison";
 import type { Comparison, GivenBases, Picked } from "./comparison";
@@ -274,6 +282,10 @@ function useKeptState(
     }
   }
 
+  function onSelect(next: Selected): void {
+    select(selecting({ selected, open, held: uncommitted }, next, compared, hidden));
+  }
+
   const latestKeep = useLatest(keep);
 
   useEffect(() => {
@@ -315,9 +327,7 @@ function useKeptState(
     width: fileListWidth,
     onWidth: setFileListWidth,
     selected,
-    onSelect: (next) => {
-      select(selecting({ selected, open, held: uncommitted }, next, compared, hidden));
-    },
+    onSelect,
     onShowFile: (file) => {
       select(showing({ selected, open, held: uncommitted }, file));
     },
@@ -325,6 +335,15 @@ function useKeptState(
     onSidebarTab: setSidebarTab,
     sidebarHidden,
     onSidebarHidden: setSidebarHidden,
+    step: commitStepper({
+      directory,
+      client: useQueryClient(),
+      list: useRpc(commitsRpc),
+      selected,
+      sections: sectionsOf(compared),
+      onSelect,
+      onFailed: useToast().error,
+    }),
     picked,
     onPick: setPicked,
     onKeep: (base) => {

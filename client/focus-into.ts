@@ -13,6 +13,9 @@ export interface Showing {
 export interface Into {
   group: GroupName | undefined;
   shows: Selected | undefined;
+  // Whether what had focus goes as they open it, as with keys pressed in the diffs it takes the
+  // place of, leaving focus nowhere until it shows.
+  isCrossing?: boolean;
 }
 
 // What a diff shows under its lines that takes focus, and the review lists: a comment pending, by its
@@ -67,12 +70,13 @@ export function isInto({ group, shows }: Into, showing: Showing): boolean {
 }
 
 // Whether keys pressed in the view opened the file focus is to move to, past its bars, or to show a
-// comment, which go as it opens, leaving focus nowhere until it shows. From the sidebar, focus stays
-// where it was meanwhile.
+// comment, or opened another commit's diffs, which go as it opens, leaving focus nowhere until it
+// shows. From the sidebar, focus stays where it was meanwhile.
 export function crossing(pending: Pending | undefined): boolean {
   return (
     pending?.bar === "file" ||
     pending?.bar === "last" ||
+    (pending?.bar === "first" && pending.isCrossing === true) ||
     (pending?.bar === "comment" && pending.file !== undefined)
   );
 }

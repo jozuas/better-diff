@@ -64,8 +64,8 @@ export interface KeyboardFocus extends TabFocus {
   // show of what's selected in Commits, `shows`, into the view that shows that, rather than what it
   // showed before, as the committed files of the commit selected before, which it shows while those
   // of the commit selected are read. Without a group, into a view of any group, or file, that shows
-  // that.
-  toGroup: (group: GroupName | undefined, shows?: Selected) => void;
+  // that. `isCrossing` where what had focus goes meanwhile.
+  toGroup: (group: GroupName | undefined, shows?: Selected, isCrossing?: boolean) => void;
   // Adds the comment, thread or reply, as a diff shows it.
   addComment: (key: CommentKey, comment: ShownComment) => () => void;
   // Moves focus to it, at once while a diff shows it, or else once one does, after opening its file's
@@ -214,8 +214,8 @@ export function keyboardFocus(): KeyboardFocus {
 
   // Moves focus to the first hunk of the view keys move focus into, of any without a group, at once
   // while it shows, or else once it does, as until then it can have the file's bar without its hunks.
-  function toGroup(group?: GroupName, shows?: Selected): void {
-    const into = { group, shows };
+  function toGroup(group?: GroupName, shows?: Selected, isCrossing = false): void {
+    const into = { group, shows, isCrossing };
     const shown = showing !== undefined && isInto(into, showing);
 
     pending = shown ? undefined : { bar: "first", ...into };

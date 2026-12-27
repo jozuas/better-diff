@@ -93,6 +93,7 @@ export function anywhere(mac: boolean): Hint[] {
     ...keyed("panel", ["files"], "Files", mac),
     ...keyed("panel", ["commits"], "Commits", mac),
     ...needing("pull", "pull", "Pull request", mac),
+    ...keyed("panel", ["olderCommit", "newerCommit"], "Commit", mac),
     ...keyed("panel", ["sidebar"], "Sidebar", mac),
     ...keyed("panel", ["base"], "Base", mac),
     ...keyed("panel", ["head"], "Head", mac),

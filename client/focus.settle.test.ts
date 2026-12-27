@@ -202,6 +202,21 @@ test("focus doesn't wait to move on to what keys in the sidebar opened, as it st
   expect(focus.waiting()).toBe(false);
 });
 
+test("focus waits to move on to the commit that keys in the diffs of another opened, until its diffs show", () => {
+  const { focus, done } = recorded();
+  const commit = { group: "commits", hash: "a1b2c3d" } as const;
+
+  focus.shown({ group: "committed" }, { group: "commits", hash: "e4f5a6b" });
+  focus.toGroup("committed", commit, true);
+
+  expect(focus.waiting()).toBe(true);
+
+  focus.shown({ group: "committed" }, commit);
+
+  expect(focus.waiting()).toBe(false);
+  expect(done).toStrictEqual([]);
+});
+
 // Focus left nowhere as what it was on is gone, with no action running and nothing to move it on.
 const lost = { gone: true, unfocused: true, busy: false, waiting: false };
 

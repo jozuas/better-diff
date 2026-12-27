@@ -298,21 +298,21 @@ export function placeholderOf(compared?: Compared): string {
 }
 
 // The sidebar as keys show it: what shows one of its tabs, whether the branch has a pull request, which
-// one is of, whether it's hidden, and what hides it or shows it.
-interface SidebarShowing {
-  onTab: (tab: SidebarTab) => void;
+// one is of, whether it's hidden, what hides it or shows it, and what steps through its commits.
+interface SidebarShowing extends Pick<SidebarTargets, "step"> {
+  onSidebarTab: (tab: SidebarTab) => void;
   hasPull: boolean;
-  hidden: boolean;
-  onHidden: (hidden: boolean) => void;
+  sidebarHidden: boolean;
+  onSidebarHidden: (hidden: boolean) => void;
 }
 
 // What keys show the sidebar's tabs with, of what the tab compares: each it has, while the sidebar
-// has them, which `onTab` shows, and without them, Files only, as it then lists what Files does,
-// showing the sidebar too where it's hidden, as what they show is in it; and what hides the
-// sidebar, or shows it again.
+// has them, which `onSidebarTab` shows, and without them, Files only, as it then lists what Files
+// does, showing the sidebar too where it's hidden, as what they show is in it; what hides the
+// sidebar, or shows it again; and what steps through its commits, whether it shows or not.
 export function tabTargets(
   compared: Compared | undefined,
-  { onTab, hidden, onHidden, hasPull }: SidebarShowing,
+  { onSidebarTab, sidebarHidden, onSidebarHidden, hasPull, step }: SidebarShowing,
 ): SidebarTargets {
   return {
     show: (tab) => {
@@ -321,18 +321,19 @@ export function tabTargets(
       const shown = has || tab === "files";
 
       if (has) {
-        onTab(tab);
+        onSidebarTab(tab);
       }
 
       if (shown) {
-        onHidden(false);
+        onSidebarHidden(false);
       }
 
       return shown;
     },
     toggle: () => {
-      onHidden(!hidden);
+      onSidebarHidden(!sidebarHidden);
     },
+    step,
   };
 }
 

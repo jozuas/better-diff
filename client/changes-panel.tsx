@@ -233,12 +233,7 @@ export function ChangesView({
 
   const hasPull = useContext(PullReadContext).pullRequest !== undefined;
 
-  const tabs = tabTargets(compared, {
-    onTab: sidebar.onSidebarTab,
-    hasPull,
-    hidden: sidebar.sidebarHidden,
-    onHidden: sidebar.onSidebarHidden,
-  });
+  const tabs = tabTargets(compared, { ...sidebar, hasPull });
 
   const id = useId();
   const findBar = usePanelFind(id);

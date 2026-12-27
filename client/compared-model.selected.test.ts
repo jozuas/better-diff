@@ -186,13 +186,18 @@ function sidebarTargets(compared: Compared | undefined, hidden: boolean, hasPull
   const done: string[] = [];
 
   const targets = tabTargets(compared, {
-    onTab: (tab) => {
+    onSidebarTab: (tab) => {
       done.push(`show ${tab}`);
     },
     hasPull,
-    hidden,
-    onHidden: (hiding) => {
+    sidebarHidden: hidden,
+    onSidebarHidden: (hiding) => {
       done.push(hiding ? "hide the sidebar" : "show the sidebar");
+    },
+    step: (step) => {
+      done.push(`step ${step}`);
+
+      return true;
     },
   });
 
@@ -243,6 +248,13 @@ test.each([
     expect(done).toStrictEqual(["show the sidebar"]);
   },
 );
+
+test("keys step through the commits with the sidebar hidden, which stays so", () => {
+  const { done, targets } = sidebarTargets(readCompared(), true);
+
+  expect(targets.step(-1, () => {})).toBe(true);
+  expect(done).toStrictEqual(["step -1"]);
+});
 
 test.each<[boolean, string]>([
   [false, "hide the sidebar"],

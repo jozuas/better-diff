@@ -1,3 +1,4 @@
+import type { commitStepper, CommitStep } from "./commit-steps";
 import type { KeyboardFocus } from "./focus";
 import type { Open } from "./groups";
 import type { CommandIn } from "./keymap";
@@ -25,16 +26,18 @@ export interface CompareTargets {
 
 // The sidebar and its tabs, as keys anywhere in the panel act on them: shows one, and the sidebar
 // where it's hidden, and says whether it could, as Commits can't while the sidebar has no tabs, and
-// lists what Files does, nor the pull request's while there's none; and hides the sidebar, or shows it
-// again.
+// lists what Files does, nor the pull request's while there's none; hides the sidebar, or shows it
+// again; and selects the commit older than what's selected in Commits, 1, or newer, -1, shown or not,
+// as commitStepper has it.
 export interface SidebarTargets {
   show: (tab: SidebarTab) => boolean;
   toggle: () => void;
+  step: ReturnType<typeof commitStepper>;
 }
 
 // What keys anywhere in the panel act on.
 interface PanelTargets {
-  focus: Pick<KeyboardFocus, "toSidebar">;
+  focus: Pick<KeyboardFocus, "toSidebar" | "toGroup">;
   find: FindTargets;
   compare: CompareTargets;
   sidebar: SidebarTargets;
@@ -66,6 +69,15 @@ export function showing(tab: SidebarTab) {
   };
 }
 
+// Selects the commit older than what's selected in Commits, or newer, with focus in its diffs once
+// they show, though what had it goes meanwhile.
+function stepping(step: CommitStep) {
+  return ({ focus, sidebar }: PanelTargets): boolean =>
+    sidebar.step(step, (commit) => {
+      focus.toGroup("committed", commit, true);
+    });
+}
+
 // Opens the picker of one of the two that are compared, where there's something to pick, and shows
 // Commits, which has the bar the picker opens under.
 function picking(picked: Picking) {
@@ -85,8 +97,9 @@ function picking(picked: Picking) {
 // selected there, P shows the pull request, with focus where it last was there, S hides the sidebar
 // or shows it again, ⌘F opens the find bar, ⌘G and ⇧⌘G move from match to match while it's open, B
 // and H open the base's picker and the head's, showing Commits, which has the bar they open under, R
-// swaps the two, A opens the review, N and ⇧N move from comment to comment pending, T and ⇧T from
-// thread to unresolved thread, and ⇧G asks which agent to send those to.
+// swaps the two, [ and ] go to the older commit and the newer one, A opens the review, N and ⇧N move
+// from comment to comment pending, T and ⇧T from thread to unresolved thread, and ⇧G asks which agent
+// to send those to.
 const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boolean> = {
   filter: ({ focus, sidebar }) => {
     sidebar.show("files");
@@ -112,6 +125,8 @@ const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boole
   base: picking("base"),
   head: picking("head"),
   swap: ({ compare }) => compare.swap(),
+  olderCommit: stepping(1),
+  newerCommit: stepping(-1),
   review: ({ review }) => review.open(),
   nextComment: ({ review }) => review.step(1),
   previousComment: ({ review }) => review.step(-1),

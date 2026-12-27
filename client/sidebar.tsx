@@ -15,6 +15,7 @@ import { View } from "react-native";
 
 import type { changesRpc } from "../shared/changes";
 import type { Controls } from "./actions";
+import type { commitStepper } from "./commit-steps";
 import { groupsOf, sinceReviewListed, tabShown, uncommittedListed } from "./compared-model";
 import type { CommitsRead, Compared } from "./compared-model";
 import type { Picked } from "./comparison";
@@ -71,6 +72,9 @@ export interface SidebarState extends ListedPages {
   // Whether the sidebar is hidden, but for the button that shows it, and what hides it or shows it.
   sidebarHidden: boolean;
   onSidebarHidden: (hidden: boolean) => void;
+  // Selects the commit older than what's selected in Commits, or the newer one, whether they show
+  // or not, as commitStepper has it.
+  step: ReturnType<typeof commitStepper>;
   // What the tab picked of the base and the head, and what hears it pick another.
   picked: Picked;
   onPick: (picked: Picked) => void;

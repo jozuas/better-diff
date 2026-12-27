@@ -22,6 +22,7 @@ const through = [
   "F: Files",
   "C: Commits",
   "P: Pull request",
+  "[ ]: Commit",
   "S: Sidebar",
   "B: Base",
   "H: Head",

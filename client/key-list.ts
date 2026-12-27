@@ -1,3 +1,4 @@
+import { commitKeyLines } from "./commit-key-list";
 import { chordsOf, chordText } from "./keymap";
 import type { CommandIn, Place } from "./keymap";
 import { reviewKeyLines } from "./review-key-list";
@@ -42,6 +43,11 @@ export const keyList: readonly KeySection[] = [
         place: "panel",
         commands: ["pull"],
         does: "Show the branch's pull request, and move to where you last were in it",
+      },
+      {
+        place: "panel",
+        commands: ["olderCommit", "newerCommit"],
+        does: "Move to the older commit's diffs, or the newer one's",
       },
       { place: "panel", commands: ["sidebar"], does: "Hide the sidebar, or show it again" },
       {
@@ -239,33 +245,7 @@ export const keyList: readonly KeySection[] = [
   },
   {
     title: "Keys in a row of Commits",
-    lines: [
-      {
-        place: "commit",
-        commands: ["down", "up"],
-        does: "Move to the next row or heading, or the one before, selecting the uncommitted changes, the changes since the last review, or the commit of a row",
-      },
-      {
-        place: "commit",
-        commands: ["groupDown", "groupUp"],
-        does: "Move to the next group's heading, or the one before",
-      },
-      {
-        place: "commit",
-        commands: ["selectDown", "selectUp"],
-        does: "Select one more commit, or one fewer",
-      },
-      {
-        place: "commit",
-        commands: ["into"],
-        does: "Move into the diffs of the uncommitted changes, of the changes since the last review, or of the files of the commit, or of those selected",
-      },
-      {
-        place: "commit",
-        commands: ["none"],
-        does: "Select COMMITS's heading, and show all the branch's commits, or with several commits selected, select just this one",
-      },
-    ],
+    lines: commitKeyLines,
   },
   {
     title: "Keys in a picker of the base or the head",

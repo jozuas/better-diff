@@ -119,15 +119,18 @@ function pagesAsked(section: CommitSection, asked: PagesAsked | undefined): numb
   return asked?.key === section.key ? asked.pages : 1;
 }
 
-// The pages the group lists its commits by: the first has as many as it lists at first, and each
-// one it's asked for after it the hundred after those, so that those listed stay as they are while
-// more are read, rather than being read again with them.
+// One of the pages the group lists its commits by: the first has as many as it lists at first, and
+// each one after it the hundred after those.
+function pageAt({ first }: CommitSection, page: number): Page {
+  return page === 0
+    ? { skip: 0, limit: first }
+    : { skip: first + (page - 1) * commitsListed, limit: commitsListed };
+}
+
+// The pages the group lists its commits by, as many as it's asked for, so that those listed stay as
+// they are while more are read, rather than being read again with them.
 function pagesOf(section: CommitSection, asked?: PagesAsked): Page[] {
-  return Array.from({ length: pagesAsked(section, asked) }, (_, page) =>
-    page === 0
-      ? { skip: 0, limit: section.first }
-      : { skip: section.first + (page - 1) * commitsListed, limit: commitsListed },
-  );
+  return Array.from({ length: pagesAsked(section, asked) }, (_, page) => pageAt(section, page));
 }
 
 // How many pages the group has been asked for once it's asked for more: one more.
@@ -159,25 +162,20 @@ interface PageQuery {
   staleTime: number;
 }
 
-// The queries of the pages the group lists its commits by, if there is such a group, each read while
-// the group is expanded: of the directory's commits, as every query that's read again only once
-// those may have changed is, and never for having been read long ago. A group without a base to
-// have commits reads none, and asks for none.
-export function pageQueries(
+// The query of the page of the group's commits, of the directory's commits, as every query that's
+// read again only once those may have changed is, and never for having been read long ago. A group
+// without a base to have commits asks for none.
+export function pageQuery(
   directory: string,
-  section: CommitSection | undefined,
-  asked: PagesAsked | undefined,
-  collapsed: readonly string[],
+  section: CommitSection,
+  index: number,
   list: ListCommits,
-): PageQuery[] {
-  if (section === undefined) {
-    return [];
-  }
-
+): Omit<PageQuery, "enabled"> {
   const { group, range } = section;
   const pushed = section.pushed?.commit ?? null;
+  const page = pageAt(section, index);
 
-  return pagesOf(section, asked).map((page) => ({
+  return {
     queryKey: [
       ...commitsOf(directory),
       "commits",
@@ -193,9 +191,26 @@ export function pageQueries(
 
       return { commits: listed.commits, more: listed.more, readAt: Date.now() };
     },
-    enabled: !collapsed.includes(group),
     staleTime: Infinity,
-  }));
+  };
+}
+
+// The queries of the pages the group lists its commits by, if there is such a group, each read
+// while the group is expanded.
+export function pageQueries(
+  directory: string,
+  section: CommitSection | undefined,
+  asked: PagesAsked | undefined,
+  collapsed: readonly string[],
+  list: ListCommits,
+): PageQuery[] {
+  return section === undefined
+    ? []
+    : Array.from({ length: pagesAsked(section, asked) }, (_, page) =>
+        Object.assign(pageQuery(directory, section, page, list), {
+          enabled: !collapsed.includes(section.group),
+        }),
+      );
 }
 
 // How many files a commit changes, by its hash, as commits.changed counts them.

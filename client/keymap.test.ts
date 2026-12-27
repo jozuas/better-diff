@@ -21,8 +21,30 @@ const otherLetter = fc.constantFrom("у", "У", "ц", "ε", "ש", "é");
 // Where a key is on the keyboard: a letter's key, another's, or none, as a virtual keyboard has it.
 const code = fc.oneof(
   latin.map(codeOf),
-  fc.constantFrom("Slash", "Digit7", "BracketLeft", "Enter", "ArrowDown", "Escape", "F10", ""),
+  fc.constantFrom(
+    "Slash",
+    "Digit7",
+    "BracketLeft",
+    "BracketRight",
+    "Enter",
+    "ArrowDown",
+    "Escape",
+    "F10",
+    "",
+  ),
 );
+
+// The bracket a US keyboard has where the key is, which a key of another keyboard's that types
+// something else there without Shift is as good as, with Alt as pressed, if it has one there.
+function bracketAt({
+  code: at,
+  shiftKey,
+  altKey,
+}: Pick<Keys, "code" | "shiftKey" | "altKey">): Chord | undefined {
+  const bracket = { BracketLeft: "[", BracketRight: "]" }[at];
+
+  return bracket === undefined || shiftKey ? undefined : { key: bracket, alt: altKey };
+}
 
 // The key pressed as the chord writes it, wherever the keyboard has it, on a Mac or elsewhere: with
 // ⌘ on a Mac and Ctrl elsewhere where it takes them.
@@ -59,7 +81,8 @@ test.each(keys)("in a %s, %o gives %s, wherever the keyboard has it", (place, ch
 // itself; a Latin letter, in either case as Caps Lock types it and wherever the keyboard has it, as
 // itself; another script's letter as the letter a US keyboard has on its key, if it's a letter's;
 // another character as itself, whether the keyboard types it with Shift or without; and a key such
-// as a dead one, which types nothing yet, as none. Each with Shift and Alt as pressed.
+// as a dead one, which types nothing yet, as none. But where a US keyboard has a bracket, one that
+// types none of the panel's keys, nor a Latin letter, as that. Each with Shift and Alt as pressed.
 const anyPress = fc.oneof(
   fc
     .record({
@@ -104,14 +127,22 @@ const anyPress = fc.oneof(
   fc
     .record({
       key: otherLetter,
-      code: fc.constantFrom("Digit2", "BracketLeft", "Semicolon", ""),
+      code: fc.constantFrom("Digit2", "BracketLeft", "BracketRight", "Semicolon", ""),
       shiftKey: fc.boolean(),
       altKey: fc.boolean(),
     })
-    .map((press) => ({ press: { ...plain, ...press }, chord: undefined })),
+    .map((press) => ({ press: { ...plain, ...press }, chord: bracketAt(press) })),
   fc
     .record({
-      key: fc.constantFrom("/", "?", "1"),
+      key: fc.constantFrom("?", "1", "+", "Dead"),
+      code,
+      shiftKey: fc.boolean(),
+      altKey: fc.boolean(),
+    })
+    .map((press) => ({ press: { ...plain, ...press }, chord: bracketAt(press) })),
+  fc
+    .record({
+      key: fc.constantFrom("/", "[", "]"),
       code,
       shiftKey: fc.boolean(),
       altKey: fc.boolean(),
@@ -122,7 +153,7 @@ const anyPress = fc.oneof(
     })),
   fc
     .record({
-      key: fc.constantFrom("Dead", "Unidentified", "Process"),
+      key: fc.constantFrom("Unidentified", "Process"),
       code,
       shiftKey: fc.boolean(),
       altKey: fc.boolean(),
@@ -225,50 +256,6 @@ test("a letter gives its command typed as itself or as another script's letter o
   );
 });
 
-test.each<[string, Place, Pick<Keys, "key" | "code">, Command | undefined]>([
-  ["E with Caps Lock", "bar", { key: "E", code: "KeyE" }, "more"],
-  ["Cyrillic у, on E's key", "bar", { key: "у", code: "KeyE" }, "more"],
-  ["Cyrillic У with Caps Lock, on E's key", "lines", { key: "У", code: "KeyE" }, "more"],
-  ["Dvorak's E, on D's key", "bar", { key: "e", code: "KeyD" }, "more"],
-  ["Dvorak's E with Caps Lock, on D's key", "bar", { key: "E", code: "KeyD" }, "more"],
-  ["Dvorak's period, on E's key", "bar", { key: ".", code: "KeyE" }, undefined],
-  ["Cyrillic х, on ['s key", "bar", { key: "х", code: "BracketLeft" }, undefined],
-  [
-    "Devanagari क्ष, more than one character, on E's key",
-    "bar",
-    { key: "क्ष", code: "KeyE" },
-    "more",
-  ],
-  ["a € on E's key, which isn't a letter", "bar", { key: "€", code: "KeyE" }, undefined],
-  ["a dead key, on E's key", "bar", { key: "Dead", code: "KeyE" }, undefined],
-])("%s, in a %s, %o, gives %s", (_, place, press, command) => {
-  expect(commandOf(place, { ...plain, ...press }, false)).toBe(command);
-});
-
-test("another character gives its command whichever way the keyboard types it, with Shift or without", () => {
-  expect(commandOf("panel", { ...plain, key: "/", code: "Digit7", shiftKey: true }, true)).toBe(
-    "filter",
-  );
-  expect(
-    commandOf("panel", { ...plain, key: "?", code: "Slash", shiftKey: true }, true),
-  ).toBeUndefined();
-});
-
-test("with Alt, a key gives another command or none, as it changes the character it types", () => {
-  expect(
-    commandOf("panel", { ...plain, key: "/", code: "Slash", altKey: true }, false),
-  ).toBeUndefined();
-  expect(
-    commandOf("bar", { ...plain, key: "e", code: "KeyE", altKey: true }, false),
-  ).toBeUndefined();
-  expect(
-    commandOf("bar", { ...plain, key: "Enter", code: "Enter", altKey: true }, false),
-  ).toBeUndefined();
-  expect(commandOf("find", { ...plain, key: "ç", code: "KeyC", altKey: true }, true)).toBe(
-    "matchCase",
-  );
-});
-
 test.each<Command>([
   "stage",
   "discard",
@@ -280,6 +267,8 @@ test.each<Command>([
   "previousComment",
   "nextThread",
   "previousThread",
+  "olderCommit",
+  "newerCommit",
   "reply",
   "resolve",
   "onGitHub",

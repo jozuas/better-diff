@@ -4,7 +4,7 @@ import type { Open } from "./groups";
 import { openCommand, panelCommand, toOpenFile } from "./panel-keys";
 import type { FindTargets } from "./panel-keys";
 import type { Picking } from "./picker";
-import type { SidebarTab } from "./tab-state";
+import type { SelectedIn, SidebarTab } from "./tab-state";
 
 // What a command anywhere in the panel did, with the find bar open or closed, something to compare
 // or nothing, the sidebar with tabs or without, and comments and threads to move to or none: each
@@ -29,6 +29,9 @@ function targets(open: boolean, comparable = true, tabbed = true, pending = true
         toSidebar: (place: string, tab?: SidebarTab) => {
           done.push(`${place} in ${tab ?? "the tab shown"}`);
         },
+        toGroup: (...into: unknown[]) => {
+          done.push(`into ${JSON.stringify(into)}`);
+        },
       },
       sidebar: {
         show: (tab: SidebarTab) => {
@@ -38,6 +41,15 @@ function targets(open: boolean, comparable = true, tabbed = true, pending = true
         },
         toggle: () => {
           done.push("toggle the sidebar");
+        },
+        step: (by: 1 | -1, onSelected: (commit: SelectedIn) => void) => {
+          done.push(`commit ${String(by)}`);
+
+          if (tabbed) {
+            onSelected({ group: "commits", hash: "a1b2c3d" });
+          }
+
+          return tabbed;
         },
       },
       find,
@@ -135,6 +147,32 @@ test.each([true, false])(
     expect([panelCommand("sidebar", panel), done]).toStrictEqual([true, ["toggle the sidebar"]]);
   },
 );
+
+test.each([
+  ["olderCommit", "[", 1],
+  ["newerCommit", "]", -1],
+] as const)(
+  "%s, by the key %s, goes to the commit, with focus in its diffs once they show, though what had it goes meanwhile",
+  (command, _, step) => {
+    const { done, targets: panel } = targets(false);
+
+    expect(panelCommand(command, panel)).toBe(true);
+    expect(done).toStrictEqual([
+      `commit ${step}`,
+      'into ["committed",{"group":"commits","hash":"a1b2c3d"},true]',
+    ]);
+  },
+);
+
+test("[ and ] do nothing without commits, and the page hears them", () => {
+  const { done, targets: panel } = targets(false, true, false);
+
+  expect([panelCommand("olderCommit", panel), panelCommand("newerCommit", panel)]).toStrictEqual([
+    false,
+    false,
+  ]);
+  expect(done).toStrictEqual(["commit 1", "commit -1"]);
+});
 
 test("⌘F anywhere in the panel opens the find bar, open or not", () => {
   const closed = targets(false);

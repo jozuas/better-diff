@@ -80,6 +80,8 @@ export const keys: [Place, Chord, Command][] = [
   ["panel", { key: "b" }, "base"],
   ["panel", { key: "h" }, "head"],
   ["panel", { key: "r" }, "swap"],
+  ["panel", { key: "[" }, "olderCommit"],
+  ["panel", { key: "]" }, "newerCommit"],
   ["panel", { key: "a" }, "review"],
   ["panel", { key: "n" }, "nextComment"],
   ["panel", { key: "n", shift: true }, "previousComment"],
