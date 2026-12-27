@@ -10,15 +10,20 @@ interface PageKeyDown extends PageKeyboardEvent {
   stopImmediatePropagation: () => void;
 }
 
-type KeyDownListener = (
-  type: "keydown",
-  listener: (event: PageKeyDown) => void,
+interface TypedEvents {
+  keydown: PageKeyDown;
+  pointerdown: unknown;
+}
+
+type Listener = <Type extends keyof TypedEvents>(
+  type: Type,
+  listener: (event: TypedEvents[Type]) => void,
   capture: true,
 ) => void;
 
 declare const window: {
-  addEventListener: KeyDownListener;
-  removeEventListener: KeyDownListener;
+  addEventListener: Listener;
+  removeEventListener: Listener;
 };
 
 declare const performance: { now: () => number };
@@ -27,7 +32,8 @@ let stop: (() => void) | undefined;
 
 // Has keys typed on do nothing, once Enter has saved what was typed, pressed at the time its event
 // has, or just now: what would be the rest of a sentence isn't taken for commands. Typed into a text field, as
-// focus has moved on to one, they're typed there.
+// focus has moved on to one, they're typed there. Nor once the pointer's pressed, as whoever pressed it
+// types on no more.
 export function ignoreTypedOn(saved = performance.now()): void {
   if (Platform.OS !== "web") {
     return;
@@ -46,10 +52,16 @@ export function ignoreTypedOn(saved = performance.now()): void {
     }
   }
 
-  stop?.();
+  function stopHearing(): void {
+    stop?.();
+  }
+
+  stopHearing();
   window.addEventListener("keydown", hear, true);
+  window.addEventListener("pointerdown", stopHearing, true);
   stop = () => {
     window.removeEventListener("keydown", hear, true);
+    window.removeEventListener("pointerdown", stopHearing, true);
     stop = undefined;
   };
 }
