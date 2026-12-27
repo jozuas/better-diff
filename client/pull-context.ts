@@ -59,7 +59,11 @@ export const PullReadContext = createContext(
     isKnown: false,
     onRefresh: async () => {},
     onOpened: () => {},
-    onResolve: async () => {},
+    onResolve: async () => {
+      const none = await Promise.resolve(null);
+
+      return none;
+    },
   }),
 );
 

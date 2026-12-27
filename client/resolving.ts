@@ -20,8 +20,8 @@ export type AskedOf = ReadonlyMap<string, Asked>;
 // What resolves the pull request's threads, and unresolves them, each at once as it shows, though
 // GitHub answers later, and as GitHub has it where that refuses.
 export interface Resolving {
-  // Resolves the thread, or unresolves it, and is done once GitHub's answered.
-  resolve: (request: Request) => Promise<void>;
+  // Resolves the thread, or unresolves it, and once GitHub's answered, gives why it didn't, or null.
+  resolve: (request: Request) => Promise<GitHubFailure | null>;
   // The same until it changes, and what hears that it has, until the function it gives is called.
   state: () => AskedOf;
   subscribe: (listener: () => void) => () => void;
@@ -40,7 +40,7 @@ interface Asking {
 // said it is.
 export function resolving({ ask, onAnswered, onRefused }: Asking): Resolving {
   const listeners = new Set<() => void>();
-  const turns = new Map<string, Promise<void>>();
+  const turns = new Map<string, Promise<unknown>>();
   // How GitHub last said each is.
   const said = new Map<string, Asked>();
   let state: AskedOf = new Map();
@@ -55,7 +55,7 @@ export function resolving({ ask, onAnswered, onRefused }: Asking): Resolving {
     }
   }
 
-  async function inTurn(request: Request, asked: Asked): Promise<void> {
+  async function inTurn(request: Request, asked: Asked): Promise<GitHubFailure | null> {
     const { thread } = request;
 
     await turns.get(thread);
@@ -74,11 +74,15 @@ export function resolving({ ask, onAnswered, onRefused }: Asking): Resolving {
       show(thread, said.get(thread));
     }
 
-    if (answer.kind !== "done") {
-      onRefused(request, answer);
+    const failure = answer.kind === "done" ? null : answer;
+
+    if (failure !== null) {
+      onRefused(request, failure);
     }
 
     onAnswered();
+
+    return failure;
   }
 
   return {
@@ -89,7 +93,10 @@ export function resolving({ ask, onAnswered, onRefused }: Asking): Resolving {
 
       show(thread, asked);
       turns.set(thread, turn);
-      await turn;
+
+      const failure = await turn;
+
+      return failure;
     },
     state: () => state,
     subscribe: (listener) => {

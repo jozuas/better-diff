@@ -16,7 +16,11 @@ const changes = {
   isKnown: true,
   onRefresh: async () => {},
   onOpened: () => {},
-  onResolve: async () => {},
+  onResolve: async () => {
+    const none = await Promise.resolve(null);
+
+    return none;
+  },
 };
 
 test("a pull request is known by what asking for it answered, as of when it was asked for, and until it's answered, by itself alone", () => {

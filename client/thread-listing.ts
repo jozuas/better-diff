@@ -97,7 +97,7 @@ export function threadName(
   ].join(", ");
 }
 
-// What's read out once a thread's resolved, or no longer is, with how many of those listed then aren't.
+// What's read out once GitHub has resolved a thread, or unresolved it, with how many of those listed then aren't.
 export function resolvingSaid(
   { id, isResolved }: ListedThread["thread"],
   listed: readonly ListedThread[],

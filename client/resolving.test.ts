@@ -134,18 +134,19 @@ test("each request is answered, after which the threads are read again, and says
   const unsubscribe = subscribe(listener);
   const request = { pullRequest, thread: "t1", isResolved: true };
 
-  await resolve(request);
-  await resolve(request);
+  const came = [await resolve(request), await resolve(request)];
 
-  expect(onRefused.mock.calls).toStrictEqual([
-    [request, { kind: "missing" }],
-    [request, { kind: "unanswered", reason: "Disconnected" }],
-  ]);
+  expect(onRefused.mock.calls).toStrictEqual(came.map((failure) => [request, failure]));
   expect([state().size, listener.mock.calls.length]).toStrictEqual([0, 4]);
 
   unsubscribe();
-  await resolve(request);
+  came.push(await resolve(request));
 
+  expect(came).toStrictEqual([
+    { kind: "missing" },
+    { kind: "unanswered", reason: "Disconnected" },
+    null,
+  ]);
   expect([onAnswered, onRefused, listener].map(({ mock }) => mock.calls.length)).toStrictEqual([
     3, 2, 4,
   ]);

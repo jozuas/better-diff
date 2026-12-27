@@ -4,7 +4,9 @@ import type { ReactElement, ReactNode } from "react";
 import { useContext, useLayoutEffect, useMemo, useState } from "react";
 
 import { branchReviewRpc } from "../shared/branch-review";
+import type { PullRequest } from "../shared/pull-request";
 import { threadPlacesRpc, threadsBetweenRpc } from "../shared/pull-threads";
+import type { PullThread } from "../shared/pull-threads";
 import { Announced } from "./announced";
 import { branchQuery } from "./branch-query";
 import { reviewBaseOf } from "./branch-review";
@@ -152,20 +154,35 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
       }
     }
 
+    // Has GitHub resolve the thread, or unresolve it, and once it has, has that read out. Why it hasn't
+    // is, as a toast says it.
+    async function resolve(thread: PullThread, pull: PullRequest): Promise<void> {
+      const { id, isResolved } = thread;
+
+      const failure = await latest.current.onResolve({
+        pullRequest: pull,
+        thread: id,
+        isResolved: !isResolved,
+      });
+
+      if (failure === null) {
+        setAnnounced(resolvingSaid(thread, latest.current.listed));
+      }
+    }
+
     return {
       onFold,
       onUnfold: (ids) => {
         setUnfolded((now) => new Set([...now, ...ids]));
       },
       onResolve: (thread) => {
-        const { id, isResolved } = thread;
+        const { id } = thread;
         const of = latest.current.pullRequest;
 
         if (of !== undefined) {
           hold(id);
-          setAnnounced(resolvingSaid(thread, latest.current.listed));
           setFolds((now) => new Map([...now].filter(([each]) => each !== id)));
-          void latest.current.onResolve({ pullRequest: of, thread: id, isResolved: !isResolved });
+          void resolve(thread, of);
         }
       },
       onShow: (each, reply = threadKey(each.thread)) => {
