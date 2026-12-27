@@ -34,10 +34,10 @@ test("a comment that's still being written is listed first in its file, and goes
   await editor(page).fill("Half a thought");
 
   const opened = await openReview(page, 1);
-  const listed = opened.getByRole("list", { name: "Comments on a.txt", exact: true });
+  const listed = opened.getByRole("list", { name: "a.txt", exact: true });
   const unsaved = opened.getByRole("group", { name: "Unfinished", exact: true });
 
-  await expect(listed.getByRole("listitem")).toHaveText([/Half a thought/u, /Why uppercase\?/u]);
+  await expect(listed.getByRole("group")).toHaveText([/Half a thought/u, /Why uppercase\?/u]);
   await expect(unsaved).toContainText("Half a thought");
   await expect(unsaved).toHaveAccessibleDescription("On line 5 of a.txt: “Half a thought”");
 

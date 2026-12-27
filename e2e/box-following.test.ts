@@ -124,7 +124,7 @@ test("once no diff can show a comment being typed, as its file is deleted, what'
     deleteFile(repository, "b.txt");
   });
 
-  await expect(row(page, "MODIFIED FILES (1)", "a.txt")).toBeFocused();
+  await expect(button(page, "a.txt")).toBeFocused();
   await expect(buttonIn(threadOf(page, "grace"), "Resolve thread")).toBeVisible();
   expect(status(repository)).toBe(" M a.txt\n");
   await expect(unfinished(await openReview(page, 1), "Could this read the words")).toBeVisible();

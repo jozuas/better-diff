@@ -48,6 +48,7 @@ test("the icons of a row of the Pull request tab say their names, and their keys
   await pressOnRow(page, "grace", "Reply to thread");
   await replyEditor(threadOf(page, "grace")).fill("So it's heard");
   await buttonIn(threadOf(page, "grace"), "Save reply").click();
+  await threadRow(page, "grace").hover();
   await expectTip(page, buttonIn(grace, "Reply to thread"), /^Reply\s+(?:↩|Enter)$/u);
   await expectTip(page, buttonIn(grace, "Resolve thread"), /^Resolve\s+D$/u);
   await expectTip(page, buttonIn(grace, "Send to agent"), /^Send to agent\s+G$/u);
