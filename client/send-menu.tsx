@@ -17,7 +17,7 @@ import { useKeys } from "./keyboard";
 import type { MenuItem, Rect } from "./menu";
 import { Popup } from "./popup";
 import { pullHintsIn } from "./pull-hints";
-import { besidePosition, choiceOf, nextChoice } from "./send-choice";
+import { besidePosition, choiceOf, nextChoice, pointedChoice } from "./send-choice";
 import { Agents } from "./send-menu-agents";
 import { useSendMenuStyles } from "./send-menu-styles";
 import type { SendMenuStyles } from "./send-menu-styles";
@@ -88,15 +88,21 @@ function useAgents(server: AgentServer, workspace: string, at: number) {
   };
 }
 
+interface Highlighted {
+  highlighted: number | undefined;
+  // Hears the pointer move on the item at the place.
+  onPoint: (at: number) => void;
+}
+
 // The item highlighted of the menu's, and what the keys do with it, in the element with the ID:
 // Enter chooses it, once there's one, though it's pressed before the agents are listed, after
 // `onEnter`, and ↓ and ↑ highlight another, while the caret's at the note's end, and else move it, as
-// they would in a note of several lines.
+// they would in a note of several lines. The pointer highlights one too.
 function useHighlighted(
   menu: string,
   items: readonly MenuItem[],
   onEnter: { readonly current: () => void },
-): number | undefined {
+): Highlighted {
   const [moved, setMoved] = useState<number>();
   const [entered, setEntered] = useState(false);
   const { highlighted, choose } = choiceOf(items, moved);
@@ -129,7 +135,12 @@ function useHighlighted(
       }),
   );
 
-  return highlighted;
+  return {
+    highlighted,
+    onPoint: (at) => {
+      setMoved(pointedChoice(items, highlighted, at));
+    },
+  };
 }
 
 interface SendMenuProps {
@@ -173,7 +184,7 @@ function Choosing(props: Omit<SendMenuProps, "of" | "onClose">): ReactElement {
     }
   });
 
-  const highlighted = useHighlighted(menu, items.flat(), onEnter);
+  const { highlighted, onPoint } = useHighlighted(menu, items.flat(), onEnter);
 
   useCaretAtEnd(menu);
 
@@ -193,7 +204,14 @@ function Choosing(props: Omit<SendMenuProps, "of" | "onClose">): ReactElement {
       <Text selectable={false} style={styles.muted}>
         {notice ?? `Send ${what} to`}
       </Text>
-      <Agents id={agents} items={items} highlighted={highlighted} rowId={rowId} styles={styles} />
+      <Agents
+        id={agents}
+        items={items}
+        highlighted={highlighted}
+        onPoint={onPoint}
+        rowId={rowId}
+        styles={styles}
+      />
     </View>
   );
 }

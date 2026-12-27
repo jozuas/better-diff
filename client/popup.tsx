@@ -142,7 +142,11 @@ export function Popup({
 }
 
 interface MenuItemProps extends MenuItem {
+  // Whether the pointer moved on it last, and no key has moved focus since.
+  pointed: boolean;
   onFocus: () => void;
+  // Hears the pointer move on it.
+  onPoint: () => void;
   itemRef: Ref<View>;
   styles: Styles;
 }
@@ -154,10 +158,14 @@ function Item({
   onPress,
   disabled,
   armed,
+  pointed,
   onFocus,
+  onPoint,
   itemRef,
   styles,
 }: MenuItemProps): ReactElement {
+  const look = itemLook(pointed, disabled, armed);
+
   return (
     <Hoverable
       ref={itemRef}
@@ -167,26 +175,23 @@ function Item({
       disabled={disabled}
       onPress={onPress}
       onFocus={onFocus}
+      onPointerMove={onPoint}
     >
-      {({ hovered }) => {
-        const look = itemLook(hovered, disabled, armed);
-
-        return (
-          <View style={[styles.item, styles.boxes[look]]}>
-            <View style={styles.iconBox}>
-              <Icon name={icon} size={styles.icon.size} color={styles.icon.color} />
-            </View>
-            <Text selectable={false} numberOfLines={1} style={[styles.label, styles.labels[look]]}>
-              {label}
-            </Text>
-            {detail === undefined ? null : (
-              <Text selectable={false} style={styles.detail}>
-                {detail}
-              </Text>
-            )}
+      {() => (
+        <View style={[styles.item, styles.boxes[look]]}>
+          <View style={styles.iconBox}>
+            <Icon name={icon} size={styles.icon.size} color={styles.icon.color} />
           </View>
-        );
-      }}
+          <Text selectable={false} numberOfLines={1} style={[styles.label, styles.labels[look]]}>
+            {label}
+          </Text>
+          {detail === undefined ? null : (
+            <Text selectable={false} style={styles.detail}>
+              {detail}
+            </Text>
+          )}
+        </View>
+      )}
     </Hoverable>
   );
 }
@@ -208,7 +213,8 @@ interface MenuProps {
 // A menu, at the point as a right-click menu is unless it's placed otherwise, which closes once an
 // item is chosen, before the item runs, but for one that stays open for it to ask to be chosen
 // again. ↓ and ↑ move focus from one item to the next or the one before, round from the last to
-// the first and back, and Enter held down since before it opened chooses none.
+// the first and back, and the pointer to the one it moves on, so that Enter chooses the one that's
+// highlighted, however it came to be. Enter held down since before it opened chooses none.
 export function Menu({
   label,
   point,
@@ -224,11 +230,13 @@ export function Menu({
   const count = shown.flatMap(({ items: all }) => all).length;
   const items = useRef<(View | null)[]>([]);
   const focused = useRef(0);
+  const [pointed, setPointed] = useState<number>();
 
   useKeys(id, isHeldEnter, true);
   useCommands(id, "menu", (command) => {
     const next = menuStep(command, focused.current, count);
 
+    setPointed(undefined);
     items.current[next]?.focus();
 
     return next !== focused.current;
@@ -262,8 +270,13 @@ export function Menu({
 
                   item.onPress();
                 }}
+                pointed={at === pointed}
                 onFocus={() => {
                   focused.current = at;
+                }}
+                onPoint={() => {
+                  items.current[at]?.focus();
+                  setPointed(at);
                 }}
                 itemRef={(element) => {
                   items.current[at] = element;

@@ -127,6 +127,43 @@ test("what's typed in the menu goes in its note, whichever keys the panel has fo
   );
 });
 
+test("the pointer highlights the agent it moves over, as ↓ and ↑ do, with focus still in the note, and Enter sends to the one highlighted last", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await onThread(page, app);
+
+  const other = await agents.start("Other");
+
+  await agents.start("Reviewer");
+  await threadOf(page, "grace").focus();
+  await page.keyboard.press("g");
+
+  async function expectHighlighted(agent: string): Promise<void> {
+    const id = await agentItem(page, agent).getAttribute("id");
+
+    await expect(noteField(page)).toHaveAttribute("aria-activedescendant", String(id));
+    await expect(noteField(page)).toBeFocused();
+  }
+
+  await agentItem(page, "Other").hover();
+  await expectHighlighted("Other");
+
+  await page.keyboard.press("ArrowUp");
+  await expectHighlighted("Reviewer");
+
+  await agentItem(page, "Other").hover({ position: { x: 20, y: 10 } });
+  await expectHighlighted("Other");
+
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByText("Thread sent to Other.", { exact: true })).toBeVisible();
+  await expect.poll(other.sent).toHaveLength(1);
+});
+
 test("the note's a line tall until more's written, and stays as written though the menu's closed, for the same thread alone, until it's sent", async ({
   agents,
   app,

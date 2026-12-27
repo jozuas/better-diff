@@ -58,6 +58,16 @@ export function nextChoice(
   return all.at(at % all.length);
 }
 
+// The item highlighted once the pointer moves on the one at the place, in place of the one that was: that,
+// where it can be chosen.
+export function pointedChoice(
+  items: Choices,
+  highlighted: number | undefined,
+  at: number,
+): number | undefined {
+  return items[at]?.disabled === false ? at : highlighted;
+}
+
 // Where a menu that a key opens from anywhere in the panel goes above: the panel's bottom right
 // corner, over the bar there.
 export function cornerOf({ x, y, width, height }: Rect): Rect {

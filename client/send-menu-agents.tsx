@@ -14,11 +14,17 @@ interface AgentRowProps {
   id: string;
   item: MenuItem;
   highlighted: boolean;
+  // Hears the pointer move on it.
+  onPoint: () => void;
   styles: SendMenuStyles;
 }
 
-// What's in an agent's row, which looks as one the pointer's over does while it's highlighted.
-function AgentLabel({ item, highlighted, styles }: Omit<AgentRowProps, "id">): ReactElement {
+// What's in an agent's row, which looks as a menu's item the pointer's over does while it's highlighted.
+function AgentLabel({
+  item,
+  highlighted,
+  styles,
+}: Pick<AgentRowProps, "item" | "highlighted" | "styles">): ReactElement {
   const { label, detail, icon, disabled } = item;
   const look = itemLook(highlighted, disabled);
 
@@ -41,8 +47,9 @@ function AgentLabel({ item, highlighted, styles }: Omit<AgentRowProps, "id">): R
   );
 }
 
-// An agent to send to, or a new one.
-function AgentRow({ id, item, highlighted, styles }: AgentRowProps): ReactElement {
+// An agent to send to, or a new one. The pointer highlights it as it moves on it, rather than as it's over
+// it, as the menu may open under the pointer while it's at rest.
+function AgentRow({ id, item, highlighted, onPoint, styles }: AgentRowProps): ReactElement {
   const { label, detail, disabled, onPress } = item;
 
   return (
@@ -53,10 +60,9 @@ function AgentRow({ id, item, highlighted, styles }: AgentRowProps): ReactElemen
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      onPointerMove={onPoint}
     >
-      {({ hovered }) => (
-        <AgentLabel item={item} highlighted={highlighted || hovered} styles={styles} />
-      )}
+      {() => <AgentLabel item={item} highlighted={highlighted} styles={styles} />}
     </Hoverable>
   );
 }
@@ -65,12 +71,21 @@ interface AgentsProps {
   id: string;
   items: readonly MenuItem[][];
   highlighted: number | undefined;
+  // Hears the pointer move on the one at the place.
+  onPoint: (at: number) => void;
   rowId: (at: number) => string;
   styles: SendMenuStyles;
 }
 
 // The agents to choose from, in sections with a line between each.
-export function Agents({ id, items, highlighted, rowId, styles }: AgentsProps): ReactElement {
+export function Agents({
+  id,
+  items,
+  highlighted,
+  onPoint,
+  rowId,
+  styles,
+}: AgentsProps): ReactElement {
   const list = useId();
 
   useEffect(() => {
@@ -91,6 +106,9 @@ export function Agents({ id, items, highlighted, rowId, styles }: AgentsProps): 
                 id={rowId(at)}
                 item={item}
                 highlighted={at === highlighted}
+                onPoint={() => {
+                  onPoint(at);
+                }}
                 styles={styles}
               />
             ))}

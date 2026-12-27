@@ -7,6 +7,7 @@ import {
   choiceOf,
   cornerOf,
   nextChoice,
+  pointedChoice,
   rowsShown,
   sendMenuWidth,
 } from "./send-choice";
@@ -65,6 +66,13 @@ test("nothing's highlighted, nor chosen, where nothing can be", () => {
 
 test("with nothing highlighted yet, ↓ highlights the first agent that can be chosen", () => {
   expect(nextChoice([itemOf(), itemOf(), itemOf()], nothing, "down")).toBe(0);
+});
+
+test("the pointer highlights the agent it moves on, where that can be chosen, and the arrows go on from there", () => {
+  const all = [false, true, false].map((disabled) => itemOf({ disabled }));
+
+  expect([0, 1, 2, 3].map((at) => pointedChoice(all, 0, at))).toStrictEqual([0, 0, 2, 0]);
+  expect(nextChoice(all, pointedChoice(all, nothing, 2), "down")).toBe(0);
 });
 
 test("the arrows highlight each agent that can be chosen in turn, round and back, and none that can't", () => {

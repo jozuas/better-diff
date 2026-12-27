@@ -62,6 +62,38 @@ test("Send to agent… asks which agent to send the review to, from a menu of th
   expect(second.sent()).toStrictEqual([]);
 });
 
+test("in the menu of agents, the pointer moves focus to the one it moves over, as ↓ and ↑ do, and Enter sends the review to the one that has it", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "delta", "Not needed");
+
+  const reviewer = await agents.start("Reviewer");
+
+  await agents.start("Second");
+  await sendButton(await openReview(page, 1)).click();
+  await agentItem(page, "Reviewer").hover();
+
+  await expect(agentItem(page, "Reviewer")).toBeFocused();
+
+  await page.keyboard.press("ArrowUp");
+
+  await expect(agentItem(page, "Second")).toBeFocused();
+
+  await agentItem(page, "Reviewer").hover({ position: { x: 20, y: 10 } });
+  await expect(agentItem(page, "Reviewer")).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByText("Feedback sent to Reviewer.", { exact: true })).toBeVisible();
+  await expect.poll(reviewer.sent).toHaveLength(1);
+});
+
 test("the menu of agents lists those at work after the others, as they are when it opens, marked Working, however long their titles", async ({
   agents,
   app,
