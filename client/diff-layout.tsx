@@ -10,7 +10,7 @@ import { FontSizesContext } from "./fonts";
 import { keptPlace } from "./place";
 import { whileShown } from "./shown";
 import { useSelectionColor } from "./style-rules";
-import { afterRender, KeptPlaceContext, useScrolled, viewPage } from "./web";
+import { afterRender, KeptPlaceContext, useMoved, viewPage } from "./web";
 
 interface DiffLayoutProps {
   layout: Layout;
@@ -29,7 +29,7 @@ export function DiffLayout({ layout, view, children, theme }: DiffLayoutProps): 
   const fonts = useContext(FontSizesContext);
   const kept = useMemo(() => keptPlace(viewPage(view), afterRender), [view]);
 
-  useScrolled(view, kept.scrolled);
+  useMoved(view, kept.moved);
   useSelectionColor(view, selectionColorOf(theme));
 
   const sideBySide = width === undefined ? undefined : showsSideBySide(layout, width, fonts);

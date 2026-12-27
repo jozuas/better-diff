@@ -19,23 +19,32 @@ export interface PullAwaited extends PullKnown {
   isLate: boolean;
 }
 
-// What a tab has open, what listed that, as the tab compared it, and whether it still starts.
+// What a tab has open, what listed that, as the tab compared it, whether it still starts, and whether
+// what it opened as it did is still the last thing opened, rather than what someone has since.
 export interface Opened {
   open: Open | undefined;
   listed: ListedOf | undefined;
   starts: boolean;
+  landed: boolean;
 }
 
 // The same, as a tab kept it: one that kept nothing open, nor selected, starts anew.
 export function openedAs({ open, selected }: Pick<Shown, "open" | "selected">): Opened {
-  return { open, listed: undefined, starts: open === undefined && selected === undefined };
+  return {
+    open,
+    listed: undefined,
+    starts: open === undefined && selected === undefined,
+    landed: false,
+  };
 }
 
 // What a tab opens the first of: what lists it, once it's read, what it opens in place of that, if
-// anything, what's selected in Commits, once something is, and what it says while nothing's open.
+// anything, what's selected in Commits, once something is, and what it says while nothing's open, with
+// what it may yet open, while it waits to know, if that's listed.
 interface Opening extends Pick<Showing, "opens" | "selected"> {
   listing: Changes | undefined;
   placeholder: string;
+  awaits: Open | undefined;
 }
 
 // The same, with whether the tab still starts.
@@ -62,6 +71,7 @@ function startedAs(starts: boolean, pull: PullAwaited, opening: Opening): Starte
       opens: undefined,
       selected: undefined,
       placeholder: readingSaid(pull.asked),
+      awaits: (opening.listing?.committed ?? []).length > 0 ? theirs : undefined,
       starts,
     };
   }
@@ -85,6 +95,7 @@ export function openingOf(
     opens,
     selected: keep ?? selected,
     placeholder: placeholderOf(compared),
+    awaits: undefined,
   });
 }
 
@@ -103,5 +114,10 @@ export function openedNow(was: Opened, opening: Started, compared: string, hidde
 
   return next === undefined && open === was.open && starts === was.starts
     ? was
-    : { open, listed: next ?? was.listed, starts };
+    : {
+        open,
+        listed: next ?? was.listed,
+        starts,
+        landed: was.landed || (was.starts && !starts),
+      };
 }

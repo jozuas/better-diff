@@ -35,6 +35,7 @@ const first = {
   opens: undefined,
   selected: "commits",
   placeholder: "No uncommitted changes",
+  awaits: undefined,
 };
 
 const waiting = {
@@ -42,6 +43,7 @@ const waiting = {
   opens: undefined,
   selected: undefined,
   placeholder: "Reading #12\u2026",
+  awaits: { group: "committed" },
   starts: true,
 };
 
@@ -51,9 +53,9 @@ test("a tab starts anew unless it kept something open or selected, or was opened
     openedAs({ open: { group: "staged" }, selected: undefined }),
     openedAs({ open: undefined, selected: "commits" }),
   ]).toStrictEqual([
-    { open: undefined, listed: undefined, starts: true },
-    { open: { group: "staged" }, listed: undefined, starts: false },
-    { open: undefined, listed: undefined, starts: false },
+    { open: undefined, listed: undefined, starts: true, landed: false },
+    { open: { group: "staged" }, listed: undefined, starts: false, landed: false },
+    { open: undefined, listed: undefined, starts: false, landed: false },
   ]);
 });
 
@@ -106,6 +108,7 @@ test("a tab goes on starting until what it compares is read", () => {
     opens: undefined,
     selected: undefined,
     placeholder: "",
+    awaits: undefined,
     starts: true,
   });
 });
@@ -125,6 +128,7 @@ test("a tab opens what its opening has as it starts, then stays as it is until s
     open: { group: "committed" },
     listed: { changes: compared.listing, compared: "main" },
     starts: false,
+    landed: true,
   });
 
   const goesOn = openingOf(false, theirs, compared, {
@@ -153,10 +157,30 @@ test("a tab opens what its opening has as it starts, then stays as it is until s
 test("a tab that's opened something is started, though what it opened stays open", () => {
   const all = openingOf(true, theirs, compared, commits);
   const listed = { changes: compared.listing, compared: "main" };
-  const was = { open: { group: "committed" }, listed, starts: true } as const;
+  const was = { open: { group: "committed" }, listed, starts: true, landed: false } as const;
 
   expect(openedNow(was, { ...all, opens: { open: was.open } }, "main", hidden)).toStrictEqual({
     ...was,
     starts: false,
+    landed: true,
+  });
+});
+
+test("a tab that waits to know whose pull request it is awaits the branch's files, but not where it changes none", () => {
+  const empty = readCompared({
+    changes: { modified: [], untracked: [], staged: [], head: "aaaa1111" },
+    files: readOf([]),
+  });
+
+  expect(openingOf(true, unread, empty, commits)).toStrictEqual({ ...waiting, awaits: undefined });
+});
+
+test("a tab someone has opened something in hasn't landed there, whatever's listed since", () => {
+  const was = { ...openedAs({ open: { group: "committed" }, selected: "commits" }) };
+  const goesOn = openingOf(false, theirs, compared, { ...commits, keep: undefined });
+
+  expect(openedNow(was, goesOn, "main", hidden)).toStrictEqual({
+    ...was,
+    listed: { changes: compared.listing, compared: "main" },
   });
 });

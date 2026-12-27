@@ -190,8 +190,10 @@ export interface KeptPanelState {
   sidebar: SidebarState;
   // What it says while nothing is open, as while it waits to open something.
   placeholder: string;
-  // Whether it's listed what it compares, and has opened something of it, if it opens anything.
+  // Whether it's listed what it compares, and whether it has opened something of that by itself, as
+  // nobody has since.
   listed: boolean;
+  landed: boolean;
   compared: Compared | undefined;
   commits: CommitsRead | undefined;
   comparison: UseQueryResult<Comparison>;
@@ -253,7 +255,7 @@ function useKeptState({
   }
 
   function setOpen(next: Open | undefined): void {
-    setOpened((was) => ({ ...was, open: next, starts: false }));
+    setOpened((was) => ({ ...was, open: next, starts: false, landed: false }));
   }
 
   // Has what's selected, what's open, and what was open in the uncommitted changes, as given.
@@ -300,6 +302,7 @@ function useKeptState({
 
   const sidebar: SidebarState = {
     open,
+    enters: open ?? opening.awaits,
     onOpen: setOpen,
     filter,
     onFilter: setFilter,
@@ -343,7 +346,8 @@ function useKeptState({
   return {
     sidebar,
     placeholder: opening.placeholder,
-    listed: opening.listing !== undefined,
+    listed: compared !== undefined,
+    landed: now.landed,
     compared,
     commits,
     comparison,

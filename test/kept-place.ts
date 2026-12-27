@@ -18,6 +18,8 @@ export interface Row {
 export interface FakePage extends ViewPage {
   // What the view shows, one under the other from its top, scrolled as far as they go.
   rows: Row[];
+  // The id of the element that has focus, if one in the view does.
+  focused: string | undefined;
 }
 
 function heightOf(rows: readonly Row[]): number {
@@ -31,6 +33,7 @@ export function fakePage(): FakePage {
 
   const page: FakePage = {
     rows: [],
+    focused: undefined,
     ids: () => page.rows.flatMap(({ id }) => (id === undefined ? [] : [id])),
     offsetOf: (id) => {
       const index = page.rows.findIndex((row) => id !== undefined && row.id === id);
@@ -46,6 +49,7 @@ export function fakePage(): FakePage {
     scrollBy: (distance) => {
       scrolled = Math.max(page.scrollTop() + distance, 0);
     },
+    focusedAt: () => page.offsetOf(page.focused) ?? 0,
   };
 
   return page;
@@ -179,7 +183,7 @@ export function scrolledTo(lines: readonly string[], top: string, into = 5): Scr
 
   view.render();
   scrollToLine(page, shown, top, into);
-  view.kept.scrolled();
+  view.kept.moved();
 
   return { ...view, page, change };
 }

@@ -9,8 +9,8 @@ import type { KeptPlace, ViewPage } from "./place";
 import { focusedId, unfocusedId } from "./selection";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
-interface PageScrollEvent {
-  readonly target: { readonly id?: string } | null;
+interface PageMoveEvent {
+  readonly target: { readonly closest?: (selectors: string) => object | null } | null;
 }
 
 interface PageElement {
@@ -46,14 +46,10 @@ declare const document: {
   querySelector: (selectors: string) => PageElement | null;
   readonly body: PageElement;
   readonly activeElement: PageElement | null;
-  addEventListener: (
-    type: "scroll",
-    listener: (event: PageScrollEvent) => void,
-    capture: true,
-  ) => void;
+  addEventListener: (type: string, listener: (event: PageMoveEvent) => void, capture: true) => void;
   removeEventListener: (
-    type: "scroll",
-    listener: (event: PageScrollEvent) => void,
+    type: string,
+    listener: (event: PageMoveEvent) => void,
     capture: true,
   ) => void;
 };
@@ -300,6 +296,19 @@ export function viewPage(view: string): ViewPage {
     scrollBy: (distance) => {
       scrollBy(view, distance);
     },
+    focusedAt: () => {
+      const element = scroller();
+      const focused = document.activeElement;
+
+      if (element === null || focused?.closest(`#${CSS.escape(view)}`) !== element) {
+        return 0;
+      }
+
+      const { top, bottom } = focused.getBoundingClientRect();
+      const shown = element.getBoundingClientRect();
+
+      return bottom > shown.top && top < shown.bottom ? top - shown.top : 0;
+    },
   };
 }
 
@@ -309,7 +318,7 @@ export const KeptPlaceContext = createContext<KeptPlace>({
   showStarts: () => {},
   hold: () => {},
   settle: () => {},
-  scrolled: () => {},
+  moved: () => {},
 });
 
 // Runs the task once what's rendering now has rendered, and before the page shows it.
@@ -317,8 +326,9 @@ export function afterRender(task: () => void): void {
   queueMicrotask(task);
 }
 
-// Calls the latest listener each time the element with the id scrolls, whenever it's on the page.
-export function useScrolled(id: string, listener: () => void): void {
+// Calls the latest listener each time the element with the id scrolls, or what's in it does, or focus
+// moves in it, into it or out of it, whenever it's on the page.
+export function useMoved(id: string, listener: () => void): void {
   const latest = useLatest(listener);
 
   useEffect(() => {
@@ -326,16 +336,22 @@ export function useScrolled(id: string, listener: () => void): void {
       return () => {};
     }
 
-    function listen(event: PageScrollEvent): void {
-      if (event.target?.id === id) {
+    function listen({ target }: PageMoveEvent): void {
+      if ((target?.closest?.(`#${CSS.escape(id)}`) ?? null) !== null) {
         latest.current();
       }
     }
 
-    document.addEventListener("scroll", listen, true);
+    const moves = ["scroll", "focusin", "focusout"];
+
+    for (const move of moves) {
+      document.addEventListener(move, listen, true);
+    }
 
     return () => {
-      document.removeEventListener("scroll", listen, true);
+      for (const move of moves) {
+        document.removeEventListener(move, listen, true);
+      }
     };
   }, [id, latest]);
 }

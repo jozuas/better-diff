@@ -49,6 +49,8 @@ type Listed = RpcOutput<typeof changesRpc>;
 // What the sidebar shows, which the panel keeps in its tab.
 export interface SidebarState extends ListedPages {
   open: Open | undefined;
+  // What focus moves to in Files: what's open, or what the tab may yet open, while it waits to know.
+  enters: Open | undefined;
   onOpen: (open: Open) => void;
   // What the files are filtered by.
   filter: string;
@@ -304,7 +306,7 @@ export function Sidebar(props: SidebarProps): ReactElement {
   useSidebarFocus({
     groups,
     collapsed,
-    open,
+    open: props.enters,
     onOpen,
     selected,
     tab,

@@ -7,6 +7,7 @@ import {
   fakePage,
   fileOf,
   intoLine,
+  lineHeight,
   offsetOfLine,
   rowsOf,
   scrollToElement,
@@ -50,7 +51,7 @@ test("in a group's view, the line at its top stays in place as an agent's change
 
       view.render();
       scrollToLine(page, file, top, pixels);
-      view.kept.scrolled();
+      view.kept.moved();
 
       const moved = showGroup(page, view, changed).at(-1);
 
@@ -100,7 +101,7 @@ test("in a group's view, once the file at its top leaves it, the start of the ne
 
       view.render();
       scrollToLine(page, file, top, pixels);
-      view.kept.scrolled();
+      view.kept.moved();
       showGroup(page, view, changed);
       view.render();
 
@@ -129,7 +130,7 @@ test("in a group's view, once the view shows none of the lines of the file at it
   );
   render();
   scrollToLine(page, file, "c", 5);
-  kept.scrolled();
+  kept.moved();
 
   page.rows = [
     ...rowsOf(changed, "start:0"),
@@ -155,7 +156,7 @@ test("in a group's view, the start of a file's diff at its top stays in place as
   ]);
   view.render();
   scrollToElement(page, "start:1", 10);
-  view.kept.scrolled();
+  view.kept.moved();
   showGroup(page, view, [
     ["a.txt", ["a", "added"]],
     ["b.txt", ["b"]],
@@ -187,7 +188,7 @@ test("in a group's view, the start of a file without lines at its top stays in p
   );
   render();
   scrollToElement(page, "start:1", 10);
-  kept.scrolled();
+  kept.moved();
 
   page.rows = [...rowsOf(changed, "start:0"), ...binary];
   kept.show("view:0", changed);
@@ -230,13 +231,47 @@ test("in a group's view, neither what's over the diffs nor a diff moves as what'
     const under = underOverview(height);
 
     scrollToElement(over.page, "over", 100);
-    over.kept.scrolled();
+    over.kept.moved();
     over.readAgain();
     scrollToLine(under.page, under.file, "b", 5);
-    under.kept.scrolled();
+    under.kept.moved();
     under.readAgain();
 
     expect(over.page.offsetOf("over")).toBe(-100);
     expect(offsetOfLine(under.page, under.file, "b")).toBe(-5);
   }
+});
+
+test("in a group's view with what's over the diffs at its top, the line that has focus stays in place as that grows, or with focus on none, the top does", () => {
+  for (const height of [310, 700]) {
+    const line = underOverview(height);
+    const bar = underOverview(height);
+    const none = underOverview(height);
+
+    line.page.focused = line.file.ids[1];
+    bar.page.focused = "bar of a.txt";
+
+    for (const { kept, readAgain } of [line, bar, none]) {
+      kept.moved();
+      readAgain();
+    }
+
+    expect(offsetOfLine(line.page, line.file, "b")).toBe(300 + 2 * barHeight + lineHeight);
+    expect(bar.page.offsetOf("bar of a.txt")).toBe(300 + barHeight);
+    expect(none.page.offsetOf("over")).toBe(0);
+  }
+});
+
+test("in a group's view with a line at its top, that stays in place, whatever has focus under it, as lines are added between the two", () => {
+  const { page, file, kept } = underOverview(300);
+  const changed = fileOf("view:0", "a.txt", ["a", "b", "x", "y", "c"]);
+
+  scrollToLine(page, file, "b", 5);
+  page.focused = file.ids[2];
+  kept.moved();
+  page.rows = [{ id: "over", height: 300 }, ...rowsOf(changed, "start:0"), { height: 1000 }];
+  kept.show("view:0", changed);
+  kept.settle(false);
+
+  expect(offsetOfLine(page, changed, "b")).toBe(-5);
 });

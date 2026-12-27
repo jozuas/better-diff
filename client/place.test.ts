@@ -52,7 +52,7 @@ test("the line at the top of a file's view stays in place as an agent's change a
       page.rows = rowsOf(shown);
       kept.show("view:0", shown);
       scrollToLine(page, shown, top, pixels);
-      kept.scrolled();
+      kept.moved();
 
       page.rows = rowsOf(changed);
       kept.show("view:0", changed);
@@ -135,7 +135,7 @@ test("scrolling finds what's at the view's top again", () => {
   const { page, kept, render, change } = scrolledTo(["a", "b", "c", "d"], "b");
 
   page.scrollBy(lineHeight);
-  kept.scrolled();
+  kept.moved();
 
   const changed = change(["added", "a", "b", "c", "d"]);
 
@@ -153,7 +153,7 @@ test("a file no longer shown keeps no place", () => {
   page.rows = rowsOf(shown);
   render();
   page.scrollBy(barHeight + lineHeight);
-  kept.scrolled();
+  kept.moved();
   stop();
 
   const scrollTop = page.scrollTop();
@@ -169,7 +169,7 @@ test("a view that showed nothing when it was last scrolled keeps no place", () =
   const { kept, render } = viewOn(page);
   const shown = fileOf("view:0", "a.txt", ["a", "b", "c"]);
 
-  kept.scrolled();
+  kept.moved();
   page.rows = [{ height: lineHeight }, ...rowsOf(shown)];
   kept.show("view:0", shown);
   render();

@@ -152,9 +152,10 @@ export function ChangesView({
   review,
   theme,
   changes,
-  kept: { sidebar, placeholder, listed, compared, commits: commitsShown, comparison, given },
+  kept,
   marked,
 }: ChangesViewProps): ReactElement {
+  const { sidebar, placeholder, compared, commits: commitsShown, comparison, given } = kept;
   const queryClient = useQueryClient();
   const listing = listingIn(compared);
   const pending = useMemo(() => pendingCounts(review.comments), [review.comments]);
@@ -218,7 +219,7 @@ export function ChangesView({
     reviewing,
   );
   useFocusFallback(id, focus, controls);
-  useFocusOnOpen(requests, { workspace, panel: id }, focus, listed);
+  useFocusOnOpen(requests, { workspace, panel: id }, focus, kept);
   useFocusWhenShown(id, focus);
 
   const styles = useMemo(

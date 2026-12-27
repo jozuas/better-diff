@@ -53,6 +53,9 @@ export interface ViewPage {
   atEnd: () => boolean;
   // Scrolls the view down by the distance, or up by a negative one, as far as it goes.
   scrollBy: (distance: number) => void;
+  // How far below the view's top the top of what has focus in it is, or 0 where that doesn't show, or
+  // nothing in it has.
+  focusedAt: () => number;
 }
 
 // What takes a file's path for what's over a view's diffs, as no file has it.
@@ -103,17 +106,22 @@ export interface KeptPlace {
   // view shows it in the same place again, it calls `onShown`.
   hold: (container: string, id: string, onShown?: () => void) => void;
   // Once the caller renders what the view shows, with whether an action is running, the view
-  // shows what it showed at its top in the same place, or once that's gone, what takes its place,
-  // unless the diff a place is held in shows something else, or the view was scrolled since. While
-  // an action runs, and as it ends, the view stays as the action leaves it.
+  // shows what it showed at its top in the same place, or where that's what's over the diffs, what has
+  // focus, if something in the view does, or once that's gone, what takes its place, unless the diff a
+  // place is held in shows something else, or the view was scrolled since. While an action runs, and
+  // as it ends, the view stays as the action leaves it.
   settle: (busy: boolean) => void;
-  // Hears the view scroll.
-  scrolled: () => void;
+  // Hears the view scroll, or focus move in it, into it or out of it.
+  moved: () => void;
 }
 
-// Of the ids of elements, in the page's order, that of the last at or above the view's top, or else
-// the first's.
-function topOf(ids: readonly string[], offsetOf: ViewPage["offsetOf"]): string | undefined {
+// Of the ids of elements, in the page's order, that of the last at or above the place that far below
+// the view's top, or else the first's.
+function lastAt(
+  place: number,
+  ids: readonly string[],
+  offsetOf: ViewPage["offsetOf"],
+): string | undefined {
   let low = 0;
   let high = ids.length - 1;
   let top = ids[0];
@@ -121,7 +129,7 @@ function topOf(ids: readonly string[], offsetOf: ViewPage["offsetOf"]): string |
   while (low <= high) {
     const middle = Math.floor((low + high) / 2);
 
-    if ((offsetOf(ids[middle]) ?? 0) <= 0) {
+    if ((offsetOf(ids[middle]) ?? 0) <= place) {
       top = ids[middle];
       low = middle + 1;
     } else {
@@ -180,7 +188,9 @@ export function keptPlace(page: ViewPage, schedule: (task: () => void) => void):
 
     order ??= page.ids().filter((id) => known.has(id));
 
-    const id = topOf(order, page.offsetOf);
+    const top = lastAt(0, order, page.offsetOf);
+    const isOver = known.get(top)?.path === overDiffsPath;
+    const id = isOver ? lastAt(page.focusedAt(), order, page.offsetOf) : top;
     const mark = known.get(id);
 
     return mark === undefined
@@ -280,7 +290,7 @@ export function keptPlace(page: ViewPage, schedule: (task: () => void) => void):
         schedule(settleNow);
       }
     },
-    scrolled: () => {
+    moved: () => {
       if (held !== undefined && page.scrollTop() !== held.scrollTop) {
         held = undefined;
       }

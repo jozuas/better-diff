@@ -61,7 +61,7 @@ function heldIn(lines: readonly string[], second: number) {
 
   view.render();
   scrollToLine(page, file, "b", 5);
-  view.kept.scrolled();
+  view.kept.moved();
 
   return { page, ...view, showing };
 }
@@ -121,7 +121,7 @@ test("scrolling the view before the diff shows something else leaves undone what
     done.push("then");
   });
   page.scrollBy(7);
-  kept.scrolled();
+  kept.moved();
   showing(["above", "a", "b", "between", "c", "d"], 4);
   render();
 
@@ -178,7 +178,7 @@ test("scrolling the view lets go of a place held", () => {
 
   kept.hold("view:0", "hunk 1");
   page.scrollBy(7);
-  kept.scrolled();
+  kept.moved();
 
   const changed = showing(["above", "a", "b", "between", "c", "d"], 4);
 
@@ -205,7 +205,7 @@ test("while a place is held in a file's diff in a group's view, the line at its 
   );
   render();
   scrollToLine(page, file, "c", 5);
-  kept.scrolled();
+  kept.moved();
 
   const offset = offsetOfLine(page, file, "b");
 
@@ -216,7 +216,7 @@ test("while a place is held in a file's diff in a group's view, the line at its 
 
   expect(offsetOfLine(page, file, "c")).toBe(-5);
 
-  kept.scrolled();
+  kept.moved();
 
   const moved = fileOf("view:1", "b.txt", ["b", "between", "c", "d"]);
 
