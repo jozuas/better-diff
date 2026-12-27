@@ -122,6 +122,12 @@ const comment = {
 const locked = "The conversation is locked: this can't be posted";
 const posted = { goes: "Posted with your review", locked };
 
+// What's read out once what's written there is saved, by what it's called, and whether that's a reply
+// that's to resolve its thread.
+export function savedSaid({ label }: Pick<EditorSaid, "label">, isResolving: boolean): string {
+  return isResolving ? `${label} saved, resolves once posted` : `${label} saved`;
+}
+
 // By what's written: a comment, one on a branch with a pull request, whose review goes to an agent or to
 // that, one on a colleague's, whose goes to that, or a reply, which is always to a thread of one's.
 export const editorSaid: Record<"comment" | "pullComment" | "theirComment" | "reply", EditorSaid> =

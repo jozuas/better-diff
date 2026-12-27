@@ -9,6 +9,7 @@ import { changesRpc } from "../shared/changes";
 import type { PullThread } from "../shared/pull-threads";
 import { agentServer } from "./agent-server";
 import { agentsNowQueries } from "./agents-now";
+import { Announcing } from "./announcements";
 import { ChangesView } from "./changes-panel";
 import type { ChangesProps } from "./changes-panel";
 import { agentsToRead, KeptHandedContext, withAgentsSince } from "./handed";
@@ -111,7 +112,11 @@ function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps
               bases={bases}
               pull={awaited}
             >
-              {(kept) => <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />}
+              {(kept) => (
+              <Announcing>
+                <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />
+              </Announcing>
+            )}
             </KeptPanel>
           </SinceReadContext>
         </LastSinceContext>

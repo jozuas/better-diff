@@ -1,4 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
+import { useContext } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { Text, View } from "react-native";
 
@@ -10,6 +11,8 @@ import { ListedPending } from "./listed-pending";
 import { useListedStyles } from "./listed-styles";
 import { visitMark } from "./marked";
 import { EditedReply } from "./pending-replies";
+import { replyDescribed } from "./pending-said";
+import { PullThreadsContext } from "./pull-context";
 import type { Questions } from "./questions";
 import { replyKey, writtenThere } from "./replying";
 import type { Replies } from "./replying";
@@ -55,12 +58,15 @@ function ReplyRow({
   ...listed
 }: PendingReplyProps): ReactElement {
   const styles = useListedStyles(theme);
+  const threads = useContext(PullThreadsContext);
+  const note = replies.noteOf(reply);
 
   return (
     <ListedPending
       place={replyKey(reply.id)}
       where={where}
       label="Pending reply"
+      described={replyDescribed(threads, reply.thread, note)}
       edit="Edit reply"
       face={deleteReply}
       onShow={onShowReply}
@@ -86,7 +92,7 @@ function ReplyRow({
             <Text numberOfLines={3} style={styles.body}>
               {startOf(reply.body)}
             </Text>
-            <ReplyNote note={replies.noteOf(reply)} theme={theme} />
+            <ReplyNote note={note} theme={theme} />
           </View>
         )}
       </Hoverable>

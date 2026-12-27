@@ -6,6 +6,7 @@ import { StyleSheet } from "react-native";
 import type { diffRpc } from "../shared/diff";
 import { ActionButtons } from "./action-buttons";
 import type { Controls } from "./actions";
+import { AnnouncerContext } from "./announcer";
 import { barCommand, fileBarActions, hunkBarOf, lineBarOf, lineCommand } from "./bar-commands";
 import { useBarFocus } from "./bar-focus";
 import type { NumberedFile } from "./comments";
@@ -22,7 +23,9 @@ import { rangeOf, selectedCursor } from "./line-cursor";
 import type { Cursor } from "./line-cursor";
 import { enteredAt, selectCursor } from "./line-keys";
 import type { LinePage } from "./line-keys";
+import { numberLines } from "./lines";
 import type { RunShown } from "./lines";
+import { linesSaid, noLines } from "./lines-said";
 import { lineMark } from "./marked";
 import type { PointedHunk } from "./pointed";
 import { hunkRevealed } from "./reveal";
@@ -119,6 +122,7 @@ function useLineSelection({
 >) {
   const kinds = useMemo(() => hunk.lines.map(({ kind }) => kind), [hunk.lines]);
   const container = fileId(view, fileIndex);
+  const { say } = useContext(AnnouncerContext);
 
   const page: LinePage = {
     select: (anchor, head) => {
@@ -135,6 +139,7 @@ function useLineSelection({
 
   function select(next: Cursor): void {
     selectCursor(next, sides, page);
+    say(linesSaid(numberLines(hunk), next));
   }
 
   return {
@@ -149,7 +154,10 @@ function useLineSelection({
         select(next);
       }
     },
-    leave: clearSelection,
+    leave: () => {
+      clearSelection();
+      say(noLines);
+    },
   };
 }
 

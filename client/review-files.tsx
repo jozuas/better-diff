@@ -14,6 +14,7 @@ import type { ListFocus, ListPlace } from "./list-focus";
 import { ListedPending } from "./listed-pending";
 import { paseoMonospace, useListedStyles } from "./listed-styles";
 import type { ListedStyles } from "./listed-styles";
+import { commentDescribed } from "./pending-said";
 import { placeNote } from "./place-said";
 import { plainText } from "./plain-text";
 import { ReviewContext } from "./review-context";
@@ -182,6 +183,7 @@ function ListedRow({
       place={comment.id}
       where="review"
       label="Pending review comment"
+      described={commentDescribed(listed.target)}
       edit="Edit review comment"
       face={deleteComment}
       order={order}

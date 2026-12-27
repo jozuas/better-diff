@@ -6,6 +6,8 @@ import { Text, View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
 import { bodyOf } from "../shared/review";
+import { Description } from "./announcements";
+import { AnnouncerContext } from "./announcer";
 import { useCaretAtEnd } from "./caret";
 import { useCommentStyles } from "./comment-styles";
 import { editorKey, editorKeyUp } from "./comments";
@@ -18,10 +20,11 @@ import { Hinted } from "./key-strip";
 import { useKeyUp, useKeys } from "./keyboard";
 import { chordOf, chordText, commandOf } from "./keymap";
 import { RangeLabel } from "./pending-card";
+import { commentDescribed } from "./pending-said";
 import { PlaceNotesContext } from "./place-notes";
 import { PullReadContext } from "./pull-context";
 import type { Review } from "./review-context";
-import { commentSaid, goesSaid } from "./review-text";
+import { commentSaid, goesSaid, savedSaid } from "./review-text";
 import type { EditorSaid } from "./review-text";
 import { shortcutText } from "./shortcuts";
 import { TextButton } from "./text-button";
@@ -33,6 +36,8 @@ export interface CommentEditorProps {
   review: Pick<Review, keyof DraftBox | "onSave">;
   // The lines the comment written is on now, where it's written: a reply has its thread's.
   target?: CommentTarget;
+  // What's said of the box after what it's called, of one without lines of its own.
+  described?: string | undefined;
   // What it said as it was kept, of one that's edited rather than new.
   kept?: string | undefined;
   // What it's called, and its buttons, of what isn't a comment.
@@ -154,6 +159,7 @@ function useSaid(given: EditorSaid | undefined): EditorSaid {
 export function CommentEditor({
   review,
   target,
+  described,
   kept,
   said: given,
   onSaveResolving,
@@ -168,6 +174,8 @@ export function CommentEditor({
   const [focused, setFocused] = useState(false);
   const { asks } = review;
   const id = useId();
+  const on = useId();
+  const { say } = useContext(AnnouncerContext);
   const saveable = bodyOf(text) !== undefined;
   const draft = { kept, text };
   const { saves, resolves, leaves } = draftSaid(said, draft, asks, onSaveResolving !== undefined);
@@ -177,6 +185,7 @@ export function CommentEditor({
   function save(resolving: boolean): void {
     onLeave();
     saving(review.onSave, onSaveResolving, resolving)(text);
+    say(savedSaid(said, resolving));
   }
 
   // Leaves it, once it's asked whether to discard what's written, where that would be lost.
@@ -213,10 +222,14 @@ export function CommentEditor({
   return (
     <View nativeID={id} style={[styles.box, focused && styles.focused]}>
       <Hinted focused={focused} hints={() => hintsIn.editor(saves, asks, onMac(), resolves)} />
+      <Description id={on}>
+        {target === undefined ? described : commentDescribed(target)}
+      </Description>
       <RangeLabel target={target} theme={theme} />
       <TextInput
         ref={input}
         accessibilityLabel={said.label}
+        aria-describedby={on}
         placeholder={said.placeholder}
         placeholderTextColor={theme.colors.foregroundMuted}
         multiline

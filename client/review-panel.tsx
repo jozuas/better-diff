@@ -4,6 +4,7 @@ import { useContext, useEffect, useId, useMemo, useState, useSyncExternalStore }
 import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
 import type { diffRpc } from "../shared/diff";
+import { Announcements } from "./announcements";
 import { discarded, editorKeyUp } from "./comments";
 import { FeedbackSending } from "./feedback-sending";
 import type { Sending } from "./feedback-sending";
@@ -185,6 +186,7 @@ function ReviewDialog(props: ReviewDialogProps): ReactElement {
         accessibilityLabel="Review"
         style={[styles.panel, panelPosition(anchor, window, 560, top)]}
       >
+        <Announcements />
         <Text style={styles.title}>{reviewTitle(props, view.pullRequest)}</Text>
         <Notices
           notices={view.notices}

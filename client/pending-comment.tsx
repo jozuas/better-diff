@@ -6,6 +6,7 @@ import { deleteComment } from "./actions";
 import type { LineComments } from "./commenting";
 import type { CommentTarget, ReviewComment } from "./comments";
 import { PendingCard } from "./pending-card";
+import { commentDescribed } from "./pending-said";
 import { PlaceNotesContext } from "./place-notes";
 import { PullThreadsContext } from "./pull-context";
 import type { Review } from "./review-context";
@@ -31,6 +32,8 @@ export function PendingComment({
   const threads = useContext(PullThreadsContext);
   const { pending } = useContext(PlaceNotesContext);
 
+  const note = pending.get(comment.id);
+
   function toLines(): void {
     onLines?.(comment);
   }
@@ -42,7 +45,8 @@ export function PendingComment({
       target={comment}
       on={linesOn?.(comment)}
       body={comment.body}
-      note={pending.get(comment.id)}
+      described={commentDescribed(comment, note)}
+      note={note}
       edit="Edit review comment"
       face={deleteComment}
       review={review}

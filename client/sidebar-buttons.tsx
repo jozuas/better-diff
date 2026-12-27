@@ -7,6 +7,7 @@ import { StyleSheet, View } from "react-native";
 import { ActionFace } from "./action-face";
 import { buttonLook, sidebarButtonName } from "./actions";
 import type { Controls, IconAction } from "./actions";
+import { Asked } from "./announcements";
 import type { Target } from "./apply";
 import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
@@ -99,11 +100,12 @@ function SidebarButton({
   const armed = useSyncExternalStore(controls.subscribe, () => controls.state().armed === button);
   const busy = useSyncExternalStore(controls.subscribe, () => controls.state().busy);
   const fonts = useContext(FontSizesContext);
+  const name = sidebarButtonName(action, armed, path);
 
   return (
     <Hoverable
       accessibilityRole="button"
-      accessibilityLabel={sidebarButtonName(action, armed, path)}
+      accessibilityLabel={name}
       accessibilityState={{ disabled: busy }}
       disabled={busy}
       style={[armed ? styles.armed : styles.icon, hidden && styles.hidden]}
@@ -117,6 +119,7 @@ function SidebarButton({
 
         return (
           <>
+            <Asked asks={armed} question={name} />
             <ActionFace
               action={action}
               look={look}

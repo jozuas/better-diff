@@ -6,6 +6,7 @@ import { Text, View } from "react-native";
 import type { PullThread } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import { deleteReply } from "./actions";
+import { Description } from "./announcements";
 import { useCommentStyles } from "./comment-styles";
 import type { LineComments } from "./commenting";
 import type { CommentTarget } from "./comments";
@@ -17,7 +18,8 @@ import { allOf, commentsShown, withOne } from "./long-threads";
 import { OriginalLines } from "./original-lines";
 import { PendingCard, RangeLabel } from "./pending-card";
 import { PendingReplies } from "./pending-replies";
-import { isBehind, PullApartContext } from "./pull-apart";
+import { repliesPending, replyDescribed } from "./pending-said";
+import { PullApartContext, isBehind } from "./pull-apart";
 import { PullThreadsContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import { threadKey } from "./pull-threads";
@@ -63,6 +65,7 @@ interface RepliesShownProps extends ShownProps {
 function RepliesShown({
   on: { thread, target },
   onLines,
+  threads,
   replies,
   review,
   onThread,
@@ -90,6 +93,7 @@ function RepliesShown({
           shown={replyKey(reply.id)}
           label="Pending reply"
           body={reply.body}
+          described={replyDescribed(threads, thread.id, replies.noteOf(reply))}
           note={replies.noteOf(reply)}
           edit="Edit reply"
           face={deleteReply}
@@ -206,6 +210,7 @@ function ShownThread(props: ShownProps): ReactElement {
   const box = useRef<View>(null);
   const link = useId();
   const sentTo = useId();
+  const pending = useId();
   const { notes, onSend } = useContext(SendsThreadsContext);
   const { toListed } = useContext(KeyboardFocusContext);
   const list = useContext(ListShownContext);
@@ -243,7 +248,7 @@ function ShownThread(props: ShownProps): ReactElement {
     <UnderLineBox
       shown={threadKey(thread)}
       label={threadName(thread, threads.listed)}
-      describedBy={describedBy(notes, thread, sentTo)}
+      describedBy={[describedBy(notes, thread, sentTo), pending].join(" ")}
       box={box}
       visits={threads}
       on={linesOn?.(target)}
@@ -275,6 +280,7 @@ function ShownThread(props: ShownProps): ReactElement {
       }
       theme={theme}
     >
+      <Description id={pending}>{repliesPending(replies.to(thread.id).length)}</Description>
       <ThreadFold
         thread={thread}
         isFolded={folded}

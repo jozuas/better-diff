@@ -6,6 +6,7 @@ import { StyleSheet, View } from "react-native";
 import { ActionFace } from "./action-face";
 import { buttonLook, buttonText } from "./actions";
 import type { IconFace } from "./actions";
+import { Asked } from "./announcements";
 import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
 import type { Questions } from "./questions";
@@ -68,11 +69,12 @@ export function DeleteButton({
   // Only arming it or disarming it, or an action starting or ending, renders it again.
   const armed = useSyncExternalStore(questions.subscribe, () => questions.state().armed === button);
   const busy = useSyncExternalStore(questions.subscribe, () => questions.state().busy);
+  const text = buttonText(face, armed);
 
   return (
     <Hoverable
       accessibilityRole="button"
-      accessibilityLabel={buttonText(face, armed)}
+      accessibilityLabel={text}
       accessibilityState={{ disabled: busy }}
       disabled={busy}
       style={styles.button}
@@ -82,6 +84,7 @@ export function DeleteButton({
     >
       {({ hovered, pressed }) => (
         <>
+          <Asked asks={armed} question={text} />
           <View style={armed ? styles.armed : styles.icon}>
             <ActionFace
               action={face}

@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { memo, useContext, useId, useSyncExternalStore } from "react";
 import { View } from "react-native";
 
+import { Description } from "./announcements";
 import type { CommentKey } from "./focus-into";
 import { followLink } from "./follow-link";
 import { describedBy } from "./handed";
@@ -12,7 +13,8 @@ import type { ListPlace } from "./list-focus";
 import { ListedReply } from "./listed-reply";
 import { placeMark } from "./marked";
 import { PendingReplies } from "./pending-replies";
-import { isBehind, PullApartContext } from "./pull-apart";
+import { repliesPending } from "./pending-said";
+import { PullApartContext, isBehind } from "./pull-apart";
 import type { PullThreads } from "./pull-context";
 import { pullHintsIn } from "./pull-hints";
 import type { PullMoving } from "./pull-moving";
@@ -195,6 +197,7 @@ function ThreadRow({
   const focused = useContext(ThreadFocusContext);
   const current = useSyncExternalStore(focused.subscribe, () => focused.state() === thread.id);
   const sentTo = useId();
+  const pending = useId();
   const { notes, onSend } = useContext(SendsThreadsContext);
   const unfolded = unfoldedIn(listed, isUnfolded);
 
@@ -263,7 +266,7 @@ function ThreadRow({
         }
       }}
       marks={placeMark(placeOf(listed), place)}
-      describedBy={describedBy(notes, thread, sentTo)}
+      describedBy={[describedBy(notes, thread, sentTo), pending].join(" ")}
       buttons={
         <ThreadButtons
           listed={listed}
@@ -276,6 +279,7 @@ function ThreadRow({
       }
       under={
         <>
+          <Description id={pending}>{repliesPending(replies.to(thread.id).length)}</Description>
           {unfolded === true ? <WholeThread listed={listed} sentTo={sentTo} theme={theme} /> : null}
           <ThreadReplies
             listed={listed}

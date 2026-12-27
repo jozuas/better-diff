@@ -4,6 +4,7 @@ import { useId, useLayoutEffect, useRef } from "react";
 import { View } from "react-native";
 
 import type { IconFace } from "./actions";
+import { Description } from "./announcements";
 import { useBarFocus } from "./bar-focus";
 import { DeleteButton } from "./delete-button";
 import type { CommentKey } from "./focus-into";
@@ -25,6 +26,8 @@ interface ListedPendingProps extends Pick<ItemKeys, "order" | "onShow" | "onDisc
   // Whether it's by a thread's row in the sidebar, or in the review.
   where: "list" | "review";
   label: string;
+  // What's said of it after what it's called.
+  described: string | undefined;
   // What its buttons are called.
   edit: string;
   face: IconFace;
@@ -46,6 +49,7 @@ export function ListedPending({
   place,
   where,
   label,
+  described,
   edit,
   face,
   order,
@@ -60,6 +64,7 @@ export function ListedPending({
 }: ListedPendingProps): ReactElement {
   const styles = useListedStyles(theme);
   const id = useId();
+  const description = useId();
   const element = useRef<View>(null);
   const { focused, handlers } = useBarFocus(id);
   const button = deleteButton(where, place);
@@ -99,6 +104,7 @@ export function ListedPending({
       tabIndex={-1}
       role="group"
       accessibilityLabel={label}
+      aria-describedby={description}
       style={styles.row}
       {...handlers}
     >
@@ -111,6 +117,7 @@ export function ListedPending({
           )
         }
       />
+      <Description id={description}>{described}</Description>
       {children}
       <IconButton
         label={edit}

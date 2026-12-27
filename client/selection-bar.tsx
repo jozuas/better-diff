@@ -6,6 +6,7 @@ import { StyleSheet, View } from "react-native";
 import { ActionFace } from "./action-face";
 import { buttonLook, buttonOf, buttonText } from "./actions";
 import type { Controls, IconAction } from "./actions";
+import { Asked } from "./announcements";
 import { BarHostContext, barLayer } from "./bar-layer";
 import type { BarHost, ShownBar } from "./bar-layer";
 import { FontSizesContext } from "./fonts";
@@ -92,11 +93,12 @@ function LineAction({ action, lines, controls, styles, theme }: LineActionProps)
   const armed = useSyncExternalStore(controls.subscribe, () => controls.state().armed === button);
   const busy = useSyncExternalStore(controls.subscribe, () => controls.state().busy);
   const name = nameTip(action.label, buttonShortcut(action, "part", "lines", onMac()));
+  const text = buttonText(action, armed);
 
   return (
     <Hoverable
       accessibilityRole="button"
-      accessibilityLabel={buttonText(action, armed)}
+      accessibilityLabel={text}
       accessibilityState={{ disabled: busy }}
       disabled={busy}
       style={styles.button}
@@ -109,6 +111,7 @@ function LineAction({ action, lines, controls, styles, theme }: LineActionProps)
 
         return (
           <>
+            <Asked asks={armed} question={text} />
             <View style={armed ? styles.armed : styles.icon}>
               <ActionFace
                 action={action}

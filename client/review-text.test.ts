@@ -14,6 +14,7 @@ import {
   pendingSaid,
   reviewLabel,
   reviewTitle,
+  savedSaid,
   writtenNowhereSaid,
 } from "./review-text";
 
@@ -195,4 +196,12 @@ test("a comment's box says that it's posted once the pull request's known to be 
     editorSaid.pullComment,
     editorSaid.theirComment,
   ]);
+});
+
+test("what's read out once a comment or a reply is saved says which, and that a reply's to resolve its thread", () => {
+  expect([
+    savedSaid(editorSaid.theirComment, false),
+    savedSaid(editorSaid.reply, false),
+    savedSaid(editorSaid.reply, true),
+  ]).toStrictEqual(["Review comment saved", "Reply saved", "Reply saved, resolves once posted"]);
 });

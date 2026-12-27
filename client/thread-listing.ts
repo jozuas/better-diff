@@ -64,7 +64,7 @@ function countSaid(comments: number): string {
 }
 
 // Where a thread is, in words: its line, or lines, of its file, or only that, where it's on none.
-function whereRead({ target, path }: Pick<ListedThread, "target" | "path">): string {
+export function whereRead({ target, path }: Pick<ListedThread, "target" | "path">): string {
   return target === undefined
     ? path
     : `${target.start === undefined ? "line" : "lines"} ${numbersOf(target)} of ${path}`;

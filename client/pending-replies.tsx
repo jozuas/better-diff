@@ -1,6 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement, ReactNode } from "react";
-import { useId, useLayoutEffect, useRef } from "react";
+import { useContext, useId, useLayoutEffect, useRef } from "react";
 import { View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
@@ -10,6 +10,8 @@ import { CommentEditor } from "./comment-editor";
 import { useCommentStyles } from "./comment-styles";
 import type { CommentKey } from "./focus-into";
 import { useCommands } from "./keyboard";
+import { replyDescribed } from "./pending-said";
+import { PullThreadsContext } from "./pull-context";
 import { replyKey, writtenThere } from "./replying";
 import type { Replies, Replying } from "./replying";
 import { editorSaid } from "./review-text";
@@ -42,6 +44,7 @@ export function EditedReply({
   theme,
 }: EditedReplyProps): ReactElement {
   const input = useRef<NativeTextInput>(null);
+  const threads = useContext(PullThreadsContext);
 
   useLayoutEffect(
     () =>
@@ -58,6 +61,7 @@ export function EditedReply({
       review={replies}
       kept={replying.said}
       said={editorSaid.reply}
+      described={replyDescribed(threads, replying.thread)}
       onSaveResolving={replies.savesResolving(replying.thread)}
       onLeave={() => {
         focus.backTo(replyKey(reply));
@@ -75,10 +79,13 @@ interface NewReplyProps extends Pick<EditorProps, "replies" | "theme"> {
 
 // Where a new reply is written, while one is. Focus goes back to the thread once it's saved or left.
 function NewReply({ replying, replies, onThread, theme }: NewReplyProps): ReactElement | null {
+  const threads = useContext(PullThreadsContext);
+
   return replying === undefined || replying.id !== undefined ? null : (
     <CommentEditor
       review={replies}
       said={editorSaid.reply}
+      described={replyDescribed(threads, replying.thread)}
       onSaveResolving={replies.savesResolving(replying.thread)}
       onLeave={onThread}
       theme={theme}

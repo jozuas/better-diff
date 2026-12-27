@@ -5,6 +5,7 @@ import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "r
 import { StyleSheet, View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
+import { Asked } from "./announcements";
 import { useCaretAtEnd } from "./caret";
 import { isComposing } from "./comments";
 import { KeyboardFocusContext } from "./focus";
@@ -155,15 +156,18 @@ export function DiscardReview({
   const label = discardLabel(armed, pending);
 
   return (
-    <TextButton
-      label={label}
-      accessibilityLabel={label}
-      look={armed ? "armed" : "plain"}
-      confirms
-      disabled={disabled}
-      onPress={onDiscard}
-      shortcut={shortcutText(chordOf("reviewItem", "discardReview", onMac()), onMac())}
-      theme={theme}
-    />
+    <>
+      <Asked asks={armed} question={label} />
+      <TextButton
+        label={label}
+        accessibilityLabel={label}
+        look={armed ? "armed" : "plain"}
+        confirms
+        disabled={disabled}
+        onPress={onDiscard}
+        shortcut={shortcutText(chordOf("reviewItem", "discardReview", onMac()), onMac())}
+        theme={theme}
+      />
+    </>
   );
 }

@@ -1,9 +1,10 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import { Text, View } from "react-native";
 
 import type { IconFace } from "./actions";
+import { Description } from "./announcements";
 import { useCommentStyles } from "./comment-styles";
 import { CommentText } from "./comment-text";
 import { rangeLabel } from "./comments";
@@ -48,6 +49,8 @@ interface PendingCardProps {
   target?: CommentTarget;
   on?: LinesOn | undefined;
   body: string;
+  // What's said of it after what it's called.
+  described: string | undefined;
   // What there is to say of what comes of it, if anything.
   note: Note | undefined;
   // What its buttons are called.
@@ -74,6 +77,7 @@ export function PendingCard({
   target,
   on,
   body,
+  described,
   note,
   edit,
   face,
@@ -88,11 +92,13 @@ export function PendingCard({
   const styles = useCommentStyles(theme);
   const box = useRef<View>(null);
   const button = deleteButton("line", shown);
+  const description = useId();
 
   return (
     <UnderLineBox
       shown={shown}
       label={label}
+      describedBy={description}
       box={box}
       visits={review}
       on={on}
@@ -114,6 +120,7 @@ export function PendingCard({
       hints={() => hintsIn.comment(button, onMac())}
       theme={theme}
     >
+      <Description id={description}>{described}</Description>
       <View style={styles.header}>
         <RangeLabel target={target} theme={theme} />
         <Text selectable={false} style={styles.pending}>

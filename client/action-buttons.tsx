@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { buttonLook, buttonOf, buttonText } from "./actions";
 import type { Action, ButtonLook, Controls } from "./actions";
+import { Asked } from "./announcements";
 import type { Target } from "./apply";
 import { FontSizesContext } from "./fonts";
 import { Hoverable, TintLayer } from "./hoverable";
@@ -92,6 +93,7 @@ function ActionButton({
 
         return (
           <>
+            <Asked asks={armed} question={text} />
             <View style={[styles.box, armed && styles.armed]}>
               <TintLayer
                 color={styles.labels[look]}
