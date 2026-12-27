@@ -96,9 +96,18 @@ test("a note's kept by the threads it's written to be sent with", () => {
   ).toHaveProperty("size", 3);
 });
 
-test("what's sent is said to be a thread, or how many", () => {
-  expect([threadsSaid({ threads: one }), threadsSaid({ threads })]).toStrictEqual([
-    "thread",
+test("what's sent is said to be a thread, by its file's name and its lines, if it has any, or how many", () => {
+  const at = { path: "src/store.ts", side: "new", line: 5 } as const;
+  const lines = { ...at, start: { side: "new", line: 3 } } as const;
+
+  const placed = [at, lines].map((target) =>
+    one.map((each) => ({ ...each, path: at.path, target })),
+  );
+
+  expect([...placed, one, threads].map((sent) => threadsSaid({ threads: sent }))).toStrictEqual([
+    "store.ts:5",
+    "store.ts:3–5",
+    "a.txt",
     "2 threads",
   ]);
 });

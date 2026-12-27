@@ -10,6 +10,7 @@ import { lastOf } from "./handed";
 import type { PullRead, PullThreads } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
 import { treeReviewed } from "./since-review";
+import { whereSaid } from "./thread-listing";
 import { threadsPrompt } from "./thread-prompt";
 import type { PullPage, SentThread } from "./thread-prompt";
 
@@ -66,9 +67,11 @@ export function noteKey({ threads }: Pick<ThreadsToSend, "threads">): string {
   return JSON.stringify(threads.map(({ thread }) => thread.id));
 }
 
-// The threads, as a menu says of what it sends.
+// The threads, as a menu says of what it sends: one by where it is.
 export function threadsSaid({ threads }: Pick<ThreadsToSend, "threads">): string {
-  return threads.length === 1 ? "thread" : `${threads.length} threads`;
+  const [first, ...others] = threads.map((each) => whereSaid(each));
+
+  return first !== undefined && others.length === 0 ? first : `${threads.length} threads`;
 }
 
 // What threads are sent with: what the user adds, and whether what changes from now on is what's

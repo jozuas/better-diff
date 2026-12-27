@@ -52,6 +52,7 @@ test("on a thread, G and Enter send it to the first of the agents listed, with f
   await page.keyboard.press("g");
   await expect(noteField(page)).toBeFocused();
   await expect(hint(page, "↩|Enter", "Send")).toBeVisible();
+  await expect(page.getByText("Send a.txt:2 to", { exact: true })).toBeVisible();
   await expect(agentMenu(page).getByRole("menuitem")).toHaveText([/^Reviewer/u, /^New agent/u]);
 
   const first = await agentItem(page, "Reviewer").getAttribute("id");
@@ -292,6 +293,7 @@ test("Shift+G anywhere in the panel sends the unresolved threads, to a new agent
   await page.keyboard.press("Escape");
   await expect(hint(page, "Shift\\+G|⇧G", "Send threads")).toBeVisible();
   await page.keyboard.press("Shift+G");
+  await expect(page.getByText("Send 2 threads to", { exact: true })).toBeVisible();
   await expect(noteField(page)).toBeFocused();
   await page.keyboard.press("Shift+G");
   await expect(noteField(page)).toHaveValue("G");
