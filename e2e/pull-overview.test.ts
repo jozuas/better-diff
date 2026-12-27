@@ -339,10 +339,10 @@ test("Commits says how many of the pull request's commits on GitHub aren't here,
   });
   await page.reload();
 
-  await expect(saying(page, "1 commit on GitHub isn't here yet")).toBeVisible();
   await expect(fact(pullBar(page), "Changed")).toContainText(
     "\u00B7 2 commits \u00B7 1 commit on GitHub isn't here yet",
   );
+  await expect(saying(page, "1 commit on GitHub isn't here yet")).toHaveCount(2);
 
   writeFile(repository, "d.txt", "d\n");
   runGit(repository, ["add", "d.txt"]);

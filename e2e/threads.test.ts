@@ -173,13 +173,15 @@ test("a thread is marked Outdated only where GitHub says so, and it has no line 
 
   const { position } = threadBy("grace");
 
-  await answerGitHub(page, [
+  const github = await answerGitHub(page, [
     {
       thread: threadBy("grace", { isOutdated: true, position: { ...position, now: null } }),
       place: onLine(2),
     },
     { thread: threadBy("linus", { isOutdated: true }), place: onLine(4) },
   ]);
+
+  github.read = { head: runGit(repository, ["rev-parse", "HEAD"]).trim() };
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
 

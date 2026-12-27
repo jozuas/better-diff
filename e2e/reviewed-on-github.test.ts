@@ -1,11 +1,11 @@
 import { viewer } from "../test/github";
 import { runGit, writeFile } from "../test/repository";
-import { saying, showTab, sinceReviewBar, sinceReviewRow } from "./commits";
+import { fact, saying, showTab, sinceReviewBar, sinceReviewRow } from "./commits";
 import { askAbout, openDiscussed } from "./discussed";
 import { expect, test } from "./fixtures";
 import { heading } from "./keyboard";
 import { button, group, line } from "./panel";
-import { openOverview, openPullOf } from "./pull-overview";
+import { openOverview, openPullOf, pullBar } from "./pull-overview";
 import { agentItem } from "./review";
 import { changedBars, sendReview } from "./since-review";
 import { buttonIn, threadOf } from "./threads";
@@ -118,7 +118,8 @@ test("while there are commits on GitHub that aren't here, the row of the changes
 
   await expect(row).toHaveText("Changes since last review1 commit not here");
   await expect(sinceReviewRow(page, true)).toHaveCount(0);
-  await expect(saying(page, "1 commit on GitHub isn't here yet")).toHaveCount(0);
+  await expect(fact(pullBar(page), "Changed")).toContainText("1 commit on GitHub isn't here yet");
+  await expect(saying(page, "1 commit on GitHub isn't here yet")).toHaveCount(1);
 
   await row.click();
 
