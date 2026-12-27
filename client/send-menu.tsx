@@ -143,10 +143,34 @@ function useHighlighted(
   };
 }
 
+interface HeadingProps {
+  goesOn: string | undefined;
+  styles: SendMenuStyles;
+  children: string;
+}
+
+// What's over the agents, after which of them still have what's sent.
+function Heading({ goesOn, styles, children }: HeadingProps): ReactElement {
+  return (
+    <>
+      {goesOn === undefined ? null : (
+        <Text selectable={false} style={styles.muted}>
+          {goesOn}
+        </Text>
+      )}
+      <Text selectable={false} style={styles.muted}>
+        {children}
+      </Text>
+    </>
+  );
+}
+
 interface SendMenuProps {
   // What's to be sent, as said of it, and where on the page what it's of is.
   what: string;
   of: Rect;
+  // Which agents still have it, and go on with it, if any does.
+  goesOn: string | undefined;
   // When it was opened, in milliseconds since 1970.
   at: number;
   server: AgentServer;
@@ -162,7 +186,7 @@ interface SendMenuProps {
 
 // What's in the menu.
 function Choosing(props: Omit<SendMenuProps, "of" | "onClose">): ReactElement {
-  const { what, at, server, workspace, note, onNote, onSend, theme } = props;
+  const { what, goesOn, at, server, workspace, note, onNote, onSend, theme } = props;
   const styles = useSendMenuStyles(theme);
   const menu = useId();
   const agents = useId();
@@ -203,9 +227,9 @@ function Choosing(props: Omit<SendMenuProps, "of" | "onClose">): ReactElement {
         placeholderColor={theme.colors.foregroundMuted}
         styles={styles}
       />
-      <Text selectable={false} style={styles.muted}>
+      <Heading goesOn={goesOn} styles={styles}>
         {notice ?? `Send ${what} to`}
-      </Text>
+      </Heading>
       <Agents
         id={agents}
         items={items}

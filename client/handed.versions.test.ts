@@ -23,6 +23,15 @@ test("a thread's file has the version it was sent with to tell a change by once 
   ]);
 });
 
+test("a thread's file has the version it was last sent with, though an agent it was sent to before still has it", () => {
+  const kept = [
+    handedOne({ version: "100644 aaaa" }),
+    handedOne({ version: "100644 bbbb", agent: "a2", sent: 2000, ended }),
+  ];
+
+  expect([...versionsSent(read, kept)]).toStrictEqual([["t1", "100644 bbbb"]]);
+});
+
 test("there's no version to tell a change by while the agent has the thread, or where it wasn't kept, or before the threads are read", () => {
   const { unread } = { unread: undefined };
 

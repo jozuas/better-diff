@@ -4,7 +4,7 @@ import { saidWhole } from "./agent-said";
 import type { AgentSaid } from "./agent-said";
 import { isAnsweredSince } from "./answered";
 import type { Answered } from "./answered";
-import { isStuck } from "./handed";
+import { isStuck, stillHaving } from "./handed";
 import type { HandedNote } from "./handed";
 import type { ListedThread } from "./pull-threads";
 import { isHidden, isWaiting, isWrittenSince } from "./thread-turns";
@@ -29,7 +29,12 @@ export function turnsOf({ viewer, isOwn }: Reader, { notes, answered, seen }: Tu
 // Whose turn a thread is: the viewer's, an agent's of theirs, or somebody else's.
 type Turn = "viewer" | "agent" | "other";
 
-const withAgent = new Set(["sending", "queued", "with"]);
+// Whether an agent goes on with a thread by itself, or is being sent it, and none needs permission to.
+function isWithAgent(note: HandedNote): boolean {
+  const still = stillHaving(note);
+
+  return !still.some(isStuck) && (note.standing === "sending" || still.length > 0);
+}
 
 // Whether the viewer has to look at what came of sending a thread to an agent: it needs permission, or
 // it's over, and the viewer hasn't written in the thread since it was sent.
@@ -38,7 +43,7 @@ function isBack(
   note: HandedNote,
   turns: Pick<Turns, "viewer" | "answered">,
 ): boolean {
-  return note.standing === "permission" || !isAnsweredSince(thread, note, turns);
+  return stillHaving(note).some(isStuck) || !isAnsweredSince(thread, note, turns);
 }
 
 // Whose turn a thread is. On the viewer's own pull request, that's an agent's while one has it, unless
@@ -54,7 +59,7 @@ export function turnOn(thread: PullThread, turns: Turns): Turn {
   const note = isOwn && !thread.isResolved ? notes.get(thread.id) : undefined;
   const isAsked = isWaiting(thread, turns, seen) && !answered.has(thread.id);
 
-  if (note !== undefined && withAgent.has(note.standing)) {
+  if (note !== undefined && isWithAgent(note)) {
     return isAsked && isWrittenSince(thread, note.last, viewer) ? "viewer" : "agent";
   }
 
@@ -78,19 +83,20 @@ export function turnsOn(
   };
 }
 
-// What the threads say of the agents that are stuck at them, each once, until the viewer's written there
-// since.
+// What the threads say of the agents that are stuck at them, each once: of one that needs permission, and
+// of one that failed, until the viewer's written there since.
 export function stuckOn(
   threads: readonly ListedThread[],
   turns: Omit<Turns, "isOwn" | "seen">,
 ): AgentSaid[] {
-  const said = threads.flatMap(({ thread }): [string, AgentSaid][] => {
+  const stuck = threads.flatMap(({ thread }) => {
     const note = turns.notes.get(thread.id);
+    const asking = stillHaving(note).filter(isStuck);
 
-    return note !== undefined && isStuck(note) && isBack(thread, note, turns)
-      ? [[saidWhole(note.says), note.says]]
-      : [];
+    return note?.standing === "failed" && !isAnsweredSince(thread, note, turns)
+      ? [note, ...asking]
+      : asking;
   });
 
-  return [...new Map(said).values()];
+  return [...new Map(stuck.map(({ says }) => [saidWhole(says), says])).values()];
 }

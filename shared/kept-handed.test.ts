@@ -16,42 +16,53 @@ const key = "better-diff.handed-threads";
 
 const none: KeptHanded = { threads: [], taken: [] };
 
-// How each thread was last sent, once the changes are made, by its ID, as a simpler model has it: of
-// each thread apart from the others, the last change that sent it, and the first after it that ended
-// the turn on what was sent then.
-function modelled(changes: readonly HandedChange[]): Map<string, HandedThread> {
-  const last = new Map<string, HandedThread>();
+interface Sending extends HandedThread {
+  // Which of the changes sent it.
+  at: number;
+}
 
-  for (const id of ["t1", "t2", "t3"]) {
-    const at = changes.findLastIndex(
-      (change) => change.kind === "handed" && change.threads.some(({ thread }) => thread === id),
-    );
+// How each thread was sent to each agent last, with the first that was said since of how that turn ended.
+function lastToEach(changes: readonly HandedChange[]): Sending[] {
+  const last = new Map<string, Sending>();
 
-    const sending = changes[at];
+  for (const [at, change] of changes.entries()) {
+    const sent = change.kind === "handed" ? change.threads : [];
+    const since = changes.slice(at).flatMap((each) => (each.kind === "ended" ? [each] : []));
 
-    const sent =
-      sending?.kind === "handed" ? sending.threads.find(({ thread }) => thread === id) : undefined;
+    for (const each of sent) {
+      const end = since.find((ending) => ending.agent === each.agent && ending.sent === each.sent);
+      const over = end && { title: end.title, ended: end.ended };
 
-    if (sent !== undefined) {
-      const end = changes
-        .slice(at)
-        .flatMap((change) => (change.kind === "ended" ? [change] : []))
-        .find((change) => change.agent === sent.agent && change.sent === sent.sent);
-
-      last.set(id, end === undefined ? sent : { ...sent, title: end.title, ended: end.ended });
+      last.set(`${each.thread} ${each.agent}`, { ...each, ...over, at });
     }
   }
 
-  return last;
+  return [...last.values()];
 }
 
-test("a thread is kept as it was last sent, with how the agent's turn on it ended, as was first said, however often it was sent before", () => {
+// What's kept once the changes are made, as a simpler model has it: the last time each thread was sent,
+// and the last it was sent to each other agent, unless it was said since how that ended.
+function modelled(changes: readonly HandedChange[]): HandedThread[] {
+  const each = lastToEach(changes).toSorted((one, other) => one.at - other.at);
+
+  return each.flatMap(({ at, ...sent }) => {
+    const isLast = each.every((other) => other.thread !== sent.thread || other.at <= at);
+
+    return isLast || sent.ended === undefined ? [sent] : [];
+  });
+}
+
+test("a thread is kept as it was last sent, with how the agent's turn on it ended, as was first said, and as it was sent to each other agent whose turn on it hasn't, however often it was sent", () => {
   fc.assert(
     fc.property(fc.array(handedChanges, { maxLength: 8 }), (changes) => {
       const threads = handedChangedBy([], changes);
+      const expected = modelled(changes);
 
-      expect(threads.map(({ thread }) => thread)).toHaveLength(modelled(changes).size);
-      expect(new Map(threads.map((each) => [each.thread, each]))).toStrictEqual(modelled(changes));
+      expect(threads).toHaveLength(expected.length);
+      expect(threads).toStrictEqual(expect.arrayContaining(expected));
+      expect(new Map(threads.map((each) => [each.thread, each]))).toStrictEqual(
+        new Map(expected.map((each) => [each.thread, each])),
+      );
     }),
   );
 });
@@ -70,9 +81,9 @@ test("changes made one after another, or some of them first, come out the same, 
   );
 });
 
-test("the 200 threads sent last are kept, and one sent again is one of the last", () => {
+test("the 200 sent last are kept, and a thread sent to an agent again is one of the last", () => {
   const all = Array.from({ length: 200 }, (_, at) => handedOne({ thread: `t${at}` }));
-  const again = handedOne({ thread: "t0", agent: "a2" });
+  const again = handedOne({ thread: "t0", sent: 2000 });
   const other = handedOne({ thread: "new" });
 
   expect(handedChangedBy([], [{ kind: "handed", threads: all }])).toStrictEqual(all);

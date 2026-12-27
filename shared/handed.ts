@@ -5,7 +5,8 @@ import { z } from "zod";
 // it failed.
 const ended = z.object({ at: z.int(), failed: z.boolean() });
 
-// A thread of a pull request, by GitHub's ID, as it was last sent to an agent.
+// A thread of a pull request, by GitHub's ID, as it was last sent to an agent, or to one that it was sent
+// to before that, and still has it.
 export const handedThread = z.object({
   thread: z.string(),
   // The agent, by its ID, and what it was called.
@@ -32,7 +33,8 @@ export type HandedThread = z.infer<typeof handedThread>;
 // A change of the threads a workspace's agents were sent, as one of its views makes it, as a review's
 // is.
 export const handedChange = z.discriminatedUnion("kind", [
-  // Threads sent, each in place of when it was sent before.
+  // Threads sent, each in place of when it was sent to that agent before, or to any whose turn on it has
+  // ended.
   z.object({ kind: z.literal("handed"), threads: z.array(handedThread) }),
   // The turn ended that the agent took on what it was sent then, with what it's called now. The first
   // view to see it says so, and stands.

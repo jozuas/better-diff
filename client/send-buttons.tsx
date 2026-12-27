@@ -52,6 +52,9 @@ export function SendListedThread({ onSend, theme }: SendButtonProps): ReactEleme
   );
 }
 
+// How wide what's between the parts of what's said of a thread's agents is.
+const dotWidth = 12;
+
 function useStyles(theme: PluginTheme) {
   const fonts = useContext(FontSizesContext);
 
@@ -60,7 +63,16 @@ function useStyles(theme: PluginTheme) {
       StyleSheet.create({
         all: { flexShrink: 1, alignItems: "flex-start", gap: 6 },
         sent: { flexShrink: 1, gap: 2 },
-        note: { flexDirection: "row", alignItems: "center", gap: 4 },
+        clip: { overflow: "hidden" },
+        parts: { flexDirection: "row", flexWrap: "wrap", rowGap: 2, marginLeft: -dotWidth },
+        part: { flexDirection: "row", alignItems: "center", flexShrink: 1, minWidth: 0 },
+        dot: {
+          flexShrink: 0,
+          width: dotWidth,
+          textAlign: "center",
+          fontSize: fonts.small,
+          color: theme.colors.foregroundMuted,
+        },
         why: { fontSize: fonts.small, color: theme.colors.statusDanger },
         text: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
         says: { flexDirection: "row", flexShrink: 1, minWidth: 0 },
@@ -116,33 +128,59 @@ export function SendUnresolved({ isOwn, theme }: SendUnresolvedProps): ReactElem
   );
 }
 
+interface AgentProps {
+  note: Pick<HandedNote, "standing" | "says">;
+  theme: PluginTheme;
+}
+
+// An agent, and how far it's got with the thread.
+function Agent({ note, theme }: AgentProps): ReactElement {
+  const styles = useStyles(theme);
+  const { says } = note;
+  const text = [styles.text, isStuck(note) && styles.warning];
+
+  return (
+    <View style={styles.says}>
+      <Text style={[text, styles.around]}>{says.before}</Text>
+      <Text numberOfLines={1} style={[text, styles.title]}>
+        {says.title}
+      </Text>
+      <Text style={[text, styles.around]}>{says.after}</Text>
+    </View>
+  );
+}
+
 interface NoteProps {
   note: HandedNote;
   theme: PluginTheme;
 }
 
+// How far the last agent it was sent to has got with the thread, and since when, and which of the others
+// still have it: on one line, or where there's no room for that, on more, whose first dots are out of it.
 function Note({ note, theme }: NoteProps): ReactElement {
   const styles = useStyles(theme);
-  const { says, since } = note;
-  const text = [styles.text, isStuck(note) && styles.warning];
+  const { since, others } = note;
 
   return (
-    <View style={styles.note}>
-      <View style={styles.says}>
-        <Text style={[text, styles.around]}>{says.before}</Text>
-        <Text numberOfLines={1} style={[text, styles.title]}>
-          {says.title}
-        </Text>
-        <Text style={[text, styles.around]}>{says.after}</Text>
-      </View>
-      {since === undefined ? null : (
-        <>
-          <Text style={styles.text}>·</Text>
-          <View>
-            <Ago since={since} theme={theme} />
+    <View style={styles.clip}>
+      <View style={styles.parts}>
+        <View style={styles.part}>
+          <Text style={styles.dot} />
+          <Agent note={note} theme={theme} />
+          {since === undefined ? null : (
+            <>
+              <Text style={styles.dot}>·</Text>
+              <Ago since={since} theme={theme} />
+            </>
+          )}
+        </View>
+        {others.map((other) => (
+          <View key={other.agent} style={styles.part}>
+            <Text style={styles.dot}>·</Text>
+            <Agent note={other} theme={theme} />
           </View>
-        </>
-      )}
+        ))}
+      </View>
     </View>
   );
 }

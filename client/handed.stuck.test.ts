@@ -28,6 +28,7 @@ test.each<[string, Partial<HandedThread>, AgentNow]>([
       standing: "permission",
       says: { before: "", title: "Docs pass", after: " needs permission" },
       since: undefined,
+      others: [],
       last: "c1",
       sent: 1000,
     });

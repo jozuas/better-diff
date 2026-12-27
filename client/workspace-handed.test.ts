@@ -9,7 +9,9 @@ import type { SendingHanded } from "./workspace-handed";
 
 const sent: HandedChange = { kind: "handed", threads: [handedOne()] };
 
-const again: HandedChange = { kind: "handed", threads: [handedOne({ agent: "a2" })] };
+const later = handedOne({ sent: 2000 });
+
+const again: HandedChange = { kind: "handed", threads: [later] };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -27,11 +29,11 @@ test("a thread sent is told of at once, and stays so until the workspace tells o
 
   await view.change(sent, again);
 
-  expect(view.value()).toStrictEqual([handedOne({ agent: "a2" })]);
+  expect(view.value()).toStrictEqual([later]);
 
   view.told({ taken: 0, threads: [other] });
 
-  expect(view.value()).toStrictEqual([other, handedOne({ agent: "a2" })]);
+  expect(view.value()).toStrictEqual([other, later]);
 
   view.told({ taken: 1, threads: [other] });
 
@@ -100,6 +102,6 @@ test("what's not kept as the page goes away is kept on the device, apart from th
   next.resend();
   await vi.advanceTimersByTimeAsync(0);
 
-  expect(kept.kept().threads).toStrictEqual([handedOne({ agent: "a2" })]);
+  expect(kept.kept().threads).toStrictEqual([later]);
   expect(leftHanded("w", storage).read()).toStrictEqual([]);
 });

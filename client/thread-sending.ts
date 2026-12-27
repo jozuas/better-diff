@@ -4,10 +4,13 @@ import type { PullThread } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import { bodyOf } from "../shared/review";
 import type { ReviewChange, ReviewedWorktree } from "../shared/review";
+import { saidShort } from "./agent-said";
 import { fileName } from "./copy";
 import { reviewedOf, sentTo, wentTo, worktreeKept } from "./feedback";
 import type { AgentServer, Destination, WorktreeKeeper } from "./feedback";
 import { versionsAt } from "./file-versions";
+import { stillHaving } from "./handed";
+import type { HandedNote } from "./handed";
 import { handedWith } from "./handing";
 import type { SentBefore } from "./handing";
 import type { PullRead, PullThreads } from "./pull-context";
@@ -79,6 +82,33 @@ export function threadsSaid({ threads }: Pick<ThreadsToSend, "threads">): string
   const [first, ...others] = threads.map((each) => whereSaid(each));
 
   return first !== undefined && others.length === 0 ? first : `${threads.length} threads`;
+}
+
+// Which agents still have any of the threads, before they're sent to another, and go on with them, by what
+// each says of those, if any does.
+export function goesOnSaid(
+  { threads }: Pick<ThreadsToSend, "threads">,
+  notes: ReadonlyMap<string, HandedNote>,
+): string | undefined {
+  const had = threads.flatMap(({ thread }) => {
+    const still = stillHaving(notes.get(thread.id));
+
+    return still.length === 0 ? [] : [still.map(({ says }) => says.title)];
+  });
+
+  const [title, ...others] = new Set(had.flat());
+
+  if (title === undefined) {
+    return undefined;
+  }
+
+  const count = had.length === 1 ? "1 is " : `${had.length} are `;
+  const before = threads.length === 1 ? "With " : `${count}with `;
+  const them = had.length === 1 ? "it" : "them";
+
+  return others.length === 0
+    ? saidShort({ before, title, after: `, which goes on with ${them}` })
+    : `${before}${others.length + 1} agents, which go on with ${them}`;
 }
 
 // What threads are sent with: what the user adds, whether what changes from now on is what's changed

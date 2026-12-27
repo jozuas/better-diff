@@ -105,6 +105,7 @@ test("a turn that ended stays so, whatever the agent does next, and is kept once
     standing: "finished",
     says: { before: "", title: "Docs", after: " finished" },
     since: 9000,
+    others: [],
     last: "c1",
     sent: 1000,
   });
@@ -176,6 +177,7 @@ test("a thread being sent says so, whatever it said before, and since no time", 
     standing: "sending",
     says: { before: "Sending to ", title: "Reviewer…", after: "" },
     since: never,
+    others: [],
     last: "c1",
     sent: Infinity,
   });
@@ -265,7 +267,7 @@ const anyKept = fc
       last: fc.constantFrom("c0", "c1"),
       queued: fc.boolean(),
     }),
-    { selector: ({ thread }) => thread, maxLength: 4 },
+    { selector: ({ thread, agent }) => `${thread} ${agent}`, maxLength: 6 },
   )
   .map((kept) =>
     kept.map((each) => {

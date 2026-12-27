@@ -46,10 +46,21 @@ export function handedNote(given: Partial<HandedNote> = {}): HandedNote {
     standing: "with",
     says: { before: "With ", title: "Docs pass", after: "" },
     since: undefined,
+    others: [],
     last: "c1",
     sent: 1000,
     ...given,
   };
+}
+
+// What a thread says of an agent it was sent to before the last, by its ID, but for what's given.
+export function otherNote(
+  agent: string,
+  given: Partial<HandedNote> = {},
+): HandedNote["others"][number] {
+  const { standing, says } = handedNote(given);
+
+  return { agent, standing, says };
 }
 
 // What a thread says of an agent called that, that's stuck at it, but for what's given.

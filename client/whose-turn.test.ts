@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import type { PullThread } from "../shared/pull-threads";
-import { handedNote, stuckNote } from "../test/handed";
+import { handedNote, otherNote, stuckNote } from "../test/handed";
 import { pullThread, pullThreads, threadComment } from "../test/pull-threads";
 import { saidWhole } from "./agent-said";
 import type { HandedNote } from "./handed";
@@ -106,6 +106,18 @@ test("once someone else has written in a thread since an agent was sent it, it's
     "other",
     "other",
   ]);
+});
+
+test("a thread's an agent's turn while any it was sent to goes on with it, however far the last has got, and the viewer's while any needs permission", () => {
+  const has = otherNote("a2", { standing: "queued" });
+  const asks = otherNote("a3", { standing: "permission" });
+
+  expect(
+    standings.map((standing) => turnWith({ standing, others: [has], last: "c1" })),
+  ).toStrictEqual(["agent", "agent", "agent", "viewer", "agent", "agent", "agent", "agent"]);
+  expect(
+    standings.map((standing) => turnWith({ standing, others: [has, asks], last: "c1" })),
+  ).toStrictEqual(standings.map(() => "viewer"));
 });
 
 test("a comment GitHub hides doesn't take a thread's turn from the agent that has it", () => {
@@ -229,6 +241,22 @@ test("an agent that failed at a thread is told of until the viewer has answered 
           ["t1", at],
           ["t2", at],
         ]),
+      }).map(saidWhole),
+    ),
+  ).toStrictEqual([["Tests failed", "Docs needs permission"], ["Docs needs permission"]]);
+});
+
+test("an agent that needs permission to go on with a thread is told of though the thread was sent to another since, which is told of too where it failed, until the viewer has answered", () => {
+  const listed = listedThreads([pullThread()], new Map());
+
+  const others = [otherNote("a2", stuckNote("permission", "Docs")), otherNote("a3")];
+
+  expect(
+    [1000, 1001].map((at) =>
+      stuckOn(listed, {
+        viewer: "ada",
+        notes: new Map([["t1", stuckNote("failed", "Tests", { others })]]),
+        answered: new Map([["t1", at]]),
       }).map(saidWhole),
     ),
   ).toStrictEqual([["Tests failed", "Docs needs permission"], ["Docs needs permission"]]);

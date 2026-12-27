@@ -10,11 +10,12 @@ import { takenOf, takenWrites, unmadeOf } from "./kept-writes";
 // review and its replies.
 const key = "better-diff.handed-threads";
 
-// How many threads a workspace keeps the last sending of, the latest.
+// How many sendings of threads a workspace keeps, the latest.
 const threadsKept = 200;
 
-// The threads a workspace's agents were sent, as its metadata keeps them, each once, the one sent
-// last the last, with the numbers of the writes made in them.
+// The threads a workspace's agents were sent, as its metadata keeps them, each as it was sent last, and
+// to each agent before that whose turn on it hasn't ended, the one sent last the last, with the numbers
+// of the writes made in them.
 const kept = z.object({ threads: z.array(handedThread), taken: takenWrites });
 
 export type KeptHanded = z.infer<typeof kept>;
@@ -40,18 +41,27 @@ export function keepingHanded(now: KeptHanded): Record<typeof key, KeptHanded> {
 
 function changed(threads: readonly HandedThread[], change: HandedChange): readonly HandedThread[] {
   if (change.kind === "handed") {
-    const again = new Set(change.threads.map(({ thread }) => thread));
+    const again = new Map(change.threads.map(({ thread, agent }) => [thread, agent]));
 
-    return [...threads.filter(({ thread }) => !again.has(thread)), ...change.threads].slice(
-      -threadsKept,
+    const goOn = threads.filter(
+      ({ thread, agent, ended }) =>
+        !again.has(thread) || (ended === undefined && again.get(thread) !== agent),
     );
+
+    return [...goOn, ...change.threads].slice(-threadsKept);
   }
 
-  return threads.map((each) =>
-    each.agent === change.agent && each.sent === change.sent && each.ended === undefined
-      ? { ...each, title: change.title, ended: change.ended }
-      : each,
-  );
+  const last = new Map(threads.map((each) => [each.thread, each]));
+
+  return threads.flatMap((each) => {
+    if (each.agent !== change.agent || each.sent !== change.sent || each.ended !== undefined) {
+      return [each];
+    }
+
+    return last.get(each.thread) === each
+      ? [{ ...each, title: change.title, ended: change.ended }]
+      : [];
+  });
 }
 
 // The threads sent once the changes are made, one after another.

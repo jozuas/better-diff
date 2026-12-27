@@ -1,7 +1,7 @@
 import type { HandedThread } from "../shared/handed";
 import type { ReviewComment } from "./comments";
 import type { Handing } from "./feedback";
-import { sentOf } from "./handed";
+import { sendingsOf } from "./handed";
 import type { ListedThread } from "./pull-threads";
 import { isWrittenSince, lastOf } from "./thread-turns";
 
@@ -25,7 +25,7 @@ export function handedWith(
   { kept }: Pick<SentBefore, "kept">,
 ): HandedThread {
   const { thread, path } = each;
-  const version = sentOf(each, kept)?.version ?? versions.get(path);
+  const version = sendingsOf(each, kept).at(-1)?.version ?? versions.get(path);
 
   return {
     ...went,
@@ -36,8 +36,8 @@ export function handedWith(
   };
 }
 
-// The threads listed, as they're sent again with a review of the comments that went to the agent they were
-// last sent to, where one of the comments is on their file, while there's something to say of that: what
+// The threads listed, as they're sent again with a review of the comments that went to an agent they were
+// sent to, where one of the comments is on their file, while there's something to say of that: what
 // the agent does then is likely about them too. What someone else has written in one since isn't sent with
 // it.
 export function handedAgain(
@@ -49,9 +49,9 @@ export function handedAgain(
   const paths = new Set(comments.map(({ path }) => path));
 
   return listed.flatMap((each) => {
-    const was = sentOf(each, before.kept);
+    const was = sendingsOf(each, before.kept).find(({ agent }) => agent === handing.agent);
 
-    if (was?.agent !== handing.agent || !paths.has(each.path)) {
+    if (was === undefined || !paths.has(each.path)) {
       return [];
     }
 

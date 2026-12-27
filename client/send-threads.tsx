@@ -46,6 +46,7 @@ import {
   sendingBut,
   sentAlone,
   startsAnew,
+  goesOnSaid,
   threadsSaid,
   threadsTo,
   toSend,
@@ -310,6 +311,7 @@ export function ThreadSending(props: ThreadSendingProps): ReactElement {
       {asked === undefined ? null : (
         <SendMenu
           what={threadsSaid(asked.sent)}
+          goesOn={goesOnSaid(asked.sent, notes)}
           of={asked.of}
           at={asked.at}
           server={server}
