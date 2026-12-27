@@ -3,7 +3,14 @@ import { runGit, writeFile } from "../test/repository";
 import { commitFile } from "./commits";
 import { askAbout, openDiscussed } from "./discussed";
 import { expect, test } from "./fixtures";
-import { confirmButton, openEmptyReview, postButton, postQuestion, verdictOption } from "./posting";
+import {
+  confirmButton,
+  openEmptyReview,
+  postButton,
+  postQuestion,
+  postTo12,
+  verdictOption,
+} from "./posting";
 import { openOverview, openPullOf } from "./pull-overview";
 import { messageBox, openReview } from "./review";
 import { buttonIn, pendingReply, replyEditor, threadOf } from "./threads";
@@ -108,7 +115,7 @@ test("on one's own pull request, a reply to a thread that's changed only here sa
     "To bob, removed line 3 of a.txt, Changed, not committed: “Done”",
   );
 
-  await opened.getByRole("button", { name: "Post to #12…", exact: true }).click();
+  await postTo12(opened).click();
   await expect(postQuestion(opened)).toHaveText(`${question}1 file isn't committed${isChanged}`);
 
   writeFile(repository, "notes.txt", "Quieter\n");

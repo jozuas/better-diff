@@ -3,7 +3,7 @@ import type { Locator } from "@playwright/test";
 import { commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
 import { line } from "./panel";
-import { notice, onPull, openEmptyReview, postButton } from "./posting";
+import { notice, onPull, openEmptyReview, postTo12 } from "./posting";
 import { messageBox } from "./review";
 import { standingAt } from "./threads";
 
@@ -52,7 +52,7 @@ test("where GitHub can't be asked whether a review got there, the review says wh
 
   await expect(notice(opened, why)).toBeVisible();
   await messageBox(opened).fill("Again");
-  await expect(postButton(opened)).toBeDisabled();
+  await expect(postTo12(opened)).toBeDisabled();
 
   pull.change({ settled: { isSettled: true, came: { kind: "nothing" } } });
   await page.clock.runFor(16_000);

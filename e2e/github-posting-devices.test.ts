@@ -110,12 +110,10 @@ test("the menu of agents closes as another device posts the review, with focus i
 
   await openDiscussed(page, app, pull);
   await comment(page, "delta", "Not needed");
+  await otherDevice.app.openPanel();
 
   const reviewer = await agents.start("Reviewer");
   const release = await pull.hold("submitPullRequestReview");
-
-  await otherDevice.app.openPanel();
-
   const opened = await openReview(other, 1);
 
   await sendButton(opened).click();

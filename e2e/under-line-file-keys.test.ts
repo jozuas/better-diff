@@ -9,7 +9,7 @@ import { answerGitHub, onLine, threadBy, threadOf } from "./threads";
 
 async function expectFileKeys(page: Page, marks: "Reviewed" | "Unmark"): Promise<void> {
   await expect(hint(page, "V", marks)).toBeVisible();
-  await expect(hint(page, "⌥↓ ⌥↑|Alt+↓ Alt+↑", "File")).toBeVisible();
+  await expect(hint(page, "⌥↓ ⌥↑|Alt\\+↓ Alt\\+↑", "File")).toBeVisible();
 }
 
 test("with focus on a pending comment, V marks its file as reviewed, or unmarks it, and Alt+↓ and Alt+↑ move focus to the next file's bar, and to its own file's", async ({

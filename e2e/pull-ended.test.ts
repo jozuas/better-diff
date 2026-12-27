@@ -64,6 +64,7 @@ test("a branch started anew from the base, once its pull request's merged, isn't
 
   await expect(standingAt(page, "#12, Merged")).toBeVisible();
   await expect(fact(pullBar(page), "Changed")).toHaveText(/1 commit$/u);
+  await showTab(page, "Commits");
   await expect(commitRow(page, "COMMITS (1)", "Go on")).toBeVisible();
   await expect(page.getByText(/rewritten|pushed yet|here yet/iu)).toHaveCount(0);
 

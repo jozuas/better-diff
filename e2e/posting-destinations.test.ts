@@ -1,7 +1,7 @@
 import { threadsRead } from "../test/pull-threads";
 import { commitTwice } from "./commits";
 import { expect, test, withoutOtherAgents } from "./fixtures";
-import { confirmButton, onPull, openEmptyReview, postAs, postQuestion } from "./posting";
+import { confirmButton, onPull, openEmptyReview, postAs, postQuestion, postTo12 } from "./posting";
 import { agentItem, agentMenu, comment, messageBox, openReview, sendButton } from "./review";
 
 test("a review of someone else's pull request goes to an agent by its own button alone", async ({
@@ -45,7 +45,7 @@ test("the viewer's own pull request has no verdict, Enter sends its comments to 
   await agents.start("Reviewer");
 
   const opened = await openReview(page, 1);
-  const post = opened.getByRole("button", { name: "Post to #12…", exact: true });
+  const post = postTo12(opened);
 
   await expect(opened.getByRole("radiogroup")).toHaveCount(0);
   await expect(messageBox(opened)).toHaveAccessibleName("Message for the agent");
@@ -76,7 +76,7 @@ test("with a message alone to the viewer's own pull request, Post to #12… is t
   await app.openPanel();
 
   const opened = await openEmptyReview(page);
-  const post = opened.getByRole("button", { name: "Post to #12…", exact: true });
+  const post = postTo12(opened);
 
   await expect(post).toBeDisabled();
   await expect(sendButton(opened)).toHaveCount(0);

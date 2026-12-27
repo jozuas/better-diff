@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import type { ThreadPlace } from "../shared/pull-threads";
 import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
@@ -6,7 +6,7 @@ import { reviewKey } from "../test/review-writes";
 import { commitTwice } from "./commits";
 import { expect, test } from "./fixtures";
 import { button } from "./panel";
-import { confirmButton, onPull, openEmptyReview, postQuestion } from "./posting";
+import { confirmButton, onPull, openEmptyReview, postQuestion, postTo12 } from "./posting";
 import type { OnPull } from "./posting";
 import {
   agentItem,
@@ -34,10 +34,6 @@ async function onOwnPull(page: Page): Promise<OnPull> {
   });
 
   return pull;
-}
-
-function postTo12(opened: Locator): Locator {
-  return opened.getByRole("button", { name: "Post to #12\u2026", exact: true });
 }
 
 test("a message written to the pull request stays for it, and Enter posts it there, though a comment that would go to an agent is made since, until it's emptied", async ({
@@ -180,7 +176,6 @@ test("a message that 2.0 kept is for an agent, on someone else's pull request to
   const setMetadata = await metadataSetter(page, workspace);
   const pull = await onPull(page);
 
-  await agents.start("Reviewer");
   await app.showWorkspace();
   await setMetadata({
     [reviewKey]: {
@@ -192,6 +187,7 @@ test("a message that 2.0 kept is for an agent, on someone else's pull request to
     },
   });
   await app.openPanel();
+  await agents.start("Reviewer");
 
   const opened = await openReview(page, 1);
 

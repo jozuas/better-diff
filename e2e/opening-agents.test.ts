@@ -45,7 +45,7 @@ test("pressing what a thread, its row or the bar under the diff says of the agen
   page,
   repository,
 }) => {
-  const asks = "#12, Reviewer needs permission, 2 waiting for you";
+  const asks = "#12, Reviewer needs permission, 2 waiting for you, Thread 1 of 2";
 
   changeA(repository);
 

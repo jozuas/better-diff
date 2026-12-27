@@ -1,9 +1,9 @@
 import type { Locator } from "@playwright/test";
 
 import { writeFile } from "../test/repository";
-import { branchOff, commitFile } from "./commits";
+import { branchOff, commitFile, showTab } from "./commits";
 import { expect, test } from "./fixtures";
-import { fileBar } from "./keyboard";
+import { fileBar, heading } from "./keyboard";
 import { box, openFile } from "./panel";
 import { reviewedBox } from "./reviewed";
 
@@ -34,6 +34,9 @@ test("what the checkbox of a file without actions says ends where the last butto
 
   const end = await endOf(stage);
 
+  await showTab(page, "Commits");
+  await heading(page, "COMMITS (1)").click();
+  await showTab(page, "Files");
   await openFile(page, "COMMITTED FILES (1)", "a.txt");
 
   const said = reviewedBox(page, "COMMITTED a.txt").getByText("Reviewed", { exact: true });

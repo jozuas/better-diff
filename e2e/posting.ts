@@ -172,6 +172,12 @@ export function postButton(opened: Locator, verdict: VerdictName = "Comment"): L
   return named(opened, verdictButtons[verdict].asks);
 }
 
+// The same button of a review that takes no verdict, as on the viewer's own pull request, or while it isn't
+// known whose it is.
+export function postTo12(opened: Locator): Locator {
+  return named(opened, "Post to #12\u2026");
+}
+
 // The button that confirms it, once that's asked.
 export function confirmButton(opened: Locator, verdict: VerdictName = "Comment"): Locator {
   return named(opened, verdictButtons[verdict].confirms);
