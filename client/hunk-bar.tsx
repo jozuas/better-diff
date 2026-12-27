@@ -290,7 +290,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
           onMoreFile: toggleEntire,
           onReviewed,
           onComment: () => {
-            requests.comment(index);
+            requests.comment(index, true);
           },
         },
         controls,

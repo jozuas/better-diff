@@ -7,13 +7,15 @@ type BarFrom = { point: Point } | { head: number };
 
 // Asks a diff's hunks to show the bar over their selected lines, as the keyboard selecting them in
 // a hunk's bar does, or the pointer letting go of a selection pressed elsewhere, to start a comment
-// on them, as its key does there, or to take focus back into them, as once the comment's saved; and
-// what hears each hunk asked, each time it is, until the returned function is called.
+// on them, as its key does there, or dragging from a line's comment button does, or to take focus
+// back into them, as once the comment's saved; and what hears each hunk asked, each time it is,
+// until the returned function is called.
 export interface BarRequests {
   show: (hunk: number, from: BarFrom) => void;
   subscribe: (hunk: number, listener: (from: BarFrom) => void) => () => void;
-  comment: (hunk: number) => void;
-  onComment: (hunk: number, listener: () => void) => () => void;
+  // `keyed` if their key asks it.
+  comment: (hunk: number, keyed: boolean) => void;
+  onComment: (hunk: number, listener: (keyed: boolean) => void) => () => void;
   // Selects the lines, with focus in the hunk's bar, or without any, moves focus to the bar.
   enter: (hunk: number, lines?: Cursor) => void;
   onEnter: (hunk: number, listener: (lines?: Cursor) => void) => () => void;
@@ -44,7 +46,7 @@ function asking<Asked extends unknown[]>() {
 
 export function barRequests(): BarRequests {
   const bars = asking<[from: BarFrom]>();
-  const comments = asking<[]>();
+  const comments = asking<[keyed: boolean]>();
   const lines = asking<[lines?: Cursor]>();
 
   return {

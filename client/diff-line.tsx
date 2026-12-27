@@ -9,6 +9,7 @@ import { FontSizesContext, textPadding } from "./fonts";
 import { Hoverable } from "./hoverable";
 import { lineAsBefore, textAsBefore } from "./line-content";
 import type { LineContent, TextContent } from "./line-content";
+import { dragMark } from "./line-drag";
 import { numbersOf } from "./side-by-side";
 import { isPlain, segmentsOf, SyntaxColorsContext } from "./syntax";
 import type { Found, Mark, Segment } from "./syntax";
@@ -17,6 +18,10 @@ import { trailingWhitespaceAt } from "./whitespace";
 declare module "react-native" {
   interface ViewProps {
     // React Native Web's: each entry becomes a data- attribute of the element.
+    dataSet?: Readonly<Record<string, string>> | undefined;
+  }
+
+  interface TextProps {
     dataSet?: Readonly<Record<string, string>> | undefined;
   }
 }
@@ -108,6 +113,7 @@ function CommentButton({ onPress, styles }: CommentButtonProps): ReactElement | 
     <Hoverable
       accessibilityRole="button"
       accessibilityLabel="Add review comment"
+      dataSet={dragMark.comment}
       style={styles.comment}
       onPress={onPress}
     >
@@ -144,7 +150,7 @@ function Line({
   const row = (
     <View dataSet={paseoMonospace} style={[styles.line, styles[line.kind]]} {...pointer}>
       {numbers.map(({ side: version, number }) => (
-        <Text key={version} selectable={false} style={numberStyle}>
+        <Text key={version} dataSet={dragMark.number} selectable={false} style={numberStyle}>
           {number}
         </Text>
       ))}

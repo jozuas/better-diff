@@ -318,6 +318,7 @@ function HunksShown({
         after={unchanged.after[index] ?? noLines}
         window={window}
         ceiling={ceiling}
+        onReveal={bars.onReveal}
         controls={controls}
         theme={theme}
       />,

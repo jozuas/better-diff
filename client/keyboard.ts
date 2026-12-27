@@ -21,7 +21,7 @@ import { keepsFocus, onMac, useLatest } from "./web";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 interface PageMouseEvent {
-  readonly target: unknown;
+  readonly target: PageTarget | null;
   readonly clientX: number;
   readonly clientY: number;
   preventDefault: () => void;
@@ -41,6 +41,10 @@ interface PagePointerEvent {
   readonly target: PageTarget | null;
   // Which of the pointer's buttons is pressed: 0 for the main one.
   readonly button: number;
+  readonly ctrlKey: boolean;
+  // Such as "mouse", or "touch".
+  readonly pointerType: string;
+  readonly clientY: number;
 }
 
 // Where the pointer was let go.

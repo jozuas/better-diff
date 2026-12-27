@@ -35,8 +35,9 @@ test("a hunk asked to start a comment on its lines, or to take focus back into t
   const stops = [requests.onComment(1, commented), requests.onEnter(1, entered)];
 
   requests.subscribe(1, shown);
-  requests.comment(1);
-  requests.comment(0);
+  requests.comment(1, true);
+  requests.comment(0, true);
+  requests.comment(1, false);
   requests.enter(1, at(2));
   requests.enter(1);
   requests.enter(2, at(3));
@@ -45,10 +46,10 @@ test("a hunk asked to start a comment on its lines, or to take focus back into t
     stop();
   }
 
-  requests.comment(1);
+  requests.comment(1, true);
   requests.enter(1, at(4));
 
-  expect(commented.mock.calls).toStrictEqual([[]]);
+  expect(commented.mock.calls).toStrictEqual([[true], [false]]);
   expect(entered.mock.calls).toStrictEqual([[at(2)], []]);
   expect(shown).not.toHaveBeenCalled();
 });

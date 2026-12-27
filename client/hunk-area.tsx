@@ -178,6 +178,8 @@ interface HunkAreaProps {
   after: NumberedLine[];
   window: LineWindow;
   ceiling: () => number;
+  // Scrolls the view to show the line with the id.
+  onReveal: (line: string) => void;
   controls: Controls;
   theme: PluginTheme;
 }
@@ -202,6 +204,7 @@ export function HunkArea({
   after,
   window,
   ceiling,
+  onReveal,
   controls,
   theme,
 }: HunkAreaProps): ReactElement {
@@ -232,8 +235,8 @@ export function HunkArea({
     [requests, index, container],
   );
 
-  const onCommentKey = useCallback(
-    (start: () => void) => requests.onComment(index, start),
+  const onCommentAsked = useCallback(
+    (start: (keyed: boolean) => void) => requests.onComment(index, start),
     [requests, index],
   );
 
@@ -258,7 +261,7 @@ export function HunkArea({
       commentOn={commentOn}
       lines={lines}
       onRequest={onRequest}
-      onCommentKey={onCommentKey}
+      onCommentAsked={onCommentAsked}
       passOn={passOn}
       ceiling={ceiling}
       controls={controls}
@@ -277,6 +280,7 @@ export function HunkArea({
         pointedOver={pointedOver}
         requests={requests}
         focus={focus}
+        onReveal={onReveal}
         theme={theme}
       />
       <UnchangedLines

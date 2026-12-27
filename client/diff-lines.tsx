@@ -12,6 +12,7 @@ import type { Commenting } from "./commenting";
 import type { NumberedFile } from "./comments";
 import { useStyles } from "./diff-styles";
 import type { Styles } from "./diff-styles";
+import { DraggedLines } from "./dragged-lines";
 import { hunkSection } from "./find";
 import type { FoundLines, FoundRange } from "./find";
 import { FindContext } from "./find-store";
@@ -121,10 +122,12 @@ interface HunkLinesProps {
   // Which of the diff's hunks the pointer is over, and which of the hunk's lines.
   pointed: PointedHunk;
   pointedOver: PointedLine;
-  // What asks for focus back in the lines a comment's on.
-  requests: Pick<BarRequests, "enter">;
+  // What asks for focus back in the lines a comment's on, or for a comment on those selected.
+  requests: Pick<BarRequests, "enter" | "comment">;
   // Undefined for an inline view.
   focus: Focus | undefined;
+  // Scrolls the view to show the line with the id.
+  onReveal: (line: string) => void;
   // The diff's.
   theme: PluginTheme;
 }
@@ -140,10 +143,12 @@ function LinesOfHunk({
   pointedOver,
   requests,
   focus,
+  onReveal,
   theme,
 }: HunkLinesProps): ReactElement {
   const styles = useStyles(theme);
   const lines = useMemo(() => numberLines(hunk), [hunk]);
+  const kinds = useMemo(() => lines.map(({ kind }) => kind), [lines]);
   const pairing = useMemo(() => pairingOf(lines), [lines]);
   const found = useFoundLines(container, hunkSection(index));
 
@@ -163,7 +168,17 @@ function LinesOfHunk({
   );
 
   return (
-    <View {...pointed.pointer(index)}>
+    <DraggedLines
+      container={container}
+      hunk={index}
+      kinds={kinds}
+      focus={focus}
+      pointer={pointed.pointer(index)}
+      onReveal={onReveal}
+      onComment={() => {
+        requests.comment(index, false);
+      }}
+    >
       <Lines
         lines={lines}
         idOf={(line, focused) => lineId(container, index, line.index, focused)}
@@ -176,7 +191,7 @@ function LinesOfHunk({
         styles={styles}
         theme={theme}
       />
-    </View>
+    </DraggedLines>
   );
 }
 

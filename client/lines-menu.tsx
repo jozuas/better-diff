@@ -129,8 +129,9 @@ interface LinesAreaProps extends Pick<ViewProps, "dataSet"> {
   // Subscribes to requests to show the bar over their selected lines, from a point, centred on it
   // or starting at it. Undefined for lines outside the hunks, which none asks.
   onRequest?: ((show: (point: Point, centred: boolean) => void) => () => void) | undefined;
-  // Subscribes to requests to start a comment on their selected lines, as their key does.
-  onCommentKey?: ((start: () => void) => () => void) | undefined;
+  // Subscribes to requests to start a comment on their selected lines, `keyed` if their key asks
+  // it, rather than the pointer dragging over them from a comment button.
+  onCommentAsked?: ((start: (keyed: boolean) => void) => () => void) | undefined;
   // Shows the bar over a selection the pointer let go of in them, in the hunk whose lines it has, if
   // that's another's, and says whether it did.
   passOn: (point: Point) => boolean;
@@ -156,7 +157,7 @@ export function LinesArea({
   commentOn,
   lines,
   onRequest,
-  onCommentKey,
+  onCommentAsked,
   passOn,
   ceiling,
   controls,
@@ -263,16 +264,16 @@ export function LinesArea({
         };
   }
 
-  const startKeyed = useLatest(() => {
-    starter(commentOn(false), true)?.();
+  const startAsked = useLatest((keyed: boolean) => {
+    starter(commentOn(false), keyed)?.();
   });
 
   useEffect(
     () =>
-      onCommentKey?.(() => {
-        startKeyed.current();
+      onCommentAsked?.((keyed) => {
+        startAsked.current(keyed);
       }),
-    [onCommentKey, startKeyed],
+    [onCommentAsked, startAsked],
   );
 
   // Each time they render, the bar shows as they render it, until it doesn't.
