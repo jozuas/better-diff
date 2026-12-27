@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { placeRemoved } from "../shared/removed";
 import { commit } from "../test/commits";
 import { threadPlaces } from "../test/pull-places";
 import { lines, meanwhile, pulled, put } from "../test/pulled";
@@ -293,7 +294,10 @@ test("a thread on a file the branch moves is on the merge base's line at the pat
     await expect(
       threadPlaces(repository, { base, head, reviewBase }, [onLeft(1)]),
     ).resolves.toStrictEqual([
-      { ...on([{ side: "old", base: reviewBase, ...at(lines(9), 1) }], "b.txt"), order: 0.5 },
+      {
+        ...on([{ side: "old", base: reviewBase, ...at(lines(9), 1) }], "b.txt"),
+        order: placeRemoved(0, 1),
+      },
     ]);
   });
 });

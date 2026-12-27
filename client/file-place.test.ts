@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
+import { placeRemoved } from "../shared/removed";
 import { diffHunks, numberedFile, partlyStaged } from "../test/comments";
 import { byPlace, isSameFocus, placeInHunk, placeOfLine } from "./file-place";
 import type { FilePlace } from "./file-place";
@@ -68,15 +69,25 @@ test("a line the worktree has is at its number there, and one it hasn't after ev
   );
 });
 
-test("the lines of a hunk the worktree has none of are in their order, as in a file deleted", () => {
+test("no two lines of a hunk are at the same place, so those removed one after another are each after the one before", () => {
+  fc.assert(
+    fc.property(diffHunks, ({ numbered }) => {
+      for (const lines of numbered) {
+        expect(new Set(placesOf(lines)).size).toBe(lines.length);
+      }
+    }),
+  );
+});
+
+test("the lines of a hunk the worktree has none of are where the file's removed ones are, by their numbers, as in a file deleted, and where the diff has new ones, at the diff's numbers", () => {
   const lines = numberLines({
     oldStart: 4,
     newStart: 0,
     lines: ["a", "b"].map((text) => ({ kind: "removed", text, newline: true, runs: [] })),
   });
 
-  expect(placesOf(lines)).toStrictEqual([4, 5]);
-  expect(placeOfLine(lines, 1, unknown)).toBe(5);
+  expect(placesOf(lines)).toStrictEqual([placeRemoved(0, 4), placeRemoved(0, 5)]);
+  expect(placeOfLine(lines, 1, unknown)).toBe(placeRemoved(0, 5));
   expect(placeInHunk({ oldStart: 0, newStart: 0, lines: [] }, undefined, file)).toBeLessThan(1);
 });
 

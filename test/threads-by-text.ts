@@ -1,4 +1,5 @@
 import type { ThreadChange, ThreadPlace, ThreadPosition } from "../shared/pull-threads";
+import { placeRemoved } from "../shared/removed";
 import type { CommentTarget, MergeBase } from "../shared/review";
 import { lineAt } from "./line-at";
 import { threadAt } from "./pull-places";
@@ -175,7 +176,15 @@ export function foundByText(
   }
 
   const { isKept, lines, before } = followed(inWorktree.way, last);
-  const order = on.length > 0 ? before + 0.5 : Math.max(1, before + lines.length);
+
+  const removed = source.slice(0, source.indexOf(last) + 1).filter((text) => {
+    const { isKept: isLeft, before: at } = followed(inWorktree.way, text);
+
+    return !isLeft && at === before;
+  });
+
+  const order =
+    on.length > 0 ? placeRemoved(before, removed.length) : Math.max(1, before + lines.length);
 
   return { kind: "lines", on, ...(change && { change }), ...(!isKept && { order }) };
 }

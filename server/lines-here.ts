@@ -89,6 +89,26 @@ export function keptAt(between: Between | undefined): number {
   return between !== undefined && between.before === between.after ? between.before : 0;
 }
 
+// Which of the commit's lines that are between the same two of the version's as the line it's one of, 1
+// the first: found by halving, as a file of many lines can be removed whole.
+export function nthBetween(version: LocalVersion, between: Between, line: number): number {
+  let last = 0;
+  let nth = line;
+
+  while (nth - last > 1) {
+    const middle = Math.floor((last + nth) / 2);
+    const { before, after } = betweenIn(version, middle) ?? between;
+
+    if (before === between.before && after > before) {
+      nth = middle;
+    } else {
+      last = middle;
+    }
+  }
+
+  return line - last;
+}
+
 // Where a line of the commit is in a version of its file: at one of its lines, or between two, and the
 // line, if the version has it.
 export interface LineHere {

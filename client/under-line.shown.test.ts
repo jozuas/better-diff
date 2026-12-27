@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { ThreadChange } from "../shared/pull-threads";
+import { placeRemoved } from "../shared/removed";
 import { idleReview } from "../test/commenting";
 import { asNumbered, numberedFile } from "../test/comments";
 import { mergeBase } from "../test/merge-base";
@@ -243,7 +244,7 @@ test("a thread shows under a line a commit removes, which can't be commented on,
   const under = commentsOn(inOwnDiff(), { index: 1, line: removed });
 
   expect([under.pointer, under.onComment]).toStrictEqual([undefined, undefined]);
-  expect(under.place).toBe(2.5);
+  expect(under.place).toBe(placeRemoved(2, 1));
   expect(under.thread?.pullThreads).toHaveLength(1);
   expect(under.onLines).toBeTypeOf("function");
 });

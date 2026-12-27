@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { ThreadChange, ThreadPosition } from "../shared/pull-threads";
+import { placeRemoved } from "../shared/removed";
 import type { CommentTarget } from "../shared/review";
 import { commit, hashOf } from "../test/commits";
 import { threadPlaces } from "../test/pull-places";
@@ -40,7 +41,7 @@ test("a thread whose line's been changed says whether that's committed, and whet
           by: "uncommitted",
           instead: [{ path, side: "new", ...at(fixed, 6) }],
         },
-        order: 4.5,
+        order: placeRemoved(4, 1),
       },
     ]);
 
@@ -149,24 +150,30 @@ test("a thread is on a line of the merge base, or of HEAD, that the versions aft
 
     const now = lines(4, { 1: "changed" });
     const inHead = { side: "old", ...at(now, 2) } as const;
-    const order = 0.5;
-
     const first = { path, side: "old", ...at(now, 1) } as const;
     const last = { path, side: "old", ...at(now, 4) } as const;
 
     await expect(
       threadPlaces(repository, { base, head, reviewBase }, [onLeft(5), onRight(1), onRight(2)]),
     ).resolves.toStrictEqual([
-      { ...on([inBase(5)]), order },
-      { ...on([inBase(1)]), change: removed(1, "unpushed", [first]), order },
-      { ...on([inHead, inBase(2)]), change: removed(2, "uncommitted", []), order },
+      { ...on([inBase(5)]), order: placeRemoved(0, 5) },
+      {
+        ...on([inBase(1)]),
+        change: removed(1, "unpushed", [first]),
+        order: placeRemoved(0, 1),
+      },
+      {
+        ...on([inHead, inBase(2)]),
+        change: removed(2, "uncommitted", []),
+        order: placeRemoved(0, 2),
+      },
     ]);
     await expect(
       threadPlaces(repository, { base, head }, [onLeft(5), onRight(1), onRight(2)]),
     ).resolves.toStrictEqual([
       { ...on([]), change: removed(5, null, [last]), order: 1 },
       { ...on([]), change: removed(1, "unpushed", [first]), order: 1 },
-      { ...on([inHead]), change: removed(2, "uncommitted", []), order },
+      { ...on([inHead]), change: removed(2, "uncommitted", []), order: placeRemoved(0, 2) },
     ]);
   });
 });
@@ -180,7 +187,7 @@ test("a thread is on HEAD's line while its file's deletion isn't committed", asy
       {
         ...on([{ side: "old", ...at(pulledLines, 5) }]),
         change: { how: "removed", by: "uncommitted", instead: [], was: was("five") },
-        order: 0.5,
+        order: placeRemoved(0, 5),
       },
     ]);
   });
@@ -267,12 +274,12 @@ test("a thread on several lines that are all removed has changed while one added
     commit(repository, "Add");
     writeFile(repository, path, "1\n2\n3\nadded\n6\n7\n8\n9\n");
     await expect(threadPlaces(repository, pull, [onLines(4, 5)])).resolves.toMatchObject([
-      { change: { how: "changed", was: was("4", "five") }, order: 4.5 },
+      { change: { how: "changed", was: was("4", "five") }, order: placeRemoved(4, 1) },
     ]);
 
     writeFile(repository, path, "1\n2\n3\n6\n7\n8\n9\n");
     await expect(threadPlaces(repository, pull, [onLines(4, 5)])).resolves.toMatchObject([
-      { change: { how: "removed", was: was("4", "five") }, order: 3.5 },
+      { change: { how: "removed", was: was("4", "five") }, order: placeRemoved(3, 2) },
     ]);
   });
 });
@@ -307,7 +314,10 @@ test("a line the pull request itself removes hasn't changed since, but one of it
 
     const places = await threadPlaces(repository, { ...pull, reviewBase }, [onLeft(5), onLeft(7)]);
 
-    expect(places).toMatchObject([{ order: 4.5 }, { change: { by: "uncommitted" }, order: 6.5 }]);
+    expect(places).toMatchObject([
+      { order: placeRemoved(4, 1) },
+      { change: { by: "uncommitted" }, order: placeRemoved(6, 1) },
+    ]);
     expect(places[0]).not.toHaveProperty("change");
     await expect(threadPlaces(repository, pull, [onLeft(5)])).resolves.toMatchObject([
       { on: [], change: { how: "changed", by: null }, order: 5 },

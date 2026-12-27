@@ -1,11 +1,13 @@
 import type { Page } from "@playwright/test";
 
+import type { ThreadPlace } from "../shared/pull-threads";
+import { placeRemoved } from "../shared/removed";
 import { threadComment } from "../test/pull-threads";
-import { writeFile } from "../test/repository";
+import { commitAll, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { heading, hint, hunkBar, selectionOf, strip } from "./keyboard";
 import { box, button, line, openFile, selectLines } from "./panel";
-import { answerWith, changeA, changeAAndB, saveWithEnter } from "./review";
+import { answerWith, changeA, changeAAndB, comment, pending, saveWithEnter } from "./review";
 import {
   answerGitHub,
   buttonIn,
@@ -19,6 +21,11 @@ import {
   threadOf,
   threadRow,
 } from "./threads";
+
+// On a line of `a.txt` that its uncommitted changes remove, and where that comes among the lines left.
+function onRemoved(at: number, order: number): ThreadPlace {
+  return { kind: "lines", on: [{ path: "a.txt", side: "old", line: at }], order };
+}
 
 // Until the page has shown enough frames for the lines around what it scrolled to to be laid out.
 async function severalFrames(page: Page): Promise<void> {
@@ -125,6 +132,40 @@ test("T and Shift+T go on from the file or the line focus is in, wherever they w
   await page.keyboard.press("t");
 
   await expect(threadOf(page, "ada")).toBeFocused();
+});
+
+test("among removed lines, T and N, and with Shift, go on from the one focus is on, to those under the ones after it, or before it", async ({
+  app,
+  page,
+  repository,
+}) => {
+  writeFile(repository, "a.txt", "kept\none\ntwo\nthree\nlast\n");
+  commitAll(repository);
+  writeFile(repository, "a.txt", "kept\nlast\n");
+  await answerGitHub(page, [
+    { thread: threadBy("grace"), place: onRemoved(2, placeRemoved(1, 1)) },
+    { thread: threadBy("linus"), place: onRemoved(4, placeRemoved(1, 3)) },
+  ]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "one", "Why one?");
+  await comment(page, "three", "Why three?");
+
+  await selectLines(page, "two");
+  await page.keyboard.press("t");
+  await expect(threadOf(page, "linus")).toBeFocused();
+
+  await selectLines(page, "two");
+  await page.keyboard.press("Shift+T");
+  await expect(threadOf(page, "grace")).toBeFocused();
+
+  await selectLines(page, "two");
+  await page.keyboard.press("n");
+  await expect(pending(page, "Why three?")).toBeFocused();
+
+  await selectLines(page, "two");
+  await page.keyboard.press("Shift+N");
+  await expect(pending(page, "Why one?")).toBeFocused();
 });
 
 test("T shows a thread taller than the view from its line, right under the bars", async ({

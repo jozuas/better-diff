@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 
+import { placeRemoved } from "../shared/removed";
 import { hunkOf } from "../test/hunk-lines";
 import { branchOf, mergeBase } from "../test/merge-base";
 import { reviewOf } from "./attachment";
@@ -153,7 +154,7 @@ test("each comment's place among its file's lines is its line's number in the wo
       [4, 1],
       [5, 99],
       [1, 2],
-      [2, 2.5],
+      [2, placeRemoved(2, 1)],
       [3, 3],
     ]),
   );
@@ -173,5 +174,5 @@ test("a comment on a line of HEAD the worktree has removed is placed between the
     }),
   );
 
-  expect(file?.comments.map(({ order }) => order)).toStrictEqual([1.5]);
+  expect(file?.comments.map(({ order }) => order)).toStrictEqual([placeRemoved(1, 1)]);
 });

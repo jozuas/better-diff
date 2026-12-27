@@ -1,3 +1,4 @@
+import { placeRemoved } from "../shared/removed";
 import type { NumberedFile } from "./comments";
 import { numberLines } from "./lines";
 import type { NumberedLine } from "./lines";
@@ -36,9 +37,10 @@ export function isSameFocus(one: FocusedAt, other: FocusedAt): boolean {
 }
 
 // Where the line at the index comes among its file's in the worktree, of lines shown one after
-// another, by what the worktree has each at, if it has it: at its own, or after the nearest one before
-// it, or before the nearest one after it, and where the worktree has none of them, from the first one's
-// number in the diff.
+// another, by what the worktree has each at, if it has it: at its own, or among those removed after the
+// nearest one before it, or before the nearest one after it, and where the worktree has none of them,
+// from the first one's number in the diff, and so among those removed from the file's start, where all
+// are.
 export function placeAmong(
   lines: readonly NumberedLine[],
   index: number,
@@ -51,16 +53,23 @@ export function placeAmong(
     return own;
   }
 
-  const before = numbers.slice(0, index).findLast((number) => number !== undefined);
+  const last = numbers.slice(0, index).findLastIndex((number) => number !== undefined);
+  const before = numbers[last];
 
   if (before !== undefined) {
-    return before + 0.5;
+    return placeRemoved(before, index - last);
   }
 
   const after = numbers.find((number) => number !== undefined);
-  const [first] = lines;
 
-  return after === undefined ? (first?.oldNumber ?? first?.newNumber ?? 0) + index : after - 0.5;
+  if (after !== undefined) {
+    return placeRemoved(after - 1, index + 1);
+  }
+
+  const [first] = lines;
+  const number = (first?.oldNumber ?? first?.newNumber ?? 0) + index;
+
+  return lines.every(({ newNumber }) => newNumber === undefined) ? placeRemoved(0, number) : number;
 }
 
 // Where the line at the index comes among its file's in the worktree, of a diff's lines, as the review
@@ -85,6 +94,6 @@ export function placeInHunk(
   const lines = numberLines(hunk);
 
   return selected === undefined
-    ? placeOfLine(lines, 0, file) - 0.25
+    ? placeOfLine(lines, 0, file) - 0.125
     : placeOfLine(lines, selected.first, file);
 }

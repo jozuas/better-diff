@@ -7,9 +7,10 @@ import type {
   ThreadPosition,
   threadPlacesRpc,
 } from "../shared/pull-threads";
+import { placeRemoved } from "../shared/removed";
 import type { CommentTarget } from "../shared/review";
 import { hashOf, mergeBaseOf } from "./commits";
-import { betweenIn, fileHere, keptAt, lineAt, linesHere } from "./lines-here";
+import { betweenIn, fileHere, keptAt, lineAt, linesHere, nthBetween } from "./lines-here";
 import type { FileHere, LineHere, LinesHere, LocalVersion } from "./lines-here";
 import { numberedFiles } from "./numbering";
 import type { NumberedFile } from "./numbering";
@@ -165,14 +166,21 @@ function changeOf(
   };
 }
 
-// Where a thread whose last line the worktree hasn't comes among its lines: under the line before it,
-// as the line shows there where another version has it, or else under the last of those in its place.
-function orderOf({ worktree: { between } }: LinesHere, isOnLine: boolean): number | undefined {
+// Where a thread on the commit's line, which the worktree hasn't, comes among its lines: among those
+// removed after the line before it, as the line shows there where another version has it, or else under
+// the last of those in its place.
+function orderOf(
+  { worktree: { version, between } }: LinesHere,
+  line: number,
+  isOnLine: boolean,
+): number | undefined {
   if (between === undefined || keptAt(between) > 0) {
     return undefined;
   }
 
-  return isOnLine ? between.before + 0.5 : Math.max(1, between.after - 1);
+  return isOnLine
+    ? placeRemoved(between.before, nthBetween(version, between, line))
+    : Math.max(1, between.after - 1);
 }
 
 // Gives the file of a commit GitHub has as it is here, if the review numbers its lines.
@@ -191,7 +199,7 @@ function placeFound(
     return undefined;
   }
 
-  const order = orderOf(lasts, on.length > 0);
+  const order = orderOf(lasts, found.last.line, on.length > 0);
 
   return { kind: "lines", on, ...(change && { change }), ...(order !== undefined && { order }) };
 }
