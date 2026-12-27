@@ -7,14 +7,14 @@ export type Asking = "nothing" | "reading" | "soon" | { key: string };
 // not, or that it isn't known yet.
 export type Askable = { key: string } | "never" | "finding";
 
+// Whether it's to ask, but doesn't yet.
+export function isToAsk(one: Asking | Askable): one is "reading" | "soon" {
+  return one === "reading" || one === "soon";
+}
+
 function keyOf(one: Asking | Askable): string | undefined {
   // Stryker disable next-line ConditionalExpression,LogicalOperator,StringLiteral: none of them has a key all the same.
-  const isNone =
-    one === "nothing" ||
-    one === "reading" ||
-    one === "soon" ||
-    one === "never" ||
-    one === "finding";
+  const isNone = isToAsk(one) || one === "nothing" || one === "never" || one === "finding";
 
   return isNone ? undefined : one.key;
 }
@@ -25,11 +25,6 @@ export function questionShown(asking: Asking, askable: Askable): string | undefi
   const key = keyOf(asking);
 
   return key === keyOf(askable) ? key : undefined;
-}
-
-// Whether it's to ask, but doesn't yet.
-export function isToAsk(asking: Asking): boolean {
-  return asking === "reading" || asking === "soon";
 }
 
 // What's asked once that's how it can be posted, by the pull request as last read, and `isReading` while
