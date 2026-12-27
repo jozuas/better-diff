@@ -7,11 +7,11 @@ import { deleteFile, runGit, writeFile } from "../test/repository";
 import { saying, showTab, sinceReviewRow, uncommittedRow } from "./commits";
 import { expect, test } from "./fixtures";
 import { status } from "./keyboard";
-import { button } from "./panel";
+import { button, openFile } from "./panel";
 import { comment, openReview, restoreButton, review, sendTo } from "./review";
 import { answer, sendReview, startWork } from "./since-review";
 
-const changedSince = /^Changes since last review3 files$/u;
+const changedSince = /^Changes since last review4 files$/u;
 
 async function expectNoRow(page: Page): Promise<void> {
   await expect(uncommittedRow(page)).toBeVisible();
@@ -26,9 +26,15 @@ test("a review nothing could be sent of, or that's restored, discarded, or refus
   repository,
 }) => {
   startWork(repository);
+  writeFile(repository, "gone.txt", "gone\n");
 
   await app.openPanel();
-  await sendReview(page, agents);
+  await openFile(page, "UNTRACKED FILES (2)", "gone.txt");
+  await comment(page, "gone", "Is it needed?");
+  await agents.start("Reviewer");
+  await sendTo(page, await openReview(page, 1), "Reviewer");
+  await expect(page.getByText("Feedback sent to Reviewer.", { exact: true })).toBeVisible();
+  deleteFile(repository, "gone.txt");
   answer(repository);
   await showTab(page, "Commits");
   await expect(sinceReviewRow(page)).toHaveText(changedSince);
