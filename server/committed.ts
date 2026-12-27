@@ -21,15 +21,17 @@ import { emptyTree } from "./repository";
 import { storesFrom } from "./snapshots";
 
 // What a committed diff goes between: two commits, or the trees of the worktree as it was reviewed
-// and as it is since.
+// and as it is since, or a commit and one of those, with the object directories that have what the
+// repository hasn't of it.
 export async function betweenOf(
   directory: string,
   from: string | null,
   to: string,
+  stores?: readonly string[],
 ): Promise<Required<Between>> {
   const start = from ?? (await emptyTree(directory));
 
-  return { options: [start, to], alternates: await storesFrom(directory, start) };
+  return { options: [start, to], alternates: stores ?? (await storesFrom(directory, start)) };
 }
 
 // The mode git has for a submodule, at the commit it's at.

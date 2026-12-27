@@ -234,7 +234,7 @@ test("where the threads are is another question once anything it's asked by chan
 const between = { from: "aaaa1111", to: "bbbb2222" };
 
 test("where the diffs of the commits selected have the threads is asked by the threads, the pull request's commits, and what the diffs go between, and read with that", async () => {
-  const on = { path: "a.txt", side: "old", line: 3 } as const;
+  const on = { path: "a.txt", side: "old", line: 3, isChanged: true } as const;
   const ask = vi.fn<AskBetween>().mockResolvedValue({ places: [["t1", on]] });
   const query = inCommitsQuery(directory, read, { between }, true, ask);
   const { id, position } = pullThread();

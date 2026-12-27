@@ -87,7 +87,7 @@ interface LineThen {
 
 // The lines of a thread, on its last one's side, in the commit GitHub has them in, from the first to
 // the last.
-function linesThen(
+export function linesThen(
   { file, lines, line }: LineInCommit,
   first: LineInCommit | undefined,
 ): LineThen[] {

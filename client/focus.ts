@@ -2,7 +2,7 @@ import { createContext } from "react";
 
 import { added } from "./added";
 import { settled } from "./focus-held";
-import { crossing, isInto, isOf, sameFile } from "./focus-into";
+import { crossing, isInto, isListing, isOf, sameFile } from "./focus-into";
 import type { CommentKey, FileInto, Into, IntoBar, Pending, Showing } from "./focus-into";
 import { compared, indexIn, inOrder, isHunk, landings, moveTo, toComment } from "./focus-stops";
 import type { ShownComment, Stop } from "./focus-stops";
@@ -56,8 +56,9 @@ export interface KeyboardFocus extends TabFocus, RowFocus {
   // Adds the comment, thread or reply, as a diff shows it.
   addComment: (key: CommentKey, comment: ShownComment) => () => void;
   // Moves focus to it, at once while a diff shows it, or else once one does, after opening its file's
-  // diff with `open`, unless that's what shows, or with `alone`, only once the view of just that file
-  // does. Where the diff shows without it, as a collapsed one does, focus moves to its first hunk, or
+  // diff with `open`, unless that's what shows, or where what the file's to show of what's selected in
+  // Commits isn't what the view does, or with `alone`, only once the view of just that file does. Where
+  // the diff shows without it, as a collapsed one does, focus moves to its first hunk, or
   // its file's bar if it has none, until the diff shows it.
   toComment: (key: CommentKey, file: FileInto, open: () => void, alone?: boolean) => void;
   // Has the view of just the file show it, leaving focus where it is, once: at once while that shows it,
@@ -306,8 +307,9 @@ export function keyboardFocus(): KeyboardFocus {
     },
     toComment: (key, file, open, alone = false) => {
       const inFile = showing !== undefined && isOf(file, showing);
+      const inView = !alone && (showing === undefined || isListing(file, showing));
 
-      if (inFile || (!alone && comments.has(key))) {
+      if (inFile || (inView && comments.has(key))) {
         untilComment(key, file);
       } else {
         pending = { bar: "comment", key, file };

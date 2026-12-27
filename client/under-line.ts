@@ -15,7 +15,7 @@ export type LinesPlace = Extract<ThreadPlace, { kind: "lines" }>;
 export interface ThreadOnLines {
   thread: PullThread;
   place: LinesPlace;
-  inCommits: (PlaceBetween & { between: Between }) | undefined;
+  inCommits: (Omit<PlaceBetween, "isChanged"> & { between: Between }) | undefined;
   target: CommentTarget;
   holdsLines: boolean;
   // In a diff that shows it, the lines it was on, where that doesn't.

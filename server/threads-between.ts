@@ -7,8 +7,10 @@ import { readEach } from "./batches";
 import { listCommittedFiles } from "./committed";
 import type { CommitFiles } from "./numbering";
 import { numberedBy, pairsAt } from "./pairs";
+import { storesFrom } from "./snapshots";
+import { linesThen } from "./thread-places";
 import { byCommit, findThreads } from "./thread-spots";
-import type { LineInCommit } from "./thread-spots";
+import type { LineInCommit, ThreadSpot } from "./thread-spots";
 
 // The path a commit has a line's file at, and the line's number there.
 interface LineThere {
@@ -19,15 +21,17 @@ interface LineThere {
 // Gives where the commit has the line, if it does.
 type FindLine = (line: LineInCommit) => LineThere | undefined;
 
-// Reads where the commit has lines of others' files.
+// Reads where the commit, or the tree of the worktree, with the object directories that have it, has
+// lines of others' files.
 async function readLines(
   directory: string,
-  to: string,
+  { to, stores }: { to: string; stores: readonly string[] },
   files: readonly CommitFiles[],
   hideWhitespace: boolean | undefined,
 ): Promise<FindLine> {
   const read = await readEach(files, async ({ commit, paths }) => {
-    const pairOf = await pairsAt(directory, { from: commit, to }, "from", paths, hideWhitespace);
+    const ends = { from: commit, to, stores };
+    const pairOf = await pairsAt(directory, ends, "from", paths, hideWhitespace);
 
     return paths.map((path) => [`${commit}:${path}`, pairOf(path)] as const);
   });
@@ -53,10 +57,20 @@ function listedOn(
   side: PlaceBetween["side"],
   files: readonly CommittedFile[],
   at: LineThere | undefined,
-): PlaceBetween | undefined {
+): Omit<PlaceBetween, "isChanged"> | undefined {
   const file = files.find((each) => pathOn(each, side) === at?.path);
 
   return file && at && { path: file.path, side, line: at.line };
+}
+
+// Whether the commit has all of the thread's lines, one after another.
+function hasLines({ last, first }: ThreadSpot, find: FindLine | undefined): boolean {
+  const there =
+    last && linesThen(last, first).map(({ number }) => find?.({ ...last, line: number }));
+
+  return (
+    there?.every((at, index) => at !== undefined && at.line - index === there[0]?.line) === true
+  );
 }
 
 export async function placeThreadsBetween({
@@ -70,19 +84,24 @@ export async function placeThreadsBetween({
 }: RpcInput<typeof threadsBetweenRpc>): Promise<RpcOutput<typeof threadsBetweenRpc>> {
   const spots = await findThreads(directory, { pull, base }, threads);
   const on = byCommit(spots.map(({ last }) => last?.file));
+  const stores = from === null ? [] : await storesFrom(directory, from);
 
   const [{ files }, inOld, inNew] = await Promise.all([
     listCommittedFiles({ directory, from, to }),
-    from === null ? undefined : readLines(directory, from, on, hideWhitespace),
-    readLines(directory, to, on, hideWhitespace),
+    from === null ? undefined : readLines(directory, { to: from, stores }, on, hideWhitespace),
+    readLines(directory, { to, stores }, on, hideWhitespace),
   ]);
 
   return {
-    places: spots.flatMap(({ id, last }): [string, PlaceBetween][] => {
+    places: spots.flatMap((spot): [string, PlaceBetween][] => {
+      const { id, last } = spot;
+
       const place =
         last && (listedOn("new", files, inNew(last)) ?? listedOn("old", files, inOld?.(last)));
 
-      return place === undefined ? [] : [[id, place]];
+      return place === undefined
+        ? []
+        : [[id, { ...place, isChanged: hasLines(spot, inOld) && !hasLines(spot, inNew) }]];
     }),
   };
 }

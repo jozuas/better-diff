@@ -51,11 +51,14 @@ export function sameFile(file: OpenFile | undefined, other: Pick<Open, "group" |
   return file !== undefined && file.group === other.group && file.path === other.path;
 }
 
+// Whether the view that shows is of what the file's to be opened as listed by, where that matters.
+export function isListing({ shows }: FileInto, showing: Showing): boolean {
+  return shows === undefined || sameSelected(showing.shows, shows);
+}
+
 // Whether the view that shows is of the file, where it's to be opened.
-export function isOf({ shows, ...file }: FileInto, showing: Showing): boolean {
-  return (
-    sameFile(file, showing.view) && (shows === undefined || sameSelected(showing.shows, shows))
-  );
+export function isOf(file: FileInto, showing: Showing): boolean {
+  return sameFile(file, showing.view) && isListing(file, showing);
 }
 
 // Whether the view is of the whole group, rather than of a file or files selected in it, or without

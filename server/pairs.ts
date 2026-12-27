@@ -1,5 +1,5 @@
 import type { LineMap } from "../shared/diff";
-import { betweenOf, listCommittedFiles, readOfEach } from "./committed";
+import { betweenOf, filesBetween, readOfEach } from "./committed";
 import { lineMapOf } from "./line-map";
 
 // A file that differs between two commits: its path in the one the diff goes from and in the other,
@@ -20,18 +20,27 @@ export function numberedBy(pair: Pair | undefined): LineMap | undefined {
 // Which of the two commits files are looked up in, by their paths there.
 type End = "from" | "to";
 
-// The files at the paths, at that end, that differ between the two commits, or trees, or with none to
-// go from, all there are: none for a path both have the same file at. Each is read by the one diff,
+// What to look files up between: two commits, or trees, or none and one, and where one is a tree of the
+// worktree, the object directories that have what the repository hasn't of it.
+interface Ends {
+  from: string | null;
+  to: string;
+  stores?: readonly string[];
+}
+
+// The files at the paths, at that end, that differ between the two, or with none to go from, all there
+// are: none for a path both have the same file at. Each is read by the one diff,
 // whichever end it's looked up at, as git can pair the lines of a file that repeats some otherwise the
 // other way round.
 export async function pairsAt(
   directory: string,
-  { from, to }: { from: string | null; to: string },
+  { from, to, stores }: Ends,
   end: End,
   paths: readonly string[],
   hideWhitespace: boolean | undefined,
 ): Promise<(path: string) => Pair | undefined> {
-  const { files } = await listCommittedFiles({ directory, from, to });
+  const between = await betweenOf(directory, from, to, stores);
+  const files = await filesBetween(directory, between);
 
   const changed = files.flatMap((file) => {
     const ends = { from: file.renamedFrom ?? file.path, to: file.path };
@@ -42,7 +51,7 @@ export async function pairsAt(
 
   const read = await readOfEach(
     directory,
-    await betweenOf(directory, from, to),
+    between,
     changed.map(({ file }) => file),
     hideWhitespace,
     lineMapOf,

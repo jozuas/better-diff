@@ -19,7 +19,7 @@ import { PullRequestRead } from "./pull-read";
 import { isAwaited, reviewsMade } from "./review-starts";
 import type { PullKnown } from "./review-starts";
 import { ReadReviewed } from "./reviewed-read";
-import { lastSince, LastSinceContext } from "./since-review";
+import { lastSince, LastSinceContext, SinceReadContext } from "./since-review";
 import { WorkspaceBases } from "./workspace-bases";
 import type { BasesState } from "./workspace-bases";
 
@@ -102,16 +102,18 @@ function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps
     >
       {(sinceReview, marked) => (
         <LastSinceContext value={lastSince(reviews, sinceReview.read)}>
-          <KeptPanel
-            tab={tab}
-            directory={directory}
-            changes={changes.data}
-            sinceReview={sinceReview}
-            bases={bases}
-            pull={awaited}
-          >
-            {(kept) => <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />}
-          </KeptPanel>
+          <SinceReadContext value={sinceReview.read.data}>
+            <KeptPanel
+              tab={tab}
+              directory={directory}
+              changes={changes.data}
+              sinceReview={sinceReview}
+              bases={bases}
+              pull={awaited}
+            >
+              {(kept) => <ChangesView {...panel} changes={changes} kept={kept} marked={marked} />}
+            </KeptPanel>
+          </SinceReadContext>
         </LastSinceContext>
       )}
     </ReadReviewed>

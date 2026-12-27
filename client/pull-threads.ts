@@ -19,6 +19,13 @@ export interface InCommits {
   places: ReadonlyMap<string, PlaceBetween>;
 }
 
+// The commits selected in Commits, if any are, and what's changed since the last review, or since
+// threads were last sent, if that's known, each with the threads its diffs have.
+export interface ThreadsIn {
+  commits?: InCommits | undefined;
+  since?: InCommits | undefined;
+}
+
 // A thread of the pull request, as the sidebar lists it: the path of its file here, or where that
 // isn't here, on GitHub, where it's placed here, once it is, and in the diffs of the commits selected,
 // if they have its line, the lines it's listed at, if it's on any, and the file whose diff shows it,
@@ -51,15 +58,22 @@ const groupsOf: Record<Version, readonly GroupName[]> = {
   mergeBase: ["committed"],
 };
 
-// The file whose diff has the line, as a group lists it, if one does: for one of the merge base, only
-// where the branch's diffs go from that.
-function fileOf(target: CommentTarget, opens: Opens): FileInto | undefined {
+// The file whose diff has the line, as a group lists it, of those that may, if one does: for one of the
+// merge base, only where the branch's diffs go from that.
+function fileOf(
+  target: CommentTarget,
+  opens: Opens,
+  mayList: (group: GroupName) => boolean = () => true,
+): FileInto | undefined {
   if (target.base !== undefined && target.base.commit !== opens.from) {
     return undefined;
   }
 
   const { path } = target;
-  const group = groupsOf[versionOf(target)].find((name) => opens[name].includes(path));
+
+  const group = groupsOf[versionOf(target)].find(
+    (name) => mayList(name) && opens[name].includes(path),
+  );
 
   if (group === undefined) {
     return undefined;
@@ -113,23 +127,62 @@ function linesOf({ on, change }: LinesPlace): CommentTarget[] {
   ];
 }
 
+// The file whose diff shows how the lines of the thread with the ID have changed here, where they have,
+// and what's selected in Commits shows the thread without that: of what's changed since the last
+// review, or else of the uncommitted changes, where it's those that changed them, or else of the
+// branch's.
+function fileChanged(
+  id: string,
+  place: ThreadPlace | undefined,
+  opens: Opens,
+  { commits, since }: ThreadsIn,
+): FileInto | undefined {
+  if (place?.kind !== "lines" || place.change === undefined || place.change.by === "unpulled") {
+    return undefined;
+  }
+
+  const isUncommitted = place.change.by === "uncommitted";
+
+  const isShown =
+    commits?.places.get(id)?.isChanged === true || (isUncommitted && opens.now === undefined);
+
+  if (isShown) {
+    return undefined;
+  }
+
+  const inSince = since?.places.get(id);
+
+  if (inSince?.isChanged === true) {
+    return { group: "committed", path: inSince.path, shows: "sinceReview" };
+  }
+
+  const [file] = linesOf(place).flatMap(
+    (target) => fileOf(target, opens, (group) => (group !== "committed") === isUncommitted) ?? [],
+  );
+
+  return file && isUncommitted ? { ...file, shows: "uncommitted" } : file;
+}
+
 function listedAt(
   thread: PullThread,
   place: ThreadPlace | undefined,
   opens: Opens | undefined,
-  commits: InCommits | undefined,
+  shown: ThreadsIn,
 ): ListedThread {
   const elsewhere = place?.kind === "nowhere" ? place.path : null;
   const targets = place?.kind === "lines" ? linesOf(place) : [];
   const [target] = targets;
+  const { commits } = shown;
   const inCommits = commits?.places.get(thread.id);
 
   const files =
     opens === undefined
       ? []
-      : [fileNow(targets, inCommits, opens), ...targets.map((each) => fileOf(each, opens))].flatMap(
-          (file) => file ?? [],
-        );
+      : [
+          fileChanged(thread.id, place, opens, shown),
+          fileNow(targets, inCommits, opens),
+          ...targets.map((each) => fileOf(each, opens)),
+        ].flatMap((file) => file ?? []);
 
   return {
     thread,
@@ -159,17 +212,17 @@ export function placeOf(listed: ListedThread): FilePlace {
 }
 
 // The pull request's threads, as the sidebar lists them, by where each is here, by its ID, and the
-// files the groups list, once they are, and where it is in the commits selected in Commits, if any
-// are: by file, by its path, and in the order of the file's lines, those on none last, and on one line
-// in the order they were started.
+// files the groups list, once they are, and where it is in the commits selected in Commits, and in what's
+// changed since the last review: by file, by its path, and in the order of the file's lines, those on
+// none last, and on one line in the order they were started.
 export function listedThreads(
   threads: readonly PullThread[],
   places: ReadonlyMap<string, ThreadPlace>,
   opens?: Opens,
-  commits?: InCommits,
+  shown: ThreadsIn = {},
 ): ListedThread[] {
   return threads
-    .map((thread) => listedAt(thread, places.get(thread.id), opens, commits))
+    .map((thread) => listedAt(thread, places.get(thread.id), opens, shown))
     .toSorted(
       (one, other) =>
         byText(one.path, other.path) ||
@@ -177,6 +230,11 @@ export function listedThreads(
         (one.target?.line ?? 0) - (other.target?.line ?? 0) ||
         startedAt(one.thread) - startedAt(other.thread),
     );
+}
+
+// Whether the lines of any of the threads, by where each is here, have changed.
+export function hasChanged(places: ReadonlyMap<string, ThreadPlace>): boolean {
+  return [...places.values()].some((place) => place.kind === "lines" && place.change !== undefined);
 }
 
 // Whether keys have a thread to visit.

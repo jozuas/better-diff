@@ -89,6 +89,9 @@ export function lastSince(
 // The panel's.
 export const LastSinceContext = createContext<ReviewMade["how"] | undefined>(undefined);
 
+// The changes since the last review, as the panel's read them, whether or not they're selected.
+export const SinceReadContext = createContext<SinceReview | null | undefined>(undefined);
+
 // The review that the committed files the view shows changed since, if they're those, whose diffs go to
 // the worktree as it is, whether or not what they change is committed.
 export const SinceReviewContext = createContext<ReviewMade | undefined>(undefined);

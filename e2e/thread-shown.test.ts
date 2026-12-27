@@ -1,14 +1,27 @@
-import { runGit } from "../test/repository";
-import { commitFile, fact, showTab } from "./commits";
+import { runGit, writeFile } from "../test/repository";
+import {
+  commitBar,
+  commitFile,
+  commitRow,
+  committedBars,
+  fact,
+  shortOf,
+  showTab,
+  sinceReviewBar,
+} from "./commits";
+import { askAbout, openDiscussed } from "./discussed";
 import { expect, test } from "./fixtures";
 import { heading, hunkBar } from "./keyboard";
 import { changeLines } from "./numbered";
 import { box, line } from "./panel";
 import { openOverview, openPullOf, paragraphs, pullBar } from "./pull-overview";
+import { agentItem } from "./review";
+import { changedBars } from "./since-review";
 import {
   answerGitHub,
   buttonIn,
   onSide,
+  pressOnRow,
   pullIn,
   showPull,
   threadBy,
@@ -98,4 +111,72 @@ test("COMMITS's heading, and the pull request's bar in its tab, show the overvie
   await expect(state).not.toBeInViewport();
   await commits.click();
   await expect(state).toBeInViewport();
+});
+
+test("a thread whose line has changed here shows with the change, from its row and with T, though what's selected in Commits shows it without: in the uncommitted changes, in those since it was sent to an agent, or once that's committed, in all the branch's", async ({
+  agents,
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await askAbout(repository, pullRequest);
+  const thread = threadOf(page, "bob");
+  const branch = heading(page, "COMMITS (2)");
+
+  writeFile(repository, "a.txt", "kept\nalpha\nBravo\ncharlie\ndelta\n");
+  await openDiscussed(page, app, pull);
+  await branch.click();
+  await expect(line(page, "Bravo")).toHaveCount(0);
+  await showPull(page);
+  await threadRow(page, "bob").click();
+
+  await expect(line(page, "Bravo")).toBeVisible();
+  await expect(thread).toBeInViewport();
+
+  await showTab(page, "Commits");
+  await branch.click();
+  await expect(line(page, "Bravo")).toHaveCount(0);
+  await page.keyboard.press("t");
+
+  await expect(thread).toBeFocused();
+  await expect(line(page, "Bravo")).toBeVisible();
+
+  await agents.start("Fixer");
+  await showPull(page);
+  await pressOnRow(page, "bob", "Send to agent");
+  await agentItem(page, "Fixer").click();
+  await expect(threadRow(page, "bob")).toContainText("Fixer");
+  writeFile(repository, "a.txt", "kept\nalpha\nBravo, quietly\ncharlie\ndelta\n");
+  await showTab(page, "Commits");
+  await branch.click();
+  await expect(sinceReviewBar(page)).toHaveCount(0);
+  await showPull(page);
+  await threadRow(page, "bob").click();
+
+  await expect(sinceReviewBar(page)).toHaveText(/^Since the threads sent /u);
+  await expect(changedBars(page)).toHaveText([/a\.txt/u]);
+  await expect(line(page, "Bravo, quietly")).toBeVisible();
+  await expect(thread).toBeInViewport();
+});
+
+test("a thread whose line a commit here has changed shows with the change in all the branch's changes, though the commit it's on is selected", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await askAbout(repository, pullRequest);
+
+  commitFile(repository, "a.txt", "kept\nalpha\nBravo\ncharlie\ndelta\n", "Quieten bravo");
+  await openDiscussed(page, app, pull);
+  await commitRow(page, "COMMITS (3)", "Shout bravo").click();
+  await expect(commitBar(page, shortOf(repository, "HEAD~1"))).toBeVisible();
+  await expect(line(page, "BRAVO")).toBeVisible();
+  await page.keyboard.press("t");
+
+  await expect(threadOf(page, "bob")).toBeFocused();
+  await expect(line(page, "Bravo")).toBeVisible();
+  await expect(commitBar(page, shortOf(repository, "HEAD~1"))).toHaveCount(0);
+  await expect(committedBars(page)).toHaveText([/a\.txt/u]);
 });

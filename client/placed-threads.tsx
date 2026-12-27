@@ -6,10 +6,11 @@ import { useContext, useLayoutEffect, useMemo, useState } from "react";
 import { branchReviewRpc } from "../shared/branch-review";
 import type { PullRequest } from "../shared/pull-request";
 import { threadPlacesRpc, threadsBetweenRpc } from "../shared/pull-threads";
-import type { PullThread } from "../shared/pull-threads";
+import type { PullThread, ThreadPlace } from "../shared/pull-threads";
 import { Announced } from "./announced";
 import { branchQuery } from "./branch-query";
 import { reviewBaseOf } from "./branch-review";
+import { betweenReviews } from "./committed-files";
 import type { GivenBases } from "./comparison";
 import { KeyboardFocusContext } from "./focus";
 import type { CommentKey } from "./focus-into";
@@ -22,6 +23,7 @@ import type { PullThreads } from "./pull-context";
 import { inCommitsQuery, placesQuery } from "./pull-queries";
 import {
   foldedOf,
+  hasChanged,
   hasVisits,
   listedThreads,
   threadKey,
@@ -33,6 +35,7 @@ import { KeptRepliesContext, repliedTo } from "./replying";
 import type { Replying } from "./replying";
 import type { ReviewKeys } from "./review-keys";
 import type { Opens } from "./review-list";
+import { SinceReadContext } from "./since-review";
 import { resolvingSaid } from "./thread-listing";
 import { revealer } from "./visiting";
 import type { Revealing } from "./visiting";
@@ -98,6 +101,21 @@ function useInCommits({
   return data ?? undefined;
 }
 
+// Where the diffs of what's changed since the last review have each of the threads, once it's known,
+// while one of those has changed here, which they may show.
+function useInSince(
+  { directory, hideWhitespace }: Pick<PlacedThreadsProps, "directory" | "hideWhitespace">,
+  places: ReadonlyMap<string, ThreadPlace>,
+): InCommits | undefined {
+  const { read } = useContext(PullReadContext);
+  const since = useContext(SinceReadContext);
+  const ask = useRpc(threadsBetweenRpc);
+  const between = hasChanged(places) ? betweenReviews(since) : undefined;
+  const { data } = useQuery(inCommitsQuery(directory, read, { between }, hideWhitespace, ask));
+
+  return data ?? undefined;
+}
+
 // The pull request's threads where they are here, for the diffs in it to show under their lines, and
 // the sidebar to list. A resolved one is folded until it's unfolded, but while a reply is pending to
 // it, or being written, and has the unchanged lines it's on show only then, or once the sidebar's shown it there, or it's
@@ -107,7 +125,8 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
   const { pullRequest, read, onResolve } = useContext(PullReadContext);
   const focus = useContext(KeyboardFocusContext);
   const places = usePlaces(props);
-  const inCommits = useInCommits(props);
+  const commits = useInCommits(props);
+  const since = useInSince(props, places);
   const kept = useContext(KeptRepliesContext);
   const page = read?.url;
   const replied = useMemo(() => repliedTo(kept, page, replying), [kept, page, replying]);
@@ -119,8 +138,8 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
   const threads = read?.threads;
 
   const listed = useMemo(
-    () => listedThreads(threads ?? [], places, opens, inCommits),
-    [threads, places, opens, inCommits],
+    () => listedThreads(threads ?? [], places, opens, { commits, since }),
+    [threads, places, opens, commits, since],
   );
 
   const latest = useLatest({ onOpen, pullRequest, onResolve, listed });

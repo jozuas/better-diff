@@ -213,6 +213,8 @@ const placeBetween = z.object({
   path: z.string(),
   side: z.enum(["old", "new"]),
   line: lineNumber,
+  // Whether the diff changes any of the thread's lines, from as it was made on them.
+  isChanged: z.boolean(),
 });
 
 export type PlaceBetween = z.infer<typeof placeBetween>;

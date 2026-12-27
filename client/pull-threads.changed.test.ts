@@ -5,8 +5,8 @@ import { mergeBase } from "../test/merge-base";
 import { pullThread } from "../test/pull-threads";
 import type { CommentTarget } from "./comments";
 import type { FileInto } from "./focus-into";
-import { listedThreads, placeOf, threadsOnLines } from "./pull-threads";
-import type { InCommits } from "./pull-threads";
+import { hasChanged, listedThreads, placeOf, threadsOnLines } from "./pull-threads";
+import type { ThreadsIn } from "./pull-threads";
 import type { Opens, OpensNow } from "./review-list";
 
 function inWorktree(line: number): CommentTarget {
@@ -21,11 +21,16 @@ function inBase(line: number): CommentTarget {
   return { path: "a.txt", side: "old", line, base: mergeBase };
 }
 
-// Where a thread is that was on a line changed since, with what has its place.
-function changedTo(instead: CommentTarget[], still: CommentTarget[] = []): ThreadPlace {
+// Where a thread is that was on a line changed since, with what has its place, and what changed it, if
+// that's known.
+function changedTo(
+  instead: CommentTarget[],
+  still: CommentTarget[] = [],
+  by: ThreadChange["by"] = null,
+): ThreadPlace {
   const change: ThreadChange = {
     how: "changed",
-    by: null,
+    by,
     instead,
     was: [{ text: "a", isKept: false }],
   };
@@ -44,12 +49,12 @@ const files: Opens = {
 const uncommitted = { group: "modified", path: "a.txt" };
 
 // The threads, by their IDs, as the sidebar lists them, with where each is.
-function listedAt(places: Record<string, ThreadPlace>, opens = files, commits?: InCommits) {
+function listedAt(places: Record<string, ThreadPlace>, opens = files, shown?: ThreadsIn) {
   return listedThreads(
     Object.keys(places).map((id) => pullThread({ id })),
     new Map(Object.entries(places)),
     opens,
-    commits,
+    shown,
   );
 }
 
@@ -57,7 +62,9 @@ test("a thread on a line changed since is listed at what's in its place, in the 
   const instead = [inWorktree(5), inHead(4)];
   const listed = listedAt({ t1: changedTo(instead) });
 
-  expect(listed).toMatchObject([{ path: "a.txt", target: instead[0], file: uncommitted }]);
+  expect(listed).toMatchObject([
+    { path: "a.txt", target: instead[0], file: { group: "committed", path: "a.txt" } },
+  ]);
   expect(threadsOnLines(listed, new Set()).map(({ target }) => target)).toStrictEqual(instead);
   expect(listedAt({ t1: changedTo([inHead(4)], [inBase(9)]) })[0]?.target).toStrictEqual(inBase(9));
 });
@@ -109,7 +116,7 @@ function shownWith(
     places: new Map(inCommit === undefined ? [] : [["t1", inCommit]]),
   };
 
-  return listedAt({ t1: place }, opens, commits)[0]?.file;
+  return listedAt({ t1: place }, opens, { commits })[0]?.file;
 }
 
 function on(...targets: CommentTarget[]): ThreadPlace {
@@ -142,7 +149,7 @@ test("a thread stays in the changes since the last review, while those show, whe
 });
 
 test("a thread stays in the diff of the commit selected where that has its line, at the path the commit has the file at", () => {
-  const place = { path: "b.txt", side: "old", line: 7 } as const;
+  const place = { path: "b.txt", side: "old", line: 7, isChanged: false } as const;
   const nowhere: ThreadPlace = { kind: "nowhere", why: "gone", path: null };
   const shown = { group: "committed", path: "b.txt", shows: commit };
 
@@ -157,14 +164,126 @@ test("a thread stays in the diff of the commit selected where that has its line,
 });
 
 test("a thread is known by where it is in the commits selected only while those have it", () => {
-  const place = { path: "a.txt", side: "old", line: 7 } as const;
+  const place = { path: "a.txt", side: "old", line: 7, isChanged: false } as const;
 
   const commits = { between, places: new Map([["t1", place]]) };
 
-  const listed = listedAt({ t1: on(inWorktree(5)), t2: on(inWorktree(6)) }, files, commits);
+  const listed = listedAt({ t1: on(inWorktree(5)), t2: on(inWorktree(6)) }, files, { commits });
 
   expect(listed.map(({ inCommits }) => inCommits)).toStrictEqual([
     { ...place, between },
     undefined,
   ]);
+});
+
+// Where a thread's line was, in HEAD, and what has its place now, once it's changed so.
+function changedBy(by: ThreadChange["by"], line = 5): ThreadPlace {
+  return by === "uncommitted"
+    ? changedTo([inWorktree(line)], [inHead(line)], by)
+    : changedTo([inWorktree(line), inHead(line)], [], by);
+}
+
+// What the diffs of the commits selected, or of what's changed since the last review, have of the thread.
+function having(isChanged: boolean, path = "a.txt") {
+  return { between, places: new Map([["t1", { path, side: "old" as const, line: 7, isChanged }]]) };
+}
+
+const listing = ["a.txt", "b.txt"];
+
+// What each is once selected in Commits.
+const selections = {
+  uncommitted: undefined,
+  commits: { selected: "commits", files: listing, between: undefined },
+  sinceReview: { selected: "sinceReview", files: listing, between: undefined },
+  commit: { selected: commit, files: listing, between },
+} as const;
+
+type Selecting = keyof typeof selections;
+
+// The file whose diff the thread opens in, with that selected.
+function opensIn(place: ThreadPlace, selected: Selecting, shown: ThreadsIn, opens = files) {
+  return listedAt({ t1: place }, { ...opens, now: selections[selected] }, shown)[0]?.file;
+}
+
+const inSince = { group: "committed", path: "a.txt", shows: "sinceReview" };
+const inBranch = { group: "committed", path: "a.txt", shows: "commits" };
+
+test.each<[Selecting, ThreadChange["by"]]>([
+  ["commits", "uncommitted"],
+  ["commits", "unpushed"],
+  ["commits", null],
+  ["commit", "uncommitted"],
+  ["commit", "unpushed"],
+  ["sinceReview", "uncommitted"],
+  ["uncommitted", "unpushed"],
+])(
+  "with %s selected, which don't show how a thread's line changed, %s, it opens in the changes since the last review that do, at the path those have its file at",
+  (selected, by) => {
+    const shown = { commits: having(false), since: having(true, "moved.txt") };
+
+    expect(opensIn(changedBy(by), selected, shown)).toStrictEqual({
+      ...inSince,
+      path: "moved.txt",
+    });
+  },
+);
+
+test.each<Selecting>(["commits", "commit", "sinceReview"])(
+  "with %s selected, a thread whose line uncommitted changes changed opens in those where the changes since the last review don't show it",
+  (selected) => {
+    const shown = { ...uncommitted, shows: "uncommitted" };
+
+    expect(opensIn(changedBy("uncommitted"), selected, {})).toStrictEqual(shown);
+    expect(
+      opensIn(changedBy("uncommitted"), selected, { commits: having(false), since: having(false) }),
+    ).toStrictEqual(shown);
+  },
+);
+
+test.each<Selecting>(["uncommitted", "commits", "commit", "sinceReview"])(
+  "with %s selected, a thread whose line commits here changed opens in the branch's diff where the changes since the last review don't show it",
+  (selected) => {
+    expect(opensIn(changedBy("unpushed"), selected, { since: having(false) })).toStrictEqual(
+      inBranch,
+    );
+    expect(opensIn(changedBy(null), selected, {})).toStrictEqual(inBranch);
+  },
+);
+
+test("a thread stays where what's selected shows how its line changed: the uncommitted changes, or the commits, though the changes since the last review do too", () => {
+  const since = having(true);
+
+  expect(opensIn(changedBy("uncommitted"), "uncommitted", { since })).toStrictEqual(uncommitted);
+  expect(opensIn(changedBy("unpushed"), "commit", { commits: having(true), since })).toStrictEqual({
+    group: "committed",
+    path: "a.txt",
+    shows: commit,
+  });
+});
+
+test("a thread on a line that hasn't changed, or that only commits on GitHub change, stays where it shows", () => {
+  const since = having(true);
+
+  expect(opensIn(on(inHead(5), inWorktree(5)), "commits", { since })).toStrictEqual(inBranch);
+  expect(opensIn(changedBy("unpulled"), "commits", { since })).toStrictEqual(inBranch);
+});
+
+test("a thread whose changed line none of the groups that would show it lists opens where it shows", () => {
+  const { committed, ...worktree } = files;
+  const none = { modified: [], untracked: [], staged: [], committed };
+
+  expect(opensIn(changedBy("uncommitted"), "commits", {}, { ...files, ...none })).toStrictEqual(
+    inBranch,
+  );
+  expect(
+    opensIn(changedBy("unpushed"), "uncommitted", {}, { ...worktree, committed: [] }),
+  ).toStrictEqual(uncommitted);
+});
+
+test("threads have changed once one of them is on lines that have", () => {
+  const nowhere: ThreadPlace = { kind: "nowhere", why: "gone", path: null };
+  const still = { t1: on(inHead(5)), t2: nowhere };
+
+  expect(hasChanged(new Map(Object.entries(still)))).toBe(false);
+  expect(hasChanged(new Map(Object.entries({ ...still, t3: changedBy(null) })))).toBe(true);
 });

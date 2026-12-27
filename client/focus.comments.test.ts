@@ -271,3 +271,19 @@ test("a comment, a thread and a reply of the same ID each take focus as themselv
 
   expect(done).toStrictEqual(["thread", "open", "reply", "comment"]);
 });
+
+test("keys open the file of a comment the view shows, where it's to show something else selected in Commits, and otherwise move focus to it at once", () => {
+  const { done, focus, named, open } = commented();
+  const committed = { group: "committed", path: "a" } as const;
+
+  focus.shown({ group: "committed" }, "commits");
+  focus.addComment("thread:t1", named("thread"));
+  focus.toComment("thread:t1", { ...committed, shows: "sinceReview" }, open);
+
+  expect(done).toStrictEqual(["open"]);
+
+  focus.toComment("thread:t1", { ...committed, shows: "commits" }, open);
+  focus.toComment("thread:t1", file, open);
+
+  expect(done).toStrictEqual(["open", "thread", "thread"]);
+});
