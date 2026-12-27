@@ -32,6 +32,9 @@ function targets(open: boolean, comparable = true, tabbed = true, pending = true
         toGroup: (...into: unknown[]) => {
           done.push(`into ${JSON.stringify(into)}`);
         },
+        abandon: () => {
+          done.push("move focus nowhere else");
+        },
       },
       sidebar: {
         show: (tab: SidebarTab) => {
@@ -278,12 +281,15 @@ test("the keys B, H and R do nothing while there's nothing to compare, nor show 
   expect(done).toStrictEqual(["pick base", "pick head", "swap"]);
 });
 
-test.each([true, false])(
-  "the key A anywhere in the panel opens the review, and with no comment pending does nothing, and the page hears it (pending: %s)",
-  (pending) => {
+test.each<[boolean, string[]]>([
+  [true, ["open the review", "move focus nowhere else"]],
+  [false, ["open the review"]],
+])(
+  "the key A anywhere in the panel opens the review, which then has focus, and with no comment pending does nothing, and the page hears it (pending: %s)",
+  (pending, does) => {
     const { done, targets: panel } = targets(false, true, true, pending);
 
-    expect([panelCommand("review", panel), done]).toStrictEqual([pending, ["open the review"]]);
+    expect([panelCommand("review", panel), done]).toStrictEqual([pending, does]);
   },
 );
 

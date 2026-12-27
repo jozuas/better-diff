@@ -202,6 +202,29 @@ test("focus stays on a comment another place in the diff shows, at once, or else
   expect(done).toStrictEqual(["first", "second"]);
 });
 
+test("focus waits for what's being written until it shows, or focus moves elsewhere, and for nothing else meanwhile", () => {
+  const { focus, named, open } = commented();
+
+  expect(focus.isAwaited("draft")).toBe(false);
+
+  focus.stayOnComment("draft");
+
+  expect([focus.isAwaited("draft"), focus.isAwaited(1)]).toStrictEqual([true, false]);
+
+  focus.addComment("draft", named("draft"));
+
+  expect(focus.isAwaited("draft")).toBe(false);
+
+  focus.backToComment("draft");
+  focus.abandon();
+
+  expect(focus.isAwaited("draft")).toBe(false);
+
+  focus.toFile(file, open);
+
+  expect(focus.isAwaited("draft")).toBe(false);
+});
+
 test("a comment no longer shown takes focus no more, and its file is opened to show it", () => {
   const { done, focus, named, open } = commented();
 

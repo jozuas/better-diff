@@ -7,6 +7,7 @@ import type { TextInput as NativeTextInput } from "react-native";
 
 import { useCaretAtEnd } from "./caret";
 import { isComposing } from "./comments";
+import { KeyboardFocusContext } from "./focus";
 import { FontSizesContext } from "./fonts";
 import { caretAtEnd, handled, heard } from "./key-events";
 import type { Hint } from "./key-hints";
@@ -67,8 +68,9 @@ interface MessageBoxProps {
 
 // The review's message: what an agent's asked with it, which Paseo's own diff asks where it's left
 // empty, or the text it has on the pull request it's posted to, with focus, and the caret at its end,
-// once the review opens. Enter presses the review's first button, as Paseo's message box sends a
-// message, and leaves focus here, and ↓ with the caret at its end moves focus on under it.
+// once the review opens, unless it opens for what's being written in it. Enter presses the review's
+// first button, as Paseo's message box sends a message, and leaves focus here, and ↓ with the caret
+// at its end moves focus on under it.
 export function MessageBox({
   message,
   label,
@@ -81,6 +83,7 @@ export function MessageBox({
   theme,
 }: MessageBoxProps): ReactElement {
   const styles = useStyles(theme);
+  const { isAwaited } = useContext(KeyboardFocusContext);
   const id = useId();
   const input = useRef<NativeTextInput>(null);
   const [focused, setFocused] = useState(false);
@@ -114,7 +117,7 @@ export function MessageBox({
         placeholder={hint}
         placeholderTextColor={theme.colors.foregroundMuted}
         multiline
-        autoFocus
+        autoFocus={!isAwaited("draft")}
         value={message}
         onChangeText={onMessage}
         onFocus={() => {

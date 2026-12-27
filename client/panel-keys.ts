@@ -37,7 +37,7 @@ export interface SidebarTargets {
 
 // What keys anywhere in the panel act on.
 interface PanelTargets {
-  focus: Pick<KeyboardFocus, "toSidebar" | "toGroup">;
+  focus: Pick<KeyboardFocus, "toSidebar" | "toGroup" | "abandon">;
   find: FindTargets;
   compare: CompareTargets;
   sidebar: SidebarTargets;
@@ -97,9 +97,9 @@ function picking(picked: Picking) {
 // selected there, P shows the pull request, with focus where it last was there, S hides the sidebar
 // or shows it again, ⌘F opens the find bar, ⌘G and ⇧⌘G move from match to match while it's open, B
 // and H open the base's picker and the head's, showing Commits, which has the bar they open under, R
-// swaps the two, [ and ] go to the older commit and the newer one, A opens the review, N and ⇧N move
-// from comment to comment pending, T and ⇧T from thread to unresolved thread, and ⇧G asks which agent
-// to send those to.
+// swaps the two, [ and ] go to the older commit and the newer one, A opens the review, which then has
+// focus rather than what that was to move to, N and ⇧N move from comment to comment pending, T and ⇧T
+// from thread to unresolved thread, and ⇧G asks which agent to send those to.
 const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boolean> = {
   filter: ({ focus, sidebar }) => {
     sidebar.show("files");
@@ -127,7 +127,15 @@ const panelCommands: Record<CommandIn<"panel">, (targets: PanelTargets) => boole
   swap: ({ compare }) => compare.swap(),
   olderCommit: stepping(1),
   newerCommit: stepping(-1),
-  review: ({ review }) => review.open(),
+  review: ({ focus, review }) => {
+    const opened = review.open();
+
+    if (opened) {
+      focus.abandon();
+    }
+
+    return opened;
+  },
   nextComment: ({ review }) => review.step(1),
   previousComment: ({ review }) => review.step(-1),
   nextThread: ({ review }) => review.stepThread(1),

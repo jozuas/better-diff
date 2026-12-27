@@ -66,6 +66,8 @@ export interface KeyboardFocus extends TabFocus, RowFocus {
   // Moves focus to it so at once while a diff shows it, and says whether one does, or else once one
   // does.
   stayOnComment: (key: CommentKey) => boolean;
+  // Whether focus waits to move to it, once it shows.
+  isAwaited: (key: CommentKey) => boolean;
   // Moves focus to the bar after the one at the place, 1, or before it, -1, and shows it. Past the
   // view's last bar, or before its first, while it crosses files, opens the next file, with focus
   // on its bar, or the one before, with focus on its last bar once it shows.
@@ -283,6 +285,7 @@ export function keyboardFocus(): KeyboardFocus {
     },
     backToComment,
     stayOnComment,
+    isAwaited: (key) => pending?.bar === "comment" && pending.key === key,
     toBarBy: (at, step) => {
       const shown = inOrder(stops);
       const index = indexIn(shown, at);
