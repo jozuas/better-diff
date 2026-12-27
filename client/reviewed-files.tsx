@@ -9,7 +9,7 @@ import { markRpc } from "../shared/snapshots";
 import type { Where } from "./apply";
 import type { Committed } from "./committed-files";
 import type { GroupName, Repositories } from "./groups";
-import { markedFiles, markingFiles, MarksContext, pressReviewed } from "./marks";
+import { lapsedFiles, markedFiles, markingFiles, MarksContext, pressReviewed } from "./marks";
 import type { MarkedRead } from "./reviewed-query";
 import { shownFileKey } from "./shown-diffs";
 import { useLatest } from "./web";
@@ -39,10 +39,12 @@ export function ReviewedFiles({ children, ...props }: ReviewedFilesProps): React
   const marking = useMemo(() => markingFiles(), []);
   const files = useSyncExternalStore(marking.subscribe, marking.files);
 
-  const marked = useMemo(
-    () => markedFiles({ marked: read.marked, marks: review.marks, marking: files }, committed),
-    [read.marked, review.marks, files, committed],
-  );
+  const { marked, lapsed } = useMemo(() => {
+    const now = { marked: read.marked, asked: read.asked, marks: review.marks, marking: files };
+    const all = markedFiles(now, committed);
+
+    return { marked: all, lapsed: lapsedFiles(now, all) };
+  }, [read.marked, read.asked, review.marks, files, committed]);
 
   const latest = useLatest({ ...props, marked, toast: useToast(), mark: useRpc(markRpc) });
 
@@ -80,7 +82,7 @@ export function ReviewedFiles({ children, ...props }: ReviewedFilesProps): React
     [latest, marking],
   );
 
-  const marks = useMemo(() => ({ marked, toggle }), [marked, toggle]);
+  const marks = useMemo(() => ({ marked, lapsed, toggle }), [marked, lapsed, toggle]);
 
   return <MarksContext value={marks}>{children}</MarksContext>;
 }

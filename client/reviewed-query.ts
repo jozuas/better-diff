@@ -12,9 +12,11 @@ import type { SinceReviewRead } from "./since-review";
 
 type ReviewedRead = RpcOutput<typeof reviewedRpc>;
 
-// What's read of what's been reviewed, with which reviews it was read of.
+// What's read of what's been reviewed, with which reviews and marks it was read of.
 export interface ReviewedData extends ReviewedRead {
   reviews: string;
+  // The paths of the files marked when it was read.
+  asked: string[];
 }
 
 interface ReviewedQuery {
@@ -44,6 +46,7 @@ export function reviewedQuery(
               since,
               marked,
               reviews: key,
+              asked: marks.map(({ path }) => path),
             };
           },
   };
@@ -64,6 +67,8 @@ export function sinceOf(
 // as they are, rather than of those before them while they're read again.
 export interface MarkedRead {
   marked: Marked | undefined;
+  // The paths of the files marked when they were read.
+  asked: readonly string[];
   latest: boolean;
   // The tree kept that what's changed since the last review goes from, if one is.
   kept: string | undefined;
@@ -72,6 +77,7 @@ export interface MarkedRead {
 export function markedReadOf(data: ReviewedData | undefined, isPlaceholder: boolean): MarkedRead {
   return {
     marked: data?.marked,
+    asked: data?.asked ?? [],
     latest: data !== undefined && !isPlaceholder,
     kept: data?.since?.kept,
   };

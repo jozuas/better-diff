@@ -62,7 +62,7 @@ test("sending a review marks no file as reviewed, and leaves those that are, and
   writeFile(repository, "new.txt", "new\nnewer\n");
   runGit(repository, ["add", "new.txt"]);
 
-  await expect(heading(page, "STAGED FILES (1)")).toBeVisible();
+  await expect(heading(page, "STAGED FILES (1), 0 of 1 reviewed")).toBeVisible();
   await expect(reviewedCheck(page, "STAGED FILES (1)", "new.txt")).toHaveCount(0);
 
   await showTab(page, "Commits");

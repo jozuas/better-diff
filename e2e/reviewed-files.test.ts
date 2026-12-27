@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { runGit, writeFile } from "../test/repository";
 import {
   branchOff,
@@ -11,9 +14,10 @@ import {
 } from "./commits";
 import { expect, test } from "./fixtures";
 import { fileBar, heading, headingOf, hunkBar, staged, status } from "./keyboard";
+import { countSent, requestOf } from "./messages";
 import { button, findInput, line, openFile, openFind } from "./panel";
 import { changeAAndB } from "./review";
-import { reviewedBox, reviewedCheck } from "./reviewed";
+import { lapsedDot, reviewedBox, reviewedCheck } from "./reviewed";
 
 test("the checkbox in a file's bar marks it as reviewed: only its bar shows among its group's, its row has a check, and its group's heading says how many are, until it's unmarked", async ({
   app,
@@ -37,7 +41,7 @@ test("the checkbox in a file's bar marks it as reviewed: only its bar shows amon
   await expect(line(page, "TWO")).toBeVisible();
   await expect(reviewedCheck(page, "MODIFIED FILES (2)", "a.txt")).toBeVisible();
   await expect(reviewedCheck(page, "MODIFIED FILES (2)", "b.txt")).toHaveCount(0);
-  await expect(heading(page, "MODIFIED FILES (2), 1 reviewed")).toBeVisible();
+  await expect(heading(page, "MODIFIED FILES (2), 1 of 2 reviewed")).toBeVisible();
 
   await reviewedBox(page, "MODIFIED a.txt").click();
 
@@ -122,7 +126,7 @@ test("V marks the file whose row, bar, hunk or lines have focus as reviewed, and
 
   await expect(fileBar(page, "MODIFIED b.txt")).toBeFocused();
   await expect(line(page, "TWO")).toHaveCount(0);
-  await expect(heading(page, "MODIFIED FILES (2), 2 reviewed")).toBeVisible();
+  await expect(heading(page, "MODIFIED FILES (2), 2 of 2 reviewed")).toBeVisible();
 
   await page.keyboard.press("v");
 
@@ -148,7 +152,7 @@ test("V in the row of one of the files selected marks each of them as reviewed, 
   await expect(line(page, "THREE")).toBeVisible();
   await page.keyboard.press("v");
 
-  await expect(heading(page, "MODIFIED FILES (3), 2 reviewed")).toBeVisible();
+  await expect(heading(page, "MODIFIED FILES (3), 2 of 3 reviewed")).toBeVisible();
   await expect(reviewedCheck(page, "MODIFIED FILES (3)", "a.txt")).toHaveCount(0);
 
   await page.keyboard.press("v");
@@ -190,6 +194,46 @@ test("a file marked as reviewed stays marked as it's staged, committed and amend
   commitFile(repository, "a.txt", "kept\nalpha\nBravo\ncharlie\n", "Don't");
 
   await expect(reviewedBox(page, "COMMITTED a.txt")).toBeChecked();
+});
+
+test("a file that has changed since it was marked as reviewed has a hollow dot where its check was, and doesn't count as reviewed, until it's marked again or put back", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const kept = countSent(page, requestOf("review.change"));
+
+  changeAAndB(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (2)", "a.txt");
+  await reviewedBox(page, "MODIFIED a.txt").click();
+  await expect(heading(page, "MODIFIED FILES (2), 1 of 2 reviewed")).toBeVisible();
+  await expect.poll(kept).toBe(1);
+  await expect(lapsedDot(page, "MODIFIED FILES (2)", "a.txt")).toHaveCount(0);
+
+  const marked = readFileSync(join(repository, "a.txt"), "utf8");
+
+  writeFile(repository, "a.txt", `${marked}more\n`);
+
+  await expect(lapsedDot(page, "MODIFIED FILES (2)", "a.txt")).toBeVisible();
+  await expect(reviewedCheck(page, "MODIFIED FILES (2)", "a.txt")).toHaveCount(0);
+  await expect(lapsedDot(page, "MODIFIED FILES (2)", "b.txt")).toHaveCount(0);
+  await expect(heading(page, "MODIFIED FILES (2), 0 of 2 reviewed")).toBeVisible();
+
+  writeFile(repository, "a.txt", marked);
+
+  await expect(reviewedCheck(page, "MODIFIED FILES (2)", "a.txt")).toBeVisible();
+  await expect(lapsedDot(page, "MODIFIED FILES (2)", "a.txt")).toHaveCount(0);
+
+  writeFile(repository, "a.txt", `${marked}more\n`);
+  await expect(lapsedDot(page, "MODIFIED FILES (2)", "a.txt")).toBeVisible();
+  await expect(line(page, "more")).toBeVisible();
+  await reviewedBox(page, "MODIFIED a.txt").click();
+
+  await expect(reviewedCheck(page, "MODIFIED FILES (2)", "a.txt")).toBeVisible();
+  await expect(lapsedDot(page, "MODIFIED FILES (2)", "a.txt")).toHaveCount(0);
+  expect(status(repository)).toBe(" M a.txt\n M b.txt\n");
 });
 
 test("the files marked as reviewed are once Paseo reloads, and on the host's other clients, which show them as they're marked", async ({

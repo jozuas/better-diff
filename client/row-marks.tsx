@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { Text, View } from "react-native";
 import type { TextStyle } from "react-native";
 
+import type { Reviewed } from "./marks";
 import { pendingLabel } from "./review-list";
 import type { SidebarStyles as Styles } from "./sidebar-styles";
 
@@ -23,21 +24,30 @@ export function Pending({ count, styles, theme }: PendingProps): ReactElement | 
   );
 }
 
-interface ReviewedCheckProps {
-  reviewed: boolean | undefined;
+interface ReviewedMarkProps {
+  reviewed: Reviewed | undefined;
   styles: Styles;
   theme: PluginTheme;
 }
 
-// A check after the path of a file marked as reviewed.
-export function ReviewedCheck({
-  reviewed,
-  styles,
-  theme,
-}: ReviewedCheckProps): ReactElement | null {
-  return reviewed === true ? (
-    <View accessibilityRole="image" accessibilityLabel="Reviewed" style={styles.pending}>
-      <Icon name="Check" size={styles.pendingIcon} color={theme.colors.statusSuccess} />
+// A check after the path of a file marked as reviewed, and in its place once the file has changed,
+// a hollow dot.
+export function ReviewedMark({ reviewed, styles, theme }: ReviewedMarkProps): ReactElement | null {
+  if (reviewed === "reviewed") {
+    return (
+      <View accessibilityRole="image" accessibilityLabel="Reviewed" style={styles.pending}>
+        <Icon name="Check" size={styles.pendingIcon} color={theme.colors.statusSuccess} />
+      </View>
+    );
+  }
+
+  return reviewed === "changed" ? (
+    <View
+      accessibilityRole="image"
+      accessibilityLabel="Changed since you reviewed it"
+      style={styles.lapsed}
+    >
+      <View style={styles.dot} />
     </View>
   ) : null;
 }
@@ -59,11 +69,11 @@ export function Unpushed({ unpushed, to, style }: UnpushedProps): ReactElement |
 }
 
 interface ReviewedCountProps {
-  count: number;
+  said: string | undefined;
   styles: Styles;
 }
 
-// How many of the files under a group's heading are marked as reviewed, after it, if any are.
-export function ReviewedCount({ count, styles }: ReviewedCountProps): ReactElement | null {
-  return count === 0 ? null : <Text style={styles.reviewed}>{count} reviewed</Text>;
+// How many of the files under a group's heading are marked as reviewed, after it, once it says.
+export function ReviewedCount({ said, styles }: ReviewedCountProps): ReactElement | null {
+  return said === undefined ? null : <Text style={styles.reviewed}>{said}</Text>;
 }

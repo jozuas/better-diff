@@ -20,13 +20,19 @@ export type MarkedFiles = Readonly<Partial<Record<GroupName, ReadonlySet<string>
 // What the files marked as reviewed show with, and what marks them.
 export interface Marks {
   marked: MarkedFiles;
+  // The files of each group that were marked, and have changed since.
+  lapsed: MarkedFiles;
   // Marks the files at the paths in the group, or if they're all marked, unmarks them.
   toggle: (group: GroupName, paths: readonly string[]) => void;
 }
 
 // The panel's.
 // Stryker disable next-line ObjectLiteral: all that shows files shows them in the panel, which gives its own.
-export const MarksContext = createContext<Marks>({ marked: {}, toggle: () => {} });
+export const MarksContext = createContext<Marks>({
+  marked: {},
+  lapsed: {},
+  toggle: () => {},
+});
 
 // Which of the versions the diffs of the group's files go to, if its files can be marked: the
 // index's, for one staged, the worktree's, for another uncommitted one, and for the committed files,
@@ -57,23 +63,48 @@ export function isMarked(
   return canBeMarked(kind) ? marked[group]?.has(path) : undefined;
 }
 
-// How many of the files at the paths in the group are marked.
-export function markedCount(
-  marked: MarkedFiles,
-  group: GroupName,
-  paths: readonly string[],
-): number {
-  return paths.filter((path) => marked[group]?.has(path) === true).length;
+// How far the review of a file is: marked, marked before it changed, or neither.
+export type Reviewed = "reviewed" | "changed" | "unmarked";
+
+// How far the file's is, if it can be marked.
+export function reviewedAs(
+  { marked, lapsed }: Pick<Marks, "marked" | "lapsed">,
+  file: OpenFile,
+  kind?: Kind,
+): Reviewed | undefined {
+  const isReviewed = isMarked(marked, file, kind);
+
+  if (isReviewed === undefined) {
+    return undefined;
+  }
+
+  if (isReviewed) {
+    return "reviewed";
+  }
+
+  return isMarked(lapsed, file) === true ? "changed" : "unmarked";
 }
 
-// What a group's heading is called, with how many of its files are marked, if any are.
-export function headingLabel(heading: string, reviewed: number): string {
-  return reviewed === 0 ? heading : `${heading}, ${reviewed} reviewed`;
+// How many of the files, of those that can be marked, are, once any is or was before it changed.
+export function countSaid(files: readonly (Reviewed | undefined)[]): string | undefined {
+  const markable = files.filter((file) => file !== undefined);
+  const reviewed = markable.filter((file) => file === "reviewed").length;
+
+  return markable.every((file) => file === "unmarked")
+    ? undefined
+    : `${reviewed} of ${markable.length} reviewed`;
+}
+
+// What a group's heading is called, with how many of its files are marked, if it says.
+export function headingLabel(heading: string, reviewed?: string): string {
+  return reviewed === undefined ? heading : `${heading}, ${reviewed}`;
 }
 
 interface MarksRead {
   // The files that are as they were marked, as last read, once they have been.
   marked: Marked | undefined;
+  // The paths of the files that were marked when they were read.
+  asked: readonly string[];
   // The files marked, however they are now.
   marks: readonly Pick<Mark, "path">[];
   // Those being marked.
@@ -83,7 +114,7 @@ interface MarksRead {
 // The files marked in each group: those read as marked, but for those unmarked since, and those
 // being marked.
 export function markedFiles(
-  { marked, marks, marking }: MarksRead,
+  { marked, marks, marking }: Omit<MarksRead, "asked">,
   committed: Pick<Committed, "markedVersion"> | undefined,
 ): MarkedFiles {
   const still = new Set(marks.map(({ path }) => path));
@@ -108,6 +139,32 @@ export function markedFiles(
     untracked: markedOf("untracked"),
     staged: markedOf("staged"),
     committed: markedOf("committed"),
+  };
+}
+
+// The files of each group that were marked, and have changed since, as last read: in none of the
+// versions diffs go to are they as they were marked. One marked in another of them hasn't changed
+// since, though the group's version of it isn't the one marked.
+export function lapsedFiles(
+  { marked, asked, marks, marking }: MarksRead,
+  groups: MarkedFiles,
+): MarkedFiles {
+  const still = new Set(marks.map(({ path }) => path));
+
+  const asMarked = new Set([
+    ...Object.values(marked ?? {}).flat(),
+    ...marking.map(({ path }) => path),
+  ]);
+
+  const lapsed = new Set(
+    marked === undefined ? [] : asked.filter((path) => still.has(path) && !asMarked.has(path)),
+  );
+
+  return {
+    modified: groups.modified && lapsed,
+    untracked: groups.untracked && lapsed,
+    staged: groups.staged && lapsed,
+    committed: groups.committed && lapsed,
   };
 }
 

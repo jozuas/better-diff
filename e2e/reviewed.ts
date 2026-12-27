@@ -12,3 +12,11 @@ export function reviewedBox(page: Page, bar: string): Locator {
 export function reviewedCheck(page: Page, heading: string, path: string): Locator {
   return row(page, heading, path).getByRole("img", { name: "Reviewed", exact: true });
 }
+
+// The hollow dot in its place, once the file has changed since.
+export function lapsedDot(page: Page, heading: string, path: string): Locator {
+  return row(page, heading, path).getByRole("img", {
+    name: "Changed since you reviewed it",
+    exact: true,
+  });
+}

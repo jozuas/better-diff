@@ -18,9 +18,10 @@ import { useCommands, useContextMenu, useKeys } from "./keyboard";
 import type { CommandIn } from "./keymap";
 import { fileMark } from "./marked";
 import { headingLabel } from "./marks";
+import type { Reviewed } from "./marks";
 import type { Point } from "./menu";
 import { lookOf } from "./reveal";
-import { Pending, ReviewedCheck, ReviewedCount } from "./row-marks";
+import { Pending, ReviewedCount, ReviewedMark } from "./row-marks";
 import { withShift } from "./shift";
 import { SidebarButtons } from "./sidebar-buttons";
 import { groupBar, rowBar } from "./sidebar-keys";
@@ -79,8 +80,8 @@ interface FileRowProps extends Omit<StopHandlers, "onHeadingKey"> {
   kind: RpcOutput<typeof diffRpc>["kind"] | undefined;
   // How many review comments are pending on its diff.
   pending: number;
-  // Whether it's marked as reviewed, if it can be.
-  reviewed: boolean | undefined;
+  // How far its review is, if it can be marked as reviewed.
+  reviewed: Reviewed | undefined;
   // What's open, as the row shows it.
   open: Open | undefined;
   controls: Controls;
@@ -177,7 +178,7 @@ function RowOfFile({
       >
         <FileLabel path={path} style={[styles.path, look === "plain" && styles.dimmedPath]}>
           <Pending count={pending} styles={styles} theme={theme} />
-          <ReviewedCheck reviewed={reviewed} styles={styles} theme={theme} />
+          <ReviewedMark reviewed={reviewed} styles={styles} theme={theme} />
         </FileLabel>
       </Pressable>
       <SidebarButtons
@@ -207,8 +208,8 @@ interface GroupHeadingProps extends Pick<StopHandlers, "onHeadingKey" | "onHold"
   // All of the files of the group it shows, which its actions act on, while it has any and lists
   // them all. None for a group of commits.
   files: string[] | undefined;
-  // How many of the files it lists are marked as reviewed.
-  reviewed?: number;
+  // How many of the files it lists are marked as reviewed, once it says.
+  reviewed?: string | undefined;
   open: boolean;
   // For a group of commits, what its heading selects in Commits.
   selects?: Selected | undefined;
@@ -228,7 +229,7 @@ export function GroupHeading({
   group: { name, title, heading },
   shows,
   files,
-  reviewed = 0,
+  reviewed,
   open,
   selects,
   onOpen,
@@ -310,7 +311,7 @@ export function GroupHeading({
           <Text accessibilityRole="header" style={styles.heading}>
             {heading}
           </Text>
-          <ReviewedCount count={reviewed} styles={styles} />
+          <ReviewedCount said={reviewed} styles={styles} />
         </Pressable>
       </Pressable>
       {bar === undefined ? null : (

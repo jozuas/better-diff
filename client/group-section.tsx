@@ -6,7 +6,7 @@ import { View } from "react-native";
 import type { Controls } from "./actions";
 import { isGroupOpen, rowOpen } from "./groups";
 import type { Open, Repositories, SidebarGroup } from "./groups";
-import { isMarked, markedCount, MarksContext } from "./marks";
+import { countSaid, MarksContext, reviewedAs } from "./marks";
 import { pendingOn } from "./review-list";
 import { FileRow, GroupHeading } from "./sidebar-rows";
 import type { StopHandlers } from "./sidebar-rows";
@@ -43,7 +43,14 @@ export function GroupSection({
 }: GroupSectionProps): ReactElement {
   const styles = useStyles(theme);
   const kinds = new Map(repositories);
-  const { marked } = useContext(MarksContext);
+  const marks = useContext(MarksContext);
+
+  const reviewed = new Map(
+    group.paths.map((path) => [
+      path,
+      reviewedAs(marks, { group: group.name, path }, kinds.get(path)),
+    ]),
+  );
 
   return (
     <View style={styles.group}>
@@ -51,7 +58,7 @@ export function GroupSection({
         group={group}
         shows={group.name}
         files={group.files}
-        reviewed={markedCount(marked, group.name, group.paths)}
+        reviewed={countSaid([...reviewed.values()])}
         open={isGroupOpen(open, group.name)}
         onOpen={onOpenGroup}
         expanded={expanded}
@@ -70,7 +77,7 @@ export function GroupSection({
             path={path}
             kind={kinds.get(path)}
             pending={pendingOn(pending, { group: group.name, path })}
-            reviewed={isMarked(marked, { group: group.name, path }, kinds.get(path))}
+            reviewed={reviewed.get(path)}
             open={rowOpen(open, group.name, path)}
             {...stops}
             controls={controls}

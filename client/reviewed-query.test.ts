@@ -38,6 +38,7 @@ test("what's been reviewed is read by the reviews and the files marked, and is o
     since,
     marked,
     reviews: reviewsKey(reviews),
+    asked: ["a"],
   });
   expect(asked).toStrictEqual([
     { directory: "repo", starts: [reviewSent.start, posted.start], marks: [mark] },
@@ -81,7 +82,7 @@ test("what's been reviewed is told apart by the directory, the reviews, where th
   ).toStrictEqual(reviewedQuery("repo", { reviews, marks: [mark] }, readNothing).queryKey);
 });
 
-const data = { since, marked, reviews: reviewsKey(reviews) };
+const data = { since, marked, reviews: reviewsKey(reviews), asked: ["a", "b"] };
 
 test("the changes since the last review are those read by the reviews there are", () => {
   expect(sinceOf(reviews, data, null).data).toStrictEqual(sinceSent);
@@ -98,16 +99,19 @@ test("the changes since the last review are those read by the reviews there are"
 test("the files marked are the latest once they're read of the marks as they are, beside what's kept of the review", () => {
   expect(markedReadOf(data, false)).toStrictEqual({
     marked,
+    asked: ["a", "b"],
     latest: true,
     kept: "7777aaaa",
   });
   expect(markedReadOf({ ...data, since: null }, true)).toStrictEqual({
     marked,
+    asked: ["a", "b"],
     latest: false,
     kept: undefined,
   });
   expect(markedReadOf([data][1], false)).toStrictEqual({
     marked: undefined,
+    asked: [],
     latest: false,
     kept: undefined,
   });

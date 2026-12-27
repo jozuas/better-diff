@@ -56,6 +56,15 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
       // As Paseo's Changes tab dims a file's name while it isn't hovered or selected.
       dimmedPath: { opacity: 0.76 },
       pending: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 },
+      // As wide as the check it takes the place of.
+      lapsed: { width: fonts.buttonIcon, alignItems: "center", flexShrink: 0 },
+      dot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        borderWidth: 1.5,
+        borderColor: theme.colors.foregroundMuted,
+      },
       pendingCount: { fontSize: fonts.text, color: theme.colors.foregroundMuted },
       plain: {},
       revealed: { backgroundColor: theme.colors.surface1 },

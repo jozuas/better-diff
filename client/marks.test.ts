@@ -1,10 +1,8 @@
-import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { filePath } from "../test/file-names";
 import { fileGroups } from "./groups";
-import { headingLabel, isMarked, markedCount, markedFiles } from "./marks";
-import type { Marked, MarkedFiles } from "./marks";
+import { countSaid, headingLabel, isMarked, lapsedFiles, markedFiles, reviewedAs } from "./marks";
+import type { Marked, MarkedFiles, Reviewed } from "./marks";
 
 const nothing: Marked = { worktree: [], index: [], head: [] };
 
@@ -101,25 +99,94 @@ test.each(["submodule files", "repository"] as const)(
   },
 );
 
-test("the files marked are counted of those at the paths, in their group", () => {
-  fc.assert(
-    fc.property(
-      fc.uniqueArray(filePath).chain((paths) => fc.tuple(fc.shuffledSubarray(paths), fc.nat())),
-      fc.uniqueArray(filePath),
-      ([marked, seed], others) => {
-        const unmarked = others.filter((path) => !marked.includes(path));
-        const cut = seed % (unmarked.length + 1);
-        const paths = [...unmarked.slice(0, cut), ...marked, ...unmarked.slice(cut)];
+const everywhere = { markedVersion: "head" } as const;
 
-        expect(markedCount({ staged: new Set(marked) }, "staged", paths)).toBe(marked.length);
-        expect(markedCount({ staged: new Set(marked) }, "staged", unmarked)).toBe(0);
-        expect(markedCount({ staged: new Set(marked) }, "committed", paths)).toBe(0);
-      },
-    ),
-  );
+// What's lapsed of the files, by group, where the committed ones can be marked, or where they can't.
+function lapsedOf(
+  read: Parameters<typeof lapsedFiles>[0],
+  committed: Parameters<typeof markedFiles>[1] = everywhere,
+) {
+  return listed(lapsedFiles(read, markedFiles(read, committed)));
+}
+
+test("a file marked has changed since once it's in no version as it was marked", () => {
+  const read = {
+    marked: { worktree: ["edited since staged"], index: ["staged"], head: ["committed"] },
+    asked: ["edited since staged", "staged", "committed", "changed"],
+    marks: ["edited since staged", "staged", "committed", "changed"].map((path) => ({ path })),
+    marking: [],
+  };
+
+  expect(lapsedOf(read)).toStrictEqual({
+    modified: ["changed"],
+    untracked: ["changed"],
+    staged: ["changed"],
+    committed: ["changed"],
+  });
+  expect(listed(lapsedFiles(read, { modified: new Set() }))).toStrictEqual({
+    modified: ["changed"],
+    untracked: undefined,
+    staged: undefined,
+    committed: undefined,
+  });
 });
 
-test("a group's heading says how many of its files are marked, once any are", () => {
-  expect(headingLabel("STAGED FILES (2)", 0)).toBe("STAGED FILES (2)");
-  expect(headingLabel("STAGED FILES (2)", 1)).toBe("STAGED FILES (2), 1 reviewed");
+const changed = { marked: nothing, asked: ["a"], marks: [{ path: "a" }], marking: [] };
+
+test.each([
+  ["before the files marked are read", { ...changed, marked: [nothing][1] }],
+  ["once it's unmarked", { ...changed, marks: [] }],
+  ["while it's being marked again", { ...changed, marking: [{ group: "staged", path: "a" }] }],
+  ["marked since the files marked were read", { ...changed, asked: [] }],
+] as const)("no file has changed since it was marked %s", (_, read) => {
+  expect(lapsedOf(changed)).toHaveProperty("modified", ["a"]);
+  expect(lapsedOf(read)).toStrictEqual({
+    modified: [],
+    untracked: [],
+    staged: [],
+    committed: [],
+  });
+});
+
+test("a file is reviewed, changed since it was, or neither, if it can be marked", () => {
+  const marks = {
+    marked: { modified: new Set(["a"]), staged: new Set<string>() },
+    lapsed: { modified: new Set(["b", "repository"]), staged: new Set(["a"]) },
+  };
+
+  expect(
+    (["a", "b", "c"] as const).map((path) => reviewedAs(marks, { group: "modified", path })),
+  ).toStrictEqual(["reviewed", "changed", "unmarked"]);
+  expect(reviewedAs(marks, { group: "staged", path: "a" }, "text")).toBe("changed");
+  expect(reviewedAs(marks, { group: "committed", path: "a" })).toBeUndefined();
+  expect(
+    reviewedAs(marks, { group: "modified", path: "repository" }, "repository"),
+  ).toBeUndefined();
+});
+
+test("a group says how many of the files that can be marked are, once one is, or was before it changed", () => {
+  const counted: (Reviewed | undefined)[][] = [
+    [],
+    [undefined],
+    ["unmarked", "unmarked"],
+    ["unmarked", undefined, "reviewed", "changed"],
+    ["reviewed"],
+    ["changed", "unmarked"],
+  ];
+
+  expect(counted.map(countSaid)).toStrictEqual([
+    undefined,
+    undefined,
+    undefined,
+    "1 of 3 reviewed",
+    "1 of 1 reviewed",
+    "0 of 2 reviewed",
+  ]);
+});
+
+test("a group's heading says how many of its files are marked, where it says", () => {
+  expect(headingLabel("STAGED FILES (2)")).toBe("STAGED FILES (2)");
+  expect(headingLabel("STAGED FILES (2)", "1 of 2 reviewed")).toBe(
+    "STAGED FILES (2), 1 of 2 reviewed",
+  );
 });
