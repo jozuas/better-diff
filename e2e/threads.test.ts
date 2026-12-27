@@ -175,9 +175,10 @@ test("a resolved thread is one line, with who resolved it, who started it, and h
 
   const shown = threadOf(page, "grace");
   const fold = buttonIn(shown, "Resolved by linus");
+  const answer = shown.getByText("It is.", { exact: true });
 
   await expect(fold).toHaveText(/^Resolved by linus\s*grace Is it loud on purpose\?$/u);
-  await expect(shown).not.toContainText("It is.");
+  await expect(answer).toHaveCount(0);
 
   const { height } = await box(line(page, "alpha"));
   const folded = await box(fold);
@@ -186,11 +187,11 @@ test("a resolved thread is one line, with who resolved it, who started it, and h
 
   await fold.click();
 
-  await expect(shown).toContainText("It is.");
+  await expect(answer).toBeVisible();
 
   await fold.click();
 
-  await expect(shown).not.toContainText("It is.");
+  await expect(answer).toHaveCount(0);
 });
 
 test("a thread is marked Outdated only where GitHub says so, and it has no line in the pull request any more", async ({
