@@ -192,8 +192,10 @@ function useBarStyles(theme: PluginTheme) {
         // whatever is on them, until one needs more room than that and takes it from the other.
         side: { flex: 1, flexDirection: "row", minWidth: "auto" },
         end: { justifyContent: "flex-end" },
-        // Over the line, which stops either side of what's on it while that shows.
-        toggle: { paddingRight: 6 },
+        // As far from the diff's edge as the sidebar's button is, 6, though its bar's padding is 12,
+        // so they line up while the sidebar is hidden, and its icon with the file bar's text while it
+        // shows. Over the line, which stops either side of what's on it while that shows.
+        toggle: { marginLeft: -6, paddingRight: 6 },
         actions: { flexDirection: "row", gap: 6, paddingLeft: 6 },
         masked: { backgroundColor: theme.colors.surface0 },
       }),

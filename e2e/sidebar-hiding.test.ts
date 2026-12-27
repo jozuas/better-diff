@@ -13,7 +13,7 @@ import {
   uncommittedRow,
 } from "./commits";
 import { expect, test } from "./fixtures";
-import { fileBar, heading, hunkBar, status, strip, writeLong } from "./keyboard";
+import { changeTwoHunks, fileBar, heading, hunkBar, status, strip, writeLong } from "./keyboard";
 import { box, button, group, scrollToTop } from "./panel";
 
 // The button that hides the sidebar, while it shows, or shows it again, while it's hidden.
@@ -153,6 +153,30 @@ test("while the sidebar is hidden, its button covers nothing of the bar of any f
 
   await expect.poll(besideButton(page, second)).toBe(true);
   expect(status(repository)).toBe("?? a.txt\n?? b.txt\n");
+});
+
+test("while the sidebar is hidden, its button is right above the toggle between the entire file and only the hunks, on each hunk's bar", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeTwoHunks(repository);
+
+  await app.openPanel();
+  await expect(hunkBar(page, "a.txt", 2)).toBeVisible();
+  await toggle(page, false).click();
+
+  const shown = await box(toggle(page, true));
+  const first = hunkBar(page, "a.txt").getByRole("button", { name: "Show entire file" });
+  const second = hunkBar(page, "a.txt", 2).getByRole("button", { name: "Show entire file" });
+
+  await expect.poll(leftOf(first)).toBe(shown.x);
+  await expect.poll(leftOf(second)).toBe(shown.x);
+
+  const { width } = await box(first);
+
+  expect(width).toBe(shown.width);
+  expect(status(repository)).toBe(" M a.txt\n");
 });
 
 test("while the sidebar is hidden, its button covers nothing of the bar of the commit selected", async ({
