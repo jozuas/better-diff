@@ -5,7 +5,7 @@ import type { settlePostingRpc } from "../shared/posting";
 import { reviewHost } from "../test/review-host";
 import type { ReviewHost } from "../test/review-host";
 import { inTurn } from "../test/review-writes";
-import { postingOn } from "./attempts";
+import { postingOn, resolvingIn } from "./attempts";
 import type { Started } from "./attempts";
 import type { GitHubReviews } from "./github-reviews";
 import { postings } from "./posting";
@@ -192,4 +192,20 @@ test("what an earlier version of the plugin kept that an attempt posted resolved
     isSettled({ kind: "posted", ...summary, resolved: 0, unresolved: [] }),
   );
   await expect(settled(host, 1, null)).resolves.toStrictEqual(isSettled(null));
+});
+
+test("an attempt that posted replies has threads left to resolve only where one of them was to", async () => {
+  const host = reviewHost();
+  const on = postingOn(host.paseo, "w", inTurns());
+  const resolves = { thread: "t1", seen: ["c1"] };
+
+  host.add("w");
+  await on.clear("none", startedAt(0), { ...nothing, replies: [said] });
+  await on.clear("one", startedAt(1), { ...nothing, replies: [said, { ...said, resolves }] });
+
+  const { attempts } = await on.read();
+
+  expect(resolvingIn(attempts)).toMatchObject([
+    ["one", { resolves: { host: "github.com", threads: [resolves] } }],
+  ]);
 });

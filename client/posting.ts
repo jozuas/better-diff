@@ -86,6 +86,12 @@ export async function outcomeOf(post: () => Promise<Posting>): Promise<Outcome> 
   }
 }
 
+// Whether the review, or one before it, may have been posted though nothing says so, until which is found
+// out.
+function isUnsettled(outcome: Outcome): boolean {
+  return outcome.kind === "stopped" ? outcome.why === "unsettled" : outcome.kind === "lost";
+}
+
 // Whether all of the review was posted, and resolved the threads it was to, so that nothing's left to look
 // over.
 function isAllPosted(outcome: Outcome, { left }: PostableReview): boolean {
@@ -107,7 +113,7 @@ interface Posters {
 }
 
 // Does what's to be done once an attempt to post the review has ended, and says whether that was all of
-// it. Where the review, or one before it, may have been posted though nothing says so, that's found out.
+// it.
 export function endPosting(
   outcome: Outcome,
   { attempt, review }: { attempt: string; review: PostableReview },
@@ -115,10 +121,8 @@ export function endPosting(
 ): boolean {
   const isOver = isAllPosted(outcome, review);
 
-  if (outcome.kind === "lost") {
-    onUnsettled(attempt);
-  } else if (outcome.kind === "stopped" && outcome.why === "unsettled") {
-    onUnsettled(null);
+  if (isUnsettled(outcome)) {
+    onUnsettled(outcome.kind === "lost" ? attempt : null);
   }
 
   if (outcome.kind === "posted") {

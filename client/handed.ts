@@ -9,7 +9,7 @@ import type { AgentNow } from "./comments";
 import { heardAt, isAtWork } from "./feedback";
 import { unresolvedOf } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
-import { lastSaid } from "./thread-turns";
+import { isWaiting } from "./thread-turns";
 import type { Reader } from "./thread-turns";
 
 // The threads the workspace's agents were sent, each as it last was, and what changes them.
@@ -330,7 +330,7 @@ function isAnswered(
 ): boolean {
   const isOver = note === undefined || note.standing === "finished";
 
-  return isOver && reader?.isOwn === true && lastSaid(thread)?.author === reader.viewer;
+  return isOver && reader?.isOwn === true && !isWaiting(thread, reader);
 }
 
 // Those that aren't answered, that no agent has, or has had, since someone else last wrote in them, but

@@ -29,5 +29,6 @@ export const SendsThreadsContext = createContext<SendsThreads>({
   all: none,
   onSend: () => {},
   onSendAll: () => {},
+  // Stryker disable next-line BooleanLiteral: so does what sends anything.
   startsAnew: true,
 });

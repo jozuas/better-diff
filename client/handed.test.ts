@@ -7,7 +7,7 @@ import type { PullThread } from "../shared/pull-threads";
 import { agentNow, handedOne, known, knownOf, listed, reader } from "../test/handed";
 import { pullThread, threadComment } from "../test/pull-threads";
 import type { AgentNow } from "./comments";
-import { agentsRead, agentsToRead, describedBy, handedOf, withAgentsSince } from "./handed";
+import { agentsRead, agentsToRead, describedBy, handedOf, lastOf, withAgentsSince } from "./handed";
 import type { AgentsNow } from "./handed";
 import { listedThreads } from "./pull-threads";
 
@@ -172,8 +172,10 @@ test("a thread says whom it was sent to until someone other than the viewer writ
   );
 });
 
-test("a thread without a comment left says nothing of when it was sent with one", () => {
-  expect(isTold(pullThread({ comments: [] }), "c1")).toBe(false);
+test("a thread without a comment left says nothing of when it was sent, with one or without", () => {
+  const bare = pullThread({ comments: [] });
+
+  expect([isTold(bare, "c1"), isTold(bare, lastOf(bare))]).toStrictEqual([false, false]);
 });
 
 test("a thread being sent says so, whatever it said before, and since no time", () => {

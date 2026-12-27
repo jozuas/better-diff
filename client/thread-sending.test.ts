@@ -104,12 +104,9 @@ test("what's sent is said to be a thread, by its file's name and its lines, if i
     one.map((each) => ({ ...each, path: at.path, target })),
   );
 
-  expect([...placed, one, threads].map((sent) => threadsSaid({ threads: sent }))).toStrictEqual([
-    "store.ts:5",
-    "store.ts:3–5",
-    "a.txt",
-    "2 threads",
-  ]);
+  expect([...placed, one, threads, []].map((sent) => threadsSaid({ threads: sent }))).toStrictEqual(
+    ["store.ts:5", "store.ts:3–5", "a.txt", "2 threads", "0 threads"],
+  );
 });
 
 // A daemon with an agent that was last sent something a while ago, but for what's given.

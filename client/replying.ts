@@ -173,15 +173,14 @@ export function repliesOf(
 
   // Saves what's written, which resolves its thread where it's given the comments that has.
   function save(text: string, resolves?: Reply["resolves"]): void {
-    const change =
-      kept === undefined || page === undefined || replying === undefined
-        ? undefined
-        : replySaved(kept.replies, page, replying, text, resolves);
-
     onEnd();
 
-    if (change !== undefined) {
-      kept?.onChange(change);
+    if (kept !== undefined && page !== undefined && replying !== undefined) {
+      const change = replySaved(kept.replies, page, replying, text, resolves);
+
+      if (change !== undefined) {
+        kept.onChange(change);
+      }
     }
   }
 

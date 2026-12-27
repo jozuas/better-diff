@@ -59,6 +59,7 @@ export const PullReadContext = createContext(
     isKnown: false,
     onRefresh: async () => {},
     onOpened: () => {},
+    // Stryker disable next-line BlockStatement: so does what resolves them.
     onResolve: async () => {
       const none = await Promise.resolve(null);
 

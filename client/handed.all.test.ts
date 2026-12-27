@@ -117,6 +117,23 @@ test("once every thread that isn't answered is with an agent, sending them again
   ];
 
   expect(sendsOf(true, others)).toStrictEqual(["Send all again", "t1", "t2"]);
+  expect(sendsOf(true, [{ ended }, ...others])).toStrictEqual(["Send all again", "t1", "t2"]);
   expect(sendsOf(true, [{}, ...others])).toStrictEqual(["Send all again", "t0", "t1", "t2"]);
   expect(sendsOf(false, [{}, ...others])).toStrictEqual(["Send all again", "t0", "t1", "t2"]);
+});
+
+test("until it's known who reads the pull request, a thread says whom it was sent to only while nobody has written in it since, and none is answered", () => {
+  const { reader: unknown } = { reader: undefined };
+
+  const { notes, all, isWith } = handedOf({
+    listed: answered,
+    kept: [handedOne({ thread: "t0", last: "c0" }), handedOne({ thread: "t2", last: "c0" })],
+    agents: new Map(),
+    sending: new Map(),
+    reader: unknown,
+  });
+
+  expect([...notes.keys()]).toStrictEqual(["t2"]);
+  expect(all.threads.map(({ thread }) => thread.id)).toStrictEqual(["t0", "t1"]);
+  expect(isWith).toBe(true);
 });
