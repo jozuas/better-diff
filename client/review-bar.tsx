@@ -330,7 +330,7 @@ export function ReviewBar(props: ReviewBarProps): ReactElement {
   useReviewHints(bar);
 
   return (
-    <PostAttempts workspace={props.workspace}>
+    <PostAttempts workspace={props.workspace} comments={props.comments}>
       {(attempts) => (shows ? <Bar {...bar} attempts={attempts} /> : null)}
     </PostAttempts>
   );

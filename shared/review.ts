@@ -81,13 +81,20 @@ export const marks = z.array(mark);
 // How many marks a workspace keeps, the latest.
 const marksKept = 500;
 
+// Whom the review's message is written to: an agent, or those on the pull request with the number.
+const addressee = z.union([z.literal("agent"), z.int().positive()]);
+
+export type Addressee = z.infer<typeof addressee>;
+
 // The review comments pending on a workspace, in the order of their ids, which is the order they
-// were made in, and the message they're to be sent with, and the worktree as the last review was
-// sent of it: none before the first, or where it couldn't be kept. And the files marked as reviewed,
-// the latest last: none in what a workspace kept before files could be marked.
+// were made in, and the message they're to be sent with, with whom it was started for, while it says
+// anything, and that's known, and the worktree as the last review was sent of it: none before the
+// first, or where it couldn't be kept. And the files marked as reviewed, the latest last: none in what
+// a workspace kept before files could be marked.
 export const review = z.object({
   comments: z.array(reviewComment),
   message: z.string(),
+  messageTo: addressee.exactOptional(),
   reviewed: reviewedWorktree.exactOptional(),
   marks: marks.default([]),
 });
@@ -128,16 +135,23 @@ export const reviewChange = z.discriminatedUnion("kind", [
     comments: z.array(reviewComment),
     reviewed: z.union([reviewedWorktree, z.literal("still")]).exactOptional(),
   }),
-  // The message as it's typed, or where the change says what it said, only while it still does.
+  // The message as it's typed, and whom it's for, once that's known, or where the change says what it
+  // said, only while it still does.
   z.object({
     kind: z.literal("message"),
     text: z.string(),
     said: z.string().exactOptional(),
+    messageTo: addressee.exactOptional(),
   }),
   // A review restored, as one sent: its comments pending again, after those
   // pending, but for those that say what one pending already says on the same lines, and its
-  // message, while the review's says nothing.
-  z.object({ kind: z.literal("restore"), comments: z.array(reviewComment), message: z.string() }),
+  // message, for whom it was, while the review's says nothing.
+  z.object({
+    kind: z.literal("restore"),
+    comments: z.array(reviewComment),
+    message: z.string(),
+    messageTo: addressee.exactOptional(),
+  }),
   // Files marked as reviewed, as they are, and those at the paths unmarked, however they were.
   z.object({ kind: z.literal("mark"), marks }),
   z.object({ kind: z.literal("unmark"), paths: z.array(z.string()) }),
@@ -211,16 +225,15 @@ function sentFrom(
   current: Review,
   { comments: sent, reviewed }: Extract<ReviewChange, { kind: "sent" }>,
 ): Review {
-  const { comments, message, marks: marked } = current;
-
   if (reviewed === "still") {
-    return { ...current, comments: unsent(comments, sent) };
+    return { ...current, comments: unsent(current.comments, sent) };
   }
 
+  const { reviewed: _reviewed, ...rest } = current;
   const left = {
-    comments: unsent(comments, sent),
-    message,
-    marks: marked.map(({ path, version }) => ({ path, version })),
+    ...rest,
+    comments: unsent(rest.comments, sent),
+    marks: rest.marks.map(({ path, version }) => ({ path, version })),
   };
 
   return reviewed === undefined ? left : { ...left, reviewed };
@@ -250,6 +263,29 @@ function remarked(
   };
 }
 
+// The review once its message says the text, for whom that's given, or else for whom it was, as long as
+// it says something.
+function saying(
+  { messageTo: before, ...current }: Review,
+  { text, messageTo: given }: { text: string; messageTo?: Addressee },
+): Review {
+  const wasFor = bodyOf(current.message) === undefined ? undefined : before;
+  const messageTo = bodyOf(text) === undefined ? undefined : (given ?? wasFor);
+  const now = { ...current, message: text };
+
+  return messageTo === undefined ? now : { ...now, messageTo };
+}
+
+// The review with the comments and the message of the one restored.
+function withRestored(
+  current: Review,
+  { comments, message, ...to }: Extract<ReviewChange, { kind: "restore" }>,
+): Review {
+  const now = { ...current, comments: restored(current.comments, comments) };
+
+  return bodyOf(current.message) === undefined ? saying(now, { ...to, text: message }) : now;
+}
+
 // The review once the change is made.
 function changed(current: Review, change: ReviewChange): Review {
   const { comments, message } = current;
@@ -271,20 +307,14 @@ function changed(current: Review, change: ReviewChange): Review {
   }
 
   if (change.kind === "message") {
-    return change.said === undefined || change.said === message
-      ? { ...current, message: change.text }
-      : current;
+    return change.said === undefined || change.said === message ? saying(current, change) : current;
   }
 
   if (change.kind === "mark" || change.kind === "unmark") {
     return remarked(current, change);
   }
 
-  return {
-    ...current,
-    comments: restored(comments, change.comments),
-    message: bodyOf(message) === undefined ? change.message : message,
-  };
+  return withRestored(current, change);
 }
 
 // The review once the changes are made, one after another.

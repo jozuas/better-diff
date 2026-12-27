@@ -130,27 +130,23 @@ test("nothing's posted until the pull request's read, and where it couldn't be, 
 
 const last: ReviewNotice = { severity: "warning", said: "Nothing was posted." };
 
-const now = { comments: 1, hasPending: false, resolved: new Set<string>() };
-
-function notices(state: PostState, of: ReviewNotice | undefined = last, at = now): ReviewNotice[] {
-  return noticesOf(state, of, at);
-}
-
-test("the review says what keeps it from being posted, or else what came of the last try, for as long as that's so", () => {
+test("the review says what keeps it from being posted, or else what came of the last try", () => {
   const notice: ReviewNotice = { severity: "waiting", said: "Checking." };
   const stopped: PostState = { kind: "stopped", notice };
   const ready: PostState = { kind: "ready", review: postable() };
   const { last: none } = { last: undefined };
 
-  expect(notices(stopped)).toStrictEqual([notice]);
-  expect([notices(ready), notices({ kind: "finding" })]).toStrictEqual([[last], [last]]);
-  expect(noticesOf(ready, none, now)).toStrictEqual([]);
-  expect(notices(ready, { ...last, left: 2 })).toStrictEqual([]);
+  expect(noticesOf(stopped, last)).toStrictEqual([notice]);
+  expect([noticesOf(ready, last), noticesOf({ kind: "finding" }, last)]).toStrictEqual([
+    [last],
+    [last],
+  ]);
+  expect([noticesOf(ready, none), noticesOf(stopped, none)]).toStrictEqual([[], [notice]]);
 });
 
 test("what came of sending the review to an agent is said beside what keeps it from being posted", () => {
   const notice: ReviewNotice = { severity: "waiting", said: "Checking." };
   const ofAgent = { ...last, isOfAgent: true };
 
-  expect(notices({ kind: "stopped", notice }, ofAgent)).toStrictEqual([ofAgent, notice]);
+  expect(noticesOf({ kind: "stopped", notice }, ofAgent)).toStrictEqual([ofAgent, notice]);
 });

@@ -1,9 +1,9 @@
 import type { PullSide } from "../shared/github";
 import type { CommentPlace, PullPlace } from "../shared/posting";
-import { squeezed } from "./comments";
 import type { LineHere } from "./lines-here";
 import type { Paths, PullWorld, Versions } from "./pull-world";
 import { runGit } from "./repository";
+import { squeezed } from "./squeezed";
 
 // A line here that a comment on can be posted, and where that goes.
 export interface PostedLine {

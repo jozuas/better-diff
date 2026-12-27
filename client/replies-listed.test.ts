@@ -6,6 +6,7 @@ import { pullThread } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
 import type { ListedThread } from "./pull-threads";
 import { repliedOn, repliesInOrder, repliesListed } from "./replies-listed";
+import { unsavedId } from "./unsaved";
 
 function threadOn(path: string, id: string): ListedThread {
   return {
@@ -72,6 +73,33 @@ test("a file's replies are in the order of the threads they're to, and of when t
       ],
     ],
     ["b.txt", [[4, true]]],
+  ]);
+});
+
+// The replies listed of a file, one of which to the thread is being written, by their IDs and threads, and
+// whether each says which it's to.
+function withWritten(thread: string) {
+  const replies = [
+    replyOf({ id: 1, thread: "t1" }),
+    replyOf({ id: 2, thread: "t3" }),
+    replyOf({ id: unsavedId, thread }),
+  ];
+
+  return repliesListed(replies, threads).files.flatMap(({ replies: its }) =>
+    its.map(({ reply, isFirst }) => [reply.id, reply.thread, isFirst]),
+  );
+}
+
+test("the reply being written is the first of its file, and says which thread it's to, as the next one does where that's another", () => {
+  expect(withWritten("t3")).toStrictEqual([
+    [unsavedId, "t3", true],
+    [1, "t1", true],
+    [2, "t3", true],
+  ]);
+  expect(withWritten("t1")).toStrictEqual([
+    [unsavedId, "t1", true],
+    [1, "t1", false],
+    [2, "t3", true],
   ]);
 });
 

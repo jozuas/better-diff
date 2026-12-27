@@ -49,6 +49,7 @@ function ReviewShown({ shown, reviewed, onChange, children }: ReviewShownProps):
     (): ReviewState => ({
       comments: shown.comments,
       message: shown.message,
+      messageTo: shown.messageTo,
       reviewed,
       marks: shown.marks,
       onChange: change,

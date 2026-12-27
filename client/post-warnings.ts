@@ -1,10 +1,15 @@
 import type { Verdict } from "../shared/posting";
 import type { PullApart } from "../shared/pull-apart";
 import type { ThreadsRead } from "../shared/pull-threads";
+import type { Addressee } from "../shared/review";
 import { commitsText } from "./committed-files";
 import type { PostableReview } from "./posting";
+import { misaddressed } from "./posting-said";
 import { unpushedText } from "./pull-apart";
-import { staysSaid } from "./resolved-said";
+import type { ListedThread } from "./pull-threads";
+import { onlyHereSaid, staysSaid } from "./resolved-said";
+import { unsavedNote } from "./unsaved";
+import type { Unsaved } from "./unsaved";
 
 // What the question asked before a review's posted warns of by: the pull request as last read, and the
 // review as it would be posted, with its verdict.
@@ -15,6 +20,13 @@ export interface PostFacts {
   // How far the pull request's branch and HEAD, whose files are what's here to read, are apart, so far as
   // it's known.
   apart: PullApart | null | undefined;
+  // Its number, and whom the message was written to, while it says something.
+  number: number;
+  messageTo: Addressee | undefined;
+  // What's being written that isn't saved, if anything.
+  unsaved: Unsaved | undefined;
+  // Where its threads are here.
+  threads: readonly Pick<ListedThread, "thread" | "place">[];
 }
 
 const states: Record<ThreadsRead["state"], string[]> = {
@@ -57,9 +69,12 @@ function leftOut(left: number): string[] {
 export function postWarnings(facts: PostFacts): string[] {
   return [
     ...states[facts.read.state],
+    ...misaddressed(facts.messageTo, facts.number),
     ...pastRead(facts),
     ...unpushed(facts),
+    ...onlyHereSaid(facts.review.resolving, facts.threads),
     ...leftOut(facts.review.left.length),
+    ...unsavedNote(facts.unsaved),
     ...staysSaid(facts.review.resolving),
   ];
 }

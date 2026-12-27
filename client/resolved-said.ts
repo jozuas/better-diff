@@ -1,6 +1,7 @@
 import type { NotResolved } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import { failureSaid } from "./pull-said";
+import type { ListedThread } from "./pull-threads";
 import { writtenSaid } from "./resolves";
 import type { ToResolve } from "./resolves";
 import { authorOf } from "./thread-said";
@@ -25,6 +26,40 @@ export function staysSaid(resolving: readonly ToResolve[]): string[] {
   const reasons = resolving.flatMap(({ by }) => (by === undefined ? [] : [writtenSaid(by)]));
 
   return byReason(reasons).map(([why, count]) => `${threadsSaid(count)} won't be resolved: ${why}`);
+}
+
+// How the thread's lines have been changed here, where the pull request doesn't have that: by what isn't
+// committed yet, or isn't pushed.
+function changedHere(
+  thread: string,
+  threads: readonly Pick<ListedThread, "thread" | "place">[],
+): ("uncommitted" | "unpushed")[] {
+  const place = threads.find((each) => each.thread.id === thread)?.place;
+  const by = place?.kind === "lines" ? place.change?.by : undefined;
+
+  return by === "uncommitted" || by === "unpushed" ? [by] : [];
+}
+
+// How many of the threads that the replies are to resolve have been addressed only here, where nobody
+// else sees that, and what to do first for them to.
+export function onlyHereSaid(
+  resolving: readonly ToResolve[],
+  threads: readonly Pick<ListedThread, "thread" | "place">[],
+): string[] {
+  const changes = resolving.flatMap(({ thread, by }) =>
+    by === undefined ? changedHere(thread, threads) : [],
+  );
+
+  if (changes.length === 0) {
+    return [];
+  }
+
+  const are = changes.length === 1 ? "is" : "are";
+  const first = changes.includes("uncommitted") ? "commit and push" : "push";
+
+  return [
+    `${threadsSaid(changes.length)} you're resolving ${are} changed only here: ${first} first`,
+  ];
 }
 
 function whyOf(why: NotResolved["why"], pullRequest: Pick<PullRequest, "number" | "host">): string {

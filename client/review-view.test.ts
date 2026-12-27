@@ -1,13 +1,15 @@
 import { expect, test } from "vitest";
 
 import { placedComments, postable, pullRequest } from "../test/posting";
-import { pullThread, threadsRead } from "../test/pull-threads";
+import { threadsRead } from "../test/pull-threads";
+import { replyOf } from "../test/replies";
 import { reviewPrompt } from "./comments";
 import type { Whose } from "./destinations";
 import type { PostQuestion } from "./post-question";
 import type { PostState } from "./post-state";
 import { orderOf, reviewView, submitHints, submitReview, writtenIn } from "./review-view";
 import type { ReviewView, Trying } from "./review-view";
+import type { Unsaved } from "./unsaved";
 
 const { last: none } = { last: undefined };
 
@@ -27,8 +29,13 @@ function viewOf(given: Partial<Parameters<typeof reviewView>[0]> = {}): ReviewVi
     whose: other,
     state: ready,
     trying: idle,
-    comments: 1,
+    comments: [{ id: 1 }],
+    replies: [],
     written: "",
+    apart: undefined,
+    messageTo: undefined,
+    unsaved: undefined,
+    threads: [],
     ...given,
   });
 }
@@ -59,7 +66,7 @@ test("a review of the viewer's own pull request takes no verdict, and goes to an
     message: { label: "Message for the agent", hint: reviewPrompt },
   });
   expect(viewOf({ whose: own }).asks).toMatchObject({ verdict: "COMMENT" });
-  expect(viewOf({ whose: own, comments: 0 })).toMatchObject({
+  expect(viewOf({ whose: own, comments: [] })).toMatchObject({
     primary: "post",
     secondary: undefined,
     message: { label: "Message for pull request #12" },
@@ -77,10 +84,110 @@ test("a review without a pull request has none to be posted to", () => {
   });
 });
 
-test("the review says why each verdict can't be chosen", () => {
-  const { refusals } = viewOf({ state: { kind: "ready", review: postable() } });
+const nothing: PostState = { kind: "ready", review: postable() };
 
-  expect([refusals("COMMENT"), refusals("APPROVE")]).toStrictEqual(["nothing", undefined]);
+const commenting: Trying = { ...idle, verdict: "COMMENT" };
+
+const written: Unsaved = {
+  writing: { target: { path: "a.txt", side: "new", line: 1 }, id: undefined, where: "line" },
+  text: "Hm",
+};
+
+test("the review says why each verdict can't be chosen, and why it can't be posted with the one that is", () => {
+  const { refusals, refused } = viewOf({ state: nothing });
+
+  expect([refusals("COMMENT"), refusals("APPROVE"), refused]).toStrictEqual([
+    "nothing",
+    undefined,
+    undefined,
+  ]);
+  expect(
+    [
+      { comments: [] },
+      { comments: [], unsaved: written },
+      { comments: [{ id: 1 }, { id: 2 }], unsaved: written },
+    ].map((given) => viewOf({ state: nothing, trying: commenting, ...given }).refused),
+  ).toStrictEqual([
+    "Needs a comment or a message",
+    "Add the comment you're writing, or a message",
+    "None of the 2 comments can be posted: each says why",
+  ]);
+});
+
+test("the review says what it needs before its first button does anything, where its verdicts don't", () => {
+  const stopped: PostState = { kind: "stopped", notice: { severity: "warning", said: "Locked." } };
+  const locked: Whose = { ...own, read: threadsRead({ isOwn: true, isLocked: true }) };
+  const without: Whose = { kind: "none" };
+
+  expect([
+    viewOf({ whose: own, comments: [], state: nothing }).needs,
+    viewOf({ whose: own, comments: [], state: nothing, unsaved: written }).needs,
+    viewOf({ whose: own, comments: [] }).needs,
+    viewOf({ whose: own }).needs,
+    viewOf({ whose: own, comments: [], messageTo: "agent" }).needs,
+    viewOf({ whose: own, comments: [], messageTo: "agent", unsaved: written }).needs,
+    viewOf({ whose: locked, comments: [], state: stopped }).needs,
+    viewOf({ state: nothing, trying: commenting }).needs,
+    viewOf({ whose: without, messageTo: 12 }).needs,
+    viewOf({ whose: { kind: "unknown" }, messageTo: 12 }).needs,
+    viewOf({ whose: { kind: "unknown" } }).needs,
+    viewOf({ whose: without, messageTo: "agent" }).needs,
+  ]).toStrictEqual([
+    "Needs a comment or a message",
+    "Add the comment you're writing, or a message",
+    undefined,
+    undefined,
+    "Comment on a line to send it to an agent",
+    "Add the comment you're writing to send it to an agent",
+    undefined,
+    undefined,
+    "Your message is for #12, which this branch doesn't have now",
+    undefined,
+    undefined,
+    undefined,
+  ]);
+});
+
+test("a message goes first to whom it was started for, whatever's pending since", () => {
+  expect(viewOf({ whose: own, messageTo: 12 })).toMatchObject({
+    primary: "post",
+    secondary: "agent",
+    messageTo: 12,
+    message: { to: "To #12" },
+  });
+  expect(viewOf({ messageTo: "agent" })).toMatchObject({
+    primary: "agent",
+    secondary: "post",
+    messageTo: "agent",
+    message: { to: "To an agent" },
+    asks: { warnings: ["With your message to an agent"] },
+  });
+  expect(viewOf({ whose: { kind: "none" }, messageTo: 12 })).toMatchObject({
+    primary: undefined,
+    secondary: "agent",
+    message: { to: "To #12" },
+  });
+  expect([viewOf(), viewOf({ whose: own })].map(({ messageTo }) => messageTo)).toStrictEqual([
+    12,
+    "agent",
+  ]);
+});
+
+test("before it goes to an agent, the review says what the agent gets that's not for it, and what stays", () => {
+  const replies = [replyOf(), replyOf({ id: 2 })];
+
+  expect(viewOf().agentNotes).toStrictEqual([]);
+  expect(viewOf({ replies: [replyOf()] }).agentNotes).toStrictEqual([
+    "1 reply stays pending for #12",
+  ]);
+  expect(viewOf({ replies, messageTo: 12, unsaved: written }).agentNotes).toStrictEqual([
+    "With your message to #12",
+    "2 replies stay pending for #12",
+    "1 comment you're still writing isn't part of it",
+  ]);
+  expect(viewOf({ whose: { kind: "none" }, replies, messageTo: "agent" }).agentNotes).toStrictEqual(
+    [],
+  );
 });
 
 test("while the review's on its way, it says where to, and asks nothing", () => {
@@ -102,56 +209,36 @@ test("while the review's on its way, it says where to, and asks nothing", () => 
   expect([posting.asks, sending.asks]).toStrictEqual(["never", "never"]);
 });
 
-test("the review says what came of the last try for as long as that's so", () => {
-  const last = { severity: "warning", said: "2 comments are still pending.", left: 2 } as const;
-  const trying = { ...idle, last };
-
-  expect(viewOf({ trying, comments: 2 }).notices).toStrictEqual([last]);
-  expect(viewOf({ trying, comments: 1 }).notices).toStrictEqual([]);
-
-  const ofPending = {
-    severity: "warning",
-    said: "You have one pending.",
-    isOfPending: true,
-  } as const;
-
-  const known = { ...other, read: threadsRead({ pending: "https://github.com/x" }) };
-
-  expect(viewOf({ trying: { ...idle, last: ofPending } }).notices).toStrictEqual([ofPending]);
-  expect(viewOf({ whose: known, trying: { ...idle, last: ofPending } }).notices).toStrictEqual([]);
-});
-
-test("the review says that a thread wasn't resolved until it is", () => {
+test("the review says what came of the last try, unless something keeps it from being posted", () => {
   const last = {
     severity: "warning",
-    said: "1 thread wasn't resolved.",
-    unresolved: ["t1"],
+    said: "2 comments are still pending.",
+    left: [1, 2],
   } as const;
 
+  const notice = { severity: "warning", said: "You have one pending." } as const;
   const trying = { ...idle, last };
-  const resolved = { ...other, read: threadsRead({ threads: [pullThread({ isResolved: true })] }) };
 
   expect(viewOf({ trying }).notices).toStrictEqual([last]);
-  expect(viewOf({ whose: { kind: "unread", pullRequest }, trying }).notices).toStrictEqual([last]);
-  expect(viewOf({ whose: resolved, trying }).notices).toStrictEqual([]);
+  expect(viewOf({ trying, state: { kind: "stopped", notice } }).notices).toStrictEqual([notice]);
 });
 
 test("what's being written in the review is told apart by what it's of", () => {
   const target = { path: "a.txt", side: "new", line: 1 } as const;
   const editing = { target, id: 1, where: "list" } as const;
   const replying = { thread: "t1", id: 1, said: "", where: "list", keyed: false } as const;
-  const { value: nothing } = { value: undefined };
+  const { value: unwritten } = { value: undefined };
 
   const each = [
-    writtenIn(nothing, nothing),
-    writtenIn({ editing }, { replying: nothing }),
-    writtenIn({ editing: { ...editing, id: 2 } }, nothing),
-    writtenIn({ editing: nothing }, { replying }),
-    writtenIn(nothing, { replying: { ...replying, id: 2 } }),
+    writtenIn(unwritten, unwritten),
+    writtenIn({ editing }, { replying: unwritten }),
+    writtenIn({ editing: { ...editing, id: 2 } }, unwritten),
+    writtenIn({ editing: unwritten }, { replying }),
+    writtenIn(unwritten, { replying: { ...replying, id: 2 } }),
   ];
 
   expect(new Set(each).size).toBe(each.length);
-  expect(writtenIn({ editing: nothing }, { replying: nothing })).toBe(each[0]);
+  expect(writtenIn({ editing: unwritten }, { replying: unwritten })).toBe(each[0]);
 });
 
 test("keys move through the verdict, where the review takes one, before what it lists", () => {
@@ -188,8 +275,9 @@ test("pressing Enter does as the review's first button does, or answers what's a
     submitted(viewOf({ whose: own }), asked),
     submitted(viewOf({ whose: { kind: "none" } })),
     submitted(viewOf({ whose: { kind: "unknown" } })),
+    submitted(viewOf({ whose: { kind: "none" }, messageTo: 12 })),
     submitted(viewOf({ whose: { kind: "unread", pullRequest }, state: { kind: "finding" } })),
-  ]).toStrictEqual([["post"], ["post"], ["agent"], ["post"], ["agent"], [], ["post"]]);
+  ]).toStrictEqual([["post"], ["post"], ["agent"], ["post"], ["agent"], [], [], ["post"]]);
 });
 
 // What the strip of keys says Enter does, and ↓.

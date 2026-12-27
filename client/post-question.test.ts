@@ -21,7 +21,13 @@ const finding: PostState = { kind: "finding" };
 const stopped: PostState = { kind: "stopped", notice: { severity: "warning", said: "No." } };
 
 // While nothing's being written.
-const saved = { written: "" };
+const saved: Parameters<typeof toAsk>[3] = {
+  written: "",
+  apart: undefined,
+  messageTo: undefined,
+  unsaved: undefined,
+  threads: [],
+};
 
 function asked(asks: ToAsk): PostQuestion {
   if (asks === "never" || asks === "finding") {
@@ -32,7 +38,7 @@ function asked(asks: ToAsk): PostQuestion {
 }
 
 test("what's asked before the review's posted is what's posted, where, and who as, with what's warned of", () => {
-  const merged = { ...review, left: ["gone"] } as const;
+  const merged = { ...review, left: [9] };
 
   expect(
     toAsk(other({ state: "merged" }), { kind: "ready", review: merged }, "APPROVE", saved),
@@ -57,10 +63,22 @@ test("what's asked warns of how far the pull request's commits and those here ar
   expect(far.key).not.toBe(near.key);
 });
 
+test("what's asked says whom the message was written to, where that's another than the pull request", () => {
+  expect(
+    asked(toAsk(other(), ready, "COMMENT", { ...saved, messageTo: 12 })).warnings,
+  ).toStrictEqual([]);
+  expect(
+    asked(toAsk(other(), ready, "COMMENT", { ...saved, messageTo: 13 })).warnings,
+  ).toStrictEqual(["With your message to #13"]);
+});
+
 test("it's another question once anything that's posted, or that it says, or the pull request's commit, is another, or something's being written", () => {
   function keyOf(given: Partial<typeof review>, whose = other(), written = ""): string {
     return asked(
-      toAsk(whose, { kind: "ready", review: { ...review, ...given } }, "COMMENT", { written }),
+      toAsk(whose, { kind: "ready", review: { ...review, ...given } }, "COMMENT", {
+        ...saved,
+        written,
+      }),
     ).key;
   }
 
@@ -71,7 +89,7 @@ test("it's another question once anything that's posted, or that it says, or the
     keyOf({ comments: [{ comment: commentOn(), place: { ...place, line: 2 } }] }),
     keyOf({ replies: [replyOf({ body: "Not yet" })] }),
     keyOf({ message: "Hello again" }),
-    keyOf({ left: ["unpushed"] }),
+    keyOf({ left: [9] }),
     keyOf({}, other({ viewer: "grace" })),
     keyOf({}, other({ head: "3333cccc" })),
     keyOf({}, other({ state: "closed" })),

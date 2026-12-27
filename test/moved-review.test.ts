@@ -3,12 +3,12 @@ import { expect, test } from "vitest";
 
 import { versionsOf } from "../client/anchors";
 import { readDiff } from "../server/diff";
-import { squeezed } from "./comments";
 import { commit } from "./commits";
 import { canCoexist, filePath } from "./file-names";
 import { uniqueLines } from "./line-texts";
 import { stagedThenMoved } from "./moved";
 import { inRepository, timeout, writeFile } from "./repository";
+import { squeezed } from "./squeezed";
 
 // Lines with text no other has, without a newline, which would end one, or NUL, which has git take
 // the file for a binary one, of no lines.

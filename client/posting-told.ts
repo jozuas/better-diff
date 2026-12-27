@@ -15,12 +15,13 @@ export interface ReviewNotice {
   url?: string | undefined;
   // Whether there's something to try again.
   retries?: boolean;
-  // How many comments it says still pend, and which threads that replies posted were to resolve it says
-  // aren't, by GitHub's IDs.
-  left?: number;
+  // Which comments it says still pend, by their IDs, and which threads that replies posted were to
+  // resolve it says aren't, by GitHub's.
+  left?: readonly number[];
   unresolved?: readonly string[];
-  // Whether it's of a review the viewer has pending on GitHub, or of an agent it was sent to.
-  isOfPending?: boolean;
+  // Whether it's so only until GitHub's read again, as how to sign in to it is, and whether it's of an agent
+  // the review was sent to.
+  isUntilRead?: boolean;
   isOfAgent?: boolean;
 }
 
@@ -95,14 +96,6 @@ export function openness(): Openness {
   };
 }
 
-// What a notice's still so by: how many comments are pending, whether the viewer's known to have a review
-// pending on GitHub, and which of the pull request's threads, by their IDs, are resolved.
-export interface ReviewNow {
-  comments: number;
-  hasPending: boolean;
-  resolved: ReadonlySet<string>;
-}
-
 // Those of the threads the notice says aren't resolved that still aren't, as they're listed.
 export function stillUnresolved(
   { unresolved }: ReviewNotice,
@@ -111,17 +104,4 @@ export function stillUnresolved(
   const said = new Set(unresolved);
 
   return unresolvedOf(listed).filter(({ thread }) => said.has(thread.id));
-}
-
-// Whether what the notice is about is still so: as many comments pending as it says do, or more, or any
-// of the threads unresolved that it says are, and no review pending on GitHub known of, which is what the
-// review says then.
-export function isStill(
-  { left = 0, unresolved = [], isOfPending = false }: ReviewNotice,
-  { comments, hasPending, resolved }: ReviewNow,
-): boolean {
-  const isLeft = left > 0 && comments >= left;
-  const isUnresolved = unresolved.some((thread) => !resolved.has(thread));
-
-  return (isLeft || isUnresolved || left + unresolved.length === 0) && !(isOfPending && hasPending);
 }

@@ -113,7 +113,7 @@ function placeOf({ body }: { body: string }): CommentPlace {
   return { kind: "postable", place: { path: "a.txt", side: "RIGHT", line: 3 }, isWhole: true };
 }
 
-test("the review says how many comments are left pending only while that many are", async ({
+test("the review says how many comments are left pending only while those are, whatever's commented since", async ({
   app,
   page,
   repository,
@@ -134,9 +134,59 @@ test("the review says how many comments are left pending only while that many ar
   await deleteComment(pending(opened, "Why uppercase?"));
   await expect(pending(opened, "Why uppercase?")).toHaveCount(0);
   await expect(opened.getByText(left, { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(opened).toHaveCount(0);
+  await openReview(page, 1);
+  await expect(opened.getByText(left, { exact: true })).toBeVisible();
   await deleteComment(pending(opened, "Unpushed"));
 
   await expect(opened.getByText(left, { exact: true })).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await comment(page, "charlie", "Another");
+  await openReview(page, 1);
+
+  await expect(pending(opened, "Another")).toBeVisible();
+  await expect(opened.getByText(left, { exact: true })).toHaveCount(0);
+});
+
+test("the review says how to sign in until GitHub's read again, and why else nothing was posted until it's closed", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const signedOut = "Nothing was posted. Sign in with `gh auth login --hostname github.com`";
+
+  commitTwice(repository);
+
+  const pull = await onPull(page, { post: () => ({ kind: "signedOut" }) });
+
+  await page.clock.install();
+  await app.openPanel();
+  await comment(page, "BRAVO", "Why uppercase?");
+
+  const opened = await openReview(page, 1);
+
+  await postAs(opened, "Comment", question);
+  await expect(notice(opened, signedOut)).toBeVisible();
+
+  const { reads } = pull.asked();
+
+  await page.clock.runFor(61_000);
+  await expect.poll(() => pull.asked().reads).toBeGreaterThan(reads);
+  await expect(notice(opened, signedOut)).toHaveCount(0);
+
+  pull.change({ post: () => ({ kind: "stopped", why: "changed", url: null }) });
+  await postAs(opened, "Comment", question);
+  await expect(notice(opened, changed)).toBeVisible();
+  await page.clock.runFor(61_000);
+  await expect(notice(opened, changed)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(opened).toHaveCount(0);
+  await openReview(page, 1);
+
+  await expect(pending(opened, "Why uppercase?")).toBeVisible();
+  await expect(notice(opened, changed)).toHaveCount(0);
 });
 
 const cames: { came: Came; said: string; toast: string }[] = [

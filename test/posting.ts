@@ -48,12 +48,10 @@ export function placedComments(count: number): PostableReview["comments"] {
 }
 
 // Where a comment goes on the pull request, if it can be posted, or why it can't, or nothing of it, as
-// of one made since it was asked, which leaves it as one that can't be read, each with what's posted
-// of it, and left, for it.
+// of one made since it was asked, which leaves it, each with what's posted of it.
 interface CommentAt {
   at: CommentPlace | undefined;
   posted: PullPlace[];
-  left: Unpostable[];
 }
 
 const commentAt: fc.Arbitrary<CommentAt> = fc.oneof(
@@ -67,13 +65,12 @@ const commentAt: fc.Arbitrary<CommentAt> = fc.oneof(
       fc.boolean().map((isWhole): CommentAt => ({
         at: { kind: "postable", place: at, isWhole },
         posted: [at],
-        left: [],
       })),
     ),
   fc
     .constantFrom(...unpostables)
-    .map((why): CommentAt => ({ at: { kind: "not", why }, posted: [], left: [why] })),
-  fc.constant<CommentAt>({ at: undefined, posted: [], left: ["unread"] }),
+    .map((why): CommentAt => ({ at: { kind: "not", why }, posted: [] })),
+  fc.constant<CommentAt>({ at: undefined, posted: [] }),
 );
 
 // Comments pending, each with that.

@@ -2,6 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import {
+  addressee,
   commentBody,
   mark,
   reviewChange,
@@ -14,7 +15,7 @@ import {
   review as reviewSchema,
   reviewChange as reviewChangeSchema,
 } from "./review";
-import type { Mark, Review, ReviewComment } from "./review";
+import type { Addressee, Mark, Review, ReviewChange, ReviewComment } from "./review";
 
 const comment: ReviewComment = { path: "a.txt", side: "new", line: 3, id: 2, body: "Why?" };
 
@@ -113,6 +114,41 @@ test("a message changed from what it said changes nothing once it says something
   );
 });
 
+// Whom the message is for, once it's typed over one that's for whom that is.
+function forWhom(
+  before: Pick<Review, "message" | "messageTo">,
+  typed: Omit<Extract<ReviewChange, { kind: "message" }>, "kind">,
+): Addressee | undefined {
+  return changedBy({ ...noReview, ...before }, [{ kind: "message", ...typed }]).messageTo;
+}
+
+test("the message is for whom it was started for while it says something, and once it says nothing, for no one", () => {
+  const started = { message: "Hm", messageTo: 12 };
+
+  expect([
+    forWhom({ message: "" }, { text: "Hm", messageTo: 12 }),
+    forWhom(started, { text: "Hmm" }),
+    forWhom(started, { text: "Hmm", messageTo: "agent" }),
+    forWhom(started, { text: " \n", messageTo: 12 }),
+    forWhom({ message: " ", messageTo: 12 }, { text: "Hm" }),
+    forWhom({ message: "Hm" }, { text: "Hmm" }),
+  ]).toStrictEqual([12, 12, "agent", undefined, undefined, undefined]);
+  expect(changedBy({ ...noReview, ...started }, [{ kind: "message", text: "" }])).toStrictEqual(
+    noReview,
+  );
+});
+
+test("a message is for whom it was, whatever else changes", () => {
+  const others = reviewChange.filter(({ kind }) => kind !== "message");
+  const started = { ...noReview, message: "Hm", messageTo: 12 };
+
+  fc.assert(
+    fc.property(fc.array(others, { maxLength: 6 }), (changes) => {
+      expect(changedBy(started, changes)).toMatchObject({ message: "Hm", messageTo: 12 });
+    }),
+  );
+});
+
 test("an edit of a comment none pending has, or that says something else, changes nothing", () => {
   const review = { ...noReview, comments: [comment] };
 
@@ -155,6 +191,7 @@ const reviewBefore: fc.Arbitrary<Review> = fc.record(
   {
     comments: reviewComments,
     message: commentBody,
+    messageTo: addressee,
     reviewed: reviewedWorktree,
     marks: fc.array(mark, { maxLength: 6 }),
   },

@@ -137,12 +137,14 @@ function Question({
 
 interface AgentButtonProps {
   sent: Sending;
+  // What's said in the menu of what the agent gets, and doesn't.
+  notes: readonly string[];
   look: "primary" | "plain";
   theme: PluginTheme;
 }
 
 // Asks which agent to send the review to, or whether to start a new one, from a menu of them.
-function AgentButton({ sent, look, theme }: AgentButtonProps): ReactElement {
+function AgentButton({ sent, notes, look, theme }: AgentButtonProps): ReactElement {
   const { choice, button, onChoose, onSend } = sent;
 
   return (
@@ -156,7 +158,13 @@ function AgentButton({ sent, look, theme }: AgentButtonProps): ReactElement {
         onPress={onChoose}
         theme={theme}
       />
-      <AgentMenu shown={choice.shown} onChoose={onSend} onClose={choice.close} theme={theme} />
+      <AgentMenu
+        shown={choice.shown}
+        notes={notes}
+        onChoose={onSend}
+        onClose={choice.close}
+        theme={theme}
+      />
     </>
   );
 }
@@ -188,12 +196,14 @@ function PostButton({ label, focus, ...props }: PostButtonProps): ReactElement {
 }
 
 interface FooterNoteProps {
-  note: string | undefined;
+  // What there is to say, of which it says the first.
+  notes: readonly (string | undefined)[];
   theme: PluginTheme;
 }
 
-function FooterNote({ note, theme }: FooterNoteProps): ReactElement | null {
+function FooterNote({ notes, theme }: FooterNoteProps): ReactElement | null {
   const styles = useStyles(theme);
+  const note = notes.find((each) => each !== undefined);
 
   return note === undefined ? null : (
     <Text role="status" style={styles.note}>
@@ -206,7 +216,9 @@ interface ReviewFooterProps extends Destinations {
   // What there is on the left.
   children: ReactNode;
   sent: Sending;
+  notes: AgentButtonProps["notes"];
   hasComments: boolean;
+  needs: string | undefined;
   post: Pick<PostButtonProps, "label" | "disabled" | "onPress">;
   // What's asked before it's posted, while it is.
   question: Pick<QuestionProps, "isReadable" | "takesFocus" | "onAnswer" | "onCancel"> & {
@@ -218,14 +230,16 @@ interface ReviewFooterProps extends Destinations {
   theme: PluginTheme;
 }
 
-// Where the review can go, what it does first last, and why it can't go to an agent, or while it's to be
-// posted, the question asked first.
+// Where the review can go, what it does first last, and what it needs for that, or why it can't go to an
+// agent, or while it's to be posted, the question asked first.
 export function ReviewFooter({
   primary,
   secondary,
   children,
   sent,
+  notes,
   hasComments,
+  needs,
   post,
   question: { asked, ...question },
   isFinding,
@@ -233,7 +247,6 @@ export function ReviewFooter({
   theme,
 }: ReviewFooterProps): ReactElement {
   const styles = useStyles(theme);
-  const agents = unsendableSaid(sent.choice.agents, hasComments);
 
   if (asked !== undefined) {
     return (
@@ -252,7 +265,7 @@ export function ReviewFooter({
     }
 
     return destination === "agent" ? (
-      <AgentButton key="agent" sent={sent} look={look} theme={theme} />
+      <AgentButton key="agent" sent={sent} notes={notes} look={look} theme={theme} />
     ) : (
       <PostButton key="post" {...post} look={look} focus={focus} theme={theme} />
     );
@@ -261,7 +274,11 @@ export function ReviewFooter({
   return (
     <View style={styles.footer}>
       <FooterNote
-        note={isFinding ? "Finding where your comments go\u2026" : agents}
+        notes={[
+          isFinding ? "Finding where your comments go\u2026" : undefined,
+          needs,
+          unsendableSaid(sent.choice.agents, hasComments),
+        ]}
         theme={theme}
       />
       <View style={styles.buttons}>

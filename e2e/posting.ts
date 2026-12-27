@@ -33,6 +33,8 @@ interface Pull {
 
 // What a test sees of the pull request, and changes of it.
 export interface OnPull {
+  // Has the branch have it no more, as Paseo has it from now on.
+  close: () => void;
   change: (given: Partial<Pull>) => void;
   // The reviews the page asked to have posted.
   posts: Posted[];
@@ -92,7 +94,7 @@ export async function onPull(page: Page, given: Partial<Pull> = {}): Promise<OnP
   const posts: Posted[] = [];
   const asked = { reads: 0, places: 0, settles: 0 };
 
-  await answerPullRequest(page, {
+  const answer = await answerPullRequest(page, {
     read: true,
     pullRequest: {
       number: 12,
@@ -103,6 +105,7 @@ export async function onPull(page: Page, given: Partial<Pull> = {}): Promise<OnP
       isGitHub: true,
     },
   });
+
   await answerInPage(page, pullThreadsRpc, async () => {
     asked.reads += 1;
 
@@ -128,6 +131,9 @@ export async function onPull(page: Page, given: Partial<Pull> = {}): Promise<OnP
   });
 
   return {
+    close: () => {
+      answer({ read: true, pullRequest: null });
+    },
     change: (changed) => {
       Object.assign(pull, changed);
     },

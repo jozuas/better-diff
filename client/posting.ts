@@ -1,6 +1,6 @@
 import type { RpcInput } from "@getpaseo/plugin";
 
-import type { CommentPlace, postReviewRpc, Posting, Unpostable, Verdict } from "../shared/posting";
+import type { CommentPlace, postReviewRpc, Posting, Verdict } from "../shared/posting";
 import type { ThreadsRead } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import { bodyOf } from "../shared/review";
@@ -14,14 +14,14 @@ type PostInput = RpcInput<typeof postReviewRpc>;
 // commits aren't here.
 export type CommentPlaces = ReadonlyMap<number, CommentPlace> | null;
 
-// What of a review can be posted to a pull request, each comment with where it goes, and why each of
-// the other comments can't be.
+// What of a review can be posted to a pull request, each comment with where it goes, and which of the
+// other comments can't be, by their IDs.
 export interface PostableReview extends Pick<PostInput, "message"> {
   comments: PostInput["comments"];
   replies: readonly Reply[];
   // The threads those are to resolve once they're posted.
   resolving: readonly ToResolve[];
-  left: readonly Unpostable[];
+  left: readonly number[];
 }
 
 // What's pending: the comments, the replies, and the message they're to go with.
@@ -48,9 +48,7 @@ export function postableOf(
     replies: ofPull,
     resolving: toResolveBy(ofPull, read),
     message,
-    left: placed.flatMap(({ at = { kind: "not", why: "unread" } }) =>
-      at.kind === "not" ? [at.why] : [],
-    ),
+    left: placed.flatMap(({ comment, at }) => (at?.kind === "postable" ? [] : [comment.id])),
   };
 }
 

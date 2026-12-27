@@ -1,5 +1,6 @@
 import type { PullRequest } from "../shared/pull-request";
 import type { ThreadsRead } from "../shared/pull-threads";
+import type { Addressee } from "../shared/review";
 import type { PullRead } from "./pull-context";
 
 // Whose pull request the branch has, so far as it's known: `unread` until GitHub says, and `unknown`
@@ -45,9 +46,32 @@ const destinations: Record<Whose["kind"], (agent: "agent" | undefined) => Destin
   other: toPull,
 };
 
-// Where a review with comments pending, or none, goes. One of someone else's pull request goes to it, and
-// Enter has it go to an agent only where it's known to be nobody else's: a review meant for a person
-// doesn't reach an agent instead.
+// Where a review whose message says nothing goes, with comments pending, or none. One of someone else's
+// pull request goes to it, and Enter has it go to an agent only where it's known to be nobody else's: a
+// review meant for a person doesn't reach an agent instead.
 export function destinationsOf(whose: Whose["kind"], hasComments: boolean): Destinations {
   return destinations[whose](hasComments ? "agent" : undefined);
+}
+
+// Whom a message started now is for: whom the review's first button has it go to, once that's known.
+export function startsTo(whose: Whose, { primary }: Destinations): Addressee | undefined {
+  if (primary === "post") {
+    return "pullRequest" in whose ? whose.pullRequest.number : undefined;
+  }
+
+  return primary;
+}
+
+// Where a review goes whose message says something, for whom that's given: to them first, whatever's
+// pending since it was started, and with no pull request, nowhere first where it's for one.
+export function destinationsTo(
+  messageTo: Addressee,
+  whose: Whose,
+  hasComments: boolean,
+): Destinations {
+  const post = "pullRequest" in whose ? "post" : undefined;
+
+  return messageTo === "agent"
+    ? { primary: "agent", secondary: post }
+    : { primary: post, secondary: hasComments ? "agent" : undefined };
 }

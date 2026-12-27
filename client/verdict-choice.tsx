@@ -13,7 +13,7 @@ import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import type { ListFocus, ListPlace } from "./list-focus";
 import type { Refusal } from "./posting";
-import { refusalSaid, verdictLabel } from "./posting-said";
+import { verdictLabel } from "./posting-said";
 import { verdictCommand } from "./review-commands";
 import { verdictLooks } from "./verdict-look";
 import { useLatest } from "./web";
@@ -66,6 +66,8 @@ interface VerdictChoiceProps {
   onVerdict: (verdict: Verdict) => void;
   // Why the review can't be posted with each, if it can't.
   refusals: (verdict: Verdict) => Refusal | undefined;
+  // The same of the one chosen, as it's said.
+  refused: string | undefined;
   // Presses the review's first button, or answers what it asks.
   onSubmit: () => void;
   // The places in the review after its message, in their order, and what moves focus among them.
@@ -132,6 +134,7 @@ export function VerdictChoice({
   verdict,
   onVerdict,
   refusals,
+  refused,
   onSubmit,
   order,
   focus,
@@ -200,9 +203,9 @@ export function VerdictChoice({
           />
         ))}
       </View>
-      {refusal === undefined ? null : (
+      {refused === undefined ? null : (
         <Text role="status" style={styles.reason}>
-          {refusalSaid(refusal)}
+          {refused}
         </Text>
       )}
     </View>

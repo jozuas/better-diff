@@ -112,6 +112,26 @@ test("a verdict the review can't be posted with says what it needs, and its butt
   await expect(postButton(opened, "Request changes")).toBeEnabled();
 });
 
+test("a review none of whose comments can be posted says so, rather than that it needs one", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+  await onPull(page, { placeOf: () => ({ kind: "not", why: "unpushed" }) });
+  await app.openPanel();
+  await comment(page, "BRAVO", "Why uppercase?");
+  await comment(page, "delta", "Not needed");
+
+  const opened = await openReview(page, 2);
+
+  await expect(
+    opened.getByText("None of the 2 comments can be posted: each says why", { exact: true }),
+  ).toBeVisible();
+  await expect(opened.getByText("Push its line to post it", { exact: true })).toHaveCount(2);
+  await expect(postButton(opened)).toBeDisabled();
+});
+
 test("in a locked conversation no verdict can be chosen, and the review says it's locked", async ({
   app,
   page,

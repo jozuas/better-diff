@@ -1,9 +1,12 @@
 import { viewer } from "../test/github";
 import { runGit, writeFile } from "../test/repository";
+import { commitFile } from "./commits";
+import { askAbout, openDiscussed } from "./discussed";
 import { expect, test } from "./fixtures";
 import { confirmButton, openEmptyReview, postButton, postQuestion, verdictOption } from "./posting";
 import { openOverview, openPullOf } from "./pull-overview";
-import { messageBox } from "./review";
+import { messageBox, openReview } from "./review";
+import { buttonIn, replyEditor, threadOf } from "./threads";
 
 test("what's asked before a review's posted says that its commit is newer than what's here to read, and how many commits here aren't pushed, each until it's no longer so", async ({
   app,
@@ -46,4 +49,36 @@ test("what's asked before a review's posted says that its commit is newer than w
 
   await expect(opened).toBeHidden();
   expect(await pull.reviews()).toMatchObject([{ author: viewer, state: "APPROVED" }]);
+});
+
+test("what's asked before a review's posted says which threads it resolves are changed only here, and what to do first, until the pull request has that", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await askAbout(repository, pullRequest);
+  const quiet = "kept\nalpha\nBravo, quietly\ncharlie\ndelta\n";
+  const question = `Post 1 reply to ${pull.repository} #12, and resolve 1 thread, as ${viewer}?`;
+
+  writeFile(repository, "a.txt", quiet);
+  await openDiscussed(page, app, pull);
+  await buttonIn(threadOf(page, "bob"), "Reply to thread").click();
+  await replyEditor(page).fill("Quietened");
+  await buttonIn(threadOf(page, "bob"), "Reply and resolve").click();
+
+  const opened = await openReview(page, 1);
+
+  await postButton(opened).click();
+  await expect(postQuestion(opened)).toHaveText(
+    `${question}1 thread you're resolving is changed only here: commit and push first`,
+  );
+
+  commitFile(repository, "a.txt", quiet, "Quieten bravo");
+  await expect(postQuestion(opened)).toHaveCount(0);
+  await postButton(opened).click();
+
+  await expect(postQuestion(opened)).toHaveText(
+    `${question}1 commit isn't pushed yet1 thread you're resolving is changed only here: push first`,
+  );
 });

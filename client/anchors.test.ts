@@ -3,8 +3,9 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
-import { asNumbered, partlyStaged, squeezed } from "../test/comments";
+import { asNumbered, partlyStaged } from "../test/comments";
 import { hunkLines } from "../test/hunk-lines";
+import { squeezed } from "../test/squeezed";
 import { anchored, versionsOf } from "./anchors";
 import type { Anchor } from "./comments";
 import { numberLines } from "./lines";

@@ -1,16 +1,8 @@
-import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { pullThread } from "../test/pull-threads";
-import {
-  agentTold,
-  isStill,
-  openness,
-  sayingOf,
-  stillUnresolved,
-  toastOptions,
-} from "./posting-told";
-import type { ReviewNotice, ReviewNow, Told } from "./posting-told";
+import { agentTold, openness, sayingOf, stillUnresolved, toastOptions } from "./posting-told";
+import type { ReviewNotice, Told } from "./posting-told";
 import { listedThreads } from "./pull-threads";
 
 const severities = ["done", "warning", "error", "waiting"] as const;
@@ -83,33 +75,7 @@ test("the review's open from each time it's opened until it's closed", () => {
 
 const notice: ReviewNotice = { severity: "warning", said: "Hm." };
 
-// What there is as nothing pends, nor any thread's resolved, but for what's given.
-function now(given: Partial<ReviewNow> = {}): ReviewNow {
-  return { comments: 0, hasPending: false, resolved: new Set(), ...given };
-}
-
-test("what's said of comments left pending is so for as long as that many are, or more", () => {
-  fc.assert(
-    fc.property(fc.nat(5), fc.nat(5), fc.boolean(), (left, comments, hasPending) => {
-      expect(isStill({ ...notice, left }, now({ comments, hasPending }))).toBe(comments >= left);
-    }),
-  );
-  expect(isStill(notice, now({ hasPending: true }))).toBe(true);
-});
-
 const unresolved = ["t1", "t2"];
-
-test("what's said of threads that weren't resolved is so for as long as any of them isn't", () => {
-  const of = { ...notice, unresolved };
-
-  expect(isStill(of, now({ resolved: new Set(["t1", "t3"]) }))).toBe(true);
-  expect(isStill(of, now({ comments: 1, resolved: new Set(unresolved) }))).toBe(false);
-  expect(isStill({ ...of, left: 1 }, now({ resolved: new Set(["t1"]) }))).toBe(true);
-  expect(isStill({ ...of, left: 2 }, now({ resolved: new Set(unresolved) }))).toBe(false);
-  expect(isStill({ ...of, left: 1 }, now({ comments: 1, resolved: new Set(unresolved) }))).toBe(
-    true,
-  );
-});
 
 test("those of the threads it says weren't resolved that still aren't are named", () => {
   const listed = listedThreads(
@@ -121,11 +87,4 @@ test("those of the threads it says weren't resolved that still aren't are named"
     stillUnresolved({ ...notice, unresolved }, listed).map(({ thread }) => thread.id),
   ).toStrictEqual(["t1"]);
   expect(stillUnresolved(notice, listed)).toStrictEqual([]);
-});
-
-test("what's said of a review pending on GitHub is no longer so to say once that's known of, which is said then", () => {
-  const ofPending = { ...notice, isOfPending: true };
-
-  expect(isStill(ofPending, now({ comments: 1 }))).toBe(true);
-  expect(isStill(ofPending, now({ comments: 1, hasPending: true }))).toBe(false);
 });

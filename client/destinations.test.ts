@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { pullRequest } from "../test/posting";
 import { threadsRead } from "../test/pull-threads";
-import { destinationsOf, whoseOf } from "./destinations";
+import { destinationsOf, destinationsTo, startsTo, whoseOf } from "./destinations";
 import type { Whose } from "./destinations";
 
 const { read: unknown } = { read: undefined };
@@ -54,6 +54,60 @@ test("a review without comments goes to the pull request alone, where there's on
   expect(kinds.map((kind) => destinationsOf(kind, false))).toStrictEqual([
     { primary: undefined, secondary: undefined },
     { primary: "agent", secondary: undefined },
+    alone,
+    alone,
+    alone,
+  ]);
+});
+
+const each: Whose[] = [
+  { kind: "unknown" },
+  { kind: "none" },
+  { kind: "own", pullRequest, read: threadsRead({ isOwn: true }) },
+  { kind: "unread", pullRequest },
+  { kind: "other", pullRequest, read: threadsRead() },
+];
+
+test("a message started is for whom the review goes to first then, once that's known", () => {
+  expect(
+    [true, false].map((hasComments) =>
+      each.map((whose) => startsTo(whose, destinationsOf(whose.kind, hasComments))),
+    ),
+  ).toStrictEqual([
+    [undefined, "agent", "agent", 12, 12],
+    [undefined, "agent", 12, 12, 12],
+  ]);
+  expect(startsTo({ kind: "none" }, { primary: "post", secondary: undefined })).toBeUndefined();
+});
+
+test("a message for an agent keeps the review an agent's first, whosever pull request the branch has", () => {
+  const alone = { primary: "agent", secondary: undefined };
+  const orPost = { primary: "agent", secondary: "post" };
+
+  expect(
+    [true, false].map((hasComments) =>
+      each.map((whose) => destinationsTo("agent", whose, hasComments)),
+    ),
+  ).toStrictEqual([
+    [alone, alone, orPost, orPost, orPost],
+    [alone, alone, orPost, orPost, orPost],
+  ]);
+});
+
+test("a message for a pull request never has the review go to an agent first, though the branch has none now", () => {
+  const nowhere = { primary: undefined, secondary: "agent" };
+  const alone = { primary: "post", secondary: undefined };
+
+  expect(each.map((whose) => destinationsTo(12, whose, true))).toStrictEqual([
+    nowhere,
+    nowhere,
+    toPull,
+    toPull,
+    toPull,
+  ]);
+  expect(each.map((whose) => destinationsTo(12, whose, false))).toStrictEqual([
+    { primary: undefined, secondary: undefined },
+    { primary: undefined, secondary: undefined },
     alone,
     alone,
     alone,

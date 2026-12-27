@@ -6,11 +6,13 @@ import type { Asking } from "./asking";
 import { questionOf } from "./post-question";
 import type { PostQuestion, ToAsk } from "./post-question";
 import { PullApartContext } from "./pull-apart";
+import { PullThreadsContext } from "./pull-context";
 import { RepliesContext } from "./replying";
 import { ReviewContext } from "./review-context";
 import type { Posting, PostingProps } from "./review-posting";
 import { reviewView, writtenIn } from "./review-view";
 import type { ReviewView } from "./review-view";
+import type { Unsaved } from "./unsaved";
 import { useLatest } from "./web";
 
 // How long a question shows before anything answers it, in milliseconds, so that a press meant for what
@@ -86,6 +88,8 @@ function usePostAsking(toAsk: ToAsk, onPost: (question: PostQuestion) => void): 
 
 interface ReviewAskingProps extends PostingProps {
   posting: Posting;
+  // What's being written that isn't part of the review, if anything.
+  unsaved: Unsaved | undefined;
   // The review, as it shows, by what can be done with it now.
   children: (view: ReviewView, asking: PostAsking) => ReactNode;
 }
@@ -94,10 +98,11 @@ interface ReviewAskingProps extends PostingProps {
 export function ReviewAsking({ posting, children, ...props }: ReviewAskingProps): ReactElement {
   const view = reviewView({
     ...posting,
+    ...props,
     trying: props.attempts,
-    comments: props.comments.length,
     written: writtenIn(useContext(ReviewContext), useContext(RepliesContext)),
     apart: useContext(PullApartContext),
+    threads: useContext(PullThreadsContext)?.listed ?? [],
   });
 
   const asking = usePostAsking(view.asks, ({ verdict, review }) => {

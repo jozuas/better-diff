@@ -79,6 +79,17 @@ function toDraft(focus: Focus, { put }: Store, place: DraftPlace, draft: Held): 
   }, 0);
 }
 
+// What goes on with what's being written, if anything is, with focus in its box.
+export function goingOn(focus: Focus, store: Store, place: () => DraftPlace): () => void {
+  return () => {
+    const draft = store.now();
+
+    if (draft.writing !== undefined) {
+      toDraft(focus, store, place(), draft);
+    }
+  };
+}
+
 // What starts writing one, with focus in its box, and says whether it did. Where that would lose
 // what's written of another, focus moves to that instead, which then asks whether to discard it.
 export function starting(

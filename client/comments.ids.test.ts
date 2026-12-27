@@ -94,7 +94,12 @@ test("comments saved at the same moment on two clients that have the same commen
 test("comments restored have ids greater than those pending, and than each other's before them, and ones comments can be kept with", () => {
   fc.assert(
     fc.property(madeBefore, reviewComments, fc.array(pickedNumber), (pending, sent, numbers) => {
-      const change = restored(pending, { comments: sent, message: "" }, picking(numbers));
+      const change = restored(
+        pending,
+        { comments: sent, message: "", messageTo: undefined },
+        picking(numbers),
+      );
+
       const { comments } = changedBy({ ...noReview, comments: pending }, [change]);
 
       expect(increasing([...pending, ...madeBy(change)])).toBe(true);

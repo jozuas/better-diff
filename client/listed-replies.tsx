@@ -1,8 +1,9 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useContext } from "react";
 import { Text, View } from "react-native";
 
+import type { Reply } from "../shared/replies";
 import type { ListFocus, ListPlace } from "./list-focus";
 import { paseoMonospace, useListedStyles } from "./listed-styles";
 import { PendingReply } from "./pending-reply";
@@ -12,8 +13,12 @@ import type { Questions } from "./questions";
 import { repliedOn } from "./replies-listed";
 import type { RepliesListed } from "./replies-listed";
 import { RepliesContext, replyKey } from "./replying";
+import type { Replies } from "./replying";
 import { lineSaid } from "./thread-listing";
-import { starterOf, threadStart } from "./thread-said";
+import { starterOf, startOf, threadStart } from "./thread-said";
+import { unsavedId } from "./unsaved";
+import { UnsavedRow } from "./unsaved-row";
+import type { GoingOn } from "./unsaved-row";
 
 interface RepliedProps {
   // The thread a reply's to, over the first of those to it.
@@ -43,7 +48,7 @@ function Replied({ to, numbers, theme }: RepliedProps): ReactElement {
 // and deleted.
 const gone = "Its thread is gone";
 
-interface ReviewRepliesProps {
+interface ReviewRepliesProps extends GoingOn {
   listed: RepliesListed;
   // The places in the review after its message, in their order, and what moves focus among them.
   order: readonly ListPlace[];
@@ -56,6 +61,32 @@ interface ReviewRepliesProps {
   // How wide the column of the lines' numbers is.
   numbers: number;
   theme: PluginTheme;
+}
+
+interface ListedReplyProps extends Omit<ReviewRepliesProps, "listed" | "onShow" | "numbers"> {
+  reply: Reply;
+  replies: Replies;
+  // Shows it in its diff, where one can.
+  onShowReply: (() => void) | undefined;
+  // What's over what it says.
+  children: ReactNode;
+}
+
+// A reply pending, or the one being written.
+function ListedReply(props: ListedReplyProps): ReactElement {
+  const { reply, children, theme } = props;
+  const styles = useListedStyles(theme);
+
+  return reply.id === unsavedId ? (
+    <UnsavedRow {...props}>
+      {children}
+      <Text numberOfLines={3} style={styles.body}>
+        {startOf(reply.body)}
+      </Text>
+    </UnsavedRow>
+  ) : (
+    <PendingReply where="review" {...props} />
+  );
 }
 
 // The replies pending, each under the file of the thread it's to, and who started that.
@@ -84,16 +115,15 @@ export function ReviewReplies({
         <View key={path} role="list" accessibilityLabel={repliedOn(path)} style={styles.file}>
           <Text style={styles.path}>{repliedOn(path)}</Text>
           {pending.map(({ reply, to, isFirst }) => (
-            <PendingReply
+            <ListedReply
               key={reply.id}
               reply={reply}
-              where="review"
               onShowReply={showing(to, reply.id)}
               replies={replies}
               {...listed}
             >
               {isFirst ? <Replied to={to} numbers={numbers} theme={theme} /> : null}
-            </PendingReply>
+            </ListedReply>
           ))}
         </View>
       ))}
@@ -101,16 +131,15 @@ export function ReviewReplies({
         <View role="list" accessibilityLabel={gone} style={styles.file}>
           <Text style={styles.path}>{gone}</Text>
           {strays.map((reply) => (
-            <PendingReply
+            <ListedReply
               key={reply.id}
               reply={reply}
-              where="review"
               onShowReply={undefined}
               replies={replies}
               {...listed}
             >
               {null}
-            </PendingReply>
+            </ListedReply>
           ))}
         </View>
       )}

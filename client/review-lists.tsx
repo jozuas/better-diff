@@ -14,6 +14,7 @@ import type { ShownFile } from "./review-list";
 import type { ReviewListing } from "./review-listing";
 import type { Posting } from "./review-posting";
 import { useReviewStyles } from "./review-styles";
+import type { GoingOn } from "./unsaved-row";
 
 export interface Showing {
   // Opens a comment's file's diff, and shows it there, and whether it can open it.
@@ -23,7 +24,7 @@ export interface Showing {
   onShowThread: PullThreads["onShow"];
 }
 
-interface ReviewListsProps extends Showing, Pick<Posting, "places"> {
+interface ReviewListsProps extends Showing, GoingOn, Pick<Posting, "places"> {
   listing: ReviewListing;
   // The places in the review after its message, in their order, and what moves focus among them.
   order: readonly ListPlace[];

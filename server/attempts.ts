@@ -9,6 +9,7 @@ import { postedSummary, verdict } from "../shared/posting";
 import type { Came } from "../shared/posting";
 import { pullRequest } from "../shared/pull-request";
 import type { Reply } from "../shared/replies";
+import { changedBy } from "../shared/review";
 import type { ReviewComment } from "../shared/review";
 import { hashOf, item, replyItems, resolvedBy, summaryOf, toResolve } from "./attempt-contents";
 import type { Contents } from "./attempt-contents";
@@ -168,8 +169,10 @@ function leftOf(
 function keepingLeft({ kept, replies }: Postable, left: Pending): MetadataPatch {
   const { comments, message } = left;
 
+  const review = changedBy({ ...kept.review, comments }, [{ kind: "message", text: message }]);
+
   return {
-    ...keeping({ ...kept, review: { ...kept.review, comments, message } }),
+    ...keeping({ ...kept, review }),
     ...keepingReplies({ ...replies, replies: left.replies }),
   };
 }

@@ -7,8 +7,10 @@ import { replyKey } from "./replying";
 import { lineLabel } from "./review-list";
 import type { ListedFile } from "./review-list";
 import { lineSaid } from "./thread-listing";
+import { unsavedFirst, unsavedId } from "./unsaved";
 
-// What the review lists: the comments pending, by file, and then the replies pending, by their threads'.
+// What the review lists: the comments pending, by file, and then the replies pending, by their threads',
+// each file's after what's being written of it, if anything is.
 export interface ReviewListing {
   files: readonly ListedFile[];
   replies: RepliesListed;
@@ -18,12 +20,22 @@ export interface ReviewListing {
   numbers: string[];
 }
 
+// The place of what's listed with the ID, but as what's being written.
+function placeOf(id: number, place: ListPlace): ListPlace {
+  return id === unsavedId ? "draft" : place;
+}
+
 // The same, of the comments by file, and the replies pending to the threads as they're listed.
 export function reviewListing(
-  files: readonly ListedFile[],
+  byFile: readonly ListedFile[],
   replies: readonly Reply[],
   threads: readonly ListedThread[],
 ): ReviewListing {
+  const files = byFile.map((file) => ({
+    ...file,
+    comments: unsavedFirst(file.comments, ({ comment }) => comment.id),
+  }));
+
   const pending = repliesListed(replies, threads);
   const comments = files.flatMap((file) => file.comments);
 
@@ -31,8 +43,8 @@ export function reviewListing(
     files,
     replies: pending,
     places: [
-      ...comments.map(({ comment }) => comment.id),
-      ...repliesInOrder(pending).map(({ id }) => replyKey(id)),
+      ...comments.map(({ comment: { id } }) => placeOf(id, id)),
+      ...repliesInOrder(pending).map(({ id }) => placeOf(id, replyKey(id))),
     ],
     numbers: [
       ...comments.map(lineLabel),

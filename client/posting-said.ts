@@ -1,11 +1,14 @@
 import type { Came, Verdict } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
 import { bodyOf } from "../shared/review";
+import type { Addressee } from "../shared/review";
 import type { Outcome, PostableReview, Refusal } from "./posting";
 import type { Settled } from "./posting-queries";
 import type { ReviewNotice, Severity, Told } from "./posting-told";
 import { troubleSaid } from "./pull-said";
 import { unresolvedSaid, withThreads } from "./resolved-said";
+import { needsSaid } from "./unsaved";
+import type { Unsaved } from "./unsaved";
 
 type Named = Pick<PullRequest, "number" | "host">;
 
@@ -79,9 +82,24 @@ export function verdictLabel(verdict: Verdict): string {
   return verdicts[verdict].label;
 }
 
-// What the review says beside the verdicts of one it can't be posted with.
-export function refusalSaid(refusal: Refusal): string {
-  return refusal === "locked" ? "The conversation is locked" : "Needs a comment or a message";
+// What the review says of a verdict it can't be posted with, by how many comments it has, none of which
+// can be then, and by what's being written that isn't part of it, if anything is.
+export function refusalSaid(
+  refusal: Refusal,
+  comments: number,
+  unsaved: Unsaved | undefined,
+): string {
+  if (refusal === "locked") {
+    return "The conversation is locked";
+  }
+
+  if (comments === 0) {
+    return needsSaid(unsaved);
+  }
+
+  return comments === 1
+    ? "The comment can't be posted: it says why"
+    : `None of the ${comments} comments can be posted: each says why`;
 }
 
 // What the button that asks to post the review says: the verdict, where it takes one, or where it goes.
@@ -176,7 +194,7 @@ function postedSaid(
       ...stay,
     ].join(" "),
     url,
-    left: pending,
+    left: review.left,
     unresolved: unresolved.map(({ thread }) => thread),
   };
 }
@@ -209,7 +227,7 @@ function stoppedSaid(
     : {
         ...same("warning", stops[why](to)),
         url: url ?? undefined,
-        isOfPending: why === "pending",
+        isUntilRead: why === "pending",
       };
 }
 
@@ -233,7 +251,7 @@ export function toldOf(outcome: Outcome, posted: Posted): Told | undefined {
   }
 
   if (outcome.kind === "missing" || outcome.kind === "signedOut") {
-    return same("error", unasked[outcome.kind](to, pullRequest.host));
+    return { ...same("error", unasked[outcome.kind](to, pullRequest.host)), isUntilRead: true };
   }
 
   return outcome.kind === "refused"
@@ -279,7 +297,9 @@ export function cameSaid(came: Came | null, pullRequest: Named): Told {
   };
 }
 
+// Whom the review's message is for, what its box is called, and what that says while it's empty.
 export interface MessageText {
+  to: string;
   label: string;
   hint: string;
 }
@@ -315,18 +335,31 @@ export function progressSaid(
     : undefined;
 }
 
-// What the box for the review's message is called, and what it says while it's empty, by what Enter does
-// with it: posts it to the pull request, or has an agent chosen to send it to, which is asked that where
-// it's left empty.
-export function messageText(
-  pullRequest: Pick<Named, "number"> | undefined,
-  prompt: string,
-): MessageText {
-  if (pullRequest === undefined) {
-    return { label: "Message for the agent", hint: prompt };
+// Whom the review's message is for, where that's known.
+function addresseeSaid(to: Addressee): string {
+  return to === "agent" ? "an agent" : `#${to}`;
+}
+
+// What's said with the box for the review's message, by whom it's for, once that's known: the pull
+// request, or an agent, which is asked the prompt where the message is left empty.
+export function messageText(to: Addressee | undefined, prompt: string): MessageText {
+  if (to === undefined || to === "agent") {
+    return { to: "To an agent", label: "Message for the agent", hint: prompt };
   }
 
-  const label = `Message for ${toPull(pullRequest)}`;
+  const label = `Message for ${toPull({ number: to })}`;
 
-  return { label, hint: label };
+  return { to: `To ${addresseeSaid(to)}`, label, hint: label };
+}
+
+// That the review goes to one with a message written to another, if that's so.
+export function misaddressed(messageTo: Addressee | undefined, to: Addressee): string[] {
+  return messageTo === undefined || messageTo === to
+    ? []
+    : [`With your message to ${addresseeSaid(messageTo)}`];
+}
+
+// Why a review whose message is for a pull request the branch no longer has goes nowhere first.
+export function elsewhereSaid(number: number): string {
+  return `Your message is for #${number}, which this branch doesn't have now`;
 }

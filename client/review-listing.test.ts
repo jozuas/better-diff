@@ -3,10 +3,11 @@ import { expect, test } from "vitest";
 import { commentOn } from "../test/posting";
 import { pullThread } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
-import type { CommentTarget } from "./comments";
+import type { CommentTarget, ReviewComment } from "./comments";
 import type { ListedThread } from "./pull-threads";
 import type { ListedFile } from "./review-list";
 import { reviewListing } from "./review-listing";
+import { unsavedId } from "./unsaved";
 
 function threadAt(id: string, target: CommentTarget | undefined): ListedThread {
   return {
@@ -29,13 +30,11 @@ const threads = [
 
 const comment = commentOn({ id: 5, line: 3 });
 
-const files: ListedFile[] = [
-  {
-    path: "a.txt",
-    committed: false,
-    comments: [{ comment, target: comment, placed: "gone", text: "", order: 3, base: null }],
-  },
-];
+function listed(each: ReviewComment): ListedFile["comments"][number] {
+  return { comment: each, target: each, placed: "gone", text: "", order: 3, base: null };
+}
+
+const files: ListedFile[] = [{ path: "a.txt", committed: false, comments: [listed(comment)] }];
 
 const pending = [
   replyOf({ id: 1, thread: "t2" }),
@@ -54,4 +53,20 @@ test("the review lists the comments pending, and then the replies, in the order 
 
 test("the numbers of its lines are those its comments and replies show, where they're on any", () => {
   expect(reviewListing(files, pending, threads).numbers).toStrictEqual(["3", "41", "7"]);
+});
+
+test("what's being written comes first in its file, by the place of its box", () => {
+  const written = [listed(comment), listed({ ...comment, id: unsavedId })];
+
+  const { files: its, places } = reviewListing(
+    [{ path: "a.txt", committed: false, comments: written }],
+    [],
+    [],
+  );
+
+  expect(places).toStrictEqual(["draft", 5]);
+  expect(its[0]?.comments.map(({ comment: { id } }) => id)).toStrictEqual([unsavedId, 5]);
+  expect(
+    reviewListing(files, [...pending, replyOf({ id: unsavedId, thread: "t3" })], threads).places,
+  ).toStrictEqual([5, "draft", "reply:2", "reply:1", "reply:3", "reply:4"]);
 });

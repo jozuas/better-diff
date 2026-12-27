@@ -6,7 +6,7 @@ import type { View } from "react-native";
 import { branchReviewRpc } from "../shared/branch-review";
 import { diffRpc } from "../shared/diff";
 import type { Reply } from "../shared/replies";
-import type { ReviewChange } from "../shared/review";
+import type { Addressee, ReviewChange } from "../shared/review";
 import { keepReviewedRpc, keepWorktreeRpc } from "../shared/snapshots";
 import { AgentChoosing } from "./agent-choosing";
 import type { AgentChoice } from "./agent-choosing";
@@ -29,6 +29,7 @@ export interface SendingProps {
   // The comments pending, what they're sent with, and what changes them.
   comments: readonly ReviewComment[];
   message: string;
+  messageTo: Addressee | undefined;
   // The replies pending to the pull request's threads, which are posted to it with the comments, and
   // not sent to an agent.
   replies: readonly Reply[];
@@ -96,7 +97,7 @@ function useSend(review: SendingProps): (agents: AgentServer, to: Destination) =
   const latest = useLatest({ ...review, starts });
 
   return async (agents, to) => {
-    const { comments, message, directory, onChange, starts: isAnew } = latest.current;
+    const { comments, message, messageTo, directory, onChange, starts: isAnew } = latest.current;
 
     await latest.current.attempts.onSending(async () => {
       const told = await feedbackTo({ ...agents, ...server }, directory, comments, to, {
@@ -107,7 +108,7 @@ function useSend(review: SendingProps): (agents: AgentServer, to: Destination) =
       onChange(...changesAfter(told, message));
 
       if (told.sent.length > 0) {
-        latest.current.onSent({ comments: told.sent, message });
+        latest.current.onSent({ comments: told.sent, message, messageTo });
       }
 
       const isAll = told.sent.length === comments.length;

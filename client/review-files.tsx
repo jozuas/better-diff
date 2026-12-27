@@ -21,6 +21,9 @@ import { ReviewContext } from "./review-context";
 import type { Review } from "./review-context";
 import { fileOf, lineLabel, lineNote, lineTag, linkLabel } from "./review-list";
 import type { ListedComment, ListedFile, ShownFile } from "./review-list";
+import { unsavedId } from "./unsaved";
+import { UnsavedRow } from "./unsaved-row";
+import type { GoingOn } from "./unsaved-row";
 
 interface Showing {
   // Opens the file's diff, and shows the comment in it, and whether it can open it.
@@ -74,8 +77,28 @@ function PlaceNote({ at, isQuiet, styles }: PlaceNoteProps): ReactElement | null
 }
 
 // The comment's line, its number, marked as removed or added, and its text, or what's said of it, and
-// what else has it, and what the comment says, as text, which shows the comment in the diff that has its
-// line where it can, and what there is to say of where it goes on the pull request.
+// what else has it, and what the comment says, as text.
+function CommentSaid({
+  listed,
+  numbers,
+  styles,
+}: Pick<CommentLinkProps, "listed" | "numbers" | "styles">): ReactElement {
+  return (
+    <>
+      <View dataSet={paseoMonospace} style={styles.line}>
+        <Text style={[styles.number, { minWidth: numbers }]}>{lineLabel(listed)}</Text>
+        <LineNote listed={listed} styles={styles} />
+        <LineTag listed={listed} styles={styles} />
+      </View>
+      <Text numberOfLines={3} style={styles.body}>
+        {plainText(listed.comment.body)}
+      </Text>
+    </>
+  );
+}
+
+// The same, which shows the comment in the diff that has its line where it can, and what there is to say
+// of where it goes on the pull request.
 function CommentLink({
   listed,
   places,
@@ -102,14 +125,7 @@ function CommentLink({
     >
       {({ hovered }) => (
         <View style={[styles.content, hovered && styles.hovered]}>
-          <View dataSet={paseoMonospace} style={styles.line}>
-            <Text style={[styles.number, { minWidth: numbers }]}>{lineLabel(listed)}</Text>
-            <LineNote listed={listed} styles={styles} />
-            <LineTag listed={listed} styles={styles} />
-          </View>
-          <Text numberOfLines={3} style={styles.body}>
-            {plainText(comment.body)}
-          </Text>
+          <CommentSaid listed={listed} numbers={numbers} styles={styles} />
           <PlaceNote at={places?.get(comment.id)} isQuiet={isQuiet} styles={styles} />
         </View>
       )}
@@ -117,7 +133,7 @@ function CommentLink({
   );
 }
 
-interface Listing {
+interface Listing extends GoingOn {
   // The places in the review after its message, in their order, and what moves focus among them.
   order: readonly ListPlace[];
   focus: ListFocus;
@@ -218,9 +234,17 @@ function ListedRow({
   );
 }
 
-// A comment pending, or where it's edited, while it is.
+// A comment pending, or where it's edited, while it is, or the one being written.
 function ReviewedComment(props: ReviewedCommentProps): ReactElement {
   const { listed, review } = props;
+
+  if (listed.comment.id === unsavedId) {
+    return (
+      <UnsavedRow {...props}>
+        <CommentSaid {...props} />
+      </UnsavedRow>
+    );
+  }
 
   return editedIn(review.editing, listed.comment.id, "list") ? (
     <ListedEditor {...props} />

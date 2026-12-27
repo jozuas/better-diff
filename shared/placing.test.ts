@@ -1,8 +1,8 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { squeezed } from "../test/comments";
 import { lineText, uniqueLines } from "../test/line-texts";
+import { squeezed } from "../test/squeezed";
 import { isRead, placedIn } from "./placing";
 import type { Versions } from "./placing";
 import type { Anchor, CommentTarget } from "./review";

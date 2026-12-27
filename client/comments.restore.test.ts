@@ -3,8 +3,8 @@ import { expect, test } from "vitest";
 import { z } from "zod";
 
 import { changedBy, noReview } from "../shared/review";
-import { commentBody, keptComment, reviewComments, withoutId } from "../test/comments";
-import { restored } from "./comments";
+import { addressee, commentBody, keptComment, reviewComments, withoutId } from "../test/comments";
+import { messageTyped, restored } from "./comments";
 import type { ReviewComment } from "./comments";
 
 // What a comment says of which lines, whatever its id.
@@ -16,7 +16,7 @@ test("a review restored has its comments pending again, after those pending, in 
   fc.assert(
     fc.property(reviewComments, reviewComments, (pending, sent) => {
       const { comments } = changedBy({ ...noReview, comments: pending }, [
-        restored(pending, { comments: sent, message: "" }),
+        restored(pending, { comments: sent, message: "", messageTo: undefined }),
       ]);
 
       const ids = comments.map(({ id }) => id);
@@ -38,22 +38,41 @@ const blank = fc.string({ unit: fc.constantFrom(" ", "\n", "\r", "\t"), maxLengt
 
 const saying = commentBody.filter((message) => message.trim() !== "");
 
-test("a review restored has the message it was sent with again, while the review's message says nothing", () => {
+test("a review restored has the message it was sent with again, for whom it was, while the review's message says nothing", () => {
   fc.assert(
-    fc.property(blank, commentBody, (message, sent) => {
+    fc.property(blank, saying, addressee, (message, sent, messageTo) => {
       expect(
-        changedBy({ ...noReview, message }, [restored([], { comments: [], message: sent })]),
-      ).toStrictEqual({ ...noReview, message: sent });
+        changedBy({ ...noReview, message }, [
+          restored([], { comments: [], message: sent, messageTo }),
+        ]),
+      ).toStrictEqual({ ...noReview, message: sent, messageTo });
     }),
   );
 });
 
-test("a review restored keeps the review's message, while it says something", () => {
+test("a review restored that wasn't known to be for anyone isn't once it is", () => {
+  expect(
+    changedBy(noReview, [restored([], { comments: [], message: "Please.", messageTo: undefined })]),
+  ).toStrictEqual({ ...noReview, message: "Please." });
+});
+
+test("a review restored keeps the review's message, for whom it is, while it says something", () => {
   fc.assert(
     fc.property(saying, commentBody, (message, sent) => {
+      const now = { ...noReview, message, messageTo: 12 };
+
       expect(
-        changedBy({ ...noReview, message }, [restored([], { comments: [], message: sent })]),
-      ).toStrictEqual({ ...noReview, message });
+        changedBy(now, [restored([], { comments: [], message: sent, messageTo: "agent" })]),
+      ).toStrictEqual(now);
     }),
   );
+});
+
+test("the message typed says whom it's for, once that's known", () => {
+  const { messageTo: unknown } = { messageTo: undefined };
+
+  expect([messageTyped("Hm", 12), messageTyped("Hm", unknown)]).toStrictEqual([
+    { kind: "message", text: "Hm", messageTo: 12 },
+    { kind: "message", text: "Hm" },
+  ]);
 });

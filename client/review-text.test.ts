@@ -93,7 +93,9 @@ test("the bar under the diff shows while comments or replies are pending, or the
     barShows({ ...nothing, hasPull: true }),
     barShows({ ...nothing, reviewable: true }),
   ]).toStrictEqual([true, true]);
-  expect(barShows({ ...nothing, restorable: { comments: [], message: "" } })).toBe(true);
+  expect(
+    barShows({ ...nothing, restorable: { comments: [], message: "", messageTo: undefined } }),
+  ).toBe(true);
   expect(barShows({ ...nothing, writtenNowhere: "comment" })).toBe(true);
 });
 

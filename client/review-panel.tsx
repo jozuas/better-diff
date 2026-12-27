@@ -1,106 +1,55 @@
-import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
+import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { useContext, useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useId, useMemo, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 
-import type { diffRpc } from "../shared/diff";
 import { Announcements } from "./announcements";
-import { discarded, editorKeyUp } from "./comments";
+import { discarded, messageTyped } from "./comments";
 import { FeedbackSending } from "./feedback-sending";
 import type { Sending } from "./feedback-sending";
 import type { CommentKey } from "./focus-into";
 import { isHeldEnter } from "./key-events";
-import { useCommands, useContextMenu, useKeys, useKeyUp } from "./keyboard";
+import { useCommands, useContextMenu, useKeys } from "./keyboard";
 import { listFocus } from "./list-focus";
 import { panelPosition } from "./menu";
 import type { Rect } from "./menu";
-import type { CommentedFile } from "./numbering";
-import { PullThreadsContext } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
 import { discardReview } from "./questions";
-import type { Questions } from "./questions";
 import { RepliesContext } from "./replying";
 import { ReviewAsking } from "./review-asking";
 import type { PostAsking } from "./review-asking";
 import { DiscardReview, MessageBox } from "./review-controls";
 import { ReviewFooter } from "./review-footer";
-import { reviewList } from "./review-list";
-import { reviewListing } from "./review-listing";
-import type { ReviewListing } from "./review-listing";
+import { useReviewListing } from "./review-listed";
+import type { Reviewed } from "./review-listed";
 import { ReviewLists } from "./review-lists";
 import type { Showing } from "./review-lists";
 import { Notices } from "./review-notices";
 import { ReviewPosting } from "./review-posting";
 import type { Posting, PostingProps } from "./review-posting";
+import { useArmed, useReviewQuestions } from "./review-questions";
 import { useReviewStyles } from "./review-styles";
 import { isDiscardable, reviewTitle } from "./review-text";
 import { orderOf, submitHints, submitReview } from "./review-view";
 import type { ReviewView } from "./review-view";
+import { unsavedMark } from "./unsaved";
+import type { Unsaved } from "./unsaved";
 import { VerdictChoice } from "./verdict-choice";
 import { onMac } from "./web";
 
-export interface ReviewPanelProps extends PostingProps, Showing {
+export interface ReviewPanelProps extends PostingProps, Showing, Reviewed {
   // The button it's opened from, above which it goes, and the top of the panel, which it stays under.
   anchor: Rect;
   top: number;
-  // Both diffs of each file comments are on, as read now, if they are.
-  diffOf: (file: CommentedFile) => RpcOutput<typeof diffRpc> | undefined;
   onClose: () => void;
+  // What's being written that isn't saved, if anything, and what goes on with it, in its box.
+  unsaved: () => Unsaved | undefined;
+  onGoOn: () => void;
   theme: PluginTheme;
 }
 
-// Which button asks for confirmation now, before something's deleted, if one does.
-function useArmed({ subscribe, state }: Questions): string | undefined {
-  return useSyncExternalStore(subscribe, () => state().armed);
-}
-
-// Has one question asked at a time in the review with the id, of those its buttons ask before they
-// delete something and the one asked before it's posted, and Escape take that back rather than close the
-// review, as the panel's does, and closing the review take it back.
-function useReviewQuestions(
-  id: string,
-  { cancel }: Questions,
-  { cancel: cancelPosting }: PostAsking,
-  armed: string | undefined,
-): void {
-  function takeBack(): boolean {
-    return cancelPosting() || cancel();
-  }
-
-  useKeyUp(id, (event) => {
-    if (editorKeyUp(event) === "cancel" && takeBack()) {
-      event.stopPropagation();
-    }
-  });
-
-  useEffect(() => {
-    if (armed !== undefined) {
-      cancelPosting();
-    }
-  }, [armed, cancelPosting]);
-
-  useEffect(
-    () => () => {
-      cancel();
-    },
-    [cancel],
-  );
-}
-
-// What the review lists.
-function useReviewListing({
-  comments,
-  replies,
-  diffOf,
-  branch,
-}: Pick<ReviewPanelProps, "comments" | "replies" | "diffOf" | "branch">): ReviewListing {
-  const threads = useContext(PullThreadsContext)?.listed;
-  const files = useMemo(() => reviewList(comments, diffOf, branch), [comments, diffOf, branch]);
-
-  return useMemo(() => reviewListing(files, replies, threads ?? []), [files, replies, threads]);
-}
-
-interface ReviewDialogProps extends ReviewPanelProps {
+interface ReviewDialogProps extends Omit<ReviewPanelProps, "unsaved"> {
+  unsaved: Unsaved | undefined;
   sent: Sending;
   posting: Posting;
   view: ReviewView;
@@ -119,7 +68,7 @@ function ReviewDialog(props: ReviewDialogProps): ReactElement {
   const backdrop = useId();
   const focus = useMemo(() => listFocus(), []);
   const armed = useArmed(questions);
-  const listing = useReviewListing(props);
+  const listing = useReviewListing(props, props.unsaved);
   const [takesFocus, setTakesFocus] = useState(false);
   const replies = useContext(RepliesContext);
 
@@ -201,7 +150,7 @@ function ReviewDialog(props: ReviewDialogProps): ReactElement {
           message={message}
           onMessage={(text) => {
             cancelPosting();
-            onChange({ kind: "message", text });
+            onChange(messageTyped(text, view.messageTo));
           }}
           onSubmit={submit}
           onList={() => {
@@ -219,6 +168,7 @@ function ReviewDialog(props: ReviewDialogProps): ReactElement {
               attempts.onVerdict(verdict);
             }}
             refusals={view.refusals}
+            refused={view.refused}
             onSubmit={submit}
             order={order}
             focus={focus}
@@ -236,6 +186,8 @@ function ReviewDialog(props: ReviewDialogProps): ReactElement {
             props.onShow(comment, file);
           }}
           canShow={props.canShow}
+          onGoOn={props.onGoOn}
+          mark={unsavedMark(props.unsaved)}
           onShowThread={showThread}
           onDiscard={discard}
           places={posting.places}
@@ -246,7 +198,9 @@ function ReviewDialog(props: ReviewDialogProps): ReactElement {
           primary={view.primary}
           secondary={view.secondary}
           sent={{ ...sent, onChoose: chooseAgent }}
+          notes={view.agentNotes}
           hasComments={comments.length > 0}
+          needs={view.needs}
           post={{
             label: view.postSays,
             disabled: view.asks === "never",
@@ -296,18 +250,21 @@ function ReviewDialog(props: ReviewDialogProps): ReactElement {
 // posted with to a pull request of someone else's, the comments under their files, each of which shows
 // it in its file's diff, and the replies under theirs, and what posts it to the branch's pull request,
 // sends it to an agent chosen from those in the workspace as they are then, or discards it.
-export function ReviewPanel(props: ReviewPanelProps): ReactElement {
+export function ReviewPanel({ unsaved: unsavedNow, ...props }: ReviewPanelProps): ReactElement {
+  const unsaved = useMemo(() => unsavedNow(), [unsavedNow]);
+
   return (
     <ReviewPosting {...props}>
       {(posting) => (
         <FeedbackSending {...props}>
           {(sent) => (
-            <ReviewAsking {...props} posting={posting}>
+            <ReviewAsking {...props} posting={posting} unsaved={unsaved}>
               {(view, asking) => (
                 <ReviewDialog
                   {...props}
                   sent={sent}
                   posting={posting}
+                  unsaved={unsaved}
                   view={view}
                   asking={asking}
                 />

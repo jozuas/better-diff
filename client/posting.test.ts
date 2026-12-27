@@ -12,7 +12,7 @@ import type { Outcome, PostableReview } from "./posting";
 const read = threadsRead();
 const { url } = read;
 
-test("each comment is posted where it goes, or left with why, one that nothing's known of as unread, and none is lost", () => {
+test("each comment is posted where it goes, or left, as one that nothing's known of is, and none is lost", () => {
   fc.assert(
     fc.property(placedPending, (pending) => {
       const comments = pending.map(({ comment }) => comment);
@@ -26,7 +26,7 @@ test("each comment is posted where it goes, or left with why, one that nothing's
         replies: [],
         resolving: [],
         message: "Hello",
-        left: pending.flatMap(({ left }) => left),
+        left: pending.filter(({ posted }) => posted.length === 0).map(({ comment }) => comment.id),
       });
     }),
   );
@@ -68,7 +68,7 @@ test("a review with nothing in it can only approve, though it has comments that 
   const nothing = ["nothing", undefined, "nothing"];
 
   expect(refusals(postable())).toStrictEqual(nothing);
-  expect(refusals(postable({ left: ["unpushed"], message: " \n" }))).toStrictEqual(nothing);
+  expect(refusals(postable({ left: [1], message: " \n" }))).toStrictEqual(nothing);
 });
 
 test("a review with a comment, a reply or a message can be posted with any verdict", () => {
@@ -174,7 +174,7 @@ test("a review that wasn't posted stays open as it is", () => {
 
 test("the review closes once it's posted, with none of its comments left, by the server or before, nor a thread it was to resolve", () => {
   expect(doneAfter(posted)).toStrictEqual(["posted", "closed"]);
-  expect(doneAfter(posted, { ...review, left: ["gone"] })).toStrictEqual(["posted"]);
+  expect(doneAfter(posted, { ...review, left: [2] })).toStrictEqual(["posted"]);
   expect(doneAfter({ ...posted, left: ["posted"] })).toStrictEqual(["posted"]);
   expect(
     doneAfter({ ...posted, unresolved: [{ thread: "t1", why: { kind: "written", by: "grace" } }] }),

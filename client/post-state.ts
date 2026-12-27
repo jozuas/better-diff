@@ -5,8 +5,7 @@ import { postableOf } from "./posting";
 import type { CommentPlaces, Pending, PostableReview } from "./posting";
 import type { Settled } from "./posting-queries";
 import { checking } from "./posting-said";
-import { isStill } from "./posting-told";
-import type { ReviewNotice, ReviewNow } from "./posting-told";
+import type { ReviewNotice } from "./posting-told";
 import { failureSaid } from "./pull-said";
 
 type Named = Pick<PullRequest, "number" | "host">;
@@ -98,17 +97,11 @@ export function postStateOf(
     : { kind: "ready", review: postableOf(pending, places, read) };
 }
 
-// What the review says at its top: what came of the last try to send it to an agent, or to post it, for as
-// long as that's so, unless something keeps it from being posted, which is said then.
-export function noticesOf(
-  state: PostState,
-  last: ReviewNotice | undefined,
-  now: ReviewNow,
-): ReviewNotice[] {
+// What the review says at its top: what came of the last try to send it to an agent, or to post it, unless
+// something keeps it from being posted, which is said then.
+export function noticesOf(state: PostState, last: ReviewNotice | undefined): ReviewNotice[] {
   const stops = state.kind === "stopped" ? [state.notice] : [];
-
-  const says =
-    last !== undefined && isStill(last, now) && (stops.length === 0 || last.isOfAgent === true);
+  const says = last !== undefined && (stops.length === 0 || last.isOfAgent === true);
 
   return says ? [last, ...stops] : stops;
 }

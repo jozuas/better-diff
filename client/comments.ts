@@ -1,7 +1,7 @@
 import type { PluginCommandCapabilities } from "@getpaseo/plugin/client";
 
 import { bodyOf } from "../shared/review";
-import type { CommentTarget, ReviewChange, ReviewComment } from "../shared/review";
+import type { Addressee, CommentTarget, ReviewChange, ReviewComment } from "../shared/review";
 import type { Between } from "./committed-files";
 import type { Keys } from "./keymap";
 import type { NumberedLine } from "./lines";
@@ -217,10 +217,21 @@ export function editorKeyUp({ key }: Pick<Keys, "key">): "cancel" | undefined {
   return key === "Escape" ? "cancel" : undefined;
 }
 
-// A review sent, which can be restored: the comments sent, and the message they were sent with.
+function addressed(messageTo: Addressee | undefined): { messageTo?: Addressee } {
+  return messageTo === undefined ? {} : { messageTo };
+}
+
+// The review's message as it's typed, and whom it's for, once that's known.
+export function messageTyped(text: string, messageTo: Addressee | undefined): ReviewChange {
+  return { kind: "message", text, ...addressed(messageTo) };
+}
+
+// A review sent, which can be restored: the comments sent, and the message they were sent with, and whom
+// that was for.
 export interface SentReview {
   comments: readonly ReviewComment[];
   message: string;
+  messageTo: Addressee | undefined;
 }
 
 // What restores the review sent, where the comments are pending: those sent pending again after
@@ -228,7 +239,7 @@ export interface SentReview {
 // it was sent with.
 export function restored(
   comments: readonly ReviewComment[],
-  { comments: sent, message }: SentReview,
+  { comments: sent, message, messageTo }: SentReview,
   pick: Picker = Math.random,
 ): ReviewChange {
   const first = stepAfter(comments);
@@ -237,6 +248,7 @@ export function restored(
     kind: "restore",
     comments: sent.map((comment, at) => ({ ...comment, id: idIn(first + at, pick) })),
     message,
+    ...addressed(messageTo),
   };
 }
 

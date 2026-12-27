@@ -2,7 +2,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { TextInput } from "@getpaseo/plugin/client/ui";
 import type { ReactElement } from "react";
 import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import type { TextInput as NativeTextInput } from "react-native";
 
 import { Asked } from "./announcements";
@@ -16,6 +16,7 @@ import { Hinted } from "./key-strip";
 import { useKeys } from "./keyboard";
 import { chordOf } from "./keymap";
 import type { ListFocus } from "./list-focus";
+import type { MessageText } from "./posting-said";
 import { messageCommand } from "./review-commands";
 import { discardLabel } from "./review-text";
 import type { PendingContents } from "./review-text";
@@ -29,8 +30,15 @@ function useStyles(theme: PluginTheme) {
   return useMemo(
     () =>
       StyleSheet.create({
+        to: {
+          marginTop: 8,
+          marginHorizontal: 12,
+          marginBottom: 4,
+          fontSize: fonts.small,
+          color: theme.colors.foregroundMuted,
+        },
         message: {
-          margin: 12,
+          marginHorizontal: 12,
           marginBottom: 4,
           padding: 8,
           borderWidth: 1,
@@ -52,11 +60,8 @@ function useStyles(theme: PluginTheme) {
   );
 }
 
-interface MessageBoxProps {
+interface MessageBoxProps extends MessageText {
   message: string;
-  // Its accessible name, and what it says while it's empty.
-  label: string;
-  hint: string;
   onMessage: (text: string) => void;
   // Presses the review's first button, or answers what it asks.
   onSubmit: () => void;
@@ -74,6 +79,7 @@ interface MessageBoxProps {
 // at its end moves focus on under it.
 export function MessageBox({
   message,
+  to,
   label,
   hint,
   onMessage,
@@ -110,26 +116,29 @@ export function MessageBox({
   );
 
   return (
-    <View nativeID={id} style={[styles.message, focused && styles.focused]}>
-      <Hinted focused={focused} hints={hints} />
-      <TextInput
-        ref={input}
-        accessibilityLabel={label}
-        placeholder={hint}
-        placeholderTextColor={theme.colors.foregroundMuted}
-        multiline
-        autoFocus={!isAwaited("draft")}
-        value={message}
-        onChangeText={onMessage}
-        onFocus={() => {
-          setFocused(true);
-        }}
-        onBlur={() => {
-          setFocused(false);
-        }}
-        style={styles.input}
-      />
-    </View>
+    <>
+      <Text style={styles.to}>{to}</Text>
+      <View nativeID={id} style={[styles.message, focused && styles.focused]}>
+        <Hinted focused={focused} hints={hints} />
+        <TextInput
+          ref={input}
+          accessibilityLabel={label}
+          placeholder={hint}
+          placeholderTextColor={theme.colors.foregroundMuted}
+          multiline
+          autoFocus={!isAwaited("draft")}
+          value={message}
+          onChangeText={onMessage}
+          onFocus={() => {
+            setFocused(true);
+          }}
+          onBlur={() => {
+            setFocused(false);
+          }}
+          style={styles.input}
+        />
+      </View>
+    </>
   );
 }
 

@@ -1,12 +1,15 @@
 import { useRpc } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactElement, ReactNode } from "react";
+import type { Dispatch, ReactElement, ReactNode, SetStateAction } from "react";
 import { useCallback, useContext, useMemo, useState } from "react";
 import { View } from "react-native";
 
 import { settlePostingRpc } from "../shared/posting";
 import type { Verdict } from "../shared/posting";
+import type { ReviewComment } from "../shared/review";
+import { noticeFor, onceClosed, shownOnce, stillTold, toldNow } from "./last-told";
+import type { LastTold } from "./last-told";
 import { oneAtATime } from "./one-at-a-time";
 import { settledAsked, settledQuery } from "./posting-queries";
 import type { Settled, Settling } from "./posting-queries";
@@ -50,29 +53,49 @@ export interface Attempts extends Trying {
 
 interface PostAttemptsProps {
   workspace: string;
+  // The comments pending.
+  comments: readonly Pick<ReviewComment, "id">[];
   // What shows the review.
   children: (attempts: Attempts) => ReactNode;
 }
 
-// A value of the pull request the branch has now, which is none once it has another.
-function useOf<Value>(pull: string): [Value | undefined, (value?: Value) => void] {
-  const [kept, setKept] = useState<{ pull: string; value: Value | undefined }>();
+interface LastTelling {
+  last: ReviewNotice | undefined;
+  setTold: Dispatch<SetStateAction<LastTold | undefined>>;
+}
 
-  const keep = useCallback(
-    (value?: Value) => {
-      setKept({ pull, value });
+// What's said of the last attempt to post the review to the pull request with the key, or to send it, and
+// what changes that. Once it's no longer so, it isn't said again, whatever's pending since.
+function useLastTold(pull: string, comments: PostAttemptsProps["comments"]): LastTelling {
+  const { read, asOf } = useContext(PullReadContext);
+  const [told, setTold] = useState<LastTold>();
+  const still = stillTold(told, comments, { pull, read, asOf });
+
+  if (still !== told) {
+    setTold(still);
+  }
+
+  return { last: noticeFor(still, pull), setTold };
+}
+
+// The verdict chosen to post the review with to the pull request with the key, if one is, which none is
+// for another.
+function useVerdict(pull: string): [Verdict | undefined, (verdict?: Verdict) => void] {
+  const [chosen, setChosen] = useState<{ pull: string; verdict: Verdict | undefined }>();
+
+  return [
+    chosen?.pull === pull ? chosen.verdict : undefined,
+    (verdict) => {
+      setChosen({ pull, verdict });
     },
-    [pull],
-  );
-
-  return [kept?.pull === pull ? kept.value : undefined, keep];
+  ];
 }
 
 // The attempts made in the panel. As it opens, what those before left where they stopped in between is
 // settled, once the workspace's pull request is known, and while it can't be, it's tried again, but
 // while Paseo hides the panel. Once it can, what came of it is said, and the pull request's threads are
 // read again.
-export function PostAttempts({ workspace, children }: PostAttemptsProps): ReactElement {
+export function PostAttempts({ workspace, comments, children }: PostAttemptsProps): ReactElement {
   const { pullRequest, onRefresh } = useContext(PullReadContext);
   const client = useQueryClient();
   const toast = useToast();
@@ -80,24 +103,35 @@ export function PostAttempts({ workspace, children }: PostAttemptsProps): ReactE
   const [shows, setShows] = useState(false);
   const [sending, setSending] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
-  const { isOpen, open: onOpen } = useMemo(() => openness(), []);
+  const { isOpen, open } = useMemo(() => openness(), []);
   const attempts = useMemo(() => oneAtATime(setSending), []);
   const pull = pullKey(pullRequest);
-  const [last, setLast] = useOf<ReviewNotice>(pull);
-  const [verdict, onVerdict] = useOf<Verdict>(pull);
+  const { last, setTold } = useLastTold(pull, comments);
+  const [verdict, onVerdict] = useVerdict(pull);
 
-  function tellIn(told: Told, showsReview: boolean): void {
-    const { toasts, last: kept } = sayingOf(told, showsReview);
+  const onOpen = useCallback(() => {
+    const close = open();
+
+    setTold(shownOnce);
+
+    return () => {
+      close();
+      setTold(onceClosed);
+    };
+  }, [open, setTold]);
+
+  function tellIn(came: Told, showsReview: boolean): void {
+    const { toasts, last: notice } = sayingOf(came, showsReview);
 
     for (const toasted of toasts) {
       toast.show(saidPlain(toasted.toast), toastOptions(toasted));
     }
 
-    setLast(kept);
+    setTold(toldNow(notice, pull, showsReview));
   }
 
-  function tell(told: Told): void {
-    tellIn(told, isOpen());
+  function tell(came: Told): void {
+    tellIn(came, isOpen());
   }
 
   const query = settledQuery(workspace, pullRequest, shows, settle, (came, of) => {
@@ -114,12 +148,12 @@ export function PostAttempts({ workspace, children }: PostAttemptsProps): ReactE
 
   async function run(attempt: () => Promise<AttemptEnd>): Promise<void> {
     await attempts.run(async () => {
-      setLast();
+      setTold(undefined);
 
-      const { told, isOver } = await attempt();
+      const { told: came, isOver } = await attempt();
 
-      if (told !== undefined) {
-        tellIn(told, isOpen() && !isOver);
+      if (came !== undefined) {
+        tellIn(came, isOpen() && !isOver);
       }
     });
   }
@@ -148,7 +182,7 @@ export function PostAttempts({ workspace, children }: PostAttemptsProps): ReactE
         tell,
         last,
         onDismiss: () => {
-          setLast();
+          setTold(undefined);
         },
         onOpen,
         settled: settledAsked(settled),

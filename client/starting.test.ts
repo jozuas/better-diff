@@ -6,7 +6,7 @@ import type { Editing } from "./comments";
 import type { KeyboardFocus } from "./focus";
 import type { FileInto } from "./focus-into";
 import type { Replying } from "./replying";
-import { starting } from "./starting";
+import { goingOn, starting } from "./starting";
 import type { DraftPlace } from "./starting";
 
 beforeEach(() => {
@@ -71,15 +71,15 @@ function view(
       },
     };
 
-  const start = starting(
-    focus,
-    {
-      now: () => now,
-      put: (next) => {
-        now = next;
-      },
+  const store = {
+    now: () => now,
+    put: (next: HeldDraft) => {
+      now = next;
     },
-    () => ({
+  };
+
+  function placeNow(): DraftPlace {
+    return {
       fileOf: () => file,
       isReading: (writing) => isStillRead(writing, allRead),
       listOf: (writing) => draftList(writing, () => true),
@@ -100,10 +100,15 @@ function view(
         done.push("show tab");
       },
       ...given,
-    }),
-  );
+    };
+  }
 
-  return { done, now: () => now, start };
+  return {
+    done,
+    now: () => now,
+    start: starting(focus, store, placeNow),
+    goOn: goingOn(focus, store, placeNow),
+  };
 }
 
 test("starting one has it be written, with focus in its box once it shows, or at once where it's the one there", () => {
@@ -278,4 +283,25 @@ test("while a draft shows nowhere, its words go on in one that's started, but st
 
   expect(done).toStrictEqual(["close review", ["stay", "draft"]]);
   expect(now().writing).toStrictEqual(comment);
+});
+
+test("going on with what's being written has focus in its box, with the review out of its way, and asks nothing", () => {
+  const draft = writtenOf(comment, "Half a thought");
+  const { done, now, goOn } = view(draft, { shows: true });
+
+  goOn();
+  vi.runAllTimers();
+
+  expect(done).toStrictEqual(["close review", ["stay", "draft"]]);
+  expect(now()).toStrictEqual(draft);
+});
+
+test("going on with nothing being written does nothing", () => {
+  const { done, now, goOn } = view(nothingWritten, {});
+
+  goOn();
+  vi.runAllTimers();
+
+  expect(done).toStrictEqual([]);
+  expect(now()).toBe(nothingWritten);
 });

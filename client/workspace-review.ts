@@ -2,7 +2,14 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
 import type { LastReviewed, Told } from "../shared/kept-review";
 import { changedBy, noReview, reviewChange } from "../shared/review";
-import type { Mark, Review, ReviewChange, ReviewComment, reviewChangeRpc } from "../shared/review";
+import type {
+  Addressee,
+  Mark,
+  Review,
+  ReviewChange,
+  ReviewComment,
+  reviewChangeRpc,
+} from "../shared/review";
 import type { LeftWrites } from "./left-writes";
 import { newWriter, writing } from "./writing";
 import type { Changing, Writing } from "./writing";
@@ -11,6 +18,8 @@ import type { Changing, Writing } from "./writing";
 export interface ReviewState {
   comments: readonly ReviewComment[];
   message: string;
+  // Whom that's for, while it says something, once that's known.
+  messageTo: Addressee | undefined;
   // The worktree as the last review was sent of it, or that there's none, once it's known.
   reviewed: LastReviewed | undefined;
   // The files marked as reviewed.

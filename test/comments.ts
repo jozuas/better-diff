@@ -8,7 +8,7 @@ import type { NumberedLine } from "../client/lines";
 import type { Numbering } from "../client/numbering";
 import type { diffRpc } from "../shared/diff";
 import { changedBy, noReview, review } from "../shared/review";
-import type { Mark, ReviewChange, ReviewedWorktree } from "../shared/review";
+import type { Addressee, Mark, ReviewChange, ReviewedWorktree } from "../shared/review";
 import { filePath } from "./file-names";
 import { hunkLines } from "./hunk-lines";
 import { mergeBase } from "./merge-base";
@@ -21,18 +21,6 @@ export const asNumbered: Numbering = {
   head: { column: "old", number: (number) => number, has: () => true },
   worktree: { column: "new", number: (number) => number, has: () => true },
 };
-
-// The whitespace git's --ignore-all-space ignores, as Hide whitespace does.
-const gitWhitespace = new Set([" ", "\t", "\r", "\n"]);
-
-// The text without that whitespace, as a version's lines are compared with what a comment's line
-// was.
-export function squeezed(text: string): string {
-  return text
-    .split("")
-    .filter((character) => !gitWhitespace.has(character))
-    .join("");
-}
 
 // What a diff whose file's other diff changes nothing is read with: how the review numbers lines,
 // by a staged diff and an unstaged one that each number lines. Only the other diff's hunks number a
@@ -111,6 +99,9 @@ export const mark: fc.Arbitrary<Mark> = fc.record(
   { requiredKeys: ["path", "version"], noNullPrototype: true },
 );
 
+// Whom a review's message is for.
+export const addressee = fc.constantFrom<Addressee[]>("agent", 12, 13);
+
 // Any change of a review, as a view makes it.
 export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
   reviewComment.map((comment): ReviewChange => ({ kind: "add", comment })),
@@ -128,7 +119,12 @@ export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
     { requiredKeys: ["kind", "comments"], noNullPrototype: true },
   ),
   fc.record(
-    { kind: fc.constant("message" as const), text: commentBody, said: commentBody },
+    {
+      kind: fc.constant("message" as const),
+      text: commentBody,
+      said: commentBody,
+      messageTo: addressee,
+    },
     { requiredKeys: ["kind", "text"], noNullPrototype: true },
   ),
   fc.record(
@@ -136,8 +132,9 @@ export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
       kind: fc.constant("restore" as const),
       comments: fc.array(reviewComment, { maxLength: 3 }),
       message: commentBody,
+      messageTo: addressee,
     },
-    { noNullPrototype: true },
+    { requiredKeys: ["kind", "comments", "message"], noNullPrototype: true },
   ),
   fc.record(
     { kind: fc.constant("mark" as const), marks: fc.array(mark, { maxLength: 3 }) },

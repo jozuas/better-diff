@@ -292,6 +292,12 @@ export const hintsIn = {
     ...(shows ? keyed("reviewItem", ["show"], "Diff", mac) : []),
     ...(discardable ? keyed("review", ["submit"], "Post or send", mac) : []),
   ],
+  // What's being written, as the review lists it.
+  unsavedItem: (mac: boolean): Hint[] => [
+    ...keyed("reviewItem", ["edit"], "Go on writing", mac),
+    ...keyed("reviewItem", ["discardReview"], "Discard review", mac),
+    ...keyed("reviewItem", ["down", "up"], "Move", mac),
+  ],
   // The find bar, by whether what it finds has any match.
   findBar: (matches: boolean, mac: boolean): Hint[] => [
     ...(matches

@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
 
+import type { ThreadChange } from "../shared/pull-threads";
 import { pullRequest } from "../test/posting";
-import { staysSaid, unresolvedSaid, withThreads } from "./resolved-said";
+import { pullThread } from "../test/pull-threads";
+import { onlyHereSaid, staysSaid, unresolvedSaid, withThreads } from "./resolved-said";
 
 const { by: nobody } = { by: undefined };
 
@@ -27,6 +29,46 @@ test("which threads won't be resolved is said by who has written in them since",
     "2 threads won't be resolved: grace has written since",
     "1 thread won't be resolved: eve has written since",
   ]);
+});
+
+// A thread with the ID, whose lines were changed by that.
+function changed(id: string, by: ThreadChange["by"]) {
+  const change: ThreadChange = { how: "changed", by, instead: [], was: [] };
+
+  return { thread: pullThread({ id }), place: { kind: "lines" as const, on: [], change } };
+}
+
+test("which of the threads that are resolved are changed only here is said, and what to do first", () => {
+  const threads = [
+    changed("t1", "uncommitted"),
+    changed("t2", "unpushed"),
+    changed("t3", "unpulled"),
+    { thread: pullThread({ id: "t4" }), place: { kind: "lines" as const, on: [] } },
+    {
+      thread: pullThread({ id: "t5" }),
+      place: { kind: "nowhere" as const, why: "gone" as const, path: null },
+    },
+    { thread: pullThread({ id: "t6" }), place: undefined },
+  ];
+
+  function said(...ids: string[]): string[] {
+    return onlyHereSaid(
+      ids.map((thread) => ({ thread, by: nobody })),
+      threads,
+    );
+  }
+
+  expect(said("t3", "t4", "t5", "t6", "t7")).toStrictEqual([]);
+  expect(said("t1")).toStrictEqual([
+    "1 thread you're resolving is changed only here: commit and push first",
+  ]);
+  expect(said("t2", "t4")).toStrictEqual([
+    "1 thread you're resolving is changed only here: push first",
+  ]);
+  expect(said("t2", "t1")).toStrictEqual([
+    "2 threads you're resolving are changed only here: commit and push first",
+  ]);
+  expect(onlyHereSaid([{ thread: "t1", by: "grace" }], threads)).toStrictEqual([]);
 });
 
 test("which threads weren't resolved is said by why, as someone else has it, or GitHub, where it refused", () => {

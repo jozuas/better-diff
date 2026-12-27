@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from "react";
 import { useCallback, useContext, useLayoutEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 
+import type { Addressee } from "../shared/review";
 import {
   commentIn,
   draftFile,
@@ -45,10 +46,11 @@ import type { ReviewKeys } from "./review-keys";
 import { openFileOf, reviewList } from "./review-list";
 import type { Opens, ShownFile } from "./review-list";
 import type { ThreadSendingProps } from "./send-threads";
-import { starting } from "./starting";
+import { goingOn, starting } from "./starting";
 import type { DraftPlace } from "./starting";
 import { isInTab } from "./thread-sections";
 import type { FileComments } from "./under-line";
+import { unsavedOf } from "./unsaved";
 import { revealer, toWritten } from "./visiting";
 import type { Revealing } from "./visiting";
 import { useLatest } from "./web";
@@ -57,6 +59,7 @@ export interface ReviewProviderProps extends Omit<ThreadSendingProps, "threads" 
   // Those pending, and what they're to be sent with.
   comments: readonly ReviewComment[];
   message: string;
+  messageTo: Addressee | undefined;
   // What opens a file that a group lists.
   onOpen: (file: OpenFile) => void;
   // What asks before a comment's deleted, or the review discarded, as before the panel's actions.
@@ -102,6 +105,8 @@ interface WritingIn extends Pick<DraftPlace, "onOpen" | "keys" | "onPull"> {
 interface Writing {
   // Starts writing one, and says whether it did, rather than go back to what's being written.
   start: (next: BeingWritten) => boolean;
+  // Goes on with what's being written, in its box.
+  goOn: () => void;
   // The replies pending to the threads of the branch's pull request, with the one being written.
   replies: Replies;
   // What's being written, if anything, while no box shows it.
@@ -140,10 +145,13 @@ function useWriting(
 
   const latest = useLatest(place);
 
-  const start = useMemo(
-    () => starting(focus, drafts, () => latest.current),
-    [focus, drafts, latest],
-  );
+  const { start, goOn } = useMemo(() => {
+    function now(): DraftPlace {
+      return latest.current;
+    }
+
+    return { start: starting(focus, drafts, now), goOn: goingOn(focus, drafts, now) };
+  }, [focus, drafts, latest]);
 
   const replying = replyIn(draft.writing);
 
@@ -168,7 +176,7 @@ function useWriting(
     isReading: place.isReading,
   });
 
-  return { start, replies, nowhere };
+  return { start, goOn, replies, nowhere };
 }
 
 // Has the diffs in it comment on their lines, one comment being written at a time: starting another
@@ -219,7 +227,7 @@ export function Reviewing({
     [diffOf, branch, listed],
   );
 
-  const { start, replies, nowhere } = useWriting(drafting, {
+  const { start, goOn, replies, nowhere } = useWriting(drafting, {
     threads,
     listed,
     isReadingDiffs,
@@ -250,6 +258,8 @@ export function Reviewing({
   }, [hints, any, others]);
 
   const base = branch?.mergeBase;
+  const { written } = box;
+  const unsaved = useCallback(() => unsavedOf(draft, written()), [draft, written]);
 
   const review = useMemo<Review>(
     () => ({
@@ -329,6 +339,8 @@ export function Reviewing({
               }
             }}
             onSent={setRestorable}
+            unsaved={unsaved}
+            onGoOn={goOn}
             writtenNowhere={nowhere}
             asksDiscard={box.asks}
             onDiscardWritten={box.onCancel}

@@ -1,8 +1,10 @@
 import type { Reply } from "../shared/replies";
 import type { ListedThread } from "./pull-threads";
 import { straysOf } from "./thread-sections";
+import { unsavedFirst } from "./unsaved";
 
-// A reply pending, as the review lists it: with the thread it's to, before the first of those to it.
+// A reply pending, or the one being written, as the review lists it: with the thread it's to, before the
+// first of those to it.
 interface PendingReply {
   reply: Reply;
   to: ListedThread;
@@ -15,11 +17,21 @@ interface RepliedFile {
   replies: PendingReply[];
 }
 
-// The replies pending: under the file of the thread each is to, in the order of the threads, and those
-// to threads the pull request no longer has, as one deleted on GitHub.
+// The replies pending: under the file of the thread each is to, in the order of the threads, after the
+// one being written, and those to threads the pull request no longer has, as one deleted on GitHub.
 export interface RepliesListed {
   files: RepliedFile[];
   strays: Reply[];
+}
+
+function headed(listed: readonly Omit<PendingReply, "isFirst">[]): PendingReply[] {
+  const replies = unsavedFirst(listed, ({ reply }) => reply.id);
+
+  return replies.map(({ reply, to }, at) => ({
+    reply,
+    to,
+    isFirst: replies[at - 1]?.to !== to,
+  }));
 }
 
 export function repliesListed(
@@ -27,19 +39,16 @@ export function repliesListed(
   threads: readonly ListedThread[],
 ): RepliesListed {
   const gone = straysOf(threads, pending);
-  const byPath = new Map<string, PendingReply[]>();
 
-  for (const to of threads) {
-    const its = pending.filter(({ thread }) => thread === to.thread.id);
-    const replies = its.map((reply) => ({ reply, to, isFirst: reply === its[0] }));
-
-    if (replies.length > 0) {
-      byPath.set(to.path, [...(byPath.get(to.path) ?? []), ...replies]);
-    }
-  }
+  const listed = threads.flatMap((to) =>
+    pending.flatMap((reply) => (reply.thread === to.thread.id ? [{ reply, to }] : [])),
+  );
 
   return {
-    files: [...byPath].map(([path, replies]) => ({ path, replies })),
+    files: [...new Set(listed.map(({ to }) => to.path))].map((path) => ({
+      path,
+      replies: headed(listed.filter(({ to }) => to.path === path)),
+    })),
     strays: pending.filter(({ thread }) => gone.includes(thread)),
   };
 }

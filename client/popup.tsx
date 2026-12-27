@@ -51,6 +51,8 @@ function useStyles(theme: PluginTheme) {
           color: theme.colors.foregroundMuted,
         },
         separator: { height: 1, marginVertical: 4, backgroundColor: theme.colors.border },
+        notes: { gap: 2, paddingHorizontal: 12, paddingVertical: 4 },
+        note: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
       }),
       // An item's background, and its label's colour, by how it looks.
       boxes: StyleSheet.create({
@@ -78,8 +80,9 @@ interface PopupProps {
   // Its id on the page.
   id?: string;
   role: "menu" | "dialog";
-  // Its accessible name.
+  // Its accessible name, and the ID of what else is said of it, if there's anything.
   label: string;
+  "aria-describedby"?: string | undefined;
   // Where it was opened.
   point: Point;
   // Where it goes from there, by its size.
@@ -103,6 +106,7 @@ export function Popup({
   onClose,
   theme,
   children,
+  ...described
 }: PopupProps): ReactElement {
   const styles = useStyles(theme);
   const window = useWindowDimensions();
@@ -117,6 +121,7 @@ export function Popup({
         nativeID={id}
         role={role}
         accessibilityLabel={label}
+        {...described}
         style={[
           styles.popup,
           { maxWidth },
@@ -196,9 +201,35 @@ function Item({
   );
 }
 
+interface NotesProps {
+  id: string;
+  notes: readonly string[];
+  styles: Styles;
+}
+
+// What's said over a menu's items of all of them.
+function Notes({ id, notes, styles }: NotesProps): ReactElement | null {
+  return notes.length === 0 ? null : (
+    <>
+      <View nativeID={id} style={styles.notes}>
+        {notes.map((note) => (
+          <Text key={note} selectable={false} style={styles.note}>
+            {note}
+          </Text>
+        ))}
+      </View>
+      <View role="separator" style={styles.separator} />
+    </>
+  );
+}
+
+const none: readonly string[] = [];
+
 interface MenuProps {
   // Its accessible name.
   label: string;
+  // What's said over its items, a line each.
+  notes?: readonly string[];
   point: Point;
   // Where it goes from there, by its size, if not as a right-click menu goes.
   place?: (point: Point, menu: Size, window: Size) => Position;
@@ -217,6 +248,7 @@ interface MenuProps {
 // highlighted, however it came to be. Enter held down since before it opened chooses none.
 export function Menu({
   label,
+  notes = none,
   point,
   place = menuPosition,
   maxWidth,
@@ -226,6 +258,7 @@ export function Menu({
 }: MenuProps): ReactElement {
   const styles = useStyles(theme);
   const id = useId();
+  const said = useId();
   const shown = sectionsShown(sections);
   const count = shown.flatMap(({ items: all }) => all).length;
   const items = useRef<(View | null)[]>([]);
@@ -247,12 +280,14 @@ export function Menu({
       id={id}
       role="menu"
       label={label}
+      aria-describedby={said}
       point={point}
       place={place}
       maxWidth={maxWidth}
       onClose={onClose}
       theme={theme}
     >
+      <Notes id={said} notes={notes} styles={styles} />
       {shown.map(({ items: all, start }) => (
         <Fragment key={start}>
           {start === 0 ? null : <View role="separator" style={styles.separator} />}

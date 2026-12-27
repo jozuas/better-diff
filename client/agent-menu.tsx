@@ -13,6 +13,8 @@ import { onMac } from "./web";
 interface AgentMenuProps {
   // Undefined while it's closed.
   shown: AgentsShown | undefined;
+  // What's said over them of what's sent, a line each.
+  notes: readonly string[];
   onChoose: (to: Destination) => void;
   onClose: () => void;
   theme: PluginTheme;
@@ -21,6 +23,7 @@ interface AgentMenuProps {
 // The agents something can be sent to, to choose one from, each cut short where it's long.
 export function AgentMenu({
   shown,
+  notes,
   onChoose,
   onClose,
   theme,
@@ -30,6 +33,7 @@ export function AgentMenu({
       <Hinted focused hints={() => hintsInReview.agentMenu(onMac())} />
       <Menu
         label="Choose an agent"
+        notes={notes}
         point={shown.point}
         place={menuEndingAt}
         maxWidth={400}

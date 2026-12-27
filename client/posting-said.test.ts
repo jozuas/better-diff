@@ -1,19 +1,19 @@
 import { expect, test } from "vitest";
 
-import type { Posting, Verdict } from "../shared/posting";
+import type { Verdict } from "../shared/posting";
 import { placedComments, postable, pullRequest } from "../test/posting";
 import { replyOf } from "../test/replies";
-import type { Outcome, PostableReview } from "./posting";
+import type { PostableReview } from "./posting";
 import {
-  cameSaid,
   confirmLabel,
+  elsewhereSaid,
   messageText,
+  misaddressed,
   postingSaid,
   postLabel,
   postQuestion,
   progressSaid,
   refusalSaid,
-  toldOf,
   verdictLabel,
 } from "./posting-said";
 
@@ -79,242 +79,72 @@ test("what's asked says how many threads it resolves, but for those someone has 
 });
 
 test("an approval alone asks for only that, though it leaves comments, or has a message of whitespace", () => {
-  expect(questions(postable({ left: ["gone"], message: " " }))[1]).toBe(
+  expect(questions(postable({ left: [1], message: " " }))[1]).toBe(
     "Approve octo/sample #12, as ada?",
   );
 });
 
-test("the review says why it can't be posted with a verdict", () => {
-  expect([refusalSaid("locked"), refusalSaid("nothing")]).toStrictEqual([
-    "The conversation is locked",
-    "Needs a comment or a message",
-  ]);
-});
+test("the review says why it can't be posted with a verdict: that it's locked, that none of its comments can be, or what it needs", () => {
+  const { unsaved: none } = { unsaved: undefined };
 
-test("the box for the message says where it goes, and to an agent, what that's asked where it's left empty", () => {
-  const { pullRequest: none } = { pullRequest: undefined };
-
-  expect([messageText(none, "Please."), messageText(pullRequest, "Please.")]).toStrictEqual([
-    { label: "Message for the agent", hint: "Please." },
-    { label: "Message for pull request #12", hint: "Message for pull request #12" },
-  ]);
-});
-
-const url = "https://github.com/octo/sample/pull/12#pullrequestreview-1";
-
-function told(outcome: Outcome, verdict: Verdict = "COMMENT", review = postable()) {
-  return toldOf(outcome, { pullRequest, verdict, review });
-}
-
-const posted: Posting = {
-  kind: "posted",
-  url,
-  comments: 3,
-  replies: 1,
-  left: [],
-  resolved: 0,
-  unresolved: [],
-};
-
-test("once a review's posted, it says what was, as the server counts it, by each verdict, and a toast says where too", () => {
-  const review = postable({ comments: placedComments(3), replies: [replyOf()] });
-
-  expect(told(posted, "COMMENT", review)).toStrictEqual({
-    severity: "done",
-    said: "Posted 3 comments and 1 reply.",
-    toast: "Posted 3 comments and 1 reply to pull request #12.",
-    url,
-    left: 0,
-    unresolved: [],
-  });
-  expect(told(posted, "APPROVE", review)).toMatchObject({
-    said: "Approved with 3 comments and 1 reply.",
-    toast: "Approved pull request #12 with 3 comments and 1 reply.",
-  });
-  expect(told(posted, "REQUEST_CHANGES", { ...review, message: "Hello" })).toMatchObject({
-    said: "Requested changes with 3 comments, 1 reply and your message.",
-    toast: "Requested changes to pull request #12 with 3 comments, 1 reply and your message.",
-  });
-});
-
-test("once a review with nothing else is posted, it says only the verdict", () => {
-  const alone: Posting = { ...posted, comments: 0, replies: 0 };
-
-  expect(
-    (["APPROVE", "REQUEST_CHANGES"] as const).map((verdict) => told(alone, verdict)),
-  ).toMatchObject([
-    { said: "Approved.", toast: "Approved pull request #12." },
-    { said: "Requested changes.", toast: "Requested changes to pull request #12." },
-  ]);
-});
-
-test("once some of a review's posted, it says how many comments are still pending, of those that couldn't be and those the server left, and where it says why", () => {
-  const some: Posting = { ...posted, comments: 1, replies: 0, left: ["posted"] };
-  const comments = placedComments(2);
-
-  expect(told(some, "COMMENT", postable({ comments, left: ["outside", "gone"] }))).toStrictEqual({
-    severity: "warning",
-    said: "Posted 1 comment. 3 comments are still pending: each says why below.",
-    toast:
-      "Posted 1 comment to pull request #12. 3 comments are still pending: the review says why.",
-    url,
-    left: 3,
-    unresolved: [],
-  });
-  expect(told(some, "COMMENT", postable({ comments }))).toMatchObject({
-    severity: "warning",
-    said: "Posted 1 comment. 1 comment is still pending: it says why below.",
-    toast: "Posted 1 comment to pull request #12. 1 comment is still pending: the review says why.",
-    left: 1,
-  });
-});
-
-// A thread someone wrote in before it was to be resolved.
-const stays: Extract<Posting, { kind: "posted" }>["unresolved"] = [
-  { thread: "t2", why: { kind: "written", by: "grace" } },
-];
-
-test("once a review's posted, it says how many threads it resolved, and as something to look at, which it didn't", () => {
-  const replied: Posting = { ...posted, comments: 0, replies: 2, resolved: 2 };
-
-  expect(told(replied)).toMatchObject({
-    severity: "done",
-    said: "Posted 2 replies, and resolved 2 threads.",
-    toast: "Posted 2 replies to pull request #12, and resolved 2 threads.",
-  });
-  expect(told({ ...replied, resolved: 1, unresolved: stays, left: ["posted"] })).toMatchObject({
-    severity: "warning",
-    said: "Posted 2 replies, and resolved 1 thread. 1 comment is still pending: it says why below. 1 thread wasn't resolved: grace has written since.",
-    toast:
-      "Posted 2 replies to pull request #12, and resolved 1 thread. 1 comment is still pending: the review says why. 1 thread wasn't resolved: grace has written since.",
-    unresolved: ["t2"],
-  });
-  expect(told({ ...replied, resolved: 0, unresolved: stays })?.severity).toBe("warning");
-});
-
-test("where something stopped it, it says what, and what to do, with the page to go to for it", () => {
-  const whys = ["pending", "elsewhere", "missing", "changed", "tooFast"] as const;
-
-  expect(whys.map((why) => told({ kind: "stopped", why, url: null })?.said)).toStrictEqual([
-    "Nothing was posted, as you have a review pending on pull request #12 on GitHub. Submit or discard it there first.",
-    "Nothing was posted from here, as another client, or copy of Better Diff, is posting the review.",
-    "Nothing was posted, as the commits of pull request #12 aren't here, and couldn't be fetched. Try again once GitHub can be reached.",
-    "Nothing was posted, as pull request #12, or the files here, changed meanwhile. Look at where the comments go now, and post them again.",
-    "GitHub is limiting how fast you post. Nothing was posted: try again in a few minutes.",
-  ]);
-
-  const pending = told({ kind: "stopped", why: "pending", url });
-
-  expect(pending).toMatchObject({ severity: "warning", url, isOfPending: true });
-  expect(pending?.toast).toBe(pending?.said);
-  expect(told({ kind: "stopped", why: "changed", url: null })).toMatchObject({
-    url: undefined,
-    isOfPending: false,
-  });
-});
-
-test("where GitHub couldn't be asked, or refused, nothing was posted, and it says why, and what to do", () => {
-  const failures: Outcome[] = [
-    { kind: "missing" },
-    { kind: "signedOut" },
-    { kind: "refused", reason: "Validation failed" },
-  ];
-
-  expect(failures.map((failure) => told(failure))).toStrictEqual(
-    [
-      "Nothing was posted. Install GitHub's CLI, `gh`, to post to pull request #12.",
-      "Nothing was posted. Sign in with `gh auth login --hostname github.com` to post to pull request #12.",
-      "Nothing was posted, as GitHub refused the review: Validation failed",
-    ].map((said) => ({ severity: "error", said, toast: said })),
-  );
-});
-
-test("where GitHub couldn't do what it was asked, nothing was posted, and it says why, and when to try again, and then what GitHub says", () => {
-  const reason = "gh: HTTP 502";
-
-  expect(
-    (["limited", "failed", "unanswered"] as const).map((kind) => told({ kind, reason })),
-  ).toStrictEqual(
-    [
-      "Nothing was posted: GitHub is limiting how often you can ask. Try again later.",
-      "Nothing was posted: GitHub had an error. Try again later.",
-      "Nothing was posted: GitHub couldn't be reached. Try again.",
-    ].map((said) => ({ severity: "error", said, toast: said, reason })),
-  );
-});
-
-test("where GitHub has no place for a comment's line, or its file, which it says of none by name, it says so", () => {
-  const refused = [
-    "Pull request review thread line could not be resolved",
-    "Path could not be resolved",
-    "The outline could not be resolved",
-  ].map((reason) => told({ kind: "refused", reason })?.said);
-
-  const line =
-    "GitHub refused the line of one of the comments, and doesn't say which. Nothing was posted.";
-
-  expect(refused).toStrictEqual([
-    line,
-    line,
-    "Nothing was posted, as GitHub refused the review: The outline could not be resolved",
-  ]);
-});
-
-test("where it isn't known whether the review was posted, nothing's said to have come of it yet", () => {
-  expect([
-    told({ kind: "lost", reason: "Disconnected" }),
-    told({ kind: "stopped", why: "unsettled", url: null }),
-  ]).toStrictEqual([undefined, undefined]);
-});
-
-test("once it's known what came of a try GitHub didn't answer, it says what got there, by its verdict", () => {
-  const came = { kind: "posted" as const, comments: 2, replies: 1, resolved: 0, unresolved: [] };
-
-  expect(cameSaid({ ...came, verdict: "COMMENT", hasMessage: true }, pullRequest)).toStrictEqual({
-    severity: "done",
-    said: "It got there: posted 2 comments, 1 reply and your message.",
-    toast: "Your review got to pull request #12: posted 2 comments, 1 reply and your message.",
-    unresolved: [],
-  });
-  expect(
-    cameSaid({ ...came, verdict: "REQUEST_CHANGES", hasMessage: false }, pullRequest).said,
-  ).toBe("It got there: requested changes with 2 comments and 1 reply.");
-});
-
-test("once it's known what came of a try GitHub didn't answer, it says which threads it resolved, and which it didn't", () => {
-  const came = {
-    kind: "posted",
-    verdict: "COMMENT",
-    comments: 0,
-    replies: 2,
-    hasMessage: false,
-    resolved: 1,
-    unresolved: stays,
+  const unsaved = {
+    writing: { target: { path: "a.txt", side: "new", line: 1 }, id: undefined, where: "line" },
+    text: "Hm",
   } as const;
 
-  expect(cameSaid({ ...came, unresolved: [...stays] }, pullRequest)).toStrictEqual({
-    severity: "warning",
-    said: "It got there: posted 2 replies, and resolved 1 thread. 1 thread wasn't resolved: grace has written since.",
-    toast:
-      "Your review got to pull request #12: posted 2 replies, and resolved 1 thread. 1 thread wasn't resolved: grace has written since.",
-    unresolved: ["t2"],
-  });
+  expect([
+    refusalSaid("locked", 2, unsaved),
+    refusalSaid("nothing", 0, none),
+    refusalSaid("nothing", 0, unsaved),
+    refusalSaid("nothing", 1, unsaved),
+    refusalSaid("nothing", 4, none),
+  ]).toStrictEqual([
+    "The conversation is locked",
+    "Needs a comment or a message",
+    "Add the comment you're writing, or a message",
+    "The comment can't be posted: it says why",
+    "None of the 4 comments can be posted: each says why",
+  ]);
 });
 
-test("once it's known that a try GitHub didn't answer posted nothing, it says so, and where it isn't known, that it's over", () => {
-  expect(cameSaid({ kind: "nothing" }, pullRequest)).toStrictEqual({
-    severity: "warning",
-    said: "It didn't get there, and nothing was posted.",
-    toast: "Your review didn't get to pull request #12, and nothing was posted.",
-  });
+test("the box for the message says whom it's for, and to an agent, what that's asked where it's left empty", () => {
+  const { to: unknown } = { to: undefined };
+  const toAgent = { to: "To an agent", label: "Message for the agent", hint: "Please." };
 
-  const over = "It's settled: what's still pending here wasn't posted.";
+  expect([
+    messageText(unknown, "Please."),
+    messageText("agent", "Please."),
+    messageText(12, "Please."),
+  ]).toStrictEqual([
+    toAgent,
+    toAgent,
+    {
+      to: "To #12",
+      label: "Message for pull request #12",
+      hint: "Message for pull request #12",
+    },
+  ]);
+});
 
-  expect(cameSaid(null, pullRequest)).toStrictEqual({
-    severity: "warning",
-    said: over,
-    toast: over,
-  });
+test("where the review goes to another than its message was written to, that's said by whom that was", () => {
+  const { messageTo: nobody } = { messageTo: undefined };
+
+  expect([
+    misaddressed(nobody, "agent"),
+    misaddressed("agent", "agent"),
+    misaddressed(12, 12),
+    misaddressed(12, "agent"),
+    misaddressed("agent", 12),
+    misaddressed(12, 13),
+  ]).toStrictEqual([
+    [],
+    [],
+    [],
+    ["With your message to #12"],
+    ["With your message to an agent"],
+    ["With your message to #12"],
+  ]);
+  expect(elsewhereSaid(12)).toBe("Your message is for #12, which this branch doesn't have now");
 });
 
 test("the bar says that the review's being posted, or that it's being found out whether it was, and else nothing", () => {

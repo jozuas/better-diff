@@ -4,8 +4,8 @@ import { expect, test } from "vitest";
 import { versionsOf } from "../client/anchors";
 import { readDiff } from "../server/diff";
 import { readLocalFiles } from "../server/local-files";
-import { squeezed } from "./comments";
 import { inRepository, timeout } from "./repository";
+import { squeezed } from "./squeezed";
 import { diffAlgorithm, file, setUp } from "./staging";
 
 test(

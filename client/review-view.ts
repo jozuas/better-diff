@@ -1,7 +1,9 @@
 import type { Verdict } from "../shared/posting";
 import type { PullRequest } from "../shared/pull-request";
+import type { Reply } from "../shared/replies";
+import type { Addressee, ReviewComment } from "../shared/review";
 import { reviewPrompt } from "./comments";
-import { destinationsOf } from "./destinations";
+import { destinationsOf, destinationsTo, startsTo } from "./destinations";
 import type { Destinations, Whose } from "./destinations";
 import type { Hint } from "./key-hints";
 import type { ListPlace } from "./list-focus";
@@ -11,12 +13,21 @@ import { noticesOf } from "./post-state";
 import type { PostState } from "./post-state";
 import type { PostFacts } from "./post-warnings";
 import type { Refusal } from "./posting";
-import { confirmLabel, messageText, postingSaid, postLabel } from "./posting-said";
+import {
+  confirmLabel,
+  elsewhereSaid,
+  messageText,
+  misaddressed,
+  postingSaid,
+  postLabel,
+  refusalSaid,
+} from "./posting-said";
 import type { MessageText } from "./posting-said";
 import type { ReviewNotice } from "./posting-told";
 import type { Replies } from "./replying";
 import type { Review } from "./review-context";
 import { hintsInReview } from "./review-hints";
+import { agentNeedsSaid, unsavedNote } from "./unsaved";
 
 // The attempts to send the review, or to post it: whether one's being made, and whether it posts it, what
 // there is to say of the last, and the verdict to post it with, where it takes one.
@@ -37,20 +48,27 @@ export interface ReviewView extends Destinations {
   // What the button that asks to post it says.
   postSays: string;
   message: MessageText;
+  // Whom the message is for, or would be, started now, once that's known.
+  messageTo: Addressee | undefined;
   notices: ReviewNotice[];
   // Why it can't be posted with each verdict, if it can't.
   refusals: (verdict: Verdict) => Refusal | undefined;
+  // Why it can't be posted with that verdict, as it's said beside them, if it can't.
+  refused: string | undefined;
+  // What it needs before it can go to the first of its destinations, where nothing else in it says so.
+  needs: string | undefined;
+  // What's said of what an agent it's sent to gets, and doesn't.
+  agentNotes: string[];
 }
 
-interface Shown {
+interface Shown extends Pick<PostFacts, "apart" | "messageTo" | "unsaved" | "threads"> {
   whose: Whose;
   state: PostState;
   trying: Trying;
-  // How many comments are pending.
-  comments: number;
+  // Those pending.
+  comments: readonly Pick<ReviewComment, "id">[];
+  replies: readonly Reply[];
   written: string;
-  // How far the pull request's branch and HEAD are apart, so far as it's known.
-  apart?: PostFacts["apart"];
 }
 
 // What's being written in the review, or under a line, by what tells it apart from anything else that
@@ -67,7 +85,7 @@ function pullOf(whose: Whose): PullRequest | undefined {
 }
 
 // What the review says at its top: that it's on its way, or else what came of the last try.
-function noticesNow({ whose, state, trying, comments }: Shown): ReviewNotice[] {
+function noticesNow({ whose, state, trying }: Shown): ReviewNotice[] {
   const { sending, isPosting, last } = trying;
 
   if (isPosting) {
@@ -78,34 +96,79 @@ function noticesNow({ whose, state, trying, comments }: Shown): ReviewNotice[] {
     return [{ severity: "waiting", said: "Sending to the agent\u2026" }];
   }
 
-  const read = "read" in whose ? whose.read : undefined;
-  const resolved = read?.threads.filter(({ isResolved }) => isResolved).map(({ id }) => id);
+  return noticesOf(state, last);
+}
 
-  return noticesOf(state, last, {
-    comments,
-    hasPending: read !== undefined && read.pending !== null,
-    resolved: new Set(resolved),
-  });
+// That the replies pending aren't sent to an agent, but stay so for the pull request.
+function repliesStay(replies: number, pullRequest: PullRequest | undefined): string[] {
+  if (replies === 0 || pullRequest === undefined) {
+    return [];
+  }
+
+  const stay = replies === 1 ? "1 reply stays" : `${replies} replies stay`;
+
+  return [`${stay} pending for #${pullRequest.number}`];
+}
+
+// Why the review can't be posted with the verdict, as it says it, if it can't.
+function refusedSaid(
+  { whose, state, comments, unsaved }: Shown,
+  verdict: Verdict,
+): string | undefined {
+  const refusal = refusalIn(whose, state, verdict);
+
+  return refusal && refusalSaid(refusal, comments.length, unsaved);
+}
+
+// What the review needs before it can go to the first of its destinations, but where its verdicts, or a
+// notice, say so.
+function needsNow(shown: Shown, primary: Destinations["primary"]): string | undefined {
+  const { whose, state, comments, messageTo, unsaved } = shown;
+
+  if (primary === "agent") {
+    return comments.length === 0 ? agentNeedsSaid(unsaved) : undefined;
+  }
+
+  if (primary === "post") {
+    return whose.kind === "own" && state.kind === "ready"
+      ? refusedSaid(shown, "COMMENT")
+      : undefined;
+  }
+
+  return messageTo === undefined || messageTo === "agent" || whose.kind !== "none"
+    ? undefined
+    : elsewhereSaid(messageTo);
 }
 
 export function reviewView(shown: Shown): ReviewView {
-  const { whose, state, trying, comments } = shown;
+  const { whose, state, trying, comments, replies, messageTo: given, unsaved } = shown;
   const pullRequest = pullOf(whose);
   const takesVerdict = whose.kind === "other";
   const verdict = takesVerdict ? trying.verdict : "COMMENT";
-  const destinations = destinationsOf(whose.kind, comments > 0);
+  const hasComments = comments.length > 0;
+  const starts = destinationsOf(whose.kind, hasComments);
+  const messageTo = given ?? startsTo(whose, starts);
+  const goes = given === undefined ? starts : destinationsTo(given, whose, hasComments);
 
   return {
-    ...destinations,
+    ...goes,
     pullRequest,
     takesVerdict,
     verdict,
     asks: trying.sending ? "never" : toAsk(whose, state, verdict, shown),
     postSays:
       pullRequest === undefined ? "" : postLabel(pullRequest, takesVerdict ? verdict : undefined),
-    message: messageText(destinations.primary === "post" ? pullRequest : undefined, reviewPrompt),
+    message: messageText(messageTo, reviewPrompt),
+    messageTo,
     notices: noticesNow(shown),
     refusals: (option) => refusalIn(whose, state, option),
+    refused: refusedSaid(shown, verdict),
+    needs: needsNow(shown, goes.primary),
+    agentNotes: [
+      ...misaddressed(given, "agent"),
+      ...repliesStay(replies.length, pullRequest),
+      ...unsavedNote(unsaved),
+    ],
   };
 }
 
