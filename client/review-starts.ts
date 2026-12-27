@@ -36,11 +36,9 @@ export function isAwaited({ asked, ...known }: PullKnown): boolean {
 // it, so that as much as can be of what's done with them is among the changes.
 function inTurn(reviews: readonly ReviewMade[], since = Number.POSITIVE_INFINITY): ReviewMade[] {
   const firstFirst = reviews.toSorted((one, other) => one.at - other.at);
+  const byThen = firstFirst.filter(({ at }) => at <= since);
 
-  return [
-    ...firstFirst.filter(({ at }) => at <= since).toReversed(),
-    ...firstFirst.filter(({ at }) => at > since),
-  ];
+  return [...byThen.toReversed(), ...firstFirst.filter((review) => !byThen.includes(review))];
 }
 
 function sentToAgent(reviewed: LastReviewed): ReviewMade[] {

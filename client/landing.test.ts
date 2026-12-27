@@ -135,6 +135,13 @@ test("a tab opens what its opening has as it starts, then stays as it is until s
 
   expect(openedNow(opened, goesOn, "main", hidden)).toBe(opened);
 
+  const again = readCompared({ files: readOf([committedFile("a"), committedFile("b")]) }).listing;
+
+  expect(openedNow(opened, { ...goesOn, listing: again }, "main", hidden)).toStrictEqual({
+    ...opened,
+    listed: { changes: again, compared: "main" },
+  });
+
   const opens = { open: { group: "committed", path: "a" } } as const;
 
   expect(openedNow(opened, { ...goesOn, opens }, "main", hidden)).toStrictEqual({

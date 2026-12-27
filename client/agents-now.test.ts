@@ -18,7 +18,7 @@ const server = {
   },
 };
 
-test("each agent's read by itself, and again once it's sent something else, but only while they're to be read", async () => {
+test("each agent's read by itself, apart from what else is read of it, and again once it's sent something else, but only while they're to be read", async () => {
   const { queries } = agentsNowQueries(server, toRead, true);
   const [sentAgain] = agentsNowQueries(server, [{ agent: "a1", sent: 6 }], false).queries;
   const keys = [...queries, sentAgain].map((query) => JSON.stringify(query?.queryKey));
@@ -26,8 +26,8 @@ test("each agent's read by itself, and again once it's sent something else, but 
   await expect(queries[0]?.queryFn()).resolves.toStrictEqual({ now });
   await expect(queries[1]?.queryFn()).resolves.toStrictEqual({ now: null });
   expect(new Set(keys).size).toBe(3);
-  expect(queries.map(({ enabled }) => enabled)).toStrictEqual([true, true]);
-  expect(sentAgain?.enabled).toBe(false);
+  expect(queries[0]?.queryKey).toContain("better-diff agent sent threads");
+  expect([...queries, sentAgain].map((query) => query?.enabled)).toStrictEqual([true, true, false]);
 });
 
 test("an agent's read every ten seconds, until the host no longer has it", () => {
