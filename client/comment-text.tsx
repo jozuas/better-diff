@@ -12,6 +12,7 @@ import { FontSizesContext } from "./fonts";
 import { Hoverable } from "./hoverable";
 import { withoutImages, withOtherTags } from "./markdown";
 import { commentTextMark } from "./style-rules";
+import { withSuggestions } from "./suggestions";
 
 interface SummaryProps {
   summary: string;
@@ -79,20 +80,29 @@ interface CommentTextProps {
   id?: string;
   // As it's written, in Markdown.
   children: string;
+  // The lines that a change suggested in it replaces, where they're known.
+  replaced?: readonly string[] | undefined;
   theme: PluginTheme;
 }
 
 // What's written of a pull request, or to be, as Paseo's Markdown shows it, in the size of comments: its
-// images as links to them, as one shown would tell whoever wrote it who's reading it, and what it has
-// folded, folded.
-export function CommentText({ id = "", children, theme }: CommentTextProps): ReactElement {
+// images as links to them, as one shown would tell whoever wrote it who's reading it, changes suggested in it
+// as diffs, and what it has folded, folded.
+export function CommentText({
+  id = "",
+  children,
+  replaced,
+  theme,
+}: CommentTextProps): ReactElement {
   const styles = useCommentStyles(theme);
 
   return (
     <View dataSet={commentTextMark} style={styles.text}>
       {partsOf(children).map((part) =>
         "text" in part ? (
-          <Markdown key={part.at}>{withoutImages(withOtherTags(part.text))}</Markdown>
+          <Markdown key={part.at}>
+            {withoutImages(withOtherTags(withSuggestions(part.text, replaced)))}
+          </Markdown>
         ) : (
           <Folded
             key={part.at}
@@ -100,7 +110,7 @@ export function CommentText({ id = "", children, theme }: CommentTextProps): Rea
             summary={part.details.summary}
             theme={theme}
           >
-            <CommentText id={foldKey(id, part.at)} theme={theme}>
+            <CommentText id={foldKey(id, part.at)} replaced={replaced} theme={theme}>
               {part.details.body}
             </CommentText>
           </Folded>

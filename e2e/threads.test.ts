@@ -63,6 +63,34 @@ test("a thread of the pull request shows under its line, before the comments pen
   ).toBeVisible();
 });
 
+test("a change suggested in a comment is headed as one, and shows the lines it replaces as removed, and its own as added", async ({
+  app,
+  page,
+  repository,
+}) => {
+  const thread = threadBy("grace", { body: "Louder:\n```suggestion\nALPHA\nBRAVO!\n```" });
+  const made = { line: 3, start: { line: 2, side: "RIGHT" as const }, commit: "1a" };
+
+  changeA(repository);
+  await answerGitHub(page, [
+    {
+      thread: {
+        ...thread,
+        position: { ...thread.position, made },
+        hunk: "@@ -1,4 +1,5 @@\n kept\n alpha\n-bravo\n+BRAVO",
+      },
+      place: onLine(2),
+    },
+  ]);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+
+  const shown = threadOf(page, "grace");
+
+  await expect(shown.getByText("Suggested change", { exact: true })).toBeVisible();
+  await expect(shown).toContainText(/-alpha\s*-BRAVO\s*\+ALPHA\s*\+BRAVO!/u);
+});
+
 test("side by side, a thread on a line both sides have shows once, on the new side", async ({
   app,
   page,

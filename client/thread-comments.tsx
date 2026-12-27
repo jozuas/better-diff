@@ -14,6 +14,7 @@ import { chordOf } from "./keymap";
 import { betweenSaid, commentsShown, cutTo, showsWhole } from "./long-threads";
 import { PullReadContext } from "./pull-context";
 import { shortcutText } from "./shortcuts";
+import { replacedIn } from "./suggestions";
 import { TextButton } from "./text-button";
 import { hiddenSaid } from "./thread-said";
 import { lastWordOf, newIn } from "./thread-turns";
@@ -106,17 +107,19 @@ function Long({ comment, isWhole, unfolding, children, theme }: LongProps): Reac
 
 interface SaidProps extends Pick<LongProps, "isWhole" | "unfolding" | "theme"> {
   comment: ThreadComment;
+  // The lines that a change suggested in it replaces.
+  replaced: readonly string[];
   // What's beside who wrote it, if anything.
   children: ReactNode;
 }
 
 // What the comment says, or of one hidden on GitHub, only that it is, and why.
-function Body({ comment, theme, ...long }: Omit<SaidProps, "children">): ReactElement {
+function Body({ comment, replaced, theme, ...long }: Omit<SaidProps, "children">): ReactElement {
   const styles = useCommentStyles(theme);
 
   return comment.hidden === null ? (
     <Long comment={comment.id} theme={theme} {...long}>
-      <CommentText id={comment.id} theme={theme}>
+      <CommentText id={comment.id} replaced={replaced} theme={theme}>
         {comment.body}
       </CommentText>
     </Long>
@@ -171,6 +174,7 @@ export function ThreadComments({
 }: ThreadCommentsProps): ReactElement {
   const styles = useCommentStyles(theme);
   const fresh = useNew(thread);
+  const replaced = useMemo(() => replacedIn(thread), [thread]);
   const shown = commentsShown(thread, unfolding?.unfolded);
 
   function said(comment: ThreadComment): ReactElement {
@@ -178,6 +182,7 @@ export function ThreadComments({
       <Said
         key={comment.id}
         comment={comment}
+        replaced={replaced}
         isWhole={showsWhole(comment, fresh, unfolding?.unfolded)}
         unfolding={unfolding}
         theme={theme}
