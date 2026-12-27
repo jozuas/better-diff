@@ -67,7 +67,9 @@ test("the Pull request tab lists the threads by whose turn it is, in sections, b
   const listed = await showPull(page);
   const rows = listed.getByRole("listitem");
 
-  await expect(page.getByRole("tab", { name: "Pull request #12, 4 unresolved" })).toBeVisible();
+  await expect(
+    page.getByRole("tab", { name: "Pull request #12, 2 waiting for you" }),
+  ).toBeVisible();
   await expect(rows).toHaveText([
     /^a\.txt:4\s*Resolved\s*bob Why bob\?\s*↳ bob So says bob\s*3 comments/u,
     /^a\.txt:5\s*ken Why ken\?\s*↳ grace So says grace\s*3 comments/u,

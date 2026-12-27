@@ -4,6 +4,7 @@ import type { HandedChange, HandedThread } from "../shared/handed";
 import { handedChangedBy } from "../shared/kept-handed";
 import type { PullThread } from "../shared/pull-threads";
 import type { TextLook } from "./actions";
+import { stateOf } from "./comments";
 import type { AgentNow } from "./comments";
 import { heardAt, isAtWork } from "./feedback";
 import { unresolvedOf } from "./pull-threads";
@@ -22,9 +23,18 @@ export interface KeptHanded {
 export const KeptHandedContext = createContext<KeptHanded>({ threads: [], onChange: () => {} });
 
 // How far an agent has got with a thread: it's being sent it, or it has it waiting for another turn
-// to end, or has it, its turn on it ended, or failed, or it has neither it nor a turn it could wait
-// for, as once what waits is dropped, or the host no longer has the agent, so there's no telling.
-type Standing = "sending" | "queued" | "with" | "finished" | "failed" | "dropped" | "unknown";
+// to end, or has it, or whichever of those turns it's taking goes no further without permission, its
+// turn on it ended, or failed, or it has neither it nor a turn it could wait for, as once what waits
+// is dropped, or the host no longer has the agent, so there's no telling.
+type Standing =
+  | "sending"
+  | "queued"
+  | "with"
+  | "permission"
+  | "finished"
+  | "failed"
+  | "dropped"
+  | "unknown";
 
 // Agents as last read, by their IDs: null for one the host no longer has.
 export type AgentsNow = ReadonlyMap<string, AgentNow | null>;
@@ -38,6 +48,10 @@ function hasIt({ after }: HandedThread, agent: AgentNow): boolean {
 // How far the agent has got with what it was sent, by what it's doing. By when it has it, it's taking
 // a turn, so that one that then isn't has ended it.
 function standingNow(sent: HandedThread, agent: AgentNow): Standing {
+  if (stateOf(agent) === "permission") {
+    return "permission";
+  }
+
   const working = isAtWork(agent);
 
   if (hasIt(sent, agent)) {
@@ -75,6 +89,7 @@ const said: Record<Standing, (title: string) => string> = {
   sending: (title) => `Sending to ${title}…`,
   queued: (title) => `Queued for ${title}`,
   with: (title) => `With ${title}`,
+  permission: (title) => `${title} needs permission`,
   finished: (title) => `${title} finished`,
   failed: (title) => `${title} failed`,
   dropped: (title) => `Not started by ${title}`,
@@ -87,6 +102,13 @@ export interface HandedNote {
   standing: Standing;
   says: string;
   since: number | undefined;
+  // The thread's last comment as it was sent, by its ID.
+  last: string;
+}
+
+// Whether an agent goes no further with a thread by itself, as it needs permission, or failed.
+export function isStuck({ standing }: Pick<HandedNote, "standing">): boolean {
+  return standing === "permission" || standing === "failed";
 }
 
 // A thread, wherever it is here.
@@ -133,12 +155,13 @@ export function describedBy(
 
 function noteOf(sent: HandedThread, agent: AgentNow | null | undefined): HandedNote {
   const standing = standingOf(sent, agent);
-  const waits = standing === "queued" || standing === "dropped";
+  const waits = standing === "queued" || standing === "dropped" || standing === "permission";
 
   return {
     standing,
     says: said[standing](agent?.title ?? sent.title),
     since: waits ? undefined : (sent.ended?.at ?? sent.sent),
+    last: sent.last,
   };
 }
 
@@ -156,7 +179,9 @@ function notesOf(
       const sent = sentOf(each, kept, reader?.viewer);
 
       if (to !== undefined) {
-        return [[id, { standing: "sending", says: said.sending(to), since: undefined }]];
+        const says = said.sending(to);
+
+        return [[id, { standing: "sending", says, since: undefined, last: lastOf(each.thread) }]];
       }
 
       return sent === undefined ? [] : [[id, noteOf(sent, agents.get(sent.agent))]];
@@ -252,7 +277,7 @@ function withAgents(
   return underWay(listed, kept, viewer).filter((sent) => {
     const standing = standingOf(sent, agents.get(sent.agent));
 
-    return standing === "queued" || standing === "with";
+    return standing === "queued" || standing === "with" || standing === "permission";
   });
 }
 
@@ -274,7 +299,13 @@ export function withAgentsSince(
 
 // What of a thread sent there's nothing to send again: that an agent has it, or is being sent it, or
 // has finished with it, and nobody but the viewer has written in it since.
-const settled = new Set<Standing | undefined>(["sending", "queued", "with", "finished"]);
+const settled = new Set<Standing | undefined>([
+  "sending",
+  "queued",
+  "with",
+  "permission",
+  "finished",
+]);
 
 // What sends the threads that aren't resolved, of those listed: which it sends, whether that's again,
 // and what it's called.

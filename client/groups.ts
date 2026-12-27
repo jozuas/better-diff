@@ -17,9 +17,9 @@ export type GroupName = WorktreeGroup | "committed";
 // and those the base has that the head hasn't.
 export type CommitGroup = "commits" | "newOnBase";
 
-// The sections of the pull request's threads: those that wait for the viewer, the others that aren't
-// resolved, those that are, and those GitHub hides all of.
-export type ThreadSection = "waiting" | "unresolved" | "resolved" | "hidden";
+// The sections of the pull request's threads: those that wait for the viewer, those an agent has, the
+// others that aren't resolved, those that are, and those GitHub hides all of.
+export type ThreadSection = "waiting" | "withAgents" | "unresolved" | "resolved" | "hidden";
 
 // Those of the pull request: its reviews, and those of its threads.
 export type PullSection = "reviews" | ThreadSection;

@@ -218,7 +218,7 @@ export function noteField(page: Page): Locator {
   return page.getByRole("textbox", { name: "Note to the agent", exact: true });
 }
 
-// The sidebar's tab for the pull request, however many of its threads are unresolved.
+// The sidebar's tab for the pull request, however many of its threads wait for the viewer.
 export function pullTab(page: Page): Locator {
   return page.getByRole("tab", { name: /^Pull request #/u });
 }

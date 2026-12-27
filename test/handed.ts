@@ -2,6 +2,7 @@ import * as fc from "fast-check";
 
 import type { AgentNow } from "../client/comments";
 import { handedOf } from "../client/handed";
+import type { HandedNote } from "../client/handed";
 import { listedThreads } from "../client/pull-threads";
 import type { Reader } from "../client/thread-turns";
 import type { HandedChange, HandedThread } from "../shared/handed";
@@ -36,6 +37,12 @@ export function agentNow({
     lastUserMessageAt: heard === undefined ? null : new Date(heard).toISOString(),
     ...given,
   };
+}
+
+// What a thread says of an agent that has it, since it was sent with its first comment the last, but for
+// what's given.
+export function handedNote(given: Partial<HandedNote> = {}): HandedNote {
+  return { standing: "with", says: "With Docs pass", since: undefined, last: "c1", ...given };
 }
 
 // Three threads, the last of them resolved.

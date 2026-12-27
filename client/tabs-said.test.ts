@@ -1,10 +1,11 @@
 import { expect, test } from "vitest";
 
-import { pullThread } from "../test/pull-threads";
+import { handedNote } from "../test/handed";
+import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
 import { listedThreads } from "./pull-threads";
 import { pullCounted, tabsSaid, tabTip } from "./tabs-said";
 
-test("the sidebar's tabs are Commits and Files, and while the branch has a pull request, that by its number, called by what that's short for, with how many threads are unresolved", () => {
+test("the sidebar's tabs are Commits and Files, and while the branch has a pull request, that by its number, called by what that's short for, with how many threads wait for the viewer", () => {
   const [commits, files, ...others] = tabsSaid("files", false);
 
   expect([commits, files]).toStrictEqual([
@@ -19,7 +20,7 @@ test("the sidebar's tabs are Commits and Files, and while the branch has a pull 
     { tab: "files", name: "Files", dot: false, count: undefined, label: "Files", told: undefined },
   ]);
   expect(others).toStrictEqual([]);
-  expect(tabsSaid("files", false, { number: 12, unresolved: 4 })).toStrictEqual([
+  expect(tabsSaid("files", false, { number: 12, waiting: 4 })).toStrictEqual([
     commits,
     files,
     {
@@ -27,21 +28,21 @@ test("the sidebar's tabs are Commits and Files, and while the branch has a pull 
       name: "#12",
       dot: false,
       count: "4",
-      label: "Pull request #12, 4 unresolved",
-      told: "Pull request #12, 4 unresolved",
+      label: "Pull request #12, 4 waiting for you",
+      told: "Pull request #12, 4 waiting for you",
     },
   ]);
 });
 
 test.each([
   [0, undefined, "Pull request #7"],
-  [1, "1", "Pull request #7, 1 unresolved"],
-  [99, "99", "Pull request #7, 99 unresolved"],
-  [100, "99+", "Pull request #7, 100 unresolved"],
+  [1, "1", "Pull request #7, 1 waiting for you"],
+  [99, "99", "Pull request #7, 99 waiting for you"],
+  [100, "99+", "Pull request #7, 100 waiting for you"],
 ])(
-  "with %i threads unresolved, the pull request's tab has %j after its number, and is called %j",
-  (unresolved, count, label) => {
-    const pull = tabsSaid("files", false, { number: 7, unresolved }).at(-1);
+  "with %i threads waiting for the viewer, the pull request's tab has %j after its number, and is called %j",
+  (waiting, count, label) => {
+    const pull = tabsSaid("files", false, { number: 7, waiting }).at(-1);
 
     expect([pull?.count, pull?.label]).toStrictEqual([count, label]);
   },
@@ -55,7 +56,7 @@ test.each([
 ] as const)(
   "while %s shows, and Files doesn't list some uncommitted changes: %s, Commits alone may have a dot, and tell what it's for: %s",
   (shown, unlisted, dot) => {
-    const tabs = tabsSaid(shown, unlisted, { number: 12, unresolved: 0 });
+    const tabs = tabsSaid(shown, unlisted, { number: 12, waiting: 0 });
 
     expect(tabs.map((each) => each.dot)).toStrictEqual([dot, false, false]);
     expect(tabs[0]?.label === "Commits, uncommitted changes").toBe(dot);
@@ -80,17 +81,28 @@ test("the tab that shows has nothing show once the pointer rests on it, so its k
   expect(tabTip("P", "Pull request #12", true)).toBeUndefined();
 });
 
-test("the pull request's tab counts the threads that aren't resolved, none until they're read, and there's no such tab without a pull request", () => {
-  const listed = listedThreads(
-    [
-      pullThread({ id: "t1" }),
-      pullThread({ id: "t2", isResolved: true }),
-      pullThread({ id: "t3" }),
-    ],
-    new Map(),
-  );
+test("the pull request's tab counts the threads that wait for the viewer, and none an agent has, none until they're read, and there's no such tab without a pull request", () => {
+  const read = threadsRead({
+    isOwn: true,
+    threads: ["t1", "t2", "t3"].map((id) =>
+      pullThread({
+        id,
+        isResolved: id === "t2",
+        comments: [threadComment({ author: "grace" })],
+      }),
+    ),
+  });
 
-  expect(pullCounted({ number: 12 }, { listed })).toStrictEqual({ number: 12, unresolved: 2 });
-  expect(pullCounted({ number: 12 })).toStrictEqual({ number: 12, unresolved: 0 });
-  expect(pullCounted(undefined, { listed })).toBeUndefined();
+  const pullRequest = { number: 12 };
+  const threads = { listed: listedThreads(read.threads, new Map()) };
+  const notes = new Map([["t3", handedNote()]]);
+
+  expect(pullCounted({ pullRequest, read }, new Map(), threads)).toStrictEqual({
+    number: 12,
+    waiting: 2,
+  });
+  expect(pullCounted({ pullRequest, read }, notes, threads)?.waiting).toBe(1);
+  expect(pullCounted({ pullRequest, read }, notes)?.waiting).toBe(0);
+  expect(pullCounted({ pullRequest, read: undefined }, notes, threads)?.waiting).toBe(0);
+  expect(pullCounted({ pullRequest: undefined, read }, notes, threads)).toBeUndefined();
 });

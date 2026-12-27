@@ -6,12 +6,14 @@ import { threadKey } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
 import { replyKey, writtenThere } from "./replying";
 import type { Replies } from "./replying";
-import { isHidden, isWaiting } from "./thread-turns";
-import type { Reader } from "./thread-turns";
+import { isHidden } from "./thread-turns";
+import { turnOn } from "./whose-turn";
+import type { Turns } from "./whose-turn";
 
 // The sections the pull request's tab lists its threads in, in their order.
 export const threadSections: readonly ThreadSection[] = [
   "waiting",
+  "withAgents",
   "unresolved",
   "resolved",
   "hidden",
@@ -20,6 +22,7 @@ export const threadSections: readonly ThreadSection[] = [
 const titles: Record<PullSection, string> = {
   reviews: "REVIEWS",
   waiting: "WAITING FOR YOU",
+  withAgents: "WITH AGENTS",
   unresolved: "UNRESOLVED",
   resolved: "RESOLVED",
   hidden: "HIDDEN",
@@ -31,13 +34,15 @@ export function sectionHeading(section: PullSection, count: number): string {
 }
 
 // The section a thread's in, by whose turn it is.
-function sectionOf(thread: ListedThread["thread"], reader: Reader): ThreadSection {
+function sectionOf(thread: ListedThread["thread"], turns: Turns): ThreadSection {
   if (isHidden(thread)) {
     return "hidden";
   }
 
-  if (isWaiting(thread, reader)) {
-    return "waiting";
+  const turn = turnOn(thread, turns);
+
+  if (turn !== "other") {
+    return turn === "agent" ? "withAgents" : "waiting";
   }
 
   return thread.isResolved ? "resolved" : "unresolved";
@@ -56,7 +61,7 @@ export function heldOf(
   held: HeldThread | undefined,
   focused: string | undefined,
   listed: readonly ListedThread[],
-  reader?: Reader,
+  turns?: Turns,
 ): HeldThread | undefined {
   if (held?.id === focused) {
     return held;
@@ -68,8 +73,7 @@ export function heldOf(
     ? undefined
     : {
         id: focused,
-        section:
-          thread === undefined || reader === undefined ? undefined : sectionOf(thread, reader),
+        section: thread === undefined || turns === undefined ? undefined : sectionOf(thread, turns),
       };
 }
 
@@ -77,17 +81,18 @@ export function heldOf(
 // nobody's known to read them.
 export function threadsBySection(
   listed: readonly ListedThread[],
-  reader?: Reader,
+  turns?: Turns,
   held?: HeldThread,
 ): Record<ThreadSection, ListedThread[]> {
   const sections: Record<ThreadSection, ListedThread[]> = {
     waiting: [],
+    withAgents: [],
     unresolved: [],
     resolved: [],
     hidden: [],
   };
 
-  if (reader === undefined) {
+  if (turns === undefined) {
     return sections;
   }
 
@@ -95,7 +100,7 @@ export function threadsBySection(
     const { thread } = each;
     const kept = held?.id === thread.id ? held.section : undefined;
 
-    sections[kept ?? sectionOf(thread, reader)].push(each);
+    sections[kept ?? sectionOf(thread, turns)].push(each);
   }
 
   return sections;

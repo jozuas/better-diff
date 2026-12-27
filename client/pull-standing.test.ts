@@ -2,8 +2,10 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import type { PullThread, ThreadsRead } from "../shared/pull-threads";
+import { handedNote } from "../test/handed";
 import { pullReview, pullReviews } from "../test/pull-reviews";
 import { pullThread, pullThreads, threadComment, threadsRead } from "../test/pull-threads";
+import type { HandedNote } from "./handed";
 import { standingLabel, standingOf } from "./pull-standing";
 import { listedThreads } from "./pull-threads";
 
@@ -18,16 +20,25 @@ const pullRequest = {
 
 const { failure } = { failure: undefined };
 
-const together = { behind: 0, ahead: 0 };
+const notes: ReadonlyMap<string, HandedNote> = new Map();
 
-// What's said of the pull request, read as given, with focus on the thread with the ID, if on one.
-function saidOf(given: Partial<ThreadsRead>, focused?: string): string[] {
+const noThreads = {
+  apart: { behind: 0, ahead: 0 },
+  listed: [],
+  notes,
+  focused: undefined,
+};
+
+// What's said of the pull request, read as given, with focus on the thread with the ID, if on one, and
+// what threads say of agents.
+function saidOf(given: Partial<ThreadsRead>, focused?: string, said = notes): string[] {
   const read = threadsRead({ threads: [], ...given });
   const listed = listedThreads(read.threads, new Map());
 
-  return standingOf({ pullRequest, read, failure }, listed, together, focused).map(
-    ({ said }) => said,
-  );
+  return standingOf(
+    { pullRequest, read, failure },
+    { ...noThreads, listed, notes: said, focused },
+  ).map((part) => part.said);
 }
 
 // A thread of grace's, that waits for nobody but the pull request's author.
@@ -38,8 +49,8 @@ function thread(id: string, given: Partial<PullThread> = {}): PullThread {
 test("nothing's said without a pull request, and until it's read, that it's being read", () => {
   const unread = { read: undefined, failure };
 
-  expect(standingOf({ pullRequest: undefined, ...unread }, [], together)).toStrictEqual([]);
-  expect(standingOf({ pullRequest, ...unread }, [], together)).toStrictEqual([
+  expect(standingOf({ pullRequest: undefined, ...unread }, noThreads)).toStrictEqual([]);
+  expect(standingOf({ pullRequest, ...unread }, noThreads)).toStrictEqual([
     { said: "Reading #12…", since: undefined, isWarning: false },
   ]);
 });
@@ -48,39 +59,46 @@ test("why the pull request can't be read is said as something wrong, after its n
   const signedOut = { kind: "signedOut" } as const;
   const wrong = { said: "Signed out of github.example.com", since: undefined, isWarning: true };
 
-  expect(
-    standingOf({ pullRequest, read: undefined, failure: signedOut }, [], together),
-  ).toStrictEqual([{ said: "#12", since: undefined, isWarning: false }, wrong]);
+  expect(standingOf({ pullRequest, read: undefined, failure: signedOut }, noThreads)).toStrictEqual(
+    [{ said: "#12", since: undefined, isWarning: false }, wrong],
+  );
 
   const read = threadsRead({ threads: [thread("t1")] });
 
   const said = standingOf(
     { pullRequest, read, failure: signedOut },
-    listedThreads(read.threads, new Map()),
-    together,
+    { ...noThreads, listed: listedThreads(read.threads, new Map()) },
   );
 
   expect(said[1]).toStrictEqual(wrong);
   expect(said.map((part) => part.said)).toStrictEqual(["#12", wrong.said, "1 unresolved"]);
 });
 
-test("that it has commits that aren't here is said as something wrong, before all that can be cut short for it", () => {
+test("that it has commits that aren't here is said as something wrong, before an agent that's stuck at a thread, and all that can be cut short for them", () => {
   const read = threadsRead({ threads: [thread("t1")], isDraft: true });
   const listed = listedThreads(read.threads, new Map());
   const signedOut = { kind: "signedOut" } as const;
-  const behind = { behind: 2, ahead: 1 };
+  const behind = { ...noThreads, listed, apart: { behind: 2, ahead: 1 } };
 
-  expect(standingOf({ pullRequest, read, failure }, listed, behind)[1]).toStrictEqual({
+  const stuck = new Map([
+    ["t1", handedNote({ standing: "permission", says: "Docs pass needs permission" })],
+  ]);
+
+  expect(standingOf({ pullRequest, read, failure }, behind)[1]).toStrictEqual({
     said: "2 commits on GitHub aren't here",
     since: undefined,
     isWarning: true,
   });
   expect(
-    standingOf({ pullRequest, read, failure: signedOut }, listed, null).map(({ said }) => said),
+    standingOf(
+      { pullRequest, read, failure: signedOut },
+      { ...noThreads, listed, apart: null, notes: stuck },
+    ).map(({ said }) => said),
   ).toStrictEqual([
     "#12",
     "Signed out of github.example.com",
     "Commits on GitHub aren't here",
+    "Docs pass needs permission",
     "Draft",
     "1 unresolved",
   ]);
@@ -107,7 +125,7 @@ test("the viewer's own verdict is said as theirs, with since when, and their mer
     reviews: [pullReview({ author: "ada", verdict: "approved", submitted: 5 })],
   });
 
-  expect(standingOf({ pullRequest, read, failure }, [], together)[1]).toStrictEqual({
+  expect(standingOf({ pullRequest, read, failure }, noThreads)[1]).toStrictEqual({
     said: "You approved",
     since: 5,
     isWarning: false,
@@ -137,6 +155,61 @@ test("how many threads wait for the viewer is said, and how many are unresolved,
   expect(saidOf({ threads }, "t2").at(-1)).toBe("2 unresolved");
 });
 
+test("on the viewer's own pull request, how many threads agents have is said after how many wait for the viewer, and how many are unresolved only where there are others", () => {
+  const threads = ["t1", "t2", "t3"].map((id) => thread(id));
+  const with1 = new Map([["t2", handedNote()]]);
+  const with2 = new Map([...with1, ["t3", handedNote({ standing: "queued" })]]);
+
+  expect(saidOf({ threads, isOwn: true })).toStrictEqual(["#12", "3 waiting for you"]);
+  expect(saidOf({ threads, isOwn: true }, undefined, with1)).toStrictEqual([
+    "#12",
+    "2 waiting for you",
+    "1 with an agent",
+  ]);
+  expect(saidOf({ threads, isOwn: true }, "t2", with2)).toStrictEqual([
+    "#12",
+    "1 waiting for you",
+    "2 with agents",
+    "2 of 3 unresolved",
+  ]);
+
+  const answered = thread("t4", { comments: [threadComment({ author: "ada" })] });
+
+  expect(saidOf({ threads: [...threads, answered], isOwn: true }, undefined, with2)).toStrictEqual([
+    "#12",
+    "1 waiting for you",
+    "2 with agents",
+    "4 unresolved",
+  ]);
+});
+
+test("an agent that's stuck at a thread is said as something wrong, on anyone's pull request, before all but what keeps that from being read, and what waits for the viewer before what's been decided", () => {
+  const read = threadsRead({ threads: [thread("t1")], reviews: [pullReview()], isDraft: true });
+
+  const stuck = new Map([
+    ["t1", handedNote({ standing: "permission", says: "Docs pass needs permission" })],
+  ]);
+
+  const parts = standingOf(
+    { pullRequest, read, failure: { kind: "signedOut" } },
+    { ...noThreads, listed: listedThreads(read.threads, new Map()), notes: stuck },
+  );
+
+  expect(parts[2]).toStrictEqual({
+    said: "Docs pass needs permission",
+    since: undefined,
+    isWarning: true,
+  });
+  expect(parts.map(({ said }) => said)).toStrictEqual([
+    "#12",
+    "Signed out of github.example.com",
+    "Docs pass needs permission",
+    "Draft",
+    "1 unresolved",
+    "Changes requested",
+  ]);
+});
+
 test("once no thread's unresolved, they're said to be resolved, but for those GitHub hides", () => {
   const resolved = { isResolved: true };
   const hidden = thread("t3", { comments: [threadComment({ hidden: "spam" })] });
@@ -158,9 +231,12 @@ test("each part's said once, and read aloud as it shows", () => {
 
       const parts = standingOf(
         { pullRequest, read, failure },
-        listedThreads(threads, new Map()),
-        { behind: 1, ahead: 0 },
-        threads[0]?.id,
+        {
+          apart: { behind: 1, ahead: 0 },
+          listed: listedThreads(threads, new Map()),
+          notes,
+          focused: threads[0]?.id,
+        },
       );
 
       const said = parts.map((part) => part.said);

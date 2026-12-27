@@ -6,8 +6,10 @@ import { failureSaid, readingSaid } from "./pull-said";
 import { unresolvedOf } from "./pull-threads";
 import type { ListedThread } from "./pull-threads";
 import { verdictSaid } from "./reviewers";
-import { isHidden, isWaiting } from "./thread-turns";
+import { isHidden } from "./thread-turns";
 import { standing } from "./verdicts";
+import { stuckOn, turnOn, turnsOf, turnsOn } from "./whose-turn";
+import type { Turns } from "./whose-turn";
 
 // A part of what the bar under the diff says the pull request stands at, with since when, in
 // milliseconds since 1970, where that's told too, and whether it's something wrong.
@@ -51,9 +53,14 @@ function ownVerdict(reviews: readonly PullReview[], viewer: string): StandingPar
   });
 }
 
-// Which of the unresolved threads has focus, if one does, or how many are unresolved, or once none is,
-// that they're resolved.
-function threadsSaid(threads: readonly ListedThread[], focused?: string): string[] {
+// Which of the unresolved threads has focus, if one does, or how many are unresolved, where any is that
+// waits for neither the viewer nor an agent, as those are counted before, or once none's unresolved, that
+// they're resolved.
+function unresolvedSaid(
+  threads: readonly ListedThread[],
+  turns: Turns,
+  focused: string | undefined,
+): string[] {
   const unresolved = unresolvedOf(threads);
   const at = unresolved.findIndex(({ thread }) => thread.id === focused);
 
@@ -62,7 +69,9 @@ function threadsSaid(threads: readonly ListedThread[], focused?: string): string
   }
 
   if (unresolved.length > 0) {
-    return [`${unresolved.length} unresolved`];
+    const isCounted = unresolved.every(({ thread }) => turnOn(thread, turns) !== "other");
+
+    return isCounted ? [] : [`${unresolved.length} unresolved`];
   }
 
   const resolved = threads.filter(({ thread }) => !isHidden(thread)).length;
@@ -74,56 +83,76 @@ function threadsSaid(threads: readonly ListedThread[], focused?: string): string
   return [resolved === 1 ? "1 thread resolved" : `All ${resolved} threads resolved`];
 }
 
+// How many of the threads wait for the viewer, how many agents have, and what's said of the others.
+function threadsSaid(
+  threads: readonly ListedThread[],
+  turns: Turns,
+  focused: string | undefined,
+): string[] {
+  const { waiting, withAgents } = turnsOn(threads, turns);
+
+  return [
+    ...(waiting === 0 ? [] : [`${waiting} waiting for you`]),
+    ...(withAgents === 0 ? [] : [`${withAgents} with ${withAgents === 1 ? "an agent" : "agents"}`]),
+    ...unresolvedSaid(threads, turns, focused),
+  ];
+}
+
 function parts(said: readonly (string | undefined)[], isWarning: boolean): StandingPart[] {
   return said.flatMap((each) =>
     each === undefined ? [] : [{ said: each, since: undefined, isWarning }],
   );
 }
 
+function warnings(said: readonly (string | undefined)[]): StandingPart[] {
+  return parts(said, true);
+}
+
 function plain(said: readonly (string | undefined)[]): StandingPart[] {
   return parts(said, false);
 }
 
-// What the pull request stands at, as the bar under the diff says it, each part only while it's so,
-// with its threads as they're listed, how far its commits and those here are apart, and the thread with
-// focus, by its ID: none without a pull request, and until it's read, that it's being read, or why it
-// can't be. What's wrong comes first, so that it isn't what's cut where there's no room.
+// What else than the pull request as it's read tells what it stands at: how far its commits and those here
+// are apart, and its threads, as they're listed, with what each says of the agent it was last sent to, by
+// its ID, and the one with focus, by its own.
+interface StandingBy extends Pick<Turns, "notes"> {
+  apart: PullApart | null | undefined;
+  listed: readonly ListedThread[];
+  focused: string | undefined;
+}
+
+// What the pull request stands at, as the bar under the diff says it, each part only while it's so, and
+// the first the most urgent, as the last are cut short where there's no room: none without a pull
+// request, and until it's read, that it's being read, or why it can't be.
 export function standingOf(
   { pullRequest, read, failure }: Pick<PullRead, "pullRequest" | "read" | "failure">,
-  threads: readonly ListedThread[],
-  apart: PullApart | null | undefined,
-  focused?: string,
+  { apart, listed, notes, focused }: StandingBy,
 ): StandingPart[] {
   if (pullRequest === undefined) {
     return [];
   }
 
-  const wrong = parts([failure && failureSaid(pullRequest, failure).said], true);
+  const wrong = failure && failureSaid(pullRequest, failure).said;
 
   if (read === undefined) {
-    return wrong.length === 0
+    return wrong === undefined
       ? plain([readingSaid(pullRequest)])
-      : [...plain([`#${pullRequest.number}`]), ...wrong];
+      : [...plain([`#${pullRequest.number}`]), ...warnings([wrong])];
   }
 
   const { viewer, reviews } = read;
   const verdicts = standing(reviews);
-  const waiting = threads.filter(({ thread }) => isWaiting(thread, read)).length;
 
   return [
     ...plain([`#${pullRequest.number}`]),
-    ...wrong,
-    ...parts([behindSaid(apart)], true),
+    ...warnings([wrong, behindSaid(apart), ...stuckOn(listed, notes)]),
     ...plain([
       becomeOf(read),
+      ...threadsSaid(listed, turnsOf(read, notes), focused),
       // By others than the viewer, whose own verdict comes after.
       decided(verdicts.filter(({ author }) => author !== viewer)),
     ]),
     ...ownVerdict(verdicts, viewer),
-    ...plain([
-      ...(waiting === 0 ? [] : [`${waiting} waiting for you`]),
-      ...threadsSaid(threads, focused),
-    ]),
   ];
 }
 

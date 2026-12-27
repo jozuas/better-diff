@@ -32,6 +32,7 @@ export const sectionNames: readonly SectionName[] = [
   "newOnBase",
   "reviews",
   "waiting",
+  "withAgents",
   "unresolved",
   "resolved",
   "hidden",

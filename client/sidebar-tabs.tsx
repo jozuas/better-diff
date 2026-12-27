@@ -9,6 +9,7 @@ import { Hoverable, TintLayer } from "./hoverable";
 import { restMark } from "./key-events";
 import { chordOf } from "./keymap";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
+import { SendsThreadsContext } from "./send-context";
 import { ShortcutTip, WholeTip } from "./shortcut-tip";
 import { nameTip, shortcutText } from "./shortcuts";
 import type { SidebarButton } from "./sidebar-look";
@@ -269,9 +270,10 @@ interface TabsProps extends ShownTabs {
 
 // The branch's pull request on GitHub, which one of the tabs is for, if it has one.
 function usePullCounted(): PullCounted | undefined {
-  const { pullRequest } = useContext(PullReadContext);
+  const pull = useContext(PullReadContext);
+  const { notes } = useContext(SendsThreadsContext);
 
-  return pullCounted(pullRequest, useContext(PullThreadsContext));
+  return pullCounted(pull, notes, useContext(PullThreadsContext));
 }
 
 // The sidebar's tabs, beside one another.
@@ -313,7 +315,7 @@ interface SidebarTabsProps extends ShownTabs {
 // The bar at the sidebar's top, as tall as a file's bar in the diff beside it, and filled as it is,
 // with a line under it: the button that hides the sidebar, or shows it again, with a line after it,
 // and while the sidebar shows and has them, its tabs, Commits, Files, and while the branch has one, its
-// pull request's, by its number, with how many of its threads are unresolved after that, as an
+// pull request's, by its number, with how many of its threads wait for the viewer after that, as an
 // editor's tabs are, each as wide as its name, with a line after it. The one that shows is in the
 // sidebar's own background, with no line under it, so it's open to what it lists. While another shows
 // and there are uncommitted changes Files doesn't list, Commits has a dot after its name, in the accent

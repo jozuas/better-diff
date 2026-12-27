@@ -6,7 +6,7 @@ import { StyleSheet, Text, View } from "react-native";
 import type { PullThread } from "../shared/pull-threads";
 import { Ago } from "./ago-label";
 import { FontSizesContext } from "./fonts";
-import { sendAllLook } from "./handed";
+import { isStuck, sendAllLook } from "./handed";
 import type { HandedNote } from "./handed";
 import { IconButton } from "./icon-button";
 import { chordOf } from "./keymap";
@@ -83,6 +83,7 @@ function useNoteStyles(theme: PluginTheme) {
         note: { flexDirection: "row", alignItems: "center", flexShrink: 1, gap: 4 },
         text: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
         says: { flexShrink: 1 },
+        warning: { color: theme.colors.statusWarning },
       }),
     [theme, fonts],
   );
@@ -94,12 +95,13 @@ interface NoteProps {
   theme: PluginTheme;
 }
 
-function Note({ id, note: { says, since }, theme }: NoteProps): ReactElement {
+function Note({ id, note, theme }: NoteProps): ReactElement {
   const styles = useNoteStyles(theme);
+  const { says, since } = note;
 
   return (
     <View nativeID={id} style={styles.note}>
-      <Text numberOfLines={2} style={[styles.text, styles.says]}>
+      <Text numberOfLines={2} style={[styles.text, styles.says, isStuck(note) && styles.warning]}>
         {says}
       </Text>
       {since === undefined ? null : (

@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import type { PullThread } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import { collapsedSections } from "../test/committed-changes";
+import { handedNote } from "../test/handed";
 import { pullThread, pullThreads, threadComment } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
 import type { ThreadSection } from "./groups";
@@ -21,8 +22,15 @@ import {
   threadsShown,
 } from "./thread-sections";
 import type { PullListed, PullPlace } from "./thread-sections";
+import type { Turns } from "./whose-turn";
 
-const reader = fc.record({ viewer: fc.constantFrom("ada", "grace"), isOwn: fc.boolean() });
+const reader = fc.record({
+  viewer: fc.constantFrom("ada", "grace"),
+  isOwn: fc.boolean(),
+  notes: fc
+    .uniqueArray(fc.constantFrom("t1", "t2", "t3"))
+    .map((ids) => new Map(ids.map((id) => [id, handedNote()]))),
+});
 
 const listed = pullThreads.map((threads) => listedThreads(threads, new Map()));
 
@@ -35,7 +43,7 @@ function repliesTo(replies: readonly Reply[]) {
   return (thread: string) => replies.filter((reply) => reply.thread === thread);
 }
 
-const asAda = { viewer: "ada", isOwn: false };
+const asAda = { viewer: "ada", isOwn: false, notes: new Map() };
 
 // A thread of each section, as ada reads them, who wrote in the one that waits for her.
 const waiting = pullThread({
@@ -48,15 +56,38 @@ const resolved = pullThread({ id: "resolved", isResolved: true, resolvedBy: "ada
 const hidden = pullThread({ id: "hidden", comments: [threadComment({ hidden: "spam" })] });
 
 // The section ada finds the thread in.
-function sectionOf(thread: PullThread): ThreadSection | undefined {
-  const sections = threadsBySection(listedThreads([thread], new Map()), asAda);
+function sectionOf(thread: PullThread, turns: Turns = asAda): ThreadSection | undefined {
+  const sections = threadsBySection(listedThreads([thread], new Map()), turns);
 
   return threadSections.find((section) => sections[section].length > 0);
 }
 
 test("a thread's in the section of whose turn it is, resolved ones apart, and ones GitHub hides all of last", () => {
-  expect([waiting, unresolved, resolved, hidden].map(sectionOf)).toStrictEqual([...threadSections]);
+  expect([waiting, unresolved, resolved, hidden].map((each) => sectionOf(each))).toStrictEqual([
+    "waiting",
+    "unresolved",
+    "resolved",
+    "hidden",
+  ]);
+  expect(threadSections).toStrictEqual([
+    "waiting",
+    "withAgents",
+    "unresolved",
+    "resolved",
+    "hidden",
+  ]);
   expect(sectionOf({ ...hidden, isResolved: true })).toBe("hidden");
+});
+
+test("on the viewer's own pull request, a thread an agent has is in a section of its own, and back in the one that waits for them once it's finished with it", () => {
+  const own = { ...asAda, isOwn: true, notes: new Map([[unresolved.id, handedNote()]]) };
+  const finished = new Map([[unresolved.id, handedNote({ standing: "finished" })]]);
+
+  expect([
+    sectionOf(unresolved, own),
+    sectionOf(unresolved, { ...own, notes: finished }),
+    sectionOf(unresolved, { ...own, isOwn: false }),
+  ]).toStrictEqual(["withAgents", "waiting", "unresolved"]);
 });
 
 test("a resolved thread someone wrote in after the viewer waits for them, rather than being out of sight with the resolved ones", () => {
@@ -88,6 +119,7 @@ test("each thread's listed once, in its section, those of a section in the order
 test("no thread's listed while nobody's known to read them", () => {
   expect(threadsBySection(listedThreads([pullThread()], new Map()))).toStrictEqual({
     waiting: [],
+    withAgents: [],
     unresolved: [],
     resolved: [],
     hidden: [],
@@ -173,7 +205,7 @@ test.each<["list" | "line", string[]]>([
 );
 
 test("the tab lists the pull request's threads, and those gone that replies are pending to", () => {
-  const threads = listedThreads([unresolved], new Map());
+  const threads = listedThreads([waiting, unresolved], new Map());
   const replies = [replyOf({ thread: "gone" })];
 
   expect(
@@ -186,6 +218,7 @@ test("a section's heading says how many it lists", () => {
     [...threadSections, "reviews" as const].map((each) => sectionHeading(each, 2)),
   ).toStrictEqual([
     "WAITING FOR YOU (2)",
+    "WITH AGENTS (2)",
     "UNRESOLVED (2)",
     "RESOLVED (2)",
     "HIDDEN (2)",

@@ -32,10 +32,13 @@ import type { Questions } from "./questions";
 import { RepliesContext } from "./replying";
 import type { Replies } from "./replying";
 import { reviewersOf } from "./reviewers";
+import { SendsThreadsContext } from "./send-context";
 import { ThreadFocusContext } from "./thread-focus";
 import { heldOf, pullPlaces, reachedAt, straysOf, threadsBySection } from "./thread-sections";
 import type { HeldThread, PullListed, PullPlace } from "./thread-sections";
 import { useLatest } from "./web";
+import { turnsOf } from "./whose-turn";
+import type { Turns } from "./whose-turn";
 
 interface PullTabProps extends Collapsing, Folding {
   pullRequest: PullRequest;
@@ -55,11 +58,11 @@ interface ShownProps extends PullTabProps {
 
 // The thread that has focus, in the section it was in as focus came to it, so that it's listed there
 // until focus leaves it.
-function useHeld({ pull: { read }, threads: { listed } }: ShownProps): HeldThread | undefined {
+function useHeld({ listed }: PullThreads, turns: Turns | undefined): HeldThread | undefined {
   const focused = useContext(ThreadFocusContext);
   const id = useSyncExternalStore(focused.subscribe, focused.state);
   const [held, setHeld] = useState<HeldThread>();
-  const now = heldOf(held, id, listed, read);
+  const now = heldOf(held, id, listed, turns);
 
   if (now !== held) {
     setHeld(now);
@@ -77,7 +80,9 @@ function useListed(
   const { read } = pull;
   const { listed } = threads;
   const { pending } = replies;
-  const held = useHeld(shown);
+  const { notes } = useContext(SendsThreadsContext);
+  const turns = useMemo(() => read && turnsOf(read, notes), [read, notes]);
+  const held = useHeld(threads, turns);
 
   return useMemo(() => {
     const reviews = reviewersOf(read?.reviews ?? []);
@@ -87,11 +92,11 @@ function useListed(
       listed: {
         notice: noticeButtons(failure),
         reviews: reviews.map(({ id }) => id),
-        sections: threadsBySection(listed, read, held),
+        sections: threadsBySection(listed, turns, held),
         strays: straysOf(listed, pending),
       },
     };
-  }, [failure, read, listed, pending, held]);
+  }, [failure, read, listed, pending, turns, held]);
 }
 
 // What moves focus through the tab, showing each thread it reaches in its diff, once keys stop, or

@@ -12,6 +12,7 @@ import { PullApartContext } from "./pull-apart";
 import { PullReadContext, PullThreadsContext } from "./pull-context";
 import { standingLabel, standingOf } from "./pull-standing";
 import type { StandingPart } from "./pull-standing";
+import { SendsThreadsContext } from "./send-context";
 import { ShortcutTip } from "./shortcut-tip";
 import { shortcutText } from "./shortcuts";
 import { ThreadFocusContext } from "./thread-focus";
@@ -75,8 +76,9 @@ function useStanding(): StandingPart[] {
   const apart = useContext(PullApartContext);
   const focused = useContext(ThreadFocusContext);
   const thread = useSyncExternalStore(focused.subscribe, focused.state);
+  const { notes } = useContext(SendsThreadsContext);
 
-  return standingOf(pull, threads?.listed ?? [], apart, thread);
+  return standingOf(pull, { apart, listed: threads?.listed ?? [], notes, focused: thread });
 }
 
 interface StandingButtonProps {

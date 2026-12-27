@@ -141,7 +141,7 @@ async function isCut(text: Locator): Promise<boolean> {
   return cut;
 }
 
-test("Commits and Files show whole beside the pull request's number, how many threads are unresolved, and Commits's dot, and where there's no room, are cut short rather than those, as is what sends the threads", async ({
+test("Commits and Files show whole beside the pull request's number, how many threads wait for the viewer, and Commits's dot, and where there's no room, are cut short rather than those, as is what sends the threads", async ({
   app,
   page,
   repository,
@@ -149,17 +149,19 @@ test("Commits and Files show whole beside the pull request's number, how many th
   commitTwice(repository);
   writeFile(repository, "b.txt", "b\n");
 
-  await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(3) }], {
+  const github = await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(3) }], {
     ...pullRequest,
     branch: "fix-login",
   });
+
+  github.read = { isOwn: true };
   await app.openPanel();
 
   const listed = await showPull(page);
 
   await buttonIn(listed, "#12 Fix the login").click();
 
-  const tab = page.getByRole("tab", { name: "Pull request #12, 1 unresolved", exact: true });
+  const tab = page.getByRole("tab", { name: "Pull request #12, 1 waiting for you", exact: true });
 
   const names = [
     sidebarTab(page, "Commits").getByText("Commits", { exact: true }),
@@ -197,14 +199,17 @@ test("the pull request's tab says what its number's short for, after its key, on
   repository,
 }) => {
   changeA(repository);
-  await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(4) }]);
+
+  const github = await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(4) }]);
+
+  github.read = { isOwn: true };
   await app.openPanel();
 
   await expect(pullTab(page)).toHaveText("#121");
 
   await pullTab(page).hover();
 
-  await expect(page.getByRole("tooltip")).toHaveText("P · Pull request #12, 1 unresolved");
+  await expect(page.getByRole("tooltip")).toHaveText("P · Pull request #12, 1 waiting for you");
 });
 
 test("Files shows in the Pull request tab's place once the branch no longer has a pull request", async ({
@@ -296,10 +301,10 @@ test("the bar under the diff says what the pull request stands at, which of the 
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
 
-  const standing = "#12, Draft, Changes requested, 2 waiting for you, 2 unresolved";
+  const standing = "#12, Draft, 2 waiting for you, Changes requested";
 
   await expect(standingAt(page, standing)).toHaveText(
-    "#12 · Draft · Changes requested · 2 waiting for you · 2 unresolved",
+    "#12 · Draft · 2 waiting for you · Changes requested",
   );
 
   await hunkBar(page, "a.txt").focus();
@@ -320,7 +325,7 @@ test("the bar under the diff says what the pull request stands at, which of the 
     ],
   };
   github.threads = github.threads.map((thread) => ({ ...thread, isResolved: true }));
-  await expectStanding(page, "#12, You approved, All 2 threads resolved");
+  await expectStanding(page, "#12, All 2 threads resolved, You approved");
   await expect(page.getByText("You approved · 5m ago", { exact: false })).toBeVisible();
 
   github.read = {};

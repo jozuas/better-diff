@@ -18,6 +18,7 @@ const commitGroup = z.enum(["commits", "newOnBase"]) satisfies z.ZodType<CommitG
 const pullSection = z.enum([
   "reviews",
   "waiting",
+  "withAgents",
   "unresolved",
   "resolved",
   "hidden",

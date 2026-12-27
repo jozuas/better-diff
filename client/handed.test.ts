@@ -104,6 +104,7 @@ test("a turn that ended stays so, whatever the agent does next, and is kept once
     standing: "finished",
     says: "Docs finished",
     since: 9000,
+    last: "c1",
   });
   expect(later.endings).toStrictEqual([]);
 });
@@ -182,6 +183,7 @@ test("a thread being sent says so, whatever it said before, and since no time", 
     standing: "sending",
     says: "Sending to Reviewer…",
     since: never,
+    last: "c1",
   });
 });
 

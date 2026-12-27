@@ -1,23 +1,33 @@
 import type { PullRequest } from "../shared/pull-request";
-import type { PullThreads } from "./pull-context";
+import type { PullRead, PullThreads } from "./pull-context";
 import { pullTitle } from "./pull-said";
-import { unresolvedOf } from "./pull-threads";
 import type { SidebarTab } from "./tab-state";
+import { turnsOf, turnsOn } from "./whose-turn";
+import type { Turns } from "./whose-turn";
 
 // The branch's pull request, as the sidebar's tab for it has it: its number, and how many of its
-// threads are unresolved.
+// threads wait for the viewer.
 export interface PullCounted {
   number: number;
-  unresolved: number;
+  waiting: number;
 }
 
 export function pullCounted(
-  pullRequest: Pick<PullRequest, "number"> | undefined,
+  {
+    pullRequest,
+    read,
+  }: Pick<PullRead, "read"> & {
+    pullRequest: Pick<PullRequest, "number"> | undefined;
+  },
+  notes: Turns["notes"],
   threads?: Pick<PullThreads, "listed">,
 ): PullCounted | undefined {
   return pullRequest === undefined
     ? undefined
-    : { number: pullRequest.number, unresolved: unresolvedOf(threads?.listed ?? []).length };
+    : {
+        number: pullRequest.number,
+        waiting: turnsOn(threads?.listed ?? [], read && turnsOf(read, notes)).waiting,
+      };
 }
 
 // What one of the sidebar's tabs shows, and says to who can't see that.
@@ -44,15 +54,15 @@ function countSaid(count: number): string | undefined {
 
 // The pull request's tab is named by its number, for all three to have room, and called what that's
 // short for.
-function pullSaid({ number, unresolved }: PullCounted): TabSaid {
+function pullSaid({ number, waiting }: PullCounted): TabSaid {
   const title = pullTitle({ number });
-  const label = unresolved === 0 ? title : `${title}, ${unresolved} unresolved`;
+  const label = waiting === 0 ? title : `${title}, ${waiting} waiting for you`;
 
   return {
     tab: "pull",
     name: `#${number}`,
     dot: false,
-    count: countSaid(unresolved),
+    count: countSaid(waiting),
     label,
     told: label,
   };
