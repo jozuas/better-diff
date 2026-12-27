@@ -187,10 +187,14 @@ export function pullIn(opened: Locator): Locator {
   return opened.getByRole("group", { name: "Pull request #12", exact: true });
 }
 
-// The page of GitHub's that what's done opens in a tab of its own, which is empty here, and closed
-// again.
-export async function openedBy(page: Page, act: () => Promise<void>): Promise<string> {
-  await page.context().route(`${pullPage}*`, async (route) => {
+// The page of GitHub's, of the pull request's, that what's done opens in a tab of its own, which is
+// empty here, and closed again.
+export async function openedBy(
+  page: Page,
+  act: () => Promise<void>,
+  pull = pullPage,
+): Promise<string> {
+  await page.context().route(`${pull}*`, async (route) => {
     await route.fulfill({ contentType: "text/html", body: "" });
   });
 
@@ -200,7 +204,7 @@ export async function openedBy(page: Page, act: () => Promise<void>): Promise<st
 
   const opened = await opening;
 
-  await opened.waitForURL(`${pullPage}*`);
+  await opened.waitForURL(`${pull}*`);
 
   const url = opened.url();
 

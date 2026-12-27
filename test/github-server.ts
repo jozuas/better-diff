@@ -63,6 +63,9 @@ export interface GitHub extends Pick<
   // Has the next requests that ask for the field, as many as it says, wait for each other, and count
   // as asked at the same moment.
   atOnce: (field: string, count: number) => void;
+  // Has the next request of the pull request that asks for the field wait, before GitHub does it, until
+  // what it gives is called.
+  hold: (field: string, url: string) => () => void;
   // Has something happen just before it answers a request, the next being the first.
   before: (count: number, happen: () => void) => void;
   // What's been asked of the pull request, or of any, but for what gh and Paseo ask for themselves.
@@ -157,6 +160,7 @@ export function gitHubServer(others?: AllOthers): Served {
   // By how many requests came until then.
   const happening = new Map<number, () => void>();
   const connections = new Set<Socket>();
+  const holds: { field: string; url: string; until: Promise<void> }[] = [];
   let together: { field: string; count: number; waiting: (() => void)[] } | undefined;
 
   const github: GitHub = {
@@ -171,6 +175,19 @@ export function gitHubServer(others?: AllOthers): Served {
     },
     atOnce: (field, count) => {
       together = { field, count, waiting: [] };
+    },
+    hold: (field, url) => {
+      let release: (() => void) | undefined;
+
+      const until = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+
+      holds.push({ field, url, until });
+
+      return () => {
+        release?.();
+      };
     },
     before: (count, happen) => {
       happening.set(all.length + count, happen);
@@ -187,6 +204,17 @@ export function gitHubServer(others?: AllOthers): Served {
     );
 
     return index === -1 ? undefined : failures.splice(index, 1)[0];
+  }
+
+  // Waits until the request goes on, if it's to be held.
+  async function goingOn({ fields, body }: Asked): Promise<void> {
+    const index = holds.findIndex(
+      ({ field, url }) => fields.includes(field) && model.mentions(url, body),
+    );
+
+    if (index !== -1) {
+      await holds.splice(index, 1)[0]?.until;
+    }
   }
 
   // Waits for those it's to be asked with, and gives the number from which on what GitHub made was
@@ -246,6 +274,8 @@ export function gitHubServer(others?: AllOthers): Served {
       all.push(one);
       happening.get(all.length)?.();
     }
+
+    await goingOn(one);
 
     const failing = failureOf(one);
 

@@ -117,9 +117,13 @@ export interface PullOnGitHub {
   push: (change: (clone: string) => void) => string;
   // Has the next request that's of it, and that the failure is of, fail as it says.
   fail: (failing: Omit<z.input<typeof failure>, "pull">) => Promise<void>;
+  // Has the next request that's of it, and asks for the field, wait until what it gives is called.
+  hold: (field: string) => Promise<() => Promise<void>>;
   // Has Paseo find it, once a page shows its workspace. The panel only asks Paseo for it each ten
   // seconds, so before that opens.
   found: () => Promise<void>;
+  // Waits until Better Diff has asked it for the field.
+  askedFor: (field: string) => Promise<void>;
   // What Better Diff has asked of it.
   asked: () => Promise<Asked[]>;
 }
@@ -194,8 +198,24 @@ async function openPull(
     fail: async (failing) => {
       await tell({ do: "fail", failing: { ...failing, pull: url } }, z.null());
     },
+    hold: async (field) => {
+      await tell({ do: "hold", url, field }, z.null());
+
+      return async () => {
+        await tell({ do: "release", url }, z.null());
+      };
+    },
     found: async () => {
       await refreshInPaseo(daemon, repository);
+    },
+    askedFor: async (field) => {
+      await expect
+        .poll(async () => {
+          const all = await allAsked();
+
+          return all.flatMap(({ fields }) => fields);
+        })
+        .toContain(field);
     },
     asked: allAsked,
   };

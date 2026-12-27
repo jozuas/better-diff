@@ -25,8 +25,13 @@ export const told = z.discriminatedUnion("do", [
   z.object({ do: z.literal("review"), url, review: newReview }),
   z.object({ do: z.literal("reviews"), url }),
   z.object({ do: z.literal("fail"), failing: failure }),
+  z.object({ do: z.literal("hold"), url, field: z.string() }),
+  z.object({ do: z.literal("release"), url }),
   z.object({ do: z.literal("asked"), url }),
 ]);
+
+// What has the request of each pull request that's held go on, by its URL.
+const releases = new Map<string, () => void>();
 
 function answerTest(body: string, github: GitHub): Json {
   const call = told.parse(JSON.parse(body));
@@ -55,6 +60,16 @@ function answerTest(body: string, github: GitHub): Json {
 
     case "fail": {
       github.fail(call.failing);
+      break;
+    }
+
+    case "hold": {
+      releases.set(call.url, github.hold(call.field, call.url));
+      break;
+    }
+
+    case "release": {
+      releases.get(call.url)?.();
       break;
     }
 
