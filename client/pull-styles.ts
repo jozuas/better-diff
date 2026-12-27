@@ -124,7 +124,10 @@ function stylesOf(theme: PluginTheme, fonts: FontSizes) {
     place: { zIndex: 1, flexDirection: "row" },
     marks: { flexDirection: "row", flexWrap: "wrap", columnGap: 8, rowGap: 4 },
     muted: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
-    where: { flexShrink: 1, fontSize: fonts.small, color: theme.colors.foregroundMuted },
+    // What's in it shows as one text, whose parts there's no room for are cut from its start on.
+    where: { flexShrink: 1, flexDirection: "row", overflow: "hidden" },
+    cut: { flexShrink: 1 },
+    kept: { flexShrink: 0 },
     mark: {
       flexShrink: 0,
       fontSize: fonts.small,

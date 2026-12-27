@@ -12,7 +12,7 @@ import { RowEndContext } from "./row-end";
 import { HandedTo } from "./send-buttons";
 import { WholeTip } from "./shortcut-tip";
 import { ThreadComments } from "./thread-comments";
-import { hunkEnd, marksOf, repliesSaid, whereSaid, wholeWhere } from "./thread-listing";
+import { hunkEnd, marksOf, repliesSaid, whereParts, wholeWhere } from "./thread-listing";
 import { starterOf, threadStart } from "./thread-said";
 
 // A thread, as the pull request's tab lists it.
@@ -25,11 +25,12 @@ export interface ThreadProps {
   theme: PluginTheme;
 }
 
-// Where a thread is, by its file's name and its line, cut short for the row's buttons, with its whole path
-// once the pointer rests there.
+// Where a thread is, by its file's name and its line, with the name cut short in its middle where there's no
+// room for it, as beside the row's buttons, and its whole path once the pointer rests there.
 export function Where({ listed, theme }: Pick<ThreadProps, "listed" | "theme">): ReactElement {
   const styles = usePullStyles(theme);
   const taken = useContext(RowEndContext);
+  const { start, end, line } = whereParts(listed);
   const [hovered, setHovered] = useState(false);
 
   return (
@@ -42,9 +43,19 @@ export function Where({ listed, theme }: Pick<ThreadProps, "listed" | "theme">):
         setHovered(false);
       }}
     >
-      <Text selectable={false} numberOfLines={1} style={[styles.where, { marginRight: taken }]}>
-        {whereSaid(listed)}
-      </Text>
+      <View style={[styles.where, { marginRight: taken }]}>
+        <View style={styles.where}>
+          <Text selectable={false} numberOfLines={1} style={[styles.muted, styles.cut]}>
+            {start}
+          </Text>
+          <Text selectable={false} style={[styles.muted, styles.kept]}>
+            {end}
+          </Text>
+        </View>
+        <Text selectable={false} style={[styles.muted, styles.kept]}>
+          {line}
+        </Text>
+      </View>
       <WholeTip
         text={wholeWhere(listed)}
         detail={undefined}

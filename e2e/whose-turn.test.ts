@@ -123,7 +123,7 @@ test("an agent that needs permission to go on with a thread, or failed at it, sa
     await colorOf(asking.getByText("Reviewer needs permission", { exact: true })),
   );
   expect(await colorOf(said)).not.toBe(
-    await colorOf(threadRow(page, "grace").getByText("a.txt:2", { exact: true })),
+    await colorOf(threadRow(page, "grace").getByText("a.txt", { exact: true })),
   );
 
   await reviewer.allow();

@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
+import { filePath } from "../test/file-names";
 import { pullThread, threadComment } from "../test/pull-threads";
 import type { ListedThread } from "./pull-threads";
 import {
@@ -13,6 +14,7 @@ import {
   threadName,
   unfoldedIn,
   wholeWhere,
+  whereParts,
   whereSaid,
 } from "./thread-listing";
 import { markOf } from "./thread-said";
@@ -55,6 +57,47 @@ test("a row says its thread's file by name, and its line, or lines, where it's o
     ["a.txt", "src/a.txt"],
   ]);
   expect(whereSaid({ path: "a.txt", target: undefined })).toBe("a.txt");
+});
+
+test("where a thread is, is cut short in its file's name, but for how that ends, and not in its line", () => {
+  expect(whereParts({ path: "src/rate-limiter.test.ts", target: lineRange })).toStrictEqual({
+    start: "rate-limiter",
+    end: ".test.ts",
+    line: ":1\u20133",
+  });
+  expect(whereParts({ path: "Notes of the day.txt", target: undefined })).toStrictEqual({
+    start: "Notes of the",
+    end: " day.txt",
+    line: "",
+  });
+  expect(whereParts({ path: "a.txt", target: undefined })).toStrictEqual({
+    start: "",
+    end: "a.txt",
+    line: "",
+  });
+});
+
+test("the parts of where a thread is are all of it, with no character in two of them, and the first ends in no space, which wouldn't show", () => {
+  const characters = new Intl.Segmenter("en", { granularity: "grapheme" });
+
+  const path = fc
+    .array(filePath, { minLength: 1, maxLength: 4 })
+    .map((names) => names.join("e\u0301 "));
+
+  const on = fc.option(fc.constantFrom(target, lineRange), { nil: undefined });
+
+  fc.assert(
+    fc.property(fc.record({ path, target: on }), (listed) => {
+      const { start, end, line } = whereParts(listed);
+      const name = listed.path.slice(listed.path.lastIndexOf("/") + 1);
+
+      expect(`${start}${end}`).toBe(name);
+      expect(`${start}${end}${line}`).toBe(whereSaid(listed));
+      expect(start).toBe(start.trimEnd());
+      expect(characters.segment(name).containing(start.length)?.index).toBe(start.length);
+      expect([...characters.segment(end.trimStart())].length).toBeLessThanOrEqual(8);
+    }),
+  );
 });
 
 test.each([

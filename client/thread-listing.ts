@@ -33,19 +33,43 @@ export function lineSaid({ target }: Pick<ListedThread, "target">): string | und
   return target && numbersOf(target);
 }
 
-// Where a thread is: its file's name, and its line, or lines, once they're known, where it's on any.
-export function whereSaid(listed: Pick<ListedThread, "target" | "path">): string {
-  const name = listed.path.slice(listed.path.lastIndexOf("/") + 1);
+// The same, as it's after a file's name.
+function lineAfter(listed: Pick<ListedThread, "target">): string {
   const line = lineSaid(listed);
 
-  return line === undefined ? name : `${name}:${line}`;
+  return line === undefined ? "" : `:${line}`;
 }
 
-// The same, whole.
-export function wholeWhere(listed: Pick<ListedThread, "target" | "path">): string {
-  const line = lineSaid(listed);
+// The end of a file's name that shows where the name's cut short, eight characters with their accents, so
+// that what kind of file it is does, as "….test.ts" does. With the spaces before it, as text cut short
+// shows none at its end.
+const nameEnd = /\s*(?:\P{Mark}\p{Mark}*){1,8}$/u;
 
-  return line === undefined ? listed.path : `${listed.path}:${line}`;
+// The parts of where a thread is: how its file's name starts, which is cut short where there's no room for
+// it, how that ends, and its line, or lines, once they're known, where it's on any.
+interface WhereParts {
+  start: string;
+  end: string;
+  line: string;
+}
+
+export function whereParts(listed: Pick<ListedThread, "target" | "path">): WhereParts {
+  const name = listed.path.slice(listed.path.lastIndexOf("/") + 1);
+  const start = name.replace(nameEnd, "");
+
+  return { start, end: name.slice(start.length), line: lineAfter(listed) };
+}
+
+// The same, as one.
+export function whereSaid(listed: Pick<ListedThread, "target" | "path">): string {
+  const { start, end, line } = whereParts(listed);
+
+  return `${start}${end}${line}`;
+}
+
+// The same, with all of the file's path.
+export function wholeWhere(listed: Pick<ListedThread, "target" | "path">): string {
+  return `${listed.path}${lineAfter(listed)}`;
 }
 
 // What a thread's marked with for being resolved, or no longer being, in the section it's in: who resolved

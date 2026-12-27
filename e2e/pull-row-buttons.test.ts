@@ -105,7 +105,6 @@ test("a row's icons are beside where its thread is, which is cut short for them,
 
   const before = { row: await box(row), mark: await box(mark) };
   const { width } = await box(where);
-
   await row.hover();
   await expect.poll(widthOf(where)).toBeLessThan(width);
 
@@ -119,4 +118,47 @@ test("a row's icons are beside where its thread is, which is cut short for them,
   expect(first.y).toBeGreaterThanOrEqual(before.row.y + 2);
   expect(icon.y + icon.height).toBeLessThanOrEqual(before.mark.y);
   expect(last.x + last.width).toBeLessThanOrEqual(before.row.x + before.row.width - 2);
+});
+
+// Where the elements end across the page, and start.
+async function edgesOf(shown: readonly Locator[]): Promise<{ starts: number[]; ends: number[] }> {
+  const boxes = await Promise.all(shown.map(box));
+
+  return { starts: boxes.map(({ x }) => x), ends: boxes.map(({ x, width }) => x + width) };
+}
+
+test("a file's name too long for its thread's row is cut short in its middle, and the line shows whole after how it ends, beside the row's icons too", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+  await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(41, `src/${long}`) }]);
+  await app.openPanel();
+  await showPull(page);
+
+  const row = threadRow(page, "grace");
+  const where = row.getByText(`${long}:41`, { exact: true });
+  const start = row.getByText(long.slice(0, -"inute.ts".length), { exact: true });
+  const end = row.getByText("inute.ts", { exact: true });
+  const line = row.getByText(":41", { exact: true });
+
+  // Expects each to start where the one before it ends, and the last to end within where they're to.
+  async function expectWhole(): Promise<void> {
+    const { starts, ends } = await edgesOf([start, end, line]);
+    const all = await edgesOf([where]);
+
+    expect(starts[1]).toBeCloseTo(Number(ends[0]), 0);
+    expect(starts[2]).toBeCloseTo(Number(ends[1]), 0);
+    expect(ends[2]).toBeLessThanOrEqual(Number(all.ends[0]) + 0.5);
+  }
+
+  await pullTab(page).hover();
+
+  const { width } = await box(start);
+
+  await expectWhole();
+  await row.hover();
+  await expect.poll(widthOf(start)).toBeLessThan(width);
+  await expectWhole();
 });
