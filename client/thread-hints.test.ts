@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { elsewhere, reviewing, said } from "../test/hints";
+import { elsewhere, reviewing, said, withoutSwap } from "../test/hints";
 import { threadHints } from "./thread-hints";
 
 // An unresolved thread, which the viewer can reply to and resolve.
@@ -23,12 +23,12 @@ test("a thread has the keys that reply to it, resolve it, send it to an agent an
     "D: Resolve",
     "G: Send to agent",
     "↓ ↑: Move",
-    ...reviewing,
+    ...withoutSwap(reviewing),
     "V: Reviewed",
     "Alt+↓ Alt+↑: File",
     "Esc: Lines",
     "O: GitHub",
-    ...elsewhere,
+    ...withoutSwap(elsewhere),
   ]);
 });
 

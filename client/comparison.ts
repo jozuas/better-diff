@@ -97,6 +97,18 @@ export function swapped({ base, picked }: Comparison): Picked | undefined {
   return base === null ? undefined : { base: picked.head, head: picked.base };
 }
 
+// Whether the two are swapped, as far as what's picked of each tells: the worktree is the base, or the
+// default base the head, as only swapping them has it.
+export function isSwapped({ base, head }: Picked): boolean {
+  return base === "worktree" || head === "default";
+}
+
+// What's picked once the branch checked out is compared again, as its pull request has it: with the base
+// picked, as it was before the two were swapped, if they are.
+export function ofWorktree(picked: Picked): Picked {
+  return { base: isSwapped(picked) ? picked.head : picked.base, head: "worktree" };
+}
+
 // What the bar that names what's compared names: the head, by its branch or its commit's short hash,
 // and the base, unless there's nothing to compare, as while HEAD has no commit, and whether the two
 // have no common history.
@@ -133,11 +145,17 @@ function swapOf(comparison: Comparison | undefined): Picked | undefined {
   return compared && swapped(compared);
 }
 
-// Whether those keys open a picker, and swap the two, as compareTargets has them.
-export function comparesBy(comparison: Comparison | undefined): Record<"picks" | "swaps", boolean> {
+// Whether those keys open a picker, and swap the two, or swap them back, as compareTargets has them.
+export function comparesBy(
+  comparison: Comparison | undefined,
+): Record<"picks" | "swaps" | "swapsBack", boolean> {
+  const swaps = swapOf(comparison) !== undefined;
+  const isBack = swaps && comparison !== undefined && isSwapped(comparison.picked);
+
   return {
     picks: comparable(comparison) !== undefined,
-    swaps: swapOf(comparison) !== undefined,
+    swaps: swaps && !isBack,
+    swapsBack: isBack,
   };
 }
 

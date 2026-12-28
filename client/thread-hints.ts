@@ -1,5 +1,14 @@
 import type { FoldedNow } from "./folds";
-import { elsewhere, hinted, listOf, needing, onItsFile, onThread, reviewing } from "./key-hints";
+import {
+  elsewhere,
+  hinted,
+  listOf,
+  needing,
+  onItsFile,
+  onThread,
+  reviewing,
+  withoutSwap,
+} from "./key-hints";
 import type { BarKeys, Hint, MarkKeys, ThreadActions } from "./key-hints";
 
 // What a thread's keys act on under its line: whether it's folded, where it's resolved, as only a
@@ -44,10 +53,10 @@ export function threadHints(thread: ThreadKeys, mac: boolean): Hint[] {
     ...unfolding(thread, mac),
     ...folding(thread, mac),
     ...needing(others, hinted("thread", ["nextThread", "previousThread"], "Move", mac)),
-    ...reviewing(mac, { threads: others }),
+    ...withoutSwap(reviewing(mac, { threads: others })),
     ...onItsFile(thread, mac),
     ...hinted("thread", ["toLines"], "Lines", mac),
     ...hinted("thread", ["onGitHub"], "GitHub", mac),
-    ...elsewhere(mac),
+    ...withoutSwap(elsewhere(mac)),
   ];
 }

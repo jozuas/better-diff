@@ -13,8 +13,8 @@ import type { SidebarTab } from "./tab-state";
 // shows, or another than the one with focus, a thread of the pull request that isn't resolved, with
 // a line here, or another than the one with focus, or such threads wherever they are, a review, of
 // either, one sent that can be restored, a commit to go to, what the base and the head are picked
-// of, and swapped, and each of the sidebar's tabs that a key shows, but for the one that shows
-// already.
+// of, and swapped, or swapped back, and each of the sidebar's tabs that a key shows, but for the one
+// that shows already.
 export type Needed =
   | "comments"
   | "otherComments"
@@ -26,6 +26,7 @@ export type Needed =
   | "steps"
   | "picks"
   | "swaps"
+  | "swapsBack"
   | SidebarTab;
 
 // Keys, as they're written, and what they do there, in a word or two.
@@ -104,14 +105,15 @@ export function needing(needs: Needed, hints: readonly Hint[]): Hint[] {
   return hints.map(({ keys, does }) => ({ keys, does, needs }));
 }
 
-// The keys a review goes on by, from anywhere in the panel, while there's something to go to: the one
-// that opens it, and those that move through the pull request's threads and the comments pending, as
-// from one of either, to another.
+// The key that swaps the two compared back, while they're swapped, and those a review goes on by, from
+// anywhere in the panel, while there's something to go to: the one that opens it, and those that move
+// through the pull request's threads and the comments pending, as from one of either, to another.
 export function reviewing(
   mac: boolean,
   { threads = "threads", comments = "comments" }: { threads?: Needed; comments?: Needed } = {},
 ): Hint[] {
   return [
+    ...needing("swapsBack", keyed("panel", ["swap"], "Swap back", mac)),
     ...needing("review", keyed("panel", ["review"], "Review", mac)),
     ...needing(threads, keyed("panel", ["nextThread"], "Threads", mac)),
     ...needing(comments, keyed("panel", ["nextComment"], "Comments", mac)),
@@ -137,6 +139,12 @@ export function elsewhere(mac: boolean): Hint[] {
     ...needing("picks", keyed("panel", ["head"], "Head", mac)),
     ...needing("swaps", keyed("panel", ["swap"], "Swap", mac)),
   ];
+}
+
+// The hints without those of the key that swaps the two compared, where it does something else, as with
+// focus on a thread, which it replies to.
+export function withoutSwap(hints: readonly Hint[]): Hint[] {
+  return hints.filter(({ needs }) => needs !== "swaps" && needs !== "swapsBack");
 }
 
 // The key that takes back the question a button asks.

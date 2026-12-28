@@ -68,7 +68,10 @@ export interface SidebarState extends ListedPages {
   // Selects what lists the file in Commits, the uncommitted changes, or for a committed file,
   // COMMITS's heading, and opens the file.
   onShowFile: (file: OpenFile) => void;
-  // Which of the sidebar's tabs shows, while it has them, and what shows the other.
+  // Selects COMMITS's heading, of the branch checked out, whose view has its pull request's overview.
+  onOverview: () => void;
+  // Which of the sidebar's tabs shows, while it has them, and what shows another. The pull request's has
+  // the branch checked out compared again, where that was swapped with the base.
   sidebarTab: SidebarTab;
   onSidebarTab: (tab: SidebarTab) => void;
   // Whether the sidebar is hidden, but for the button that shows it, and what hides it or shows it.
@@ -257,7 +260,7 @@ interface ShownProps extends SidebarProps {
 
 // What the sidebar's tab that shows has: the pull request, or what's listed of the changes.
 function Shown({ pull, tab, ...props }: ShownProps): ReactElement {
-  const { compared, collapsed, onToggle, onSelect, controls, theme } = props;
+  const { compared, collapsed, onToggle, onOverview, controls, theme } = props;
 
   const { pullRequest } = useContext(PullReadContext);
 
@@ -267,9 +270,7 @@ function Shown({ pull, tab, ...props }: ShownProps): ReactElement {
       {...pull}
       collapsed={collapsed}
       onToggle={onToggle}
-      onOverview={() => {
-        onSelect("commits");
-      }}
+      onOverview={onOverview}
       questions={controls}
       theme={theme}
     />

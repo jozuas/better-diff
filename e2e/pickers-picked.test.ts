@@ -63,7 +63,7 @@ test("picking a head with no commits the base hasn't, or swapping to one, while 
   await button(page, "Swap base and head").click();
 
   await expect(comparisonBar(page, "fix-login...origin/main")).toBeVisible();
-  await expect(saying(page, "No commits since fix-login")).toBeVisible();
+  await expect(saying(page, "Swapped: origin/main since fix-login. R swaps back.")).toBeVisible();
   await expect(saying(page, "No changes")).toHaveCount(0);
   expect(runGit(repository, ["rev-list", "--count", "HEAD..origin/main"])).toBe("0\n");
 });

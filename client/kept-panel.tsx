@@ -33,6 +33,7 @@ import { selectedQuery, selectionGone } from "./selected-read";
 import type { SelectedCommits, SelectedRead } from "./selected-read";
 import { narrowedOf } from "./selecting";
 import type { Seen } from "./selecting";
+import { showingPull } from "./showing-pull";
 import type { SidebarState } from "./sidebar";
 import { sinceReviewIn } from "./since-review";
 import type { SinceReviewState } from "./since-review";
@@ -320,7 +321,7 @@ function useKeptState({
       select(showing({ selected, open, held: uncommitted }, file));
     },
     sidebarTab,
-    onSidebarTab: setSidebarTab,
+    ...showingPull(picked, { onPick: leaving(setPicked), onTab: setSidebarTab, onSelect }),
     sidebarHidden,
     onSidebarHidden: setSidebarHidden,
     step: commitStepper({

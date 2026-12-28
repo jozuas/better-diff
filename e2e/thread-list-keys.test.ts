@@ -125,7 +125,7 @@ test("Enter on a thread's row replies under its line, or in the row where no dif
   await expect(pendingReply(listedThread(page, "linus"), "Gone since")).toBeFocused();
 });
 
-test("M replies to a thread, as Enter does, with focus on it under its line, or on its row, with focus back there, or on the reply's own row, once that's saved", async ({
+test("M and R reply to a thread, as Enter does, with focus on it under its line, or on its row, with focus back there, or on the reply's own row, once that's saved", async ({
   app,
   page,
   repository,
@@ -140,6 +140,14 @@ test("M replies to a thread, as Enter does, with focus on it under its line, or 
   await page.keyboard.press("m");
 
   await expect(replyEditor(page)).toBeFocused();
+
+  await page.keyboard.press("Escape");
+
+  await expect(threadOf(page, "grace")).toBeFocused();
+
+  await page.keyboard.press("r");
+
+  await expect(replyEditor(page)).toBeFocused();
   await expect(replyEditor(page)).toHaveValue("");
 
   await page.keyboard.type("So it's heard");
@@ -152,6 +160,14 @@ test("M replies to a thread, as Enter does, with focus on it under its line, or 
   await page.keyboard.press("p");
   await threadRow(page, "grace").focus();
   await page.keyboard.press("m");
+
+  await expect(replyEditor(page)).toBeFocused();
+
+  await page.keyboard.press("Escape");
+
+  await expect(threadRow(page, "grace")).toBeFocused();
+
+  await page.keyboard.press("r");
 
   await expect(replyEditor(page)).toBeFocused();
 

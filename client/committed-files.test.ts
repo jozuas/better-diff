@@ -5,7 +5,9 @@ import {
   comparedCommit,
   comparisonOf,
   feature,
+  fixLogin,
   mergeBase,
+  originMain,
   selectedCommit,
   selectedRange,
   sinceSent,
@@ -38,6 +40,12 @@ const sinceThreads: Narrowing = {
 
 const unborn = { name: "new", ref: "refs/heads/new", commit: null };
 const noBase = { base: null, mergeBase: null, ahead: 0, behind: 0 };
+
+const swapped = {
+  base: fixLogin,
+  head: originMain,
+  picked: { base: "worktree", head: "default" },
+};
 
 test.each([
   ["COMMITTED FILES", all],
@@ -101,6 +109,10 @@ test.each([
   ["No changes since the last review", sinceReview, noBase],
   ["No changes since the last review", sinceReview, {}],
   ["No changes since threads were last sent", sinceThreads, {}],
+  ["Swapped: origin/main since fix-login. R swaps back.", all, { ...swapped, ahead: 0 }],
+  ["Swapped: origin/main since fix-login. R swaps back.", newOnBase, swapped],
+  ["No common history", all, { ...swapped, mergeBase: null }],
+  ["No changes", inCommit, swapped],
 ])("the committed files' view says %j while it lists none of %j", (empty, narrowing, given) => {
   expect(committedOf(comparisonOf(given), narrowing, [])).toHaveProperty("empty", empty);
 });

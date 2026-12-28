@@ -1,5 +1,5 @@
 import type { FoldedNow } from "./folds";
-import { elsewhere, hinted, keyed, onThread, reviewing } from "./key-hints";
+import { elsewhere, hinted, keyed, onThread, reviewing, withoutSwap } from "./key-hints";
 import type { Hint, ThreadActions } from "./key-hints";
 import { chordText } from "./keymap";
 
@@ -70,7 +70,7 @@ export const pullHintsIn = {
     ...(thread.unfolded === undefined
       ? hinted("threadItem", ["show"], "Diff", mac)
       : folding("threadItem", thread.unfolded, mac)),
-    ...through("threadItem", thread, true, mac),
+    ...withoutSwap(through("threadItem", thread, true, mac)),
   ],
   // A section's heading.
   heading: ({ expanded, ...beside }: { expanded: boolean } & Beside, mac: boolean): Hint[] => [

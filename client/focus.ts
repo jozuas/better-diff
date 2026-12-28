@@ -1,9 +1,20 @@
 import { createContext } from "react";
 
 import { added } from "./added";
+import { fileCrossing } from "./file-crossing";
+import type { FileCrossing } from "./file-crossing";
 import { crossing, isInto, isListing, isOf, sameFile } from "./focus-into";
 import type { CommentKey, FileInto, Into, IntoBar, Pending, Showing } from "./focus-into";
-import { after, compared, inOrder, isHunk, landings, moveTo, toComment } from "./focus-stops";
+import {
+  after,
+  compared,
+  inOrder,
+  isHunk,
+  landings,
+  moveTo,
+  overDiffs,
+  toComment,
+} from "./focus-stops";
 import type { ShownComment, Stop } from "./focus-stops";
 import type { GroupName, Open, OpenFile } from "./groups";
 import { placeFocus } from "./place-focus";
@@ -25,21 +36,10 @@ export const modeBar = -1;
 // Which line of a hunk a selection starts at once keys move it into the hunk.
 export type HunkEnd = "first" | "last";
 
-// The files the sidebar lists, in which keys open the next file from a view of one.
-interface ListedFiles {
-  // The file listed after the file, 1, or before it, -1, if any.
-  listed: (file: OpenFile, step: 1 | -1) => OpenFile | undefined;
-  open: (file: OpenFile) => void;
-}
-
 // Where keys move focus to in a panel: the sidebar's tabs, and its filter, headings and rows, and the
 // bars of the diffs it shows, as they're added until the functions adding them return are called.
-export interface KeyboardFocus extends TabFocus, RowFocus, PlaceFocus {
-  addListed: (listed: ListedFiles) => () => void;
+export interface KeyboardFocus extends TabFocus, RowFocus, PlaceFocus, FileCrossing {
   addStop: (stop: Stop) => () => void;
-  // Has keys open the next file or the one before past the view's bars, as they do in a view of
-  // one file.
-  addCrossing: () => () => void;
   // Moves focus to the file's first hunk, or its bar if it has none, and shows it, or while the view
   // doesn't show the file, opens it with `open`, and moves focus there once it shows.
   toFile: (file: OpenFile, open: () => void) => void;
@@ -111,9 +111,7 @@ export interface KeyboardFocus extends TabFocus, RowFocus, PlaceFocus {
 }
 
 export function keyboardFocus(): KeyboardFocus {
-  const listings = new Set<ListedFiles>();
   const stops = new Set<Stop>();
-  const crossings = new Set<object>();
   const comments = new Map<CommentKey, ShownComment>();
   let pending: Pending | undefined;
   let showing: Showing | undefined;
@@ -125,6 +123,7 @@ export function keyboardFocus(): KeyboardFocus {
   }
 
   const rows = rowFocus(abandon);
+  const { across, ...files } = fileCrossing(stops);
 
   function ofFile(file: OpenFile): Stop[] {
     return inOrder(stops).filter((stop) => sameFile(stop.file, file));
@@ -179,22 +178,6 @@ export function keyboardFocus(): KeyboardFocus {
     return true;
   }
 
-  // The file listed after the one of the bar at the place, or before it, while the view crosses files,
-  // with what opens it.
-  function across(at: BarAt, step: 1 | -1): (Pick<ListedFiles, "open"> & { next: OpenFile })[] {
-    const from = inOrder(stops).find((stop) => compared(stop.at, at) === 0)?.file;
-
-    if (from === undefined || crossings.size === 0) {
-      return [];
-    }
-
-    return [...listings].flatMap(({ listed, open }) => {
-      const next = listed(from, step);
-
-      return next === undefined ? [] : [{ next, open }];
-    });
-  }
-
   // Moves focus to the next bar, or past the view's ends from the one at the place, if there's none, with
   // focus on the bar of the file opened then once it shows.
   function moveOn(next: Stop | undefined, at: BarAt, step: 1 | -1, bar: "file" | "last"): void {
@@ -239,19 +222,24 @@ export function keyboardFocus(): KeyboardFocus {
     hunk: (at: BarAt, step: 1 | -1) => after(inOrder(stops).filter(isHunk), at, step),
   };
 
-  // Moves focus into the view that shows, to its first hunk, or to its top.
+  // Moves focus into the view that shows, to its first hunk, or to what's over its diffs, once it shows
+  // anything there, as until what's compared is read again, it shows what was.
   function enter(bar: IntoBar): void {
-    pending = undefined;
-    moveTo(bar === "top" ? inOrder(stops)[0] : first());
+    const top = inOrder(stops).find(({ at: [file] }) => file === overDiffs);
+
+    if (bar === "first" || top !== undefined) {
+      pending = undefined;
+      moveTo(bar === "top" ? top : first());
+    }
   }
 
   // Moves focus into the view, at once while it shows, or else once it does, as until then it can have
   // a file's bar without its hunks.
   function toInto(into: { bar: IntoBar } & Into): void {
+    pending = into;
+
     if (showing !== undefined && isInto(into, showing)) {
       enter(into.bar);
-    } else {
-      pending = into;
     }
   }
 
@@ -277,8 +265,8 @@ export function keyboardFocus(): KeyboardFocus {
 
   return {
     ...rows,
+    ...files,
     ...place,
-    addListed: (listed) => added(listings, listed),
     addStop: (stop) => {
       const remove = added(stops, stop);
 
@@ -289,7 +277,7 @@ export function keyboardFocus(): KeyboardFocus {
 
       return remove;
     },
-    addCrossing: () => added(crossings, {}),
+
     ...tabs,
     toFile: (file, open) => {
       const target = entry(file);

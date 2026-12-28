@@ -53,6 +53,7 @@ test("on a Mac, the keys of commits' rows, and those that work anywhere, are wri
     "→: Diff",
     "⇧↓ ⇧↑: Select",
     "Esc: All commits",
+    "R: Swap back",
     "A: Review",
     "T: Threads",
     "N: Comments",

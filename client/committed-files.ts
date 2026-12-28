@@ -1,6 +1,6 @@
 import { listedAt, mostCommittedFiles } from "../shared/comparison";
 import type { CommittedFile } from "../shared/comparison";
-import { headOf } from "./comparison";
+import { headOf, isSwapped } from "./comparison";
 import type { Comparison, SelectedCommit, SelectedRange } from "./comparison";
 import { groups, underFilter } from "./groups";
 import type { CommitGroup, GroupName, OpenFile } from "./groups";
@@ -138,7 +138,7 @@ function committedTitle(narrowing: Narrowing): string {
 
 // What the committed files' view says while it lists none, as narrowed.
 function emptyCommitted(comparison: Comparison, narrowing: Narrowing): string {
-  const { base, mergeBase, ahead, behind } = comparison;
+  const { base, mergeBase, ahead, behind, picked } = comparison;
 
   if (narrowing.kind === "commit" || narrowing.kind === "range") {
     return "No changes";
@@ -156,6 +156,10 @@ function emptyCommitted(comparison: Comparison, narrowing: Narrowing): string {
 
   if (mergeBase === null) {
     return "No common history";
+  }
+
+  if (isSwapped(picked)) {
+    return `Swapped: ${headOf(comparison).name} since ${base.name}. R swaps back.`;
   }
 
   if (narrowing.kind === "newOnBase") {

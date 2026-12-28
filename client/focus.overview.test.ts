@@ -133,6 +133,23 @@ test("→ on the pull request's bar waits for the view of all the branch's commi
   expect(done).toStrictEqual(shown([overDiffs, 0]));
 });
 
+test("→ on the pull request's bar waits for the overview while the view has none yet, as where another head's commits show still", () => {
+  const { done, focus, add, addOver } = recorded();
+
+  add([0, fileBar], [0, 0]);
+  focus.shown({ group: "committed" }, "commits");
+  focus.toOverview();
+  focus.shown({ group: "committed" }, "commits");
+
+  expect(done).toStrictEqual([]);
+
+  addOver(2);
+  focus.shown({ group: "committed" }, "commits");
+  focus.shown({ group: "committed" }, "commits");
+
+  expect(done).toStrictEqual(shown([overDiffs, 0]));
+});
+
 test("focus no longer moves to the overview once the pointer's pressed before that shows, and stays on the pull request's bar until then", () => {
   const { done, focus, addOver } = recorded();
 

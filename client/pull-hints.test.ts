@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { elsewhere, reviewing, said } from "../test/hints";
+import { elsewhere, reviewing, said, withoutSwap } from "../test/hints";
 import { pullHintsIn } from "./pull-hints";
 
 // What each place in the pull request's tab ends its hints with: the keys that move focus through it, those
@@ -9,6 +9,7 @@ const move = "↓ ↑: Move";
 const section = "Alt+↓ Alt+↑: Section";
 const through = [move, ...reviewing, section, ...elsewhere];
 const throughLinked = [move, ...reviewing, "O: GitHub", section, ...elsewhere];
+const onFromThread = withoutSwap(throughLinked);
 
 // There's something to move focus to, and another section.
 const beside = { moves: true, sections: true };
@@ -30,7 +31,7 @@ test("a thread has the keys that reply to it, resolve it, send it to an agent, m
     "D: Resolve",
     "G: Send to agent",
     "→: Diff",
-    ...throughLinked,
+    ...onFromThread,
   ]);
 });
 
@@ -52,14 +53,14 @@ test("a thread no diff shows has the key that unfolds it in its row, or once it'
     "D: Unresolve",
     "G: Send to agent",
     "→: Unfold",
-    ...throughLinked,
+    ...onFromThread,
   ]);
   expect(said(pullHintsIn.thread({ ...resolved, unfolded: true }, false))).toStrictEqual([
     "Enter: Reply",
     "D: Unresolve",
     "G: Send to agent",
     "←: Fold",
-    ...throughLinked,
+    ...onFromThread,
   ]);
 });
 
@@ -81,7 +82,7 @@ test("a thread that's unfolded in its row, whose comments have anything folded, 
 test("a thread has no key that replies to it, nor one that resolves it, where GitHub doesn't let the viewer", () => {
   expect(
     said(pullHintsIn.thread({ ...thread, canReply: false, canResolve: false }, false)),
-  ).toStrictEqual(["G: Send to agent", "→: Diff", ...throughLinked]);
+  ).toStrictEqual(["G: Send to agent", "→: Diff", ...onFromThread]);
 });
 
 test("a section's heading has the key that collapses it, or once it's collapsed, expands it", () => {

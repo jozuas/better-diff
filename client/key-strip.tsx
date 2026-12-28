@@ -144,7 +144,7 @@ interface WithKeyStripProps {
   panel: string;
   // What its buttons ask, and what the keys that act on what's compared have to act on.
   questions: Pick<Questions, "state" | "subscribe">;
-  compares: Record<"picks" | "swaps" | "steps", boolean>;
+  compares: Record<"picks" | "swaps" | "swapsBack" | "steps", boolean>;
   // Whether the sidebar is hidden, and has a tab for the branch's pull request.
   sidebarHidden: boolean;
   hasPull: boolean;
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({ columns: { flex: 1, flexDirection: "row" } })
 export function WithKeyStrip({
   panel,
   questions,
-  compares: { picks, swaps, steps },
+  compares: { picks, swaps, swapsBack, steps },
   sidebarHidden,
   hasPull,
   theme,
@@ -177,8 +177,8 @@ export function WithKeyStrip({
   }, [hints, list, sidebarHidden, hasPull]);
 
   useEffect(() => {
-    hints.having({ picks, swaps, steps });
-  }, [hints, picks, swaps, steps]);
+    hints.having({ picks, swaps, swapsBack, steps });
+  }, [hints, picks, swaps, swapsBack, steps]);
 
   useEffect(() => {
     function tell(): void {

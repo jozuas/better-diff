@@ -1,7 +1,17 @@
+import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
 
 import { comparedCommit, comparisonOf, feature, fixLogin } from "../test/compared";
-import { barNames, comparesBy, compareTargets, forgotten, headOf, swapped } from "./comparison";
+import {
+  barNames,
+  comparesBy,
+  compareTargets,
+  forgotten,
+  headOf,
+  isSwapped,
+  ofWorktree,
+  swapped,
+} from "./comparison";
 import type { Picked } from "./comparison";
 
 const unborn = { name: "new-branch", ref: "refs/heads/new-branch", commit: null };
@@ -37,6 +47,38 @@ test.each([
 
 test("swaps nothing without a base to swap with", () => {
   expect(swapped(comparisonOf({ base: null }))).toBeUndefined();
+});
+
+// What a tab picks of the two: a branch, or a commit, or what it starts with.
+const pickable = fc.constantFrom("refs/heads/feature", "refs/remotes/origin/main", "9876fedc");
+
+const base = fc.oneof(fc.constant("default"), pickable);
+
+test("the two are swapped while the worktree is the base, or the default base the head, as only swapping them picks, and else not", () => {
+  fc.assert(
+    fc.property(base, pickable, (picked, head) => {
+      expect(isSwapped({ base: picked, head: "worktree" })).toBe(false);
+      expect(isSwapped({ base: picked, head })).toBe(false);
+      expect(isSwapped({ base: "worktree", head: picked })).toBe(true);
+      expect(isSwapped({ base: head, head: "default" })).toBe(true);
+    }),
+  );
+});
+
+test("the branch checked out is compared again with the base it was compared with before the two were swapped, or another head was picked", () => {
+  fc.assert(
+    fc.property(base, pickable, (picked, head) => {
+      const own = { base: picked, head: "worktree" };
+
+      expect(ofWorktree(own)).toStrictEqual(own);
+      expect(ofWorktree({ base: picked, head })).toStrictEqual(own);
+      expect(ofWorktree({ base: "worktree", head: picked })).toStrictEqual(own);
+    }),
+  );
+  expect(ofWorktree({ base: "refs/heads/feature", head: "default" })).toStrictEqual({
+    base: "default",
+    head: "worktree",
+  });
 });
 
 test.each([
@@ -121,20 +163,26 @@ test.each([
   expect(onPick).not.toHaveBeenCalled();
 });
 
-test("the keys pick what's compared, and swap the two, exactly while they say they do", () => {
+const swappedBase = { base: "worktree", head: "default" };
+
+test("the keys pick what's compared, and swap the two, or swap them back, exactly while they say they do", () => {
   for (const comparison of [
     undefined,
     comparisonOf(),
     comparisonOf({ base: null }),
     comparisonOf({ worktree: unborn }),
+    comparisonOf({ picked: swappedBase }),
+    comparisonOf({ base: null, picked: swappedBase }),
   ]) {
     const { targets } = targetsOf(comparison);
+    const { picks, ...swaps } = comparesBy(comparison);
 
-    expect(comparesBy(comparison)).toStrictEqual({
-      picks: targets.pick("base"),
-      swaps: targets.swap(),
-    });
+    expect(picks).toBe(targets.pick("base"));
+    expect(Object.values(swaps).filter(Boolean)).toHaveLength(Number(targets.swap()));
   }
+
+  expect(comparesBy(comparisonOf())).toMatchObject({ swaps: true });
+  expect(comparesBy(comparisonOf({ picked: swappedBase }))).toMatchObject({ swapsBack: true });
 });
 
 const pickedBoth = { base: "refs/remotes/origin/main", head: "refs/heads/feature" };
