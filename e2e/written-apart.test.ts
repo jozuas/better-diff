@@ -1,8 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
 import { cutting } from "./messages";
-import { button, clipboardOf, openFile } from "./panel";
+import { button, clipboardOf, line, openFile } from "./panel";
 import {
   agentMenu,
   answerWith,
@@ -19,6 +20,7 @@ import {
   sendButton,
   unfinished,
 } from "./review";
+import { reviewedBox } from "./reviewed";
 import { buttonIn } from "./threads";
 
 // Long enough for Paseo to connect to the host again, which it tries less often the longer it can't.
@@ -48,10 +50,10 @@ test("a message typed on a client that can't reach the host is kept under one ty
   const connection = await cutting(other);
 
   await app.openPanel();
-  await agents.start("Reviewer");
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
   await comment(page, "BRAVO", "Why uppercase?");
   await otherDevice.app.openPanel();
+  await agents.start("Reviewer");
 
   const opened = await openReview(page, 1);
   const there = await openReview(other, 1);
@@ -176,4 +178,39 @@ test("an edit saved on a client that can't reach the host is kept beside the com
   await expect(
     other.getByText("Your edit is kept, unfinished: the comment was edited meanwhile."),
   ).toBeVisible();
+});
+
+test("a file unmarked on a client that can't reach the host stays marked where it's been marked again on another meanwhile, as it changed", async ({
+  app,
+  otherDevice,
+  page,
+  repository,
+}) => {
+  const other = otherDevice.page;
+
+  changeA(repository);
+
+  const connection = await cutting(other);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await reviewedBox(page, "MODIFIED a.txt").click();
+  await expect(reviewedBox(page, "MODIFIED a.txt")).toBeChecked();
+  await otherDevice.app.openPanel();
+  await openFile(other, "MODIFIED FILES (1)", "a.txt");
+  await expect(reviewedBox(other, "MODIFIED a.txt")).toBeChecked();
+
+  await connection.cut();
+  await reviewedBox(other, "MODIFIED a.txt").click();
+  await expect(reviewedBox(other, "MODIFIED a.txt")).not.toBeChecked();
+  writeFile(repository, "a.txt", "kept\nalpha\nBRAVO!\ncharlie\ndelta\n");
+  await expect(line(page, "BRAVO!")).toBeVisible();
+  await expect(reviewedBox(page, "MODIFIED a.txt")).not.toBeChecked();
+  await reviewedBox(page, "MODIFIED a.txt").click();
+  await expect(reviewedBox(page, "MODIFIED a.txt")).toBeChecked();
+  connection.mend();
+
+  await expect(reviewedBox(other, "MODIFIED a.txt")).toBeChecked(reconnecting);
+  await expect(line(other, "BRAVO!")).toBeVisible();
+  await expect(reviewedBox(page, "MODIFIED a.txt")).toBeChecked();
 });
