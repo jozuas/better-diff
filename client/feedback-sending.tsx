@@ -16,7 +16,7 @@ import { agentServer } from "./agent-server";
 import { branchInput } from "./branch-query";
 import type { ReviewComment, SentReview } from "./comments";
 import type { GivenBases } from "./comparison";
-import { takenOutSaid, whoseOf } from "./destinations";
+import { takenFrom, whoseOf } from "./destinations";
 import { calledTo, changesAfter, feedbackTo } from "./feedback";
 import type { AgentServer, Destination, FeedbackServer } from "./feedback";
 import { focusAround, focusedRect, useFocusReturn } from "./focus-return";
@@ -212,6 +212,8 @@ export function FeedbackSending({
 }
 
 interface CommentSendingProps extends Sent {
+  // All the comments pending, in the review or not.
+  pending: readonly ReviewComment[];
   // What its key and its button ask with, and the panel's ID.
   keys: Pick<ReviewKeys, "addCommentSending">;
   panel: string;
@@ -228,10 +230,10 @@ interface Asked {
 
 // The comment that an agent's to be chosen for, while it's pending, asked for with its key or its
 // button, unless anything's being sent or posted, and the notes to agents, by the IDs of the comments.
-function useAskedComment({ keys, panel, comments, attempts }: CommentSendingProps) {
+function useAskedComment({ keys, panel, pending, attempts }: CommentSendingProps) {
   const [asked, setAsked] = useState<Asked>();
   const [notes, setNotes] = useState<ReadonlyMap<number, string>>(new Map());
-  const comment = comments.find(({ id }) => id === asked?.id);
+  const comment = pending.find(({ id }) => id === asked?.id);
   const { keep } = useFocusReturn(comment !== undefined, panel);
 
   const latest = useLatest((id: number) => {
@@ -271,7 +273,7 @@ export function CommentSending(props: CommentSendingProps): ReactElement | null 
   const paseo = usePaseo();
   const server = useMemo(() => agentServer(paseo, workspace), [paseo, workspace]);
   const send = useSend(props);
-  const whose = whoseOf(useContext(PullReadContext));
+  const pull = useContext(PullReadContext);
   const { asked, comment, noteOn, onNote, onClose } = useAskedComment(props);
 
   if (asked === undefined || comment === undefined) {
@@ -285,7 +287,7 @@ export function CommentSending(props: CommentSendingProps): ReactElement | null 
     <SendMenu
       what={whereSaid({ target: comment, path: comment.path })}
       goesOn={undefined}
-      leaves={takenOutSaid(whose)}
+      leaves={takenFrom(comment, pull)}
       of={asked.of}
       at={asked.at}
       server={server}

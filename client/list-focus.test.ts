@@ -101,6 +101,9 @@ function keysOf(comment: ListPlace, order: readonly ListPlace[], shows = true) {
     onDelete: () => {
       done.push("delete");
     },
+    onSend: () => {
+      done.push("send");
+    },
     onDiscard: () => {
       done.push("discard");
     },
@@ -154,6 +157,7 @@ test.each([
   ["show", "show"],
   ["edit", "edit"],
   ["delete", "delete"],
+  ["send", "send"],
   ["discardReview", "discard"],
 ] as const)(
   "with focus on a comment the review lists, its key for %s does that: %s",
@@ -171,6 +175,15 @@ test("pressing Enter on one of a listed comment's buttons presses the button, ra
   expect(done).toStrictEqual([]);
   expect(itemCommand("down", false, keys)).toBe(true);
   expect(done).toStrictEqual([2]);
+});
+
+test("the letter that sends a listed comment to an agent is typed, as any other is, where the review sends it", () => {
+  const { done, keys } = keysOf(1, [1, 2]);
+
+  expect(itemCommand("send", true, { ...keys, onSend: undefined })).toBe(false);
+  expect(done).toStrictEqual([]);
+  expect(itemCommand("send", false, keys)).toBe(true);
+  expect(done).toStrictEqual(["send"]);
 });
 
 test("the key that discards the review does nothing with focus on a reply the sidebar lists, which has no review to discard", () => {

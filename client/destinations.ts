@@ -1,7 +1,8 @@
 import type { PullRequest } from "../shared/pull-request";
 import type { ThreadsRead } from "../shared/pull-threads";
 import { bodyOf } from "../shared/review";
-import type { Addressee } from "../shared/review";
+import type { Addressee, ReviewComment } from "../shared/review";
+import { forAnother, pageHere } from "./comment-pulls";
 import type { PullRead } from "./pull-context";
 
 // Whose pull request the branch has, so far as it's known: `unread` until GitHub says, and `unknown`
@@ -31,6 +32,18 @@ export function takenOutSaid(whose: Whose): string | undefined {
   return whose.kind === "other"
     ? `Taken out of your review of #${whose.pullRequest.number}`
     : undefined;
+}
+
+// The same of one sent by itself, which can be for another pull request than the branch has.
+export function takenFrom(
+  comment: Pick<ReviewComment, "pullRequest">,
+  pull: Parameters<typeof whoseOf>[0],
+): string | undefined {
+  const other = forAnother(comment, pageHere(pull));
+
+  return other === undefined
+    ? takenOutSaid(whoseOf(pull))
+    : `Taken out of what's ${other.toLowerCase()}`;
 }
 
 type Destination = "agent" | "post";

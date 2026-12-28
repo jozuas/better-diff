@@ -14,6 +14,7 @@ import { Announcing } from "./announcements";
 import { BoxFocusContext, boxFocus } from "./box-focus";
 import { ChangesView } from "./changes-panel";
 import type { ChangesProps } from "./changes-panel";
+import { commentsHere } from "./comment-pulls";
 import { agentsToRead, KeptHandedContext, withAgentsSince } from "./handed";
 import { KeptPanel } from "./kept-panel";
 import { basesGiven, longestWait } from "./landing";
@@ -134,7 +135,13 @@ function ComparedChanges({ tab, changes, bases, ...panel }: ComparedChangesProps
   const { read, failure } = pullRead;
   const replies = useContext(KeptRepliesContext);
   const [typingTo, setTypingTo] = useState<Addressee>();
-  const review = useMemo(() => reviewHere(kept, pullRead, typingTo), [kept, pullRead, typingTo]);
+  const { comments: pending } = kept;
+  const comments = useMemo(() => commentsHere(pending, pullRead), [pending, pullRead]);
+
+  const review = useMemo(
+    () => ({ ...reviewHere(kept, pullRead, typingTo), comments, pending }),
+    [kept, comments, pending, pullRead, typingTo],
+  );
 
   const left = useMemo(
     () => (replies === undefined ? nothingLeft : leftBehind(replies, review, pullRead)),

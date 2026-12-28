@@ -35,6 +35,7 @@ import { ListShownContext } from "./hint-store";
 import type { KeptPanelState } from "./kept-panel";
 import { WithKeyStrip } from "./key-strip";
 import { usePanelKeys, useTouches } from "./keyboard";
+import type { ReviewHere } from "./left-behind";
 import { OpenDiffs } from "./open-diffs";
 import { showing } from "./panel-keys";
 import { PullReadContext } from "./pull-context";
@@ -56,7 +57,6 @@ import { clearSelection } from "./text-selection";
 import { RefreshOnChanges } from "./watching";
 import { useLatest } from "./web";
 import { useWindowFocus } from "./window-events";
-import type { ReviewState } from "./workspace-review";
 
 type Listed = RpcOutput<typeof changesRpc>;
 
@@ -139,8 +139,8 @@ export interface ChangesProps {
   layout: Layout;
   // Whether diffs are read with whitespace changes hidden.
   hideWhitespace: boolean;
-  // The review the workspace keeps, with what changes it.
-  review: ReviewState;
+  // The review the workspace keeps, as the branch's pull request has it, with what changes it.
+  review: ReviewHere;
   tab: PluginTab;
   theme: PluginTheme;
 }
@@ -169,7 +169,7 @@ export function ChangesView({
   const { sidebar, placeholder, compared, commits: commitsShown, comparison, given } = kept;
   const queryClient = useQueryClient();
   const listing = listingIn(compared);
-  const pending = useMemo(() => pendingCounts(review.comments), [review.comments]);
+  const pending = useMemo(() => pendingCounts(review.pending), [review.pending]);
 
   const [panelWidth, setPanelWidth] = useState(Number.POSITIVE_INFINITY);
   const shownDiffs = useMemo(() => new Map<string, Diff>(), []);

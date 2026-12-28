@@ -49,6 +49,19 @@ test("starting another keeps what's written of the one there is, where that woul
   );
 });
 
+test("a comment goes on being for the pull request it was started for, wherever it's started again, and one that was for none is for the one that it's started again on", () => {
+  const on13 = "https://github.com/octo/sample/pull/13";
+
+  function again(writing: Editing): BeingWritten | undefined {
+    const next = { ...comment, pullRequest: on13 };
+
+    return startedFrom(writtenOf(writing, "Half a thought"), next).draft.writing;
+  }
+
+  expect(again({ ...comment, pullRequest })).toStrictEqual({ ...comment, pullRequest });
+  expect(again(comment)).toStrictEqual({ ...comment, pullRequest: on13 });
+});
+
 test("starting another while leaving the one there is loses no words sets nothing aside", () => {
   fc.assert(
     fc.property(keptDraft, beingWritten, (held, next) => {
@@ -157,6 +170,9 @@ test("an edit of what another client has edited since goes on as a new one, so t
   expect(stillWritten(writtenOf(replyEdit, "Half a thought"), since)).toStrictEqual(
     writtenOf(reply, "Half a thought"),
   );
+  expect(
+    stillWritten(writtenOf({ ...edit, pullRequest }, "Half a thought"), since).writing,
+  ).toStrictEqual({ ...comment, pullRequest });
 });
 
 test("an edit of a comment goes on while that's pending, whatever replies are, and one of a reply while that is", () => {

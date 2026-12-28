@@ -14,6 +14,7 @@ import { changedBy } from "../shared/review";
 import type { Review, ReviewChange, ReviewComment } from "../shared/review";
 import {
   hashOf,
+  hashOfPending,
   item,
   replyItems,
   resolvedBy,
@@ -157,7 +158,7 @@ export interface Postable {
 
 // Whether any of the attempts posted what the workspace keeps, as it keeps it.
 export function isPosted(attempts: Attempts, kept: ReviewComment | Reply): boolean {
-  const one = hashOf(kept);
+  const one = hashOfPending(kept);
 
   return [...attempts.values()].some((each) => each.state === "posted" && each.items.includes(one));
 }
@@ -169,7 +170,7 @@ export function isPostedWith(
   kept: readonly (ReviewComment | Reply)[],
 ): boolean {
   const said = hashOf(message);
-  const items = new Set(kept.map(hashOf));
+  const items = new Set(kept.map(hashOfPending));
 
   return [...attempts.values()].some(
     (each) =>

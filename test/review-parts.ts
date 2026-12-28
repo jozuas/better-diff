@@ -31,6 +31,13 @@ export const lastReviews: fc.Arbitrary<LastReviews> = fc.record(
   { requiredKeys: [], noNullPrototype: true },
 );
 
+// The page of a pull request, one of a few, two of which have one number.
+export const commentPull = fc.constantFrom(
+  "https://github.com/octo/sample/pull/12",
+  "https://github.com/octo/sample/pull/22",
+  "https://github.com/octo/other/pull/12",
+);
+
 // A resolved thread the viewer's been on, one of a few, with one of a few comments its last then.
 export const seenThread: fc.Arbitrary<SeenThread> = fc.record(
   { thread: fc.constantFrom("t1", "t2", "t3"), last: fc.constantFrom("c1", "c2") },

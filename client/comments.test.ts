@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { bodyOf, changedBy, noReview } from "../shared/review";
+import { bodyOf, changedBy, forPull, noReview } from "../shared/review";
 import {
   asNumbered,
   commentBody,
@@ -10,7 +10,7 @@ import {
   reviewComments,
 } from "../test/comments";
 import { finished, savedIn, withoutId } from "../test/saved";
-import { rangeLabel, rangeNumbers, rangeOf, saved, targetOf } from "./comments";
+import { editOf, rangeLabel, rangeNumbers, rangeOf, saved, targetOf } from "./comments";
 import type { CommentTarget, ReviewComment } from "./comments";
 import type { NumberedLine } from "./lines";
 
@@ -43,6 +43,19 @@ const removed: NumberedLine = {
 const added: NumberedLine = { ...removed, kind: "added", oldNumber: undefined, newNumber: 4 };
 
 const unchanged: NumberedLine = { ...removed, kind: "context", oldNumber: 2, newNumber: 5 };
+
+test("an edit starts from what the comment says, and stays for its pull request, where it's for one", () => {
+  const kept: ReviewComment = { path: "a.txt", side: "new", line: 3, id: 7, body: "Why?" };
+  const editing = { id: 7, said: "Why?", where: "list" };
+  const pullRequest = "https://github.com/octo/sample/pull/12";
+
+  expect(editOf(kept, "list")).toStrictEqual({ target: kept, ...editing });
+  expect(editOf({ ...kept, pullRequest }, "list")).toStrictEqual({
+    target: { ...kept, pullRequest },
+    ...editing,
+    pullRequest,
+  });
+});
 
 test("inline, a comment on a removed line is on its old number, and on any other line on its new one", () => {
   expect([removed, added, unchanged].map((line) => targetOf(file, line))).toStrictEqual([
@@ -226,13 +239,13 @@ const oneOfSome = reviewComments
   .filter((comments) => comments.length > 0)
   .chain((comments) => fc.constantFrom(...comments).map((each) => ({ comments, each })));
 
-test("an edit is saved to a comment that still says what it said as the edit started, and beside one that says something else by then, as one another view has edited, or made since with its id, or no longer pends, as a new one on its line, unfinished", () => {
+test("an edit is saved to a comment that still says what it said as the edit started, and beside one that says something else by then, as one another view has edited, or made since with its id, or no longer pends, as a new one on its line, unfinished, for the same pull request", () => {
   fc.assert(
     fc.property(oneOfSome, kept, commentBody, ({ comments, each }, text, since) => {
       const body = `${text}?`;
       const index = comments.indexOf(each);
       const late = { ...finished(each), body, unfinished: true, lateOf: each.id };
-      const edit = { target: each, id: each.id, said: each.body };
+      const edit = { ...forPull(each, each.pullRequest), target: each, said: each.body };
       const edited = comments.toSpliced(index, 1, { ...each, body: `${each.body}${since}!` });
 
       expect(savedIn(comments, edit, body)).toStrictEqual(

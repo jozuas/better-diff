@@ -85,6 +85,16 @@ interface Started {
   aside: Held | undefined;
 }
 
+// What's written goes on as the next, the same one started again: over what it was started over, and a comment
+// for the pull request that one's for, if it's for one.
+function goingOn(writing: BeingWritten, next: BeingWritten): BeingWritten {
+  const now = writing.said === undefined ? next : { ...next, said: writing.said };
+
+  return "target" in writing && "target" in now && writing.pullRequest !== undefined
+    ? { ...now, pullRequest: writing.pullRequest }
+    : now;
+}
+
 // The draft once the next is started, and the one there was, where that would lose words, to be set
 // aside. The same one started again goes on with what's written of it, in the box, and on the lines,
 // it's started in now.
@@ -92,9 +102,7 @@ export function startedFrom(held: HeldDraft, next: BeingWritten): Started {
   const { writing, text, losing } = held;
 
   if (losing !== "same" && isSameWritten(writing, next)) {
-    const now = writing.said === undefined ? next : { ...next, said: writing.said };
-
-    return { draft: writtenOf(now, text), aside: undefined };
+    return { draft: writtenOf(goingOn(writing, next), text), aside: undefined };
   }
 
   return {
@@ -107,7 +115,14 @@ export function startedFrom(held: HeldDraft, next: BeingWritten): Started {
 // thread, where that's written, as the review has no new one written in it.
 function anew(writing: BeingWritten): BeingWritten {
   if ("target" in writing) {
-    return { target: writing.target, id: undefined, where: "line" };
+    const { target, pullRequest } = writing;
+
+    return {
+      target,
+      id: undefined,
+      where: "line",
+      ...(pullRequest !== undefined && { pullRequest }),
+    };
   }
 
   const where = writing.where === "list" ? "list" : "line";

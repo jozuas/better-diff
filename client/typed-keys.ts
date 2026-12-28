@@ -134,17 +134,13 @@ export function useReadFirst(id: string, waits: boolean | undefined): void {
 
 // Calls the latest listener, if there's one, as a key pressed in the element with the id, with focus on
 // what doesn't take text, starts some, which goes into what has focus once the listener has run, and what
-// it changes shows. Nothing else hears the key.
+// it changes shows. Nothing around the element hears the key, and what's in it that the key does something
+// on, as G on a comment, does that instead.
 export function useStartsText(id: string, listener: (() => void) | undefined): void {
-  useListener(
-    id,
-    "keydown",
-    (event) => {
-      if (listener !== undefined && startsText(event)) {
-        event.stopPropagation();
-        listener();
-      }
-    },
-    true,
-  );
+  useListener(id, "keydown", (event) => {
+    if (listener !== undefined && startsText(event)) {
+      event.stopPropagation();
+      listener();
+    }
+  });
 }

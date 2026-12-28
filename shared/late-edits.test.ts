@@ -5,7 +5,7 @@ import { commentBody, reviewComments } from "../test/comments";
 import { replyOf } from "../test/replies";
 import { repliesChangedBy } from "./kept-replies";
 import type { Reply, ReplyChange } from "./replies";
-import { changedBy, noReview } from "./review";
+import { changedBy, forPull, noReview } from "./review";
 import type { ReviewChange, ReviewComment } from "./review";
 
 const line = { path: "a.txt", side: "new", line: 3 } as const;
@@ -22,7 +22,7 @@ function after(comments: readonly ReviewComment[], ...changes: ReviewChange[]): 
   return changedBy({ ...noReview, comments: [...comments] }, changes).comments;
 }
 
-test("an edit that comes late, of a comment that no longer pends, or says something else by then, is kept unfinished on its line, beside those pending, as they were", () => {
+test("an edit that comes late, of a comment that no longer pends, or says something else by then, is kept unfinished on its line, beside those pending, as they were, for the pull request that the comment was for, if it still pends", () => {
   fc.assert(
     fc.property(
       reviewComments,
@@ -30,11 +30,27 @@ test("an edit that comes late, of a comment that no longer pends, or says someth
       commentBody,
       (comments, id, since) => {
         const change = edit("Why not?", `Why?${since}`, id);
+        const its = comments.find((each) => each.id === 2)?.pullRequest;
+        const late = forPull({ ...kept, id }, its);
 
-        expect(after(comments, change)).toStrictEqual([...comments, { ...kept, id }]);
+        expect(after(comments, change)).toStrictEqual([...comments, late]);
       },
     ),
   );
+});
+
+test("an edit that comes late is kept for the pull request that the view had the comment for, whichever it's been moved to since, or wherever it no longer pends", () => {
+  const [on12, on13] = [12, 13].map((number) => `https://github.com/octo/sample/pull/${number}`);
+  const since = { ...comment, body: "How?", pullRequest: String(on13) };
+  const instead = { ...line, id: 7, pullRequest: String(on12) };
+  const change: ReviewChange = { kind: "edit", id: 2, body: "Why not?", said: "Why?", instead };
+  const late = { ...kept, pullRequest: on12 };
+
+  expect(after([since], change)).toStrictEqual([since, late]);
+  expect(after([], change)).toStrictEqual([late]);
+  expect(after([{ ...since, body: "Why?" }], change)).toStrictEqual([
+    { ...since, body: "Why not?" },
+  ]);
 });
 
 test("an edit that isn't late changes the comment alone, and one that comes late with nothing of its own, or that knows of nowhere to be kept, nothing", () => {

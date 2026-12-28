@@ -6,7 +6,7 @@ import { replyOf } from "../test/replies";
 import { lateItem } from "../test/review-parts";
 import type { CommentTarget, ReviewComment } from "./comments";
 import { nothingLeft } from "./left-behind";
-import type { LeftBehind, LeftGroup, LeftItem } from "./left-behind";
+import type { LeftBehind, LeftComment, LeftGroup, LeftItem } from "./left-behind";
 import type { ListedThread } from "./pull-threads";
 import type { ListedFile } from "./review-list";
 import { reviewListing } from "./review-listing";
@@ -23,12 +23,29 @@ function threadAt(id: string, target: CommentTarget | undefined): ListedThread {
   };
 }
 
-function leftGroup(number: string, places: LeftItem["place"][]): LeftGroup {
+function leftGroup(
+  number: string,
+  places: Exclude<LeftItem, LeftComment>["place"][],
+  comments: number[] = [],
+): LeftGroup {
+  const { onDelete, ...left } = { body: "", onDelete: () => {} };
+
   return {
     number,
     heading: `For #${number}`,
     page: undefined,
-    items: places.map((place) => ({ place, kind: "reply", body: "", onDelete: () => {} })),
+    items: [
+      ...comments.map((id): LeftItem => ({
+        ...left,
+        kind: "comment",
+        place: id,
+        comment: commentOn({ id }),
+        to: 13,
+        onDelete,
+        onMove: onDelete,
+      })),
+      ...places.map((place): LeftItem => ({ ...left, kind: "reply", place, onDelete })),
+    ],
   };
 }
 
@@ -98,8 +115,8 @@ test("what's being written comes first in its file, by the place of its box", ()
 test("the messages that came late come first, and what was written for another pull request last, each in the order it's listed in", () => {
   const all: LeftBehind = {
     ...nothingLeft,
-    groups: [leftGroup("12", ["reply:3", "message:12:Hm"]), leftGroup("7", ["reply:2"])],
-    replies: 2,
+    groups: [leftGroup("12", ["reply:3", "message:12:Hm"], [9]), leftGroup("7", ["reply:2"])],
+    pending: 3,
     late: [lateItem("Fix."), lateItem("Hm")],
   };
 
@@ -111,6 +128,7 @@ test("the messages that came late come first, and what was written for another p
     "late:Hm",
     5,
     "reply:1",
+    9,
     "reply:3",
     "message:12:Hm",
     "reply:2",

@@ -112,6 +112,26 @@ export function useMovesOn(id: string, move: () => void): void {
   }, [id, latest]);
 }
 
+// The same, where nothing else moves it on, as in what's open over the panel: once the element's gone with
+// focus in it, and leaves it nowhere.
+export function useMovesOnItself(id: string, move: () => void): void {
+  const latest = useLatest(move);
+
+  useMovesOn(id, move);
+  useLayoutEffect(
+    () => () => {
+      if (focusedElement()?.closest?.(`#${CSS.escape(id)}`)) {
+        setTimeout(() => {
+          if (focusedElement() === null) {
+            latest.current();
+          }
+        }, 0);
+      }
+    },
+    [id, latest],
+  );
+}
+
 // Has focus that goes from the page with the bar with the id move on, while the view it was in is still
 // there, to what's in the place of the view's file at the index, as it does once an action is done.
 // Without a view, it moves on nowhere itself.

@@ -5,7 +5,7 @@ import { asideMessage, lateMessage } from "../test/aside";
 import { commentBody, reviewComments } from "../test/comments";
 import { lastReviews } from "../test/review-parts";
 import { review as earlierSchema } from "../test/review-schema-75321cb";
-import { besideKey, laterReview, reviewKey, unfinishedKey } from "../test/review-writes";
+import { besideKey, laterReview, reviewKey, unfinishedKey, whoseKey } from "../test/review-writes";
 import {
   isUnreadable,
   keeping,
@@ -62,7 +62,7 @@ test("a workspace whose metadata keeps a review has its comments pending, whatev
   ).toBe(2);
 });
 
-test("a review is read as it's kept, its unfinished comments among the others, and the messages beside its own, unless any is another version's that can't be read", () => {
+test("a review is read as it's kept, its unfinished comments among the others, each with the pull request it's for, and the messages beside its own, unless any is another version's that can't be read", () => {
   fc.assert(
     fc.property(reviewComments, commentBody, besideMessages, (comments, message, beside) => {
       const now: Kept = {
@@ -77,6 +77,7 @@ test("a review is read as it's kept, its unfinished comments among the others, a
 
   expect(isUnreadable({ [unfinishedKey]: laterReview.review.comments })).toBe(true);
   expect(isUnreadable({ [besideKey]: { late: ["Hm"] } })).toBe(true);
+  expect(isUnreadable({ [whoseKey]: [[2, 12]] })).toBe(true);
 });
 
 test("a version of the plugin that can't tell unfinished comments from the others reads only the others, and leaves them as they are as it changes the review", () => {
@@ -98,6 +99,32 @@ test("a version of the plugin that can't tell unfinished comments from the other
       });
     }),
   );
+});
+
+test("a version of the plugin that doesn't know which pull request a comment is for leaves that as it is as it changes the review, and one that it adds is for none", () => {
+  const its = "https://github.com/octo/sample/pull/12";
+
+  const comments = [
+    { ...comment, pullRequest: its },
+    { ...comment, id: 3 },
+  ];
+
+  const metadata = keeping({ review: { ...noReview, comments }, taken: [] });
+  const { comments: read, marks } = earlierSchema.parse(metadata[reviewKey].review);
+  const [first, ...others] = read;
+
+  const now = [{ ...comment, ...first, body: "How?" }, ...others, { ...comment, id: 4 }];
+
+  expect(
+    toldIn(
+      { ...metadata, [reviewKey]: { review: { comments: now, message: "", marks }, taken: [] } },
+      "a",
+    )?.review.comments,
+  ).toStrictEqual([
+    { ...comment, body: "How?", pullRequest: its },
+    { ...comment, id: 3 },
+    { ...comment, id: 4 },
+  ]);
 });
 
 test("a version of the plugin that knows of no messages beside the review's leaves them as they are as it changes the review", () => {

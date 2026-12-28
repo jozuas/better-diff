@@ -125,6 +125,7 @@ export const keys: [Place, Chord, Command][] = [
   ["reviewItem", right, "show"],
   ["reviewItem", enter, "edit"],
   ["reviewItem", backspace, "delete"],
+  ["reviewItem", { key: "g" }, "send"],
   ["reviewItem", { ...backspace, shift: true }, "discardReview"],
   ["lines", { ...down, alt: true }, "fileDown"],
   ["lines", { ...up, alt: true }, "fileUp"],

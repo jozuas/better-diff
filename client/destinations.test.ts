@@ -1,8 +1,16 @@
 import { expect, test } from "vitest";
 
+import { pullPage } from "../shared/pull-request";
 import { pullRequest } from "../test/posting";
 import { threadsRead } from "../test/pull-threads";
-import { destinationsOf, destinationsTo, startsTo, takenOutSaid, whoseOf } from "./destinations";
+import {
+  destinationsOf,
+  destinationsTo,
+  startsTo,
+  takenFrom,
+  takenOutSaid,
+  whoseOf,
+} from "./destinations";
 import type { Whose } from "./destinations";
 
 const { read: unknown } = { read: undefined };
@@ -128,4 +136,28 @@ test("comments sent to an agent are said to be taken out of the review of someon
   ];
 
   expect(whoseElse.map((whose) => takenOutSaid(whose))).toStrictEqual(whoseElse.map(() => none));
+});
+
+test("a comment sent to an agent by itself is said to be taken out of what's for its pull request, where that's another than the branch has, and else out of the review", () => {
+  const page = pullPage(pullRequest);
+  const elsewhere = pullPage({ ...pullRequest, number: 7 });
+  const colleagues = { isKnown: true, pullRequest, read: threadsRead() };
+  const own = { ...colleagues, read: threadsRead({ isOwn: true }) };
+  const nowhere = { isKnown: true, pullRequest: unknown, read: unknown };
+
+  expect(
+    [colleagues, own, nowhere].map((pull) => [
+      takenFrom({ pullRequest: elsewhere }, pull),
+      takenFrom({ pullRequest: page }, pull),
+      takenFrom({}, pull),
+    ]),
+  ).toStrictEqual([
+    [
+      "Taken out of what's for #7",
+      "Taken out of your review of #12",
+      "Taken out of your review of #12",
+    ],
+    ["Taken out of what's for #7", none, none],
+    [none, none, none],
+  ]);
 });

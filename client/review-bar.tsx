@@ -11,7 +11,7 @@ import {
 } from "react";
 import { Dimensions, StyleSheet, View } from "react-native";
 
-import type { SentReview } from "./comments";
+import type { ReviewComment, SentReview } from "./comments";
 import { CommentSending } from "./feedback-sending";
 import { useFocusReturn } from "./focus-return";
 import { FontSizesContext } from "./fonts";
@@ -145,6 +145,8 @@ function ReviewButton({ keys, panel, ...props }: ButtonProps): ReactElement {
 }
 
 type ReviewBarProps = Omit<ButtonProps, "attempts" | "left"> & {
+  // All the comments pending, in the review or not.
+  pending: readonly ReviewComment[];
   // Shows the pull request in the sidebar.
   onPull: () => void;
   // The review last sent, while it can be restored, and what restores it.
@@ -154,7 +156,7 @@ type ReviewBarProps = Omit<ButtonProps, "attempts" | "left"> & {
   onPosted: () => void;
 };
 
-type BarProps = Omit<ReviewBarProps, "onPosted"> & {
+type BarProps = Omit<ReviewBarProps, "onPosted" | "pending"> & {
   left: LeftBehind;
   // Whether the branch has a pull request that can be reviewed.
   reviewable: boolean;
@@ -230,7 +232,7 @@ function useReviewHints(
 // GitHub's opens a review being written, and whose other button restores the review sent. The review is
 // sent, or posted, once at a time, though it's closed and opened again while it is, as is a comment of it
 // that's sent by itself.
-export function ReviewBar({ onPosted, ...props }: ReviewBarProps): ReactElement {
+export function ReviewBar({ onPosted, pending, ...props }: ReviewBarProps): ReactElement {
   const pull = useContext(PullReadContext);
   const left = useContext(LeftBehindContext);
   const [wasReviewable, setWasReviewable] = useState(false);
@@ -246,11 +248,15 @@ export function ReviewBar({ onPosted, ...props }: ReviewBarProps): ReactElement 
   useReviewHints(bar);
 
   return (
-    <PostAttempts workspace={props.workspace} pending={props} onPosted={onPosted}>
+    <PostAttempts
+      workspace={props.workspace}
+      pending={{ comments: pending, replies: props.replies }}
+      onPosted={onPosted}
+    >
       {(attempts) => (
         <>
           {shows ? <Bar {...bar} attempts={attempts} /> : null}
-          <CommentSending {...props} attempts={attempts} />
+          <CommentSending {...props} pending={pending} attempts={attempts} />
         </>
       )}
     </PostAttempts>

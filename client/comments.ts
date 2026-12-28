@@ -140,11 +140,13 @@ export function idAfter(pending: readonly Pending[], pick: Picker = Math.random)
 }
 
 // A comment being written on a line: a new one, or an edit of the one with the id, under the line,
-// or in the review's list of the comments pending. An edit has what the comment said as it started.
+// or in the review's list of the comments pending. An edit has what the comment said as it started. With
+// the page of the pull request it's for, a new one the one the branch had as it was started, if it had one.
 export interface Editing {
   target: CommentTarget;
   id: number | undefined;
   said?: string;
+  pullRequest?: string;
   where: "line" | "list";
   // Whether its key started it, where it's new, so that focus goes back to its lines once it's saved or
   // left.
@@ -160,13 +162,24 @@ export function editedIn(
   return editing?.id === id && editing.where === where;
 }
 
+// An edit of the comment, as it was made, though it's shown on other lines since.
+export function editOf(comment: ReviewComment, where: Editing["where"]): Editing {
+  const { id, body: said, pullRequest } = comment;
+  const editing = { target: comment, id, said, where };
+
+  return pullRequest === undefined ? editing : { ...editing, pullRequest };
+}
+
+// What tells what saving what's written changes.
+type Written = Pick<Editing, "target" | "id" | "said" | "pullRequest">;
+
 // What saving what's written changes: a new comment on its line, with an id greater than those of
 // the comments, and most likely than that of one made meanwhile on another client, or what the
 // comment it edits says, while it still says what it said as the edit started, or else such a comment,
-// unfinished. What's only whitespace changes nothing.
+// unfinished, each for the pull request that what's written is. What's only whitespace changes nothing.
 export function saved(
   comments: readonly ReviewComment[],
-  { target, id, said }: Pick<Editing, "target" | "id" | "said">,
+  { target, id, said, pullRequest }: Written,
   text: string,
   pick: Picker = Math.random,
 ): Extract<ReviewChange, { kind: "add" | "edit" }> | undefined {
@@ -177,7 +190,11 @@ export function saved(
   }
 
   // Without what else is known of a comment, where it's one's lines.
-  const made = { ...commentTarget.parse(target), id: idAfter(comments, pick) };
+  const made = {
+    ...commentTarget.parse(target),
+    id: idAfter(comments, pick),
+    ...(pullRequest !== undefined && { pullRequest }),
+  };
 
   if (id !== undefined) {
     return { kind: "edit", id, body, ...(said !== undefined && { said, instead: made }) };
@@ -190,7 +207,7 @@ export function saved(
 // not finished then.
 export function commentSetAside(
   comments: readonly ReviewComment[],
-  editing: Pick<Editing, "target" | "id" | "said">,
+  editing: Written,
   text: string,
 ): ReviewChange[] {
   const change = saved(comments, editing, text);

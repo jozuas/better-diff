@@ -19,6 +19,7 @@ import { deleteButton } from "./questions";
 import type { Review } from "./review-context";
 import { commentCommand } from "./review-keys";
 import type { Note } from "./review-text";
+import { SendButton } from "./send-button";
 import { nameTip, shortcutText } from "./shortcuts";
 import { UnderLineBox } from "./under-line-box";
 import { onMac } from "./web";
@@ -38,25 +39,6 @@ export function RangeLabel({ target, theme }: RangeLabelProps): ReactElement | n
     <Text selectable={false} style={styles.range}>
       {label}
     </Text>
-  );
-}
-
-// Asks which agent to send the comment to, by itself, where it goes to one so.
-function SendButton({
-  onSend,
-  theme,
-}: Pick<PendingCardProps, "onSend" | "theme">): ReactElement | null {
-  return onSend === undefined ? null : (
-    <IconButton
-      label="Send review comment to agent"
-      icon="Send"
-      shortcut={nameTip(
-        "Send to agent",
-        shortcutText(chordOf("comment", "send", onMac()), onMac()),
-      )}
-      onPress={onSend}
-      theme={theme}
-    />
   );
 }
 
@@ -155,7 +137,7 @@ export function PendingCard({
             {mark}
           </Text>
         </View>
-        <SendButton onSend={onSend} theme={theme} />
+        <SendButton place="comment" onSend={onSend} theme={theme} />
         <IconButton
           label={`Edit ${kind}`}
           icon="Pencil"

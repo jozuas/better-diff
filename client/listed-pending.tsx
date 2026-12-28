@@ -8,7 +8,7 @@ import { Description } from "./announcements";
 import { useBarFocus } from "./bar-focus";
 import { DeleteButton } from "./delete-button";
 import type { CommentKey } from "./focus-into";
-import { useMovesOn } from "./focus-return";
+import { useMovesOnItself } from "./focus-return";
 import { InReviewContext } from "./hint-store";
 import { IconButton } from "./icon-button";
 import { hintsIn } from "./key-hints";
@@ -20,6 +20,7 @@ import type { ItemKeys, ListFocus, MessageKey } from "./list-focus";
 import { useListedStyles } from "./listed-styles";
 import { deleteButton } from "./questions";
 import type { Questions } from "./questions";
+import { SendButton } from "./send-button";
 import { nameTip, shortcutText } from "./shortcuts";
 import { TextButton } from "./text-button";
 import { onMac, useInsetFocusRing } from "./web";
@@ -64,7 +65,10 @@ function ItemButton({ face, shortcut, onPress, theme }: ItemButtonProps): ReactE
   );
 }
 
-interface ListedPendingProps extends Pick<ItemKeys, "order" | "onShow" | "onDiscard"> {
+export interface ListedPendingProps extends Pick<
+  ItemKeys,
+  "order" | "onShow" | "onSend" | "onDiscard"
+> {
   place: CommentKey | MessageKey;
   // Whether it's by a thread's row in the sidebar, or in the review.
   where: "list" | "review";
@@ -72,7 +76,7 @@ interface ListedPendingProps extends Pick<ItemKeys, "order" | "onShow" | "onDisc
   // What's said of it after what it's called.
   described: string | undefined;
   // Its first button, which edits it, or, where it's only to be read, copies it, one more where it has one,
-  // and the one that deletes it.
+  // and the one that deletes it, after the one that sends it to an agent, by itself, where that does.
   first: ItemFace;
   second?: (ItemFace & { onPress: () => void }) | undefined;
   face: IconFace;
@@ -105,6 +109,7 @@ export function ListedPending({
   questions,
   onShow,
   onFirst,
+  onSend,
   onDelete,
   onDiscard,
   onGone,
@@ -119,6 +124,14 @@ export function ListedPending({
   const review = useContext(InReviewContext);
   const button = deleteButton(where, place);
 
+  function moveOn(): void {
+    if (onGone === undefined) {
+      focus.to(afterDeleted(order, place));
+    } else {
+      onGone();
+    }
+  }
+
   useLayoutEffect(
     () =>
       focus.add(place, {
@@ -130,9 +143,7 @@ export function ListedPending({
   );
 
   useInsetFocusRing(id);
-  useMovesOn(id, () => {
-    onGone?.();
-  });
+  useMovesOnItself(id, moveOn);
   useCommands(id, "reviewItem", (command, own) =>
     itemCommand(command, own, {
       place,
@@ -140,14 +151,10 @@ export function ListedPending({
       focus,
       onShow,
       onEdit: onFirst,
+      onSend,
       onDelete: () => {
         questions.ask(button, () => {
-          if (onGone === undefined) {
-            focus.to(afterDeleted(order, place));
-          } else {
-            onGone();
-          }
-
+          moveOn();
           onDelete();
         });
       },
@@ -174,6 +181,7 @@ export function ListedPending({
               does: first.does,
               button,
               shows: onShow !== undefined,
+              sends: onSend !== undefined,
               review: where === "review" ? review : undefined,
             },
             onMac(),
@@ -191,6 +199,7 @@ export function ListedPending({
       {second === undefined ? null : (
         <ItemButton face={second} onPress={second.onPress} theme={theme} />
       )}
+      <SendButton place="reviewItem" onSend={onSend} theme={theme} />
       <DeleteButton
         button={button}
         face={face}

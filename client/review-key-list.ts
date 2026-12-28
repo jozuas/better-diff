@@ -90,6 +90,11 @@ export const reviewKeyLines: readonly KeyLine[] = [
     does: "Edit the listed comment there, use a message also written in another window instead, or copy what's listed for a pull request the branch doesn't have now",
   },
   { place: "reviewItem", commands: ["delete"], does: "Delete the listed comment" },
+  {
+    place: "reviewItem",
+    commands: ["send"],
+    does: "Send a comment listed for another pull request than the branch has to an agent, by itself",
+  },
   { place: "reviewItem", commands: ["discardReview"], does: "Discard the review" },
   {
     place: "footer",

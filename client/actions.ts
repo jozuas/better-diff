@@ -65,15 +65,18 @@ export interface ItemFace {
   label: string;
   // A Lucide icon's name, or none where the button says what it does instead, as no icon would.
   icon: string | undefined;
-  does: "Edit" | "Copy" | "Use instead";
+  does: "Edit" | "Copy" | "Use instead" | `Move to #${number}`;
 }
 
 export function editFace(label: string): ItemFace {
   return { label, icon: "Pencil", does: "Edit" };
 }
 
-// The same, of a reply, or a message, for a pull request the branch doesn't have now, which is only read.
-function copyFace(kind: "reply" | "message"): ItemFace {
+// What's for a pull request the branch doesn't have now.
+type LeftKind = "comment" | "reply" | "message";
+
+// The same, of one of those, which is only read.
+function copyFace(kind: LeftKind): ItemFace {
   return { label: `Copy ${kind}`, icon: "Copy", does: "Copy" };
 }
 
@@ -84,10 +87,15 @@ const useFace: ItemFace = {
   does: "Use instead",
 };
 
+// What has a comment written on another pull request be on the branch's own, with the number.
+export function moveFace(to: number): ItemFace {
+  return { label: `Move to #${to}`, icon: undefined, does: `Move to #${to}` };
+}
+
 // The first buttons of one that isn't in the review: what has it be there, where it can, and what copies
 // it, with what each does.
 export function leftFaces(
-  kind: "reply" | "message",
+  kind: LeftKind,
   onCopy: () => void,
   onUse: (() => void) | undefined,
 ): { first: ItemFace; onFirst: () => void; second?: ItemFace & { onPress: () => void } } {
@@ -99,7 +107,7 @@ export function leftFaces(
 }
 
 // What deletes it.
-export function deleteLeft(kind: "reply" | "message"): IconFace {
+export function deleteLeft(kind: LeftKind): IconFace {
   return { ...deleteReply, label: `Delete ${kind}` };
 }
 

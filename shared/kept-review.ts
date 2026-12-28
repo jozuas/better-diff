@@ -5,7 +5,16 @@ import { takenOf, takenWrites } from "./kept-writes";
 import { lastReviews } from "./last-reviewed";
 import type { LastReviews } from "./last-reviewed";
 import { beside, besideOf } from "./messages";
-import { byId, noReview, review, reviewComment } from "./review";
+import {
+  byId,
+  commentId,
+  commentPull,
+  forPull,
+  noReview,
+  review,
+  reviewComment,
+  saidOf,
+} from "./review";
 import type { Review, ReviewComment } from "./review";
 import { finishedOf, isUnfinished } from "./unfinished";
 
@@ -19,6 +28,10 @@ const unfinishedKey = "better-diff.unfinished";
 // doesn't know of a review as it changes one.
 const besideKey = "better-diff.messages";
 
+// And the one that which pull request each of its comments is for is, where one is for one, apart from it for
+// the same reason, by the comment's id.
+const whoseKey = "better-diff.comments-pulls";
+
 // A workspace's review as its metadata keeps it, with the numbers of the writes made in it. A version
 // of the plugin leaves what it can't read as it is, but what it reads, it keeps without the fields it
 // doesn't know. So what an earlier version mustn't take for something else, as a line of another version
@@ -30,6 +43,10 @@ const keptBeside = z.object({
   aside: z.array(asideMessage).default([]),
   late: z.array(lateMessage).default([]),
 });
+
+const keptWhose = z.array(z.tuple([commentId, commentPull]));
+
+type KeptWhose = z.infer<typeof keptWhose>;
 
 export type Kept = z.infer<typeof kept>;
 
@@ -45,12 +62,23 @@ export function keptIn(metadata: Metadata | undefined): Kept | "unreadable" {
   const now = kept.safeParse(metadata?.[key] ?? nothingKept).data;
   const unfinished = keptUnfinished.safeParse(metadata?.[unfinishedKey] ?? []).data;
   const messages = keptBeside.safeParse(metadata?.[besideKey] ?? {}).data;
+  const whose = keptWhose.safeParse(metadata?.[whoseKey] ?? []).data;
 
-  if (now === undefined || unfinished === undefined || messages === undefined) {
+  if (
+    now === undefined ||
+    unfinished === undefined ||
+    messages === undefined ||
+    whose === undefined
+  ) {
     return "unreadable";
   }
 
-  const comments = [...now.review.comments, ...unfinished].toSorted(byId);
+  const pulls = new Map(whose);
+
+  const comments = [...now.review.comments, ...unfinished]
+    .toSorted(byId)
+    .map((comment) => forPull(comment, pulls.get(comment.id)));
+
   // Those set aside were kept in the review itself once.
   const { aside } = besideOf(now.review);
 
@@ -70,13 +98,19 @@ export function keeping({
   taken,
 }: Kept): Record<typeof key, Kept> &
   Record<typeof unfinishedKey, ReviewComment[] | null> &
-  Record<typeof besideKey, z.infer<typeof keptBeside> | null> {
-  const unfinished = now.comments.filter(isUnfinished);
+  Record<typeof besideKey, z.infer<typeof keptBeside> | null> &
+  Record<typeof whoseKey, KeptWhose | null> {
+  const unfinished = now.comments.filter(isUnfinished).map(saidOf);
+
+  const whose = now.comments.flatMap(({ id, pullRequest }): KeptWhose =>
+    pullRequest === undefined ? [] : [[id, pullRequest]],
+  );
 
   return {
-    [key]: { review: { ...now, comments: finishedOf(now.comments) }, taken },
+    [key]: { review: { ...now, comments: finishedOf(now.comments).map(saidOf) }, taken },
     [unfinishedKey]: unfinished.length === 0 ? null : unfinished,
     [besideKey]: aside.length + late.length === 0 ? null : { aside, late },
+    [whoseKey]: whose.length === 0 ? null : whose,
   };
 }
 

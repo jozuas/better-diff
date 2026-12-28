@@ -15,6 +15,7 @@ const comment = z
     where: z.enum(["line", "list"]),
     target: commentTarget,
     said: z.string().exactOptional(),
+    pullRequest: z.string().exactOptional(),
     keyed: z.boolean().exactOptional(),
   })
   .transform(({ id: edited, ...rest }): Editing => ({ ...rest, id: edited }));

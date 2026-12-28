@@ -1,3 +1,4 @@
+import { commentsHere, pageHere, writtenFor } from "../client/comment-pulls";
 import {
   commentDeleted,
   commentSetAside,
@@ -23,6 +24,7 @@ export interface Doing {
     | "useLate"
     | "deleteLate"
     | "forget"
+    | "move"
     | "add"
     | "edit"
     | "setAside"
@@ -65,10 +67,11 @@ function shownBy(review: Reviewing, pull: number | null) {
     before: [],
   };
 
-  const here = reviewHere(state, has);
+  const { comments: pending } = now;
+  const here = { ...reviewHere(state, has), comments: commentsHere(pending, has), pending };
   const { late: beside, groups } = leftBehind({ replies: [], onChange: () => {} }, here, has);
 
-  return { ...here, beside, elsewhere: groups.flatMap(({ items }) => items) };
+  return { ...here, page: pageHere(has), beside, elsewhere: groups.flatMap(({ items }) => items) };
 }
 
 function deleting(items: readonly LeftItem[], at: number): Done {
@@ -85,7 +88,8 @@ export function reviewed(
   { kind, at, pull, text: words }: Doing,
   number: number,
 ): Done {
-  const { comments, message, messageTo, onChange, beside, elsewhere } = shownBy(review, pull);
+  const shown = shownBy(review, pull);
+  const { comments, pending, message, messageTo, onChange, page, beside, elsewhere } = shown;
   const to = messageTo ?? pull ?? "agent";
   const text = `${number}${words}.`;
 
@@ -115,16 +119,26 @@ export function reviewed(
     return deleting(elsewhere, at);
   }
 
+  if (kind === "move") {
+    const others = elsewhere.filter((item) => item.kind === "comment");
+
+    others[at % Math.max(1, others.length)]?.onMove();
+
+    return { gone: [], made: [] };
+  }
+
   if (kind === "add") {
     const target = { path: "a.txt", side: "new", line: 3 } as const;
-    const made = saved(comments, { target, id: nothing }, text);
+    const writing = writtenFor({ target, id: nothing, where: "line" }, page);
+    const made = saved(pending, writing, text);
 
     onChange(...(made === undefined ? [] : [made]));
 
     return { gone: [], made: [text] };
   }
 
-  const picked = comments[at % Math.max(1, comments.length)];
+  // One that's for another pull request is edited and deleted where it's listed too.
+  const picked = pending[at % Math.max(1, pending.length)];
 
   if (kind === "discard") {
     onChange(...discarded(comments, message));
@@ -150,9 +164,11 @@ export function reviewed(
     return { gone: [picked.body], made: [] };
   }
 
-  const editing = { target: picked, id: picked.id, said: picked.body };
-  const set = commentSetAside(comments, editing, text);
-  const change = saved(comments, editing, text);
+  const { id, body: said, pullRequest: its } = picked;
+  const edit = { target: picked, id, said, ...(its !== undefined && { pullRequest: its }) };
+  const editing = writtenFor({ ...edit, where: "line" }, page);
+  const set = commentSetAside(pending, editing, text);
+  const change = saved(pending, editing, text);
 
   onChange(...(kind === "setAside" || change === undefined ? set : [change]));
 

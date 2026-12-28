@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 
 import type { CommentPlace, Unpostable } from "../shared/posting";
-import { commentOn, place } from "../test/posting";
+import { pullPage } from "../shared/pull-request";
+import { commentOn, place, pullRequest } from "../test/posting";
 import type { Editing } from "./comments";
 import { isAsked, lastStarted, placeNotes, startedOf } from "./place-notes";
 import type { PlaceNotes } from "./place-notes";
@@ -31,6 +32,7 @@ const comments = [1, 2, 3, 4].map((id) => commentOn({ id, line: id }));
 // What's said of those, and the one being written, but for what's given.
 function notesOf(given: Partial<Parameters<typeof placeNotes>[0]>): PlaceNotes {
   return placeNotes({
+    page: pullPage(pullRequest),
     isOwn: false,
     comments,
     places: nothing,
@@ -77,7 +79,7 @@ test("the comment being written says where it goes, as the one started does, or 
 });
 
 test("one whose line is gone says so as it's written, new or an edit, though not with it once it's saved, as the review says so where its line would be", () => {
-  const gone = { said: "No longer in its diffs", isWarning: false };
+  const gone = { said: "No longer in its diffs", isWarning: false, isAll: true };
   const given = { places: [[1, not("gone")]], last: started } as const;
   const edited = notesOf({ ...given, writing: { id: 1 } });
 
@@ -98,6 +100,45 @@ test("a comment just written says at once what it said as it was, until it's kno
     [5, unpushed],
   ]);
   expect([...notesOf({ ...given, places: [[5, postable]] }).pending]).toStrictEqual([]);
+});
+
+const forTwelve = { said: "For #12", isWarning: false, isAll: true };
+
+test("a comment for another pull request than the branch has says which, as it's pending and as it's edited or written, whatever's known of where it goes, and nothing on a branch with none", () => {
+  const its = pullPage(pullRequest);
+  const page = pullPage({ ...pullRequest, number: 22 });
+  const [first, ...others] = comments;
+  const given = { page, comments: [{ ...commentOn(first), pullRequest: its }, ...others] };
+
+  const places = [
+    [1, not("unpushed")],
+    [2, not("unpushed")],
+  ] as const;
+
+  for (const isOwn of [nothing, false, true]) {
+    expect(notesOf({ ...given, isOwn, writing: { id: 1 } })).toStrictEqual({
+      pending: new Map([[1, forTwelve]]),
+      written: forTwelve,
+    });
+  }
+
+  expect([...notesOf({ ...given, places }).pending]).toStrictEqual([
+    [1, forTwelve],
+    [2, unpushed],
+  ]);
+  expect(
+    notesOf({
+      ...given,
+      last: started,
+      started: [[1, not("outside")]],
+      writing: { ...started, pullRequest: its },
+    }).written,
+  ).toStrictEqual(forTwelve);
+  expect(notesOf({ ...given, places, writing: { id: 2 } }).written).toStrictEqual(unpushed);
+  expect(notesOf({ ...given, page: nothing, writing: { id: 1 } })).toStrictEqual({
+    pending: new Map(),
+    written: nothing,
+  });
 });
 
 test("nothing's said of where any goes until it's known, nor while the pull request's commits aren't here", () => {

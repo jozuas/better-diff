@@ -21,8 +21,13 @@ const review = fc.record(
   { requiredKeys: ["comments", "message", "marks"], noNullPrototype: true },
 );
 
-// The comment without which merge base its lines are of.
-function withoutBase({ base: _base, start, ...comment }: ReviewComment): ReviewComment {
+// The comment without which merge base its lines are of, and which pull request it's for.
+function withoutNew({
+  base: _base,
+  pullRequest: _pullRequest,
+  start,
+  ...comment
+}: ReviewComment): ReviewComment {
   if (start === undefined) {
     return comment;
   }
@@ -37,7 +42,7 @@ test("an app from before comments could be on lines of the merge base reads a re
     fc.property(review, (kept) => {
       expect(earlierSchema.parse(kept)).toStrictEqual({
         ...kept,
-        comments: kept.comments.map(withoutBase),
+        comments: kept.comments.map(withoutNew),
       });
     }),
   );
@@ -55,11 +60,11 @@ test("a review kept before comments could be on lines of the merge base is read 
 });
 
 // The change as an app from before comments could be on lines of the merge base makes it, of
-// comments it has without which merge base their lines are of. It finishes each comment it edits, and says
+// comments it has without which merge base their lines are of, or which pull request they're for. It finishes each comment it edits, and says
 // neither where to keep an edit that comes late nor what one it deletes said.
 function asEarlier(change: ReviewChange): ReviewChange {
   if (change.kind === "add") {
-    return { ...change, comment: withoutBase(change.comment) };
+    return { ...change, comment: withoutNew(change.comment) };
   }
 
   if (change.kind === "edit") {
@@ -73,7 +78,7 @@ function asEarlier(change: ReviewChange): ReviewChange {
   }
 
   return change.kind === "sent" || change.kind === "restore"
-    ? { ...change, comments: change.comments.map(withoutBase) }
+    ? { ...change, comments: change.comments.map(withoutNew) }
     : change;
 }
 
@@ -84,7 +89,7 @@ function earlierChanges(kept: Review): fc.Arbitrary<ReviewChange[]> {
 
   return fc.array(
     fc.oneof(
-      { weight: 3, arbitrary: reviewChange.map(asEarlier) },
+      { weight: 3, arbitrary: reviewChange.filter(({ kind }) => kind !== "move").map(asEarlier) },
       { weight: 1, arbitrary: fc.constant<ReviewChange>({ kind: "sent", comments }) },
       {
         weight: 1,
@@ -106,7 +111,7 @@ function deletedBy(changes: readonly ReviewChange[]): Set<number> {
   return new Set(changes.flatMap((change) => (change.kind === "delete" ? [change.id] : [])));
 }
 
-test("what an app from before comments could be on lines of the merge base changes leaves each on its line, unless it deletes it", () => {
+test("what an app from before comments could be on lines of the merge base changes leaves each on its line, for the pull request it was for, unless it deletes it", () => {
   fc.assert(
     fc.property(
       review.chain((kept) => fc.tuple(fc.constant(kept), earlierChanges(kept))),

@@ -123,6 +123,17 @@ test("what the review lists only to be read is copied, rather than edited", () =
   ]);
 });
 
+test("a comment for another pull request, which the review doesn't send, has the key that sends it to an agent by itself", () => {
+  const item = { button: "delete it", shows: true, review, does: "Copy", sends: true } as const;
+
+  expect(said(hintsIn.reviewItem(item, false)).slice(0, 4)).toStrictEqual([
+    "Enter: Copy",
+    "Backspace: Delete",
+    "G: Send to agent",
+    "Ctrl+Enter: Approve\u2026",
+  ]);
+});
+
 test("a reply the sidebar lists has none of the keys of the review, but those that work anywhere in the panel, and move on from it, to itself in its diff too", () => {
   const hints = hintsIn.reviewItem({ button: "delete it", shows: true, review: sidebar }, false);
 

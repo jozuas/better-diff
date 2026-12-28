@@ -24,13 +24,13 @@ import {
 
 const pendingOne = { path: "a.txt", side: "new", line: 1, id: 1, body: "Why?" } as const;
 
-test("the button that opens the review says how many are pending, if any is, with the replies to another pull request's threads", () => {
-  const nothing = { comments: [], replies: [], left: { replies: 0 } };
+test("the button that opens the review says how many are pending, if any is, with the comments and the replies for another pull request", () => {
+  const nothing = { comments: [], replies: [], left: { pending: 0 } };
 
   expect([
     reviewLabel(nothing),
     reviewLabel({ ...nothing, comments: [pendingOne], replies: [replyOf()] }),
-    reviewLabel({ comments: [pendingOne], replies: [replyOf()], left: { replies: 2 } }),
+    reviewLabel({ comments: [pendingOne], replies: [replyOf()], left: { pending: 2 } }),
   ]).toStrictEqual(["Review", "Review (2)", "Review (4)"]);
 });
 
@@ -196,11 +196,12 @@ test("where a comment or a reply is written says which it is, as its buttons do,
   });
 });
 
-test("a box says where what's written goes, or what there is to say of that, but while nothing can be posted, as the conversation is locked, that, unless its line is gone", () => {
+test("a box says where what's written goes, or what there is to say of that, but while nothing can be posted, as the conversation is locked, that, unless that's not all there is to say, as where its line is gone", () => {
   const said = { goes: "There", locked: "Nowhere" };
   const unlocked = { isLocked: false, canWrite: false };
   const { none } = { none: undefined };
-  const [gone, unpushed] = [goneSaid, "Push it"].map((each) => ({ said: each, isWarning: false }));
+  const unpushed = { said: "Push it", isWarning: false };
+  const gone = { said: goneSaid, isWarning: false, isAll: true } as const;
   const notes = [none, unpushed, gone];
 
   expect(notes.map((note) => goesSaid(said, note, none))).toStrictEqual([

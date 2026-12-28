@@ -70,7 +70,14 @@ export const commentTarget = z.object({
 
 export type CommentTarget = z.infer<typeof commentTarget>;
 
-const commentId = z.int().positive();
+export const commentId = z.int().positive();
+
+// The page of the pull request that a comment was written on, or moved to, as a workspace's branch can come
+// to have another: none where the branch had none, or an earlier version of the plugin made it, so that it's
+// for whichever the branch has.
+export const commentPull = z.string();
+
+const pullRequest = commentPull.exactOptional();
 
 // A review comment that's pending: kept until it's sent to an agent, and edited or deleted until
 // then. Its id tells it apart from the others pending.
@@ -79,9 +86,29 @@ export const reviewComment = commentTarget.extend({
   body: z.string(),
   unfinished,
   lateOf,
+  pullRequest,
 });
 
 export type ReviewComment = z.infer<typeof reviewComment>;
+
+// Whether the comment, or one being written, is for another pull request than the one with the page.
+export function isForAnother(comment: { pullRequest?: string }, page: string): boolean {
+  return comment.pullRequest !== undefined && comment.pullRequest !== page;
+}
+
+// The comment but for which pull request it's for, which an earlier version of the plugin doesn't give, and
+// which doesn't make it another as it's sent, or posted.
+export function saidOf({
+  pullRequest: _pullRequest,
+  ...comment
+}: ReviewComment): Omit<ReviewComment, "pullRequest"> {
+  return comment;
+}
+
+// The comment for the pull request with the page, whichever it was for, or for none.
+export function forPull(comment: ReviewComment, page: string | undefined): ReviewComment {
+  return { ...saidOf(comment), ...(page !== undefined && { pullRequest: page }) };
+}
 
 // A file marked as reviewed, as it was then: its path, and its version there, as git has it, by its
 // mode and its blob, or that there was no file. The version is the one the diff it was marked in
@@ -145,9 +172,11 @@ export const reviewChange = z.discriminatedUnion("kind", [
     id: commentId,
     body: z.string(),
     said: z.string().exactOptional(),
-    instead: commentTarget.extend({ id: commentId }).exactOptional(),
+    instead: commentTarget.extend({ id: commentId, pullRequest }).exactOptional(),
     unfinished,
   }),
+  // A comment for the pull request with the page from then on, whichever it was for.
+  z.object({ kind: z.literal("move"), id: commentId, pullRequest: commentPull }),
   // A comment deleted, but where it's known what it said as it was, only while it still does.
   z.object({ kind: z.literal("delete"), id: commentId, said: z.string().exactOptional() }),
   // Comments sent to an agent, which no longer pend, but for those changed since, and the worktree
@@ -214,17 +243,18 @@ export function byId(comment: ReviewComment, other: ReviewComment): number {
 
 // The comments still pending once those sent are: all but those still as they were sent. One
 // edited while it was sent stays, as what it says now wasn't, and so does one made then, though it
-// has the id of one deleted then, unless it says the same of the same lines. What a late edit was kept
-// as goes once the comment's sent as that has it say.
+// has the id of one deleted then, unless it says the same of the same lines, but not one that was only
+// moved to another pull request. What a late edit was kept as goes once the comment's sent as that has it
+// say.
 function unsent(
   comments: readonly ReviewComment[],
   sent: readonly ReviewComment[],
 ): ReviewComment[] {
-  const asSent = new Set(sent.map((comment) => JSON.stringify(comment)));
+  const asSent = new Set(sent.map((comment) => JSON.stringify(saidOf(comment))));
 
   return comments.filter(
     (comment) =>
-      !asSent.has(JSON.stringify(comment)) &&
+      !asSent.has(JSON.stringify(saidOf(comment))) &&
       !sent.some(({ id, body }) => id === comment.lateOf && body === comment.body),
   );
 }
@@ -257,7 +287,8 @@ function added(comments: readonly ReviewComment[], comment: ReviewComment): Revi
 }
 
 // The comments once one's edited. What a late edit of one was kept as stays that, whatever later edits of
-// that one say, as only the view they're from takes it for the comment.
+// that one say, as only the view they're from takes it for the comment, and is for the same pull request,
+// unless the edit says which it's for.
 function edited(
   comments: readonly ReviewComment[],
   change: Extract<ReviewChange, { kind: "edit" }>,
@@ -266,8 +297,11 @@ function edited(
 
   if (of === undefined) {
     const kept = keptOf(comments, change);
+    const its = comments.find(({ id }) => id === change.id)?.pullRequest;
 
-    return kept === undefined ? [...comments] : added(comments, kept);
+    return kept === undefined
+      ? [...comments]
+      : added(comments, { ...(its !== undefined && { pullRequest: its }), ...kept });
   }
 
   const { unfinished: _unfinished, lateOf: _lateOf, ...finished } = { ...of, body: change.body };
@@ -368,6 +402,15 @@ function changed(current: Review, change: ReviewChange): Review {
 
   if (change.kind === "delete") {
     return { ...current, comments: withoutOne(comments, change) };
+  }
+
+  if (change.kind === "move") {
+    const { id, pullRequest: page } = change;
+
+    return {
+      ...current,
+      comments: comments.map((each) => (each.id === id ? forPull(each, page) : each)),
+    };
   }
 
   if (change.kind === "sent") {

@@ -2,6 +2,7 @@ import { createContext } from "react";
 
 import type { CommentPlace } from "../shared/posting";
 import { isOnSameLine } from "./being-written";
+import { forAnother } from "./comment-pulls";
 import type { Editing, ReviewComment } from "./comments";
 import { placeNote } from "./place-said";
 import { goneSaid } from "./review-text";
@@ -49,41 +50,44 @@ export function isAsked(last: Editing | undefined, writing: Editing | undefined)
 // too, as the review only says so of a comment whose box doesn't show.
 function writtenNote(at: CommentPlace | undefined, isOwn: boolean): Note | undefined {
   return at?.kind === "not" && at.why === "gone"
-    ? { said: goneSaid, isWarning: false }
+    ? { said: goneSaid, isWarning: false, isAll: true }
     : noteOf(at, isOwn);
+}
+
+// What's said of one that's for another pull request than the one with the page, if it is.
+function elsewhere(
+  comment: Pick<ReviewComment, "pullRequest"> | undefined,
+  page: string | undefined,
+): Note | undefined {
+  const said = forAnother(comment, page);
+
+  return said === undefined ? undefined : { said, isWarning: false, isAll: true };
 }
 
 // What's known of where comments go.
 interface Placed {
-  // Whether the pull request's the viewer's own, once it's read.
+  // The branch's pull request, by its page, if it has one, and whether it's the viewer's own, once it's read.
+  page: string | undefined;
   isOwn: boolean | undefined;
-  // Those pending, and where they go.
+  // Those pending, and where those for that one go.
   comments: readonly ReviewComment[];
   places: Places;
   // The new comment written last, and where it goes.
   last: Pick<Editing, "target"> | undefined;
   started: Places;
   // The one being written, if one is.
-  writing: Pick<Editing, "id"> | undefined;
+  writing: Pick<Editing, "id" | "pullRequest"> | undefined;
 }
 
-const nothingSaid: PlaceNotes = { pending: new Map(), written: undefined };
-
-// What there is to say of those pending, by where they go, or as one's just been written, by where it
-// did as it was, and of the one being written, by where it does, or for an edit, where the one it's of
-// does.
-export function placeNotes({
+// The same, of those that are on the branch's pull request, once it's read whose that is.
+function notesHere({
   isOwn,
   comments,
   places,
   last,
   started,
   writing,
-}: Placed): PlaceNotes {
-  if (isOwn === undefined) {
-    return nothingSaid;
-  }
-
+}: Omit<Placed, "page" | "isOwn"> & { isOwn: boolean }): PlaceNotes {
   const known = new Map(places);
   const [first] = started ?? [];
   const startedAt = first?.[1];
@@ -107,6 +111,28 @@ export function placeNotes({
   const at = writing?.id === undefined ? startedAt : goes.get(writing.id);
 
   return { pending, written: writing && writtenNote(at, isOwn) };
+}
+
+const nothingSaid: PlaceNotes = { pending: new Map(), written: undefined };
+
+// What there is to say of those pending, by where they go, or as one's just been written, by where it
+// did as it was, and of the one being written, by where it does, or for an edit, where the one it's of
+// does: or that one's for another pull request than the branch has.
+export function placeNotes({ page, isOwn, ...placed }: Placed): PlaceNotes {
+  const { comments, writing } = placed;
+  const { pending, written } = isOwn === undefined ? nothingSaid : notesHere({ isOwn, ...placed });
+  const edited = comments.find(({ id }) => id === writing?.id);
+
+  const others = comments.flatMap((comment) => {
+    const note = elsewhere(comment, page);
+
+    return note === undefined ? [] : [[comment.id, note] as const];
+  });
+
+  return {
+    pending: new Map([...pending, ...others]),
+    written: elsewhere(edited ?? writing, page) ?? written,
+  };
 }
 
 // The panel's, around what shows comments under their lines.

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { reviewsKept } from "../server/reviews";
 import { asideMessage, lateMessage } from "../shared/aside";
-import { changedBy, noReview, review } from "../shared/review";
+import { changedBy, forPull, noReview, review } from "../shared/review";
 import type { Review, ReviewChange } from "../shared/review";
 import { reviewHost } from "./review-host";
 import type { ReviewHost } from "./review-host";
@@ -10,10 +10,11 @@ import type { ReviewHost } from "./review-host";
 type Reviews = ReturnType<typeof reviewsKept>;
 
 // The keys of a workspace's metadata its review is kept under, those of its comments that aren't finished,
-// and the messages beside its own.
+// the messages beside its own, and which pull request each of its comments is for, by the comment's id.
 export const reviewKey = "better-diff.review";
 export const unfinishedKey = "better-diff.unfinished";
 export const besideKey = "better-diff.messages";
+export const whoseKey = "better-diff.comments-pulls";
 
 const kept = z.object({ review, taken: z.array(z.tuple([z.string(), z.number()])) });
 const keptUnfinished = review.shape.comments.default([]);
@@ -21,6 +22,8 @@ const keptUnfinished = review.shape.comments.default([]);
 const keptBeside = z
   .object({ aside: z.array(asideMessage), late: z.array(lateMessage) })
   .default({ aside: [], late: [] });
+
+const keptWhose = z.array(z.tuple([z.number(), z.string()])).default([]);
 
 // What a workspace keeps of a review with a comment on a line of a version this one doesn't know, as a
 // later version of the plugin could keep it.
@@ -58,15 +61,19 @@ export function keptOn(host: ReviewHost): z.infer<typeof kept> | undefined {
   return kept.optional().parse(host.metadata("w")?.[reviewKey]);
 }
 
-// The review the workspace keeps, with its unfinished comments, and the messages beside its own, or none.
+// The review the workspace keeps, with its unfinished comments, and the messages beside its own, or none, and
+// each comment with the pull request it's for.
 export function keptReview(host: ReviewHost): Review {
   const now = keptOn(host)?.review ?? noReview;
   const unfinished = keptUnfinished.parse(host.metadata("w")?.[unfinishedKey]);
   const { aside, late } = keptBeside.parse(host.metadata("w")?.[besideKey]);
+  const whose = Object.fromEntries(keptWhose.parse(host.metadata("w")?.[whoseKey]));
 
   return {
     ...now,
-    comments: [...now.comments, ...unfinished].toSorted((one, other) => one.id - other.id),
+    comments: [...now.comments, ...unfinished]
+      .toSorted((one, other) => one.id - other.id)
+      .map((each) => forPull(each, whose[each.id])),
     ...(aside.length > 0 && { aside }),
     ...(late.length > 0 && { late }),
   };

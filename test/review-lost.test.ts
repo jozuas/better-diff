@@ -42,6 +42,7 @@ const kinds = [
   "empty",
   "useLate",
   "forget",
+  "move",
   "edit",
   "setAside",
   "delete",

@@ -6,6 +6,7 @@ import { useContext, useMemo, useState } from "react";
 import { commentPlacesRpc } from "../shared/posting";
 import { reviewBaseOf } from "./branch-review";
 import type { Branch } from "./branch-review";
+import { pageHere } from "./comment-pulls";
 import type { Editing, ReviewComment } from "./comments";
 import { PlaceNotesContext, isAsked, lastStarted, placeNotes, startedOf } from "./place-notes";
 import { commentPlacesQuery } from "./posting-queries";
@@ -15,8 +16,9 @@ interface NotedPlacesProps {
   // The worktree's.
   directory: string;
   hideWhitespace: boolean;
-  // Those pending, and the one being written, if one is.
+  // Those in the review, and all those pending, and the one being written, if one is.
   comments: readonly ReviewComment[];
+  all: readonly ReviewComment[];
   writing: Editing | undefined;
   branch: Branch | null | undefined;
   children: ReactNode;
@@ -35,16 +37,19 @@ function useLastStarted(writing: Editing | undefined): Editing | undefined {
 }
 
 // Has the comments in it say where they go on the branch's pull request, once it's been read, as the
-// review does, read again as it does, but not as they're written.
+// review does, read again as it does, but not as they're written, or that they're for another.
 export function NotedPlaces({
   directory,
   hideWhitespace,
   comments,
+  all,
   writing,
   branch,
   children,
 }: NotedPlacesProps): ReactElement {
-  const { read } = useContext(PullReadContext);
+  const pull = useContext(PullReadContext);
+  const { read } = pull;
+  const page = pageHere(pull);
   const isOwn = read?.isOwn;
   const ask = useRpc(commentPlacesRpc);
   const base = reviewBaseOf(branch);
@@ -69,8 +74,8 @@ export function NotedPlaces({
   const { data: places } = pending;
 
   const notes = useMemo(
-    () => placeNotes({ isOwn, comments, places, last, started, writing }),
-    [isOwn, comments, places, last, started, writing],
+    () => placeNotes({ page, isOwn, comments: all, places, last, started, writing }),
+    [page, isOwn, all, places, last, started, writing],
   );
 
   return <PlaceNotesContext value={notes}>{children}</PlaceNotesContext>;

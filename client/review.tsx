@@ -7,8 +7,9 @@ import { AnnouncerContext } from "./announcer";
 import { commentIn, isNowhere, replyIn } from "./being-written";
 import type { BeingWritten, Held } from "./being-written";
 import { BesideSidebar } from "./beside-sidebar";
+import { pageHere, writtenFor } from "./comment-pulls";
 import type { CommentedRead } from "./commented-diffs";
-import { commentDeleted, commentSetAside, restored, saved } from "./comments";
+import { commentDeleted, commentSetAside, editOf, restored, saved } from "./comments";
 import type { ReviewComment, SentReview } from "./comments";
 import type { GivenBases } from "./comparison";
 import { draftPlace } from "./draft-place";
@@ -50,8 +51,9 @@ import type { Revealing } from "./visiting";
 import { useLatest } from "./web";
 
 export interface ReviewProviderProps extends Omit<ThreadSendingProps, "threads" | "keys"> {
-  // Those pending, and what they're to be sent with.
+  // Those in the review, and all those pending, and what they're to be sent with.
   comments: readonly ReviewComment[];
+  pending: readonly ReviewComment[];
   message: string;
   messageTo: Addressee | undefined;
   // What's open, and what opens a file that a group lists.
@@ -84,13 +86,12 @@ interface ReviewingProps extends ReviewProviderProps {
   commented: CommentedRead;
 }
 
+type Shown = Omit<PlacedIn, "writing" | "threads">;
+
 // What shows what's being written.
-interface WritingIn extends Omit<PlacedIn, "writing"> {
-  open: Open | undefined;
-  threads: PullThreads;
+interface WritingIn extends Shown, Pick<ReviewingProps, "open" | "threads" | "onChange"> {
   // What's being written on a line of the file at the path, as its diffs show it.
   commentsIn: (path: string) => Pick<FileComments, "editing">;
-  onChange: ReviewProviderProps["onChange"];
 }
 
 interface Writing {
@@ -116,7 +117,7 @@ function useWriting(
 
   function setAside({ writing, text }: Held): void {
     if ("target" in writing) {
-      onChange(...commentSetAside(comments, writing, text));
+      onChange(...commentSetAside(comments, writtenFor(writing, pageHere(pull)), text));
     } else {
       kept?.onChange(...replySetAside(kept.replies, writing, text));
     }
@@ -142,12 +143,11 @@ function useWriting(
     [kept, pull.read, replying, drafts, box, focus, start],
   );
 
-  const { onLines } = shown.threads;
-
   useFollowedBox(drafts, place, open);
   useSetAside(
     drafts,
-    (isShown) => isNowhere(draft, { ...place, isShown, commentsIn, onLines }),
+    (isShown) =>
+      isNowhere(draft, { ...place, isShown, commentsIn, onLines: shown.threads.onLines }),
     setAside,
   );
 
@@ -164,7 +164,7 @@ function useWriting(
 // another comment's started, the bar restores it, its comments pending again, as for sending it to
 // another agent.
 export function Reviewing({
-  comments,
+  pending,
   onChange,
   listed,
   open,
@@ -186,7 +186,8 @@ export function Reviewing({
   const focus = useContext(KeyboardFocusContext);
   const reveal = useMemo(() => revealer(focus, setRevealing), [focus]);
   const { onLines: pullThreads } = threads;
-  const threadsIn = useMemo(() => threadsByPath(comments, versions), [comments, versions]);
+  const page = pageHere(useContext(PullReadContext));
+  const threadsIn = useMemo(() => threadsByPath(pending, versions), [pending, versions]);
 
   const commentsIn = useMemo(
     () => commentsByPath(pullThreads, threadsIn, editing, versions),
@@ -194,8 +195,8 @@ export function Reviewing({
   );
 
   const changes = useMemo(
-    () => changesOf(comments, editing, versions),
-    [comments, editing, versions],
+    () => changesOf(pending, editing, versions),
+    [pending, editing, versions],
   );
 
   // Before another's written, as only what's written of it changes meanwhile.
@@ -217,7 +218,7 @@ export function Reviewing({
   const { start, goOn, replies } = useWriting(drafting, {
     open,
     threads,
-    comments,
+    comments: pending,
     onChange,
     listed,
     isReadingDiffs,
@@ -233,9 +234,9 @@ export function Reviewing({
   const inOrder = useMemo(
     () => [
       ...visitableReplies(threads.listed, threads.folded, replies.to),
-      ...visitableOf(comments),
+      ...visitableOf(pending),
     ],
-    [comments, visitableOf, threads, replies],
+    [pending, visitableOf, threads, replies],
   );
 
   const visits = useVisits({ listed: inOrder, onOpen });
@@ -248,8 +249,7 @@ export function Reviewing({
   }, [hints, any, others]);
 
   const base = branch?.mergeBase;
-  const { written } = box;
-  const unsaved = useCallback(() => unsavedOf(draft, written()), [draft, written]);
+  const unsaved = useCallback(() => unsavedOf(draft, box.written(), page), [draft, box, page]);
 
   const review = useMemo<Review>(
     () => ({
@@ -262,15 +262,12 @@ export function Reviewing({
       changes,
       revealing,
       onStart: (target, keyed = false) => {
-        start({ target, id: undefined, where: "line", keyed });
+        start(writtenFor({ target, id: undefined, where: "line", keyed }, page));
         setRestorable(undefined);
       },
-      // As it was made, though it's shown on other lines since.
       onEdit: ({ id }, where) => {
-        const comment = comments.find((each) => each.id === id);
-
-        if (comment !== undefined) {
-          start({ target: comment, id, said: comment.body, where });
+        for (const comment of pending.filter((each) => each.id === id)) {
+          start(editOf(comment, where));
         }
       },
       onSave: (text) => {
@@ -278,7 +275,7 @@ export function Reviewing({
           return;
         }
 
-        const change = saved(comments, editing, text);
+        const change = saved(pending, writtenFor(editing, page), text);
 
         drafts.end();
 
@@ -289,7 +286,7 @@ export function Reviewing({
       },
       onDelete: (id) => {
         visits.onVisit(id);
-        onChange(...comments.filter((each) => each.id === id).map(commentDeleted));
+        onChange(...pending.filter((each) => each.id === id).map(commentDeleted));
       },
       onSend: keys.sendComment,
       questions,
@@ -303,7 +300,8 @@ export function Reviewing({
       editing,
       changes,
       revealing,
-      comments,
+      pending,
+      page,
       onChange,
       visits,
       focus,
@@ -326,13 +324,13 @@ export function Reviewing({
         <BesideSidebar hidden={sidebarHidden}>
           <View style={{ flex: 1 }}>{children}</View>
           <ReviewBar
-            comments={comments}
+            pending={pending}
             replies={replies.pending}
             onChange={onChange}
             restorable={restorable}
             onRestore={() => {
               if (restorable !== undefined) {
-                onChange(restored(comments, restorable));
+                onChange(restored(pending, restorable));
                 setRestorable(undefined);
               }
             }}

@@ -176,6 +176,7 @@ const bindings = [
   { place: "reviewItem", command: "show", chords: [right] },
   { place: "reviewItem", command: "edit", chords: [enter] },
   { place: "reviewItem", command: "delete", chords: [backspace] },
+  { place: "reviewItem", command: "send", chords: [send] },
   { place: "reviewItem", command: "discardReview", chords: [shiftBackspace] },
   { place: "threadItem", command: "down", chords: [down] },
   { place: "threadItem", command: "up", chords: [up] },

@@ -103,6 +103,8 @@ export interface ItemKeys extends ItemMoves {
   onEdit: () => void;
   // Deletes it, once confirmed.
   onDelete: () => void;
+  // Asks which agent to send it to, by itself, where the review doesn't send it.
+  onSend?: (() => void) | undefined;
   // Discards the review, once confirmed, where it's listed in that.
   onDiscard: (() => void) | undefined;
 }
@@ -123,19 +125,22 @@ const itemCommands: Record<CommandIn<"reviewItem">, (keys: ItemKeys) => void> = 
   delete: ({ onDelete }) => {
     onDelete();
   },
+  send: ({ onSend }) => {
+    onSend?.();
+  },
   discardReview: ({ onDiscard }) => {
     onDiscard?.();
   },
 };
 
 // Does what the command does with focus on a comment the review lists, or on one of its buttons,
-// which Enter presses, and says whether it did anything.
+// which Enter presses, and says whether it did anything: a letter that does nothing starts the message.
 export function itemCommand(
   command: CommandIn<"reviewItem">,
   own: boolean,
   keys: ItemKeys,
 ): boolean {
-  if (command === "edit" && !own) {
+  if ((command === "edit" && !own) || (command === "send" && keys.onSend === undefined)) {
     return false;
   }
 

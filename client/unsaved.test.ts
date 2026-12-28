@@ -25,13 +25,24 @@ function unsaved(writing: BeingWritten): Unsaved {
 const { unsaved: none } = { unsaved: undefined };
 
 test("what's being written isn't saved where leaving it loses words, and says what's written now", () => {
-  expect(unsavedOf(nothingWritten, "")).toBeUndefined();
-  expect(unsavedOf(writtenOf(comment, ""), "")).toBeUndefined();
-  expect(unsavedOf(writtenOf(edit, "Why?"), "Why?")).toBeUndefined();
-  expect(unsavedOf(writtenOf(comment, "Half a"), "Half a thought")).toStrictEqual({
+  expect(unsavedOf(nothingWritten, "", pullRequest)).toBeUndefined();
+  expect(unsavedOf(writtenOf(comment, ""), "", pullRequest)).toBeUndefined();
+  expect(unsavedOf(writtenOf(edit, "Why?"), "Why?", pullRequest)).toBeUndefined();
+  expect(unsavedOf(writtenOf(comment, "Half a"), "Half a thought", pullRequest)).toStrictEqual({
     writing: comment,
     text: "Half a thought",
   });
+});
+
+test("a comment being written for another pull request than the branch has isn't in the review, and a reply is", () => {
+  const its = { ...comment, pullRequest };
+  const page = "https://github.com/octo/sample/pull/22";
+  const { nowhere } = { nowhere: undefined };
+
+  expect(unsavedOf(writtenOf(its, "Half"), "Half", page)).toBeUndefined();
+  expect(unsavedOf(writtenOf(its, "Half"), "Half", pullRequest)).toBeDefined();
+  expect(unsavedOf(writtenOf(its, "Half"), "Half", nowhere)).toBeDefined();
+  expect(unsavedOf(writtenOf(reply, "Half"), "Half", page)).toBeDefined();
 });
 
 test("the review lists what's being written elsewhere than in it, by what it says now", () => {

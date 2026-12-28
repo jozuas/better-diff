@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { postedSummary, PullPlace } from "../shared/posting";
 import { seenComments } from "../shared/replies";
 import type { Reply } from "../shared/replies";
+import { saidOf } from "../shared/review";
 import type { ReviewComment } from "../shared/review";
 import type { ViewerReview } from "./github-reviews";
 import { attemptOf } from "./review-marker";
@@ -46,6 +47,13 @@ export function hashOf(value: ReviewComment | Reply | string | readonly unknown[
   return versionOf(JSON.stringify(value));
 }
 
+// The hash of a comment or a reply that's pending: the same of a comment whichever pull request it's for, so
+// that one that's posted is known to be, though it's been moved since, or an earlier version of the plugin
+// gave it.
+export function hashOfPending(pending: ReviewComment | Reply): string {
+  return hashOf("path" in pending ? saidOf(pending) : pending);
+}
+
 // The text with its control characters as gh prints them, `^[` for an escape, so that it's the same
 // whether or not it's come through gh, and whichever of them that prints so.
 function printed(text: string): string {
@@ -78,13 +86,20 @@ function sentThread(path: string, line: number | null, start: number | null, bod
 }
 
 export function commentItem(comment: ReviewComment, { path, line, start }: PullPlace): Item {
-  return { kept: hashOf(comment), sent: sentThread(path, line, start?.line ?? null, comment.body) };
+  return {
+    kept: hashOfPending(comment),
+    sent: sentThread(path, line, start?.line ?? null, comment.body),
+  };
 }
 
 export function replyItem(reply: Reply): ReplyItem {
   const { thread, body, resolves: seen } = reply;
 
-  return { kept: hashOf(reply), sent: sentText(body), ...(seen && { resolves: { thread, seen } }) };
+  return {
+    kept: hashOfPending(reply),
+    sent: sentText(body),
+    ...(seen && { resolves: { thread, seen } }),
+  };
 }
 
 // The threads the replies are to resolve, each once, by the last reply to it that is.

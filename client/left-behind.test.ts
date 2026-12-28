@@ -56,7 +56,7 @@ function headings({ groups }: LeftBehind): [string, string[]][] {
 }
 
 function leftOf(state: ReviewState, pull: Pull, replies = [replyOf()]): LeftBehind {
-  return leftBehind({ replies, onChange: () => {} }, state, pull);
+  return leftBehind({ replies, onChange: () => {} }, { ...state, pending: [] }, pull);
 }
 
 test("the review is as it's kept while its message is for the branch's pull request, or an agent, or it isn't known which the branch has", () => {
@@ -245,7 +245,7 @@ test("only the replies are counted, as Paseo's sidebar counts them, and each has
   const state = stateOf({ ...noReview, aside: [{ to: 12, text: "Hm" }] });
   const left = leftOf(state, none, [replyOf({ id: 4 }), replyOf({ id: 9 })]);
 
-  expect(left.replies).toBe(2);
+  expect(left.pending).toBe(2);
   expect(leftPlaces(left.groups.map(({ items }) => items))).toStrictEqual([
     "reply:4",
     "reply:9",
@@ -261,7 +261,7 @@ test("each deletes itself alone", () => {
 
   const { groups } = leftBehind(
     { replies: [replyOf({ id: 4 })], onChange: onReplies },
-    state,
+    { ...state, pending: [] },
     none,
   );
 
@@ -320,8 +320,7 @@ test("one that came late becomes the review's, or is deleted, wherever it's list
 });
 
 test("a screen reader says what each is, and which pull request it's for", () => {
-  expect([leftSaid({ kind: "reply" }, "12"), leftSaid({ kind: "message" }, "7")]).toStrictEqual([
-    "Reply for #12",
-    "Message for #7",
-  ]);
+  expect(
+    (["comment", "reply", "message"] as const).map((kind) => leftSaid({ kind }, "12")),
+  ).toStrictEqual(["Comment for #12", "Reply for #12", "Message for #12"]);
 });

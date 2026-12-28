@@ -4,7 +4,9 @@ import type { RpcInput } from "@getpaseo/plugin";
 
 import { isLeftBehind } from "../shared/aside";
 import type { postReviewRpc, Unpostable } from "../shared/posting";
-import { bodyOf } from "../shared/review";
+import { pullPage } from "../shared/pull-request";
+import { bodyOf, isForAnother, saidOf } from "../shared/review";
+import type { ReviewComment } from "../shared/review";
 import { commentItem, messageItem, replyItem } from "./attempt-contents";
 import { isPosted, isPostedWith } from "./attempts";
 import type { Attempts, Postable, Started } from "./attempts";
@@ -38,35 +40,45 @@ export function saysNothing({ comments, replies, said }: ToPost): boolean {
   return comments.length === 0 && replies.length === 0 && said === "";
 }
 
-type To = Pick<Input["pullRequest"], "number">;
+type To = Pick<Input["pullRequest"], "host" | "repository" | "number">;
 
 // The message that pends to be posted to the pull request with the number: none where it's for another.
 function messageTo({ kept: { review } }: Postable, { number }: To): string {
   return isLeftBehind(review.messageTo, number) ? "" : review.message;
 }
 
-// Whether the comments and the replies all pend as they were given.
+// Whether the two are the same comment, whichever pull request each says it's for, as an earlier version of
+// the view doesn't say.
+function isSame(one: ReviewComment, other: ReviewComment): boolean {
+  return isDeepStrictEqual(saidOf(one), saidOf(other));
+}
+
+// Whether the comments and the replies all pend as they were given, to be posted to the pull request: no
+// comment that's for another does, by what's kept of it, rather than what's given.
 function arePending(
   { kept: { review }, replies: { replies: pending } }: Postable,
   { comments, replies }: ToPost,
+  to: To,
 ): boolean {
+  const page = pullPage(to);
+  const own = review.comments.filter((each) => !isForAnother(each, page));
+
   return (
-    comments.every(({ comment }) =>
-      review.comments.some((each) => isDeepStrictEqual(each, comment)),
-    ) && replies.every((reply) => pending.some((each) => isDeepStrictEqual(each, reply)))
+    comments.every(({ comment }) => own.some((each) => isSame(each, comment))) &&
+    replies.every((reply) => pending.some((each) => isDeepStrictEqual(each, reply)))
   );
 }
 
 // Whether all of it pends as it was given, but that more may have been typed after the message since.
 export function isPending(now: Postable, review: ToPost, to: To): boolean {
-  return arePending(now, review) && messageTo(now, to).startsWith(review.message);
+  return arePending(now, review, to) && messageTo(now, to).startsWith(review.message);
 }
 
 // Whether it still does once it's being posted, however the message has been changed since, unless that's
 // gone, as with a review discarded, or sent to an agent.
 export function isStillPending(now: Postable, review: ToPost, to: To): boolean {
   return (
-    arePending(now, review) && (review.said === "" || bodyOf(messageTo(now, to)) !== undefined)
+    arePending(now, review, to) && (review.said === "" || bodyOf(messageTo(now, to)) !== undefined)
   );
 }
 

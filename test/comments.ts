@@ -14,7 +14,7 @@ import { filePath } from "./file-names";
 import { hunkLines } from "./hunk-lines";
 import { markChange } from "./marks";
 import { mergeBase } from "./merge-base";
-import { branch, keptByBranch, reviewedWorktree, seenThread } from "./review-parts";
+import { branch, commentPull, keptByBranch, reviewedWorktree, seenThread } from "./review-parts";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -81,7 +81,13 @@ export const unfinished = fc.constant(true as const);
 
 const reviewComment: fc.Arbitrary<ReviewComment> = fc
   .record(
-    { ...targetParts, id: fc.integer({ min: 1, max: 20 }), body: commentBody, unfinished },
+    {
+      ...targetParts,
+      id: fc.integer({ min: 1, max: 20 }),
+      body: commentBody,
+      unfinished,
+      pullRequest: commentPull,
+    },
     { requiredKeys: ["path", "side", "line", "id", "body"], noNullPrototype: true },
   )
   .filter(canBe);
@@ -101,11 +107,19 @@ export const reviewChange: fc.Arbitrary<ReviewChange> = fc.oneof(
       id: commentId,
       body: commentBody,
       said: commentBody,
-      instead: commentTarget.map((target) => Object.assign(target, { id: 21 })),
+      instead: fc
+        .record(
+          { ...targetParts, id: fc.constant(21), pullRequest: commentPull },
+          { requiredKeys: ["path", "side", "line", "id"], noNullPrototype: true },
+        )
+        .filter(canBe),
       unfinished,
     },
     { requiredKeys: ["kind", "id", "body"], noNullPrototype: true },
   ),
+  fc
+    .tuple(commentId, commentPull)
+    .map(([id, pullRequest]): ReviewChange => ({ kind: "move", id, pullRequest })),
   fc.record(
     { kind: fc.constant("delete" as const), id: commentId, said: commentBody },
     { requiredKeys: ["kind", "id"], noNullPrototype: true },

@@ -245,11 +245,12 @@ export interface InReview {
 }
 
 // What a comment or a reply that's listed has: what Enter does with it, the button that deletes it,
-// whether a diff shows it, and what it's in, unless that's the sidebar.
+// whether a diff shows it, and it goes to an agent by itself, and what it's in, unless that's the sidebar.
 interface ReviewItem {
   does?: ItemFace["does"];
   button: string;
   shows: boolean;
+  sends?: boolean;
   review: InReview | undefined;
 }
 
@@ -295,9 +296,13 @@ export const hintsIn = {
   ],
   // A comment or a reply that's listed, whose button deletes it, which a diff shows or not: in the
   // review, whose keys work there too, or in the sidebar, where those that work anywhere in the panel do.
-  reviewItem: ({ does = "Edit", button, shows, review }: ReviewItem, mac: boolean): Hint[] => [
+  reviewItem: (
+    { does = "Edit", button, shows, sends = false, review }: ReviewItem,
+    mac: boolean,
+  ): Hint[] => [
     ...keyed("reviewItem", ["edit"], does, mac),
     ...pressing(button, keyed("reviewItem", ["delete"], "Delete", mac)),
+    ...(sends ? keyed("reviewItem", ["send"], "Send to agent", mac) : []),
     ...(review?.submits ?? []),
     ...keyed("reviewItem", ["down", "up"], "Move", mac),
     ...(shows ? keyed("reviewItem", ["show"], "Diff", mac) : []),

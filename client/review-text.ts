@@ -15,10 +15,12 @@ export interface PendingContents {
   replies: readonly Reply[];
 }
 
-// What's said of what's pending, beside it, and whether that's to be looked at.
+// What's said of what's pending, beside it, and whether that's to be looked at, and whether it's all there
+// is to say, though nothing can be posted, as the pull request's conversation is locked.
 export interface Note {
   said: string;
   isWarning: boolean;
+  isAll?: true;
 }
 
 // What's said of a comment whose line none of its file's diffs has now, nor anything in its place, as it's
@@ -75,9 +77,9 @@ export function pendingAre(
 // What the button that opens the review says: how many comments and replies are pending, if any is, as the
 // workspace's row in Paseo's sidebar does, those written for other pull requests among them.
 export function reviewLabel(
-  contents: PendingContents & { left: Pick<LeftBehind, "replies"> },
+  contents: PendingContents & { left: Pick<LeftBehind, "pending"> },
 ): string {
-  const pending = pendingCount(contents) + contents.left.replies;
+  const pending = pendingCount(contents) + contents.left.pending;
 
   return pending === 0 ? "Review" : `Review (${pending})`;
 }
@@ -197,16 +199,14 @@ export function keptSaid(writing: BeingWritten): string {
 }
 
 // Where the box says what's written goes, with what there is to say of where the comment does on the pull
-// request, if anything: that it's nowhere, as its line is gone, or else that nothing can be posted, as the
-// pull request is locked, or what there is.
+// request, if anything: that it's nowhere, as its line is gone, or on another, or else that nothing can be
+// posted, as the pull request is locked, or what there is.
 export function goesSaid(
   said: Pick<EditorSaid, "goes" | "locked">,
   written: Note | undefined,
   read: Parameters<typeof isLockedOut>[0],
 ): string | undefined {
-  return isLockedOut(read) && written?.said !== goneSaid
-    ? said.locked
-    : (written?.said ?? said.goes);
+  return isLockedOut(read) && written?.isAll !== true ? said.locked : (written?.said ?? said.goes);
 }
 
 // What the box a comment is written in says, by the branch's pull request, if it has one, and whose it is,
