@@ -65,8 +65,8 @@ export function toComment({ focus, back = focus }: ShownComment, isBack: boolean
   (isBack ? back : focus)();
 }
 
-// Moves focus to the bar, if there's one, and shows it.
-export function moveTo(stop: Stop | undefined): void {
+// Moves focus to the bar, or to anything else, if there's one, and shows it, where it's in a view.
+export function moveTo(stop: Pick<ShownComment, "focus" | "show"> | undefined): void {
   stop?.focus();
-  stop?.show();
+  stop?.show?.();
 }

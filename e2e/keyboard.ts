@@ -48,6 +48,28 @@ export function changeTwoTallHunks(repository: string): void {
   );
 }
 
+// Commits `a.txt` as 100 lines, then adds 8 after line 10, changes line 30, and adds 40 after line 60,
+// which makes three hunks, the last taller than the view.
+export function changeThreeHunks(repository: string): void {
+  const lines = numbered("line", 100);
+
+  writeFile(repository, "a.txt", `${lines.join("\n")}\n`);
+  commitAll(repository);
+  writeFile(
+    repository,
+    "a.txt",
+    `${[
+      ...lines.slice(0, 10),
+      ...numbered("first", 8),
+      ...lines.slice(10, 29),
+      "second",
+      ...lines.slice(30, 60),
+      ...numbered("third", 40),
+      ...lines.slice(60),
+    ].join("\n")}\n`,
+  );
+}
+
 // Writes the file as lines from "<name> 1" to "<name> 60", which makes a diff taller than the view.
 export function writeLong(repository: string, path: string, name: string): void {
   writeFile(repository, path, `${numbered(name, 60).join("\n")}\n`);

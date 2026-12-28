@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { addSidebar, crossing, recorded } from "../test/keyboard-focus";
+import { addSidebar, crossing, recorded, shown } from "../test/keyboard-focus";
 import { fileBar, modeBar } from "./focus";
 import type { BarAt, KeyboardFocus } from "./focus";
 import { fallsBack } from "./focus-held";
@@ -19,7 +19,7 @@ function actedOn(focus: KeyboardFocus, add: (...places: BarAt[]) => (() => void)
   };
 }
 
-test("once an action is done, focus moves to the hunk that takes the place of the one it ran on, without showing it, and only once", () => {
+test("once an action is done, focus moves to the hunk that takes the place of the one it ran on, and shows it, and only once", () => {
   const { done, focus, add } = recorded();
 
   actedOn(focus, add)(
@@ -34,7 +34,7 @@ test("once an action is done, focus moves to the hunk that takes the place of th
   focus.settle(false, true);
   focus.settle(false, true);
 
-  expect(done).toStrictEqual(["focus 1,0"]);
+  expect(done).toStrictEqual(shown([1, 0]));
 });
 
 test("focus moves nowhere while the action is busy, though the hunk is still shown", () => {
@@ -54,7 +54,7 @@ test("focus moves nowhere while the action is busy, though the hunk is still sho
 
   focus.settle(false, true);
 
-  expect(done).toStrictEqual(["focus 0,0"]);
+  expect(done).toStrictEqual(shown([0, 0]));
 });
 
 test("once the action was on the last hunk, focus moves to the one now last", () => {
@@ -70,7 +70,7 @@ test("once the action was on the last hunk, focus moves to the one now last", ()
   );
   focus.settle(false, true);
 
-  expect(done).toStrictEqual(["focus 0,1"]);
+  expect(done).toStrictEqual(shown([0, 1]));
 });
 
 test("once an action runs from a file's bar or its mode change's, focus moves to the first hunk of the file that takes its place, or the bar of one shown without hunks", () => {
@@ -83,7 +83,7 @@ test("once an action runs from a file's bar or its mode change's, focus moves to
   focus.addStop({ ...stop([1, fileBar]), bare: true });
   focus.settle(false, true);
 
-  expect(done).toStrictEqual(["focus 0,0", "focus 0,0"]);
+  expect(done).toStrictEqual([...shown([0, 0]), ...shown([0, 0])]);
 });
 
 test("focus moves on to the bar of a file shown without hunks, and not to that of a file whose diff isn't read yet", () => {
@@ -94,7 +94,7 @@ test("focus moves on to the bar of a file shown without hunks, and not to that o
   focus.hold([0, 0]);
   focus.settle(false, true);
 
-  expect(done).toStrictEqual(["focus 1,-2"]);
+  expect(done).toStrictEqual(shown([1, fileBar]));
 });
 
 test("focus stays where it is once something has it, and the place is let go", () => {
@@ -122,7 +122,7 @@ test("the place stays held while the view shows no hunk, nor bar of a file shown
   add([0, 0], [0, 1]);
   focus.settle(false, true);
 
-  expect(done).toStrictEqual(["focus 0,0"]);
+  expect(done).toStrictEqual(shown([0, 0]));
 });
 
 test("once an action leaves the view empty, focus moves to the sidebar, and only once the action's done, with nothing having focus", () => {
@@ -163,7 +163,7 @@ test("a place after every hunk holds the last", () => {
   focus.hold([1, 0]);
   focus.settle(false, true);
 
-  expect(done).toStrictEqual(["focus 0,1"]);
+  expect(done).toStrictEqual(shown([0, 1]));
 });
 
 test("focus waits to move on while a place is held, until the action settles, and not before one is", () => {

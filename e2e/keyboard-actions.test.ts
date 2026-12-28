@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import {
   commitAll,
   makeExecutable,
@@ -7,7 +9,16 @@ import {
   writeFile,
 } from "../test/repository";
 import { expect, test } from "./fixtures";
-import { changeTwoHunks, fileBar, hunkBar, modeBar, staged, status, writeLong } from "./keyboard";
+import {
+  changeThreeHunks,
+  changeTwoHunks,
+  fileBar,
+  hunkBar,
+  modeBar,
+  staged,
+  status,
+  writeLong,
+} from "./keyboard";
 import { button, group, line, openFile } from "./panel";
 
 test("Enter in a hunk's bar stages the hunk, and focus moves on to the hunk that takes its place, or else the last, or the next file's first once the file has none left, so Enter stages one hunk after another", async ({
@@ -36,6 +47,52 @@ test("Enter in a hunk's bar stages the hunk, and focus moves on to the hunk that
 
   await expect(hunkBar(page, "b.txt")).toBeHidden();
   expect(status(repository)).toBe("M  a.txt\nM  b.txt\n");
+});
+
+// Stages the second of three hunks, far down the view, from its bar, and expects the one after it to have
+// focus, and to show from its start, and then to be what Enter stages.
+async function stageFarDown(page: Page, repository: string): Promise<void> {
+  await line(page, "second").click();
+  await expect(hunkBar(page, "a.txt", 2)).toBeFocused();
+  await expect(line(page, "third 15")).not.toBeInViewport();
+  await page.keyboard.press("Enter");
+
+  await expect(line(page, "second")).toHaveCount(0);
+  await expect(hunkBar(page, "a.txt", 2)).toBeFocused();
+  await expect(line(page, "line 58")).toBeInViewport();
+  await expect(line(page, "third 15")).toBeInViewport();
+
+  await page.keyboard.press("Enter");
+
+  await expect.poll(() => staged(repository)).toContain("+third 40");
+  expect(staged(repository)).not.toContain("+first 1");
+}
+
+test("once Enter has staged a hunk far down the view, the one focus moves on to shows from its start", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeThreeHunks(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await stageFarDown(page, repository);
+});
+
+test("once Enter has staged a hunk, the one focus moves on to shows from its start while the entire file shows too", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeThreeHunks(repository);
+
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await line(page, "first 1").hover();
+  await button(page, "Show entire file").first().click();
+  await expect(line(page, "line 45")).toHaveCount(1);
+  await stageFarDown(page, repository);
 });
 
 test("once the open file's group has no file left, Enter moves focus on to the first hunk of the first file of a group below, so Enter stages one file after another from MODIFIED to UNTRACKED and then to STAGED", async ({

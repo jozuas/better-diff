@@ -81,7 +81,7 @@ test("once an action's done, focus moves on to no part of what's over the diffs"
   remove?.();
   focus.settle(false, true);
 
-  expect(done).toStrictEqual(["focus 0,1"]);
+  expect(done).toStrictEqual(shown([0, 1]));
 });
 
 test("→ on the pull request's bar moves focus to the first part of its overview, whichever bars are under it, at once while the view shows all the branch's commits, or else once it does, and only once", () => {
