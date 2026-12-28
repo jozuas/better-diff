@@ -91,6 +91,31 @@ test("the lines selected stay selected as an agent changes the file above them, 
   expect(changedIn(staged(repository))).toStrictEqual(["a 20 changed", "a 101 changed"]);
 });
 
+test("in a group's view, the lines selected stay selected as the file above theirs is staged elsewhere, and Enter then stages only them", async ({
+  app,
+  page,
+  repository,
+}) => {
+  writeFile(repository, "0.txt", "0\n");
+  changeLines(repository, [100, 101]);
+  writeFile(repository, "0.txt", "changed 0\n");
+
+  await app.openPanel();
+  await button(page, "MODIFIED FILES (2)").click();
+  await selectLines(page, "a 101 changed");
+  runGit(repository, ["add", "0.txt"]);
+
+  await expect(line(page, "changed 0")).toBeHidden();
+  await expect.poll(selectionOf(page)).toStrictEqual(["a 101 changed"]);
+  await expect(selectionBar(page)).toBeVisible();
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+
+  await page.keyboard.press("Enter");
+
+  await expect(selectionBar(page)).toBeHidden();
+  expect(changedIn(staged(repository))).toStrictEqual(["a 101 changed"]);
+});
+
 test("once an agent changes the hunk with focus, focus stays on its bar, with none of its lines selected, and Enter right then does nothing, as it was meant for the hunk as it was", async ({
   app,
   page,

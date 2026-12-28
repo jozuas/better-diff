@@ -293,7 +293,7 @@ function GroupFiles({
                         expanded={expandedDiff(shown.path)}
                         view={view}
                         fileIndex={index}
-                        selection={selectedOf(selection, index)}
+                        selection={selectedOf(selection, shown.path)}
                         sideBySide={sideBySide}
                         barsBelow={barHeight}
                         onHunkRun={onHunkRun}

@@ -25,6 +25,7 @@ import type { PointedHunk } from "./pointed";
 import type { LineWindow } from "./rendering";
 import { hunkMark } from "./reveal";
 import type { FoldOver, RunLines } from "./runs";
+import { knownMark } from "./selected-lines";
 import { fileId, hunkId, lineId, otherHunk, selectedInHunk } from "./selection";
 import type { LineRange } from "./selection";
 import type { Focus } from "./side-by-side";
@@ -287,7 +288,7 @@ export function HunkArea({
       style={styles.spaced}
       theme={theme}
     >
-      <View nativeID={hunkId(container, index)} dataSet={{ known: name }} />
+      <View nativeID={hunkId(container, index)} dataSet={knownMark(open.path, name)} />
       <HunkLines
         hunk={hunk}
         index={index}

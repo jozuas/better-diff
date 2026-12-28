@@ -17,13 +17,22 @@ declare const document: { querySelector: (selectors: string) => PageElement | nu
 
 declare const CSS: { escape: (identifier: string) => string };
 
-// The lines, with what their hunk is known by, as it's marked on the page.
-function inKnownHunk(view: string, range: LineRange): SelectedLines | undefined {
-  const id = hunkId(fileId(view, range.file), range.hunk);
-  const marked = Platform.OS === "web" ? document.querySelector(`#${CSS.escape(id)}`) : null;
-  const hunk = marked?.dataset["known"];
+// What marks a hunk's lines, at their top: the path of its file, and what it's known by.
+export function knownMark(path: string, name: string): Record<"path" | "known", string> {
+  return { path, known: name };
+}
 
-  return hunk === undefined ? undefined : { range, hunk };
+// The lines, with what their file and hunk are known by, as they're marked on the page.
+function inKnownHunk(
+  view: string,
+  { file, hunk, first, last }: LineRange,
+): SelectedLines | undefined {
+  const id = hunkId(fileId(view, file), hunk);
+  const marked = Platform.OS === "web" ? document.querySelector(`#${CSS.escape(id)}`) : null;
+  const path = marked?.dataset["path"];
+  const known = marked?.dataset["known"];
+
+  return path === undefined || known === undefined ? undefined : { path, hunk: known, first, last };
 }
 
 // The lines of the diffs in the element with the id `view` that the page's text selection touches. It

@@ -99,20 +99,14 @@ export function selectedRange(
     : { file: kept.file, hunk: kept.hunk, first: Math.min(...indices), last: Math.max(...indices) };
 }
 
-function sameRange(range: LineRange, other: LineRange): boolean {
-  return (
-    range.file === other.file &&
-    range.hunk === other.hunk &&
-    range.first === other.first &&
-    range.last === other.last
-  );
-}
-
-// The lines selected, and what the hunk they're in was known by then, by which it's found again once it's
-// elsewhere, unless its lines are others by then.
+// The lines selected, from the first to the last, by their indices in their hunk, and what that and its
+// file were known by then, by which they're found again once they're elsewhere: the hunk by its name,
+// which is another once its lines are, and the file by its path.
 export interface SelectedLines {
-  range: LineRange;
+  path: string;
   hunk: string;
+  first: number;
+  last: number;
 }
 
 // What's selected now: what was before if that's the same.
@@ -123,17 +117,18 @@ export function selectedLines(
   return before !== undefined &&
     now !== undefined &&
     before.hunk === now.hunk &&
-    sameRange(before.range, now.range)
+    before.first === now.first &&
+    before.last === now.last
     ? before
     : now;
 }
 
-// The selected lines, if they're of the view's file at the index.
+// The selected lines, if they're of the file at the path.
 export function selectedOf(
   selected: SelectedLines | undefined,
-  file: number,
+  path: string,
 ): SelectedLines | undefined {
-  return selected?.range.file === file ? selected : undefined;
+  return selected?.path === path ? selected : undefined;
 }
 
 // The selected lines, where the hunk they're in is by now, of those the view's file at the index shows,
@@ -147,9 +142,10 @@ export function selectedIn(
     return undefined;
   }
 
+  const { first, last } = selected;
   const hunk = hunks.indexOf(selected.hunk);
 
-  return hunk === -1 ? undefined : { ...selected.range, file, hunk };
+  return hunk === -1 ? undefined : { file, hunk, first, last };
 }
 
 // The range, on the side with focus, in a side-by-side view.

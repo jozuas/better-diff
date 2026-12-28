@@ -1,33 +1,32 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
+import { filePath } from "../test/file-names";
 import { selectedIn, selectedLines, selectedOf } from "./selection";
 import type { SelectedLines } from "./selection";
 
 const names = ["a", "b", "c", "d"];
 
-// Lines selected in one of a view's files, of a hunk known by one of the names.
+// Lines selected in a hunk known by one of the names.
 const selection: fc.Arbitrary<SelectedLines> = fc.record({
-  range: fc.record({
-    file: fc.nat(2),
-    hunk: fc.nat(3),
-    first: fc.nat(3),
-    last: fc.nat(3),
-  }),
+  path: filePath,
   hunk: fc.constantFrom(...names),
+  first: fc.nat(3),
+  last: fc.nat(3),
 });
 
-test("the lines selected are those of the hunk they were selected in, wherever it is by now", () => {
+test("the lines selected are those of the hunk they were selected in, wherever it is by now, and its file in the view", () => {
   fc.assert(
     fc.property(
       selection,
       fc.nat(2),
       fc.shuffledSubarray(names, { minLength: 4 }),
       (selected, file, hunks) => {
+        const { hunk, first, last } = selected;
         const range = selectedIn(selected, file, hunks);
 
-        expect(hunks.filter((_, index) => index === range?.hunk)).toStrictEqual([selected.hunk]);
-        expect({ ...range, hunk: selected.range.hunk }).toStrictEqual({ ...selected.range, file });
+        expect(hunks.filter((_, index) => index === range?.hunk)).toStrictEqual([hunk]);
+        expect({ ...range, hunk }).toStrictEqual({ file, hunk, first, last });
       },
     ),
   );
@@ -39,35 +38,34 @@ test("no lines are selected of a file that hasn't the hunk they were selected in
       const others = hunks.filter((name) => name !== selected.hunk);
 
       expect(selectedIn(selected, file, others)).toBeUndefined();
+      expect(selectedIn(undefined, file, hunks)).toBeUndefined();
     }),
   );
-  expect(selectedIn(undefined, 0, names)).toBeUndefined();
 });
 
-test("the lines selected are of one of the view's files", () => {
+test("the lines selected are of the file at their path, wherever it is in the view", () => {
   fc.assert(
-    fc.property(selection, (selected) => {
-      const files = [0, 1, 2].filter((file) => selectedOf(selected, file) === selected);
+    fc.property(selection, fc.uniqueArray(filePath), (selected, paths) => {
+      const others = paths.filter((path) => path !== selected.path);
 
-      expect(files).toStrictEqual([selected.range.file]);
-      expect(selectedOf(selected, 3)).toBeUndefined();
-      expect(selectedOf(undefined, selected.range.file)).toBeUndefined();
+      expect(selectedOf(selected, selected.path)).toBe(selected);
+      expect(others.filter((path) => selectedOf(selected, path) !== undefined)).toStrictEqual([]);
+      expect(selectedOf(undefined, selected.path)).toBeUndefined();
     }),
   );
 });
 
-const lines: SelectedLines = { range: { file: 0, hunk: 1, first: 2, last: 4 }, hunk: "b" };
+const lines: SelectedLines = { path: "a.txt", hunk: "b", first: 2, last: 4 };
 
 const others: SelectedLines[] = [
-  { ...lines, range: { ...lines.range, file: 1 } },
-  { ...lines, range: { ...lines.range, hunk: 0 } },
-  { ...lines, range: { ...lines.range, first: 3 } },
-  { ...lines, range: { ...lines.range, last: 3 } },
+  { ...lines, path: "b.txt", hunk: "c" },
   { ...lines, hunk: "c" },
+  { ...lines, first: 3 },
+  { ...lines, last: 3 },
 ];
 
 test("what's selected stays the same while the selection touches the same lines of the same hunk", () => {
-  expect(selectedLines(lines, { ...lines, range: { ...lines.range } })).toBe(lines);
+  expect(selectedLines(lines, { ...lines })).toBe(lines);
 });
 
 test("what's selected is what the selection touches now once it touches others, or did none before, and nothing once it touches none", () => {
