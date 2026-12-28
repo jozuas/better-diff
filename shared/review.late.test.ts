@@ -22,6 +22,21 @@ test("a message typed over one that isn't the review's any more is kept beside t
   ).toStrictEqual({ ...since, late: [{ text: "Thanks." }, { text: "Fix.", to: 12 }] });
 });
 
+test("a message is kept beside the review's whatever it says it was typed over, other than what that says", () => {
+  fc.assert(
+    fc.property(
+      commentBody.filter((said) => said !== since.message),
+      (said) => {
+        expect(changedBy(since, [typed("Thanks.", said)])).toStrictEqual({
+          ...since,
+          late: [late],
+        });
+      },
+    ),
+    { examples: [["undefined"]] },
+  );
+});
+
 test("a message typed over one that isn't the review's any more is its own where it has none by then", () => {
   expect(changedBy(noReview, [typed("Thanks.", "Hm")])).toStrictEqual({
     ...noReview,
@@ -55,6 +70,12 @@ test("a message typed on once it came late goes on in the one beside the review'
   expect(changedBy(both, [typed(" ", "Thanks.")])).toStrictEqual(one);
   expect(changedBy(both, [typed(since.message, "Thanks.")])).toStrictEqual(one);
   expect(changedBy({ ...since, late: [late] }, [typed("", "Thanks.")])).toStrictEqual(since);
+});
+
+test("a message that came late, for nobody that's known, is typed on by a client that says whom it's for", () => {
+  expect(
+    changedBy({ ...since, late: [{ text: "Thanks." }] }, [typed("Thanks. Two", "Thanks.")]),
+  ).toStrictEqual({ ...since, late: [{ text: "Thanks. Two" }] });
 });
 
 test("a message typed on once it's been set aside, as another was started for another pull request, goes on there", () => {

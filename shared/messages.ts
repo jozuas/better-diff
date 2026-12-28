@@ -127,8 +127,8 @@ export function settingAside(current: Review, { to }: { to: number }): Review {
 // The review with the message that was set aside for the pull request with the number as its own, unless it
 // has one, but for one for another pull request, which is set aside.
 export function takingBack(current: Review, { to }: { to: number }): Review {
-  const { messageTo, aside: before = [] } = current;
-  const back = asideFor(before, to);
+  const { messageTo } = current;
+  const back = asideFor(besideOf(current).aside, to);
   const left = isLeftBehind(messageTo, to) ? settingAside(current, { to: messageTo }) : current;
 
   if (back === undefined || bodyOf(left.message) !== undefined) {

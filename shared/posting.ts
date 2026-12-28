@@ -32,6 +32,7 @@ const unpostable = z.enum([
   "unpushed",
   "rewritten",
   "changed",
+  // Stryker disable next-line StringLiteral: only the client gives it, so no answer of the server's is read with it.
   "merged",
   "notInBase",
   "outside",

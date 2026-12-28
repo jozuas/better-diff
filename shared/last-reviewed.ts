@@ -37,10 +37,10 @@ function firstSent(one: ReviewedWorktree, other: ReviewedWorktree): number {
 // The one that counts on the branch, or while none is checked out: the later of the branch's own and the
 // one that's of none.
 export function reviewedLastOn(
-  { reviewed, reviewedOn }: LastReviews,
+  { reviewed, reviewedOn = {} }: LastReviews,
   branch: string | null,
 ): LastReviewed {
-  const own = branch === null ? undefined : reviewedOn?.[branch];
+  const own = Object.entries(reviewedOn).find(([each]) => each === branch)?.[1];
   const either = [reviewed, own].filter((one) => one !== undefined);
 
   return either.toSorted(firstSent).at(-1) ?? "none";
