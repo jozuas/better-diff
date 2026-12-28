@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -10,6 +13,7 @@ import type { Opened } from "../test/github-asking";
 import { reading } from "../test/pull-request-read";
 import type { WorkspaceRead } from "../test/pull-request-read";
 import { timeout } from "../test/repository";
+import { withVariable } from "../test/variables";
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -186,24 +190,29 @@ test(
   timeout,
 );
 
+const branch = "ada/fix-login";
+
+// Has Paseo have made the worktree from the first pull request, checked out as that branch.
+function madeForFirst(directory: string): void {
+  keepForPaseo(
+    directory,
+    JSON.stringify({
+      version: 2,
+      changeRequestLookupTarget: {
+        headRef: "fix-login",
+        changeRequestNumber: 1,
+        localBranchName: branch,
+      },
+    }),
+  );
+}
+
 test("the pull request Paseo made the worktree from stays the branch's, though Paseo gives another first, and not while it's checked out as another branch", async () => {
   await withPull(async (opened) => {
     const { repository: directory } = opened;
 
     openOthers(opened);
-    keepForPaseo(
-      directory,
-      JSON.stringify({
-        version: 2,
-        changeRequestLookupTarget: {
-          headRef: "fix-login",
-          changeRequestNumber: 1,
-          localBranchName: "ada/fix-login",
-        },
-      }),
-    );
-
-    const branch = "ada/fix-login";
+    madeForFirst(directory);
 
     await expect(reading().read(giving(2, { directory, branch }))).resolves.toMatchObject({
       pullRequest: { number: 1, branch, base: "main" },
@@ -218,17 +227,53 @@ test("the pull request Paseo made the worktree from stays the branch's, though P
   });
 });
 
-test("a pull request of another branch, as once this one's pushed there, takes the place of one that's open", async () => {
-  await withPull(async ({ github, repository: directory }) => {
+test("one that took that one's place stays the branch's too, though Paseo gives another", async () => {
+  await withPull(async (opened) => {
+    const { github, repository: directory, url } = opened;
+    const { read } = reading();
+    const given = { directory, branch };
+
+    openOthers(opened, 2);
+    madeForFirst(directory);
+    github.change(url, { state: "CLOSED" });
+    await read(giving(2, given));
+
+    const { pullRequest, before } = await read(giving(3, given));
+
+    expect(pullRequest).toMatchObject({ number: 2 });
+    expect(numbers(before)).toStrictEqual([1]);
+  });
+});
+
+test("whether Paseo made the worktree from one is read only where it says which directory that is, as git would run elsewhere without one", async () => {
+  await withPull(async ({ repository: directory }) => {
+    const trace = join(directory, "trace");
+
+    await withVariable("GIT_TRACE", trace, async () => {
+      await reading().read(giving(1));
+
+      expect(existsSync(trace)).toBe(false);
+
+      await reading().read(giving(1, { directory }));
+
+      expect(existsSync(trace)).toBe(true);
+    });
+  });
+});
+
+test("a pull request of another branch, as once this one's pushed there, takes the place of one that's open, though others are open from its branch, and GitHub has only just been asked", async () => {
+  await withPull(async (opened) => {
+    const { github, repository: directory } = opened;
     const { read } = reading();
     const { pullRequest } = await read(giving(1));
 
-    branchAt(directory, "next");
+    openOthers(opened);
     branchAt(directory, "other");
-    github.open({ directory, head: "other", base: "next", number: 2 });
+    github.open({ directory, head: "other", base: "next", number: 3 });
 
-    await expect(read(giving(2))).resolves.toMatchObject({
-      pullRequest: { number: 2 },
+    await expect(read(giving(2))).resolves.toMatchObject({ pullRequest, before: [] });
+    await expect(read(giving(3))).resolves.toMatchObject({
+      pullRequest: { number: 3 },
       before: [pullRequest],
     });
   });

@@ -119,6 +119,26 @@ test.each([
   },
 );
 
+test.each([
+  ["Paseo hasn't read the worktree's git state", {}],
+  [
+    "another branch, which has none, is checked out",
+    { gitRuntime: { currentBranch: "other" }, githubRuntime: hasNone },
+  ],
+])("the pull request a branch had stays kept while %s", async (_, meanwhile) => {
+  const { read } = reading();
+  const { pullRequest } = await read({ gitRuntime, githubRuntime: { pullRequest: open } });
+
+  await expect(read(meanwhile)).resolves.toMatchObject({
+    pullRequest: null,
+    before: [pullRequest],
+  });
+  await expect(read({ gitRuntime, githubRuntime: signedOut })).resolves.toMatchObject({
+    pullRequest,
+    isKept: true,
+  });
+});
+
 test("the pull request kept while Paseo can't ask is the workspace's and the branch's own, and as it last gave it, even where that's closed", async () => {
   const { read } = reading();
   const found = { gitRuntime, githubRuntime: { pullRequest: open } };
