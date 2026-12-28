@@ -8,6 +8,7 @@ import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 import type { changesRpc } from "../shared/changes";
 import type { RepositoryKind } from "../shared/diff";
 import { git } from "./git";
+import type { Extras } from "./git";
 import { groupsOf, repositoriesOf } from "./grouping";
 import { askedOnce, gitPathOf } from "./repository";
 import { branchOf, headOf, unmergedOf } from "./status-fields";
@@ -213,8 +214,7 @@ export interface Status {
 
 export async function statusOf(
   directory: string,
-  index?: string,
-  signal?: AbortSignal,
+  extras: Pick<Extras, "index" | "signal" | "ran"> = {},
 ): Promise<Status> {
   // With the branch checked out and the commit HEAD is at, which the version changes with, and
   // without how far the branch is from its upstream, which takes git long to count.
@@ -223,7 +223,7 @@ export async function statusOf(
     "status",
     ["--porcelain=v2", "--untracked-files=all", "--branch", "--no-ahead-behind"],
     [],
-    { index, signal },
+    extras,
   );
 
   const output = status.toString();
@@ -256,7 +256,7 @@ async function pairsOf(directory: string, entries: readonly Entry[]): Promise<Ma
   );
 
   const paired = await withIntentToAdd(directory, [...untracked], async (index) => {
-    const { entries: status } = await statusOf(directory, index);
+    const { entries: status } = await statusOf(directory, { index });
 
     return status;
   });

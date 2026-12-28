@@ -8,6 +8,7 @@ import type { versionRpc, watchRpc } from "../shared/changes";
 import { changesVersion, statsOf, statusOf } from "./changes";
 import type { Entry, Status } from "./changes";
 import { commitsVersion, comparedSources } from "./comparison";
+import type { Extras } from "./git";
 import { pushTo, subscribe } from "./subscribers";
 import { watchRepository } from "./watch";
 
@@ -50,9 +51,12 @@ async function versionsFrom(directory: string, status: Status): Promise<Versions
   };
 }
 
-// The versions now. git status stops once the signal says to.
-async function versionsOf(directory: string, signal?: AbortSignal): Promise<Versions> {
-  const versions = await versionsFrom(directory, await statusOf(directory, undefined, signal));
+// The versions now. git status stops once the signal says to, and how long it ran is told.
+async function versionsOf(
+  directory: string,
+  extras?: Pick<Extras, "signal" | "ran">,
+): Promise<Versions> {
+  const versions = await versionsFrom(directory, await statusOf(directory, extras));
 
   return versions;
 }
@@ -76,8 +80,8 @@ export function watchChanges(
   const leave = subscribe(
     directory,
     {
-      check: async (stop) => {
-        const { version, commits } = await versionsOf(directory, stop);
+      check: async (stop, ran) => {
+        const { version, commits } = await versionsOf(directory, { signal: stop, ran });
 
         return JSON.stringify([version, commits]);
       },

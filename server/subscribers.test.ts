@@ -116,7 +116,7 @@ test("checks as soon as told of a change, but no sooner than a second after the 
   expect(watched.starts()).toStrictEqual([0, 1010, 5000]);
 });
 
-test("after a slow check, waits ten times as long as it took before a check it's told to make, and a second before one for a new subscriber", async () => {
+test("after a slow git status, waits ten times as long as it ran before a check it's told to make, and a second before one for a new subscriber", async () => {
   const watched = thing(200);
   const first = watched.subscribe();
 
@@ -137,11 +137,27 @@ test("after a slow check, waits ten times as long as it took before a check it's
   expect(watched.starts()).toStrictEqual([0, 2200, 3400]);
 });
 
+test("a check that waits for what else the plugin does, as while several panels open, puts off the next one it's told to make no longer than git status ran for it does", async () => {
+  const watched = thing(600, "tells", 0, 150);
+  const subscription = watched.subscribe();
+
+  await pass(700);
+  watched.set("2");
+  watched.changed();
+  await pass(2100);
+
+  expect(watched.starts()).toStrictEqual([0, 2100]);
+  expect(toldTo(subscription)).toStrictEqual([
+    ["1", 600],
+    ["2", 2700],
+  ]);
+});
+
 test.each([
   [10, [0, 1010, 2020, 3030, 4040]],
   [200, [0, 2200, 4400]],
 ])(
-  "where nothing tells of changes, checks a second after the last check, or ten times as long as it took, after %ims checks",
+  "where nothing tells of changes, checks a second after the last check, or ten times as long as git status ran, after %ims of it",
   async (took, starts) => {
     const watched = thing(took, "fails");
 

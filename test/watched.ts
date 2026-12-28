@@ -70,9 +70,15 @@ export interface Thing {
 // How its listener does: tells of changes when the test says, fails to, or throws as it starts.
 export type Listens = "tells" | "fails" | "throws";
 
-// Something to watch, whose checks take `took` milliseconds each, and whose listener takes
-// `starts` milliseconds to start, and listens as `listens` says. Times are from when it's made.
-export function thing(took: number, listens: Listens = "tells", starts = 0): Thing {
+// Something to watch, whose checks take `took` milliseconds each, for `ran` of which git status
+// runs, and whose listener takes `starts` milliseconds to start, and listens as `listens` says.
+// Times are from when it's made.
+export function thing(
+  took: number,
+  listens: Listens = "tells",
+  starts = 0,
+  ran: number = took,
+): Thing {
   const key = randomUUID();
   const origin = performance.now();
   const checks: Check[] = [];
@@ -88,7 +94,7 @@ export function thing(took: number, listens: Listens = "tells", starts = 0): Thi
   }
 
   const watched: Watched = {
-    check: async (stop) => {
+    check: async (stop, tellRan) => {
       const found = version;
       const fails = failing;
       const hangs = hanging;
@@ -117,6 +123,7 @@ export function thing(took: number, listens: Listens = "tells", starts = 0): Thi
       });
       check.ended = now();
       check.endedOrder = nextInOrder();
+      tellRan(ran);
 
       if (fails) {
         check.failed = true;

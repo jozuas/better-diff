@@ -17,15 +17,30 @@ afterEach(() => {
 // How a thing's checks and listening go.
 interface Setup {
   took: number;
+  // How long git status runs for each.
+  ran: number;
   listens: Listens;
   starts: number;
 }
 
-const setup: fc.Arbitrary<Setup> = fc.record({
-  took: fc.integer({ min: 1, max: 300 }),
-  listens: fc.constantFrom<Listens>("tells", "fails", "throws"),
-  starts: fc.integer({ min: 0, max: 3000 }),
-});
+const times: fc.Arbitrary<Pick<Setup, "took" | "ran">> = fc
+  .integer({ min: 1, max: 300 })
+  .chain((took) =>
+    fc.record({
+      took: fc.constant(took),
+      ran: fc.oneof(fc.constant(took), fc.integer({ min: 0, max: took })),
+    }),
+  );
+
+const setup: fc.Arbitrary<Setup> = fc
+  .tuple(
+    times,
+    fc.record({
+      listens: fc.constantFrom<Listens>("tells", "fails", "throws"),
+      starts: fc.integer({ min: 0, max: 3000 }),
+    }),
+  )
+  .map(([{ took, ran }, { listens, starts }]) => ({ took, ran, listens, starts }));
 
 // What a step does to a thing: a subscriber comes, one of those there leaves, its version changes,
 // which its listener tells of or not, the checks that start from then fail or hang, or not, or its
@@ -91,7 +106,7 @@ interface Log {
 function logOf(each: Setup): Log {
   return {
     setup: each,
-    thing: thing(each.took, each.listens, each.starts),
+    thing: thing(each.took, each.listens, each.starts, each.ran),
     version: 1,
     subscriptions: [],
     changes: [],
@@ -217,8 +232,8 @@ function dueTo({ order, leftOrder = Infinity }: Subscription, log: Log): [string
 // How long at most before a check starts for a subscriber that comes, or after a change that's
 // told of: once a check that runs has ended, which takes as long as checks take, or a minute, once
 // they hang, and the rest after it is over.
-function soon({ setup: { took }, hung }: Log): number {
-  return (hung ? 60_000 : took) + Math.max(1000, 10 * took);
+function soon({ setup: { took, ran }, hung }: Log): number {
+  return (hung ? 60_000 : took) + Math.max(1000, 10 * ran);
 }
 
 // Whether a check started after what came at `order`, and by `by`.
@@ -274,7 +289,7 @@ test("tells each subscriber what each check that started after it came finds, un
   );
 });
 
-test("checks soon after each subscriber comes, and after each change it's told of, and never sooner after a check than a second, or ten times as long as it took", async () => {
+test("checks soon after each subscriber comes, and after each change it's told of, and never sooner after a check than a second, or ten times as long as git status ran", async () => {
   await fc.assert(
     fc.asyncProperty(
       fc.tuple(setup, setup),
@@ -285,8 +300,8 @@ test("checks soon after each subscriber comes, and after each change it's told o
 
         expect(logs.map(unchecked)).toStrictEqual([[], []]);
         expect(
-          logs.map(({ thing: watched, setup: { took } }) =>
-            restsOnceTook(watched.checks).filter((rest) => rest < Math.min(1000, 10 * took)),
+          logs.map(({ thing: watched, setup: { ran } }) =>
+            restsOnceTook(watched.checks).filter((rest) => rest < Math.min(1000, 10 * ran)),
           ),
         ).toStrictEqual([[], []]);
       },
@@ -327,13 +342,13 @@ async function changeAfter(watched: Thing, gaps: readonly number[], version = 2)
   }
 }
 
-test("rests a second at least, or ten times as long as a check took, before each check, while changes keep coming and a subscriber stays", async () => {
+test("rests a second at least, or ten times as long as git status ran for a check, before each check, while changes keep coming and a subscriber stays", async () => {
   await fc.assert(
     fc.asyncProperty(
-      fc.integer({ min: 1, max: 300 }),
+      times,
       fc.array(fc.integer({ min: 0, max: 3000 }), { maxLength: 20 }),
-      async (took, gaps) => {
-        const watched = thing(took);
+      async ({ took, ran }, gaps) => {
+        const watched = thing(took, "tells", 0, ran);
 
         watched.subscribe();
         await changeAfter(watched, gaps);
@@ -341,7 +356,7 @@ test("rests a second at least, or ten times as long as a check took, before each
         unsubscribeAll();
 
         expect(Math.min(...restsBetween(watched.checks))).toBeGreaterThanOrEqual(
-          Math.max(1000, 10 * took),
+          Math.max(1000, 10 * ran),
         );
       },
     ),

@@ -3,6 +3,7 @@ import { delimiter } from "node:path";
 
 import { spawnProcess } from "@getpaseo/plugin/server";
 
+import { timeRun } from "./run-time";
 import { symlinksAmong } from "./symlinks";
 
 // Options without which the user's config could change output the plugin parses, or what a
@@ -172,7 +173,7 @@ function pathsAfter(command: keyof typeof commandOptions, pathspecs: readonly st
   return takesNoPaths.has(command) ? [] : ["--", ...pathspecs];
 }
 
-interface Extras {
+export interface Extras {
   // What the command reads, such as the patch `git apply` applies. A command that reads its paths
   // reads them in its place.
   input?: Uint8Array;
@@ -180,6 +181,8 @@ interface Extras {
   index?: string | undefined;
   // Stops the command, which then fails.
   signal?: AbortSignal | undefined;
+  // Told how many milliseconds the command ran, once it's over, though it fails.
+  ran?: ((milliseconds: number) => void) | undefined;
   // The paths that are submodules'.
   submodules?: readonly string[] | undefined;
   // An object directory the command writes objects to, those its alternates haven't, in place of
@@ -202,7 +205,7 @@ export async function git(
   command: keyof typeof commandOptions,
   options: readonly string[],
   paths: readonly string[] = [],
-  { input = new Uint8Array(), index, signal, submodules, store, alternates = [] }: Extras = {},
+  { input = new Uint8Array(), index, signal, ran, submodules, store, alternates = [] }: Extras = {},
 ): Promise<Buffer> {
   const pathsOnInput = readsPaths.has(command);
   // `git diff --no-index` diffs files, which its paths name as they are.
@@ -268,6 +271,10 @@ export async function git(
       signal,
     },
   );
+
+  if (ran !== undefined) {
+    timeRun(child, ran);
+  }
 
   const stdout: Buffer[] = [];
   const stderr: Buffer[] = [];

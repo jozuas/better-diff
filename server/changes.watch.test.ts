@@ -1,13 +1,21 @@
 import { join } from "node:path";
-import { setTimeout } from "node:timers/promises";
+import { setImmediate, setTimeout } from "node:timers/promises";
 
 import * as fc from "fast-check";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { versionRpc, watchRpc } from "../shared/changes";
+import { keepBusy } from "../test/busy";
 import { commit } from "../test/commits";
 import { diffChanges, filesAndLater, writeLater } from "../test/groups";
-import { inDirectory, inRepository, runGit, timeout, writeFile } from "../test/repository";
+import {
+  inDirectory,
+  inRepository,
+  makeExecutable,
+  runGit,
+  timeout,
+  writeFile,
+} from "../test/repository";
 import { setUp } from "../test/staging";
 import { listChanges } from "./changes";
 import { readGroup } from "./groups";
@@ -169,6 +177,49 @@ test("tells of a change made a while after its last check once told of it, and n
     });
   });
 }, 30_000);
+
+// How long after the change it's told of it, once it's been told of the version before.
+async function untilTold(subscription: Watching, change: () => void): Promise<number> {
+  await toldOf(subscription, 1);
+  change();
+
+  const changed = performance.now();
+
+  await toldOf(subscription, 2);
+
+  return performance.now() - changed;
+}
+
+test("tells of a change within a second or so, though the plugin was busy as it checked before that, as while several panels open", async () => {
+  await inRepository(async (repository) => {
+    const subscription = watching(repository);
+
+    // Once git status has started.
+    await setImmediate();
+    keepBusy(500);
+
+    const until = await untilTold(subscription, () => {
+      writeFile(repository, "a", "a\n");
+    });
+
+    expect(until).toBeLessThan(3000);
+  });
+});
+
+test("tells of a change ten times as long after a check as git status ran for it, where that's slow", async () => {
+  await inRepository(async (repository) => {
+    writeFile(repository, "monitor", "#!/bin/sh\nsleep 0.2\nexit 1\n");
+    makeExecutable(repository, "monitor");
+    runGit(repository, ["config", "core.fsmonitorHookVersion", "2"]);
+    runGit(repository, ["config", "core.fsmonitor", join(repository, "monitor")]);
+
+    const until = await untilTold(watching(repository), () => {
+      writeFile(repository, "a", "a\n");
+    });
+
+    expect(until).toBeGreaterThan(1500);
+  });
+}, 15_000);
 
 test("tells a subscriber that has left of no change", async () => {
   await inRepository(async (repository) => {

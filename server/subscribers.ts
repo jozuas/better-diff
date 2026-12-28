@@ -2,8 +2,9 @@ import { once } from "node:events";
 
 // What subscribers are told the version of: how to check it, and what tells them to check it again.
 export interface Watched {
-  // The version of what's watched now, unless the signal says to stop.
-  check: (stop: AbortSignal) => Promise<string>;
+  // The version of what's watched now, unless the signal says to stop. Tells `ran` how many
+  // milliseconds git status ran for it.
+  check: (stop: AbortSignal, ran: (milliseconds: number) => void) => Promise<string>;
   // Calls `changed` whenever what's watched may have changed, and `failed` where it can't tell, or
   // once it no longer can, until the function it gives is called.
   listen: (changed: () => void, failed: () => void) => Promise<() => void>;
@@ -21,10 +22,10 @@ interface Watch {
   subscribers: Set<Subscriber>;
   // Whether checks are being made for the subscribers.
   running: boolean;
-  // When the last check ended, by `performance.now()`, how long it took, whether it failed, and what
-  // version the last that didn't fail found.
+  // When the last check ended, by `performance.now()`, how long git status ran for it, whether it
+  // failed, and what version the last that didn't fail found.
   ended: number;
-  took: number;
+  ran: number;
   failed: boolean;
   version: string | undefined;
   // Ends the rest before the next check, to see whether one is due sooner.
@@ -53,16 +54,17 @@ const watches = new Map<string, Watch>();
 // a file system monitor's, or on a file system.
 const longest = 60_000;
 
-// When the next check is due, from the end of the last one, which rests ten times as long as it
-// took. One for a subscriber not yet told a version, as one that subscribed since the last check
-// started, waits no more than a second. One a change calls for, or, where nothing tells of changes,
+// When the next check is due, from the end of the last one, which rests ten times as long as git
+// status ran for it. How long the check took says less of the next one: it waits for what else the
+// plugin does too, as while several panels open. One for a subscriber not yet told a version, as
+// one that subscribed since the last check started, waits no more than a second. One a change calls for, or, where nothing tells of changes,
 // the next of the checks made every second, waits at least a second, and longer after a slow check,
 // so that git status runs about a tenth of the time at most, however many subscribe. So does the
 // one after a check that failed, which may not fail again. Where something tells of changes, a
 // check every half a minute or so finds those it misses, such as one to a file outside the
 // repository that git reads, as core.excludesFile.
 function dueOf(watch: Watch, { works, changed }: Listening): number {
-  const rest = 10 * watch.took;
+  const rest = 10 * watch.ran;
   const interval = Math.max(1000, rest);
 
   if (watch.failed) {
@@ -99,8 +101,8 @@ async function stoppedBy(signal: AbortSignal): Promise<never> {
 // after it subscribed.
 async function check(watch: Watch, watched: Watched): Promise<void> {
   const subscribed = [...watch.subscribers];
-  const started = performance.now();
   const stopping = new AbortController();
+  let ran = 0;
 
   const limit = setTimeout(() => {
     stopping.abort();
@@ -108,7 +110,9 @@ async function check(watch: Watch, watched: Watched): Promise<void> {
 
   try {
     const version = await Promise.race([
-      watched.check(stopping.signal),
+      watched.check(stopping.signal, (milliseconds) => {
+        ran = milliseconds;
+      }),
       stoppedBy(stopping.signal),
     ]);
 
@@ -130,7 +134,7 @@ async function check(watch: Watch, watched: Watched): Promise<void> {
 
   // One stopped says nothing of how long the next takes.
   if (!stopping.signal.aborted) {
-    watch.took = watch.ended - started;
+    watch.ran = ran;
   }
 }
 
@@ -278,7 +282,7 @@ export function subscribe(
     subscribers: new Set(),
     running: false,
     ended: -Infinity,
-    took: 0,
+    ran: 0,
     // Stryker disable next-line BooleanLiteral: the first check is due at once, whether or not one before it failed.
     failed: false,
     version: undefined,
