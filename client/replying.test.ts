@@ -68,6 +68,7 @@ function viewOf(having: readonly Reply[], isRead = true) {
             writing = undefined;
           },
         },
+        focus: { toListed: () => true },
         onStart: (next) => {
           writing = next;
           text = next.said;
@@ -247,7 +248,8 @@ test("while the pull request isn't read, or nothing's written, saving changes no
   const box = { written: () => "Done.", onWrite: () => {}, asks: false, onCancel: () => {} };
   const onEnd = vi.fn<() => void>();
 
-  const writing = { replying, box, onStart: () => {}, onEnd };
+  const focus = { toListed: () => true };
+  const writing = { replying, box, focus, onStart: () => {}, onEnd };
   const outside = repliesOf(undefined, read, writing);
 
   outside.onSave("Done.");

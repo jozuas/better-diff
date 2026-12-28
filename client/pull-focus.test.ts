@@ -113,6 +113,24 @@ test("focus comes back to the heading of the section what it was on is in, while
   expect(moved).toStrictEqual(["heading:waiting", "heading:resolved", "thread:t2"]);
 });
 
+test("focus goes to a place that's listed at once, or to its section's heading while that's collapsed, and to one that's yet to be once it is", () => {
+  const { focus, moved } = tab(all.filter((place) => place !== "thread:t3"));
+
+  focus.toListed("thread:t1");
+  focus.toListed("thread:t3");
+  focus.toListed("reply:2");
+
+  expect(moved).toStrictEqual(["thread:t1", "heading:resolved"]);
+
+  focus.add("reply:2", {
+    focus: () => {
+      moved.push("reply:2");
+    },
+  });
+
+  expect(moved.slice(2)).toStrictEqual(["reply:2"]);
+});
+
 test("once what focus was on is gone, it comes back to what has the place it had by then, as others before it had gone", () => {
   const { focus, moved } = tab();
   const unreviewed = all.filter((place) => !["heading:reviews", "review:r1"].includes(place));

@@ -138,8 +138,8 @@ function useWriting(
   const replying = replyIn(draft.writing);
 
   const replies = useMemo(
-    () => repliesOf(kept, pull.read, { replying, box, onStart: start, onEnd: drafts.end }),
-    [kept, pull.read, replying, drafts, box, start],
+    () => repliesOf(kept, pull.read, { replying, box, focus, onStart: start, onEnd: drafts.end }),
+    [kept, pull.read, replying, drafts, box, focus, start],
   );
 
   const { onLines } = shown.threads;

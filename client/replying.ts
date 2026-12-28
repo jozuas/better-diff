@@ -12,6 +12,7 @@ import type { ListedThread } from "./pull-threads";
 import { isResolvable, isToResolve, replyNote } from "./resolves";
 import type { Visitable } from "./review-keys";
 import type { Note } from "./review-text";
+import type { TabFocus } from "./tab-focus";
 import { lastOf } from "./thread-turns";
 
 // The replies pending on the workspace, to threads of any of its pull requests, in the order they were
@@ -34,7 +35,7 @@ export interface Replying {
   said: string;
   where: "line" | "list" | "review";
   // Whether it was started with focus on the thread's row in the sidebar, which focus goes back to once
-  // it's saved or left.
+  // it's left, or to the reply's own under that, once it's saved.
   fromRow?: boolean;
 }
 
@@ -190,6 +191,8 @@ export function replyKey(id: number): ListedKey {
 interface Writing {
   replying: Replying | undefined;
   box: DraftBox;
+  // What moves focus to a reply in the sidebar.
+  focus: Pick<TabFocus, "toListed">;
   onStart: (next: Replying) => void;
   // Has nothing be written any more.
   onEnd: () => void;
@@ -200,7 +203,7 @@ interface Writing {
 export function repliesOf(
   kept: KeptReplies | undefined,
   pull: Pick<ThreadsRead, "url" | "threads" | "viewer"> | undefined,
-  { replying, box, onStart, onEnd }: Writing,
+  { replying, box, focus, onStart, onEnd }: Writing,
 ): Replies {
   const page = pull?.url;
   const pending = repliesOn(kept, page);
@@ -209,7 +212,8 @@ export function repliesOf(
     return pull?.threads.find((thread) => thread.id === id);
   }
 
-  // Saves what's written, which resolves its thread where it's given the comments that has.
+  // Saves what's written, which resolves its thread where it's given the comments that has, and moves focus
+  // to a new one in the sidebar, where it was started there.
   function save(text: string, resolves?: Reply["resolves"]): void {
     onEnd();
 
@@ -219,6 +223,10 @@ export function repliesOf(
 
       if (change !== undefined) {
         kept.onChange(change);
+      }
+
+      if (change?.kind === "add" && (replying.where === "list" || startedInRow(replying))) {
+        focus.toListed(replyKey(change.reply.id));
       }
     }
   }

@@ -6,6 +6,7 @@ import { line } from "./panel";
 import { changeAAndB } from "./review";
 import {
   answerGitHub,
+  listedThread,
   onLine,
   onSide,
   pendingReply,
@@ -17,16 +18,22 @@ import {
   threadRow,
 } from "./threads";
 
-// Replies with Enter to the thread whose row has focus, which goes back there.
-async function replyFromRow(page: Page, author: string, body: string): Promise<void> {
+// Replies with Enter to the thread whose row has focus, which goes to the reply's own once the key saves
+// it.
+async function replyFromRow(
+  page: Page,
+  author: string,
+  body: string,
+  saves = "Enter",
+): Promise<void> {
   await page.keyboard.press("Enter");
   await expect(replyEditor(threadOf(page, author))).toBeFocused();
   await page.keyboard.type(body);
-  await page.keyboard.press("Enter");
-  await expect(threadRow(page, author)).toBeFocused();
+  await page.keyboard.press(saves);
+  await expect(pendingReply(listedThread(page, author), body)).toBeFocused();
 }
 
-test("the arrows show each thread, and each reply pending, they reach in the Pull request tab in its diff, from a reply's row as from a thread's", async ({
+test("focus goes to a reply saved from its thread's row, so that arrow down goes on to the next thread, and the arrows show each thread, and each reply pending, they reach in its diff", async ({
   app,
   page,
   repository,
@@ -45,19 +52,11 @@ test("the arrows show each thread, and each reply pending, they reach in the Pul
   await replyFromRow(page, "grace", "On a");
   await page.keyboard.press("ArrowDown");
 
-  await expect(pendingReply(pullIn(page), "On a")).toBeFocused();
-
-  await page.keyboard.press("ArrowDown");
-
   await expect(threadRow(page, "linus")).toBeFocused();
   await expect(threadOf(page, "linus")).toBeInViewport();
   await expect(line(page, "TWO")).toBeInViewport();
 
-  await replyFromRow(page, "linus", "On b");
-  await page.keyboard.press("ArrowDown");
-
-  await expect(pendingReply(pullIn(page), "On b")).toBeFocused();
-
+  await replyFromRow(page, "linus", "On b", "ControlOrMeta+Enter");
   await page.keyboard.press("ArrowDown");
 
   await expect(threadRow(page, "ken")).toBeFocused();

@@ -42,6 +42,7 @@ function savedTo(thread: string, id?: number): unknown[] {
   repliesOf({ replies, onChange }, read, {
     replying: replyingTo(thread, id),
     box: { written: () => "", onWrite: () => {}, asks: false, onCancel: () => {} },
+    focus: { toListed: () => true },
     onStart: () => {},
     onEnd: () => {},
   }).onSave("After");

@@ -192,7 +192,7 @@ function useSidebarFocus({
       toOpen: (orLanding) => {
         enter[tab ?? "files"](orLanding);
       },
-      toListed: pull.toNearest,
+      toListed: pull.toListed,
       toButton: () => {
         buttonRef.current?.focus();
       },

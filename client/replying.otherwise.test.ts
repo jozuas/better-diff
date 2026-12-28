@@ -36,6 +36,7 @@ function otherwise(
   return repliesOf({ replies: [plain, resolving, stale], onChange: () => {} }, pull, {
     replying,
     box: { written: () => "", onWrite: () => {}, asks: false, onCancel: () => {} },
+    focus: { toListed: () => true },
     onStart: () => {},
     onEnd: () => {},
   }).otherwise?.command;

@@ -85,7 +85,7 @@ test("the arrows move focus through what the Pull request tab lists, each thread
   await expect(threadRow(page, "ken")).toHaveCount(0);
 });
 
-test("Enter on a thread's row replies under its line, or in the row where no diff shows it, with focus back where it was once that's saved, and arrow right unfolds such a one, and arrow left folds it", async ({
+test("Enter on a thread's row replies under its line, or in the row where no diff shows it, with focus on the reply's row under it once that's saved, and arrow right unfolds such a one, and arrow left folds it", async ({
   app,
   page,
   repository,
@@ -105,10 +105,6 @@ test("Enter on a thread's row replies under its line, or in the row where no dif
   await page.keyboard.type("So it's heard");
   await page.keyboard.press("Enter");
 
-  await expect(threadRow(page, "grace")).toBeFocused();
-
-  await page.keyboard.press("ArrowDown");
-
   await expect(pendingReply(listedThread(page, "grace"), "So it's heard")).toBeFocused();
 
   await page.keyboard.press("ArrowDown");
@@ -126,11 +122,10 @@ test("Enter on a thread's row replies under its line, or in the row where no dif
   await page.keyboard.type("Gone since");
   await page.keyboard.press("Enter");
 
-  await expect(threadRow(page, "linus")).toBeFocused();
-  await expect(pendingReply(listedThread(page, "linus"), "Gone since")).toBeVisible();
+  await expect(pendingReply(listedThread(page, "linus"), "Gone since")).toBeFocused();
 });
 
-test("M replies to a thread, as Enter does, with focus on it under its line, or on its row, with focus back there once the reply's saved", async ({
+test("M replies to a thread, as Enter does, with focus on it under its line, or on its row, with focus back there, or on the reply's own row, once that's saved", async ({
   app,
   page,
   repository,
@@ -163,7 +158,7 @@ test("M replies to a thread, as Enter does, with focus on it under its line, or 
   await page.keyboard.type("And read");
   await saveWithEnter(page);
 
-  await expect(threadRow(page, "grace")).toBeFocused();
+  await expect(pendingReply(listedThread(page, "grace"), "And read")).toBeFocused();
   await expect(pendingReply(threadOf(page, "grace"), "And read")).toBeVisible();
 });
 

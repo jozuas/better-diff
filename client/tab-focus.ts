@@ -54,8 +54,9 @@ export interface TabFocus {
   // does, in Commits to what's selected, and in the pull request's to where it last was, showing the
   // sidebar first while it's hidden. From what's over the files, of none, to what's open in each.
   toSidebarFrom: (file?: OpenFile) => void;
-  // Moves focus from a thread in the diff to its row in the sidebar, by its key, showing that first while
-  // it's hidden, and says whether it has the tab that lists it showing.
+  // Moves focus from a thread in the diff to its row in the sidebar, or to that of a reply just written
+  // to it, by its key, showing the sidebar first while it's hidden, and says whether it has the tab that
+  // lists it showing.
   toListed: (key: ListedKey) => boolean;
 }
 

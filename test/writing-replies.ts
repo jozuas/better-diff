@@ -28,6 +28,7 @@ function shownBy({ value, change }: WrittenReplies, replying: Replying | undefin
   return repliesOf(kept, threadsRead({ url: replyOf().pullRequest, threads: [] }), {
     replying,
     box: { written: () => "", onWrite: ignored, asks: false, onCancel: ignored },
+    focus: { toListed: () => true },
     onStart: ignored,
     onEnd: ignored,
   });

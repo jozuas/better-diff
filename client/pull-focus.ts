@@ -21,6 +21,9 @@ export interface PullFocus extends ListFocus {
   headingFrom: (place: PullPlace, by: 1 | -1) => PullPlace | undefined;
   // Moves focus to the place, or as near it as what shows.
   toNearest: (place: PullPlace) => void;
+  // Moves focus there as well, or to a place that isn't listed yet, as a reply just written isn't, once
+  // it shows.
+  toListed: (place: PullPlace) => void;
   // Moves focus back to where it last was, or as near it as what shows, and at first, to the bar.
   toLast: () => void;
 }
@@ -86,6 +89,13 @@ export function pullFocus(): PullFocus {
         by,
       ),
     toNearest,
+    toListed: (place) => {
+      if (listed.all.includes(place)) {
+        toNearest(place);
+      } else {
+        items.backTo(place);
+      }
+    },
     toLast: () => {
       toNearest(last);
     },
