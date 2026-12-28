@@ -8,8 +8,8 @@ import { saying, showTab, sinceReviewRow, uncommittedRow } from "./commits";
 import { expect, test } from "./fixtures";
 import { status } from "./keyboard";
 import { button, openFile } from "./panel";
-import { comment, openReview, restoreButton, review, sendTo } from "./review";
-import { answer, sendReview, startWork } from "./since-review";
+import { agentItem, comment, openReview, pending, restoreButton, review, sendTo } from "./review";
+import { answer, changedBars, sendReview, startWork } from "./since-review";
 
 const changedSince = /^Changes since last review4 files$/u;
 
@@ -66,6 +66,38 @@ test("a review nothing could be sent of, or that's restored, discarded, or refus
   await expect(sinceReviewRow(page, true)).toBeVisible();
   // Those of the two sent, and of none that weren't.
   expect(readdirSync(join(repository, ".git", "better-diff", "reviewed"))).toHaveLength(2);
+});
+
+test("a comment sent by itself leaves the changes since the last review as they were, still showing, and the rest, sent as the review, starts them from none again", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  const changed = /^Changes since last review3 files$/u;
+
+  startWork(repository);
+  await app.openPanel();
+  await sendReview(page, agents);
+  answer(repository);
+  await showTab(page, "Commits");
+  await sinceReviewRow(page).click();
+  await comment(page, "ALPHA", "Why this too?");
+  await comment(page, "Charlie", "Better");
+  await pending(page, "Why this too?").focus();
+  await page.keyboard.press("g");
+  await agentItem(page, "Reviewer").click();
+
+  await expect(page.getByText("Comment sent to Reviewer.", { exact: true })).toBeVisible();
+  await expect(pending(page, "Why this too?")).toHaveCount(0);
+  await expect(sinceReviewRow(page)).toHaveText(changed);
+  await expect(changedBars(page)).toHaveCount(3);
+  await expect(pending(page, "Better")).toBeVisible();
+
+  await sendTo(page, await openReview(page, 1), "Reviewer");
+
+  await expect(saying(page, "No changes since the last review")).toBeVisible();
+  await expect(sinceReviewRow(page, true)).toBeVisible();
 });
 
 test("where the worktree reviewed can't be kept, the review's sent all the same, and Commits has no row of the changes since until the next one, nor once the worktree reviewed is no longer kept", async ({

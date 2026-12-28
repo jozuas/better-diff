@@ -52,8 +52,9 @@ interface Offered extends Pick<AgentsShown, "agents" | "now"> {
 
 // The items of the menu, in sections, of the agents something can be sent to, to choose one from:
 // those not at work, then those at work, and those it can't be sent to, disabled, each by what it's
-// called, and what it's doing, or how long ago it was last active, as of when the menu opened, and of the
-// one that knows what's sent, that. Last, a new agent, where one can be started, with its provider and model.
+// called, and what it's doing, or how long ago it was last active, as of when the menu opened, and
+// the one that knows what's sent, with that too. Last, a new agent, where one can be started, with
+// its provider and model.
 export function agentItems(
   { agents, now, knowing }: Offered,
   onChoose: (to: Destination) => void,

@@ -31,7 +31,9 @@ import { askedOf } from "./review-prompt";
 import { cornerOf } from "./send-choice";
 import { SendsThreadsContext } from "./send-context";
 import { SendMenu } from "./send-menu";
+import { SinceReadContext } from "./since-review";
 import { whereSaid } from "./thread-listing";
+import { startsWith } from "./thread-sending";
 import { rectOf, useLatest } from "./web";
 import { worktreeKeeper } from "./worktree-keeper";
 
@@ -124,16 +126,17 @@ function useSend(
   const server = useReviewServer(review);
   const { startsAnew: starts, onReviewed } = useContext(SendsThreadsContext);
   const whose = whoseOf(useContext(PullReadContext));
-  const latest = useLatest({ ...review, whose, starts, onReviewed });
+  const since = useContext(SinceReadContext);
+  const latest = useLatest({ ...review, whose, starts, onReviewed, since });
 
   return async (agents, to, going, onAllSent) => {
-    const { directory, onChange, starts: isAnew } = latest.current;
+    const { directory, onChange, starts: isAnew, since: read } = latest.current;
     const { comments, message, what } = going;
 
     await latest.current.attempts.onSending(async () => {
       const told = await feedbackTo({ ...agents, ...server }, directory, comments, to, {
         prompt: askedOf(going, latest.current.whose),
-        starts: isAnew,
+        starts: startsWith(isAnew, { isAlone: what === "comment", since: read }),
         what,
       });
 

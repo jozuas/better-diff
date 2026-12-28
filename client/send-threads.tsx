@@ -39,6 +39,7 @@ import { SendsThreadsContext } from "./send-context";
 import type { SendsThreads } from "./send-context";
 import { SendMenu } from "./send-menu";
 import { isShown } from "./shown";
+import { SinceReadContext } from "./since-review";
 import type { ThreadsToSend } from "./thread-prompt";
 import {
   noteKey,
@@ -47,6 +48,7 @@ import {
   sendingBut,
   sentAlone,
   startsAnew,
+  startsWith,
   goesOnSaid,
   knowingOf,
   threadsSaid,
@@ -143,14 +145,15 @@ function useHanded(
     onHanded,
     listed,
     sentBefore: { kept, viewer },
+    since: useContext(SinceReadContext),
   });
 
   async function send({ sent, isOfAll }: ToSend, to: Destination, note: string): Promise<boolean> {
-    const { server: now, starts: isAnew, sentBefore } = latest.current;
+    const { server: now, starts: isAnew, sentBefore, since } = latest.current;
 
     const told = await threadsTo(now, sent, to, {
       note,
-      starts: isAnew,
+      starts: startsWith(isAnew, { isAlone: !isOfAll, since }),
       before: sentBefore,
     });
 
@@ -235,15 +238,11 @@ function useAsking(
       const sent = toSend(latest.current.pull, threads, latest.current);
 
       if (sent !== undefined) {
+        const knowing = knowingOf(sent, latest.current.notes);
+
         keep();
         setNote(written.current.get(noteKey(sent)) ?? "");
-        setAsked({
-          sent,
-          isOfAll,
-          at: Date.now(),
-          of,
-          knowing: knowingOf(sent, latest.current.notes),
-        });
+        setAsked({ sent, isOfAll, at: Date.now(), of, knowing });
       }
 
       return sent !== undefined;

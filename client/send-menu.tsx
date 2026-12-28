@@ -258,7 +258,8 @@ function Choosing(props: Omit<SendMenuProps, "of" | "onClose">): ReactElement {
 
 // Asks which of the workspace's agents, as they are now, to send what to, with a note from the user
 // to it, over them. The note has focus once the menu opens, while the agents are still listed, so
-// nothing typed is lost, and the agent that knows what's sent is highlighted, or else the first: Enter, or a press, sends to one.
+// nothing typed is lost, and the agent that knows what's sent is highlighted, or else the first:
+// Enter, or a press, sends to one.
 export function SendMenu({ of, onClose, ...choosing }: SendMenuProps): ReactElement {
   const { what, theme } = choosing;
 

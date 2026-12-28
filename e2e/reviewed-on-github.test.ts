@@ -357,8 +357,9 @@ test("on the viewer's own pull request, the changes since go from whichever is l
   await expect(sinceReviewRow(page)).toHaveText("Changes since last review1 file");
 
   await agents.start("Reviewer");
-  await buttonIn(threadOf(page, "bob"), "Send to agent").click();
+  await buttonIn(await showPull(page), "Send 1 to agent").click();
   await agentItem(page, "Reviewer").click();
+  await showTab(page, "Commits");
 
   await expect(button(page, "No changes since last sent")).toBeVisible();
   await expect(threadOf(page, "bob")).toContainText("Reviewer finished", { timeout: 30_000 });

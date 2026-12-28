@@ -249,6 +249,38 @@ test("once threads are sent, what's changed since is told from then, but while a
   await expect(sinceSentRow(page, true)).toBeVisible();
 });
 
+test("a thread sent by itself leaves what's changed since the last review as it is, and threads sent together start it anew", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  const github = await answerGitHub(page, threads());
+
+  github.read = { isOwn: true };
+  await openA(page, app);
+  await agents.start("Reviewer");
+  await comment(page, "delta", "Not needed");
+  await sendTo(page, await openReview(page, 1), "Reviewer");
+  await expect(page.getByText("Feedback sent to Reviewer.", { exact: true })).toBeVisible();
+  writeFile(repository, "new.txt", "new\n");
+  await send(page, "grace", "Reviewer");
+  await expect(threadOf(page, "grace")).toContainText("Reviewer finished", { timeout: 15_000 });
+  await showTab(page, "Commits");
+
+  await expect(button(page, "Changes since last review")).toHaveText(/1 file$/u);
+
+  await showPull(page);
+  await buttonIn(pullIn(page), "Send 1 to agent").click();
+  await agentItem(page, "Reviewer").click();
+  await expect(threadRow(page, "linus")).toContainText("Reviewer finished", { timeout: 15_000 });
+  await showTab(page, "Commits");
+
+  await expect(sinceSentRow(page, true)).toBeVisible();
+});
+
 test("a review sent to another agent while one has threads leaves what's changed since they were sent as it is", async ({
   agents,
   app,

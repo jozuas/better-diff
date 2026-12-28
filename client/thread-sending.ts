@@ -5,6 +5,7 @@ import type { Reply } from "../shared/replies";
 import { bodyOf } from "../shared/review";
 import type { ReviewChange } from "../shared/review";
 import { saidShort } from "./agent-said";
+import type { SinceReview } from "./committed-files";
 import { fileName } from "./copy";
 import { reviewedOf, sentTo, wentTo, worktreeKept } from "./feedback";
 import type { AgentServer, Destination, WorktreeKeeper } from "./feedback";
@@ -231,6 +232,15 @@ export function startsAnew(
   { isWith, isOwn }: { isWith: boolean; isOwn: boolean | undefined },
 ): boolean {
   return isOwn !== false && (!isWith || treeReviewed(reviewed) === undefined);
+}
+
+// Whether that's so of what's sent, where it is of a review. A thread, or a comment, sent by itself goes
+// while the rest is still being read, so it leaves what's changed since as it is, where there's any.
+export function startsWith(
+  starts: boolean,
+  { isAlone, since }: { isAlone: boolean; since: SinceReview | null | undefined },
+): boolean {
+  return starts && (!isAlone || since === null);
 }
 
 // What changes the review once the threads were sent: the worktree reviewed is the one they were sent

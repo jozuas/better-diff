@@ -5,6 +5,7 @@ import { agentNow } from "../test/handed";
 import { pullRequest } from "../test/posting";
 import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
+import type { SinceReview } from "./committed-files";
 import type { AgentServer, FeedbackServer } from "./feedback";
 import { listedThreads } from "./pull-threads";
 import { threadsPrompt } from "./thread-prompt";
@@ -15,6 +16,7 @@ import {
   sendingBut,
   sentAlone,
   startsAnew,
+  startsWith,
   threadsSaid,
   threadsTo,
   toSend,
@@ -288,6 +290,31 @@ test("what's changed since threads are sent is what changes from then on, unless
     startsAnew(reviewed, { isWith: true, isOwn: true }),
     startsAnew("none", { isWith: true, isOwn: true }),
   ]).toStrictEqual([true, false, true]);
+});
+
+test("a comment, or a thread, sent by itself starts what's changed since only where there's none to read yet, and a review, or threads together, whatever there is", () => {
+  const { unread } = { unread: undefined };
+
+  const since: SinceReview = {
+    reviewed: { how: "review", at: 0, start: { tree: keptTree } },
+    kept: keptTree,
+    from: keptTree,
+    now: keptTree,
+  };
+
+  const each = [null, unread, since];
+
+  expect(each.map((read) => startsWith(true, { isAlone: true, since: read }))).toStrictEqual([
+    true,
+    false,
+    false,
+  ]);
+  expect(each.map((read) => startsWith(true, { isAlone: false, since: read }))).toStrictEqual([
+    true,
+    true,
+    true,
+  ]);
+  expect(startsWith(false, { isAlone: true, since: null })).toBe(false);
 });
 
 test("nothing sent to an agent on someone else's pull request starts what's changed since anew, but before it's known whose it is", () => {

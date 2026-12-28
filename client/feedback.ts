@@ -344,7 +344,7 @@ async function reviewedSince(
 }
 
 // What comments are sent with: what the agent's asked, and whether what changes from now on is what's
-// changed since, as startsAnew says. And whether they're the review, or one of its comments by itself.
+// changed since, as startsWith says. And whether they're the review, or one of its comments by itself.
 interface AskedWith {
   prompt: string;
   starts: boolean;
