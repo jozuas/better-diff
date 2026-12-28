@@ -189,7 +189,12 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
     function show({ thread, file }: ListedThread, reply: CommentKey, focuses: boolean): void {
       if (file !== undefined) {
         hold(thread.id);
-        onFold(thread.id, false);
+
+        // One that isn't resolved yet folds once it is.
+        if (thread.isResolved) {
+          onFold(thread.id, false);
+        }
+
         reveal(reply, file, latest.current.onOpen, focuses);
       }
     }

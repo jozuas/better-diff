@@ -7,9 +7,11 @@ import {
   onLine,
   onSide,
   pullRequest,
+  showPull,
   standingAt,
   threadBy,
   threadOf,
+  threadRow,
 } from "./threads";
 
 test("Resolve folds a thread at once, before GitHub answers, and Unresolve undoes it, neither with a question", async ({
@@ -109,4 +111,27 @@ test("a thread that GitHub doesn't let the viewer reply to, or resolve, has no b
   await expect(grace).not.toContainText("Conversation locked");
   await expect(buttonIn(linus, "Reply to thread")).toBeVisible();
   await expect(buttonIn(linus, "Resolve thread")).toHaveCount(0);
+});
+
+test("a thread shown from its row folds once someone resolves it on GitHub, as any other does", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  const github = await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(2) }]);
+
+  await page.clock.install();
+  await app.openPanel();
+  await showPull(page);
+  await threadRow(page, "grace").click();
+  await expect(buttonIn(threadOf(page, "grace"), "Resolve thread")).toBeVisible();
+
+  github.threads = [threadBy("grace", { isResolved: true, resolvedBy: "bob" })];
+  await page.clock.fastForward(60_000);
+
+  await expect(threadOf(page, "grace")).toHaveText(
+    /^“Why grace\?”Resolved by bob\s*grace Why grace\?GitHub$/u,
+  );
 });
