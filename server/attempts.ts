@@ -65,8 +65,8 @@ const posted = z.object({
   pullRequest: postedTo.exactOptional(),
   items: z.array(z.string()),
   // The IDs of the comments and the replies that no longer pend as it did, for a client that hears of that
-  // late: none that an earlier version of the plugin kept.
-  ids: z.array(z.int()).default([]),
+  // late: none in what an earlier version of the plugin kept.
+  ids: z.array(z.int()).exactOptional(),
   message: z.string().nullable(),
   // What that comes to, which an earlier version of the plugin didn't keep, or not what came of threads.
   summary: postedSummary
@@ -261,7 +261,6 @@ function postedOf(
     isUntold: true,
     pullRequest,
     items: [...done.comments, ...done.replies].map((each) => each.kept),
-    ids: [],
     message: done.message?.kept ?? null,
     summary: {
       verdict: given,

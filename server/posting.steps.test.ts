@@ -43,6 +43,25 @@ const keepsAnother: Happening = {
   patch: { "better-diff.posting.0": structuredClone(another) },
 };
 
+// Another one of its, which posted something long before.
+const keepsPosted: Happening = {
+  to: "keep",
+  patch: { "better-diff.posting.1": { state: "posted", at: 0, items: [], message: null } },
+};
+
+// The same one as keepsAnother, once it's over, and has posted nothing.
+const keepsOver: Happening = {
+  to: "keep",
+  patch: {
+    "better-diff.posting.0": {
+      state: "ended",
+      at: 0,
+      pullRequest: another.pullRequest,
+      came: { kind: "nothing" },
+    },
+  },
+};
+
 // A review of the user's own, started on GitHub's page at the same moment.
 const theirReview: Operation[] = [{ to: "create", commit: pullCommit, body: "", threads: [] }];
 
@@ -90,6 +109,15 @@ test.each<[string, Case]>([
   [
     "another copy of the plugin starts to post it as the review's made",
     {
+      meanwhile: [{ to: "keeps", nth: 3, happens: [keepsAnother] }],
+      answer: stopped("elsewhere"),
+      left: [],
+    },
+  ],
+  [
+    "another copy starts to post it as it's made, and one posted something before",
+    {
+      world: allHappened(pendingWorld(["one"]), [keepsPosted]),
       meanwhile: [{ to: "keeps", nth: 3, happens: [keepsAnother] }],
       answer: stopped("elsewhere"),
       left: [],
@@ -185,6 +213,17 @@ test.each<[string, Case]>([
     expect(reviewsIn(after)).toStrictEqual(left);
   },
 );
+
+test("a review is posted though another copy of the plugin starts to post it as it's made, where that's over by then, and posted nothing", async () => {
+  const { came, world } = await goThrough(posts("a", ["one"], 1), pendingWorld(["one"]), {
+    to: "keeps",
+    nth: 3,
+    happens: [keepsOver],
+  });
+
+  expect(came).toMatchObject({ kind: "posted", comments: 1 });
+  expect(reviewsIn(world)).toStrictEqual([["COMMENTED", "one"]]);
+});
 
 test("an earlier try isn't settled where GitHub doesn't say which reviews there are, and why it doesn't is said", async () => {
   const { came } = await goThrough(
