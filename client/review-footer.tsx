@@ -7,6 +7,7 @@ import { unsendableSaid } from "./agent-items";
 import { AgentMenu } from "./agent-menu";
 import type { Destinations } from "./destinations";
 import type { Sending } from "./feedback-sending";
+import { isOnDisabled } from "./focus-return";
 import { FontSizesContext } from "./fonts";
 import { useCommands } from "./keyboard";
 import { chordOf } from "./keymap";
@@ -201,6 +202,16 @@ function useFooterKeys(id: string, order: readonly ListPlace[], focus: ListFocus
   });
 }
 
+// Has focus move to the message once the button it's on, in the footer with the id, can't be pressed any
+// more, and so can't have it.
+function useLeavesDisabled(id: string, focus: ListFocus): void {
+  useLayoutEffect(() => {
+    if (isOnDisabled(id)) {
+      focus.to("message");
+    }
+  });
+}
+
 // Where the review can go, what it does first last, and what it needs for that, or why it can't go to an
 // agent, or while it's to be posted, the question asked first.
 export function ReviewFooter({
@@ -223,6 +234,7 @@ export function ReviewFooter({
   const id = useId();
 
   useFooterKeys(id, order, focus);
+  useLeavesDisabled(id, focus);
 
   if (asked !== undefined) {
     return (

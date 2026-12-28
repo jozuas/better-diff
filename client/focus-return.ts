@@ -60,6 +60,12 @@ export function isOnUnderLine(id: string): boolean {
   );
 }
 
+// Whether focus is on a button in what has the id that can't be pressed any more, which a browser is about
+// to take it from.
+export function isOnDisabled(id: string): boolean {
+  return Boolean(focusedElement()?.closest?.(`#${CSS.escape(id)} :disabled`));
+}
+
 // Where the element with focus is on the page, if one has it.
 export function focusedRect(): Rect | undefined {
   return focusedElement()?.getBoundingClientRect?.();
