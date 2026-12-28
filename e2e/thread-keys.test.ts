@@ -237,7 +237,7 @@ test("with focus on a thread, Enter replies, with focus back on it once saved, a
 
   await expect(shown).toBeFocused();
   await expect(strip(page)).toHaveText(
-    /^(?:↩|Enter) ReplyD ResolveG Send to agentA ReviewV Reviewed(?:⌥↓ ⌥↑|Alt\+↓ Alt\+↑) FileEsc LinesO GitHub/u,
+    /^(?:↩|Enter) ReplyD ResolveG Send to agentA ReviewV Reviewed(?:⌥|Alt\+)↑ FileEsc LinesO GitHub/u,
   );
 
   await page.keyboard.press("Enter");

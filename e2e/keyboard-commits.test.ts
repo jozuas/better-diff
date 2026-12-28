@@ -211,7 +211,7 @@ test("Enter and Backspace do nothing in a committed file's row or bar, nor on a 
   await page.keyboard.press("Backspace");
   await page.keyboard.press("Shift+Enter");
 
-  await expect(hint(page, "↓ ↑", "Move")).toBeVisible();
+  await expect(hint(page, "↑", "Move")).toBeVisible();
   await expect(hint(page, "B", "Base")).toBeVisible();
   await expect(hint(page, "H", "Head")).toBeVisible();
   await expect(hint(page, "R", "Swap")).toBeVisible();

@@ -1,6 +1,15 @@
+import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { elsewhere, reviewing, said, withoutSwap } from "../test/hints";
+import {
+  bothWays,
+  elsewhere,
+  leading,
+  reviewing,
+  said,
+  someWays,
+  withoutSwap,
+} from "../test/hints";
 import { pullHintsIn } from "./pull-hints";
 
 // What each place in the pull request's tab ends its hints with: the keys that move focus through it, those
@@ -11,8 +20,8 @@ const through = [move, ...reviewing, section, ...elsewhere];
 const throughLinked = [move, ...reviewing, "O: GitHub", section, ...elsewhere];
 const onFromThread = withoutSwap(throughLinked);
 
-// There's something to move focus to, and another section.
-const beside = { moves: true, sections: true };
+// There's something to move focus to, and another section, on both sides.
+const beside = { moves: bothWays, sections: bothWays };
 
 // An unresolved thread that a diff shows, which the viewer can reply to and resolve.
 const thread = {
@@ -159,13 +168,16 @@ test("the note to an agent has the keys that move to another only where there's 
   ]);
 });
 
-test("what's listed has the keys that move focus to what's beside it, and to another section, only where there's any", () => {
-  const all = said(pullHintsIn.thread(thread, false));
-
-  expect(said(pullHintsIn.thread({ ...thread, moves: false }, false))).toStrictEqual(
-    all.filter((hint) => hint !== move),
-  );
-  expect(said(pullHintsIn.thread({ ...thread, sections: false }, false))).toStrictEqual(
-    all.filter((hint) => hint !== section),
+test("what's listed has the arrows that move focus to what's beside it, and to another section, only the ways they lead somewhere", () => {
+  fc.assert(
+    fc.property(someWays, someWays, (moves, sections) => {
+      expect(said(pullHintsIn.thread({ ...thread, moves, sections }, false))).toStrictEqual(
+        leading(
+          leading(said(pullHintsIn.thread(thread, false)), "Move", moves),
+          "Section",
+          sections,
+        ),
+      );
+    }),
   );
 });

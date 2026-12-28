@@ -16,6 +16,8 @@ export interface RowFocus {
   addRow: (file: Row, row: Focusable) => () => void;
   addHeading: (group: StopGroup, heading: Focusable) => () => void;
   addFilter: (filter: Focusable) => () => void;
+  // Whether there's one, as over Files.
+  hasFilter: () => boolean;
   // Moves focus to the file's row, or while the sidebar doesn't list it, to its group's heading.
   toRow: (file: Row) => void;
   toHeading: (group: StopGroup) => void;
@@ -64,6 +66,7 @@ export function rowFocus(abandon: () => void): RowFocus {
       };
     },
     addFilter: (filter) => added(filters, filter),
+    hasFilter: () => filters.size > 0,
     toRow,
     toHeading,
     toStop: (stop) => {

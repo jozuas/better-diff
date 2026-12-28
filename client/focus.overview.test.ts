@@ -150,6 +150,36 @@ test("→ on the pull request's bar waits for the overview while the view has no
   expect(done).toStrictEqual(shown([overDiffs, 0]));
 });
 
+test("a commit's diffs that take the place of what keys were pressed in show from their top, with focus on their first hunk, or where that has no room there, from the hunk's start", () => {
+  const { done, focus, add, addOver } = recorded();
+  const one = { group: "commits", hash: "a1b2c3d" } as const;
+  const other = { group: "commits", hash: "f6e7d8c" } as const;
+
+  function toTop(fits: boolean): () => boolean {
+    return () => {
+      done.push("top");
+
+      return fits;
+    };
+  }
+
+  addOver(1);
+  add([0, fileBar], [0, 0]);
+  focus.toGroup("committed", one, true);
+  focus.shown({ group: "committed" }, one, toTop(true));
+
+  expect(done).toStrictEqual(["focus 0,0", "top"]);
+
+  focus.toGroup("committed", other, true);
+  focus.shown({ group: "committed" }, other, toTop(false));
+
+  expect(done.slice(2)).toStrictEqual(["focus 0,0", "top", "show 0,0"]);
+
+  focus.toGroup("committed", other);
+
+  expect(done.slice(5)).toStrictEqual(shown([0, 0]));
+});
+
 test("focus no longer moves to the overview once the pointer's pressed before that shows, and stays on the pull request's bar until then", () => {
   const { done, focus, addOver } = recorded();
 

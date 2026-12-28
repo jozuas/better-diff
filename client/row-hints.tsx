@@ -3,14 +3,15 @@ import { useContext } from "react";
 
 import { actedOn } from "./groups";
 import type { Open, OpenFile } from "./groups";
-import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { markingText, MarksContext } from "./marks";
 import type { Reviewed } from "./marks";
 import type { Bar } from "./shortcuts";
+import { sidebarHintsIn } from "./sidebar-hints";
+import type { StopHandlers } from "./stop-handlers";
 import { onMac } from "./web";
 
-interface RowHintsProps {
+interface RowHintsProps extends Pick<StopHandlers, "leadsFrom"> {
   focused: boolean;
   file: OpenFile;
   // What's open, as the row shows it.
@@ -31,6 +32,7 @@ export function RowHints({
   bar,
   others,
   reviewed,
+  leadsFrom,
 }: RowHintsProps): ReactElement {
   const { marked } = useContext(MarksContext);
 
@@ -38,11 +40,12 @@ export function RowHints({
     <Hinted
       focused={focused}
       hints={() =>
-        hintsIn.row(
+        sidebarHintsIn.row(
           {
             part: bar,
             others,
             mark: reviewed && markingText(marked, file.group, actedOn(open, file)),
+            ...leadsFrom(file),
           },
           onMac(),
         )

@@ -202,7 +202,7 @@ export const keyList: readonly KeySection[] = [
       { place: "view", commands: ["toStart", "toEnd"], does: "Go to the diff's start, or its end" },
     ],
   },
-  { title: "Keys in a pull request's overview", lines: overviewKeyLines },
+  { title: "Keys in a pull request's overview, or in a commit's bar", lines: overviewKeyLines },
   {
     title: "Keys with lines selected",
     info: unstaging,

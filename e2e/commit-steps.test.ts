@@ -3,8 +3,8 @@ import type { Page } from "@playwright/test";
 import { writeFile } from "../test/repository";
 import { branchOff, commitBar, commitFile, showTab, sidebarTab } from "./commits";
 import { expect, test } from "./fixtures";
-import { heading, hint, hunkBar } from "./keyboard";
-import { button } from "./panel";
+import { fileBar, heading, hint, hunkBar } from "./keyboard";
+import { button, line } from "./panel";
 import { answerGitHub, pullOfFixLogin, showPull, threadBy, threadRow } from "./threads";
 
 // Commits `first.txt`, `second.txt` and `third.txt` on a branch, one after the other. Gives the
@@ -43,6 +43,36 @@ test("[ goes to the older commit and ] to the newer one, from the diffs, with fo
   await page.keyboard.press("[");
   await page.keyboard.press("]");
   await expectAt(page, second, "second.txt");
+});
+
+test("[ and ] show a commit from its message where that and its first hunk's bar both fit, and from the hunk where they don't, and ↑ on its first file's bar moves focus to the commit's", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+
+  const short = commitFile(repository, "a.txt", "a\n", "Add a").slice(0, 7);
+  const body = Array.from({ length: 80 }, (_, index) => `Line ${index + 1}.`).join("\n\n");
+  const long = commitFile(repository, "b.txt", "b\n", `Add b\n\n${body}`).slice(0, 7);
+
+  await app.openPanel();
+  await page.keyboard.press("]");
+  await expectAt(page, short, "a.txt");
+  await expect(commitBar(page, short).getByText("Add a")).toBeInViewport();
+  await expect(hunkBar(page, "a.txt")).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("]");
+  await expect(hunkBar(page, "b.txt")).toBeFocused();
+  await expect(line(page, "b")).toBeInViewport();
+  await expect(commitBar(page, long).getByText("Add b")).not.toBeInViewport();
+  await page.keyboard.press("ArrowUp");
+  await expect(fileBar(page, "b.txt")).toBeFocused();
+  await expect(hint(page, "↓ ↑", "Move")).toBeVisible();
+  await page.keyboard.press("ArrowUp");
+  await expect(commitBar(page, long)).toBeFocused();
+  await expect(hint(page, "↓", "Move")).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(fileBar(page, "b.txt")).toBeFocused();
 });
 
 test("] goes to the oldest commit from all of them, from Files too, and while the sidebar is hidden", async ({

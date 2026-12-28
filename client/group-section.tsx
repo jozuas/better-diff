@@ -63,8 +63,8 @@ export function GroupSection({
         onOpen={onOpenGroup}
         expanded={expanded}
         onToggle={onToggle}
-        leadsOn
         onHeadingKey={stops.onHeadingKey}
+        leadsFrom={stops.leadsFrom}
         onHold={stops.onHold}
         controls={controls}
         styles={styles}

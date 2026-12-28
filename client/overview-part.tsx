@@ -117,7 +117,7 @@ function PartShown({
       described={described}
       more={more}
       link={linkIn(id)}
-      theme={theme}
+      style={styles.part}
     >
       <View style={styles.title}>
         {title}

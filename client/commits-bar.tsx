@@ -1,5 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
+import { useId } from "react";
 import { Text, View } from "react-native";
 
 import { Fact, Totals } from "./commit-bar";
@@ -9,6 +10,7 @@ import { commitLabel } from "./commit-lists";
 import { rangeBetween } from "./committed-files";
 import type { SelectedRange } from "./comparison";
 import type { DiffQueriesOf } from "./diff-queries";
+import { PartBox } from "./part-box";
 
 // Paseo sets its UI font on everything in the app but what's marked data-pmono.
 const paseoMonospace = { pmono: "" };
@@ -26,9 +28,10 @@ export function CommitsBar({ commits, countsQuery, theme }: CommitsBarProps): Re
   const styles = useBarStyles(theme);
   const { named, others } = commitsNamed(commits);
   const { label, value } = againstOf(commits);
+  const id = useId();
 
   return (
-    <View role="group" accessibilityLabel={rangeTitle(commits)} style={styles.bar}>
+    <PartBox id={id} part={0} label={rangeTitle(commits)} style={styles.bar}>
       <Text selectable style={[styles.range, styles.subject]}>
         {rangeTitle(commits)}
       </Text>
@@ -52,6 +55,6 @@ export function CommitsBar({ commits, countsQuery, theme }: CommitsBarProps): Re
           <Totals between={rangeBetween(commits)} countsQuery={countsQuery} styles={styles} />
         </Fact>
       </View>
-    </View>
+    </PartBox>
   );
 }

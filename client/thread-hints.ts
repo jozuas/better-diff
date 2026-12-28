@@ -9,12 +9,12 @@ import {
   reviewing,
   withoutSwap,
 } from "./key-hints";
-import type { BarKeys, Hint, MarkKeys, ThreadActions } from "./key-hints";
+import type { BarKeys, Hint, ItsFileKeys, ThreadActions } from "./key-hints";
 
 // What a thread's keys act on under its line: whether it's folded, where it's resolved, as only a
 // resolved one can be, whether it's long, and leaves some of it out, what its comments have folded, and
 // which of the sidebar's tabs shows, if it has them.
-interface ThreadKeys extends ThreadActions, BarKeys, MarkKeys, FoldedNow {
+interface ThreadKeys extends ThreadActions, BarKeys, ItsFileKeys, FoldedNow {
   folded: boolean;
   hasMore: boolean;
 }

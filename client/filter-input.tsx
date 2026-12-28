@@ -8,10 +8,10 @@ import { StyleSheet, View } from "react-native";
 import { KeyboardFocusContext } from "./focus";
 import { FontSizesContext } from "./fonts";
 import { Hoverable, TintLayer } from "./hoverable";
-import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import type { CommandIn } from "./keymap";
+import { sidebarHintsIn } from "./sidebar-hints";
 import { onMac } from "./web";
 
 interface FilterInputProps {
@@ -96,7 +96,7 @@ export function FilterInput({
     <View nativeID={id} style={[styles.box, focused && styles.focused]}>
       <Hinted
         focused={focused}
-        hints={() => hintsIn.filterInput({ empty: filter === "", first: lists }, onMac())}
+        hints={() => sidebarHintsIn.filterInput({ empty: filter === "", first: lists }, onMac())}
       />
       <TextInput
         ref={input}

@@ -8,6 +8,7 @@ import { discardReview } from "./questions";
 import { actionCommand } from "./shortcuts";
 import type { Bar, Level } from "./shortcuts";
 import type { SidebarTab } from "./tab-state";
+import type { Way } from "./ways";
 
 // What some keys act on, which the panel has or not: a comment or a reply pending that a diff
 // shows, or another than the one with focus, a thread of the pull request that isn't resolved, with
@@ -72,6 +73,22 @@ export function keyed<In extends Place>(
   mac: boolean,
 ): Hint[] {
   return hinted(place, commands, does, mac);
+}
+
+// The keys that move focus on in the place, and back, of those that lead somewhere.
+export function along(
+  place: Place,
+  [on, back]: readonly [Command, Command],
+  ways: readonly Way[],
+  does: string,
+  mac: boolean,
+): Hint[] {
+  return hinted(
+    place,
+    ways.map((way) => (way === 1 ? on : back)),
+    does,
+    mac,
+  );
 }
 
 // The hints, of keys that press the button.
@@ -208,11 +225,16 @@ export function marking(
   return mark === undefined ? [] : hinted(place, ["reviewed"], mark, mac);
 }
 
-// The keys that act on the file whose diff has what focus is on under a line.
-export function onItsFile(file: MarkKeys, mac: boolean): Hint[] {
+// What keys act on of the file whose diff has what focus is on under a line, and which ways they move focus
+// on to a file's bar.
+export interface ItsFileKeys extends MarkKeys {
+  files: readonly Way[];
+}
+
+export function onItsFile({ files, ...file }: ItsFileKeys, mac: boolean): Hint[] {
   return [
     ...marking("underLine", file, mac),
-    ...keyed("underLine", ["fileDown", "fileUp"], "File", mac),
+    ...along("underLine", ["fileDown", "fileUp"], files, "File", mac),
   ];
 }
 
@@ -243,75 +265,10 @@ function leavingReview({ leaves }: InReview, mac: boolean): Hint[] {
 // there: those that run its actions, as its buttons name them, with File after the name of one on
 // all of a file where others act on a part of it, and then those that move focus from it.
 export const hintsIn = {
-  // A file's row, with its actions, where its group lists others to select with it or not.
-  row: (
-    { part, others, ...file }: { part: Acted; others: boolean } & MarkKeys,
-    mac: boolean,
-  ): Hint[] => [
-    ...acting("row", "part", part, mac),
-    ...marking("row", file, mac),
-    ...keyed("row", ["down", "up"], "Move", mac),
-    ...keyed("row", ["into"], "Diff", mac),
-    ...reviewing(mac),
-    ...(others ? keyed("row", ["selectDown", "selectUp"], "Select", mac) : []),
-    ...keyed("row", ["groupDown", "groupUp"], "Group", mac),
-    ...elsewhere(mac),
-  ],
-  // A group's heading, with its actions, while it has any, where the sidebar lists other groups or not.
-  heading: (
-    { file, expanded, others }: { file: Acted | undefined; expanded: boolean; others: boolean },
-    mac: boolean,
-  ): Hint[] => [
-    { keys: chordText({ key: "Enter" }, mac), does: "Open" },
-    ...acting("heading", "file", file, mac),
-    ...(expanded
-      ? [
-          ...keyed("heading", ["collapse"], "Collapse", mac),
-          ...keyed("heading", ["expand"], "Diff", mac),
-        ]
-      : keyed("heading", ["expand"], "Expand", mac)),
-    ...keyed("heading", ["down", "up"], "Move", mac),
-    ...reviewing(mac),
-    ...(others ? keyed("heading", ["groupDown", "groupUp"], "Group", mac) : []),
-    ...elsewhere(mac),
-  ],
-  // A commit's row, which a range of commits selected has or not, where its group lists others to select
-  // with it or not.
-  commit: ({ ranged, others }: { ranged: boolean; others: boolean }, mac: boolean): Hint[] => [
-    ...keyed("commit", ["down", "up"], "Move", mac),
-    ...keyed("commit", ["into"], "Diff", mac),
-    ...(others ? keyed("commit", ["selectDown", "selectUp"], "Select", mac) : []),
-    ...keyed("commit", ["none"], ranged ? "One commit" : "All commits", mac),
-    ...reviewing(mac),
-    ...keyed("commit", ["groupDown", "groupUp"], "Group", mac),
-    ...elsewhere(mac),
-  ],
-  // The row of the uncommitted changes, at the top of Commits.
-  uncommitted: (mac: boolean): Hint[] => [
-    ...keyed("commit", ["down", "up"], "Move", mac),
-    ...keyed("commit", ["into"], "Diff", mac),
-    ...reviewing(mac),
-    ...keyed("commit", ["groupDown", "groupUp"], "Group", mac),
-    ...elsewhere(mac),
-  ],
-  // The row that lists more of a group's commits.
-  moreCommits: (mac: boolean): Hint[] => [
-    { keys: chordText({ key: "Enter" }, mac), does: "Show more" },
-    ...keyed("commit", ["down", "up"], "Move", mac),
-    ...reviewing(mac),
-    ...keyed("commit", ["groupDown", "groupUp"], "Group", mac),
-    ...elsewhere(mac),
-  ],
-  // The filter, empty or not, whose list has a first file to move to or not.
-  filterInput: ({ empty, first }: { empty: boolean; first: boolean }, mac: boolean): Hint[] => [
-    ...(first ? keyed("filter", ["first"], "First file", mac) : []),
-    ...keyed("filter", ["clear"], empty ? "File list" : "Clear", mac),
-    ...keyed("panel", ["find"], "Find", mac),
-  ],
   // A comment or a reply pending under its line, whose button deletes it, and whether it goes to an agent by
   // itself.
   comment: (
-    { button, sends, ...file }: { button: string; sends: boolean } & MarkKeys,
+    { button, sends, ...file }: { button: string; sends: boolean } & ItsFileKeys,
     mac: boolean,
   ): Hint[] => [
     ...keyed("comment", ["edit"], "Edit", mac),

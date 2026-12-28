@@ -11,13 +11,14 @@ import { ListShownContext } from "./hint-store";
 import { isTallerThanView } from "./in-sight";
 import type { Hint } from "./key-hints";
 import { Hinted } from "./key-strip";
-import { reachOf } from "./line-cursor";
+import { kindsOf, reachOf } from "./line-cursor";
 import { numberLines } from "./lines";
 import type { RunShown } from "./lines";
 import { markingText, MarksContext } from "./marks";
 import { unchangedAction } from "./runs";
 import type { LineRange } from "./selection";
 import type { Bar } from "./shortcuts";
+import { waysThat } from "./ways";
 import { onMac } from "./web";
 
 interface HunkHintsProps {
@@ -60,16 +61,33 @@ export function HunkHints(props: HunkHintsProps): ReactElement {
     moreFile: hasUnchanged,
   };
 
-  function ofLines(lines: Bar): Hint[] {
-    const kinds = hunk.lines.map(({ kind }) => kind);
-    const { widens, crosses } = reachOf(kinds, selection?.side);
+  function ofHunk(): Hint[] {
+    return diffHintsIn.hunkBar(
+      {
+        ...keys,
+        part: bars.hunk,
+        moves: focus.leadsOn(at, "bar"),
+        files: focus.leadsOn(at, "file"),
+        isTall: isTallerThanView(props),
+      },
+      onMac(),
+    );
+  }
+
+  function ofLines(lines: Bar, selected: LineRange): Hint[] {
+    const { widens, moves, crosses } = reachOf(kindsOf(hunk), selected);
+    const hunks = focus.leadsOn(at, "hunk");
 
     return diffHintsIn.lines(
-      { ...keys, part: lines },
       {
-        commentable: startedOn(commented, numberLines(hunk), selection) !== undefined,
+        ...keys,
+        part: lines,
+        moves: waysThat((way) => moves.includes(way) || hunks.includes(way)),
+        files: focus.leadsOn(at, "file"),
+      },
+      {
+        commentable: startedOn(commented, numberLines(hunk), selected) !== undefined,
         widens,
-        moves: widens || focus.leadsOn(at, "hunk"),
         crosses,
       },
       onMac(),
@@ -80,12 +98,9 @@ export function HunkHints(props: HunkHintsProps): ReactElement {
     <Hinted
       focused={focused}
       hints={() =>
-        bars.lines === undefined
-          ? diffHintsIn.hunkBar(
-              { ...keys, part: bars.hunk, isTall: isTallerThanView(props) },
-              onMac(),
-            )
-          : ofLines(bars.lines)
+        bars.lines === undefined || selection === undefined
+          ? ofHunk()
+          : ofLines(bars.lines, selection)
       }
     />
   );

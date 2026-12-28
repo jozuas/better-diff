@@ -16,7 +16,7 @@ const barsAndOne = places.chain((shown) =>
   ),
 );
 
-// Whether focus moves on from the place in a view that shows the bars, and whether it says it does.
+// Which ways focus moves on from the place in a view that shows the bars, and which it says it does.
 function moving(shown: readonly BarAt[], at: BarAt, by: By, crosses: boolean) {
   const { done, focus, add } = recorded();
 
@@ -30,13 +30,18 @@ function moving(shown: readonly BarAt[], at: BarAt, by: By, crosses: boolean) {
 
   expect(done).toStrictEqual([]);
 
-  focus[moves[by]](at, 1);
-  focus[moves[by]](at, -1);
+  const moved = ([1, -1] as const).filter((way) => {
+    const before = done.length;
 
-  return { said, moved: done.length > 0 };
+    focus[moves[by]](at, way);
+
+    return done.length > before;
+  });
+
+  return { said, moved };
 }
 
-test("focus leads on from a bar by a bar, a file or a hunk exactly where one of the keys that move it so moves it, in the view or across files", () => {
+test("focus leads on from a bar by a bar, a file or a hunk exactly the ways the keys that move it so move it, in the view or across files", () => {
   fc.assert(
     fc.property(
       barsAndOne,
@@ -45,7 +50,7 @@ test("focus leads on from a bar by a bar, a file or a hunk exactly where one of 
       ([shown, at], by, crosses) => {
         const { said, moved } = moving(shown, at, by, crosses);
 
-        expect(said).toBe(moved);
+        expect(said).toStrictEqual(moved);
       },
     ),
     {
@@ -88,8 +93,5 @@ test("focus leads on across no files while the sidebar lists none beside the vie
   focus.addCrossing();
   focus.addListed({ listed: () => none[0], open: () => {} });
 
-  expect([focus.leadsOn([0, 0], "bar"), focus.leadsOn([0, 0], "file")]).toStrictEqual([
-    false,
-    false,
-  ]);
+  expect([focus.leadsOn([0, 0], "bar"), focus.leadsOn([0, 0], "file")]).toStrictEqual([[], []]);
 });

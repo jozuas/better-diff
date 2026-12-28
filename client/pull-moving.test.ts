@@ -99,25 +99,29 @@ test("nothing more shows once the tab's gone", () => {
   expect(shown).toStrictEqual([]);
 });
 
-// Whether keys move focus on from the place in a tab that lists the places, either way, and whether it's
-// said they do.
+// Which ways keys move focus on from the place in a tab that lists the places, and which it's said they do.
 function leading(listed: readonly PullPlace[], place: PullPlace, by: "onStep" | "onSection") {
   const { moved, moves } = moving(listed);
   const said = moves.leadsFrom(place);
 
-  moves.movesFrom(place)[by](1);
-  moves.movesFrom(place)[by](-1);
+  const ways = ([1, -1] as const).filter((way) => {
+    const before = moved.length;
 
-  return { said, isMoved: moved.length > 0 };
+    moves.movesFrom(place)[by](way);
+
+    return moved.length > before;
+  });
+
+  return { said, ways };
 }
 
-test("focus leads on from a place, by one or by a section, exactly where one of the keys that move it so moves it", () => {
+test("focus leads on from a place, by one or by a section, exactly the ways the keys that move it so move it", () => {
   for (const listed of [places, places.slice(0, 1), places.slice(0, 2), places.slice(2, 4)]) {
     for (const place of listed) {
       const step = leading(listed, place, "onStep");
       const section = leading(listed, place, "onSection");
 
-      expect(step.said).toStrictEqual({ moves: step.isMoved, sections: section.isMoved });
+      expect(step.said).toStrictEqual({ moves: step.ways, sections: section.ways });
     }
   }
 });

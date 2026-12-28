@@ -12,7 +12,6 @@ import { isOpen, isReached } from "./groups";
 import type { GroupName, Open, SectionName } from "./groups";
 import { Hoverable } from "./hoverable";
 import { handled, heard } from "./key-events";
-import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands, useContextMenu, useKeys } from "./keyboard";
 import { fileMark } from "./marked";
@@ -23,6 +22,7 @@ import { RowHints } from "./row-hints";
 import { ReviewedCount, RowMarks } from "./row-marks";
 import { withShift } from "./shift";
 import { SidebarButtons } from "./sidebar-buttons";
+import { sidebarHintsIn } from "./sidebar-hints";
 import { groupBar, rowBar } from "./sidebar-keys";
 import type { SidebarStyles as Styles } from "./sidebar-styles";
 import type { StopHandlers } from "./stop-handlers";
@@ -86,6 +86,7 @@ function RowOfFile({
   open,
   onPress,
   onRowKey,
+  leadsFrom,
   onMenu,
   onHold,
   controls,
@@ -153,6 +154,7 @@ function RowOfFile({
         bar={bar}
         others={others}
         reviewed={reviewed}
+        leadsFrom={leadsFrom}
       />
       <Pressable
         ref={buttonRef}
@@ -197,7 +199,7 @@ function RowOfFile({
 // change, and not with each of the sidebar's renders, as with each key typed in the filter.
 export const FileRow = memo(RowOfFile);
 
-interface GroupHeadingProps extends Pick<StopHandlers, "onHeadingKey" | "onHold"> {
+interface GroupHeadingProps extends Pick<StopHandlers, "onHeadingKey" | "leadsFrom" | "onHold"> {
   // The group, of files or of commits: its name, what it's called, and its heading.
   group: { name: SectionName; title: string; heading: string };
   // The group of files its view shows: its own, or for a group of commits, the committed files.
@@ -213,8 +215,7 @@ interface GroupHeadingProps extends Pick<StopHandlers, "onHeadingKey" | "onHold"
   onOpen: () => void;
   expanded: boolean;
   onToggle: () => void;
-  // Whether there's another heading, or the filter, for keys to move focus to.
-  leadsOn: boolean;
+
   controls: Controls;
   styles: Styles;
   theme: PluginTheme;
@@ -234,8 +235,8 @@ export function GroupHeading({
   onOpen,
   expanded,
   onToggle,
-  leadsOn,
   onHeadingKey,
+  leadsFrom,
   onHold,
   controls,
   styles,
@@ -279,7 +280,9 @@ export function GroupHeading({
     <View nativeID={id}>
       <Hinted
         focused={focused}
-        hints={() => hintsIn.heading({ file: bar, expanded, others: leadsOn }, onMac())}
+        hints={() =>
+          sidebarHintsIn.heading({ file: bar, expanded, ...leadsFrom({ group: name }) }, onMac())
+        }
       />
       <Pressable tabIndex={-1} style={[styles.headingRow, styles[look]]} {...reveal}>
         <Hoverable

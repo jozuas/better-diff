@@ -1,6 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
+import { useId } from "react";
 import { Text, View } from "react-native";
 
 import { useBarStyles } from "./commit-bar-styles";
@@ -13,6 +14,7 @@ import { totalsOf } from "./counts";
 import type { DiffQueriesOf } from "./diff-queries";
 import { IconButton } from "./icon-button";
 import { EachMinute } from "./minutes";
+import { PartBox } from "./part-box";
 import type { ReviewMade } from "./review-starts";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, dateStyle);
@@ -114,9 +116,16 @@ interface CommitBarProps {
 export function CommitBar({ commit, countsQuery, theme }: CommitBarProps): ReactElement {
   const styles = useBarStyles(theme);
   const { subject, rest } = titled(commit);
+  const id = useId();
 
   return (
-    <View role="group" accessibilityLabel={`Commit ${commit.short}`} style={styles.bar}>
+    <PartBox
+      id={id}
+      part={0}
+      label={`Commit ${commit.short}`}
+      described={subject}
+      style={styles.bar}
+    >
       <View dataSet={paseoMonospace}>
         <Text selectable style={styles.message}>
           <Text style={styles.subject}>{subject}</Text>
@@ -149,7 +158,7 @@ export function CommitBar({ commit, countsQuery, theme }: CommitBarProps): React
           <CopyHash hash={commit.hash} styles={styles} theme={theme} />
         </Fact>
       </View>
-    </View>
+    </PartBox>
   );
 }
 

@@ -5,7 +5,7 @@ export const overviewKeyLines: readonly KeyLine[] = [
   {
     place: "overview",
     commands: ["down", "up"],
-    does: "Move to the next of the overview's reviews, on into the files' bars, or to the one before",
+    does: "Move to the next of the overview's reviews, or on into the files' bars, or to the one before",
   },
   {
     place: "overview",

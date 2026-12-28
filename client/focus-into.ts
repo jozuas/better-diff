@@ -6,8 +6,8 @@ import type { Selected } from "./tab-state";
 export interface Showing {
   view: Open;
   shows: Selected | undefined;
-  // Scrolls it to its top.
-  toTop?: (() => void) | undefined;
+  // Scrolls it to its top, and says whether that shows all of the bar with focus.
+  toTop?: (() => boolean) | undefined;
 }
 
 // What keys move focus into the view of: a group's, or without one any view, and what it's to show
@@ -15,8 +15,9 @@ export interface Showing {
 export interface Into {
   group: GroupName | undefined;
   shows: Selected | undefined;
-  // Whether what had focus goes as they open it, as with keys pressed in the diffs it takes the
-  // place of, leaving focus nowhere until it shows.
+  // Whether it takes the place of what the keys were pressed in, as [ and ] open a commit's diffs, so that
+  // focus is nowhere until it shows, and it then shows from its top, if there's room there for the bar
+  // focus moves to.
   isCrossing?: boolean;
 }
 

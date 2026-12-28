@@ -1,7 +1,9 @@
 import type { ListPlace } from "./list-focus";
 import { passing } from "./passing";
 import type { PullFocus } from "./pull-focus";
+import type { Beside } from "./pull-hints";
 import type { PullPlace } from "./thread-sections";
+import { waysThat } from "./ways";
 
 // What moves focus from a place in the pull request's tab: to what's after it, 1, or before it, -1, and to
 // the section's heading there.
@@ -14,8 +16,8 @@ interface MovesFrom {
 export interface PullMoving {
   focus: PullFocus;
   movesFrom: (place: PullPlace) => MovesFrom;
-  // Whether those move it anywhere from the place, either way.
-  leadsFrom: (place: PullPlace) => { moves: boolean; sections: boolean };
+  // Which ways those move it anywhere from the place.
+  leadsFrom: (place: PullPlace) => Beside;
   // Moves focus to the place, showing what's there as keys that reach it do.
   to: (place: ListPlace) => void;
   // Shows what's at the place keys moved focus to last, if it's still to show, as once a key's let go,
@@ -23,9 +25,6 @@ export interface PullMoving {
   flush: () => void;
   dispose: () => void;
 }
-
-// On, and back.
-const ways = [1, -1] as const;
 
 // How many milliseconds after keys moved focus to what's listed it shows, though no key's let go.
 const pause = 200;
@@ -53,8 +52,8 @@ export function pullMoving(focus: PullFocus, onReach: (place: ListPlace) => void
       },
     }),
     leadsFrom: (place) => ({
-      moves: ways.some((by) => focus.stepFrom(place, by) !== undefined),
-      sections: ways.some((by) => focus.headingFrom(place, by) !== undefined),
+      moves: waysThat((by) => focus.stepFrom(place, by) !== undefined),
+      sections: waysThat((by) => focus.headingFrom(place, by) !== undefined),
     }),
     to,
     flush: passed.flush,

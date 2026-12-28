@@ -1,20 +1,24 @@
-import { acting, elsewhere, keyed, listOf, marking, reviewing } from "./key-hints";
+import { acting, along, elsewhere, keyed, listOf, marking, reviewing } from "./key-hints";
 import type { Acted, BarKeys, Hint, MarkKeys } from "./key-hints";
 import type { Side } from "./side-by-side";
 import type { SidebarTab } from "./tab-state";
+import type { Way } from "./ways";
 
-// What a file's bar's keys act on: its actions, once its diff is read, what E does there, if anything,
-// and whether there's a bar, or another file's, to move focus on to.
-interface FileBarKeys extends BarKeys, MarkKeys {
+// Which ways keys move focus on, to a bar, or in lines selected, to a line, and to a file's bar.
+interface Moves {
+  moves: readonly Way[];
+  files: readonly Way[];
+}
+
+// What a file's bar's keys act on: its actions, once its diff is read, and what E does there, if anything.
+interface FileBarKeys extends BarKeys, MarkKeys, Moves {
   part: Acted | undefined;
   more: string | undefined;
-  moves: boolean;
-  files: boolean;
 }
 
 // What a hunk's or a mode change's bar's keys act on: its actions, or its selected lines', and its
 // file's.
-interface PartKeys extends BarKeys, MarkKeys {
+interface PartKeys extends BarKeys, MarkKeys, Moves {
   part: Acted;
   file: Acted | undefined;
 }
@@ -32,12 +36,10 @@ interface HunkBarKeys extends HunkKeys {
 }
 
 // What a hunk's selected lines' keys act on: whether a comment can be on any of them, whether there are
-// others in the hunk to select with them, or after them or before, in it or another, and the other
-// side, side by side, where it has any.
+// others in the hunk to select with them, and the other side, side by side, where it has any.
 export interface LineKeys {
   commentable: boolean;
   widens: boolean;
-  moves: boolean;
   crosses: Side | undefined;
 }
 
@@ -83,51 +85,51 @@ export const diffHintsIn = {
     ...acting("bar", "part", part, mac),
     ...marking("bar", file, mac),
     ...(more === undefined ? [] : keyed("bar", ["more"], more, mac)),
-    ...(moves ? keyed("bar", ["down", "up"], "Move", mac) : []),
+    ...along("bar", ["down", "up"], moves, "Move", mac),
     ...reviewing(mac),
-    ...(files ? keyed("bar", ["fileDown", "fileUp"], "File", mac) : []),
+    ...along("bar", ["fileDown", "fileUp"], files, "File", mac),
     ...outOf(list, mac),
   ],
-  modeBar: ({ part, file, list, mark }: PartKeys, mac: boolean): Hint[] => [
+  modeBar: ({ part, file, list, mark, moves, files }: PartKeys, mac: boolean): Hint[] => [
     ...acting("bar", "part", part, mac),
-    ...keyed("bar", ["down", "up"], "Move", mac),
+    ...along("bar", ["down", "up"], moves, "Move", mac),
     ...reviewing(mac),
     ...marking("bar", { mark }, mac),
     ...acting("bar", "file", file, mac, " File"),
-    ...keyed("bar", ["fileDown", "fileUp"], "File", mac),
+    ...along("bar", ["fileDown", "fileUp"], files, "File", mac),
     ...outOf(list, mac),
   ],
   hunkBar: (
-    { part, file, list, mark, isTall, ...unchanged }: HunkBarKeys,
+    { part, file, list, mark, moves, files, isTall, ...unchanged }: HunkBarKeys,
     mac: boolean,
   ): Hint[] => [
     ...acting("bar", "part", part, mac),
     ...keyed("bar", ["into"], "Lines", mac),
-    ...keyed("bar", ["down", "up"], "Move", mac),
+    ...along("bar", ["down", "up"], moves, "Move", mac),
     ...(isTall ? keyed("view", ["pageDown"], "Page down", mac) : []),
     ...reviewing(mac),
     ...marking("bar", { mark }, mac),
     ...acting("bar", "file", file, mac, " File"),
     ...unchangedKeys("bar", unchanged, mac),
-    ...keyed("bar", ["fileDown", "fileUp"], "File", mac),
+    ...along("bar", ["fileDown", "fileUp"], files, "File", mac),
     ...outOf(list, mac),
   ],
   // A hunk's selected lines.
   lines: (
-    { part, file, mark, ...unchanged }: Omit<HunkKeys, "list">,
-    { commentable, widens, moves, crosses }: LineKeys,
+    { part, file, mark, moves, files, ...unchanged }: Omit<HunkKeys, "list">,
+    { commentable, widens, crosses }: LineKeys,
     mac: boolean,
   ): Hint[] => [
     ...acting("lines", "part", part, mac),
     ...(commentable ? keyed("lines", ["comment"], "Comment", mac) : []),
-    ...(moves ? keyed("lines", ["down", "up"], "Move", mac) : []),
+    ...along("lines", ["down", "up"], moves, "Move", mac),
     ...reviewing(mac),
     ...(widens ? keyed("lines", ["extendDown", "extendUp"], "Select", mac) : []),
     ...sideways(crosses, mac),
     ...marking("lines", { mark }, mac),
     ...acting("lines", "file", file, mac, " File"),
     ...unchangedKeys("lines", unchanged, mac),
-    ...keyed("lines", ["fileDown", "fileUp"], "File", mac),
+    ...along("lines", ["fileDown", "fileUp"], files, "File", mac),
     ...elsewhere(mac),
   ],
 };

@@ -7,7 +7,7 @@ import type { StopCommand } from "../test/sidebar-keys";
 import { selectedBy, sidebarGroups, worktreeGroups } from "./groups";
 import type { Open } from "./groups";
 import type { CommandIn } from "./keymap";
-import { filterKey, headingKey, listed, rowKey, settledStop } from "./sidebar-keys";
+import { filterKey, headingKey, leadsFrom, listed, rowKey, settledStop } from "./sidebar-keys";
 import { fileStops, indexOfStop, openStop } from "./sidebar-stops";
 import type { SidebarStop } from "./sidebar-stops";
 
@@ -71,6 +71,36 @@ test("with Alt, ↓ and ↑ move focus from heading to heading, opening nothing"
     "filter",
     { stop: undefined },
   ]);
+});
+
+// Whether a key that did this moved focus, to a row or a heading, or to the filter, if that shows.
+function isMoved(did: readonly unknown[], hasFilter: boolean): boolean {
+  return did[0] === "filter"
+    ? hasFilter
+    : JSON.stringify(did) !== JSON.stringify(movedTo(undefined, 1, false));
+}
+
+test("keys lead on from a row or heading exactly the ways that ↓ and ↑ move focus from it, or with Alt, to another heading, up past the first only to a filter that shows", () => {
+  fc.assert(
+    fc.property(someStop, fc.boolean(), ([groups, from], hasFilter) => {
+      const { done, sidebar, key } = sidebarOf(groups);
+
+      function waysOf(commands: Record<1 | -1, StopCommand>): (1 | -1)[] {
+        return ([1, -1] as const).filter((way) => {
+          const before = done.length;
+
+          key(from, commands[way]);
+
+          return isMoved(done.slice(before), hasFilter);
+        });
+      }
+
+      expect(leadsFrom(from, sidebar.list, { hasFilter: () => hasFilter })).toStrictEqual({
+        moves: waysOf({ 1: "down", [-1]: "up" }),
+        groups: waysOf({ 1: "groupDown", [-1]: "groupUp" }),
+      });
+    }),
+  );
 });
 
 test("↓ on the last stop moves focus nowhere, and not to the filter", () => {

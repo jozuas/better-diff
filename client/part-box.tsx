@@ -1,7 +1,7 @@
-import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement, ReactNode } from "react";
 import { useContext, useId, useLayoutEffect } from "react";
 import { View } from "react-native";
+import type { StyleProp, ViewStyle } from "react-native";
 
 import { Description } from "./announcements";
 import { useBarFocus } from "./bar-focus";
@@ -16,7 +16,7 @@ import { useCommands } from "./keyboard";
 import { partMark } from "./marked";
 import { overviewHints } from "./overview-hints";
 import { overviewCommand } from "./overview-keys";
-import { useOverviewStyles } from "./overview-styles";
+import type { OverviewKeys } from "./overview-keys";
 import { SinceYoursContext } from "./since-review";
 import { onMac, scrollIntoView, useInsetFocusRing } from "./web";
 
@@ -26,23 +26,51 @@ export interface More {
   onMore: () => void;
 }
 
+// What → does in the first part of a pull request's overview, while that says what's changed since the
+// viewer's review.
+function useOnSince(part: number): OverviewKeys["onSince"] {
+  const since = useContext(SinceYoursContext);
+
+  return part === 0 ? since?.onInto : undefined;
+}
+
+// What → does in a part of a pull request's overview, and O, which follows the link that's in what has the
+// ID. Neither does anything in a commit's bar, which has no link.
+function usePage(
+  part: number,
+  link: string | undefined,
+): Pick<OverviewKeys, "onSince" | "onGitHub"> {
+  const onSince = useOnSince(part);
+
+  if (link === undefined) {
+    return { onSince: undefined, onGitHub: undefined };
+  }
+
+  return {
+    onSince,
+    onGitHub: () => {
+      followLink(link);
+    },
+  };
+}
+
 interface PartBoxProps {
   id: string;
   // Its index among the overview's parts.
   part: number;
   label: string;
-  // What a screen reader says of it after that.
-  described: string;
+  // What a screen reader says of it after that, if anything.
+  described?: string;
   // Where its text doesn't all show, or needn't.
-  more: More | undefined;
-  // The ID of what the link that O follows is in.
-  link: string;
-  theme: PluginTheme;
+  more?: More | undefined;
+  // The ID of what the link that O follows is in, of a part of a pull request's overview.
+  link?: string;
+  style: StyleProp<ViewStyle>;
   children: ReactNode;
 }
 
-// Around a part of a pull request's overview, which keys move focus to from the first file's bar, and
-// from the parts beside it, and which has keys of its own then.
+// Around a part of a pull request's overview, or a commit's bar, which keys move focus to from the first
+// file's bar, and from the parts beside it, and which has keys of its own then.
 export function PartBox({
   id,
   part,
@@ -50,16 +78,14 @@ export function PartBox({
   described,
   more,
   link,
-  theme,
+  style,
   children,
 }: PartBoxProps): ReactElement {
-  const styles = useOverviewStyles(theme);
   const description = useId();
   const list = useContext(ListShownContext);
   const focus = useContext(KeyboardFocusContext);
   const { focused, handlers } = useBarFocus(id);
-  const said = useContext(SinceYoursContext);
-  const since = part === 0 ? said : undefined;
+  const page = usePage(part, link);
 
   useLayoutEffect(
     () =>
@@ -82,10 +108,7 @@ export function PartBox({
       part,
       focus,
       onMore: more?.onMore,
-      onSince: since?.onInto,
-      onGitHub: () => {
-        followLink(link);
-      },
+      ...page,
     }),
   );
 
@@ -97,7 +120,7 @@ export function PartBox({
       role="group"
       accessibilityLabel={label}
       aria-describedby={description}
-      style={styles.part}
+      style={style}
       {...handlers}
     >
       <Hinted
@@ -106,7 +129,8 @@ export function PartBox({
           overviewHints(
             {
               more: more?.label,
-              hasSince: since !== undefined,
+              hasSince: page.onSince !== undefined,
+              hasPage: page.onGitHub !== undefined,
               list,
               moves: focus.leadsOn([overDiffs, part], "bar"),
               files: focus.leadsOn([overDiffs, part], "file"),

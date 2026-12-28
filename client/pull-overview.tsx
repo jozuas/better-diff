@@ -83,6 +83,7 @@ interface OthersProps {
 function Others({ overview, others, onAll, theme }: OthersProps): ReactElement | null {
   const label = othersSaid(others);
   const part = mostMessages + 1;
+  const styles = useOverviewStyles(theme);
 
   return label === undefined ? null : (
     <PartBox
@@ -92,7 +93,7 @@ function Others({ overview, others, onAll, theme }: OthersProps): ReactElement |
       described={label}
       more={{ label: "Show more", onMore: onAll }}
       link={linkIn(partId(overview, 0))}
-      theme={theme}
+      style={styles.part}
     >
       <ShowMore label={label} onMore={onAll} theme={theme} />
     </PartBox>

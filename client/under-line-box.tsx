@@ -17,7 +17,7 @@ import { useCommentStyles } from "./comment-styles";
 import { KeyboardFocusContext } from "./focus";
 import type { CommentKey } from "./focus-into";
 import { isOnUnderLine, useMovesOn } from "./focus-return";
-import type { Hint, MarkKeys } from "./key-hints";
+import type { Hint, ItsFileKeys } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import type { CommandIn } from "./keymap";
@@ -49,7 +49,7 @@ interface UnderLineBoxProps<In extends "comment" | "thread"> {
   // Moves focus on from it, where it had it as it went, as once it's posted, unless a diff still shows
   // it, as in another place.
   onGone: () => void;
-  hints: (file: MarkKeys) => Hint[];
+  hints: (file: ItsFileKeys) => Hint[];
   children: ReactNode;
   theme: PluginTheme;
 }
@@ -189,7 +189,10 @@ export function UnderLineBox<In extends "comment" | "thread">({
       {...pointer}
     >
       <Marking on={on} shown={shown} stands={stands} />
-      <Hinted focused={focused} hints={() => hints(file)} />
+      <Hinted
+        focused={focused}
+        hints={() => hints({ mark: file.mark, files: focus.leadsOn([file.fileIndex, 0], "file") })}
+      />
       {children}
     </View>
   );

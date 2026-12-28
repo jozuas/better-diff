@@ -1,6 +1,7 @@
+import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { elsewhere, reviewing, said } from "../test/hints";
+import { bothWays, elsewhere, leading, reviewing, said, someWays } from "../test/hints";
 import { fileActions, hunkActions, lineActions, modeActions } from "./actions";
 import type { IconAction } from "./actions";
 import { diffHintsIn } from "./diff-hints";
@@ -11,37 +12,47 @@ function on(actions: Acted["actions"], bar = "bar"): Acted {
   return { actions, bar };
 }
 
-// Files shows, and the file can be marked as reviewed, with others beside it.
-const shown = { list: "files", mark: "Reviewed" } as const;
-const beside = { ...shown, moves: true, files: true };
+// Files shows, and the file can be marked as reviewed, with bars and files on both sides.
+const shown = { list: "files", mark: "Reviewed", moves: bothWays, files: bothWays } as const;
 const nothing = on([]);
+
+type Moves = Pick<Parameters<typeof diffHintsIn.fileBar>[0], "moves" | "files">;
 
 // A hunk with unchanged lines above it, which the view shows whole, and in its lines, on the new side,
 // others beside it, on both sides.
 const hunk = { ...shown, more: true, moreFile: true, isTall: false };
-const lines = { commentable: true, widens: true, moves: true, crosses: "old" } as const;
+const lines = { commentable: true, widens: true, crosses: "old" } as const;
 
 test("a file's bar has its actions' keys, once its diff is read, and E while it shows or hides the diff", () => {
   const { untracked } = fileActions;
   const rest = ["↓ ↑: Move", ...reviewing, "Alt+↓ Alt+↑: File", "←: File list", ...elsewhere];
 
   expect(
-    said(diffHintsIn.fileBar({ part: on(untracked), more: "Show diff", ...beside }, false)),
+    said(diffHintsIn.fileBar({ part: on(untracked), more: "Show diff", ...shown }, false)),
   ).toStrictEqual(["Enter: Stage", "Backspace: Delete", "V: Reviewed", "E: Show diff", ...rest]);
   expect(
-    said(diffHintsIn.fileBar({ part: undefined, more: undefined, ...beside }, false)),
+    said(diffHintsIn.fileBar({ part: undefined, more: undefined, ...shown }, false)),
   ).toStrictEqual(["V: Reviewed", ...rest]);
 });
 
-test("a file's bar has the keys that move focus to a bar, or a file, only where there's another", () => {
-  const bar = { part: undefined, more: undefined, ...beside };
-  const all = said(diffHintsIn.fileBar(bar, false));
+test("each place in a diff has the arrows that move focus on, to another bar or line, or a file's bar, only the ways they lead somewhere", () => {
+  const acted = { part: nothing, file: undefined, ...hunk };
+  const all = { moves: bothWays, files: bothWays };
 
-  expect(said(diffHintsIn.fileBar({ ...bar, moves: false }, false))).toStrictEqual(
-    all.filter((hint) => hint !== "↓ ↑: Move"),
-  );
-  expect(said(diffHintsIn.fileBar({ ...bar, files: false }, false))).toStrictEqual(
-    all.filter((hint) => hint !== "Alt+↓ Alt+↑: File"),
+  fc.assert(
+    fc.property(someWays, someWays, (moves, files) => {
+      for (const hintsOf of [
+        (ways: Moves) =>
+          diffHintsIn.fileBar({ part: undefined, more: undefined, ...shown, ...ways }, false),
+        (ways: Moves) => diffHintsIn.modeBar({ ...acted, ...ways }, false),
+        (ways: Moves) => diffHintsIn.hunkBar({ ...acted, ...ways }, false),
+        (ways: Moves) => diffHintsIn.lines({ ...acted, ...ways }, lines, false),
+      ]) {
+        expect(said(hintsOf({ moves, files }))).toStrictEqual(
+          leading(leading(said(hintsOf(all)), "Move", moves), "File", files),
+        );
+      }
+    }),
   );
 });
 
@@ -130,7 +141,6 @@ test("a hunk's selected lines have their actions' keys, and those that comment o
 
 test.each([
   ["commentable", "M: Comment"],
-  ["moves", "↓ ↑: Move"],
   ["widens", "Shift+↓ Shift+↑: Select"],
 ])("a hunk's selected lines have the key that needs it only where they're %s: %s", (need, hint) => {
   const keys = { part: nothing, file: undefined, ...hunk };
@@ -176,7 +186,7 @@ test("each place in a file that's marked as reviewed has the key that unmarks it
   const acted = { ...shown, part: nothing, file: nothing, ...hunk, mark: "Unmark" } as const;
 
   for (const hints of [
-    diffHintsIn.fileBar({ part: undefined, more: undefined, ...beside, mark: "Unmark" }, false),
+    diffHintsIn.fileBar({ part: undefined, more: undefined, ...shown, mark: "Unmark" }, false),
     diffHintsIn.modeBar(acted, false),
     diffHintsIn.hunkBar(acted, false),
     diffHintsIn.lines(acted, lines, false),
@@ -189,7 +199,7 @@ test("no place in a file that can't be marked as reviewed has the key that marks
   const acted = { part: nothing, file: nothing, ...hunk, mark: undefined };
 
   for (const hints of [
-    diffHintsIn.fileBar({ part: undefined, more: undefined, ...beside, mark: undefined }, false),
+    diffHintsIn.fileBar({ part: undefined, more: undefined, ...shown, mark: undefined }, false),
     diffHintsIn.modeBar(acted, false),
     diffHintsIn.hunkBar(acted, false),
     diffHintsIn.lines(acted, lines, false),
@@ -208,7 +218,7 @@ test.each([
     const acted = { part: nothing, file: nothing, ...hunk, list };
 
     for (const hints of [
-      diffHintsIn.fileBar({ part: undefined, more: undefined, ...beside, list }, false),
+      diffHintsIn.fileBar({ part: undefined, more: undefined, ...shown, list }, false),
       diffHintsIn.modeBar(acted, false),
       diffHintsIn.hunkBar(acted, false),
     ]) {

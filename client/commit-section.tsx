@@ -33,8 +33,6 @@ interface CommitSectionProps extends ListedSection {
   selected: ReadonlySet<string>;
   expanded: boolean;
   onToggle: () => void;
-  // Whether another group of commits is listed.
-  others: boolean;
   stops: CommitStops;
   controls: Controls;
   theme: PluginTheme;
@@ -56,7 +54,6 @@ function CommitSection({
   selected,
   expanded,
   onToggle,
-  others,
   stops,
   controls,
   theme,
@@ -95,8 +92,8 @@ function CommitSection({
         }}
         expanded={expanded}
         onToggle={onToggle}
-        leadsOn={others}
         onHeadingKey={stops.onHeadingKey}
+        leadsFrom={stops.leadsFrom}
         onHold={stops.onHold}
         controls={controls}
         styles={styles}
@@ -116,6 +113,7 @@ function CommitSection({
             now={readAt}
             onSelect={stops.onCommitPress}
             onCommitKey={stops.onCommitKey}
+            leadsFrom={stops.leadsFrom}
             styles={styles}
             commitStyles={commitStyles}
           />
@@ -131,6 +129,7 @@ function CommitSection({
               moreFocused.current = focused;
             }}
             onCommitKey={stops.onCommitKey}
+            leadsFrom={stops.leadsFrom}
             styles={styles}
             commitStyles={commitStyles}
           />
@@ -141,7 +140,7 @@ function CommitSection({
 }
 
 // What the commits' groups' headings and rows hear things with.
-export interface CommitStops extends Pick<StopHandlers, "onHeadingKey" | "onHold"> {
+export interface CommitStops extends Pick<StopHandlers, "onHeadingKey" | "leadsFrom" | "onHold"> {
   onCommitKey: OnCommitKey;
   onCommitPress: OnCommitPress;
 }
@@ -216,6 +215,7 @@ export function CommitSections({
               onSelect("uncommitted");
             }}
             onCommitKey={stops.onCommitKey}
+            leadsFrom={stops.leadsFrom}
             styles={styles}
             commitStyles={commitStyles}
           />
@@ -228,6 +228,7 @@ export function CommitSections({
                 onSelect("sinceReview");
               }}
               onCommitKey={stops.onCommitKey}
+              leadsFrom={stops.leadsFrom}
               styles={styles}
               commitStyles={commitStyles}
             />
@@ -248,7 +249,6 @@ export function CommitSections({
           onToggle={() => {
             onToggle(listed.section.group);
           }}
-          others={sections.length > 1}
           stops={stops}
           controls={controls}
           theme={theme}

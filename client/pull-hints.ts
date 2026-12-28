@@ -1,13 +1,14 @@
 import type { FoldedNow } from "./folds";
-import { elsewhere, hinted, keyed, onThread, reviewing, withoutSwap } from "./key-hints";
+import { along, elsewhere, hinted, keyed, onThread, reviewing, withoutSwap } from "./key-hints";
 import type { Hint, ThreadActions } from "./key-hints";
 import { chordText } from "./keymap";
+import type { Way } from "./ways";
 
-// What keys move focus on to from what the sidebar lists of the pull request, if anything: to what's after
-// it or before it, and to a section's heading there.
-interface Beside {
-  moves: boolean;
-  sections: boolean;
+// Which ways keys move focus on from what the sidebar lists of the pull request: to what's beside it, and
+// to a section's heading.
+export interface Beside {
+  moves: readonly Way[];
+  sections: readonly Way[];
 }
 
 // What a listed thread's keys act on: whether it's unfolded, where it unfolds there, as no diff shows it,
@@ -50,10 +51,10 @@ function through(
   mac: boolean,
 ): Hint[] {
   return [
-    ...(moves ? hinted(place, ["down", "up"], "Move", mac) : []),
+    ...along(place, ["down", "up"], moves, "Move", mac),
     ...reviewing(mac),
     ...(hasPage ? hinted(place, ["onGitHub"], "GitHub", mac) : []),
-    ...(sections ? hinted(place, ["groupDown", "groupUp"], "Section", mac) : []),
+    ...along(place, ["groupDown", "groupUp"], sections, "Section", mac),
     ...elsewhere(mac),
   ];
 }

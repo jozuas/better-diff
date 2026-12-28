@@ -10,7 +10,6 @@ import type { CommitStyles } from "./commit-styles";
 import { changedBadge } from "./counts";
 import { KeyboardFocusContext } from "./focus";
 import type { CommitGroup } from "./groups";
-import { hintsIn } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import type { CommandIn } from "./keymap";
@@ -19,9 +18,11 @@ import { Unpushed } from "./row-marks";
 import { changesLabel } from "./selecting";
 import type { ChangesText } from "./selecting";
 import { withShift } from "./shift";
+import { sidebarHintsIn } from "./sidebar-hints";
 import { moreCommits } from "./sidebar-stops";
 import type { ChangesStop } from "./sidebar-stops";
 import type { SidebarStyles } from "./sidebar-styles";
+import type { StopHandlers } from "./stop-handlers";
 import { onMac, useInsetFocusRing } from "./web";
 
 // What a row of Commits hears keys with: a commit's, the one that lists more, or a row of the
@@ -83,6 +84,7 @@ interface CommitRowProps {
   now: number;
   onSelect: OnCommitPress;
   onCommitKey: OnCommitKey;
+  leadsFrom: StopHandlers["leadsFrom"];
   styles: SidebarStyles;
   commitStyles: CommitStyles;
 }
@@ -106,6 +108,7 @@ function RowOfCommit({
   now,
   onSelect,
   onCommitKey,
+  leadsFrom,
   styles,
   commitStyles,
 }: CommitRowProps): ReactElement {
@@ -132,7 +135,10 @@ function RowOfCommit({
 
   return (
     <View role="listitem" nativeID={id}>
-      <Hinted focused={focused} hints={() => hintsIn.commit({ ranged, others }, onMac())} />
+      <Hinted
+        focused={focused}
+        hints={() => sidebarHintsIn.commit({ ranged, others, ...leadsFrom(stop) }, onMac())}
+      />
       <Pressable
         ref={buttonRef}
         nativeID={button}
@@ -179,6 +185,7 @@ interface MoreRowProps {
   // Hears focus come to it and go.
   onFocused: (focused: boolean) => void;
   onCommitKey: OnCommitKey;
+  leadsFrom: StopHandlers["leadsFrom"];
   styles: SidebarStyles;
   commitStyles: CommitStyles;
 }
@@ -190,6 +197,7 @@ export function MoreRow({
   onMore,
   onFocused,
   onCommitKey,
+  leadsFrom,
   styles,
   commitStyles,
 }: MoreRowProps): ReactElement {
@@ -213,7 +221,10 @@ export function MoreRow({
 
   return (
     <View role="listitem" nativeID={id}>
-      <Hinted focused={focused} hints={() => hintsIn.moreCommits(onMac())} />
+      <Hinted
+        focused={focused}
+        hints={() => sidebarHintsIn.moreCommits(leadsFrom(stop), onMac())}
+      />
       <Pressable
         ref={buttonRef}
         nativeID={button}
@@ -244,6 +255,7 @@ interface ChangesRowProps {
   selected: boolean;
   onSelect: () => void;
   onCommitKey: OnCommitKey;
+  leadsFrom: StopHandlers["leadsFrom"];
   styles: SidebarStyles;
   commitStyles: CommitStyles;
 }
@@ -258,6 +270,7 @@ export function ChangesRow({
   selected,
   onSelect,
   onCommitKey,
+  leadsFrom,
   styles,
   commitStyles,
 }: ChangesRowProps): ReactElement {
@@ -281,7 +294,10 @@ export function ChangesRow({
 
   return (
     <View nativeID={id}>
-      <Hinted focused={focused} hints={() => hintsIn.uncommitted(onMac())} />
+      <Hinted
+        focused={focused}
+        hints={() => sidebarHintsIn.uncommitted(leadsFrom(stop), onMac())}
+      />
       <Pressable
         ref={buttonRef}
         nativeID={button}

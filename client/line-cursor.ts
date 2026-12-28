@@ -5,6 +5,8 @@ import type { HunkEnd } from "./focus";
 import type { LineRange } from "./selection";
 import { shows } from "./side-by-side";
 import type { Side } from "./side-by-side";
+import { waysThat } from "./ways";
+import type { Way } from "./ways";
 
 export type Kind = RpcOutput<typeof diffRpc>["hunks"][number]["lines"][number]["kind"];
 
@@ -89,18 +91,25 @@ export function extended(cursor: Cursor, kinds: readonly Kind[], step: 1 | -1): 
   return head === undefined ? cursor : { ...cursor, head };
 }
 
-// Whether a hunk has other lines on a side to select with one of them, and side by side, the other side,
-// where it has any there to cross to.
+// Whether a hunk has other lines on the side of those selected to select with them, which ways keys move on
+// to one from the one selected, or from either end of several, and side by side, the other side, where it
+// has any there to cross to.
 interface Reach {
   widens: boolean;
+  moves: readonly Way[];
   crosses: Side | undefined;
 }
 
-export function reachOf(kinds: readonly Kind[], side: Side | undefined): Reach {
+export function reachOf(
+  kinds: readonly Kind[],
+  { first, last, side }: Pick<LineRange, "first" | "last" | "side">,
+): Reach {
   const other = side === "old" ? "new" : "old";
+  const lines = linesOn(kinds, side);
 
   return {
-    widens: linesOn(kinds, side).length > 1,
+    widens: lines.length > 1,
+    moves: waysThat((way) => (way === 1 ? lines.at(-1) !== first : lines[0] !== last)),
     crosses: side !== undefined && linesOn(kinds, other).length > 0 ? other : undefined,
   };
 }

@@ -38,7 +38,7 @@ import { MarksContext } from "./marks";
 import type { Point } from "./menu";
 import { passing } from "./passing";
 import type { Passing } from "./passing";
-import { filterKey, headingKey, listed, rowKey, settledStop } from "./sidebar-keys";
+import { filterKey, headingKey, leadsFrom, listed, rowKey, settledStop } from "./sidebar-keys";
 import type { SidebarList } from "./sidebar-keys";
 import { commitStops, fileStops, indexOfStop, listedCommits } from "./sidebar-stops";
 import type { StopHandlers } from "./stop-handlers";
@@ -139,6 +139,7 @@ function useStopHandlers(
 
         onSelect?.(shift ? rangeTo(selected, commit, sections) : commit);
       },
+      leadsFrom: (stop) => leadsFrom(stop, latest.current, focus),
       onMenu: (file, point) => {
         latest.current.onMenu(file, point);
       },

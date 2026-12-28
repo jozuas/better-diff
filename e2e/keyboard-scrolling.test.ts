@@ -120,6 +120,6 @@ test("the strip of keys names the key that reads on in a hunk taller than the vi
   await hunkBar(page, "b.txt").blur();
   await hunkBar(page, "b.txt").focus();
 
-  await expect(hint(page, "↓ ↑", "Move")).toBeVisible();
+  await expect(hint(page, "↑", "Move")).toBeVisible();
   await expect(hint(page, "Space", "Page down")).toBeHidden();
 });

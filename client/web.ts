@@ -173,13 +173,21 @@ export function scrollToShow(container: string, target: string, margin: number):
   }
 }
 
-// Scrolls the element with the id to its top.
-export function scrollToTop(id: string): void {
+// Scrolls the element with the id to its top, and says whether that shows all of what has focus in it, down
+// to its end.
+export function scrollToTop(id: string): boolean {
   const scroller = Platform.OS === "web" ? document.querySelector(`#${CSS.escape(id)}`) : null;
 
-  if (scroller !== null) {
-    scroller.scrollTop = 0;
+  if (scroller === null) {
+    return false;
   }
+
+  scroller.scrollTop = 0;
+
+  const focused = document.querySelector(`#${CSS.escape(id)} :focus`);
+  const { top } = scroller.getBoundingClientRect();
+
+  return focused !== null && focused.getBoundingClientRect().bottom <= top + scroller.clientHeight;
 }
 
 // Scrolls the views the element with the id is in no further than it takes to show it, if it's on the

@@ -1,4 +1,30 @@
+import * as fc from "fast-check";
+
 import type { Hint } from "../client/key-hints";
+
+// Both ways keys move focus on: to what's after something, and to what's before it.
+export const bothWays = [1, -1] as const;
+
+// Some of them, or none.
+export const someWays = fc.subarray([...bothWays]);
+
+// Each hint of those shown, but of the keys that do that, which all are where both lead somewhere, only
+// the ones that lead those ways.
+export function leading(
+  shown: readonly string[],
+  moved: string,
+  ways: readonly (1 | -1)[],
+): string[] {
+  return shown.flatMap((each) => {
+    const [keys = "", does] = each.split(": ");
+    const [on = "", back = ""] = keys.split(" ");
+    const left = ways.map((way) => ({ 1: on, [-1]: back })[way]);
+
+    return does === moved && back !== ""
+      ? left.slice(0, 1).map(() => `${left.join(" ")}: ${does}`)
+      : [each];
+  });
+}
 
 // The same without the key that swaps what's compared, as with focus on a thread, which that replies to.
 export function withoutSwap(shown: readonly string[]): string[] {

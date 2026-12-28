@@ -8,6 +8,7 @@ import type { GroupName, Open, OpenFile, OpenFiles, SectionName, SidebarGroup } 
 import type { CommandIn } from "./keymap";
 import { runsAction, runShortcut } from "./shortcuts";
 import type { ActionCommand, Bar } from "./shortcuts";
+import type { RowWays } from "./sidebar-hints";
 import {
   fileOfStop,
   firstRow,
@@ -19,6 +20,8 @@ import {
 } from "./sidebar-stops";
 import type { SidebarStop } from "./sidebar-stops";
 import type { Selected } from "./tab-state";
+import { waysThat } from "./ways";
+import type { Way } from "./ways";
 
 // What the sidebar lists, and what's open.
 export interface SidebarList {
@@ -117,6 +120,22 @@ export function moving(step: 1 | -1, headings: boolean) {
 
     return true;
   };
+}
+
+// Which ways those keys lead somewhere from the row or heading.
+export function leadsFrom(
+  stop: SidebarStop,
+  { stops }: Pick<SidebarList, "stops">,
+  focus: Pick<KeyboardFocus, "hasFilter">,
+): RowWays {
+  function leading(headings: boolean): readonly Way[] {
+    return waysThat(
+      (way) =>
+        stopBy(stops, stop, way, headings) !== undefined || (way === -1 && focus.hasFilter()),
+    );
+  }
+
+  return { moves: leading(false), groups: leading(true) };
 }
 
 // Runs the action of the heading's the command runs, if it has any.

@@ -1,11 +1,14 @@
+import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { elsewhere, reviewing, said } from "../test/hints";
+import { bothWays, elsewhere, leading, reviewing, said, someWays } from "../test/hints";
 import { hintsIn } from "./key-hints";
+
+const files = bothWays;
 
 test("a comment has the keys that edit it, delete it and send it to an agent, then those that move focus on from it, those that act on its file, and the one that moves back to its lines", () => {
   expect(
-    said(hintsIn.comment({ button: "delete it", sends: true, mark: "Reviewed" }, false)),
+    said(hintsIn.comment({ button: "delete it", sends: true, mark: "Reviewed", files }, false)),
   ).toStrictEqual([
     "Enter: Edit",
     "Backspace: Delete",
@@ -21,26 +24,38 @@ test("a comment has the keys that edit it, delete it and send it to an agent, th
 
 test("a comment in a file that can't be marked as reviewed has all its keys but the one that marks it", () => {
   const button = "delete it";
-  const all = said(hintsIn.comment({ button, sends: false, mark: "Unmark" }, false));
+  const all = said(hintsIn.comment({ button, sends: false, mark: "Unmark", files }, false));
 
-  expect(said(hintsIn.comment({ button, sends: false, mark: undefined }, false))).toStrictEqual(
-    all.filter((hint) => hint !== "V: Unmark"),
-  );
+  expect(
+    said(hintsIn.comment({ button, sends: false, mark: undefined, files }, false)),
+  ).toStrictEqual(all.filter((hint) => hint !== "V: Unmark"));
   expect(all).toContain("V: Unmark");
+});
+
+test("a comment has the arrows that move focus to a file's bar only the ways they lead somewhere", () => {
+  const comment = { button: "delete it", sends: true, mark: undefined };
+
+  fc.assert(
+    fc.property(someWays, (ways) => {
+      expect(said(hintsIn.comment({ ...comment, files: ways }, false))).toStrictEqual(
+        leading(said(hintsIn.comment({ ...comment, files }, false)), "File", ways),
+      );
+    }),
+  );
 });
 
 test("a reply, and a comment that isn't finished, have all a comment's keys but the one that sends it to an agent", () => {
   const button = "delete it";
-  const all = said(hintsIn.comment({ button, sends: true, mark: "Reviewed" }, false));
+  const all = said(hintsIn.comment({ button, sends: true, mark: "Reviewed", files }, false));
 
-  expect(said(hintsIn.comment({ button, sends: false, mark: "Reviewed" }, false))).toStrictEqual(
-    all.filter((hint) => hint !== "G: Send to agent"),
-  );
+  expect(
+    said(hintsIn.comment({ button, sends: false, mark: "Reviewed", files }, false)),
+  ).toStrictEqual(all.filter((hint) => hint !== "G: Send to agent"));
 });
 
 test("the keys that move focus on from a comment say there has to be another, and the one that deletes it, which button it presses", () => {
   expect(
-    hintsIn.comment({ button: "delete it", sends: true, mark: undefined }, false),
+    hintsIn.comment({ button: "delete it", sends: true, mark: undefined, files }, false),
   ).toStrictEqual(
     expect.arrayContaining([
       { keys: "Backspace", does: "Delete", button: "delete it" },

@@ -1,15 +1,17 @@
+import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { elsewhere, reviewing, said } from "../test/hints";
+import { bothWays, elsewhere, leading, reviewing, said, someWays } from "../test/hints";
 import { overviewHints } from "./overview-hints";
 
 // In a part of an overview with others, over files, with Files in the sidebar.
 const part = {
   more: undefined,
   hasSince: false,
+  hasPage: true,
   list: "files",
-  moves: true,
-  files: true,
+  moves: bothWays,
+  files: bothWays,
 } as const;
 
 test("a part of a pull request's overview has the keys that move focus from it, those a review goes on by, O, and then those that work anywhere", () => {
@@ -24,18 +26,26 @@ test("a part of a pull request's overview has the keys that move focus from it, 
   expect(said(overviewHints({ ...part, list: "commits" }, false))).toContain("←: Commit list");
 });
 
-test("a part of a pull request's overview has E, first, while its text can fold, and the keys that move focus only where there's anything to move it to", () => {
-  const all = said(overviewHints(part, false));
-
+test("a part of a pull request's overview has E, first, while its text can fold", () => {
   expect(said(overviewHints({ ...part, more: "Show more" }, false))).toStrictEqual([
     "E: Show more",
-    ...all,
+    ...said(overviewHints(part, false)),
   ]);
-  expect(said(overviewHints({ ...part, moves: false }, false))).toStrictEqual(
-    all.filter((hint) => hint !== "↓ ↑: Move"),
+});
+
+test("a commit's bar, which has no page on GitHub, has the same keys but O", () => {
+  expect(said(overviewHints({ ...part, hasPage: false }, false))).toStrictEqual(
+    said(overviewHints(part, false)).filter((hint) => hint !== "O: GitHub"),
   );
-  expect(said(overviewHints({ ...part, files: false }, false))).toStrictEqual(
-    all.filter((hint) => hint !== "Alt+↓ Alt+↑: File"),
+});
+
+test("what's over a view's diffs has the arrows that move focus on, to another part or a bar, or a file's, only the ways they lead somewhere", () => {
+  fc.assert(
+    fc.property(someWays, someWays, (moves, files) => {
+      expect(said(overviewHints({ ...part, moves, files }, false))).toStrictEqual(
+        leading(leading(said(overviewHints(part, false)), "Move", moves), "File", files),
+      );
+    }),
   );
 });
 

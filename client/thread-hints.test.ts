@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { elsewhere, reviewing, said, withoutSwap } from "../test/hints";
+import { bothWays, elsewhere, reviewing, said, withoutSwap } from "../test/hints";
 import { threadHints } from "./thread-hints";
 
 // An unresolved thread, which the viewer can reply to and resolve.
@@ -15,6 +15,7 @@ const unresolved = {
   hasUnfolded: false,
   list: "files",
   mark: "Reviewed",
+  files: bothWays,
 } as const;
 
 test("a thread has the keys that reply to it, resolve it, send it to an agent and open it on GitHub, then those that move focus on from it, those that act on its file, and the one that moves back to its lines", () => {

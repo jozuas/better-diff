@@ -193,7 +193,7 @@ test("no lines are selected in a hunk without a selection, or with one in anothe
   expect(selectedCursor({ range, backward: false }, 0, 2, inline[0])).toBeUndefined();
 });
 
-test("a selection widens exactly where a key takes in another line on its side, and crosses exactly where the other side has a line", () => {
+test("a selection widens exactly where a key takes in another line on its side, crosses exactly where the other side has a line, and of one line, moves on exactly where a key moves it", () => {
   const others: Record<Side, { side: Side; kind: Kind }> = {
     old: { side: "new", kind: "added" },
     new: { side: "old", kind: "removed" },
@@ -208,8 +208,13 @@ test("a selection widens exactly where a key takes in another line on its side, 
         .filter((each) => ["context", others[side].kind].includes(each))
         .map(() => others[side].side);
 
-      expect(reachOf(kinds, cursor.side).widens).toBe(wider.some((head) => head !== one.head));
-      expect(reachOf(kinds, side).crosses).toBe(across[0]);
+      const reach = reachOf(kinds, rangeOf(one, 0, 0));
+
+      expect(reach.widens).toBe(wider.some((head) => head !== one.head));
+      expect(reach.moves).toStrictEqual(
+        ([1, -1] as const).filter((step) => moved(one, kinds, step) !== undefined),
+      );
+      expect(reachOf(kinds, { first: 0, last: 0, side }).crosses).toBe(across[0]);
     }),
     {
       examples: [
@@ -219,5 +224,11 @@ test("a selection widens exactly where a key takes in another line on its side, 
       ],
     },
   );
-  expect(reachOf(["added", "removed"], nothing[0]).crosses).toBeUndefined();
+  expect(reachOf(["added", "removed"], { first: 0, last: 0 }).crosses).toBeUndefined();
+});
+
+test("several lines selected move on both ways, from the end of them that a key moves", () => {
+  expect(reachOf(["context", "removed", "added"], { first: 0, last: 2 }).moves).toStrictEqual([
+    1, -1,
+  ]);
 });

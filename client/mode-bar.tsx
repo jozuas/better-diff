@@ -157,6 +157,8 @@ export function ModeBar({
               ...bars,
               list,
               mark: onReviewed && markingText(marked, group, [path]),
+              moves: focus.leadsOn([fileIndex, modeBar], "bar"),
+              files: focus.leadsOn([fileIndex, modeBar], "file"),
             },
             onMac(),
           )

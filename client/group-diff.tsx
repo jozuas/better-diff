@@ -217,9 +217,7 @@ function GroupFiles({
   const barHeight = tallest(heights, listed);
   const placed = anyMeasured(heights, listed);
 
-  const toTop = useCallback(() => {
-    scrollToTop(view);
-  }, [view]);
+  const toTop = useCallback(() => scrollToTop(view), [view]);
 
   // Focus only moves into the view once it knows how far under the files' bars to show a hunk.
   useLayoutEffect(() => (placed ? focus.shown(open, shows, toTop) : undefined));

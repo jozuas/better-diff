@@ -124,8 +124,10 @@ test("the view of all the commits scrolls to its top as it's asked to, where tha
   const { done, focus, add, stop } = commented();
   const all = { group: "committed", shows: "commits" } as const;
 
-  function toTop(): void {
+  function toTop(): boolean {
     done.push("top");
+
+    return true;
   }
 
   focus.showTop(all);

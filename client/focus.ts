@@ -24,6 +24,8 @@ import type { RowFocus } from "./row-focus";
 import { tabFocus } from "./tab-focus";
 import type { TabFocus } from "./tab-focus";
 import type { Selected } from "./tab-state";
+import { waysThat } from "./ways";
+import type { Way } from "./ways";
 
 // Where a bar is in the view's order: its file's index in the view, and then its own in the file's
 // diff, the file's bar first, then its mode change's, and then each hunk's by the hunk's index.
@@ -48,8 +50,8 @@ export interface KeyboardFocus extends TabFocus, RowFocus, PlaceFocus, FileCross
   // shows it, or else once it does. With what it's to show of what's selected in Commits, `shows`,
   // into the view that shows that, rather than what it showed before, as the committed files of the
   // commit selected before, which it shows while those of the commit selected are read. Without a
-  // group, into a view of any group, or file, that shows that. `isCrossing` where what had focus goes
-  // meanwhile.
+  // group, into a view of any group, or file, that shows that. `isCrossing` where that takes the place of
+  // what had focus, which shows from its top then, if there's room there for the bar focus moves to.
   toGroup: (group: GroupName | undefined, shows?: Selected, isCrossing?: boolean) => void;
   // Moves focus into the view of all the branch's commits, to what it shows first, its pull request's
   // overview, and shows that: at once while the view shows them, or else once it does.
@@ -84,9 +86,8 @@ export interface KeyboardFocus extends TabFocus, RowFocus, PlaceFocus, FileCross
   // Moves focus on from the hunk at the place to the next, 1, selecting its first line, or to the
   // one before, -1, selecting its last. Nothing past either end.
   toLinesBy: (at: BarAt, step: 1 | -1) => void;
-  // Whether focus moves on from the bar at the place, either way, by a bar, a file or a hunk, as those
-  // move it.
-  leadsOn: (at: BarAt, by: "bar" | "file" | "hunk") => boolean;
+  // Which ways focus moves on from the bar at the place, by a bar, a file or a hunk, as those move it.
+  leadsOn: (at: BarAt, by: "bar" | "file" | "hunk") => readonly Way[];
   // Moves focus to the bar at the place, without scrolling the view to it, as once the pointer is
   // pressed on its hunk's lines.
   toBarAt: (at: BarAt) => void;
@@ -100,8 +101,9 @@ export interface KeyboardFocus extends TabFocus, RowFocus, PlaceFocus, FileCross
   // Tells that the view of what's open shows, with its bars, once its diffs are read, or why they
   // can't be, and what it shows of what's selected in Commits, until the returned function is
   // called, as once it no longer does.
-  // With what scrolls it to its top, where it can be asked to.
-  shown: (view: Open, shows?: Selected, toTop?: () => void) => () => void;
+  // With what scrolls it to its top, where it can be asked to, and says whether that shows all of the bar
+  // with focus.
+  shown: (view: Open, shows?: Selected, toTop?: () => boolean) => () => void;
   // Has the view asked for show its top, where it shows already, whatever else it was to show, or focus
   // was to move to, once that shows.
   showTop: (view: Into) => void;
@@ -224,12 +226,20 @@ export function keyboardFocus(): KeyboardFocus {
 
   // Moves focus into the view that shows, to its first hunk, or to what's over its diffs, once it shows
   // anything there, as until what's compared is read again, it shows what was.
-  function enter(bar: IntoBar): void {
+  function enter({ bar, isCrossing = false }: { bar: IntoBar } & Into): void {
     const top = inOrder(stops).find(({ at: [file] }) => file === overDiffs);
 
-    if (bar === "first" || top !== undefined) {
-      pending = undefined;
-      moveTo(bar === "top" ? top : first());
+    if (bar === "top" && top === undefined) {
+      return;
+    }
+
+    const stop = bar === "top" ? top : first();
+
+    pending = undefined;
+    stop?.focus();
+
+    if (!isCrossing || showing?.toTop?.() !== true) {
+      stop?.show();
     }
   }
 
@@ -239,7 +249,7 @@ export function keyboardFocus(): KeyboardFocus {
     pending = into;
 
     if (showing !== undefined && isInto(into, showing)) {
-      enter(into.bar);
+      enter(into);
     }
   }
 
@@ -355,9 +365,8 @@ export function keyboardFocus(): KeyboardFocus {
       next?.enter?.(step === 1 ? "first" : "last");
     },
     leadsOn: (at, by) =>
-      ([1, -1] as const).some(
-        (step) =>
-          beside[by](at, step) !== undefined || (by !== "hunk" && across(at, step).length > 0),
+      waysThat(
+        (way) => beside[by](at, way) !== undefined || (by !== "hunk" && across(at, way).length > 0),
       ),
     toBarAt: (at) => {
       pending = undefined;
@@ -402,7 +411,7 @@ export function keyboardFocus(): KeyboardFocus {
       }
 
       if ((pending?.bar === "first" || pending?.bar === "top") && isInto(pending, now)) {
-        enter(pending.bar);
+        enter(pending);
       }
 
       return () => {
