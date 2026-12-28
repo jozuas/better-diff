@@ -63,7 +63,7 @@ test("focus stays on a hunk as an agent changes the file above it, and Enter the
   ]);
 });
 
-test("the lines selected stay selected as an agent changes the file above them, and as others there are staged, and Enter then stages only them", async ({
+test("the lines selected stay selected as an agent changes the file above them, and as others there are staged elsewhere, and Enter then stages only them", async ({
   app,
   page,
   repository,
@@ -78,7 +78,7 @@ test("the lines selected stay selected as an agent changes the file above them, 
   await expect(line(page, "a 20 changed")).toBeVisible();
   await expect.poll(selectionOf(page)).toStrictEqual(["a 101 changed"]);
 
-  await button(page, "Stage Hunk").first().click();
+  runGit(repository, ["add", "--patch", "a.txt"], "y\nq\n");
 
   await expect(line(page, "a 20 changed")).toBeHidden();
   await expect.poll(selectionOf(page)).toStrictEqual(["a 101 changed"]);
