@@ -32,7 +32,7 @@ async function postHeld(
   await postAs(
     opened,
     "Comment",
-    `Post 1 comment and your message to ${pull.repository} #12, as ${viewer}?`,
+    `Post 1 comment and the message to ${pull.repository} #12, as ${viewer}?`,
   );
   await pull.askedFor("submitPullRequestReview");
   await messageBox(opened).focus();

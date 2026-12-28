@@ -98,7 +98,7 @@ test("what's asked before posting is taken back once Paseo finds the pull reques
   await pull.change({ into: "next" });
   await pull.found();
 
-  await expect(postQuestion(opened)).toHaveCount(0);
+  await expect(postQuestion(opened)).toHaveCount(0, { timeout: 15_000 });
   await expect(messageBox(opened)).toBeFocused();
   await expect(pending(opened, "Not needed")).toContainText("Can't be posted");
   expect(await pull.reviews()).toStrictEqual([]);

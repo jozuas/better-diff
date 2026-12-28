@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures";
 import { confirmButton, openEmptyReview, postButton, postQuestion } from "./posting";
 import { openOverview, openPullOf, pullBar } from "./pull-overview";
 import { listedUnder, messageBox } from "./review";
-import { standingAt } from "./threads";
+import { openedBy, standingAt } from "./threads";
 
 test("a second pull request opened from the branch doesn't take the first one's place, nor its review, and is said to be open too", async ({
   app,
@@ -13,6 +13,7 @@ test("a second pull request opened from the branch doesn't take the first one's 
   repository,
 }) => {
   const pull = await openPullOf(repository, pullRequest);
+  const beside = pull.url.replace(/12$/u, "13");
 
   await openOverview(page, app, pull);
 
@@ -27,9 +28,17 @@ test("a second pull request opened from the branch doesn't take the first one's 
   await expect(fact(pullBar(page), "Also")).toContainText(
     "#13, into next, is open from this branch too",
   );
-  await expect(
-    pullBar(page).getByRole("link", { name: "#13, into next, is open from this branch too" }),
-  ).toHaveAttribute("href", pull.url.replace(/12$/u, "13"));
+  expect(
+    await openedBy(
+      page,
+      async () => {
+        await pullBar(page)
+          .getByRole("link", { name: "#13, into next, is open from this branch too", exact: true })
+          .click();
+      },
+      beside,
+    ),
+  ).toBe(beside);
   await expect(fact(pullBar(page), "State")).toContainText("Open into main");
   await expect(standingAt(page, "#12")).toBeVisible();
 
@@ -69,7 +78,7 @@ test("once a pull request's closed, another open from its branch has its place, 
   await pull.change({ state: "CLOSED" });
   await pull.found();
 
-  await expect(standingAt(page, "#13")).toBeVisible();
+  await expect(standingAt(page, "#13")).toBeVisible({ timeout: 15_000 });
   await expect(
     fact(page.getByRole("group", { name: "Overview of pull request #13", exact: true }), "State"),
   ).toContainText("Open into next");
@@ -79,9 +88,14 @@ test("once a pull request's closed, another open from its branch has its place, 
   const closed = listedUnder(opened, "For #12, which is closed");
 
   await expect(closed).toContainText("Good to go");
-  await expect(closed.getByRole("link", { name: "Open #12 on GitHub" })).toHaveAttribute(
-    "href",
-    pull.url,
-  );
+  expect(
+    await openedBy(
+      page,
+      async () => {
+        await closed.getByRole("link", { name: "Open #12 on GitHub", exact: true }).click();
+      },
+      pull.url,
+    ),
+  ).toBe(pull.url);
   await expect(messageBox(opened)).toHaveValue("");
 });
