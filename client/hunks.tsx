@@ -83,7 +83,11 @@ interface BarActions {
   onReveal: (line: string) => void;
   onBox: (shown: UnderLine) => void;
   onGone: (hunk: string) => void;
-  barHeight: () => number;
+  // How far below the view's top it shows lines from: under its file's bar, while that stays there, and
+  // a hunk's bar.
+  margin: () => number;
+  // The highest it does, on the page.
+  ceiling: () => number;
 }
 
 // What the bars act with, as the latest render gives it: what the diff shows of its unchanged lines,
@@ -102,13 +106,12 @@ interface BarState {
 // does, but for showing it where none of it would then be in sight, as with the hunk's bar at the
 // top, where the view scrolls up to show it. Showing or hiding the lines at the diff's end keeps
 // what's over them in place, and showing lines left out over another, that one. An action on a hunk
-// while any unchanged lines show
-// keeps the hunk's place too, where the next hunk takes its place. Showing a hunk scrolls the view
-// to its lines' start, under its bar, and under the file's bar where that stays at the top too, and
-// so does revealing a line, if it has to. What's under a line shows with it in the middle of the view,
-// or from the line right under the bars, where they're taller than the view. Focus that was on the bar of
-// a hunk that's gone moves on to the hunk nearest to where that was, or once the file shows none, while
-// the view's still there, to what's in the file's place.
+// while any unchanged lines show keeps the hunk's place too, where the next hunk takes its place.
+// Showing a hunk scrolls the view to its lines' start, under its bar, and under the file's bar where
+// that stays at the top too, and so does revealing a line, if it has to. What's under a line shows with
+// it in the middle of the view, or from the line right under the bars, where they're taller than the
+// view. Focus that was on the bar of a hunk that's gone moves on to the hunk nearest to where that was,
+// or once the file shows none, while the view's still there, to what's in the file's place.
 function useBarActions(container: string, state: BarState): BarActions {
   const latest = useLatest(state);
   const barHeight = useRef(0);
@@ -116,16 +119,20 @@ function useBarActions(container: string, state: BarState): BarActions {
   const focus = useContext(KeyboardFocusContext);
 
   return useMemo(() => {
+    function margin(): number {
+      return (latest.current.barsBelow ?? 0) + barHeight.current;
+    }
+
     // Scrolls the view up, if it has to, to show the run of unchanged lines above the hunk at the
     // index, whose first line has the id.
     function scrollToRun(hunk: number, first: string): void {
-      const { view, barsBelow } = latest.current;
+      const { view } = latest.current;
       const lines = offsetIn(view, hunkId(container, hunk)) ?? Number.POSITIVE_INFINITY;
 
       const up = upToShow({
         first: offsetIn(view, first),
         bar: lines - barHeight.current,
-        ceiling: (barsBelow ?? 0) + barHeight.current,
+        ceiling: margin(),
         middle: rectOf(view).height / 2,
       });
 
@@ -182,20 +189,14 @@ function useBarActions(container: string, state: BarState): BarActions {
         }
       },
       onShow: (hunk, height) => {
-        const { view, barsBelow = 0 } = latest.current;
-
         barHeight.current = height;
-        scrollToOffset(view, hunkId(container, hunk), barsBelow + barHeight.current);
+        scrollToOffset(latest.current.view, hunkId(container, hunk), margin());
       },
       onReveal: (line) => {
-        const { view, barsBelow = 0 } = latest.current;
-
-        scrollToShow(view, line, barsBelow + barHeight.current);
+        scrollToShow(latest.current.view, line, margin());
       },
       onBox: (shown) => {
-        const { view, barsBelow = 0 } = latest.current;
-
-        scrollToBox(view, shown, () => barsBelow + barHeight.current);
+        scrollToBox(latest.current.view, shown, margin);
       },
       onGone: (hunk) => {
         const { around, view, fileIndex } = latest.current;
@@ -204,7 +205,8 @@ function useBarActions(container: string, state: BarState): BarActions {
           focus.toPlace([fileIndex, around.known.gone.get(hunk) ?? fileBar]);
         }
       },
-      barHeight: () => barHeight.current,
+      margin,
+      ceiling: () => rectOf(latest.current.view).y + margin(),
     };
   }, [container, latest, kept, focus]);
 }
@@ -258,16 +260,10 @@ function HunksShown({
     showAround,
     requests,
     side: focus?.side,
-    margin: () => (barsBelow ?? 0) + bars.barHeight(),
+    margin: bars.margin,
   });
 
   const range = useStillSelected(selection, fileIndex, known.hunks, focus);
-
-  // The highest the view shows lines from: under its file's bar, while that stays at its top, and
-  // a hunk's bar.
-  function ceiling(): number {
-    return rectOf(view).y + (barsBelow ?? 0) + bars.barHeight();
-  }
 
   const hunks = known.hunks.flatMap(({ key, name }, index) => {
     const each = around.above[index];
@@ -331,7 +327,7 @@ function HunksShown({
         after={around.runs[index + 1] ?? emptyRun}
         onUnfold={bars.onUnfold}
         window={window}
-        ceiling={ceiling}
+        ceiling={bars.ceiling}
         onReveal={bars.onReveal}
         controls={controls}
         theme={theme}
@@ -352,7 +348,7 @@ function HunksShown({
         requests={requests}
         focus={focus}
         window={window}
-        ceiling={ceiling}
+        ceiling={bars.ceiling}
         controls={controls}
         theme={theme}
       />
