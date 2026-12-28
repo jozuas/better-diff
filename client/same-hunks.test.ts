@@ -53,6 +53,15 @@ test("a hunk that starts elsewhere in both versions is the one before with its l
   ).toStrictEqual([undefined]);
 });
 
+test("a hunk is the one before with its lines, rather than the one that was where it is now", () => {
+  const before = [adding(10, 10, "a"), adding(50, 51, "b")];
+
+  expect(kinshipOf(before, [adding(10, 12, "b"), adding(80, 83, "c")])).toStrictEqual({
+    origins: [{ index: 1, same: true }, undefined],
+    nearest: new Map([[0, 0]]),
+  });
+});
+
 // Whether a hunk is known the same, with the same lines, once the line it adds is changed.
 function isSame(change: Partial<HunkAt["lines"][number]>): boolean | undefined {
   const hunk = adding(1, 1, "a");

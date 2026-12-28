@@ -98,7 +98,7 @@ test("selected text is highlighted in a faint tint of the theme's text colour, a
   await expect(numberOf(page, "alpha", "2")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 });
 
-test("a selection of lines is cleared once their diff changes, since it can cover other lines then", async ({
+test("a selection of lines is cleared once their hunk changes, since it can cover other lines then", async ({
   app,
   page,
   repository,
@@ -134,7 +134,7 @@ function changeTwo(repository: string): void {
   writeFile(repository, "b.txt", "b\nchanged b\n");
 }
 
-test("in a group's view, a selection of lines is cleared once their diff changes", async ({
+test("in a group's view, a selection of lines is cleared once their hunk changes", async ({
   app,
   page,
   repository,

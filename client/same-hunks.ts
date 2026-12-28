@@ -113,7 +113,7 @@ export function kinshipOf(before: readonly HunkAt[], hunks: readonly HunkAt[]): 
     for (const hunk of now) {
       const was = origins.has(hunk) ? undefined : find(hunk);
 
-      if (was !== undefined && left.has(was)) {
+      if (was !== undefined) {
         origins.set(hunk, was);
         left.delete(was);
       }
