@@ -4,6 +4,7 @@ import type { Page, TestInfo } from "@playwright/test";
 import { expect, test as base } from "@playwright/test";
 import type { z } from "zod";
 
+import { startOn } from "../test/commits";
 import { inRepository } from "../test/repository";
 import { agentsOn, sendRequest } from "./agents";
 import type { Agents } from "./agents";
@@ -87,7 +88,7 @@ interface Fixtures extends Record<Checks, void> {
   // The daemon the test runs against, the shared one unless the test changes the settings the host
   // keeps for the plugin.
   daemon: Daemon;
-  // A git repository in a temporary directory, removed after the test.
+  // A git repository in a temporary directory, on a `main` without a commit, removed after the test.
   repository: string;
   // The ID of repository's workspace. Archived after the test, before repository is removed, so the
   // daemon isn't left watching a directory that's gone.
@@ -305,7 +306,10 @@ export const test = base.extend<Fixtures>({
   },
 
   repository: async ({}, provide) => {
-    await inRepository(provide);
+    await inRepository(async (repository) => {
+      startOn(repository, "main");
+      await provide(repository);
+    });
   },
 
   workspace: async ({ daemon, repository }, provide) => {

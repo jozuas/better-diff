@@ -108,6 +108,22 @@ test("the base kept for the branch is the default one in place of its pull reque
   });
 });
 
+test("the default base is that of the branch's pull request though a tag has the branch's name too", async () => {
+  await inRepository(async (repository) => {
+    withRemotes(repository);
+    runGit(repository, ["update-ref", "refs/tags/work", "HEAD"]);
+
+    // As Paseo names the branch.
+    const branch = runGit(repository, ["rev-parse", "--abbrev-ref", "HEAD"]).trim();
+
+    expect(branch).not.toBe("work");
+
+    await expect(
+      compare(repository, { pullRequest: pullRequestOf({ branch }) }),
+    ).resolves.toMatchObject({ defaultBase: { ref: intoNext[0] }, defaultFrom: "pullRequest" });
+  });
+});
+
 test.each([
   ["another branch", ["main"]],
   ["no branch", ["--detach"]],

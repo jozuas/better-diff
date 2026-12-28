@@ -4,7 +4,7 @@ import { z } from "zod";
 // The pull request of a workspace's branch, as Paseo has read it.
 export const pullRequest = z.object({
   number: z.int().positive(),
-  // The branch it's of, by the name it has in the worktree.
+  // The branch it's of, by the name it has in the worktree, as git shortens that.
   branch: z.string(),
   // The branch it's into, by its name in the repository the pull request is in.
   base: z.string(),
@@ -25,6 +25,12 @@ export function pullKey(
   pull: Pick<PullRequest, "host" | "repository" | "number"> | undefined,
 ): string {
   return pull === undefined ? "" : `${pull.host}/${pull.repository}#${pull.number}`;
+}
+
+// Whether it's of the branch, by its full name. Paseo names it as git shortens that, which leaves
+// `heads/` before it where a tag has its name too.
+export function isPullOf({ branch }: Pick<PullRequest, "branch">, ref: string | null): boolean {
+  return ref === `refs/heads/${branch}` || ref === `refs/${branch}`;
 }
 
 // The address of its page, on GitHub.

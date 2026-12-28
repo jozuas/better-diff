@@ -16,8 +16,10 @@ import { review } from "./review";
 
 type Posted = RpcInput<typeof postReviewRpc>;
 
-// What the pull request, #12 of `fix-login` into `main`, and what's posted to it, answer in a test.
+// What the pull request, #12 into `main`, and what's posted to it, answer in a test.
 interface Pull {
+  // The branch it's of: by default, `fix-login`.
+  branch: string;
   // The pull request and its threads, or undefined while they're still being read: by default another's than ada's, who reads it, without threads.
   read: RpcOutput<typeof pullThreadsRpc> | undefined;
   // Where its threads are here, by their IDs.
@@ -80,11 +82,12 @@ function allPosted({ comments, replies }: Posted): RpcOutput<typeof postReviewRp
   };
 }
 
-// Gives the branch `fix-login` a pull request to `main`, #12, which ada reads, and answers what the
+// Gives the branch a pull request to `main`, #12, which ada reads, and answers what the
 // page asks of it in place of the plugin's server and GitHub, though the page reloads. Before the
 // page connects.
 export async function onPull(page: Page, given: Partial<Pull> = {}): Promise<OnPull> {
   const pull: Pull = {
+    branch: "fix-login",
     read: threadsRead({ threads: [] }),
     threadPlaces: [],
     placeOf: onItsLine,
@@ -98,7 +101,7 @@ export async function onPull(page: Page, given: Partial<Pull> = {}): Promise<OnP
 
   const pullRequest = {
     number: 12,
-    branch: "fix-login",
+    branch: pull.branch,
     base: "main",
     repository: "octo/sample",
     host: "github.com",

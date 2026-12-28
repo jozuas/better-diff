@@ -14,7 +14,8 @@ import { expect } from "./fixtures";
 import { box } from "./panel";
 import { answerPullRequest } from "./pull-request";
 
-// The branch's pull request, and its page, which nothing opens but a test that answers it.
+// The pull request of `main`, which a test's repository starts on, and its page, which nothing opens but
+// a test that answers it.
 export const pullRequest = {
   number: 12,
   branch: "main",
@@ -23,6 +24,9 @@ export const pullRequest = {
   host: "github.com",
   isGitHub: true,
 };
+
+// The same, of the branch that branchOff checks out.
+export const pullOfFixLogin = { ...pullRequest, branch: "fix-login" };
 
 export const pullPage = "https://github.com/octo/sample/pull/12";
 
@@ -127,7 +131,7 @@ export async function answerThreads(
   });
   await answerInPage(page, pullApartRpc, () => ({
     apart: { behind: 0, ahead: 0 },
-    at: { here: null, pushed: null, isOrigins: false },
+    at: { branch: `refs/heads/${pull.branch}`, here: null, pushed: null, isOrigins: false },
   }));
   await answerInPage(page, threadPlacesRpc, () => ({ places: [...github.places] }));
   await answerInPage(page, resolveThreadRpc, async (request): Promise<Resolved> => {

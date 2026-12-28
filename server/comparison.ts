@@ -8,6 +8,7 @@ import type {
   branchesRpc,
   comparisonRpc,
 } from "../shared/comparison";
+import { isPullOf } from "../shared/pull-request";
 import type { PullRequest } from "../shared/pull-request";
 import { distanceBetween, forkPointOf, hashOf, mergeBaseOf, namedCommit, reaches } from "./commits";
 import { git } from "./git";
@@ -155,7 +156,7 @@ function defaultBaseOf(
 
 // The pull request, if it's of the branch checked out, as Paseo can have read it before another was.
 function pullRequestOn({ ref }: Compared, pullRequest: PullRequest | null): PullRequest | null {
-  return ref === `refs/heads/${pullRequest?.branch}` ? pullRequest : null;
+  return pullRequest !== null && isPullOf(pullRequest, ref) ? pullRequest : null;
 }
 
 // Whether the base a pull request's into has its commits, as once it's merged with a merge commit,

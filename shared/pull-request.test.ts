@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { pullKey, pullPage } from "./pull-request";
+import { isPullOf, pullKey, pullPage } from "./pull-request";
 
 const pullRequest = {
   number: 12,
@@ -27,6 +27,20 @@ test("a pull request is told apart from another, and from none", () => {
     "github.example.com/ada/app#12",
     "",
   ]);
+});
+
+test("a pull request is of the branch it's named by, or by its name where a tag has that too, and of no other, or none", () => {
+  const refs = [
+    "refs/heads/fix-login",
+    "refs/heads/fix/fix-login",
+    "refs/heads/login",
+    "refs/tags/fix-login",
+    "fix-login",
+    null,
+  ];
+
+  expect(refs.filter((ref) => isPullOf(pullRequest, ref))).toStrictEqual(["refs/heads/fix-login"]);
+  expect(isPullOf({ branch: "heads/fix-login" }, "refs/heads/fix-login")).toBe(true);
 });
 
 test("a pull request's page is on its host, by its repository and its number", () => {

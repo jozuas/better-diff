@@ -103,7 +103,7 @@ test("⌘Enter, or Enter in the message, pressed twice by a slip opens the menu 
   repository,
 }) => {
   changeA(repository);
-  await onPull(page, { read: threadsRead({ threads: [], isOwn: true }) });
+  await onPull(page, { branch: "main", read: threadsRead({ threads: [], isOwn: true }) });
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
   await comment(page, "BRAVO", "Why uppercase?");

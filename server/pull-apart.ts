@@ -6,6 +6,8 @@ import { checkedOut } from "./comparison";
 import { git } from "./git";
 import { pushedTo, tipsOf } from "./refs";
 import type { Tip } from "./refs";
+import { detached } from "./status-fields";
+import { workedOn } from "./worked-on";
 
 // How many commits the one has that none of the others has.
 async function countOf(
@@ -82,6 +84,7 @@ export async function apartOf(
   ]);
 
   const at = {
+    branch: branch ?? (await workedOn(directory, detached)),
     here: here ?? null,
     pushed: pushed?.commit ?? null,
     isOrigins: pushed?.ref.startsWith("refs/remotes/origin/") === true,

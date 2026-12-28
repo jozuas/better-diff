@@ -13,15 +13,15 @@ import {
   onLine,
   openedBy,
   pullIn,
+  pullOfFixLogin,
   pullPage,
-  pullRequest,
+  pullTab,
   sectionOf,
   showPull,
   standingAt,
   threadBy,
   threadOf,
   threadRow,
-  pullTab,
 } from "./threads";
 
 const minute = 60 * 1000;
@@ -104,7 +104,7 @@ test("the tab's bar has the pull request's title, whole once the pointer rests o
 }) => {
   commitTwice(repository);
 
-  const pull = await answerGitHub(page, [], { ...pullRequest, branch: "fix-login" });
+  const pull = await answerGitHub(page, [], pullOfFixLogin);
 
   pull.read = { title: long };
   await app.openPanel();
@@ -149,10 +149,11 @@ test("Commits and Files show whole beside the pull request's number, how many th
   commitTwice(repository);
   writeFile(repository, "b.txt", "b\n");
 
-  const github = await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(3) }], {
-    ...pullRequest,
-    branch: "fix-login",
-  });
+  const github = await answerGitHub(
+    page,
+    [{ thread: threadBy("grace"), place: onLine(3) }],
+    pullOfFixLogin,
+  );
 
   github.read = { isOwn: true };
   await app.openPanel();

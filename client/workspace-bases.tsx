@@ -18,6 +18,7 @@ import {
   pullRequestAsked,
   pullRequestQuery,
   pullRequestsBefore,
+  readOn,
 } from "./pull-request";
 
 // Changes what a tab picked, from what it has picked then.
@@ -43,6 +44,8 @@ interface WorkspaceBasesProps {
   workspace: string;
   // The worktree's.
   directory: string;
+  // The branch checked out in it, by its full name, or null while none is, once that's listed.
+  branch: string | null | undefined;
   // What compares with them.
   children: (bases: BasesState) => ReactNode;
 }
@@ -53,13 +56,19 @@ const none: Bases = {};
 // The bases kept on the workspace, as the plugin's server keeps them, so that they're the bases in
 // its other tabs too, and on the host's other clients, as Paseo tells each of them of the
 // workspace's metadata, and the workspace's pull request, as Paseo reads it.
-export function WorkspaceBases({ workspace, directory, children }: WorkspaceBasesProps): ReactNode {
+export function WorkspaceBases({
+  workspace,
+  directory,
+  branch,
+  children,
+}: WorkspaceBasesProps): ReactNode {
   const toast = useToast();
   const keepBase = useRpc(keepBaseRpc);
   const readPullRequest = useRpc(pullRequestRpc);
   const bases = useWorkspace(workspace, (each) => basesIn(each.metadata), sameBases) ?? none;
-  const branch = useWorkspace(workspace, (each) => each.branch) ?? null;
-  const pullRequest = useQuery(pullRequestQuery(workspace, branch, readPullRequest));
+  const branchRead = useWorkspace(workspace, (each) => each.branch) ?? null;
+  const read = useQuery(pullRequestQuery(workspace, branchRead, readPullRequest));
+  const pullRequest = readOn(read, branch);
 
   const { data, mutate, reset } = useMutation({
     mutationFn: async (asked: { keeping: Keeping; onPicked: ChangePicked }) => {

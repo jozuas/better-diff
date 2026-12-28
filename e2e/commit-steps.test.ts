@@ -5,7 +5,7 @@ import { branchOff, commitBar, commitFile, showTab, sidebarTab } from "./commits
 import { expect, test } from "./fixtures";
 import { heading, hint, hunkBar } from "./keyboard";
 import { button } from "./panel";
-import { answerGitHub, showPull, threadBy, threadRow } from "./threads";
+import { answerGitHub, pullOfFixLogin, showPull, threadBy, threadRow } from "./threads";
 
 // Commits `first.txt`, `second.txt` and `third.txt` on a branch, one after the other. Gives the
 // commits' short hashes, in that order.
@@ -70,9 +70,11 @@ test("[ and ] go from commit to commit while the Pull request tab shows, with fo
 }) => {
   const [first, second] = commitThree(repository);
 
-  await answerGitHub(page, [
-    { thread: threadBy("grace"), place: { kind: "nowhere", why: "gone", path: "a.txt" } },
-  ]);
+  await answerGitHub(
+    page,
+    [{ thread: threadBy("grace"), place: { kind: "nowhere", why: "gone", path: "a.txt" } }],
+    pullOfFixLogin,
+  );
   await app.openPanel();
   await showPull(page);
   await threadRow(page, "grace").focus();

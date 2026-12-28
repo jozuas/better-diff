@@ -14,7 +14,16 @@ import {
   startComment,
   unfinished,
 } from "./review";
-import { answerGitHub, buttonIn, onLine, onSide, replyEditor, threadBy, threadOf } from "./threads";
+import {
+  answerGitHub,
+  buttonIn,
+  onLine,
+  onSide,
+  pullOfFixLogin,
+  replyEditor,
+  threadBy,
+  threadOf,
+} from "./threads";
 
 // Types the text into what has focus, as slowly as a person does, with what an agent does done once a
 // few words are typed.
@@ -95,7 +104,11 @@ test("a reply goes on being typed as its thread's lines are committed", async ({
 }) => {
   branchOff(repository);
   changeA(repository);
-  await answerGitHub(page, [{ thread: threadBy("grace"), place: onSide("new", 3) }]);
+  await answerGitHub(
+    page,
+    [{ thread: threadBy("grace"), place: onSide("new", 3) }],
+    pullOfFixLogin,
+  );
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
   await buttonIn(threadOf(page, "grace"), "Reply to thread").click();

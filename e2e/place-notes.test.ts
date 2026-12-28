@@ -73,7 +73,7 @@ test("the box of an edit says where the comment goes while its line is in the di
   changeA(repository);
   writeFile(repository, "b.txt", "one\ntwo\n");
 
-  const pull = await onPull(page);
+  const pull = await onPull(page, { branch: "main" });
 
   await app.openPanel();
   await openFile(page, "UNTRACKED FILES (1)", "b.txt");

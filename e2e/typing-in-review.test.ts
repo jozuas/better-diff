@@ -97,7 +97,7 @@ test("words typed in the menu of agents go into the review's message, and send i
   repository,
 }) => {
   changeA(repository);
-  await onPull(page, { read: threadsRead({ threads: [], isOwn: true }) });
+  await onPull(page, { branch: "main", read: threadsRead({ threads: [], isOwn: true }) });
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
 
@@ -124,7 +124,7 @@ test("what's typed on after Enter, while the menu of agents is still to open, go
   repository,
 }) => {
   changeA(repository);
-  await onPull(page, { read: threadsRead({ threads: [], isOwn: true }) });
+  await onPull(page, { branch: "main", read: threadsRead({ threads: [], isOwn: true }) });
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (1)", "a.txt");
 

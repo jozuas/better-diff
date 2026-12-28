@@ -11,7 +11,7 @@ import type { PullRequest } from "../shared/pull-request";
 import { lastReadRpc, pullThreadsRpc, resolvedRpc, resolveThreadRpc } from "../shared/pull-threads";
 import { apartAfter } from "./after-pull";
 import { toastOptions } from "./posting-told";
-import { apartQuery, PullApartContext, UnfetchedContext, unfetchedOf } from "./pull-apart";
+import { apartOn, apartQuery, PullApartContext, UnfetchedContext, unfetchedOf } from "./pull-apart";
 import { PullReadContext, pullRead, PullReadingContext } from "./pull-context";
 import type { PullRead } from "./pull-context";
 import { headOf, onGitHub, rereads, threadsQuery } from "./pull-queries";
@@ -154,10 +154,14 @@ function useReadsPushed(
 
 // How far the pull request's branch, as that's read, and HEAD are apart, once it's known, while that says
 // what to pull or push, and the commits here that's by, and whether it's being asked.
-function useApart(directory: string, known: ThreadsKnown | undefined) {
+function useApart(
+  directory: string,
+  pullRequest: PullRequest | undefined,
+  known: ThreadsKnown | undefined,
+) {
   const read = known?.read?.threads;
   const { data, isFetching } = useQuery(apartQuery(directory, read, useRpc(pullApartRpc)));
-  const { apart, at } = { ...data };
+  const { apart, at } = apartOn(pullRequest, data);
 
   return { apart: apartAfter(read, apart), at, isAsking: isFetching };
 }
@@ -199,7 +203,7 @@ export function PullRequestRead({
     [pullRequest, known, resolved, isKnown, before, onRefresh, onOpened, resolve],
   );
 
-  const { apart, at, isAsking } = useApart(directory, known);
+  const { apart, at, isAsking } = useApart(directory, pullRequest, known);
 
   useReadsPushed(at, pullRequest, onMoved);
 

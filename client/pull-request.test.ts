@@ -10,6 +10,7 @@ import {
   pullRequestAsked,
   pullRequestQuery,
   pullRequestsBefore,
+  readOn,
 } from "./pull-request";
 
 type Read = RpcOutput<typeof pullRequestRpc>;
@@ -108,6 +109,31 @@ test("it's known which pull request the branch has, or that it has none, once Pa
     [false, false],
   ]);
 });
+
+test.each([
+  ["its branch is checked out", found, "refs/heads/fix-login"],
+  ["what's checked out is yet to be listed", found, undefined],
+  ["there's none, whatever's checked out", none, "refs/heads/other"],
+  ["it hasn't been asked for", undefined, "refs/heads/other"],
+])("the pull request is as Paseo gives it while %s", (_, data, branch) => {
+  const asked = { data, error: new Error("Gone."), isPlaceholderData: true };
+
+  expect(readOn(asked, branch)).toStrictEqual(asked);
+});
+
+test.each(["refs/heads/other", null])(
+  "while Paseo gives another branch's than the one checked out, %s, or none is, it isn't known which it has",
+  (branch) => {
+    const before = [{ ...pullRequest, number: 13 }];
+    const data = { ...found, isKept: true, before, isOwn: true };
+    const asked = readOn({ data, error: null, isPlaceholderData: false }, branch);
+
+    expect(pullRequestAsked(asked)).toBeNull();
+    expect(isPullRequestKnown(asked)).toBe(false);
+    expect([isPullRequestKept(asked), isPullRequestOwn(asked)]).toStrictEqual([false, undefined]);
+    expect(pullRequestsBefore(asked)).toStrictEqual(before);
+  },
+);
 
 test("the pull request is kept only where Paseo can't ask for it now", () => {
   const { data: unasked } = { data: undefined };

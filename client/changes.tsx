@@ -213,7 +213,7 @@ export function Changes(panel: KeptChangesProps): ReactElement {
   });
 
   return (
-    <WorkspaceBases workspace={workspace} directory={directory}>
+    <WorkspaceBases workspace={workspace} directory={directory} branch={changes.data?.branch}>
       {(bases) => (
         <PullRequestRead
           directory={directory}

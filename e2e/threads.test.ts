@@ -13,7 +13,7 @@ import {
   expectDown,
   onLine,
   onSide,
-  pullRequest,
+  pullOfFixLogin,
   threadBy,
   threadOf,
 } from "./threads";
@@ -307,8 +307,7 @@ test("a pull request that isn't GitHub's gives the base alone: none of its threa
   remoteBranch(repository, "origin/next", "origin/main");
 
   const github = await answerGitHub(page, [{ thread: threadBy("grace"), place: onLine(2) }], {
-    ...pullRequest,
-    branch: "fix-login",
+    ...pullOfFixLogin,
     base: "next",
     host: "gitlab.com",
     isGitHub: false,

@@ -4,6 +4,8 @@ import type { SkipToken } from "@tanstack/react-query";
 import { createContext } from "react";
 
 import type { BranchAt, PullApart, pullApartRpc } from "../shared/pull-apart";
+import { isPullOf } from "../shared/pull-request";
+import type { PullRequest } from "../shared/pull-request";
 import type { ThreadsRead } from "../shared/pull-threads";
 import type { Committed } from "./committed-files";
 import { worktreeGroups } from "./groups";
@@ -14,6 +16,15 @@ import { commitsOf } from "./refresh";
 interface ApartRead {
   apart: PullApart | null;
   at: BranchAt;
+}
+
+// The same, where it was read while HEAD was on the pull request's branch, rather than on another checked
+// out since, or before.
+export function apartOn(
+  pullRequest: PullRequest | undefined,
+  read: ApartRead | undefined,
+): Partial<ApartRead> {
+  return pullRequest && read && isPullOf(pullRequest, read.at.branch) ? read : {};
 }
 
 type AskApart = (input: RpcInput<typeof pullApartRpc>) => Promise<RpcOutput<typeof pullApartRpc>>;

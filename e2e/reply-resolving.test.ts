@@ -18,6 +18,7 @@ import {
   pendingReply,
   pressOnRow,
   pullIn,
+  pullOfFixLogin,
   reply,
   replyEditor,
   sectionOf,
@@ -42,7 +43,11 @@ test("a reply saved with Reply and resolve, or ⌘Enter, says that it resolves i
 }) => {
   commitTwice(repository);
 
-  const github = await answerGitHub(page, [{ thread: threadBy("grace"), place: onSide("new", 3) }]);
+  const github = await answerGitHub(
+    page,
+    [{ thread: threadBy("grace"), place: onSide("new", 3) }],
+    pullOfFixLogin,
+  );
 
   await app.openPanel();
   await writeReply(page, "grace", "Renamed it");
@@ -80,7 +85,11 @@ test("an edit of a reply saved with Save, or Enter, keeps whether it resolves it
 }) => {
   commitTwice(repository);
 
-  const github = await answerGitHub(page, [{ thread: threadBy("grace"), place: onSide("new", 3) }]);
+  const github = await answerGitHub(
+    page,
+    [{ thread: threadBy("grace"), place: onSide("new", 3) }],
+    pullOfFixLogin,
+  );
 
   await app.openPanel();
   await writeReply(page, "grace", "Renamed it");
@@ -130,10 +139,14 @@ test("a reply to a thread the viewer can't resolve, or that's resolved, has no R
   repository,
 }) => {
   commitTwice(repository);
-  await answerGitHub(page, [
-    { thread: threadBy("grace", { canResolve: false }), place: onSide("new", 3) },
-    { thread: threadBy("linus", { isResolved: true }), place: onSide("new", 5) },
-  ]);
+  await answerGitHub(
+    page,
+    [
+      { thread: threadBy("grace", { canResolve: false }), place: onSide("new", 3) },
+      { thread: threadBy("linus", { isResolved: true }), place: onSide("new", 5) },
+    ],
+    pullOfFixLogin,
+  );
   await app.openPanel();
   await writeReply(page, "grace", "Renamed it");
 

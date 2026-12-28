@@ -1,9 +1,12 @@
+import { host } from "../test/github";
 import { runGit, writeFile } from "../test/repository";
+import { comparisonBar, saying, showTab } from "./commits";
 import { askAbout, openDiscussed, threadSaying } from "./discussed";
 import { expect, test } from "./fixtures";
 import { clipboardOf, openFile } from "./panel";
 import { openOverview, openPullOf, pullBar } from "./pull-overview";
-import { buttonIn, listedThread, showPull, standingAt } from "./threads";
+import { answerPullRequest } from "./pull-request";
+import { buttonIn, listedThread, pullOfFixLogin, pullTab, showPull, standingAt } from "./threads";
 
 test("while the pull request has commits that aren't here, the bar under the diff says so, as do its own over a file, and its tab", async ({
   app,
@@ -142,4 +145,40 @@ test("a thread whose lines commits that aren't here change says so, under them a
   await expect(shown).toContainText("Line changed");
   await expect(row).toContainText("Line changed");
   await expect(row).not.toContainText("not here yet");
+});
+
+test("once another branch is checked out, nothing shows of the last one's pull request, nor of its commits that aren't here, though Paseo still gives it, until its own is again", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await openPullOf(repository, pullRequest);
+
+  pull.push((clone) => {
+    writeFile(clone, "c.txt", "c\n");
+  });
+  await answerPullRequest(page, {
+    read: true,
+    pullRequest: { ...pullOfFixLogin, repository: pull.repository, host },
+  });
+  await openOverview(page, app, pull);
+  await showTab(page, "Commits");
+
+  const behind = saying(page, "1 commit on GitHub isn't here yet");
+
+  await expect(behind).toHaveCount(2);
+
+  runGit(repository, ["switch", "--quiet", "--create", "other", "main"]);
+
+  await expect(comparisonBar(page, "origin/main...other")).toBeVisible();
+  await expect(pullTab(page)).toHaveCount(0);
+  await expect(standingAt(page, "#12, 1 commit on GitHub isn't here")).toHaveCount(0);
+  await expect(behind).toHaveCount(0);
+
+  runGit(repository, ["switch", "--quiet", "fix-login"]);
+
+  await expect(comparisonBar(page, "origin/main...fix-login")).toBeVisible();
+  await expect(pullTab(page)).toBeVisible();
+  await expect(saying(page, "1 commit on GitHub isn't here yet").first()).toBeVisible();
 });

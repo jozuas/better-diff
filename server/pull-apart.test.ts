@@ -63,7 +63,12 @@ test(
 
           await expect(readOf(repository, "pull")).resolves.toStrictEqual({
             apart: { behind: there + merges, ahead: here },
-            at: { here: hashOf(repository, "here"), pushed: null, isOrigins: false },
+            at: {
+              branch: "refs/heads/here",
+              here: hashOf(repository, "here"),
+              pushed: null,
+              isOrigins: false,
+            },
           });
         });
       }),
@@ -89,6 +94,7 @@ test(
           await expect(readOf(repository, "pull")).resolves.toStrictEqual({
             apart: { behind: unpulled, ahead: unpublished },
             at: {
+              branch: "refs/heads/here",
               here: hashOf(repository, "here"),
               pushed: hashOf(repository, "refs/remotes/origin/here"),
               isOrigins: true,
@@ -115,7 +121,7 @@ test("the remote's branch doesn't count where the repository hasn't its commit, 
 
     await expect(readOf(repository, "main")).resolves.toStrictEqual({
       apart: { behind: 0, ahead: 1 },
-      at: { here, pushed: null, isOrigins: false },
+      at: { branch: "refs/heads/here", here, pushed: null, isOrigins: false },
     });
 
     remoteBranch(repository, "origin/here", here);
@@ -123,7 +129,7 @@ test("the remote's branch doesn't count where the repository hasn't its commit, 
 
     await expect(readOf(repository, "main")).resolves.toStrictEqual({
       apart: { behind: 0, ahead: 1 },
-      at: { here, pushed: null, isOrigins: false },
+      at: { branch: null, here, pushed: null, isOrigins: false },
     });
   });
 });
@@ -161,12 +167,12 @@ test("how far they're apart isn't known while the pull request's commit isn't he
 
     await expect(readApart({ directory, head: gone, base })).resolves.toStrictEqual({
       apart: null,
-      at: { here: head, pushed: base, isOrigins: true },
+      at: { branch: "refs/heads/main", here: head, pushed: base, isOrigins: true },
     });
     startOn(repository, "empty");
     await expect(readApart({ directory, head, base })).resolves.toStrictEqual({
       apart: null,
-      at: { here: null, pushed: null, isOrigins: false },
+      at: { branch: "refs/heads/empty", here: null, pushed: null, isOrigins: false },
     });
   });
 });
@@ -184,7 +190,28 @@ test("commits of the base's count too while it isn't here", async () => {
 
     await expect(readApart({ directory: repository, head, base: gone })).resolves.toStrictEqual({
       apart: { behind: 2, ahead: 1 },
-      at: { here, pushed: null, isOrigins: false },
+      at: { branch: "refs/heads/other", here, pushed: null, isOrigins: false },
+    });
+  });
+});
+
+test("how far they're apart is of a branch that's being rebased, though HEAD names none then", async () => {
+  await inRepository(async (repository) => {
+    startOn(repository, "main");
+
+    const base = commit(repository);
+    const head = commit(repository, "Pull request");
+
+    startOn(repository, "work");
+    runGit(repository, ["reset", "--quiet", "--soft", base]);
+    commit(repository, "Work");
+    expect(() => runGit(repository, ["rebase", "--quiet", "--exec", "false", "main"])).toThrow(
+      "git rebase --continue",
+    );
+    expect(runGit(repository, ["branch", "--show-current"])).toBe("");
+
+    await expect(readApart({ directory: repository, head, base })).resolves.toMatchObject({
+      at: { branch: "refs/heads/work" },
     });
   });
 });

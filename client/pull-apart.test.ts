@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import type { PullApart } from "../shared/pull-apart";
 import { reviewSent } from "../test/compared";
 import {
+  apartOn,
   apartQuery,
   apartText,
   apartNotice,
@@ -25,7 +26,7 @@ type Ask = Parameters<typeof apartQuery>[2];
 
 const twoAhead = {
   apart: { behind: 1, ahead: 2 },
-  at: { here: "4444dddd", pushed: null, isOrigins: false },
+  at: { branch: "refs/heads/fix-login", here: "4444dddd", pushed: null, isOrigins: false },
 };
 
 async function answers(): ReturnType<Ask> {
@@ -65,6 +66,27 @@ test("it's asked again as the commits change, and as either branch's commit does
 
   expect(new Set(keys.map((key) => JSON.stringify(key))).size).toBe(keys.length);
   expect(keys[0]?.slice(0, 3)).toStrictEqual([...commitsOf("/work"), "pull request apart"]);
+});
+
+test("how far they're apart is that of the pull request only as read while HEAD was on its branch", () => {
+  const { none } = { none: undefined };
+
+  const pullRequest = {
+    number: 12,
+    branch: "fix-login",
+    base: "main",
+    repository: "ada/app",
+    host: "github.com",
+    isGitHub: true,
+  };
+
+  expect(apartOn(pullRequest, twoAhead)).toStrictEqual(twoAhead);
+  expect([
+    apartOn({ ...pullRequest, branch: "other" }, twoAhead),
+    apartOn(pullRequest, { ...twoAhead, at: { ...twoAhead.at, branch: null } }),
+    apartOn(pullRequest, none),
+    apartOn(none, twoAhead),
+  ]).toStrictEqual([{}, {}, {}, {}]);
 });
 
 test("the panel says how many commits on GitHub aren't here, and how many here aren't pushed, while there are any", () => {

@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures";
 import { fileBar, status, strip } from "./keyboard";
 import { openFile } from "./panel";
 import { changeAAndB, comment, pending } from "./review";
-import { answerGitHub, onSide, threadBy, threadOf } from "./threads";
+import { answerGitHub, onSide, pullOfFixLogin, threadBy, threadOf } from "./threads";
 
 test("a thread with focus keeps it as its lines are staged and then committed, in the diff that has them then, rather than the view going on to another file", async ({
   app,
@@ -13,7 +13,11 @@ test("a thread with focus keeps it as its lines are staged and then committed, i
 }) => {
   branchOff(repository);
   changeAAndB(repository);
-  await answerGitHub(page, [{ thread: threadBy("grace"), place: onSide("new", 2, "b.txt") }]);
+  await answerGitHub(
+    page,
+    [{ thread: threadBy("grace"), place: onSide("new", 2, "b.txt") }],
+    pullOfFixLogin,
+  );
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (2)", "b.txt");
   await page.keyboard.press("t");
@@ -85,7 +89,11 @@ test("a thread with focus in the branch's diff keeps it there as an agent change
 }) => {
   branchOff(repository);
   commitFile(repository, "a.txt", "one\ntwo\nthree\n");
-  await answerGitHub(page, [{ thread: threadBy("grace"), place: onSide("new", 2) }]);
+  await answerGitHub(
+    page,
+    [{ thread: threadBy("grace"), place: onSide("new", 2) }],
+    pullOfFixLogin,
+  );
   await app.openPanel();
 
   await showTab(page, "Commits");
@@ -109,7 +117,11 @@ test("a file opened once a thread's had focus stays open as they're all committe
 }) => {
   branchOff(repository);
   changeAAndB(repository);
-  await answerGitHub(page, [{ thread: threadBy("grace"), place: onSide("new", 3) }]);
+  await answerGitHub(
+    page,
+    [{ thread: threadBy("grace"), place: onSide("new", 3) }],
+    pullOfFixLogin,
+  );
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (2)", "a.txt");
   await page.keyboard.press("t");

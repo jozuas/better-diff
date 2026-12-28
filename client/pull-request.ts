@@ -1,5 +1,6 @@
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
+import { isPullOf } from "../shared/pull-request";
 import type { PullRequest, pullRequestRpc } from "../shared/pull-request";
 
 type Read = RpcOutput<typeof pullRequestRpc>;
@@ -34,6 +35,32 @@ export function pullRequestQuery(
     refetchInterval: ({ state: { data } }) => (data?.read === false ? 1000 : 10_000),
     retry: false,
   };
+}
+
+// The query's result: what Paseo has read, once it's been asked for, or why it couldn't be, and whether
+// it's what was read of the last branch.
+interface PullRequestRead {
+  data: Read | undefined;
+  error: Error | null;
+  isPlaceholderData: boolean;
+}
+
+function isOfAnother({ pullRequest }: Read, branch: string | null | undefined): boolean {
+  return branch !== undefined && pullRequest !== null && !isPullOf(pullRequest, branch);
+}
+
+// What the query has, for the branch checked out, by its full name, once that's listed: while the pull
+// request is another branch's, Paseo has yet to read the worktree since this one was checked out.
+export function readOn(
+  { data, error, isPlaceholderData }: PullRequestRead,
+  branch: string | null | undefined,
+): PullRequestRead {
+  const read =
+    data && isOfAnother(data, branch)
+      ? { read: false, pullRequest: null, isKept: false, before: data.before }
+      : data;
+
+  return { data: read, error, isPlaceholderData };
 }
 
 // The workspace's pull request, as the query has it: undefined until it's been asked for, and none
