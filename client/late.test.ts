@@ -29,6 +29,16 @@ test("a view told that the message typed there came late says that it's kept, an
   ).toStrictEqual(said);
 });
 
+test("a view told that a message typed there came late says so where it knew of another that had, and not of one that's gone", () => {
+  const before = { ...since, late: [{ text: "Hm" }] };
+  const now = { ...since, late: [{ text: "Hm" }, { text: "Thanks." }] };
+
+  expect(lateSaid({ before, now, changes: [typed("Thanks.")] }, none)).toStrictEqual(said);
+  expect(lateSaid({ before: now, now: before, changes: [typed("Thanks.")] }, none)).toStrictEqual(
+    [],
+  );
+});
+
 test("a view says nothing of a message that came late from another client, one it knew of, or one that's the review's", () => {
   expect([
     lateSaid({ before: since, now: late, changes: [] }, none),
