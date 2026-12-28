@@ -4,13 +4,15 @@ import { threadComment } from "../test/pull-threads";
 import { expect, test } from "./fixtures";
 import { openA, send, threads } from "./handed";
 import { button } from "./panel";
-import { changeA } from "./review";
+import { agentItem, changeA } from "./review";
 import {
   answerGitHub,
   answerThreads,
   buttonIn,
   listedThread,
+  noteField,
   pendingReply,
+  pressOnRow,
   pullIn,
   pullTab,
   reply,
@@ -143,6 +145,54 @@ test("a reply set aside unfinished leaves its thread waiting for the viewer, unt
   await expect(pendingReply(grace, "It's done, but")).toBeVisible();
   await leaveThread(page);
   await expect(standingAt(page, "#12, 1 waiting for you, 1 other unresolved")).toBeVisible();
+});
+
+test("a thread they're writing a reply to, or have one unfinished to, still waits for the viewer of their own pull request, but isn't sent with the rest, though it is by itself", async ({
+  agents,
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  const github = await answerGitHub(page, threads());
+
+  github.read = { isOwn: true };
+  await openA(page, app);
+
+  const reviewer = await agents.start("Reviewer");
+
+  await showPull(page);
+  await expect(buttonIn(pullIn(page), "Send 2 to agent")).toBeVisible();
+  await pressOnRow(page, "grace", "Reply to thread");
+  await expect(replyEditor(page)).toBeFocused();
+
+  await expect(buttonIn(pullIn(page), "Send 1 to agent")).toBeVisible();
+
+  await page.keyboard.type("It's do");
+  await pressOnRow(page, "linus", "Reply to thread");
+
+  await expect(unfinishedReply(listedThread(page, "grace"), "It's do")).toBeVisible();
+  await expect(
+    pullIn(page).getByRole("button", { name: /^Send (?:\d+ to agent|all again)$/u }),
+  ).toHaveCount(0);
+  await expect(sectionOf(page, "WAITING FOR YOU (2)")).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(threadRow(page, "linus")).toBeFocused();
+  await page.keyboard.press("Shift+G");
+  await expect(noteField(page)).toBeFocused();
+  await agentItem(page, "Reviewer").click();
+
+  await expect.poll(reviewer.sent).toHaveLength(1);
+  expect(JSON.stringify(reviewer.sent())).toContain("Why linus?");
+  expect(JSON.stringify(reviewer.sent())).not.toContain("Why grace?");
+
+  await pressOnRow(page, "grace", "Send to agent");
+  await agentItem(page, "Reviewer").click();
+
+  await expect.poll(reviewer.sent).toHaveLength(2);
+  expect(JSON.stringify(reviewer.sent().at(-1))).toContain("Why grace?");
 });
 
 test("a thread an agent failed at goes to an agent with the rest until the viewer has answered it, though in a reply that's pending", async ({

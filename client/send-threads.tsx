@@ -77,6 +77,11 @@ export interface ThreadSendingProps {
   children: ReactNode;
 }
 
+interface SendingThreadsProps extends ThreadSendingProps {
+  // The thread a reply's being written to, by its ID, if one is.
+  replying: string | undefined;
+}
+
 const noneSent: ReadonlyMap<string, string> = new Map();
 
 // Threads to send, and whether that's from what sends all of them together, rather than from the one.
@@ -90,7 +95,7 @@ interface ToSend {
 // sending after another, says what came of each, and has the workspace keep which went to whom.
 function useHanded(
   server: AgentServer,
-  { directory, threads: { listed }, reviewed, onChange }: ThreadSendingProps,
+  { directory, threads: { listed }, replying, reviewed, onChange }: SendingThreadsProps,
   shows: boolean,
 ) {
   const toast = useToast();
@@ -111,8 +116,8 @@ function useHanded(
   );
 
   const handed = useMemo(
-    () => handedOf({ listed, kept, agents, sending, replies, reader }),
-    [listed, kept, agents, sending, replies, reader],
+    () => handedOf({ listed, kept, agents, sending, replies, replying, reader }),
+    [listed, kept, agents, sending, replies, replying, reader],
   );
 
   const { endings, isWith, answered } = handed;
@@ -257,7 +262,7 @@ function useAsking(
 // from a menu, and say which agent each is with. The comments pending stay so, but what changes
 // from then on is what's changed since the last review, unless the pull request's someone else's, or an
 // agent still has threads sent before.
-export function ThreadSending(props: ThreadSendingProps): ReactElement {
+export function ThreadSending(props: SendingThreadsProps): ReactElement {
   const { workspace, threads, seen, keys, panel, theme, children } = props;
   const { listed } = threads;
   const paseo = usePaseo();

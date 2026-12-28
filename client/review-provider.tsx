@@ -61,7 +61,11 @@ export function ReviewProvider({ compared, changes, ...props }: ProvidedProps): 
             {(listed) => (
               <PlacedThreads {...props} listed={listed} replying={replyIn(drafting.draft.writing)}>
                 {(threads) => (
-                  <ThreadSending {...props} threads={threads}>
+                  <ThreadSending
+                    {...props}
+                    threads={threads}
+                    replying={replyIn(drafting.draft.writing)?.thread}
+                  >
                     <CommentedDiffs {...props} writing={drafting.draft.writing}>
                       {(commented) => (
                         <NotedPlaces

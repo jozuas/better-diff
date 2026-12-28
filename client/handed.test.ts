@@ -154,6 +154,7 @@ function notesOn(thread: PullThread): ReturnType<typeof known>["notes"] {
     agents: new Map([["a1", agentNow({ ...running, heard: 1200 })]]),
     sending: none,
     replies: [],
+    replying: undefined,
     reader,
   }).notes;
 }

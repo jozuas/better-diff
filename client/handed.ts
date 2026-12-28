@@ -3,11 +3,10 @@ import { createContext } from "react";
 import type { HandedChange, HandedThread } from "../shared/handed";
 import { handedChangedBy } from "../shared/kept-handed";
 import type { PullThread, ThreadsRead } from "../shared/pull-threads";
-import type { Reply } from "../shared/replies";
 import type { TextLook } from "./actions";
 import type { AgentSaid } from "./agent-said";
-import { answeredIn, isAnsweredSince } from "./answered";
-import type { Answered } from "./answered";
+import { answeredIn, isAnsweredSince, leftToAnswer } from "./answered";
+import type { Answered, Written } from "./answered";
 import { stateOf } from "./comments";
 import type { AgentNow } from "./comments";
 import { heardAt, isAtWork } from "./feedback";
@@ -382,16 +381,14 @@ function sendAllOf(
     : { threads: left, isAgain: false, label: `Send ${left.length} to agent` };
 }
 
-// What's known of the threads listed that agents were sent.
-interface HandedRead {
+// What's known of the threads listed that agents were sent, and of what the viewer's writing in them.
+interface HandedRead extends Written {
   listed: readonly ListedThread[];
   // As the workspace keeps them, and the agents, as last read.
   kept: readonly HandedThread[];
   agents: AgentsNow;
   // Those being sent, by their IDs, each with what its agent's called.
   sending: ReadonlyMap<string, string>;
-  // The replies pending to them, or to others.
-  replies: readonly Reply[];
   // Who reads the pull request, once it's read.
   reader: Reader | undefined;
 }
@@ -418,7 +415,7 @@ export function handedOf(read: HandedRead): Handed {
     endings,
     notes,
     answered,
-    all: sendAllOf(listed, { notes, answered }, reader),
+    all: sendAllOf(leftToAnswer(listed, read, reader), { notes, answered }, reader),
     isWith: withAgents(listed, kept, agents).length > 0,
   };
 }

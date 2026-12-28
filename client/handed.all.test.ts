@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import type { HandedThread } from "../shared/handed";
 import type { Reply } from "../shared/replies";
+import { asUnfinished } from "../shared/unfinished";
 import { agentNow, handedOne, known, knownOf, listed, reader } from "../test/handed";
 import { pullThread, threadComment } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
@@ -70,6 +71,7 @@ test("there's none to send once they're all resolved, or GitHub hides all that t
     agents: new Map(),
     sending: new Map(),
     replies: [],
+    replying: undefined,
     reader,
   };
 
@@ -92,6 +94,7 @@ function sendsOf(
   isOwn: boolean,
   sent: Partial<HandedThread>[] = [],
   replies: readonly Reply[] = [],
+  replying?: string,
 ): unknown[] {
   const { all } = handedOf({
     listed: answered,
@@ -99,6 +102,7 @@ function sendsOf(
     agents: new Map(),
     sending: new Map(),
     replies,
+    replying,
     reader: { viewer, isOwn },
   });
 
@@ -132,6 +136,7 @@ function saidAnswered(at: number, agent: AgentNow | null): string {
     agents: new Map([["a1", agent]]),
     sending: new Map(),
     replies: [replyOf({ thread: "t2", answers: { last: "c0", at } })],
+    replying: undefined,
     reader: { viewer, isOwn: true },
   }).all.label;
 }
@@ -164,6 +169,19 @@ test("on the viewer's own pull request, a thread they've answered in a reply tha
   ]);
 });
 
+test("on the viewer's own pull request, a thread they're writing a reply to, or have one unfinished to, isn't sent with the rest, nor sent again", () => {
+  const begun = [asUnfinished(replyOf({ thread: "t2" }))];
+
+  expect(sendsOf(true, [], begun)).toStrictEqual(["Send 1 to agent", "t1"]);
+  expect(sendsOf(true, [], [], "t1")).toStrictEqual(["Send 1 to agent", "t2"]);
+  expect(sendsOf(true, [], begun, "t1")).toStrictEqual(["Send all again"]);
+  expect(sendsOf(true, [{ thread: "t1", last: "c2" }], begun)).toStrictEqual([
+    "Send all again",
+    "t1",
+  ]);
+  expect(sendsOf(false, [], begun, "t1")).toStrictEqual(["Send 3 to agent", "t0", "t1", "t2"]);
+});
+
 test("once every thread that isn't answered is with an agent, sending them again leaves out those that are", () => {
   const others = [
     { thread: "t1", last: "c2", ended },
@@ -185,6 +203,7 @@ test("until it's known who reads the pull request, a thread anyone has written i
     agents: new Map(),
     sending: new Map(),
     replies: [replyOf({ thread: "t1", answers: { last: "c2", at: 1 } })],
+    replying: undefined,
     reader: unknown,
   });
 

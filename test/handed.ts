@@ -95,6 +95,7 @@ export function known(
     agents: new Map(Object.entries(agents)),
     sending,
     replies: [],
+    replying: undefined,
     reader,
   });
 }

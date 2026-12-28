@@ -1,6 +1,9 @@
 import type { PullThread } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
+import { isUnfinished } from "../shared/unfinished";
+import type { ListedThread } from "./pull-threads";
 import { isWrittenSince } from "./thread-turns";
+import type { Reader } from "./thread-turns";
 
 // When the viewer last answered each thread in a reply that's still pending, by the thread's ID, in
 // milliseconds since 1970, where nobody else has written in it since: so that's their last word in it,
@@ -23,6 +26,25 @@ export function answeredIn(
   }
 
   return answered;
+}
+
+// What the viewer's writing in the threads: the replies pending, finished or not, and the thread that one's
+// being written to, by its ID, if one is.
+export interface Written {
+  replies: readonly Reply[];
+  replying: string | undefined;
+}
+
+// Those of the threads that are left to someone else to answer: on the viewer's own pull request, but for
+// those they've begun a reply to.
+export function leftToAnswer(
+  threads: readonly ListedThread[],
+  { replies, replying }: Written,
+  reader: Reader | undefined,
+): ListedThread[] {
+  const begun = new Set([replying, ...replies.filter(isUnfinished).map(({ thread }) => thread)]);
+
+  return threads.filter(({ thread }) => reader?.isOwn !== true || !begun.has(thread.id));
 }
 
 // Whether the viewer has written in a thread since it was sent to an agent, with the last comment it had
