@@ -21,6 +21,7 @@ import { barLabel, countsOf, wholeSaid } from "./counts";
 import { diffHintsIn } from "./diff-hints";
 import { fileBar, KeyboardFocusContext } from "./focus";
 import { useMovesOnInView } from "./focus-return";
+import { FoldRoom } from "./fold-room";
 import { FontSizesContext } from "./fonts";
 import { statusOf } from "./groups";
 import type { OpenFile } from "./groups";
@@ -32,7 +33,6 @@ import { fileMark } from "./marked";
 import { markingText, MarksContext, reviewedAs, reviewedSaid } from "./marks";
 import { ReviewedBox } from "./reviewed-box";
 import type { Bar } from "./shortcuts";
-import { ShowDiffButton } from "./show-diff-button";
 import { whileShown } from "./shown";
 import { ShownDiffsContext, shownFileKey } from "./shown-diffs";
 import { ButtonRoomContext } from "./sidebar-look";
@@ -86,8 +86,9 @@ function useStyles(theme: PluginTheme) {
         controls: {
           flexDirection: "row",
           alignItems: "center",
+          justifyContent: "flex-end",
           gap: 6,
-          marginLeft: "auto",
+          flexGrow: 1,
           minHeight: fonts.button,
         },
         added: { color: theme.colors.statusSuccess },
@@ -233,9 +234,7 @@ function FileActions({
 
   return (
     <>
-      {folded === undefined ? null : (
-        <ShowDiffButton shown={folded.shown} onPress={folded.onToggle} theme={theme} />
-      )}
+      {reviewed === undefined ? null : <FoldRoom folded={folded} theme={theme} />}
       <ReviewedBox
         reviewed={reviewed}
         isLast={buttons === undefined}

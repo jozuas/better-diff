@@ -36,7 +36,9 @@ export function LabelRow({ label, diff, onExpand, theme }: LabelRowProps): React
   return (
     <View style={styles.labelRow}>
       <Text style={styles.label}>{label}</Text>
-      {diff.collapsed === undefined ? null : <ShowDiffButton onPress={onExpand} theme={theme} />}
+      {diff.collapsed === undefined ? null : (
+        <ShowDiffButton shown={false} isBrief={false} onPress={onExpand} theme={theme} />
+      )}
     </View>
   );
 }
