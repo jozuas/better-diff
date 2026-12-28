@@ -24,18 +24,32 @@ interface ListedReplyProps extends Pick<ItemKeys, "order"> {
 }
 
 // A reply pending, under its thread.
-export function ListedReply({ moving, theme, ...props }: ListedReplyProps): ReactElement {
+export function ListedReply({
+  reply,
+  onShowReply,
+  onGone,
+  order,
+  replies,
+  questions,
+  moving,
+  theme,
+}: ListedReplyProps): ReactElement {
   const styles = useListedStyles(theme);
 
   return (
     <PendingReply
+      reply={reply}
       where="list"
+      onShowReply={onShowReply}
       focus={{ ...moving.focus, to: moving.to }}
+      onGone={onGone}
+      order={order}
       onDiscard={undefined}
+      replies={replies}
+      questions={questions}
       theme={theme}
-      {...props}
     >
-      <Text style={styles.pending}>{pendingMark(props.reply)}</Text>
+      <Text style={styles.pending}>{pendingMark(reply)}</Text>
     </PendingReply>
   );
 }
