@@ -61,6 +61,7 @@ export interface KeyboardFocus extends TabFocus, RowFocus, PlaceFocus, FileCross
   // Moves focus to it, at once while a diff shows it, or else once one does, after opening its file's
   // diff with `open`, unless that's what shows, or where what the file's to show of what's selected in
   // Commits isn't what the view does, or with `alone`, only once the view of just that file does. Where
+  // the view shows only the file's bar, as it's marked as reviewed, that shows its diff instead. Where
   // the diff shows without it, as a collapsed one does, focus moves to its first hunk, or
   // its file's bar if it has none, until the diff shows it.
   toComment: (key: CommentKey, file: FileInto, open: () => void, alone?: boolean) => void;
@@ -329,7 +330,10 @@ export function keyboardFocus(): KeyboardFocus {
       const inFile = showing !== undefined && isOf(file, showing);
       const inView = !alone && (showing === undefined || isListing(file, showing));
 
-      if (inFile || (inView && comments.has(key))) {
+      const folded = inView ? ofFile(file).find(({ unfold }) => unfold !== undefined) : undefined;
+
+      if (inFile || folded !== undefined || (inView && comments.has(key))) {
+        folded?.unfold?.();
         untilComment(key, file);
       } else {
         pending = { bar: "comment", key, file };

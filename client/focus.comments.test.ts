@@ -33,6 +33,32 @@ test("keys move focus to a comment a diff shows at once, opening nothing", () =>
   expect(focus.waiting()).toBe(false);
 });
 
+test("keys show the diff of a comment's file where the view shows only its bar, and move focus to the comment once that shows it, opening nothing", () => {
+  const { done, focus, stop, named, open } = commented();
+  const group = { group: "modified" } as const;
+
+  function unfold(): void {
+    done.push("unfold");
+  }
+
+  focus.shown(group, "uncommitted");
+  focus.addStop({ ...stop([0, fileBar], "b"), unfold });
+  focus.addStop({ ...stop([1, fileBar], "a"), unfold });
+  focus.toComment(1, file, open);
+
+  expect(done).toStrictEqual(["unfold", ...shown([1, fileBar])]);
+  expect(focus.waiting()).toBe(false);
+
+  focus.addComment(1, named("comment"));
+
+  expect(done.slice(3)).toStrictEqual(["comment"]);
+
+  focus.toComment(2, { ...file, shows: "commits" }, open);
+  focus.toComment(2, file, open, true);
+
+  expect(done.slice(4)).toStrictEqual(["open", "open"]);
+});
+
 test("keys open the file of a comment no diff shows, and move focus to the comment once its diff shows it, and only then, waiting until it does", () => {
   const { done, focus, stop, named, open } = commented();
 

@@ -158,6 +158,8 @@ function useFileFocus(
   const latest = useLatest(onShow);
   const { group, path } = file;
   const bare = shownBare(diff, folded);
+  const unfold = useLatest(folded?.onToggle);
+  const isFolded = folded?.shown === false;
 
   useLayoutEffect(
     () =>
@@ -172,8 +174,13 @@ function useFileFocus(
         },
         focusInSight: () => focusInSight(id),
         bare,
+        unfold: isFolded
+          ? () => {
+              unfold.current?.();
+            }
+          : undefined,
       }),
-    [focus, group, path, index, bar, id, latest, bare],
+    [focus, group, path, index, bar, id, latest, bare, unfold, isFolded],
   );
 }
 

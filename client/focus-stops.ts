@@ -32,6 +32,8 @@ export interface Stop extends Focusable {
   // A file's bar's, once its diff shows without hunks, as a binary file's does: focus moves on to it
   // once an action is done, as it does to a hunk's bar.
   bare?: boolean;
+  // A file's bar's, while its view shows only that of the file, as it's marked as reviewed: shows its diff.
+  unfold?: (() => void) | undefined;
 }
 
 // How the place compares with the other in the view's order: below 0 before it, above 0 after it.
