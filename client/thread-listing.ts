@@ -33,17 +33,26 @@ function numbersOf(target: CommentTarget): string {
   return rangeNumbers(target) ?? String(target.line);
 }
 
-// The number of a thread's line, or the numbers of its lines, or until it's placed, and where it's on
-// none, none.
-export function lineSaid({ target }: Pick<ListedThread, "target">): string | undefined {
-  return target && numbersOf(target);
+// Whether the line, or the first and the last of several, are on the old side alone, as those that are
+// removed.
+function isOld(target: CommentTarget): boolean {
+  return target.side === "old" && versionOf(target.start ?? target) === versionOf(target);
 }
 
-// The same, as it's after a file's name.
-function lineAfter(listed: Pick<ListedThread, "target">): string {
-  const line = lineSaid(listed);
+// The number of a thread's line, marked as the review marks a comment's where that's removed, or the
+// numbers of its lines, or until it's placed, and where it's on none, none.
+export function lineSaid({ target }: Pick<ListedThread, "target">): string | undefined {
+  if (target === undefined) {
+    return undefined;
+  }
 
-  return line === undefined ? "" : `:${line}`;
+  return target.start === undefined && isOld(target) ? `\u2212${target.line}` : numbersOf(target);
+}
+
+// The number, or numbers, as they're after a file's name, where they'd be taken for those of the file as
+// it is, unless it's said that they're of lines removed.
+function lineAfter({ target }: Pick<ListedThread, "target">): string {
+  return target === undefined ? "" : `:${numbersOf(target)}${isOld(target) ? " (removed)" : ""}`;
 }
 
 // The parts of where a thread is: how its file's name starts, which is cut short where there's no room for

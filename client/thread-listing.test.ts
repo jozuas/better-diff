@@ -3,9 +3,11 @@ import { expect, test } from "vitest";
 
 import { filePath } from "../test/file-names";
 import { pullThread, threadComment } from "../test/pull-threads";
+import type { CommentTarget } from "./comments";
 import type { ListedThread } from "./pull-threads";
 import {
   hunkEnd,
+  lineSaid,
   marksOf,
   repliesSaid,
   resolvingSaid,
@@ -266,6 +268,24 @@ test("where a thread is says that its lines are removed, unless only some of the
     "lines +1 to \u22123 of src/a.txt",
   ]);
 });
+
+test.each<[CommentTarget, string, string]>([
+  [{ ...target, side: "old" }, ":3 (removed)", "\u22123"],
+  [{ ...target, side: "old", start: { side: "old", line: 1 } }, ":1\u20133 (removed)", "1\u20133"],
+  [{ ...target, start: { side: "old", line: 1 } }, ":\u22121 to +3", "\u22121 to +3"],
+  [{ ...target, side: "old", start: { side: "new", line: 1 } }, ":+1 to \u22123", "+1 to \u22123"],
+])(
+  "a row says that its thread's line, or all of its lines, are removed, and the review marks the number of one that is",
+  (at, after, number) => {
+    const listed = listedAt(at);
+
+    expect([whereSaid(listed), wholeWhere(listed)]).toStrictEqual([
+      `a.txt${after}`,
+      `src/a.txt${after}`,
+    ]);
+    expect(lineSaid(listed)).toBe(number);
+  },
+);
 
 test("a line of the old version that the diff doesn't show removed isn't said to be, as an unchanged one", () => {
   expect(whereRead(listedAt({ ...target, side: "old" }), false)).toBe("line 3 of src/a.txt");
