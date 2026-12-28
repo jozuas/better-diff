@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { fileBar, headingOf } from "./keyboard";
+import { fileBar, headingOf, hunkBar } from "./keyboard";
 import { button, line } from "./panel";
 import { changeAAndB, comment, pending } from "./review";
 import { reviewedBox } from "./reviewed";
@@ -36,4 +36,30 @@ test("N and T, going to a comment or a thread in a file marked as reviewed in a 
 
   await expect(line(page, "TWO")).toHaveCount(0);
   await expect(button(page, "Show diff")).toHaveCount(1);
+});
+
+test("→ on a group's heading moves focus to the first hunk that shows, past the files marked as reviewed, or where they all are, to the first's bar", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeAAndB(repository);
+  await app.openPanel();
+
+  const heading = headingOf(page, "MODIFIED FILES");
+
+  await heading.click();
+  await reviewedBox(page, "MODIFIED a.txt").click();
+  await expect(line(page, "BRAVO")).toHaveCount(0);
+  await heading.focus();
+  await page.keyboard.press("ArrowRight");
+
+  await expect(hunkBar(page, "b.txt")).toBeFocused();
+
+  await reviewedBox(page, "MODIFIED b.txt").click();
+  await expect(line(page, "TWO")).toHaveCount(0);
+  await heading.focus();
+  await page.keyboard.press("ArrowRight");
+
+  await expect(fileBar(page, "MODIFIED a.txt")).toBeFocused();
 });

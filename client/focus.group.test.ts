@@ -69,6 +69,41 @@ test("a group keys open takes focus once the view of all of it shows, not of a f
   expect(done).toStrictEqual(shown([0, 0]));
 });
 
+// A group's view that shows its files after so many marked as reviewed, whose bars alone show.
+function afterReviewed(reviewed: number) {
+  const view = recorded();
+
+  for (const file of Array.from({ length: reviewed }).keys()) {
+    view.focus.addStop({ ...view.stop([file, fileBar]), unfold: () => {} });
+  }
+
+  view.focus.shown({ group: "modified" }, "uncommitted");
+
+  return view;
+}
+
+test("keys that open a group move focus past the files marked as reviewed to the first hunk that shows, or its file's bar", () => {
+  fc.assert(
+    fc.property(fc.nat({ max: 3 }), places, (reviewed, added) => {
+      const { done, focus, add } = afterReviewed(reviewed);
+      const after = added.map(([file, bar]) => [file + reviewed, bar] as const);
+
+      add(...after);
+      focus.toGroup("modified");
+
+      expect(done).toStrictEqual(entered(after));
+    }),
+  );
+});
+
+test("keys that open a group whose files are all marked as reviewed move focus to the first's bar", () => {
+  const { done, focus } = afterReviewed(2);
+
+  focus.toGroup("modified");
+
+  expect(done).toStrictEqual(shown([0, fileBar]));
+});
+
 test("a group keys open doesn't take focus at once while the view shows a file or files selected in it, or another group", () => {
   const { done, focus, add } = recorded();
 

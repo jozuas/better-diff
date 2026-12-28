@@ -31,6 +31,7 @@ import { diffOf, listedFiles } from "./groups";
 import type { GroupName, Open, OpenFile } from "./groups";
 import { restingView, useFocusOnPress } from "./keyboard";
 import { fileMark } from "./marked";
+import { isMarked, MarksContext } from "./marks";
 import { overDiffsPath } from "./place";
 import { Queried } from "./queried";
 import { filesToRender, linesShown, stillRendered } from "./rendering";
@@ -64,9 +65,20 @@ const moreLines = 1000;
 // the view, and then more each time the last are, in a transition that what the page hears comes
 // before, so that the view shows the first files of a group of thousands of lines at once, and
 // scrolls them and hears the pointer over them while it renders the others. Once files join or
-// leave, those rendered still are, so that what the view shows below one that joins above stays.
-function useRenderedFiles(files: GroupRead["files"]): number {
-  const lines = useMemo(() => files.map(linesShown), [files]);
+// leave, those rendered still are, so that what the view shows below one that joins above stays. A file
+// marked as reviewed, of which only its bar shows, counts for none.
+function useRenderedFiles(files: GroupRead["files"], group: GroupName): number {
+  const { marked } = useContext(MarksContext);
+
+  const lines = useMemo(
+    () =>
+      files.map((file) =>
+        isMarked(marked, { group, path: file.path }, diffOf(file)?.kind) === true
+          ? 0
+          : linesShown(file),
+      ),
+    [files, marked, group],
+  );
 
   const [rendered, setRendered] = useState(() => ({
     files,
@@ -168,7 +180,7 @@ function GroupFiles({
   const [expandedPaths, setExpandedPaths] = useState<string[]>([]);
   const [heights, setHeights] = useState<ReadonlyMap<string, number>>(new Map());
   const files = useMemo(() => listedFiles(read, filter), [read, filter]);
-  const rendered = useRenderedFiles(files);
+  const rendered = useRenderedFiles(files, group);
   const shownExpanded = files.filter(({ path }) => expandedPaths.includes(path));
 
   const expandedDiffs = useQueries({

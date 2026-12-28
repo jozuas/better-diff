@@ -45,8 +45,8 @@ export interface KeyboardFocus extends TabFocus, RowFocus, PlaceFocus, FileCross
   // Moves focus to the file's first hunk, or its bar if it has none, and shows it, or while the view
   // doesn't show the file, opens it with `open`, and moves focus there once it shows.
   toFile: (file: OpenFile, open: () => void) => void;
-  // Moves focus into the view of the group, to its first file's first hunk, or that file's bar if it
-  // has none, or where it has no files, to what's over them, and shows it: at once while the view
+  // Moves focus into the view of the group, to the first hunk of its first file that's not marked as
+  // reviewed, or that file's bar if it has none, or where it has no files, to what's over them, and shows it: at once while the view
   // shows it, or else once it does. With what it's to show of what's selected in Commits, `shows`,
   // into the view that shows that, rather than what it showed before, as the committed files of the
   // commit selected before, which it shows while those of the commit selected are read. Without a
@@ -139,10 +139,12 @@ export function keyboardFocus(): KeyboardFocus {
     return shown.find(isHunk) ?? shown.find(({ at: [, bar] }) => bar === fileBar);
   }
 
-  // The first hunk of the view's first file, or that file's bar if it has none, or without files, what
-  // the view shows first over them, if anything.
+  // The first hunk of the view's first file whose diff it shows, or that file's bar if it has none, or
+  // where it shows none's, as they're all marked as reviewed, the first's bar, or without files, what the
+  // view shows first over them, if anything.
   function first(): Stop | undefined {
-    const file = inOrder(stops).find((stop) => stop.file !== undefined)?.file;
+    const bars = inOrder(stops).filter(({ file }) => file !== undefined);
+    const file = (bars.find(({ unfold }) => unfold === undefined) ?? bars[0])?.file;
 
     return file === undefined ? inOrder(stops)[0] : entry(file);
   }
