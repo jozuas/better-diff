@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { hunkLines } from "../test/hunk-lines";
-import { aboveHunks, belowHunks, lineKey, numberLines, unchangedLines } from "./lines";
+import { aboveHunks, belowHunks, lineKeys, numberLines, unchangedLines } from "./lines";
 import type { AtBar, NumberedLine } from "./lines";
 
 type Kind = "context" | "removed" | "added";
@@ -269,25 +269,62 @@ test("the bar at the end of a diff is for all the unchanged lines after its last
   );
 });
 
-// The keys of the lines the old version has.
-function oldKeys(lines: readonly NumberedLine[]): string[] {
-  return lines.flatMap((line) => (line.kind === "added" ? [] : [lineKey(line)]));
-}
-
 test("each of a hunk's lines has a key none of its other lines has", () => {
   fc.assert(
     fc.property(hunkLines, (lines) => {
-      const keys = lines.map(lineKey);
+      const keys = lineKeys(lines, 1);
 
       expect(new Set(keys).size).toBe(keys.length);
     }),
   );
 });
 
-test("the keys of a hunk's unchanged and removed lines stay as lines are added or removed above it in the new version", () => {
+const start = fc.integer({ min: 1, max: 99 });
+
+test("the keys of a hunk's lines stay as others are added or removed above it, in either version", () => {
   fc.assert(
-    fc.property(hunkLines, fc.integer({ min: 2, max: 20 }), (lines, newStart) => {
-      expect(oldKeys(numberLines({ oldStart: 1, newStart, lines }))).toStrictEqual(oldKeys(lines));
+    fc.property(hunkLines, start, start, (lines, oldStart, newStart) => {
+      expect(lineKeys(numberLines({ oldStart, newStart, lines }), oldStart)).toStrictEqual(
+        lineKeys(lines, 1),
+      );
     }),
   );
+});
+
+// The index of the first line at the index or after it that's of the old version, or how many there are.
+function oldFrom(lines: readonly NumberedLine[], index: number): number {
+  const next = lines.findIndex(({ kind }, line) => line >= index && kind !== "added");
+
+  return next === -1 ? lines.length : next;
+}
+
+test("the keys of a hunk's lines stay as lines are added elsewhere in it, but for those added right after them", () => {
+  fc.assert(
+    fc.property(hunkLines, hunkLines, fc.nat(), (lines, others, at) => {
+      const index = at % (lines.length + 1);
+      const added = others.map((line) => ({ ...line, kind: "added" as const }));
+
+      const now = numberLines({
+        oldStart: 1,
+        newStart: 1,
+        lines: [...lines.slice(0, index), ...added, ...lines.slice(index)],
+      });
+
+      const keys = lineKeys(now, 1);
+      const rest = oldFrom(lines, index);
+
+      expect(keys.slice(0, index)).toStrictEqual(lineKeys(lines, 1).slice(0, index));
+      expect(keys.slice(added.length + rest)).toStrictEqual(lineKeys(lines, 1).slice(rest));
+    }),
+  );
+});
+
+test("unchanged lines outside the hunks have their numbers in the old version for keys", () => {
+  const lines = numberLines({
+    oldStart: 40,
+    newStart: 50,
+    lines: ["a", "b"].map((text) => ({ kind: "context", text, newline: true, runs: [] })),
+  });
+
+  expect(lineKeys(lines)).toStrictEqual(["40", "41"]);
 });

@@ -1,4 +1,4 @@
-import { blocksOf, lineKey } from "./lines";
+import { blocksOf } from "./lines";
 import type { IndexedLine, NumberedLine, Run } from "./lines";
 
 type Kind = NumberedLine["kind"];
@@ -90,13 +90,12 @@ export function rowsOf(
   );
 }
 
-// Tells the row apart from the others shown with it, as its line on the old side does, or on the new
-// one if it has none there.
-export function rowKey(row: Row): string {
+// What tells the row apart from the others shown with it, of the keys of the lines they're of: that of its
+// line on the old side, or on the new one if it has none there.
+export function rowKey(row: Row, keys: readonly string[]): string | undefined {
   const shown = row.old ?? row.new;
 
-  // Stryker disable next-line ConditionalExpression,StringLiteral: rowsOf makes no row without a line.
-  return shown === undefined ? "" : lineKey(shown.line);
+  return shown && keys[shown.index];
 }
 
 // How many lines tall a line shows: one, and one more for the note under a file's last line, if it

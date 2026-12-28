@@ -1,11 +1,10 @@
 // Stryker disable all: this module imports react-native, which Vitest can't load.
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Platform } from "react-native";
 
-import { lineId, selectedLines, selectedRange, stillSelected } from "./selection";
-import type { LineRange, SelectedLines, ShownFiles } from "./selection";
+import { lineId, selectedRange } from "./selection";
+import type { LineRange } from "./selection";
 import type { Focus, Side } from "./side-by-side";
-import { useLeftOutOfSelection } from "./style-rules";
 import { useLatest } from "./web";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
@@ -218,7 +217,7 @@ export function selectedNow(view: string): { range: LineRange; backward: boolean
 
 // Calls the listener with what the page's text selection touches inside the element with the id
 // `container` whenever it changes, until the returned function is called.
-function onSelection(container: string, listener: (touched: Touched) => void): () => void {
+export function onSelection(container: string, listener: (touched: Touched) => void): () => void {
   if (Platform.OS !== "web") {
     return () => {};
   }
@@ -362,37 +361,4 @@ export function useFocus(sideBySide: boolean): Focus | undefined {
         : undefined,
     [sideBySide, side],
   );
-}
-
-// The lines of the diffs in the element with the id `view` that the page's text selection touches,
-// while the file they're in shows what it did when they were selected, as `shown` says. Once it
-// shows something else, the selection is cleared, since the lines it touches then can be others,
-// which an action on the lines would act on. It hasn't the comments between the lines it touches, which
-// are neither highlighted nor copied with them.
-export function useSelectedLines(view: string, shown: ShownFiles): LineRange | undefined {
-  const [selected, setSelected] = useState<SelectedLines>();
-  const latest = useLatest(shown);
-
-  useEffect(
-    () =>
-      onSelection(view, ({ touched, anchor }) => {
-        const range = selectedRange(view, touched, anchor);
-
-        setSelected((before) => selectedLines(before, range, latest.current));
-      }),
-    [view, latest],
-  );
-
-  const range = stillSelected(selected, shown);
-  const moved = selected !== undefined && range === undefined;
-
-  useLayoutEffect(() => {
-    if (moved) {
-      clearSelection();
-    }
-  }, [moved]);
-
-  useLeftOutOfSelection(view, commentsMarked, range !== undefined);
-
-  return range;
 }

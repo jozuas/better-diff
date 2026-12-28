@@ -1,5 +1,5 @@
 // Stryker disable all: this module imports react-native, which Vitest can't load.
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
@@ -67,4 +67,19 @@ export function useBarFocus(id: string): BarFocus {
       },
     },
   };
+}
+
+// Calls `changed` once what the bar is of changes, by its name, with focus in the bar.
+export function useChangedInFocus(focused: boolean, name: string, changed: () => void): void {
+  const named = useRef(name);
+
+  useLayoutEffect(() => {
+    if (named.current !== name) {
+      named.current = name;
+
+      if (focused) {
+        changed();
+      }
+    }
+  });
 }

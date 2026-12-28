@@ -19,7 +19,6 @@ import type { Styles } from "./diff-styles";
 import type { FoundRange } from "./find";
 import { FontSizesContext, textPadding } from "./fonts";
 import type { Cursor } from "./line-cursor";
-import { lineKey } from "./lines";
 import type { IndexedLine, NumberedLine } from "./lines";
 import { isMarked } from "./marked-lines";
 import type { LineAt } from "./pointed";
@@ -151,8 +150,9 @@ function ThreadsRow({ comments, lines, theme, styles }: ThreadsRowProps): ReactE
 }
 
 interface RowsProps {
-  // The lines the block is of.
+  // The lines the block is of, and what tells each apart from the others, as lineKeys has it.
   lines: readonly NumberedLine[];
+  keys: readonly string[];
   // Which of the lines inline, or of their rows side by side, it has: from `start`, up to `end`.
   start: number;
   end: number;
@@ -173,6 +173,7 @@ interface CommentedRowsProps extends RowsProps {
 // Each line, and under one commented on, its comments.
 function InlineRows({
   lines,
+  keys,
   start,
   end,
   idOf,
@@ -188,7 +189,7 @@ function InlineRows({
 
   return lines.slice(start, end).flatMap((line, at) => {
     const index = start + at;
-    const key = lineKey(line);
+    const key = keys[index];
     const id = idOf({ index, line }, true);
     const { pointer, onComment, ...under } = commentsOn(commented, { index, line });
 
@@ -208,7 +209,7 @@ function InlineRows({
         styles={styles}
       />,
       <CommentThread
-        key={`${key} comments`}
+        key={`${String(key)} comments`}
         {...under}
         line={id}
         indent={2 * fonts.number + textPadding}
@@ -227,6 +228,7 @@ interface SideBySideRowsProps extends CommentedRowsProps {
 // lines by, so a selection has only that side's.
 function SideBySideRows({
   sideBySide: { rows, focus },
+  keys,
   start,
   end,
   idOf,
@@ -245,7 +247,7 @@ function SideBySideRows({
   }
 
   return rows.slice(start, end).flatMap((row) => {
-    const key = rowKey(row);
+    const key = rowKey(row, keys);
     const comments = rowComments(commented, row);
 
     return [
@@ -268,7 +270,7 @@ function SideBySideRows({
         ))}
       </View>,
       <ThreadsRow
-        key={`${key} comments`}
+        key={`${String(key)} comments`}
         comments={comments}
         lines={{ old: lineOf(row, "old"), new: lineOf(row, "new") }}
         theme={theme}

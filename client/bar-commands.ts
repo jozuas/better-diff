@@ -71,26 +71,34 @@ export function withButtons(bar: Bar | undefined): Bar | undefined {
   return bar?.actions.length === 0 ? undefined : bar;
 }
 
-// The actions on the hunk at the index, in its file's diff of the version, calling `onRun` just
-// before one runs.
+// A hunk of a file's diff of the version, by its index there, and by what it's known by while its lines
+// are the same. Its buttons are told apart from others' by that, so that a question one asks stays as
+// the hunk moves, and goes once the hunk has other lines than it was asked of.
+interface HunkInDiff {
+  version: string;
+  index: number;
+  name: string;
+  hunk: Hunk;
+}
+
+// The actions on the hunk, calling `onRun` just before one runs.
 export function hunkBarOf(
   file: OpenFile,
-  { version, index, hunk }: { version: string; index: number; hunk: Hunk },
+  { version, index, name, hunk }: HunkInDiff,
   onRun: () => void,
 ): Bar {
   return {
     actions: hunkActions[file.group],
-    bar: `${version}:hunk ${index}`,
+    bar: `${name}:hunk`,
     target: { file, version, lines: hunkLines(hunk.lines, index) },
     onRun,
   };
 }
 
-// The actions on the hunk's selected lines, while it has any, in its file's diff of the version,
-// calling `onRun` just before one runs.
+// The actions on the hunk's selected lines, while it has any, calling `onRun` just before one runs.
 export function lineBarOf(
   file: OpenFile,
-  { version, index, hunk }: { version: string; index: number; hunk: Hunk },
+  { version, name, hunk }: Omit<HunkInDiff, "index">,
   selection: LineRange | undefined,
   onRun: () => void,
 ): Bar<IconAction> | undefined {
@@ -98,7 +106,7 @@ export function lineBarOf(
     ? undefined
     : {
         actions: lineActions[file.group],
-        bar: `${version}:lines ${index}:${rangeKey(selection)}`,
+        bar: `${name}:lines ${rangeKey(selection)}`,
         target: { file, version, lines: rangeLines(selection, hunk.lines) },
         onRun,
       };

@@ -2,7 +2,15 @@ import type { RpcOutput } from "@getpaseo/plugin";
 import { useQuery } from "@tanstack/react-query";
 import type { UseQueryOptions } from "@tanstack/react-query";
 import type { ReactElement } from "react";
-import { startTransition, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from "react";
 
 import type { diffRpc } from "../shared/diff";
 import { hasComments, linesCommented } from "./commenting";
@@ -20,17 +28,17 @@ import {
   atBar,
   atEnd,
   carriedOver,
-  carriedTo,
   closedAbove,
   entireShown,
   linesShown,
-  noneShown,
+  nothingCarried,
   openedAbove,
   runsShown,
   showsAny,
   toggledEntire,
 } from "./runs";
-import type { CarriedRuns, FoldOver, RunLines, ShownRuns, Stretch } from "./runs";
+import type { Carried, FoldOver, RunLines, ShownRuns, Stretch } from "./runs";
+import type { KnownHunks } from "./same-hunks";
 import { SinceReviewContext } from "./since-review";
 
 type Diff = RpcOutput<typeof diffRpc>;
@@ -87,16 +95,17 @@ function useEntireDiff(diff: Diff, query: EntireQuery, wanted: boolean): Diff {
 }
 
 // The diff to show, as useEntireDiff has it, with every line of the file while any of its runs of
-// unchanged lines show, or `commented` asks for them, and what's shown of those runs, carried over to
-// its hunks each time they change, so that a run stays open above the hunk it was open above,
-// whichever of the diff and the entire file is read first after a change. And what shows the
-// entire file, or none of them, and shows lines of the run above the hunk at an index, or of the one
-// after the last hunk, at the index after the hunks', or hides that run.
+// unchanged lines show, or `commented` asks for them, and what its hunks are known by, and what's shown
+// of those runs, carried over to its hunks each time they change, so that a run stays open above the
+// hunk it was open above, whichever of the diff and the entire file is read first after a change. And
+// what shows the entire file, or none of them, and shows lines of the run above the hunk at an index, or
+// of the one after the last hunk, at the index after the hunks', or hides that run.
 function useShownRuns(diff: Diff, query: EntireQuery, commented: boolean) {
-  const [state, setState] = useState<CarriedRuns<Diff["hunks"]>>(() => ({
-    hunks: diff.hunks,
-    shown: carriedTo(noneShown, diff.hunks),
-  }));
+  const prefix = useId();
+
+  const [state, setState] = useState<Carried<Diff["hunks"]>>(() =>
+    carriedOver(nothingCarried(prefix), diff.hunks),
+  );
 
   const shownDiff = useEntireDiff(diff, query, showsAny(state.shown) || commented);
   const current = carriedOver(state, shownDiff.hunks);
@@ -105,17 +114,22 @@ function useShownRuns(diff: Diff, query: EntireQuery, commented: boolean) {
     setState(current);
   }
 
+  function show(change: (shown: ShownRuns) => ShownRuns): void {
+    setState((now) => ({ ...now, shown: change(now.shown) }));
+  }
+
   return {
     shownDiff,
+    known: current.known,
     shown: current.shown,
     toggle: () => {
-      setState((now) => ({ hunks: now.hunks, shown: toggledEntire(now.shown) }));
+      show(toggledEntire);
     },
     open: (index: number, lines?: Stretch) => {
-      setState((now) => ({ hunks: now.hunks, shown: openedAbove(now.shown, index, lines) }));
+      show((shown) => openedAbove(shown, index, lines));
     },
     close: (index: number) => {
-      setState((now) => ({ hunks: now.hunks, shown: closedAbove(now.shown, index) }));
+      show((shown) => closedAbove(shown, index));
     },
   };
 }
@@ -131,6 +145,8 @@ export interface UnchangedShown {
   // commented on.
   shownDiff: Diff;
   file: NumberedFile | undefined;
+  // What each of its hunks is known by, as the diff changes.
+  known: KnownHunks;
   shown: ShownRuns;
   // The lines it renders of the file's new version, and what renders them around a line first.
   window: LineWindow;
@@ -210,6 +226,7 @@ function useUnchangedShown(
   return {
     shownDiff,
     file,
+    known: runs.known,
     shown: runs.shown,
     window,
     showAround,

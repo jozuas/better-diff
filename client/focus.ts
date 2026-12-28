@@ -1,12 +1,13 @@
 import { createContext } from "react";
 
 import { added } from "./added";
-import { settled } from "./focus-held";
 import { crossing, isInto, isListing, isOf, sameFile } from "./focus-into";
 import type { CommentKey, FileInto, Into, IntoBar, Pending, Showing } from "./focus-into";
-import { after, compared, inOrder, isHunk, landings, moveTo, toComment } from "./focus-stops";
+import { after, compared, inOrder, isHunk, moveTo, toComment } from "./focus-stops";
 import type { ShownComment, Stop } from "./focus-stops";
 import type { GroupName, Open, OpenFile } from "./groups";
+import { placeFocus } from "./place-focus";
+import type { PlaceFocus } from "./place-focus";
 import { rowFocus } from "./row-focus";
 import type { RowFocus } from "./row-focus";
 import { tabFocus } from "./tab-focus";
@@ -33,7 +34,7 @@ interface ListedFiles {
 
 // Where keys move focus to in a panel: the sidebar's tabs, and its filter, headings and rows, and the
 // bars of the diffs it shows, as they're added until the functions adding them return are called.
-export interface KeyboardFocus extends TabFocus, RowFocus {
+export interface KeyboardFocus extends TabFocus, RowFocus, PlaceFocus {
   addListed: (listed: ListedFiles) => () => void;
   addStop: (stop: Stop) => () => void;
   // Has keys open the next file or the one before past the view's bars, as they do in a view of
@@ -92,13 +93,6 @@ export interface KeyboardFocus extends TabFocus, RowFocus {
   // Gives up moving focus to a file or group keys opened once it shows, as once the pointer is
   // pressed.
   abandon: () => void;
-  // Holds the place, in the order of the hunks, and of the bars of files shown without any, of the
-  // first one at the place or after it, as an action runs from a bar there.
-  hold: (at: BarAt) => void;
-  // Once no action is `busy` and the view shows a hunk or a bar to move focus to, moves focus to the
-  // one in the place held, or the last, if nothing has focus, as once the bar of what the action
-  // ran on is gone, and lets go of the place.
-  settle: (busy: boolean, unfocused: boolean) => void;
   // Tells that the view of what's open shows, with its bars, once its diffs are read, or why they
   // can't be, and what it shows of what's selected in Commits, until the returned function is
   // called, as once it no longer does.
@@ -117,8 +111,6 @@ export function keyboardFocus(): KeyboardFocus {
   const stops = new Set<Stop>();
   const crossings = new Set<object>();
   const comments = new Map<CommentKey, ShownComment>();
-  // The index of the place held among the landings, while one is.
-  let held: number | undefined;
   let pending: Pending | undefined;
   let showing: Showing | undefined;
   // What a view's to show, leaving focus where it is, once its diff shows it.
@@ -129,6 +121,7 @@ export function keyboardFocus(): KeyboardFocus {
   }
 
   const rows = rowFocus(abandon);
+  const { isHeld, ...place } = placeFocus(stops, abandon);
 
   function ofFile(file: OpenFile): Stop[] {
     return inOrder(stops).filter((stop) => sameFile(stop.file, file));
@@ -265,6 +258,7 @@ export function keyboardFocus(): KeyboardFocus {
 
   return {
     ...rows,
+    ...place,
     addListed: (listed) => added(listings, listed),
     addStop: (stop) => {
       const remove = added(stops, stop);
@@ -375,25 +369,7 @@ export function keyboardFocus(): KeyboardFocus {
         ?.focus();
     },
     abandon,
-    hold: (at) => {
-      held = landings(inOrder(stops)).filter((stop) => compared(stop.at, at) < 0).length;
-    },
-    settle: (busy, unfocused) => {
-      const shown = landings(inOrder(stops));
-
-      held = settled(
-        held,
-        { busy, unfocused },
-        {
-          // The one in the place held, or the last, while the view shows any.
-          find: (index) => shown.at(Math.min(index, shown.length - 1)),
-          land: (stop) => {
-            stop.focus();
-          },
-        },
-      );
-    },
-    waiting: () => held !== undefined || crossing(pending),
+    waiting: () => isHeld() || crossing(pending),
     showTop: (view) => {
       pending = undefined;
       unshown = undefined;

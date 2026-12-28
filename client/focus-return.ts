@@ -3,7 +3,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } 
 import { Platform } from "react-native";
 
 import type { ReviewComment } from "./comments";
-import { KeyboardFocusContext } from "./focus";
+import { fileBar, KeyboardFocusContext } from "./focus";
 import { takesText } from "./key-events";
 import type { Rect } from "./menu";
 import { moveOnFrom, movesOnWith } from "./moving-on";
@@ -12,7 +12,7 @@ import type { ListedThread } from "./pull-threads";
 import { markedStill, selectionMark, selectionReturner } from "./selection-mark";
 import { takenPlace } from "./taken-place";
 import { clearSelection } from "./text-selection";
-import { useLatest } from "./web";
+import { isOnPage, useLatest } from "./web";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 interface PageElement extends Contained {
@@ -104,6 +104,19 @@ export function useMovesOn(id: string, move: () => void): void {
       });
     }
   }, [id, latest]);
+}
+
+// Has focus that goes from the page with the bar with the id move on, while the view it was in is still
+// there, to what's in the place of the view's file at the index, as it does once an action is done.
+// Without a view, it moves on nowhere itself.
+export function useMovesOnInView(id: string, view: string | undefined, file: number): void {
+  const focus = useContext(KeyboardFocusContext);
+
+  useMovesOn(id, () => {
+    if (view !== undefined && isOnPage(view)) {
+      focus.toPlace([file, fileBar]);
+    }
+  });
 }
 
 // Whether focus, and the page's text selection, are still as they are now, as the returned function is

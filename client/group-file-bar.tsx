@@ -15,7 +15,8 @@ type Diff = RpcOutput<typeof diffRpc>;
 interface GroupFileBarProps {
   group: GroupName;
   path: string;
-  // Its index among the view's files.
+  // The view, and its index among the view's files.
+  view: string;
   index: number;
   // Its diff as shown, if it could be read.
   diff: Diff | undefined;
@@ -43,6 +44,7 @@ interface GroupFileBarProps {
 function BarOfGroupFile({
   group,
   path,
+  view,
   index,
   diff,
   barHeight,
@@ -62,6 +64,7 @@ function BarOfGroupFile({
   return (
     <FileBar
       file={file}
+      view={view}
       index={index}
       diff={diff}
       minHeight={barHeight}

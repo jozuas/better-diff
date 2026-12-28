@@ -119,6 +119,10 @@ export function keepsFocus(panel: string): boolean {
   );
 }
 
+export function isOnPage(id: string): boolean {
+  return Platform.OS === "web" && document.querySelector(`#${CSS.escape(id)}`) !== null;
+}
+
 // Whether focus is on the element with the id, or in it.
 export function holdsFocus(id: string): boolean {
   return (

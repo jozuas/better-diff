@@ -1,13 +1,7 @@
-import type { RpcOutput } from "@getpaseo/plugin";
-
-import type { diffRpc } from "../shared/diff";
 import type { AtBar, NumberedLine, RunShown, Unchanged } from "./lines";
+import { kinshipOf, knownAs } from "./same-hunks";
+import type { HunkAt, KnownHunks } from "./same-hunks";
 import { hunkId, unchangedLineId } from "./selection";
-
-type Hunk = RpcOutput<typeof diffRpc>["hunks"][number];
-
-// Where a hunk starts in each version of the file.
-type Place = Pick<Hunk, "oldStart" | "newStart">;
 
 // Lines of a run of unchanged ones, one after another, by how many of the run's come after each: from
 // the last of them, which `from` do, up to the one that `to` do, which isn't one of them. Counted from
@@ -21,74 +15,55 @@ export interface Stretch {
 // All of a run's lines, however many it gets.
 const everyLine: Stretch = { from: 0, to: Infinity };
 
-// A hunk's place, and which lines are open of the run of unchanged ones above it, after the hunk
-// before it, if any.
-interface Run extends Place {
-  open: readonly Stretch[];
-}
-
 // Which of a file's unchanged lines show: all of them, as while the entire file does, and else those
-// open of the hunks' runs, which the hunks were at the places of when last read, and of the one after
-// the last hunk.
+// open of the run above each hunk, after the hunk before it, if any, and of the one after the last hunk.
 export interface ShownRuns {
   entire: boolean;
-  runs: readonly Run[];
+  runs: readonly (readonly Stretch[])[];
   after: readonly Stretch[];
 }
 
-// None of a file's unchanged lines.
-export const noneShown: ShownRuns = { entire: false, runs: [], after: [] };
-
-type Version = keyof Place;
-
-// How many of the hunks start in the version where hunks did before.
-function startingAsBefore(before: readonly Run[], hunks: readonly Place[], version: Version) {
-  const starts = new Set(before.map((run) => run[version]));
-
-  return hunks.filter((hunk) => starts.has(hunk[version])).length;
-}
-
-// The version the hunks start in where they did before, as only the other one changed: staging a
-// hunk changes only the index, and an agent's changes only the worktree. The one where more of them
-// do, or else the old version, which a change to the worktree leaves as it was.
-function keptVersion(before: readonly Run[], hunks: readonly Place[]): Version {
-  return startingAsBefore(before, hunks, "newStart") > startingAsBefore(before, hunks, "oldStart")
-    ? "newStart"
-    : "oldStart";
-}
-
-// What's shown of the file's runs of unchanged lines once its hunks are those, which were before as
-// `shown` has them: each hunk's run is as open as that of the hunk that started where it does in the
-// version where they start as before, so it stays open as other hunks are staged or discarded, or
-// lines are added or removed above it, and the run after the last hunk stays as it was.
-export function carriedTo(shown: ShownRuns, hunks: readonly Place[]): ShownRuns {
-  const version = keptVersion(shown.runs, hunks);
-  const open = new Map(shown.runs.map((run) => [run[version], run.open]));
-
-  return {
-    entire: shown.entire,
-    runs: hunks.map(({ oldStart, newStart }) => ({
-      oldStart,
-      newStart,
-      open: open.get({ oldStart, newStart }[version]) ?? [],
-    })),
-    after: shown.after,
-  };
-}
-
-// What's shown of the runs of unchanged lines around the hunks they were carried over to last.
-export interface CarriedRuns<Hunks extends readonly Place[]> {
+// A diff's hunks, what each is known by, and what's shown of the runs of unchanged lines around them,
+// as carried over from those the diff had before.
+export interface Carried<Hunks extends readonly HunkAt[]> {
   hunks: Hunks;
+  known: KnownHunks;
   shown: ShownRuns;
 }
 
-// The runs carried over to the hunks, or as they are while those are the hunks they were carried
-// over to last, so that what's rendered with them isn't rendered again.
-export function carriedOver<Hunks extends readonly Place[]>(
-  runs: CarriedRuns<Hunks>,
+// What's carried over to the first hunks a diff has, whose names all start with the prefix.
+export function nothingCarried(prefix: string): Carried<never[]> {
+  return {
+    hunks: [],
+    known: { prefix, count: 0, hunks: [], gone: new Map() },
+    shown: { entire: false, runs: [], after: [] },
+  };
+}
+
+// What's carried over to the hunks, or as it is while those are the hunks it was carried over to last,
+// so that what's rendered with it isn't rendered again. Each hunk's run is as open as that of the hunk
+// it was, so it stays open as other hunks are staged or discarded, or lines are added or removed above
+// it, and the run after the last hunk stays as it was.
+export function carriedOver<Hunks extends readonly HunkAt[]>(
+  carried: Carried<Hunks>,
   hunks: Hunks,
-): CarriedRuns<Hunks> {
-  return runs.hunks === hunks ? runs : { hunks, shown: carriedTo(runs.shown, hunks) };
+): Carried<Hunks> {
+  if (carried.hunks === hunks) {
+    return carried;
+  }
+
+  const { known, shown } = carried;
+  const kinship = kinshipOf(carried.hunks, hunks);
+
+  return {
+    hunks,
+    known: knownAs(known, kinship),
+    shown: {
+      entire: shown.entire,
+      runs: kinship.origins.map((origin) => (origin && shown.runs[origin.index]) ?? []),
+      after: shown.after,
+    },
+  };
 }
 
 // Shows the lines of the run above the hunk at the index, too, or of the one after the last hunk, at
@@ -100,9 +75,7 @@ export function openedAbove(
 ): ShownRuns {
   return {
     entire: shown.entire,
-    runs: shown.runs.map((run, at) =>
-      at === index ? { ...run, open: [...run.open, lines] } : run,
-    ),
+    runs: shown.runs.map((open, at) => (at === index ? [...open, lines] : open)),
     after: index === shown.runs.length ? [...shown.after, lines] : shown.after,
   };
 }
@@ -120,7 +93,7 @@ export function closedAbove(shown: ShownRuns, index: number): ShownRuns {
 
   return {
     entire: false,
-    runs: shown.runs.map((run, at) => ({ ...run, open: stillOpen(at, run.open) })),
+    runs: shown.runs.map((open, at) => stillOpen(at, open)),
     after: stillOpen(shown.runs.length, shown.after),
   };
 }
@@ -129,7 +102,7 @@ export function closedAbove(shown: ShownRuns, index: number): ShownRuns {
 export function toggledEntire(shown: ShownRuns): ShownRuns {
   return {
     entire: !shown.entire,
-    runs: shown.entire ? shown.runs.map((run) => ({ ...run, open: [] })) : shown.runs,
+    runs: shown.entire ? shown.runs.map(() => []) : shown.runs,
     after: shown.entire ? [] : shown.after,
   };
 }
@@ -145,7 +118,7 @@ export function unchangedAction(unchanged: number, shown: RunShown): "open" | "c
 
 // Whether any of the file's unchanged lines show.
 export function showsAny(shown: ShownRuns): boolean {
-  return shown.entire || [shown.after, ...shown.runs.map(({ open }) => open)].flat().length > 0;
+  return shown.entire || [shown.after, ...shown.runs].flat().length > 0;
 }
 
 // The read of the entire file to show, if any, while some of its unchanged lines are asked for: one
@@ -253,7 +226,7 @@ export function runsShown(
 ): RunLines[] {
   return [before, ...after].map((lines, run) => {
     const kept = keptShown(lines, commented);
-    const open = shown.entire ? [everyLine] : (shown.runs[run]?.open ?? shown.after);
+    const open = shown.entire ? [everyLine] : (shown.runs[run] ?? shown.after);
 
     function shows(index: number): boolean {
       const linesAfter = lines.length - 1 - index;

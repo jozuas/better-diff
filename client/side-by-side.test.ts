@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { hunkLines } from "../test/hunk-lines";
-import { blocksOf, numberLines } from "./lines";
+import { blocksOf, lineKeys, numberLines } from "./lines";
 import type { NumberedLine } from "./lines";
 import { linesTall, numbersOf, rowKey, rowsOf, rowTall, shows, sides } from "./side-by-side";
 import type { Row, Side } from "./side-by-side";
@@ -202,35 +202,36 @@ test("a side's line shows only its number in that side's version", () => {
   expect(numbersOf(line, "new")).toStrictEqual([{ side: "new", number: 5 }]);
 });
 
-test("each of a hunk's rows side by side has a key none of its other rows has", () => {
+function rowKeys(
+  lines: readonly NumberedLine[],
+  partners: ReadonlyMap<number, number>,
+  from = 1,
+): (string | undefined)[] {
+  const keys = lineKeys(lines, from);
+
+  return rowsOf(lines, partners).map((row) => rowKey(row, keys));
+}
+
+test("each of a hunk's rows side by side has a key none of its other rows has, one of its lines'", () => {
   fc.assert(
     fc.property(pairedHunkLines, ({ lines, partners }) => {
-      const keys = rowsOf(lines, partners).map(rowKey);
+      const keys = rowKeys(lines, partners);
 
       expect(new Set(keys).size).toBe(keys.length);
+      expect(lineKeys(lines, 1)).toStrictEqual(expect.arrayContaining(keys));
     }),
   );
 });
 
-// The keys of the rows that have an unchanged or removed line.
-function oldRowKeys(
-  lines: readonly NumberedLine[],
-  partners: ReadonlyMap<number, number>,
-): string[] {
-  return rowsOf(lines, partners).flatMap((row) => (row.old === undefined ? [] : [rowKey(row)]));
-}
+const start = fc.integer({ min: 1, max: 99 });
 
-test("the keys of a hunk's rows with unchanged and removed lines stay as lines are added or removed above it in the new version", () => {
+test("the keys of a hunk's rows stay as lines are added or removed above it, in either version", () => {
   fc.assert(
-    fc.property(
-      pairedHunkLines,
-      fc.integer({ min: 2, max: 20 }),
-      ({ lines, partners }, newStart) => {
-        const moved = numberLines({ oldStart: 1, newStart, lines });
+    fc.property(pairedHunkLines, start, start, ({ lines, partners }, oldStart, newStart) => {
+      const moved = numberLines({ oldStart, newStart, lines });
 
-        expect(oldRowKeys(moved, partners)).toStrictEqual(oldRowKeys(lines, partners));
-      },
-    ),
+      expect(rowKeys(moved, partners, oldStart)).toStrictEqual(rowKeys(lines, partners));
+    }),
   );
 });
 

@@ -1,29 +1,31 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { useContext, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useContext, useMemo, useRef } from "react";
 
 import type { diffRpc } from "../shared/diff";
 import type { Controls } from "./actions";
 import { barRequests } from "./bar-requests";
 import { useFindableLines } from "./find-page";
+import { fileBar, KeyboardFocusContext } from "./focus";
 import type { OpenFile } from "./groups";
 import { HunkArea, LinesBefore } from "./hunk-area";
 import { HunkBar } from "./hunk-bar";
 import { HunksView } from "./hunks-view";
-import type { Unchanged } from "./lines";
-import { shownFileOf } from "./place";
 import { pointedHunk } from "./pointed";
 import { emptyRun, firstShownAbove, idOverEnd, showsAny, unchangedAction, upToShow } from "./runs";
 import type { FoldOver } from "./runs";
-import { fileId, hunkId, onSide, rangeInHunk, unchangedLineId } from "./selection";
-import type { LineRange } from "./selection";
+import { useStillSelected } from "./selected-lines";
+import { fileId, hunkId, rangeInHunk, unchangedLineId } from "./selection";
+import type { SelectedLines } from "./selection";
 import { scrollToBox } from "./show-box";
 import type { UnderLine } from "./show-box";
 import { useFocus } from "./text-selection";
 import { EndBar } from "./unchanged-bar";
 import { UnchangedLinesShown } from "./unchanged-shown";
 import type { EntireQuery, UnchangedShown } from "./unchanged-shown";
+import { useKeptLines } from "./view-page";
 import {
+  isOnPage,
   KeptPlaceContext,
   offsetIn,
   rectOf,
@@ -41,8 +43,8 @@ export interface HunksProps {
   // The id of the view it's shown in, and its index among the view's files.
   view: string;
   fileIndex: number;
-  // Its lines the page's text selection touches, if any.
-  selection: LineRange | undefined;
+  // Its lines the page's text selection touches, if any, as they were selected.
+  selection: SelectedLines | undefined;
   // Whether its hunks scroll in the view on their own, under bars that stay at the top, as when
   // it's the view's only diff, rather than with the view's other diffs.
   scrolls: boolean;
@@ -75,6 +77,7 @@ interface BarActions {
   onShow: (hunk: number, height: number) => void;
   onReveal: (line: string) => void;
   onBox: (shown: UnderLine) => void;
+  onGone: (hunk: string) => void;
   barHeight: () => number;
 }
 
@@ -84,6 +87,7 @@ interface BarState {
   around: UnchangedShown;
   onHunkRun: HunksProps["onHunkRun"];
   view: string;
+  fileIndex: number;
   barsBelow: number | undefined;
 }
 
@@ -97,11 +101,14 @@ interface BarState {
 // keeps the hunk's place too, where the next hunk takes its place. Showing a hunk scrolls the view
 // to its lines' start, under its bar, and under the file's bar where that stays at the top too, and
 // so does revealing a line, if it has to. What's under a line shows with it in the middle of the view,
-// or from the line right under the bars, where they're taller than the view.
+// or from the line right under the bars, where they're taller than the view. Focus that was on the bar of
+// a hunk that's gone moves on to the hunk nearest to where that was, or once the file shows none, while
+// the view's still there, to what's in the file's place.
 function useBarActions(container: string, state: BarState): BarActions {
   const latest = useLatest(state);
   const barHeight = useRef(0);
   const kept = useContext(KeptPlaceContext);
+  const focus = useContext(KeyboardFocusContext);
 
   return useMemo(() => {
     // Scrolls the view up, if it has to, to show the run of unchanged lines above the hunk at the
@@ -185,33 +192,16 @@ function useBarActions(container: string, state: BarState): BarActions {
 
         scrollToBox(view, shown, () => barsBelow + barHeight.current);
       },
+      onGone: (hunk) => {
+        const { around, view, fileIndex } = latest.current;
+
+        if (isOnPage(view)) {
+          focus.toPlace([fileIndex, around.known.gone.get(hunk) ?? fileBar]);
+        }
+      },
       barHeight: () => barHeight.current,
     };
-  }, [container, latest, kept]);
-}
-
-// Has the view keep the places of the lines it shows of the file at the path, at the container, and
-// settle, keeping its place, each time it renders, with whether an action is running.
-function useKeptLines(
-  path: string,
-  hunks: Diff["hunks"],
-  unchanged: Unchanged,
-  container: string,
-  controls: Controls,
-): void {
-  const kept = useContext(KeptPlaceContext);
-  const busy = useSyncExternalStore(controls.subscribe, () => controls.state().busy);
-
-  const lines = useMemo(
-    () => shownFileOf(path, hunks, unchanged, container),
-    [path, hunks, unchanged, container],
-  );
-
-  useLayoutEffect(() => kept.show(container, lines), [kept, container, lines]);
-
-  useLayoutEffect(() => {
-    kept.settle(busy);
-  });
+  }, [container, latest, kept, focus]);
 }
 
 // Each hunk's bar is followed by its lines. The pointer over either reveals the hunk's actions, and
@@ -244,12 +234,12 @@ function HunksShown({
   theme,
   shown: around,
 }: HunksProps & { shown: UnchangedShown }): ReactElement {
-  const { shownDiff, file: commented, shown: runs, window, showAround, unchanged, above } = around;
+  const { shownDiff, file: commented, shown: runs, window, showAround, unchanged, known } = around;
   const pointed = useMemo(() => pointedHunk(), []);
   const requests = useMemo(() => barRequests(), []);
 
   const container = fileId(view, fileIndex);
-  const bars = useBarActions(container, { around, onHunkRun, view, barsBelow });
+  const bars = useBarActions(container, { around, onHunkRun, view, fileIndex, barsBelow });
 
   useKeptLines(file.path, shownDiff.hunks, unchanged, container, controls);
 
@@ -263,7 +253,7 @@ function HunksShown({
   });
 
   const focus = useFocus(sideBySide);
-  const range = useMemo(() => onSide(selection, focus), [selection, focus]);
+  const range = useStillSelected(selection, fileIndex, known.hunks, focus);
 
   // The highest the view shows lines from: under its file's bar, while that stays at its top, and
   // a hunk's bar.
@@ -271,15 +261,23 @@ function HunksShown({
     return rectOf(view).y + (barsBelow ?? 0) + bars.barHeight();
   }
 
-  const hunks = above.flatMap((each, index) => {
+  const hunks = known.hunks.flatMap(({ key, name }, index) => {
+    const each = around.above[index];
+
+    if (each === undefined) {
+      return [];
+    }
+
     const { hunk } = each;
     const selected = rangeInHunk(range, index);
 
     return [
       <HunkBar
-        key={`bar ${hunk.oldStart},${hunk.newStart}`}
+        key={`bar ${key}`}
         hunk={hunk}
         index={index}
+        shownBy={key}
+        name={name}
         version={shownDiff.version}
         fileVersion={diff.version}
         file={file}
@@ -304,13 +302,15 @@ function HunksShown({
         onReviewed={onReviewed}
         onShow={bars.onShow}
         onReveal={bars.onReveal}
+        onGone={bars.onGone}
         stuckBelow={barsBelow}
         theme={theme}
       />,
       <HunkArea
-        key={`lines ${hunk.oldStart},${hunk.newStart}`}
+        key={`lines ${key}`}
         hunk={hunk}
         index={index}
+        name={name}
         version={shownDiff.version}
         open={file}
         file={commented}

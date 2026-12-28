@@ -25,8 +25,8 @@ import { useFocusOnPress } from "./keyboard";
 import { fileMark } from "./marked";
 import { isMarked, MarksContext } from "./marks";
 import { Queried } from "./queried";
+import { useSelectedLines } from "./selected-lines";
 import type { Selected } from "./tab-state";
-import { useSelectedLines } from "./text-selection";
 import { scrollToTop, scrollUpTo, useSettledFocus } from "./web";
 
 type Diff = RpcOutput<typeof diffRpc>;
@@ -93,7 +93,7 @@ function DiffOfFile({
   const pressed = useId();
   const [expand, setExpand] = useState(false);
   const diff = useQuery(query(file, expand));
-  const selection = useSelectedLines(view, () => diff.data?.version);
+  const selection = useSelectedLines(view);
   const focus = useContext(KeyboardFocusContext);
 
   const onShow = useCallback(() => {

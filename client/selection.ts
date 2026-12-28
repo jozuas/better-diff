@@ -108,43 +108,48 @@ function sameRange(range: LineRange, other: LineRange): boolean {
   );
 }
 
-// What a view shows of each of its files, by the file's index in the view: what names the diff it
-// shows, such as the file's path and the diff's version, or undefined where it shows none.
-export type ShownFiles = (file: number) => string | undefined;
-
-// The lines a selection touched while the file they're in showed what `shown` names.
+// The lines selected, and what the hunk they're in was known by then, by which it's found again once it's
+// elsewhere, unless its lines are others by then.
 export interface SelectedLines {
   range: LineRange;
-  shown: string | undefined;
+  hunk: string;
 }
 
-// What's selected of the view's lines, from the range the selection touches as the view shows its
-// files: what was before if that's the same.
+// What's selected now: what was before if that's the same.
 export function selectedLines(
   before: SelectedLines | undefined,
-  range: LineRange | undefined,
-  shown: ShownFiles,
+  now: SelectedLines | undefined,
 ): SelectedLines | undefined {
-  if (range === undefined) {
+  return before !== undefined &&
+    now !== undefined &&
+    before.hunk === now.hunk &&
+    sameRange(before.range, now.range)
+    ? before
+    : now;
+}
+
+// The selected lines, if they're of the view's file at the index.
+export function selectedOf(
+  selected: SelectedLines | undefined,
+  file: number,
+): SelectedLines | undefined {
+  return selected?.range.file === file ? selected : undefined;
+}
+
+// The selected lines, where the hunk they're in is by now, of those the view's file at the index shows,
+// by what each is known by. None once none of them is that hunk.
+export function selectedIn(
+  selected: SelectedLines | undefined,
+  file: number,
+  hunks: readonly string[],
+): LineRange | undefined {
+  if (selected === undefined) {
     return undefined;
   }
 
-  const now = shown(range.file);
+  const hunk = hunks.indexOf(selected.hunk);
 
-  return before !== undefined && before.shown === now && sameRange(before.range, range)
-    ? before
-    : { range, shown: now };
-}
-
-// The selected lines, while the file they're in shows what it did when they were selected. Once it
-// shows something else, none: the lines the selection touches then can be others.
-export function stillSelected(
-  selected: SelectedLines | undefined,
-  shown: ShownFiles,
-): LineRange | undefined {
-  return selected !== undefined && shown(selected.range.file) === selected.shown
-    ? selected.range
-    : undefined;
+  return hunk === -1 ? undefined : { ...selected.range, file, hunk };
 }
 
 // The range, on the side with focus, in a side-by-side view.
@@ -155,11 +160,6 @@ export function onSide(range: LineRange | undefined, focus?: Focus): LineRange |
 // Tells the range apart from the others of its hunk.
 export function rangeKey({ first, last, side }: LineRange): string {
   return `${first}-${last} ${String(side)}`;
-}
-
-// The range, if it's of the view's file at the index.
-export function rangeIn(range: LineRange | undefined, file: number): LineRange | undefined {
-  return range?.file === file ? range : undefined;
 }
 
 // The range, if it's of the file's hunk at the index, the same as it is.
@@ -175,7 +175,7 @@ export function selectedInHunk(
   file: number,
   hunk: number,
 ): LineRange | undefined {
-  return rangeInHunk(rangeIn(onSide(range, focus), file), hunk);
+  return range?.file === file ? rangeInHunk(onSide(range, focus), hunk) : undefined;
 }
 
 // The index of the hunk whose lines the range has, if it's of the view's file at the index `file`,

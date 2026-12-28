@@ -283,19 +283,21 @@ test("a hunk's bar acts on its lines, and while lines in it are selected, on tho
 
   const selection = { file: 0, hunk: 2, first: 1, last: 3, side: "new" } as const;
 
-  expect(hunkBarOf(file, { version: "2", index: 2, hunk }, onRun)).toStrictEqual({
+  expect(hunkBarOf(file, { version: "2", index: 2, name: "a7", hunk }, onRun)).toStrictEqual({
     actions: hunkActions.modified,
-    bar: "2:hunk 2",
+    bar: "a7:hunk",
     target: { file, version: "2", lines: [0, 1, 2, 3].map((line) => ({ hunk: 2, line })) },
     onRun,
   });
-  expect(lineBarOf(file, { version: "2", index: 2, hunk }, selection, onRun)).toStrictEqual({
+  expect(lineBarOf(file, { version: "2", name: "a7", hunk }, selection, onRun)).toStrictEqual({
     actions: lineActions.modified,
-    bar: "2:lines 2:1-3 new",
+    bar: "a7:lines 1-3 new",
     target: { file, version: "2", lines: [2, 3].map((line) => ({ hunk: 2, line })) },
     onRun,
   });
-  expect(lineBarOf(file, { version: "2", index: 2, hunk }, [selection][1], onRun)).toBeUndefined();
+  expect(
+    lineBarOf(file, { version: "2", name: "a7", hunk }, [selection][1], onRun),
+  ).toBeUndefined();
 });
 
 test("a file's bar has buttons where there's something to do with the file: once its diff is read, and not for one that's committed", () => {

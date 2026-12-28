@@ -1,101 +1,80 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import type { ShownFiles } from "./selection";
-import { selectedLines, stillSelected } from "./selection";
+import { selectedIn, selectedLines, selectedOf } from "./selection";
+import type { SelectedLines } from "./selection";
 
-// What a view of three files shows of each, as their paths and versions name it, or nothing.
-const shownFiles = fc.array(fc.option(fc.constantFrom("a 1", "a 2", "b 1"), { nil: undefined }), {
-  minLength: 3,
-  maxLength: 3,
+const names = ["a", "b", "c", "d"];
+
+// Lines selected in one of a view's files, of a hunk known by one of the names.
+const selection: fc.Arbitrary<SelectedLines> = fc.record({
+  range: fc.record({
+    file: fc.nat(2),
+    hunk: fc.nat(3),
+    first: fc.nat(3),
+    last: fc.nat(3),
+  }),
+  hunk: fc.constantFrom(...names),
 });
 
-const selectedIn = fc.record({
-  file: fc.integer({ min: 0, max: 2 }),
-  hunk: fc.nat(3),
-  first: fc.nat(3),
-  last: fc.nat(3),
-});
-
-function shownBy(files: readonly (string | undefined)[]): ShownFiles {
-  return (file) => files[file];
-}
-
-test("lines stay selected while the file they're in shows what it did when they were, whatever the view's other files show", () => {
+test("the lines selected are those of the hunk they were selected in, wherever it is by now", () => {
   fc.assert(
-    fc.property(selectedIn, shownFiles, shownFiles, (lines, before, after) => {
-      const now = after.with(lines.file, before[lines.file]);
+    fc.property(
+      selection,
+      fc.nat(2),
+      fc.shuffledSubarray(names, { minLength: 4 }),
+      (selected, file, hunks) => {
+        const range = selectedIn(selected, file, hunks);
 
-      expect(stillSelected(selectedLines(undefined, lines, shownBy(before)), shownBy(now))).toBe(
-        lines,
-      );
+        expect(hunks.filter((_, index) => index === range?.hunk)).toStrictEqual([selected.hunk]);
+        expect({ ...range, hunk: selected.range.hunk }).toStrictEqual({ ...selected.range, file });
+      },
+    ),
+  );
+});
+
+test("no lines are selected of a file that hasn't the hunk they were selected in", () => {
+  fc.assert(
+    fc.property(selection, fc.nat(2), fc.shuffledSubarray(names), (selected, file, hunks) => {
+      const others = hunks.filter((name) => name !== selected.hunk);
+
+      expect(selectedIn(selected, file, others)).toBeUndefined();
+    }),
+  );
+  expect(selectedIn(undefined, 0, names)).toBeUndefined();
+});
+
+test("the lines selected are of one of the view's files", () => {
+  fc.assert(
+    fc.property(selection, (selected) => {
+      const files = [0, 1, 2].filter((file) => selectedOf(selected, file) === selected);
+
+      expect(files).toStrictEqual([selected.range.file]);
+      expect(selectedOf(selected, 3)).toBeUndefined();
+      expect(selectedOf(undefined, selected.range.file)).toBeUndefined();
     }),
   );
 });
 
-test("lines are no longer selected once the file they're in shows something else", () => {
-  fc.assert(
-    fc.property(selectedIn, shownFiles, shownFiles, (lines, before, after) => {
-      fc.pre(after[lines.file] !== before[lines.file]);
+const lines: SelectedLines = { range: { file: 0, hunk: 1, first: 2, last: 4 }, hunk: "b" };
 
-      expect(
-        stillSelected(selectedLines(undefined, lines, shownBy(before)), shownBy(after)),
-      ).toBeUndefined();
-    }),
-  );
+const others: SelectedLines[] = [
+  { ...lines, range: { ...lines.range, file: 1 } },
+  { ...lines, range: { ...lines.range, hunk: 0 } },
+  { ...lines, range: { ...lines.range, first: 3 } },
+  { ...lines, range: { ...lines.range, last: 3 } },
+  { ...lines, hunk: "c" },
+];
+
+test("what's selected stays the same while the selection touches the same lines of the same hunk", () => {
+  expect(selectedLines(lines, { ...lines, range: { ...lines.range } })).toBe(lines);
 });
 
-test("nothing is selected while the selection touches no line", () => {
-  fc.assert(
-    fc.property(selectedIn, shownFiles, (lines, files) => {
-      const shown = shownBy(files);
+test("what's selected is what the selection touches now once it touches others, or did none before, and nothing once it touches none", () => {
+  const nothing = others.find(({ hunk }) => hunk === "none");
 
-      expect(
-        selectedLines(selectedLines(undefined, lines, shown), undefined, shown),
-      ).toBeUndefined();
-      expect(stillSelected(undefined, shown)).toBeUndefined();
-    }),
-  );
-});
-
-test("what's selected stays the same while the selection touches the same lines of a file that shows the same", () => {
-  fc.assert(
-    fc.property(selectedIn, shownFiles, shownFiles, (lines, before, after) => {
-      const selected = selectedLines(undefined, lines, shownBy(before));
-      const now = after.with(lines.file, before[lines.file]);
-
-      expect(selectedLines(selected, { ...lines }, shownBy(now))).toBe(selected);
-    }),
-  );
-});
-
-// A selection, and one after it, of other lines or of a file that then shows something else, with
-// what the view showed of its files for each.
-const changedSelection = fc
-  .tuple(selectedIn, selectedIn, shownFiles, shownFiles)
-  .filter(
-    ([lines, next, before, after]) =>
-      JSON.stringify(lines) !== JSON.stringify(next) || after[next.file] !== before[lines.file],
-  );
-
-test("what's selected is read anew once the selection touches other lines, or the file they're in shows something else", () => {
-  fc.assert(
-    fc.property(changedSelection, ([lines, next, before, after]) => {
-      expect(
-        selectedLines(selectedLines(undefined, lines, shownBy(before)), next, shownBy(after)),
-      ).toStrictEqual({ range: next, shown: after[next.file] });
-    }),
-    {
-      examples: [
-        [
-          [
-            { file: 0, hunk: 0, first: 0, last: 0 },
-            { file: 0, hunk: 0, first: 0, last: 0 },
-            ["a 1", undefined, undefined],
-            ["a 2", undefined, undefined],
-          ],
-        ],
-      ],
-    },
-  );
+  expect(others.map((now) => selectedLines(lines, now))).toStrictEqual(others);
+  expect(others.map((now) => selectedLines(nothing, now))).toStrictEqual(others);
+  expect(selectedLines(lines, nothing)).toBeUndefined();
+  expect(selectedLines(nothing, nothing)).toBeUndefined();
 });

@@ -235,9 +235,12 @@ export function buttonOf(bar: string, { operation }: Pick<Action, "operation">):
 
 // What the panel's buttons share, the one armed and whether an action is running, and pressing one,
 // which calls `onRun` just before the action runs, if it does. A press while one is running does
-// nothing: the buttons are disabled then, but shortcuts still press them.
+// nothing: the buttons are disabled then, but shortcuts still press them. Nor does a key's that's late,
+// as latePresses has it.
 export interface Controls extends Questions {
   press: (button: string, action: Action, target: Target, onRun?: () => void) => void;
+  // Tells that what has focus is something else now, or has changed, though no key made it so.
+  onChanged: () => void;
 }
 
 const stageLines: IconAction = { ...stageFile, label: "Stage Lines" };

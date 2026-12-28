@@ -18,7 +18,7 @@ const selection = { file: 0, hunk: 0, first: 0, last: 1 };
 function linesOf(group: "modified" | "staged", onRun = vi.fn<() => void>()) {
   const lines = lineBarOf(
     { group, path: "a.txt" },
-    { version: "v", index: 0, hunk },
+    { version: "v", name: "a1", hunk },
     selection,
     onRun,
   );

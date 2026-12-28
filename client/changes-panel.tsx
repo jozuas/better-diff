@@ -24,7 +24,7 @@ import {
 } from "./compared-model";
 import { compareTargets, comparesBy } from "./comparison";
 import { confirmation } from "./confirmation";
-import { applyAndTell, controlsStore, runBusy } from "./controls";
+import { applyAndTell, controlsStore, pressing } from "./controls";
 import type { Layout } from "./diff-style";
 import { usePanelFind } from "./find-page";
 import { KeyboardFocusContext, keyboardFocus } from "./focus";
@@ -39,6 +39,7 @@ import { OpenDiffs } from "./open-diffs";
 import { showing } from "./panel-keys";
 import { PullReadContext } from "./pull-context";
 import { askWith } from "./questions";
+import { latePresses } from "./read-in";
 import { readAt, refreshOf } from "./refresh";
 import { requests } from "./requests";
 import { reviewKeys } from "./review-keys";
@@ -64,8 +65,8 @@ type Diff = RpcOutput<typeof diffRpc>;
 // Runs the actions the panel's buttons ask for, once confirmed where they ask for it, one at a time,
 // on the diff `shownDiff` gives where they act on the one shown, as read with whitespace changes
 // hidden or not. After each, the page's selection is cleared, since what it selected may be gone,
-// `onApplied` hears of it, and a refused one says why. The controls stay the same, and which button
-// is armed, and whether an action is running, reach only the buttons and views they change, so the
+// `onApplied` hears of it, and a refused one says why. The controls stay the same, and which button is
+// armed, and whether an action is running, reach only the buttons and views they change, so the
 // bars rendered with them aren't rendered again as a button is armed, an action starts or ends, or
 // the panel renders.
 function useControls(
@@ -93,6 +94,7 @@ function useControls(
   };
 
   const latest = useLatest({ server, where, toast, onApplied });
+  const late = useMemo(() => latePresses(wasKeyed, () => store.state().busy), [store]);
 
   useEffect(() => confirm.dispose, [confirm]);
 
@@ -100,34 +102,33 @@ function useControls(
     () => ({
       state: store.state,
       subscribe: store.subscribe,
-      press: (button, action, target, onRun) => {
-        confirm.press(button, action.confirmation !== undefined, async () => {
-          onRun?.();
-          await runBusy(
-            store,
-            async () => {
-              const now = latest.current;
+      press: pressing(
+        { store, confirm, late },
+        async ({ operation }, target) => {
+          const now = latest.current;
 
-              await applyAndTell(now.server, now.where, action.operation, target, {
-                refused: (message) => {
-                  now.toast.show(message, { variant: "warning" });
-                },
-                failed: now.toast.error,
-              });
-              clearSelection();
-              await now.onApplied();
+          const isRefused = await applyAndTell(now.server, now.where, operation, target, {
+            refused: (message) => {
+              now.toast.show(message, { variant: "warning" });
             },
-            // After the queries read again tell the views, which they do a tick later.
-            (callback) => {
-              notifyManager.schedule(callback);
-            },
-          );
-        });
-      },
+            failed: now.toast.error,
+          });
+
+          clearSelection();
+          await now.onApplied();
+
+          return isRefused;
+        },
+        // After the queries read again tell the views, which they do a tick later.
+        (callback) => {
+          notifyManager.schedule(callback);
+        },
+      ),
+      onChanged: late.changed,
       ask: askWith(confirm, wasKeyed),
       cancel: confirm.cancel,
     }),
-    [store, confirm, latest],
+    [store, confirm, late, latest],
   );
 }
 

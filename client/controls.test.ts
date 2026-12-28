@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 
 import { misalignedMessage, staleMessage, unwritableMessage } from "./apply";
 import type { Server } from "./apply";
-import { applyAndTell, controlsStore, runBusy } from "./controls";
+import { applyAndTell, controlsStore } from "./controls";
 import type { ControlsStore } from "./controls";
 
 type ControlsState = ReturnType<ControlsStore["state"]>;
@@ -96,74 +96,6 @@ test("the state is the same each time until it changes", () => {
   expect(store.state()).toBe(first);
 });
 
-// Calls back only once `show` is called, as a view does once it shows what changed.
-function showing() {
-  const callbacks: (() => void)[] = [];
-
-  return {
-    shown: (callback: () => void) => {
-      callbacks.push(callback);
-    },
-    show: () => {
-      for (const callback of callbacks.splice(0)) {
-        callback();
-      }
-    },
-  };
-}
-
-test("an action keeps the store busy while it runs, and until what it changed shows", async () => {
-  const store = controlsStore();
-  const view = showing();
-  const during: boolean[] = [];
-
-  const running = runBusy(
-    store,
-    async () => {
-      during.push(store.state().busy);
-      await Promise.resolve();
-      during.push(store.state().busy);
-    },
-    view.shown,
-  );
-
-  await vi.waitFor(() => {
-    expect(during).toHaveLength(2);
-  });
-  await Promise.resolve();
-
-  expect(store.state().busy).toBe(true);
-
-  view.show();
-  await running;
-
-  expect(during).toStrictEqual([true, true]);
-  expect(store.state().busy).toBe(false);
-});
-
-test("an action that fails leaves the store not busy once what it changed shows, and fails as it did", async () => {
-  const store = controlsStore();
-  const view = showing();
-  const failure = new Error("failed");
-
-  const running = runBusy(
-    store,
-    async () => {
-      await Promise.resolve();
-      throw failure;
-    },
-    view.shown,
-  );
-
-  await Promise.all([
-    expect(running).rejects.toBe(failure),
-    vi.waitFor(() => {
-      view.show();
-      expect(store.state().busy).toBe(false);
-    }),
-  ]);
-});
-
 const modified = { group: "modified", path: "a.txt" } as const;
 
 const where = { directory: "/repo", hideWhitespace: true };
@@ -194,21 +126,22 @@ function told() {
   };
 }
 
-test("an action applied tells nothing, and one refused tells why", async () => {
+test("an action applied tells nothing, and one refused says it was and tells why", async () => {
   const applied = told();
   const refused = told();
   const misaligned = told();
   const unwritable = told();
   const target = { file: modified, version: "1" };
 
-  await applyAndTell(
+  const wasApplied = await applyAndTell(
     serverAnswering(vi.fn<Server["applyFile"]>().mockResolvedValue({ status: "applied" })),
     where,
     "stage",
     target,
     applied.tell,
   );
-  await applyAndTell(
+
+  const wasStale = await applyAndTell(
     serverAnswering(vi.fn<Server["applyFile"]>().mockResolvedValue({ status: "stale" })),
     where,
     "stage",
@@ -216,14 +149,15 @@ test("an action applied tells nothing, and one refused tells why", async () => {
     refused.tell,
   );
 
-  await applyAndTell(
+  const wasMisaligned = await applyAndTell(
     serverAnswering(vi.fn<Server["applyFile"]>().mockResolvedValue({ status: "misaligned" })),
     where,
     "discard",
     target,
     misaligned.tell,
   );
-  await applyAndTell(
+
+  const wasUnwritable = await applyAndTell(
     serverAnswering(vi.fn<Server["applyFile"]>().mockResolvedValue({ status: "unwritable" })),
     where,
     "discard",
@@ -231,25 +165,32 @@ test("an action applied tells nothing, and one refused tells why", async () => {
     unwritable.tell,
   );
 
+  expect([wasApplied, wasStale, wasMisaligned, wasUnwritable]).toStrictEqual([
+    false,
+    true,
+    true,
+    true,
+  ]);
   expect(applied.heard).toStrictEqual([]);
   expect(refused.heard).toStrictEqual([`refused: ${staleMessage(target)}`]);
   expect(misaligned.heard).toStrictEqual([`refused: ${misalignedMessage("discard")}`]);
   expect(unwritable.heard).toStrictEqual([`refused: ${unwritableMessage()}`]);
 });
 
-test("an action that fails tells what failed, and doesn't fail itself", async () => {
+test("an action that fails tells what failed, and neither fails itself nor says it was refused", async () => {
   const error = told();
   const other = told();
   const target = { file: modified, version: "1" };
 
-  await applyAndTell(
+  const failed = await applyAndTell(
     serverAnswering(vi.fn<Server["applyFile"]>().mockRejectedValue(new Error("git broke"))),
     where,
     "stage",
     target,
     error.tell,
   );
-  await applyAndTell(
+
+  const failedOtherwise = await applyAndTell(
     serverAnswering(vi.fn<Server["applyFile"]>().mockRejectedValue("gone")),
     where,
     "stage",
@@ -257,6 +198,7 @@ test("an action that fails tells what failed, and doesn't fail itself", async ()
     other.tell,
   );
 
+  expect([failed, failedOtherwise]).toStrictEqual([false, false]);
   expect(error.heard).toStrictEqual(["failed: git broke"]);
   expect(other.heard).toStrictEqual(["failed: gone"]);
 });

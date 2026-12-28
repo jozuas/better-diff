@@ -1,7 +1,8 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { carriedOver, carriedTo, entireShown, noneShown, openedAbove } from "./runs";
+import { carriedOver, entireShown, nothingCarried, openedAbove } from "./runs";
+import type { HunkAt } from "./same-hunks";
 
 const version = fc.string({ unit: "binary" });
 
@@ -42,14 +43,12 @@ test("the entire file doesn't show until it's read", () => {
 });
 
 const before = [
-  { oldStart: 10, newStart: 10 },
-  { oldStart: 50, newStart: 50 },
+  { oldStart: 10, newStart: 10, lines: [] },
+  { oldStart: 50, newStart: 50, lines: [] },
 ];
 
-const openAbove50 = {
-  hunks: before,
-  shown: openedAbove(carriedTo(noneShown, before), 1),
-};
+const carried = carriedOver<HunkAt[]>(nothingCarried("a"), before);
+const openAbove50 = { ...carried, shown: openedAbove(carried.shown, 1) };
 
 test("runs carried over to the hunks they were carried over to last stay as they are, so what's rendered with them isn't rendered again", () => {
   expect(carriedOver(openAbove50, before)).toBe(openAbove50);
@@ -57,13 +56,14 @@ test("runs carried over to the hunks they were carried over to last stay as they
 
 test("runs carried over to the hunks of another read, with a hunk added above the others, keep the run open above the hunk it was open above", () => {
   const after = [
-    { oldStart: 1, newStart: 1 },
-    { oldStart: 10, newStart: 11 },
-    { oldStart: 50, newStart: 51 },
+    { oldStart: 1, newStart: 1, lines: [] },
+    { oldStart: 10, newStart: 11, lines: [] },
+    { oldStart: 50, newStart: 51, lines: [] },
   ];
 
-  const carried = carriedOver(openAbove50, after);
+  const now = carriedOver(openAbove50, after);
 
-  expect(carried.hunks).toBe(after);
-  expect(carried.shown.runs.map((run) => run.open.length)).toStrictEqual([0, 0, 1]);
+  expect(now.hunks).toBe(after);
+  expect(now.shown.runs.map((open) => open.length)).toStrictEqual([0, 0, 1]);
+  expect(now.known.hunks.slice(1)).toStrictEqual(carried.known.hunks);
 });

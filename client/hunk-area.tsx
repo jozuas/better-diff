@@ -165,6 +165,8 @@ export function LinesBefore({
 interface HunkAreaProps {
   hunk: Hunk;
   index: number;
+  // What it's known by while its lines are the same.
+  name: string;
   // The version of the diff it's in, which its lines' actions act on.
   version: string;
   // The file whose diff it's in, as its group lists it, and with how the review numbers its lines,
@@ -201,6 +203,7 @@ interface HunkAreaProps {
 export function HunkArea({
   hunk,
   index,
+  name,
   version,
   open,
   file,
@@ -223,7 +226,7 @@ export function HunkArea({
   const keyboard = useContext(KeyboardFocusContext);
   const passOn = usePassOn(view, fileIndex, requests, index);
 
-  const lines = lineBarOf(open, { version, index, hunk }, selection, () => {
+  const lines = lineBarOf(open, { version, name, hunk }, selection, () => {
     keyboard.hold([fileIndex, index]);
   });
 
@@ -284,7 +287,7 @@ export function HunkArea({
       style={styles.spaced}
       theme={theme}
     >
-      <View nativeID={hunkId(container, index)} />
+      <View nativeID={hunkId(container, index)} dataSet={{ known: name }} />
       <HunkLines
         hunk={hunk}
         index={index}

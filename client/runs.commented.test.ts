@@ -5,11 +5,9 @@ import type { NumberedLine } from "./lines";
 import {
   atBar,
   atEnd,
-  carriedTo,
   closedAbove,
   emptyRun,
   idOverEnd,
-  noneShown,
   openedAbove,
   runsShown,
   showsAny,
@@ -46,7 +44,7 @@ const commentedLines = fc
 const nothing: Commented = new Map();
 
 // Every run closed, of a file with a hunk after its first run.
-const closed = carriedTo(noneShown, [{ oldStart: 41, newStart: 41 }]);
+const closed: ShownRuns = { entire: false, runs: [[]], after: [] };
 
 // What the file's first run shows, of the lines from the first to the last.
 function shownOf(

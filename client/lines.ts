@@ -37,11 +37,26 @@ export function numberLines({ oldStart, newStart, lines }: Hunk): NumberedLine[]
   return numbered;
 }
 
-// Tells the line apart from the others shown with it, the same as lines are added or removed above
-// it in the new version, as by an agent's changes: by its number in the old version, or an added
-// line by its number in the new one.
-export function lineKey({ kind, oldNumber, newNumber }: NumberedLine): string {
-  return kind === "added" ? `+${String(newNumber)}` : `-${String(oldNumber)}`;
+// What tells each of the lines apart from the others they're shown with, the same as lines are added or
+// removed elsewhere, as by an agent's changes: an unchanged or removed one's number in the old version,
+// from the one given, so that a hunk's are the same as others above it are staged, and for an added
+// one, that of the last of those before it, and how many are added from there up to it.
+export function lineKeys(lines: readonly NumberedLine[], from = 0): string[] {
+  let last = "";
+  let added = 0;
+
+  return lines.map(({ oldNumber }) => {
+    if (oldNumber === undefined) {
+      added += 1;
+
+      return `${last}+${added}`;
+    }
+
+    last = String(oldNumber - from);
+    added = 0;
+
+    return last;
+  });
 }
 
 // A line with its index among the lines it's shown from.

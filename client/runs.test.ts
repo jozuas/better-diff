@@ -3,11 +3,11 @@ import { expect, test } from "vitest";
 
 import type { NumberedLine } from "./lines";
 import {
-  carriedTo,
+  carriedOver,
   closedAbove,
   firstShownAbove,
   linesShown,
-  noneShown,
+  nothingCarried,
   openedAbove,
   runsShown,
   showsAny,
@@ -15,22 +15,31 @@ import {
   unchangedAction,
 } from "./runs";
 import type { ShownRuns, Stretch } from "./runs";
+import type { HunkAt } from "./same-hunks";
 
 type Version = "oldStart" | "newStart";
-
-type Run = ShownRuns["runs"][number];
 
 // All of a run's lines, as opening it has them open.
 const whole: Stretch = { from: 0, to: Infinity };
 
 // Which lines of a run are open: none, all, or a stretch of them.
-const openLines = fc.oneof(
+const openLines: fc.Arbitrary<Stretch[]> = fc.oneof(
   fc.constant<Stretch[]>([]),
-  fc.constant([whole]),
+  fc.constant<Stretch[]>([whole]),
   fc
     .tuple(fc.nat(9), fc.integer({ min: 1, max: 9 }))
     .map(([from, count]) => [{ from, to: from + count }]),
 );
+
+// A hunk, by where it starts, which has no lines, and which lines are open of the run above it.
+interface Run {
+  hunk: HunkAt;
+  open: Stretch[];
+}
+
+function hunkAt(oldStart: number, newStart: number): HunkAt {
+  return { oldStart, newStart, lines: [] };
+}
 
 // Hunks, each starting further on than the one before in each version, each with which lines are open of
 // the run of unchanged ones above it.
@@ -51,18 +60,28 @@ const runs = fc
       oldStart += oldStep;
       newStart += newStep;
 
-      return { oldStart, newStart, open };
+      return { hunk: hunkAt(oldStart, newStart), open };
     });
   });
 
-function placesOf(hunks: readonly Run[]): { oldStart: number; newStart: number }[] {
-  return hunks.map(({ oldStart, newStart }) => ({ oldStart, newStart }));
+function hunksOf(shown: readonly Run[]): HunkAt[] {
+  return shown.map(({ hunk }) => hunk);
 }
 
-function movedBy(run: Run, version: Version, shift: number): Run {
-  return version === "oldStart"
-    ? { ...run, oldStart: run.oldStart + shift }
-    : { ...run, newStart: run.newStart + shift };
+function openOf(shown: readonly Run[]): Stretch[][] {
+  return shown.map(({ open }) => open);
+}
+
+function movedBy({ hunk, open }: Run, version: Version, shift: number): Run {
+  const { oldStart, newStart } = hunk;
+
+  return {
+    hunk:
+      version === "oldStart"
+        ? hunkAt(oldStart + shift, newStart)
+        : hunkAt(oldStart, newStart + shift),
+    open,
+  };
 }
 
 function increasing(starts: readonly number[]): boolean {
@@ -85,7 +104,7 @@ const changed = fc
 
     const kept = before.filter((_, index) => index !== removed);
     const start = from % (kept.length + 1);
-    const starts = new Set(before.map((run) => run[version]));
+    const starts = new Set(before.map(({ hunk }) => hunk[version]));
 
     const after = kept.map((run, index) => (index < start ? run : movedBy(run, version, shift)));
     const moved = shift === 0 ? [] : after.slice(start);
@@ -93,73 +112,67 @@ const changed = fc
     return {
       before,
       after,
-      fits: increasing(after.map((run) => run[version])),
+      fits: increasing(after.map(({ hunk }) => hunk[version])),
       moved,
       starts,
       version,
     };
   })
   .filter(
-    ({ fits, moved, starts, version }) => fits && moved.every((run) => !starts.has(run[version])),
+    ({ fits, moved, starts, version }) =>
+      fits && moved.every(({ hunk }) => !starts.has(hunk[version])),
   );
+
+// What's shown of the runs above the hunks once they're those, of what was shown above those before.
+function shownAbove(
+  before: readonly HunkAt[],
+  shown: ShownRuns,
+  hunks: readonly HunkAt[],
+): ShownRuns {
+  const first = carriedOver<readonly HunkAt[]>(nothingCarried("a"), before);
+
+  return carriedOver({ ...first, shown }, hunks).shown;
+}
 
 test("a hunk's run of unchanged lines stays as open as it was, and the others' closed, as another hunk goes and those after it move in one version, and the run after the last hunk stays as it was", () => {
   fc.assert(
     fc.property(changed, openLines, ({ before, after }, end) => {
-      const carried = carriedTo({ entire: false, runs: before, after: end }, placesOf(after));
+      const shown = { entire: false, runs: openOf(before), after: end };
 
-      expect(carried).toStrictEqual({ entire: false, runs: after, after: end });
+      expect(shownAbove(hunksOf(before), shown, hunksOf(after))).toStrictEqual({
+        entire: false,
+        runs: openOf(after),
+        after: end,
+      });
     }),
   );
 });
 
 test("a hunk that wasn't there before has its run of unchanged lines closed", () => {
-  const before = [
-    { oldStart: 10, newStart: 10, open: [whole] },
-    { oldStart: 50, newStart: 50, open: [whole] },
-  ];
+  const shown = { entire: false, runs: [[whole], [whole]], after: [] };
 
-  const after = [
-    { oldStart: 10, newStart: 10 },
-    { oldStart: 30, newStart: 30 },
-    { oldStart: 50, newStart: 52 },
-  ];
+  const now = shownAbove([hunkAt(10, 10), hunkAt(50, 50)], shown, [
+    hunkAt(10, 10),
+    hunkAt(30, 30),
+    hunkAt(50, 52),
+  ]);
 
-  expect(
-    carriedTo({ entire: false, runs: before, after: [] }, after).runs.map(({ open }) => open),
-  ).toStrictEqual([[whole], [], [whole]]);
-});
-
-test("where as many hunks start where they did in either version, a run stays open by where its hunk starts in the old one, which a change to the worktree leaves as it was", () => {
-  const before = [
-    { oldStart: 1, newStart: 10, open: [whole] },
-    { oldStart: 31, newStart: 40, open: [] },
-  ];
-
-  expect(
-    carriedTo({ entire: false, runs: before, after: [] }, [{ oldStart: 31, newStart: 10 }]),
-  ).toStrictEqual({
-    entire: false,
-    runs: [{ oldStart: 31, newStart: 10, open: [] }],
-    after: [],
-  });
+  expect(now.runs).toStrictEqual([[whole], [], [whole]]);
 });
 
 test("the entire file stays shown as the hunks change", () => {
   fc.assert(
     fc.property(runs, runs, (before, after) => {
-      expect(carriedTo({ entire: true, runs: before, after: [] }, placesOf(after)).entire).toBe(
-        true,
-      );
+      const shown = { entire: true, runs: openOf(before), after: [] };
+
+      expect(shownAbove(hunksOf(before), shown, hunksOf(after)).entire).toBe(true);
     }),
   );
 });
 
-const closed = carriedTo(noneShown, [
-  { oldStart: 10, newStart: 10 },
-  { oldStart: 50, newStart: 50 },
-  { oldStart: 90, newStart: 90 },
-]);
+const noneShown = nothingCarried("a").shown;
+
+const closed = shownAbove([], noneShown, [hunkAt(10, 10), hunkAt(50, 50), hunkAt(90, 90)]);
 
 function lines(count: number, first: number): NumberedLine[] {
   return Array.from({ length: count }, (_, at) => ({
@@ -229,14 +242,14 @@ test("showing only the hunks again closes every run of unchanged lines, those op
 // Runs of unchanged lines above hunks, with which of their lines are open, and of the run after the
 // last hunk's, and the index of one of the runs, that one's after the hunks'.
 const runAt = fc
-  .tuple(runs, openLines)
+  .tuple(runs.map(openOf), openLines)
   .chain(([hunks, after]) =>
     fc.tuple(fc.constant(hunks), fc.constant(after), fc.nat({ max: hunks.length })),
   );
 
 // The lines open of each of the runs above the hunks, and of the one after the last.
 function openIn(shown: ShownRuns): (readonly Stretch[])[] {
-  return [...shown.runs.map(({ open }) => open), shown.after];
+  return [...shown.runs, shown.after];
 }
 
 test("hiding the run of unchanged lines above a hunk, or after the last, hides only it, and hiding one just shown leaves the file as it was", () => {
@@ -246,7 +259,6 @@ test("hiding the run of unchanged lines above a hunk, or after the last, hides o
       const hidden = closedAbove(shown, index);
 
       expect(hidden.entire).toBe(false);
-      expect(placesOf(hidden.runs)).toStrictEqual(placesOf(hunks));
       expect(openIn(hidden)).toStrictEqual(openIn(shown).with(index, []));
       expect(closedAbove(openedAbove(hidden, index), index)).toStrictEqual(hidden);
     }),

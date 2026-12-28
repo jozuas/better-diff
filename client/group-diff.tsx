@@ -35,11 +35,11 @@ import { overDiffsPath } from "./place";
 import { Queried } from "./queried";
 import { filesToRender, linesShown, stillRendered } from "./rendering";
 import { ReviewedInGroup } from "./reviewed-in-group";
-import { fileId, rangeIn } from "./selection";
+import { useSelectedLines } from "./selected-lines";
+import { fileId, selectedOf } from "./selection";
 import { SelectionBarLayer } from "./selection-bar";
 import { ButtonRoomContext } from "./sidebar-look";
 import type { Selected } from "./tab-state";
-import { useSelectedLines } from "./text-selection";
 import {
   KeptPlaceContext,
   scrollToOffset,
@@ -184,9 +184,7 @@ function GroupFiles({
   // has it.
   const shownDiffs = files.map((file) => expandedDiff(file.path)?.data ?? diffOf(file));
 
-  const selection = useSelectedLines(view, (index) =>
-    JSON.stringify([files[index]?.path, shownDiffs[index]?.version]),
-  );
+  const selection = useSelectedLines(view);
 
   const fonts = useContext(FontSizesContext);
   const room = useContext(ButtonRoomContext);
@@ -270,6 +268,7 @@ function GroupFiles({
                     key={`bar ${shown.path}`}
                     group={group}
                     path={shown.path}
+                    view={view}
                     index={index}
                     diff={shownDiffs[index]}
                     barHeight={barHeight}
@@ -294,7 +293,7 @@ function GroupFiles({
                         expanded={expandedDiff(shown.path)}
                         view={view}
                         fileIndex={index}
-                        selection={rangeIn(selection, index)}
+                        selection={selectedOf(selection, index)}
                         sideBySide={sideBySide}
                         barsBelow={barHeight}
                         onHunkRun={onHunkRun}

@@ -53,6 +53,7 @@ export function DiffBody(props: DiffBodyProps): ReactElement {
           version={diff.version}
           file={file}
           fileIndex={fileIndex}
+          view={view}
           onShow={props.onShowFile}
           onFileRun={props.onFileRun}
           onReviewed={onReviewed}

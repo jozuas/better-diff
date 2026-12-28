@@ -8,7 +8,7 @@ import { ActionButtons } from "./action-buttons";
 import type { Controls } from "./actions";
 import { AnnouncerContext } from "./announcer";
 import { barCommand, fileBarActions, hunkBarOf, lineBarOf, lineCommand } from "./bar-commands";
-import { useBarFocus } from "./bar-focus";
+import { useBarFocus, useChangedInFocus } from "./bar-focus";
 import type { NumberedFile } from "./comments";
 import { placeInHunk } from "./file-place";
 import { KeyboardFocusContext } from "./focus";
@@ -59,6 +59,8 @@ function useStyles(theme: PluginTheme) {
 
 interface HunkBarProps extends FocusedHunk {
   hunk: RpcOutput<typeof diffRpc>["hunks"][number];
+  // What it's known by while its lines are the same.
+  name: string;
   // The view's id.
   view: string;
   version: string;
@@ -176,6 +178,8 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
   const {
     hunk,
     index,
+    shownBy,
+    name,
     version,
     fileVersion,
     file,
@@ -197,6 +201,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
     onFileRun,
     onReviewed,
     onShow,
+    onGone,
     stuckBelow,
     theme,
   } = props;
@@ -219,6 +224,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
     [hunk, selection, commented],
   );
 
+  useChangedInFocus(focused, name, controls.onChanged);
   useStuckAt(id, stuckBelow);
   useInsetFocusRing(id);
 
@@ -237,7 +243,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
     onUnchanged(index, unchangedAction(unchanged, unchangedShown));
   }
 
-  const hunkBar = hunkBarOf(file, { version, index, hunk }, () => {
+  const hunkBar = hunkBarOf(file, { version, index, name, hunk }, () => {
     holdFocus();
     onRun(index);
   });
@@ -250,7 +256,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
   });
 
   function barOver(selected: LineRange | undefined) {
-    return lineBarOf(file, { version, index, hunk }, selected, holdFocus);
+    return lineBarOf(file, { version, name, hunk }, selected, holdFocus);
   }
 
   // Keys act on the hunk's selected lines while it has any, and else on the hunk.
@@ -312,10 +318,12 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
       nativeID={id}
       dataSet={lineMark(place)}
       index={index}
+      shownBy={shownBy}
       file={file}
       fileIndex={fileIndex}
       requests={requests}
       onShow={onShow}
+      onGone={onGone}
       lines={lines}
       style={styles.bar}
       onLayout={

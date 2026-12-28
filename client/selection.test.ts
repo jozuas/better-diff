@@ -11,12 +11,10 @@ import {
   lineId,
   onSide,
   otherHunk,
-  rangeIn,
   rangeInHunk,
   rangeKey,
   rangeLines,
   selectedInHunk,
-  selectedLines,
   selectedRange,
   unchangedLineId,
   unfocusedId,
@@ -215,37 +213,6 @@ test.each<[LineRange, number, Side | undefined, boolean]>([
   [range, 3, "old", false],
 ])("%j has line 1:%i shown on the %s side: %s", (shown, line, side, selected) => {
   expect(isSelected(shown, 1, line, side)).toBe(selected);
-});
-
-// What a view that shows the same of each file shows.
-function showsTheSame(): string {
-  return "a 1";
-}
-
-test.each<[LineRange, boolean]>([
-  [{ file: 0, hunk: 1, first: 2, last: 4 }, true],
-  [{ file: 1, hunk: 1, first: 2, last: 4 }, false],
-  [{ file: 0, hunk: 0, first: 2, last: 4 }, false],
-  [{ file: 0, hunk: 1, first: 3, last: 4 }, false],
-  [{ file: 0, hunk: 1, first: 2, last: 3 }, false],
-])(
-  "what's selected of lines 2 to 4 of hunk 1 of the first file stays the same once the selection touches %j, while every file shows the same: %s",
-  (next, same) => {
-    const selected = selectedLines(undefined, range, showsTheSame);
-
-    expect(selectedLines(selected, next, showsTheSame) === selected).toBe(same);
-  },
-);
-
-test("gives each of a view's files only the range of its own lines", () => {
-  expect(rangeIn({ file: 1, hunk: 2, first: 3, last: 4 }, 1)).toStrictEqual({
-    file: 1,
-    hunk: 2,
-    first: 3,
-    last: 4,
-  });
-  expect(rangeIn({ file: 1, hunk: 2, first: 3, last: 4 }, 0)).toBeUndefined();
-  expect(rangeIn(undefined, 0)).toBeUndefined();
 });
 
 test("gives each of a file's hunks only the range of its own lines, as it is", () => {

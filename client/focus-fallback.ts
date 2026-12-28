@@ -45,8 +45,9 @@ function observing(element: PageElement, changed: () => void) {
 // move on, as from a comment to its lines, there. What's typed on as a text field goes so does nothing,
 // until whoever types it pauses. Not once focus has moved on from there itself, as to the rest of Paseo,
 // nor while an action runs or focus waits to move on, as back into a box under a line, which moves it on
-// in place of that, as fallsBack has it. A browser may not tell of focus leaving what's taken off the
-// page, so changes to what's in the panel are watched too.
+// in place of that, as fallsBack has it. A key that acts does nothing right after, as it was meant for
+// what's gone. A browser may not tell of focus leaving what's taken off the page, so changes to what's in
+// the panel are watched too.
 export function useFocusFallback(id: string, focus: KeyboardFocus, controls: Controls): void {
   const last = useRef<PageTarget>(undefined);
   const box = useContext(BoxFocusContext);
@@ -73,6 +74,8 @@ export function useFocusFallback(id: string, focus: KeyboardFocus, controls: Con
       if (!moveOnFrom(gone, focusedElement)) {
         focus.toSidebar("fallback");
       }
+
+      controls.onChanged();
     }
   });
 

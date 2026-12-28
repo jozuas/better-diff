@@ -1,11 +1,14 @@
 // Stryker disable all: this module imports react-native, which Vitest can't load.
-import { useEffect } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 
+import type { Controls } from "./actions";
 import { takesText } from "./key-events";
+import type { Unchanged } from "./lines";
+import { shownFileOf } from "./place";
 import type { ViewPage } from "./place";
 import { focusedId, unfocusedId } from "./selection";
-import { afterRender, offsetIn, scrollBy, useLatest } from "./web";
+import { afterRender, KeptPlaceContext, offsetIn, scrollBy, useLatest } from "./web";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 interface PageMoveEvent {
@@ -156,4 +159,28 @@ export function useMoved(id: string, listener: () => void): void {
       document.removeEventListener("focusout", hearFocus, true);
     };
   }, [id, latest]);
+}
+
+// Has the view keep the places of the lines it shows of the file at the path, at the container, and
+// settle, keeping its place, each time it renders, with whether an action is running.
+export function useKeptLines(
+  path: string,
+  hunks: Parameters<typeof shownFileOf>[1],
+  unchanged: Unchanged,
+  container: string,
+  controls: Controls,
+): void {
+  const kept = useContext(KeptPlaceContext);
+  const busy = useSyncExternalStore(controls.subscribe, () => controls.state().busy);
+
+  const lines = useMemo(
+    () => shownFileOf(path, hunks, unchanged, container),
+    [path, hunks, unchanged, container],
+  );
+
+  useLayoutEffect(() => kept.show(container, lines), [kept, container, lines]);
+
+  useLayoutEffect(() => {
+    kept.settle(busy);
+  });
 }

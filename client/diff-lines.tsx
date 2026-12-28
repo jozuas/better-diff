@@ -19,7 +19,7 @@ import { FindContext } from "./find-store";
 import { Block } from "./line-block";
 import type { ChangedText, FoundText, IdOf, Selected } from "./line-block";
 import type { Cursor } from "./line-cursor";
-import { lineKey, numberLines } from "./lines";
+import { lineKeys, numberLines } from "./lines";
 import type { NumberedLine } from "./lines";
 import { markedLines } from "./marked-lines";
 import type { PointedHunk, PointedLine } from "./pointed";
@@ -54,6 +54,8 @@ function useFoundLines(container: string, section: number): FoundLines {
 
 interface LinesProps {
   lines: NumberedLine[];
+  // Where in the old version what they're told apart by counts from, as lineKeys has it.
+  from?: number;
   idOf: IdOf;
   selected: Selected;
   // Undefined for an inline view.
@@ -84,6 +86,7 @@ const nothingOver: ReadonlyMap<number, ReactElement> = new Map();
 // blocks, which the one under it is told apart by, as lines show or go above both.
 function Lines({
   lines,
+  from,
   idOf,
   selected,
   focus,
@@ -101,6 +104,7 @@ function Lines({
     [lines, partners, focus],
   );
 
+  const keys = useMemo(() => lineKeys(lines, from), [lines, from]);
   const rows = sideBySide?.rows.length ?? lines.length;
 
   return blocksOfRows(rows, rowsPerBlock, [...over.keys()]).map((block) => (
@@ -108,6 +112,7 @@ function Lines({
       {over.get(block.start)}
       <Block
         lines={lines}
+        keys={keys}
         sideBySide={sideBySide}
         start={block.start}
         end={block.end}
@@ -197,6 +202,7 @@ function LinesOfHunk({
     >
       <Lines
         lines={lines}
+        from={hunk.oldStart}
         idOf={(line, focused) => lineId(container, index, line.index, focused)}
         selected={(line, side) => isSelected(selection, index, line, side)}
         focus={focus}
@@ -269,7 +275,7 @@ function LinesOutsideHunks({
     over.map((fold): [number, ReactElement] => [
       fold.index,
       <FoldBar
-        key={lineKey(fold.line)}
+        key={fold.line.oldNumber}
         path={path}
         fold={fold}
         onUnfold={onUnfold}

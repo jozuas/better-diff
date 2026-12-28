@@ -20,6 +20,7 @@ import { useBarFocus } from "./bar-focus";
 import { barLabel, countsOf } from "./counts";
 import { diffHintsIn } from "./diff-hints";
 import { fileBar, KeyboardFocusContext } from "./focus";
+import { useMovesOnInView } from "./focus-return";
 import { FontSizesContext } from "./fonts";
 import { statusOf } from "./groups";
 import type { OpenFile } from "./groups";
@@ -119,8 +120,9 @@ function LineCounts({ diff, styles }: LineCountsProps): ReactElement | null {
 
 interface FileBarProps {
   file: OpenFile;
-  // Its index among the view's files.
+  // Its index among the view's files, and the view, where it shows others too.
   index: number;
+  view?: string;
   // Undefined until it's read, or if it can't be.
   diff: Diff | undefined;
   // At least as tall as this, with what it shows in its middle.
@@ -240,7 +242,7 @@ function FileActions({
 // shown. Keys move focus to the bar itself, and in it move focus on through the view's bars, or
 // back to its file's row, run its file's actions, mark it as reviewed, and show a diff the view
 // doesn't. Once an action runs with focus in it, focus moves on to the first hunk of the file that
-// takes its place.
+// takes its place, and in a view of several, once the file leaves it otherwise.
 export function FileBar(props: FileBarProps): ReactElement {
   const { file, index, diff, minHeight, onHeight, onRun, onShow } = props;
   const { reviewed, folded, controls, theme } = props;
@@ -264,6 +266,7 @@ export function FileBar(props: FileBarProps): ReactElement {
 
   useShownDiff(file, diff);
   useFileFocus(props, header, onShow);
+  useMovesOnInView(id, props.view, index);
   useInsetFocusRing(id);
   useCommands(id, "bar", (command, own) =>
     barCommand(command, own, fileBarKeys(file, index, bar, props), focus, controls),
