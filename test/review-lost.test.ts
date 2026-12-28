@@ -19,7 +19,7 @@ type Step = { on: number } & (
   | { does: "connect"; network: Parameters<Device["connect"]>[0] }
   | { does: "mark" | "unmark"; path: string }
   | { does: "reload"; arrives: boolean }
-  | { does: "arrive" | "hear" }
+  | { does: "arrive" | "hear" | "hide" }
 );
 
 beforeEach(() => {
@@ -100,6 +100,10 @@ function step(devices: number, ...more: Doing["kind"][]): fc.Arbitrary<Step> {
     {
       weight: 1,
       arbitrary: fc.record({ on, does: fc.constant("reload" as const), arrives: fc.boolean() }),
+    },
+    {
+      weight: 1,
+      arbitrary: fc.record({ on, does: fc.constant("hide" as const) }),
     },
     {
       weight: 4,

@@ -6,7 +6,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { Metadata } from "../shared/kept-review";
 import type { Toasted } from "./posting-told";
 import { useLatest } from "./web";
-import { usePageHide } from "./window-events";
+import { usePageHidden, usePageHide } from "./window-events";
 import type { Writing } from "./writing";
 
 interface KeptWritesProps<Value, Change> {
@@ -25,7 +25,7 @@ interface KeptWritesProps<Value, Change> {
 
 // What a workspace keeps as its views write it, in its metadata, which Paseo tells each of the host's
 // clients of: what the view shows of it, with what it's changed, first sending what the workspace's
-// views left as their pages went away, and leaving what isn't kept yet as this one does.
+// views left as their pages went away, and leaving what isn't kept yet as this one does, or is hidden.
 export function KeptWrites<Value, Change>({
   workspace,
   writing,
@@ -61,6 +61,7 @@ export function KeptWrites<Value, Change>({
   }, [writing]);
 
   usePageHide(writing.leave);
+  usePageHidden(writing.leave);
 
   return <>{children(shown)}</>;
 }

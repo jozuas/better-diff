@@ -5,7 +5,7 @@ import { Platform } from "react-native";
 import type { PageStorage } from "./left-writes";
 import { useLatest } from "./web";
 
-type WindowEvent = "focus" | "pagehide";
+type WindowEvent = "focus" | "pagehide" | "visibilitychange";
 
 // This plugin typechecks without the DOM library. Declare only what this module uses.
 declare const window: {
@@ -13,6 +13,8 @@ declare const window: {
   removeEventListener: (type: WindowEvent, listener: () => void) => void;
   readonly localStorage: PageStorage;
 };
+
+declare const document: { readonly visibilityState: "visible" | "hidden" };
 
 // Calls the latest listener whenever the app's window has the event, while the caller is mounted.
 // Only on the web, where the desktop app runs.
@@ -46,6 +48,16 @@ export function useWindowFocus(listener: () => void): void {
 // caller is mounted.
 export function usePageHide(listener: () => void): void {
   useWindowEvent("pagehide", listener);
+}
+
+// Calls the latest listener as the page is hidden, as behind another tab or app, while the caller is
+// mounted: one that's hidden can end without going away first, as a phone ends an app it needs room for.
+export function usePageHidden(listener: () => void): void {
+  useWindowEvent("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      listener();
+    }
+  });
 }
 
 const nowhere: PageStorage = {

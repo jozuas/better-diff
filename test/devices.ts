@@ -38,6 +38,8 @@ export interface Device {
   // Lets the oldest of what it's sent arrive, or has it hear the oldest of what the host told it.
   arrive: () => void;
   hear: () => void;
+  // Hides its page, as behind another.
+  hide: () => void;
   // Reloads its page, once what it sent has arrived, or never will.
   reload: (arrives: boolean) => void;
   // Whether nothing's on its way.
@@ -138,6 +140,11 @@ function deviceOn(
 
   let page = opened();
 
+  function hide(): void {
+    page.review.leave();
+    page.replies.leave();
+  }
+
   host.watch("w", (metadata) => {
     if (network === "up") {
       page.told.push(metadata);
@@ -171,9 +178,9 @@ function deviceOn(
         page.replies.told(repliesToldIn(metadata, page.replies.writer));
       }
     },
+    hide,
     reload: (arrives) => {
-      page.review.leave();
-      page.replies.leave();
+      hide();
 
       for (const arrive of page.sent.splice(0)) {
         arrive(arrives);

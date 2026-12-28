@@ -93,6 +93,43 @@ test("a comment made and a message typed just before Paseo reloads stay, though 
   await expect(messageBox(await openReview(page, 2))).toHaveValue("Fix these.");
 });
 
+test("a comment made and a message typed before Paseo's hidden, as behind another app, stay, though it ends there without a word, and what's sent of them never reaches the host", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeA(repository);
+
+  const lose = await loseChanges(page);
+
+  // Once the page ends, nothing in it hears that it goes away.
+  await page.addInitScript(`
+    for (const type of ["pagehide", "visibilitychange"]) {
+      window.addEventListener(type, (event) => {
+        if (window.ends) {
+          event.stopImmediatePropagation();
+        }
+      }, true);
+    }
+  `);
+  await app.openPanel();
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await comment(page, "BRAVO", "Why uppercase?");
+  lose();
+  await comment(page, "delta", "And this?");
+  await messageBox(await openReview(page, 2)).fill("Fix these.");
+  await page.evaluate(`
+    Object.defineProperty(document, "visibilityState", { value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+    window.ends = true;
+  `);
+  await page.reload();
+
+  await expect(pending(page, "Why uppercase?")).toBeVisible();
+  await expect(pending(page, "And this?")).toBeVisible();
+  await expect(messageBox(await openReview(page, 2))).toHaveValue("Fix these.");
+});
+
 test("pending comments and the review's message show on the host's other clients, where a comment made or deleted on one shows at once", async ({
   app,
   page,
