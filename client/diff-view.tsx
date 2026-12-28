@@ -2,7 +2,6 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { memo, useContext, useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text } from "react-native";
 
 import type { Controls } from "./actions";
 import { CommitBar, RangeBar, SinceReviewBar } from "./commit-bar";
@@ -13,15 +12,14 @@ import { DiffQueries } from "./diff-queries";
 import type { DiffQueriesOf } from "./diff-queries";
 import type { Layout } from "./diff-style";
 import { FileDiff } from "./file-diff";
-import { FontSizesContext } from "./fonts";
 import { GroupDiff } from "./group-diff";
 import type { Open, OpenFile } from "./groups";
+import { Hint, NothingOpen } from "./nothing-open";
 import { openInView } from "./opened";
 import type { CommittedShown } from "./opened";
 import { emptyText, PullApartContext } from "./pull-apart";
 import { BranchBar } from "./pull-overview";
 import { DiffedBetweenContext } from "./review-context";
-import { ButtonRoomContext } from "./sidebar-look";
 import { SinceReviewContext } from "./since-review";
 import type { Selected } from "./tab-state";
 import { viewOf } from "./views";
@@ -61,32 +59,6 @@ function ReadAhead({ query, open, next }: ReadAheadProps): null {
   }, [queryClient, query, read, next]);
 
   return null;
-}
-
-interface HintProps {
-  text: string;
-  theme: PluginTheme;
-}
-
-// What shows in place of a diff.
-function Hint({ text, theme }: HintProps): ReactElement {
-  const fonts = useContext(FontSizesContext);
-  const room = useContext(ButtonRoomContext);
-
-  const styles = useMemo(
-    () =>
-      StyleSheet.create({
-        hint: {
-          padding: 16,
-          paddingLeft: 16 + room,
-          fontSize: fonts.text,
-          color: theme.colors.foregroundMuted,
-        },
-      }),
-    [theme, fonts, room],
-  );
-
-  return <Text style={styles.hint}>{text}</Text>;
 }
 
 interface AboveProps {
@@ -343,7 +315,7 @@ function ViewOfDiff({
   const now = useOpenInView(open, { committed: shown.committed, selected });
 
   return now === undefined ? (
-    <Hint text={placeholder} theme={shown.theme} />
+    <NothingOpen text={placeholder} controls={shown.controls} theme={shown.theme} />
   ) : (
     <SinceReviewContext value={shown.committed?.reviewed}>
       <DiffedBetweenContext value={diffedBetween(shown.committed)}>

@@ -132,12 +132,12 @@ export function holdsFocus(id: string): boolean {
 
 // Once the caller renders, and no action is `busy`, moves focus to the hunk the panel's keyboard
 // focus holds the place of, if nothing has focus, as once the hunk an action ran on with focus in
-// its bar is gone.
-export function useSettledFocus(busy: boolean): void {
+// its bar is gone, or to the sidebar, in a view that `isEmpty`, where an action left nothing to show.
+export function useSettledFocus(busy: boolean, isEmpty = false): void {
   const focus = useContext(KeyboardFocusContext);
 
   useLayoutEffect(() => {
-    focus.settle(busy, nothingFocused());
+    focus.settle(busy, nothingFocused(), isEmpty);
   });
 }
 

@@ -121,7 +121,6 @@ export function keyboardFocus(): KeyboardFocus {
   }
 
   const rows = rowFocus(abandon);
-  const { isHeld, ...place } = placeFocus(stops, abandon);
 
   function ofFile(file: OpenFile): Stop[] {
     return inOrder(stops).filter((stop) => sameFile(stop.file, file));
@@ -256,6 +255,22 @@ export function keyboardFocus(): KeyboardFocus {
     toInto({ bar: "first", group, shows, isCrossing });
   }
 
+  const tabs = tabFocus({
+    toFilter: rows.toFilter,
+    toRow: rows.toRow,
+    toDraft: () => {
+      stayOnComment("draft");
+    },
+    toFirst: () => {
+      toGroup();
+    },
+    abandon,
+  });
+
+  const { isHeld, ...place } = placeFocus(stops, abandon, () => {
+    tabs.toSidebar("fallback");
+  });
+
   return {
     ...rows,
     ...place,
@@ -271,17 +286,7 @@ export function keyboardFocus(): KeyboardFocus {
       return remove;
     },
     addCrossing: () => added(crossings, {}),
-    ...tabFocus({
-      toFilter: rows.toFilter,
-      toRow: rows.toRow,
-      toDraft: () => {
-        stayOnComment("draft");
-      },
-      toFirst: () => {
-        toGroup();
-      },
-      abandon,
-    }),
+    ...tabs,
     toFile: (file, open) => {
       const target = entry(file);
 

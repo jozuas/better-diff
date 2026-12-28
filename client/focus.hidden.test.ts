@@ -1,33 +1,7 @@
 import { expect, test } from "vitest";
 
-import { recorded, shown } from "../test/keyboard-focus";
+import { addSidebar, recorded, shown } from "../test/keyboard-focus";
 import { fileBar, modeBar } from "./focus";
-import type { SidebarTab } from "./tab-state";
-
-// Has the sidebar show the tab, Files unless it's given, hidden or not, with what's done to it recorded.
-function addSidebar(
-  focus: ReturnType<typeof recorded>["focus"],
-  done: string[],
-  tab: SidebarTab = "files",
-  hidden = true,
-): void {
-  focus.addSidebar({
-    tab,
-    hidden,
-    toOpen: () => {
-      done.push(`open in ${tab}`);
-    },
-    toListed: (key) => {
-      done.push(`listed ${key}`);
-    },
-    toButton: () => {
-      done.push("button");
-    },
-    show: () => {
-      done.push("show the sidebar");
-    },
-  });
-}
 
 test("while the sidebar is hidden, an arrow pressed where keys act on nothing moves focus to the first hunk of the view's first file, or its bar if it has none, and shows it", () => {
   const withHunks = recorded();

@@ -4,6 +4,7 @@ import { fileBar, keyboardFocus } from "../client/focus";
 import type { BarAt, KeyboardFocus } from "../client/focus";
 import { overDiffs } from "../client/focus-stops";
 import type { GroupName } from "../client/groups";
+import type { SidebarTab } from "../client/tab-state";
 
 // A bar of a diff, as the panel's keyboard focus has it.
 type Stop = Parameters<KeyboardFocus["addStop"]>[0];
@@ -67,6 +68,31 @@ export function recorded(): Recorded {
   }
 
   return { done, focus, stop, add, addOver, named };
+}
+
+// Has the sidebar show the tab, Files unless it's given, hidden or not, with what's done to it recorded.
+export function addSidebar(
+  focus: KeyboardFocus,
+  done: string[],
+  tab: SidebarTab = "files",
+  hidden = true,
+): void {
+  focus.addSidebar({
+    tab,
+    hidden,
+    toOpen: () => {
+      done.push(`open in ${tab}`);
+    },
+    toListed: (key) => {
+      done.push(`listed ${key}`);
+    },
+    toButton: () => {
+      done.push("button");
+    },
+    show: () => {
+      done.push("show the sidebar");
+    },
+  });
 }
 
 // Has the view open the file the sidebar lists after a file, "next", or before it, "previous", as

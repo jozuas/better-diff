@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { crossing, recorded } from "../test/keyboard-focus";
+import { addSidebar, crossing, recorded } from "../test/keyboard-focus";
 import { fileBar, modeBar } from "./focus";
 import type { BarAt, KeyboardFocus } from "./focus";
 import { fallsBack } from "./focus-held";
@@ -123,6 +123,28 @@ test("the place stays held while the view shows no hunk, nor bar of a file shown
   focus.settle(false, true);
 
   expect(done).toStrictEqual(["focus 0,0"]);
+});
+
+test("once an action leaves the view empty, focus moves to the sidebar, and only once the action's done, with nothing having focus", () => {
+  const { done, focus, add } = recorded();
+
+  addSidebar(focus, done, "files", false);
+  actedOn(focus, add)([[0, 0]], [0, 0]);
+  focus.settle(false, true);
+  focus.settle(true, true, true);
+
+  expect(done).toStrictEqual([]);
+
+  focus.settle(false, true, true);
+  focus.settle(false, true, true);
+
+  expect(done).toStrictEqual(["open in files"]);
+
+  focus.hold([0, 0]);
+  focus.settle(false, false, true);
+
+  expect(focus.waiting()).toBe(false);
+  expect(done).toStrictEqual(["open in files"]);
 });
 
 test("focus moves nowhere without a place held", () => {

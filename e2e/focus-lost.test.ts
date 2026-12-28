@@ -10,15 +10,16 @@ import {
   comparisonBar,
   emptyCommits,
   pickerField,
+  saying,
   shortOf,
   showTab,
   sidebarTab,
   uncommittedRow,
 } from "./commits";
 import { expect, test } from "./fixtures";
-import { heading, hunkBar } from "./keyboard";
+import { heading, headingOf, hunkBar } from "./keyboard";
 import { hold } from "./messages";
-import { button } from "./panel";
+import { button, openFile } from "./panel";
 import { pluginId } from "./paseo";
 
 // The branch's history and the state of the worktree and the index, which no key here changes.
@@ -213,6 +214,37 @@ test("focus on a commit's row that → is to move into the diff of, once R swaps
   await expect(commitRow(page, "COMMITS (2)", "Change a.txt")).toHaveCount(0);
   await expect(recentHeading(page)).toBeFocused();
   expect(state(repository)).toBe(before);
+});
+
+// Discards the file's hunk with its keys, from its bar.
+async function discardByKey(page: Page, path: string): Promise<void> {
+  await hunkBar(page, path).focus();
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+}
+
+test("once an action from the diff leaves the view nothing to show, focus moves to the open group's heading, or with nothing open, to the Files tab, so keys still act", async ({
+  app,
+  page,
+  repository,
+}) => {
+  branchOff(repository);
+  commitFile(repository, "a.txt", "committed a\n");
+  writeFile(repository, "a.txt", "changed a\n");
+
+  await app.openPanel();
+  await heading(page, "MODIFIED FILES (1)").click();
+  await discardByKey(page, "a.txt");
+
+  await expect(headingOf(page, "MODIFIED FILES")).toBeFocused();
+  await expect(hunkBar(page, "a.txt")).toBeHidden();
+
+  writeFile(repository, "a.txt", "changed again\n");
+  await openFile(page, "MODIFIED FILES (1)", "a.txt");
+  await discardByKey(page, "a.txt");
+
+  await expect(saying(page, "No uncommitted changes")).toBeVisible();
+  await expect(sidebarTab(page, "Files")).toBeFocused();
 });
 
 test("after a click on one of the sidebar's tabs, or on Swap, an arrow moves focus to what's selected in Commits", async ({

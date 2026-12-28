@@ -210,7 +210,7 @@ function GroupFiles({
 
   useKeptStarts(files, view, { id: over, shows: above !== undefined }, busy);
   useLeftOutFiles(view, files.length, left);
-  useSettledFocus(busy);
+  useSettledFocus(busy, files.length === 0);
   useFocusOnPress(view, view, focus);
 
   const listed = files.map(({ path }) => path);

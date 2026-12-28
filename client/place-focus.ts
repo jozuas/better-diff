@@ -12,17 +12,19 @@ export interface PlaceFocus {
   hold: (at: BarAt) => void;
   // Once no action is `busy` and the view shows a hunk or a bar to move focus to, moves focus to the
   // one in the place held, or the last, if nothing has focus, as once the bar of what the action
-  // ran on is gone, and lets go of the place.
-  settle: (busy: boolean, unfocused: boolean) => void;
+  // ran on is gone, and lets go of the place. In a view that `isEmpty`, and so never shows any, as once
+  // the action left no changes, moves it to the sidebar.
+  settle: (busy: boolean, unfocused: boolean, isEmpty?: boolean) => void;
   // Moves focus at once to the first such one at the place or after it, or the last, if there's one.
   toPlace: (at: BarAt) => void;
 }
 
 // Among the bars the view shows. Has `abandon` give up moving focus anywhere else first, as it moves at
-// once.
+// once, and `toSidebar` move it there.
 export function placeFocus(
   stops: ReadonlySet<Stop>,
   abandon: () => void,
+  toSidebar: () => void,
 ): PlaceFocus & { isHeld: () => boolean } {
   // The index of the place held among the landings, while one is.
   let held: number | undefined;
@@ -35,15 +37,16 @@ export function placeFocus(
     hold: (at) => {
       held = landed().filter((stop) => compared(stop.at, at) < 0).length;
     },
-    settle: (busy, unfocused) => {
+    settle: (busy, unfocused, isEmpty = false) => {
       const shown = landed();
+      const sidebar = isEmpty ? { focus: toSidebar } : undefined;
 
       held = settled(
         held,
         { busy, unfocused },
         {
           // The one in the place held, or the last, while the view shows any.
-          find: (index) => shown.at(Math.min(index, shown.length - 1)),
+          find: (index) => shown.at(Math.min(index, shown.length - 1)) ?? sidebar,
           land: (stop) => {
             stop.focus();
           },
