@@ -59,7 +59,7 @@ const authorizing = /x-github-sso:.*url=(?<url>[^;\s]+)/iu;
 
 // That page, where it's one of GitHub's own, or of the host's.
 function pageToAuthorize(headers: string, host: string): string | undefined {
-  const url = authorizing.exec(headers)?.groups?.["url"];
+  const { url } = authorizing.exec(headers)?.groups ?? {};
 
   return url !== undefined && ["github.com", host].some((its) => url.startsWith(`https://${its}/`))
     ? url

@@ -1,10 +1,13 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
 import { threadPlacesRpc } from "../shared/pull-threads";
 import type { FileChanged, ThreadPosition } from "../shared/pull-threads";
 import { fileVersionsRpc } from "../shared/snapshots";
-import { commit, hashOf } from "../test/commits";
+import { commit } from "../test/commits";
 import { filePath } from "../test/file-names";
 import { lines, pulled, put } from "../test/pulled";
 import { inRepository, runGit, timeout, writeFile } from "../test/repository";
@@ -152,11 +155,27 @@ test("a file that's changed in commits the pull request has too isn't said to ha
     await expect(
       filesOf(
         repository,
-        { base: hashOf(repository, "HEAD"), head: "1".repeat(40) },
-        [{ ...onRight(1), isFile: true }],
+        { base, head: "1".repeat(40) },
+        [{ ...onRight(1), now: null, made: { commit: base, line: 1, start: null } }],
         "100644 aaaa",
       ),
     ).resolves.toStrictEqual([undefined]);
+  });
+});
+
+test("the worktree is kept as it is now, to tell whether a thread's file has changed, only where one was a version", async () => {
+  await inRepository(async (repository) => {
+    const pull = pulled(repository, { [path]: lines(9) }, { [path]: lines(8) });
+    const threads = [onRight(1), onRight(12)];
+    const kept = join(repository, ".git/better-diff");
+
+    await filesOf(repository, pull, threads);
+
+    expect(existsSync(kept)).toBe(false);
+
+    await filesOf(repository, pull, threads, "100644 aaaa");
+
+    expect(existsSync(kept)).toBe(true);
   });
 });
 

@@ -23,6 +23,7 @@ export async function keepPostedFrom(directory: string, review: string): Promise
 
 // The commit HEAD was at as the review with GitHub's ID was last posted from the worktree, if it was.
 export async function postedFrom(directory: string, review: string): Promise<string | undefined> {
+  // Stryker disable next-line StringLiteral: no review has the ID that's there instead.
   const list = await readFile(await listIn(directory), "utf8").catch(() => "");
   const posted = list.split("\n").map((line) => line.split(" "));
 
