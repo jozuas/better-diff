@@ -153,6 +153,13 @@ test("a comment on a line outside the hunks leaves the rest of its run shown onc
   await expect(line(page, "a 53")).toBeVisible();
   await expectBetween(page, "Update this too", "a 50", "a 51");
 
+  await countOn(page, 1, 43).click();
+
+  await expect(line(page, "a 54")).toHaveCount(1);
+  await expect(line(page, "a 96")).toHaveCount(1);
+  await expect(counts(page)).toHaveCount(2);
+
+  // With those shown, there's enough under the line for the view to scroll it back to where it was.
   await countOver(page, 47, 46).scrollIntoViewIfNeeded();
 
   const before = await box(line(page, "a 50"));
@@ -160,17 +167,11 @@ test("a comment on a line outside the hunks leaves the rest of its run shown onc
   await countOver(page, 47, 46).click();
 
   await expect(line(page, "a 46")).toBeInViewport();
-  await expect(counts(page)).toHaveCount(2);
+  await expect(counts(page)).toHaveCount(1);
 
   const after = await box(line(page, "a 50"));
 
   expect(after.y).toBe(before.y);
-
-  await countOn(page, 1, 43).click();
-
-  await expect(line(page, "a 54")).toHaveCount(1);
-  await expect(line(page, "a 96")).toHaveCount(1);
-  await expect(counts(page)).toHaveCount(1);
 });
 
 test("showing only the hunks again leaves a line commented on outside them, with three either side, and nothing hides those: E does nothing once they're all that shows over a hunk", async ({
