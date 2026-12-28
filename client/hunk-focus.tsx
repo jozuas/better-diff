@@ -8,6 +8,7 @@ import { KeyboardFocusContext } from "./focus";
 import type { HunkEnd } from "./focus";
 import { useMovesOn } from "./focus-return";
 import type { OpenFile } from "./groups";
+import { focusInSight } from "./in-sight";
 import type { Cursor } from "./line-cursor";
 import { rectOf, useLatest } from "./web";
 
@@ -69,6 +70,7 @@ export function HunkFocus({
         show: () => {
           onShow(index, rectOf(nativeID).height);
         },
+        focusInSight: () => focusInSight(nativeID),
         enter: (end) => {
           latest.current.enter(end);
         },

@@ -9,6 +9,7 @@ import {
   heard,
   isHeldEnter,
   restMark,
+  scrollsView,
   startsText,
   takesText,
 } from "./key-events";
@@ -199,6 +200,32 @@ test("a space starts text but on what it presses, a button or a menu's item", ()
   expect(
     [null, plain.target, heading, ...pressable].map((target) => startsText(keyed(" ", { target }))),
   ).toStrictEqual([true, true, true, false, false]);
+});
+
+test("the keys the browser scrolls a view by scroll it, as do those that show another match, but a space that presses what has focus", () => {
+  const button = { target: { tagName: "BUTTON" } };
+
+  expect(
+    [
+      keyed(" "),
+      keyed(" ", { shiftKey: true }),
+      keyed("PageDown", button),
+      keyed("PageUp"),
+      keyed("Home"),
+      keyed("End"),
+      keyed("F3"),
+      keyed("F3", { shiftKey: true }),
+    ].map((event) => scrollsView(event, false)),
+  ).toStrictEqual(Array.from({ length: 8 }, () => true));
+  expect(
+    [
+      keyed(" ", button),
+      keyed("End", { ctrlKey: true }),
+      keyed("ArrowDown"),
+      keyed("m"),
+      keyed("/"),
+    ].map((event) => scrollsView(event, false)),
+  ).toStrictEqual([false, false, false, false, false]);
 });
 
 test("a key held down is handled without running its command, and one that gives none isn't", () => {

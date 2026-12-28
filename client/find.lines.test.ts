@@ -8,8 +8,13 @@ import type { FindableFile, LinePage } from "./find";
 import type { Unchanged } from "./lines";
 import { shownFileOf } from "./place";
 
-// What a fake page is asked to do: show a line, or render the entire file's lines around one.
-type PageEvent = ["reveal", string, number] | ["around", number, string];
+// What a fake page is asked to do: show a line, render the entire file's lines around one, or move
+// focus to a hunk's line, or near a hunk.
+type PageEvent =
+  | ["reveal", string, number]
+  | ["around", number, string]
+  | ["enter", number, number]
+  | ["near", number];
 
 // The diff's lines as a file the find bar finds in, on a page that has the lines at the ids, at
 // their offsets, and what the page is asked to do.
@@ -40,6 +45,12 @@ function onPage(
     now: () => ({ unchanged, margin }),
     showAround: (line, id) => {
       events.push(["around", line, id]);
+    },
+    onEnter: (hunk, line) => {
+      events.push(["enter", hunk, line]);
+    },
+    onNear: (hunk) => {
+      events.push(["near", hunk]);
     },
     page,
   });
@@ -150,6 +161,28 @@ test("a line of a diff is in view as the page shows it whole, below the bars stu
   );
 });
 
+test("a line of a hunk takes focus itself, and an unchanged one has it move near the hunk it's after, or before the first, near that", () => {
+  const { file, events } = onPage([], { before: [], after: [] }, new Map(), 0);
+
+  for (const [section, line] of [
+    [1, 0],
+    [3, 2],
+    [0, 4],
+    [2, 1],
+    [4, 0],
+  ] as const) {
+    file.enter(section, line);
+  }
+
+  expect(events).toStrictEqual([
+    ["enter", 0, 0],
+    ["enter", 1, 2],
+    ["near", 0],
+    ["near", 0],
+    ["near", 1],
+  ]);
+});
+
 // The offsets the file gives the lines, by section and index, where it gives any.
 function offsetsOf(file: FindableFile, lines: readonly [number, number][]): number[] {
   return lines.flatMap(([section, line]) => file.offsetOf(section, line) ?? []);
@@ -201,6 +234,7 @@ test("a diff's lines are a file the find bar finds in, at its index in its view,
   expect(collapsed.inView(0, 0)).toBe(false);
   expect(() => {
     collapsed.reveal(0, 0);
+    collapsed.enter(0, 0);
   }).not.toThrow();
 });
 

@@ -15,6 +15,7 @@ import { useMovesOnInView } from "./focus-return";
 import { FontSizesContext } from "./fonts";
 import type { OpenFile } from "./groups";
 import { ListShownContext } from "./hint-store";
+import { focusInSight } from "./in-sight";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import { markingText, MarksContext } from "./marks";
@@ -127,8 +128,9 @@ export function ModeBar({
         show: () => {
           show.current(fileIndex);
         },
+        focusInSight: () => focusInSight(id),
       }),
-    [focus, group, path, fileIndex, show],
+    [focus, group, path, fileIndex, show, id],
   );
 
   useMovesOnInView(id, view, fileIndex);

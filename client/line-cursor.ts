@@ -42,6 +42,19 @@ export function firstChanged(kinds: readonly Kind[], sideBySide: boolean): Curso
   return at(line, kinds[line] === "removed" ? "old" : "new");
 }
 
+// A hunk's lines' kinds, or none without the hunk.
+export function kindsOf(hunk: { lines: readonly { kind: Kind }[] } | undefined): Kind[] {
+  return (hunk?.lines ?? []).map(({ kind }) => kind);
+}
+
+// Just the line, at its index in the hunk, side by side on the side where that shows it, or else on the
+// other.
+export function onLine(kinds: readonly Kind[], line: number, side: Side | undefined): Cursor {
+  const other = side === "old" ? "new" : "old";
+
+  return at(line, side === undefined || linesOn(kinds, side).includes(line) ? side : other);
+}
+
 // The hunk's first line on the side, or its last.
 export function atEnd(
   kinds: readonly Kind[],

@@ -339,6 +339,7 @@ function BarOfHunk(props: HunkBarProps): ReactElement {
       <HunkHints
         focused={focused}
         at={[fileIndex, index]}
+        bar={id}
         bars={{ hunk: hunkBar, lines: barOver(selection), file: fileBar }}
         {...props}
       />

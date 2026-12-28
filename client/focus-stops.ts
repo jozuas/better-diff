@@ -25,6 +25,8 @@ export interface Stop extends Focusable {
   at: BarAt;
   // Scrolls the view to show the bar's hunk, or file, from its start.
   show: () => void;
+  // Moves focus to it where it's in sight, without scrolling the view, and says whether it is.
+  focusInSight: () => boolean;
   // A hunk's bar's: selects the hunk's first line, or its last, and shows it.
   enter?: (end: HunkEnd) => void;
   // A file's bar's, once its diff shows without hunks, as a binary file's does: focus moves on to it

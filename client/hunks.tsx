@@ -237,6 +237,7 @@ function HunksShown({
   const { shownDiff, file: commented, shown: runs, window, showAround, unchanged, known } = around;
   const pointed = useMemo(() => pointedHunk(), []);
   const requests = useMemo(() => barRequests(), []);
+  const focus = useFocus(sideBySide);
 
   const container = fileId(view, fileIndex);
   const bars = useBarActions(container, { around, onHunkRun, view, fileIndex, barsBelow });
@@ -249,10 +250,11 @@ function HunksShown({
     hunks: shownDiff.hunks,
     unchanged,
     showAround,
+    requests,
+    side: focus?.side,
     margin: () => (barsBelow ?? 0) + bars.barHeight(),
   });
 
-  const focus = useFocus(sideBySide);
   const range = useStillSelected(selection, fileIndex, known.hunks, focus);
 
   // The highest the view shows lines from: under its file's bar, while that stays at its top, and

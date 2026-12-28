@@ -8,6 +8,7 @@ import { KeyboardFocusContext } from "./focus";
 import type { BarAt } from "./focus";
 import type { OpenFile } from "./groups";
 import { ListShownContext } from "./hint-store";
+import { isTallerThanView } from "./in-sight";
 import type { Hint } from "./key-hints";
 import { Hinted } from "./key-strip";
 import { reachOf } from "./line-cursor";
@@ -24,8 +25,13 @@ interface HunkHintsProps {
   hunk: Parameters<typeof numberLines>[0];
   // Its file, with how the review numbers its lines, or undefined while they can't be commented on.
   commented: NumberedFile | undefined;
-  // Where its bar is, and the lines selected in it, if any.
+  // Where its bar is, that bar and the view, by their ids, and how far below the view's top the bar
+  // stays, under its file's, if it does.
   at: BarAt;
+  bar: string;
+  view: string;
+  stuckBelow: number | undefined;
+  // The lines selected in it, if any.
   selection: LineRange | undefined;
   // Its actions, those of its lines selected, while it has any, and its file's.
   bars: { hunk: Bar; lines: Bar | undefined; file: Bar | undefined };
@@ -39,19 +45,9 @@ interface HunkHintsProps {
 }
 
 // A hunk's bar's hints, or its selected lines' while it has any.
-export function HunkHints({
-  focused,
-  hunk,
-  commented,
-  at,
-  selection,
-  bars,
-  unchanged,
-  unchangedShown,
-  hasUnchanged,
-  onReviewed,
-  file,
-}: HunkHintsProps): ReactElement {
+export function HunkHints(props: HunkHintsProps): ReactElement {
+  const { focused, hunk, commented, at, selection, bars, file } = props;
+  const { unchanged, unchangedShown, hasUnchanged, onReviewed } = props;
   const list = useContext(ListShownContext);
   const focus = useContext(KeyboardFocusContext);
   const { marked } = useContext(MarksContext);
@@ -85,7 +81,10 @@ export function HunkHints({
       focused={focused}
       hints={() =>
         bars.lines === undefined
-          ? diffHintsIn.hunkBar({ ...keys, part: bars.hunk }, onMac())
+          ? diffHintsIn.hunkBar(
+              { ...keys, part: bars.hunk, isTall: isTallerThanView(props) },
+              onMac(),
+            )
           : ofLines(bars.lines)
       }
     />

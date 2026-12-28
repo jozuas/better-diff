@@ -8,6 +8,7 @@ import {
   firstChanged,
   linesOn,
   moved,
+  onLine,
   rangeOf,
   reachOf,
   selectedCursor,
@@ -54,6 +55,20 @@ test("keys move into a hunk's lines at its first change, on its side side by sid
   expect(firstChanged(["context", "removed", "added"], true)).toStrictEqual(at(1, "old"));
   expect(firstChanged(["context", "added"], true)).toStrictEqual(at(1, "new"));
   expect(firstChanged(["context"], true)).toBeUndefined();
+});
+
+test("a line is on the side asked for where that shows it, else on the other, and inline on neither", () => {
+  fc.assert(
+    fc.property(kindsAndSide, fc.nat(19), ([kinds, side], line) => {
+      fc.pre(line < kinds.length);
+
+      const { side: found, ...rest } = onLine(kinds, line, side);
+
+      expect(rest).toStrictEqual({ anchor: line, head: line });
+      expect(linesOn(kinds, found)).toContain(line);
+      expect(found === side).toBe(linesOn(kinds, side).includes(line));
+    }),
+  );
 });
 
 test("a hunk's ends on a side are its first and last lines there, and it has none without lines there", () => {

@@ -10,6 +10,7 @@ import { focusInPlace } from "./focus-return";
 import { overDiffs } from "./focus-stops";
 import { followLink } from "./follow-link";
 import { ListShownContext } from "./hint-store";
+import { focusInSight } from "./in-sight";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import { partMark } from "./marked";
@@ -70,6 +71,7 @@ export function PartBox({
         show: () => {
           scrollIntoView(id);
         },
+        focusInSight: () => focusInSight(id),
       }),
     [focus, part, id],
   );

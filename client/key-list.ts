@@ -193,6 +193,15 @@ export const keyList: readonly KeySection[] = [
       },
     ],
   },
+  {
+    title: "Keys that scroll the diff",
+    info: "Once the bar with focus is scrolled out of sight, focus moves to the first one that shows",
+    lines: [
+      { place: "view", commands: ["pageDown"], does: "Read on, a page down" },
+      { place: "view", commands: ["pageUp"], does: "Go back up a page" },
+      { place: "view", commands: ["toStart", "toEnd"], does: "Go to the diff's start, or its end" },
+    ],
+  },
   { title: "Keys in a pull request's overview", lines: overviewKeyLines },
   {
     title: "Keys with lines selected",
@@ -278,7 +287,11 @@ export const keyList: readonly KeySection[] = [
         does: "Move to the next match, or the one before",
       },
       { place: "find", commands: ["matchCase"], does: "Match case, or stop matching it" },
-      { place: "find", commands: ["close"], does: "Close the find bar" },
+      {
+        place: "find",
+        commands: ["close"],
+        does: "Close the find bar, and move to the match it's at",
+      },
     ],
   },
   {

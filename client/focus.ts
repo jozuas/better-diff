@@ -3,7 +3,7 @@ import { createContext } from "react";
 import { added } from "./added";
 import { crossing, isInto, isListing, isOf, sameFile } from "./focus-into";
 import type { CommentKey, FileInto, Into, IntoBar, Pending, Showing } from "./focus-into";
-import { after, compared, inOrder, isHunk, moveTo, toComment } from "./focus-stops";
+import { after, compared, inOrder, isHunk, landings, moveTo, toComment } from "./focus-stops";
 import type { ShownComment, Stop } from "./focus-stops";
 import type { GroupName, Open, OpenFile } from "./groups";
 import { placeFocus } from "./place-focus";
@@ -90,6 +90,10 @@ export interface KeyboardFocus extends TabFocus, RowFocus, PlaceFocus {
   // Moves focus to the bar at the place, without scrolling the view to it, as once the pointer is
   // pressed on its hunk's lines.
   toBarAt: (at: BarAt) => void;
+  // Moves focus to what's in sight, without scrolling the view: near the place, where it's given, to the
+  // bar there, or its file's, and else to the first hunk's bar, or that of a file shown without any, or
+  // else to the first of its bars, whichever it is.
+  toSight: (near?: BarAt) => void;
   // Gives up moving focus to a file or group keys opened once it shows, as once the pointer is
   // pressed.
   abandon: () => void;
@@ -372,6 +376,13 @@ export function keyboardFocus(): KeyboardFocus {
       inOrder(stops)
         .find((stop) => compared(stop.at, at) === 0)
         ?.focus();
+    },
+    toSight: (near) => {
+      const bars = inOrder(stops);
+      const nearby = near === undefined ? [] : [near, [near[0], fileBar] as const];
+      const nearest = nearby.flatMap((at) => bars.filter((stop) => compared(stop.at, at) === 0));
+
+      [...nearest, ...landings(bars), ...bars].some((stop) => stop.focusInSight());
     },
     abandon,
     waiting: () => isHeld() || crossing(pending),

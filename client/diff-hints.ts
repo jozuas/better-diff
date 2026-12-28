@@ -26,6 +26,11 @@ interface HunkKeys extends PartKeys {
   moreFile: boolean;
 }
 
+// The same with focus in its bar, and whether it's taller than the view, which keys then scroll to read on.
+interface HunkBarKeys extends HunkKeys {
+  isTall: boolean;
+}
+
 // What a hunk's selected lines' keys act on: whether a comment can be on any of them, whether there are
 // others in the hunk to select with them, or after them or before, in it or another, and the other
 // side, side by side, where it has any.
@@ -92,10 +97,14 @@ export const diffHintsIn = {
     ...keyed("bar", ["fileDown", "fileUp"], "File", mac),
     ...outOf(list, mac),
   ],
-  hunkBar: ({ part, file, list, mark, ...unchanged }: HunkKeys, mac: boolean): Hint[] => [
+  hunkBar: (
+    { part, file, list, mark, isTall, ...unchanged }: HunkBarKeys,
+    mac: boolean,
+  ): Hint[] => [
     ...acting("bar", "part", part, mac),
     ...keyed("bar", ["into"], "Lines", mac),
     ...keyed("bar", ["down", "up"], "Move", mac),
+    ...(isTall ? keyed("view", ["pageDown"], "Page down", mac) : []),
     ...reviewing(mac),
     ...marking("bar", { mark }, mac),
     ...acting("bar", "file", file, mac, " File"),

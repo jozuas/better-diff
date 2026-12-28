@@ -4,14 +4,18 @@ import { useContext, useId, useLayoutEffect, useMemo, useRef, useSyncExternalSto
 import { Platform } from "react-native";
 
 import type { diffRpc } from "../shared/diff";
+import type { BarRequests } from "./bar-requests";
 import { collapsedFile, findableLines, leftOutFiles, revealDistance, sectionsOf } from "./find";
 import type { LinePage } from "./find";
 import { FindContext, findStore } from "./find-store";
 import type { Find } from "./find-store";
-import { focusReturner } from "./focus-return";
+import { KeyboardFocusContext } from "./focus";
+import { focusedElement, focusReturner } from "./focus-return";
+import { kindsOf, onLine } from "./line-cursor";
 import type { Unchanged } from "./lines";
 import type { FindTargets } from "./panel-keys";
 import { fileId, unfocusedId } from "./selection";
+import type { Side } from "./side-by-side";
 import { useLatest } from "./web";
 
 type Hunks = RpcOutput<typeof diffRpc>["hunks"];
@@ -104,6 +108,9 @@ interface FindableLines {
   unchanged: Unchanged;
   // Renders the lines of the entire file around the line with the number in the new version.
   showAround: (line: number) => void;
+  // What asks its hunks to select lines, and the side with focus, side by side.
+  requests: BarRequests;
+  side: Side | undefined;
   // How far below the view's top the bars stuck there reach.
   margin: () => number;
 }
@@ -112,6 +119,7 @@ interface FindableLines {
 // view, once the entire file renders the lines around it if it hasn't yet.
 export function useFindableLines(container: string, lines: FindableLines): void {
   const find = useContext(FindContext);
+  const focus = useContext(KeyboardFocusContext);
   const latest = useLatest(lines);
   const pending = useRef<string | null>(null);
   const { view, fileIndex, hunks, unchanged } = lines;
@@ -131,10 +139,18 @@ export function useFindableLines(container: string, lines: FindableLines): void 
             pending.current = id;
             latest.current.showAround(line);
           },
+          onEnter: (hunk, line) => {
+            const { requests, side } = latest.current;
+
+            requests.enter(hunk, onLine(kindsOf(latest.current.hunks[hunk]), line, side));
+          },
+          onNear: (hunk) => {
+            focus.toSight([fileIndex, hunk]);
+          },
           page: linePage(view),
         }),
       ),
-    [find, container, view, fileIndex, sections, latest],
+    [find, focus, container, view, fileIndex, sections, latest],
   );
 
   useLayoutEffect(() => {
@@ -172,21 +188,28 @@ export interface PanelFind {
 }
 
 // The panel with the id `panel`'s find bar. Opened again while it's open, focus moves back to its
-// input, and what's typed there is selected. Once it closes, focus goes back where it was before it
-// opened, or else to the panel.
+// input, and what's typed there is selected. Once it closes, focus goes to the line of the match it was
+// at, or with none, or where a comment or a reply was being written as it opened, back where it was then,
+// or else to the panel.
 export function usePanelFind(panel: string): PanelFind {
   const find = useMemo(() => findStore(), []);
   const open = useSyncExternalStore(find.subscribe, () => find.state().open);
   const input = useId();
   const returnFocus = useRef<(() => void) | null>(null);
+  const isWriting = useRef(false);
 
   return {
     find,
     open,
     input,
     onClose: () => {
+      const entered = !isWriting.current && find.enter();
+
       find.close();
-      returnFocus.current?.();
+
+      if (!entered) {
+        returnFocus.current?.();
+      }
     },
     keys: {
       open: () => {
@@ -194,6 +217,8 @@ export function usePanelFind(panel: string): PanelFind {
           focusAndSelect(input);
         } else {
           returnFocus.current = focusReturner(panel);
+          // Of the panel's text fields, only what a comment is written in takes several lines.
+          isWriting.current = focusedElement()?.tagName === "TEXTAREA";
           find.open();
         }
       },

@@ -73,6 +73,20 @@ export function startsText({
   );
 }
 
+// Whether the key, pressed with focus on the element in a view of diffs, scrolls the view: one that the
+// browser scrolls it by, but a space that presses what has focus, or that shows another of the find bar's
+// matches.
+export function scrollsView(event: KeyEvent, mac: boolean): boolean {
+  const { key, target } = event;
+  const command = commandOf("panel", event, mac);
+
+  return (
+    command === "findNext" ||
+    command === "findPrevious" ||
+    (commandOf("view", event, mac) !== undefined && !(key === " " && isPressable(target)))
+  );
+}
+
 // Whether the caret is at the end of what's typed in the text field, where ↓ moves it no further,
 // rather than before it, or before what's selected.
 export function caretAtEnd(element: KeyTarget | null): boolean {

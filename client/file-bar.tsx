@@ -25,6 +25,7 @@ import { FontSizesContext } from "./fonts";
 import { statusOf } from "./groups";
 import type { OpenFile } from "./groups";
 import { ListShownContext } from "./hint-store";
+import { focusInSight } from "./in-sight";
 import { Hinted } from "./key-strip";
 import { useCommands } from "./keyboard";
 import { fileMark } from "./marked";
@@ -149,7 +150,7 @@ interface FileBarProps {
 // done.
 function useFileFocus(
   { file, index, diff, folded }: Pick<FileBarProps, "file" | "index" | "diff" | "folded">,
-  bar: RefObject<View | null>,
+  { bar, id }: { bar: RefObject<View | null>; id: string },
   onShow: () => void,
 ) {
   const focus = useContext(KeyboardFocusContext);
@@ -168,9 +169,10 @@ function useFileFocus(
         show: () => {
           latest.current();
         },
+        focusInSight: () => focusInSight(id),
         bare,
       }),
-    [focus, group, path, index, bar, latest, bare],
+    [focus, group, path, index, bar, id, latest, bare],
   );
 }
 
@@ -265,7 +267,7 @@ export function FileBar(props: FileBarProps): ReactElement {
   });
 
   useShownDiff(file, diff);
-  useFileFocus(props, header, onShow);
+  useFileFocus(props, { bar: header, id }, onShow);
   useMovesOnInView(id, props.view, index);
   useInsetFocusRing(id);
   useCommands(id, "bar", (command, own) =>

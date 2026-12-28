@@ -18,8 +18,9 @@ export interface KeyPress extends Keys {
 // and pressed with Shift only where the chord says so, whatever Caps Lock does, and on a keyboard
 // that types another script's letters, where a US keyboard has it. Another character is pressed
 // with Shift or without, whichever the keyboard gives it with, as some give `/` only with Shift. A
-// named key, such as Enter, is pressed with Shift only where the chord says so. `primary` keys are
-// pressed with ⌘ on a Mac and Ctrl elsewhere, and `mac` ones only on a Mac, or only elsewhere.
+// named key, such as Enter, or Space, is pressed with Shift only where the chord says so. `primary`
+// keys are pressed with ⌘ on a Mac and Ctrl elsewhere, and `mac` ones only on a Mac, or only
+// elsewhere.
 export interface Chord {
   key: string;
   // Where a US keyboard has the character, whose key gives the command there too on a keyboard that
@@ -106,6 +107,10 @@ const bindings = [
   { place: "bar", command: "reviewed", chords: [reviewed] },
   { place: "bar", command: "more", chords: [more] },
   { place: "bar", command: "moreFile", chords: [moreFile] },
+  { place: "view", command: "pageDown", chords: [{ key: " " }, { key: "PageDown" }] },
+  { place: "view", command: "pageUp", chords: [{ key: " ", shift: true }, { key: "PageUp" }] },
+  { place: "view", command: "toStart", chords: [{ key: "Home" }] },
+  { place: "view", command: "toEnd", chords: [{ key: "End" }] },
   { place: "overview", command: "down", chords: [down] },
   { place: "overview", command: "up", chords: [up] },
   { place: "overview", command: "fileDown", chords: [altDown] },
@@ -237,7 +242,8 @@ const bindings = [
 type Binding = (typeof bindings)[number];
 
 // Where focus is: a file's row, a commit's or a group's heading in the sidebar, the filter, a bar in
-// the diff, a part of a pull request's overview, or a hunk's selected lines, what's under a line,
+// the diff, anywhere in a view of diffs, whose keys the browser scrolls it by, a part of a pull
+// request's overview, or a hunk's selected lines, what's under a line,
 // whichever it is, a comment pending or a thread of the pull request's, a reply being written, anywhere in the review, its
 // message, its verdict, a comment or a reply that's listed, a thread the sidebar lists, or what else it
 // does of the pull request, a menu, the note threads are sent to an agent with, a picker of the base or the head, the
@@ -300,7 +306,7 @@ function matches(chord: Chord, press: Keys, mac: boolean): boolean {
     return false;
   }
 
-  if (key.length > 1) {
+  if (key.length > 1 || key === " ") {
     return press.key === key && press.shiftKey === shift;
   }
 
@@ -349,12 +355,16 @@ const names = new Map<string, readonly [string, string]>([
   ["ArrowLeft", ["←", "←"]],
   ["ArrowRight", ["→", "→"]],
   ["ContextMenu", ["Menu", "Menu"]],
+  [" ", ["Space", "Space"]],
+  ["PageDown", ["Page Down", "Page Down"]],
+  ["PageUp", ["Page Up", "Page Up"]],
 ]);
 
 // How the chord is written: in a Mac's symbols on a Mac, ⌥⇧⌘↩, and in words elsewhere,
 // Ctrl+Alt+Shift+Enter.
 export function chordText({ key, shift, alt, primary }: Chord, mac: boolean): string {
-  const [onMac, elsewhere] = names.get(key) ?? [key.toUpperCase(), key.toUpperCase()];
+  const written = key.length > 1 ? key : key.toUpperCase();
+  const [onMac, elsewhere] = names.get(key) ?? [written, written];
 
   if (mac) {
     return `${alt === true ? "⌥" : ""}${shift === true ? "⇧" : ""}${primary === true ? "⌘" : ""}${onMac}`;

@@ -1,6 +1,15 @@
+import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import { searched, stepTimes, testView } from "../test/find";
+import {
+  lineAt,
+  placesIn,
+  searched,
+  shownFiles,
+  stepTimes,
+  storeText,
+  testView,
+} from "../test/find";
 
 test("the Match case button finds only the case typed, from the current match, and with it off, text without capitals is found whatever the case", () => {
   const { find, revealed } = searched([{ index: 0, sections: [["a A a"]] }], "a");
@@ -35,6 +44,25 @@ test("with nothing found, moving to a match does nothing, and tells no listener"
   expect(find.state()).toMatchObject({ count: 0, current: undefined });
   expect(revealed).toStrictEqual([]);
   expect(heard).toBe(0);
+});
+
+test("focus moves to the line of the current match, wherever it's moved to, and with nothing found, or typed, nowhere", () => {
+  fc.assert(
+    fc.property(shownFiles, storeText, fc.nat(5), (files, text, times) => {
+      const { find, entered } = searched(files, text);
+      const places = placesIn(files, text);
+
+      stepTimes(find, 1, times);
+
+      expect(find.enter()).toBe(places.length > 0);
+      expect(entered).toStrictEqual(lineAt(places, find.state().current));
+    }),
+  );
+
+  const { find, entered } = searched([{ index: 0, sections: [["a"]] }], "");
+
+  expect(find.enter()).toBe(false);
+  expect(entered).toStrictEqual([]);
 });
 
 test("the find bar starts closed, with nothing typed, Match case off, and nothing found", () => {

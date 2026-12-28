@@ -77,6 +77,8 @@ export interface Find {
   open: () => void;
   // Closes the find bar, which then finds nothing until it opens again.
   close: () => void;
+  // Moves focus to the line of the current match, and says whether there's one.
+  enter: () => boolean;
   // Finds the text, from the current match while the view shows it, or else the top of the view.
   search: (text: string) => void;
   setMatchCase: (matchCase: boolean) => void;
@@ -267,6 +269,13 @@ export function findStore(): Find {
       open = false;
       position = undefined;
       changed();
+    },
+    enter: () => {
+      const { match } = foundNow();
+
+      match?.file.enter(match.section, match.line);
+
+      return match !== undefined;
     },
     search: (searched) => {
       text = searched;

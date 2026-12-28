@@ -1,7 +1,8 @@
 import { commitAll, runGit, writeFile } from "../test/repository";
 import { expect, test } from "./fixtures";
-import { hunkBar } from "./keyboard";
+import { changeTwoTallHunks, hunkBar, selectionOf } from "./keyboard";
 import { button, findInput, found, line, openFile, openFind, scrollToTop } from "./panel";
+import { editor, expectBetween } from "./review";
 
 function status(repository: string): string {
   return runGit(repository, ["status", "--porcelain", "--untracked-files=all"]);
@@ -137,33 +138,119 @@ test("a match in the entire file shows, though the lines around it weren't rende
   await expect(line(page, "far needle")).toBeInViewport();
 });
 
-test("Escape in the find bar closes it and clears the highlights, and focus goes back where it was before it opened", async ({
+test("Escape in the find bar closes it and clears the highlights, and selects the line of the match it was at, which keys go on from and comment on", async ({
   app,
   page,
   repository,
 }) => {
-  writeFile(repository, "a.txt", "a\nb\n");
-  commitAll(repository);
-  writeFile(repository, "a.txt", "a needle\nb\n");
+  writeFile(repository, "a.txt", linesWithNeedles(200, [5, 150]));
 
   await app.openPanel();
-  await openFile(page, "MODIFIED FILES (1)", "a.txt");
-  await expect(line(page, "a needle")).toBeVisible();
-  await page.keyboard.press("ArrowRight");
-
-  await expect(hunkBar(page, "a.txt")).toBeFocused();
-
-  await page.keyboard.press("ControlOrMeta+f");
+  await openFind(page, "line 1");
   await findInput(page).pressSequentially("needle");
+  await findInput(page).press("Enter");
 
-  await expect(found(page, "needle")).toHaveCount(1);
+  await expect(page.getByText("2 of 2", { exact: true })).toBeVisible();
 
   await findInput(page).press("Escape");
 
   await expect(findInput(page)).toHaveCount(0);
   await expect(found(page, "needle")).toHaveCount(0);
   await expect(hunkBar(page, "a.txt")).toBeFocused();
-  expect(status(repository)).toBe(" M a.txt\n");
+  await expect.poll(selectionOf(page)).toStrictEqual(["needle 150"]);
+  await expect(line(page, "needle 150")).toBeInViewport();
+
+  await page.keyboard.press("ArrowDown");
+
+  await expect.poll(selectionOf(page)).toStrictEqual(["line 151"]);
+
+  await page.keyboard.press("m");
+  await page.keyboard.type("Why this?");
+  await page.keyboard.press("Enter");
+
+  await expectBetween(page, "Why this?", "line 151", "line 152");
+});
+
+test("side by side, Escape in the find bar selects the match's line on the side it's on", async ({
+  app,
+  page,
+  repository,
+}) => {
+  writeFile(repository, "a.txt", "old needle\nb\n");
+  commitAll(repository);
+  writeFile(repository, "a.txt", "new\nb\n");
+
+  // Wide enough for the Auto style to show the diff side by side.
+  await page.setViewportSize({ width: 2048, height: 720 });
+  await app.openPanel();
+  await openFind(page, "new");
+  await findInput(page).pressSequentially("needle");
+  await findInput(page).press("Escape");
+
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+  await expect.poll(selectionOf(page)).toStrictEqual(["old needle"]);
+});
+
+test("Escape in the find bar at a match on an unchanged line outside the hunks moves focus to a hunk in view", async ({
+  app,
+  page,
+  repository,
+}) => {
+  changeTwoTallHunks(repository);
+
+  await app.openPanel();
+  await line(page, "first 1").hover();
+  await button(page, "Show entire file").first().click();
+  await expect(line(page, "line 30")).toHaveCount(1);
+  await openFind(page, "first 1");
+  await findInput(page).pressSequentially("line 30");
+
+  await expect(page.getByText("1 of 1", { exact: true })).toBeVisible();
+  await expect(line(page, "line 30")).toBeInViewport();
+
+  await findInput(page).press("Escape");
+
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+  await expect(line(page, "line 30")).toBeInViewport();
+  await expect.poll(selectionOf(page)).toStrictEqual([]);
+});
+
+test("with nothing found, or opened as a comment was being written, Escape in the find bar moves focus back where it was before it opened", async ({
+  app,
+  page,
+  repository,
+}) => {
+  writeFile(repository, "a.txt", "a\nb\nc needle\n");
+
+  await app.openPanel();
+  await line(page, "a").click();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ControlOrMeta+f");
+  await findInput(page).pressSequentially("nowhere");
+
+  await expect(page.getByText("No results", { exact: true })).toBeVisible();
+
+  await findInput(page).press("Escape");
+
+  await expect(hunkBar(page, "a.txt")).toBeFocused();
+  await expect.poll(selectionOf(page)).toStrictEqual(["b"]);
+
+  await page.keyboard.press("m");
+  await page.keyboard.type("Like");
+  await page.keyboard.press("ControlOrMeta+f");
+  await findInput(page).fill("needle");
+
+  await expect(found(page, "needle")).toHaveCount(1);
+
+  await findInput(page).press("Escape");
+
+  await expect(editor(page)).toBeFocused();
+
+  await page.keyboard.type(" c?");
+
+  await expect(editor(page)).toHaveValue("Like c?");
+  expect(status(repository)).toBe("?? a.txt\n");
 });
 
 test("the find bar's × closes it and clears the highlights, and keys reach the panel then", async ({

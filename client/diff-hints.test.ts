@@ -16,8 +16,9 @@ const shown = { list: "files", mark: "Reviewed" } as const;
 const beside = { ...shown, moves: true, files: true };
 const nothing = on([]);
 
-// A hunk with unchanged lines above it, and in its lines, on the new side, others beside it, on both sides.
-const hunk = { ...shown, more: true, moreFile: true };
+// A hunk with unchanged lines above it, which the view shows whole, and in its lines, on the new side,
+// others beside it, on both sides.
+const hunk = { ...shown, more: true, moreFile: true, isTall: false };
 const lines = { commentable: true, widens: true, moves: true, crosses: "old" } as const;
 
 test("a file's bar has its actions' keys, once its diff is read, and E while it shows or hides the diff", () => {
@@ -87,6 +88,14 @@ test("a hunk's bar has its actions' keys, those that select its lines and move f
     "←: File list",
     ...elsewhere,
   ]);
+});
+
+test("a hunk taller than the view has the key that reads on in it, after those that move focus", () => {
+  const keys = { part: nothing, file: undefined, ...hunk };
+  const hints = said(diffHintsIn.hunkBar({ ...keys, isTall: true }, false));
+
+  expect(hints.slice(0, 3)).toStrictEqual(["→: Lines", "↓ ↑: Move", "Space: Page down"]);
+  expect(hints.toSpliced(2, 1)).toStrictEqual(said(diffHintsIn.hunkBar(keys, false)));
 });
 
 test("a hunk's selected lines have their actions' keys, and those that comment on them, move and widen the selection, cross sides and leave them, with those a review goes on by", () => {

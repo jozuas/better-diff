@@ -46,8 +46,9 @@ export interface Place extends LineShown, TextRange {}
 
 export interface TestView {
   find: Find;
-  // The lines the view showed, in order.
+  // The lines the view showed, and those it moved focus to, in order.
   revealed: LineShown[];
+  entered: LineShown[];
   // Shows the file in the view with the id, until the returned function is called.
   add: (shown: Shown, view?: string) => () => void;
 }
@@ -55,10 +56,12 @@ export interface TestView {
 export function testView(): TestView {
   const find = findStore();
   const revealed: LineShown[] = [];
+  const entered: LineShown[] = [];
 
   return {
     find,
     revealed,
+    entered,
     add: (shown, view = "view") =>
       find.add(`${view}:${String(shown.index)}`, {
         view,
@@ -68,6 +71,9 @@ export function testView(): TestView {
         left: shown.left ?? 0,
         reveal: (section, line) => {
           revealed.push({ index: shown.index, section, line });
+        },
+        enter: (section, line) => {
+          entered.push({ index: shown.index, section, line });
         },
         offsetOf: (section, line) => shown.offsets?.[section]?.[line],
         inView: (section, line) =>

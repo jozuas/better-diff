@@ -155,7 +155,7 @@ function everyHint(name: GroupName, mac: boolean): Hint[] {
     ...hintsIn.filterInput({ empty: true, first: true }, mac),
     ...diffHintsIn.fileBar({ part: file, more: "Show diff", ...beside }, mac),
     ...diffHintsIn.modeBar({ ...acted, part: on(modeActions[name]) }, mac),
-    ...diffHintsIn.hunkBar(acted, mac),
+    ...diffHintsIn.hunkBar({ ...acted, isTall: true }, mac),
     ...diffHintsIn.lines({ ...acted, part: on(lineActions[name]) }, lines, mac),
     ...hintsIn.findBar(true, mac),
     ...hintsIn.picker(2, { branch: "refs/heads/fix-login", base: null }, mac),

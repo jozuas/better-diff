@@ -128,6 +128,8 @@ export interface FindableFile {
   offsetOf: (section: number, line: number) => number | undefined;
   // Whether the view shows the line whole, below what stays at its top.
   inView: (section: number, line: number) => boolean;
+  // Moves focus to the line at the index in the section, or where it can't take it, near it.
+  enter: (section: number, line: number) => void;
 }
 
 // A view's lines on the page, by their elements' ids.
@@ -156,6 +158,10 @@ export interface ShownLines {
   // Renders the lines of the entire file around the line with the number in the new version, and
   // then shows the line with the id.
   showAround: (line: number, id: string) => void;
+  // Selects the line of the hunk, both by their indices, with focus in the hunk.
+  onEnter: (hunk: number, line: number) => void;
+  // Moves focus near the hunk at the index, as from a line outside the hunks, which can't be selected.
+  onNear: (hunk: number) => void;
   page: LinePage;
 }
 
@@ -168,6 +174,8 @@ export function findableLines({
   sections,
   now,
   showAround,
+  onEnter,
+  onNear,
   page,
 }: ShownLines): FindableFile {
   return {
@@ -197,6 +205,14 @@ export function findableLines({
 
       return shown !== undefined && page.inView(shown.id, margin);
     },
+    enter: (section, line) => {
+      if (section % 2 === 1) {
+        onEnter((section - 1) / 2, line);
+      } else {
+        // The lines before the first hunk are by it, and the others by the one they're after.
+        onNear(Math.max(0, section / 2 - 1));
+      }
+    },
   };
 }
 
@@ -212,6 +228,7 @@ export function collapsedFile(view: string, index: number): FindableFile {
     reveal: () => {},
     offsetOf: () => {},
     inView: () => false,
+    enter: () => {},
   };
 }
 

@@ -24,8 +24,9 @@ interface Recorded {
 }
 
 // A panel's keyboard focus, and what's been done to what it moves focus to, in order: each bar's by
-// its place, and each row's, heading's and filter's by its name.
-export function recorded(): Recorded {
+// its place, and each row's, heading's and filter's by its name. The bars are in sight, unless
+// it's given which are.
+export function recorded(inSight: (place: BarAt) => boolean = () => true): Recorded {
   const done: string[] = [];
   const focus = keyboardFocus();
 
@@ -37,6 +38,15 @@ export function recorded(): Recorded {
       at: place,
       focus: () => {
         done.push(`focus ${name}`);
+      },
+      focusInSight: () => {
+        const isInSight = inSight(place);
+
+        if (isInSight) {
+          done.push(`focus ${name}`);
+        }
+
+        return isInSight;
       },
       show: () => {
         done.push(`show ${name}`);
@@ -53,9 +63,9 @@ export function recorded(): Recorded {
 
   function addOver(parts: number): void {
     for (const part of Array.from({ length: parts }).keys()) {
-      const { at, focus: toPart, show } = stop([overDiffs, part]);
+      const { at, focus: toPart, focusInSight, show } = stop([overDiffs, part]);
 
-      focus.addStop({ at, focus: toPart, show });
+      focus.addStop({ at, focus: toPart, focusInSight, show });
     }
   }
 
