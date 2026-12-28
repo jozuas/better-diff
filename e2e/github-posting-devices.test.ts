@@ -262,15 +262,18 @@ test("an edit saved on a device that can't reach the host, of a comment or a rep
   await expect(threadSaying(page, viewer, "Not needed")).toBeVisible();
   connection.mend();
 
+  // What's written meanwhile is sent some seconds after Paseo's connected again.
+  const reconnecting = { timeout: 30_000 };
+
   await expect(
     other.getByText(
       /^Your edit is kept, unfinished: the (?:comment|reply) was posted meanwhile\.$/u,
     ),
-  ).toBeVisible({ timeout: 30_000 });
+  ).toBeVisible(reconnecting);
   await expect(unfinished(other, "Not needed, as of today")).toBeVisible();
   await expect(unfinishedReply(threadOf(other, "bob"), "So it's seen")).toBeVisible();
-  await expect(unfinished(page, "Not needed, as of today")).toBeVisible();
-  await expect(unfinishedReply(threadOf(page, "bob"), "So it's seen")).toBeVisible();
+  await expect(unfinished(page, "Not needed, as of today")).toBeVisible(reconnecting);
+  await expect(unfinishedReply(threadOf(page, "bob"), "So it's seen")).toBeVisible(reconnecting);
   expect(await pull.reviews()).toMatchObject([
     { author: "bob" },
     { author: viewer, comments: [{ body: "So it's heard" }, { body: "Not needed" }] },

@@ -23,7 +23,9 @@ import {
 import { reviewedBox } from "./reviewed";
 import { buttonIn } from "./threads";
 
-// Long enough for Paseo to connect to the host again, which it tries less often the longer it can't.
+// Long enough for Paseo to connect to the host again, which it tries less often the longer it can't, and
+// for what's written meanwhile to be sent. A page says what came of that as it connects, before it's
+// sent, and not for long, so look for what it says first.
 const reconnecting = { timeout: 30_000 };
 
 // The message that the review lists as also written in another window.
@@ -66,13 +68,13 @@ test("a message typed on a client that can't reach the host is kept under one ty
   await messageBox(opened).fill("Thanks. Three things.");
   connection.mend();
 
+  await expect(
+    other.getByText("Your message is kept under the review's: another was written meanwhile."),
+  ).toBeVisible(reconnecting);
   await expect(late(opened)).toContainText("Thanks, from the train.", reconnecting);
   await expect(late(there)).toContainText("Thanks, from the train.");
   await expect(messageBox(opened)).toHaveValue("Thanks. Three things.");
   await expect(messageBox(there)).toHaveValue("Thanks. Three things.");
-  await expect(
-    other.getByText("Your message is kept under the review's: another was written meanwhile."),
-  ).toBeVisible();
 
   await sendButton(opened).click();
   await expect(agentMenu(page)).toHaveAccessibleDescription(
@@ -169,15 +171,15 @@ test("an edit saved on a client that can't reach the host is kept beside the com
   await edit(page, "Is it needed?", "Is it needed here?");
   connection.mend();
 
+  await expect(
+    other.getByText("Your edit is kept, unfinished: the comment was edited meanwhile."),
+  ).toBeVisible(reconnecting);
   await expect(unfinished(page, "Why uppercase, and not lowercase?")).toBeVisible(reconnecting);
   await expect(pending(page, "Why loud?")).toBeVisible();
   await expect(pending(page, "Is it needed here?")).toBeVisible();
   await expect(unfinished(other, "Why uppercase, and not lowercase?")).toBeVisible();
   await expect(pending(other, "Why loud?")).toBeVisible();
   await expect(pending(other, "Is it needed here?")).toBeVisible();
-  await expect(
-    other.getByText("Your edit is kept, unfinished: the comment was edited meanwhile."),
-  ).toBeVisible();
 });
 
 test("a file unmarked on a client that can't reach the host stays marked where it's been marked again on another meanwhile, as it changed", async ({
