@@ -13,6 +13,7 @@ type Submitting = Pick<ReviewView, "primary" | "secondary" | "asks" | "postSays"
 const question: PostQuestion = {
   key: "",
   verdict: "REQUEST_CHANGES",
+  alone: undefined,
   review: postable(),
   said: "",
   warnings: [],

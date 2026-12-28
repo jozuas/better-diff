@@ -191,7 +191,7 @@ test("a comment started is asked about as one pending on its lines, and none is 
   expect(startedOf(nothing)).toStrictEqual([]);
 });
 
-test("on the viewer's own pull request, a comment says that it goes to an agent before what posting it takes, as it's written and once it's saved", () => {
+test("on the viewer's own pull request, a comment says that it goes to an agent, before what posting it takes, if anything, as it's written and once it's saved", () => {
   const said = notesOf({
     isOwn: true,
     places: [
@@ -204,6 +204,7 @@ test("on the viewer's own pull request, a comment says that it goes to an agent 
   });
 
   expect([...said.pending]).toStrictEqual([
+    [1, { said: "Goes to an agent with your review", isWarning: false }],
     [
       2,
       {

@@ -4,7 +4,7 @@ import type { CommentPlace } from "../shared/posting";
 import { isOnSameLine } from "./being-written";
 import { forAnother } from "./comment-pulls";
 import type { Editing, ReviewComment } from "./comments";
-import { placeNote } from "./place-said";
+import { goesToAgent, placeNote } from "./place-said";
 import { goneSaid } from "./review-text";
 import type { Note } from "./review-text";
 
@@ -34,8 +34,10 @@ export function startedOf(last: Pick<Editing, "target"> | undefined): ReviewComm
   return last === undefined ? [] : [{ ...last.target, id: 1, body: "" }];
 }
 
+// What there is to say of one that goes there: on the viewer's own pull request, that it goes to an agent
+// first, though it can be posted, as the review's buttons say that there.
 function noteOf(at: CommentPlace | undefined, isOwn: boolean): Note | undefined {
-  const said = placeNote(at, isOwn);
+  const said = placeNote(at, isOwn) ?? (isOwn && at?.kind === "postable" ? goesToAgent : undefined);
 
   return said === undefined ? undefined : { said, isWarning: false };
 }

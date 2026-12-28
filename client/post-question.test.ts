@@ -5,7 +5,7 @@ import { threadsRead } from "../test/pull-threads";
 import { replyOf } from "../test/replies";
 import { noneUnfinished } from "../test/review-parts";
 import type { Whose } from "./destinations";
-import { questionOf, refusalIn, toAsk } from "./post-question";
+import { answerOf, questionOf, refusalIn, toAsk } from "./post-question";
 import type { PostQuestion, ToAsk } from "./post-question";
 import type { PostState } from "./post-state";
 
@@ -118,6 +118,48 @@ test("it's the same question while files are changed here, though it says how ma
     ["2 files aren't committed"],
   ]);
   expect(two?.key).toBe(one?.key);
+});
+
+test("on the viewer's own pull request, the replies alone can be posted of a review with comments too, with the message only where it's for the pull request", () => {
+  const own: Whose = { kind: "own", pullRequest, read: threadsRead({ isOwn: true }) };
+  const both = { ...review, left: [9], strays: [8] };
+
+  function aloneIn(given: Partial<typeof both>, messageTo?: number | "agent", whose = own) {
+    const state: PostState = { kind: "ready", review: { ...both, ...given } };
+
+    return asked(toAsk(whose, state, "COMMENT", { ...saved, messageTo })).alone;
+  }
+
+  const replies = { ...both, comments: [], left: [] };
+
+  expect(aloneIn({}, 12)).toStrictEqual({
+    label: "Only the reply and the message",
+    review: replies,
+  });
+  expect(aloneIn({}, "agent")).toStrictEqual({
+    label: "Only the reply",
+    review: { ...replies, message: "" },
+  });
+
+  const two = [replyOf(), replyOf({ id: 2 })];
+
+  expect(aloneIn({ message: "", replies: two }, 12)).toStrictEqual({
+    label: "Only the 2 replies",
+    review: { ...replies, message: "", replies: two },
+  });
+  expect([
+    aloneIn({ replies: [] }, 12),
+    aloneIn({ comments: [] }, 12),
+    aloneIn({}, 12, other()),
+  ]).toStrictEqual([undefined, undefined, undefined]);
+});
+
+test("the question's answered with all of the review, or where it offers the replies alone, with those", () => {
+  const alone = { label: "Only the reply", review: postable({ replies: [replyOf()] }) };
+
+  expect(answerOf({ review, alone })).toBe(review);
+  expect(answerOf({ review, alone }, "alone")).toBe(alone.review);
+  expect(answerOf({ review, alone: undefined }, "alone")).toBe(review);
 });
 
 test("nothing's asked of a review that can't be posted", () => {

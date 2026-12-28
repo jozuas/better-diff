@@ -99,6 +99,13 @@ export function confirmLabel(verdict: Verdict): string {
   return verdicts[verdict].confirm;
 }
 
+// What the button says that posts the replies alone, and the message, where that goes with them.
+export function repliesAlone(replies: number, message: string): string {
+  const those = replies === 1 ? "Only the reply" : `Only the ${replies} replies`;
+
+  return bodyOf(message) === undefined ? those : `${those} and the message`;
+}
+
 // What's asked before the review's posted: what's posted, where, how many threads that resolves, and who
 // as, as everyone sees it.
 export function postQuestion(

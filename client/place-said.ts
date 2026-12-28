@@ -29,8 +29,11 @@ const agentsReasons: Partial<typeof reasons> = {
   outside: "It can't be posted: GitHub takes comments only within three lines of a change",
 };
 
+// What's said on the viewer's own pull request of a comment, which goes to an agent first.
+export const goesToAgent = "Goes to an agent with your review";
+
 function toAgent(said: string): string {
-  return `Goes to an agent with your review. ${said}`;
+  return `${goesToAgent}. ${said}`;
 }
 
 // What the review says under a comment of where it goes on the pull request, the viewer's own or not:

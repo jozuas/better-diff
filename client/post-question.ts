@@ -7,7 +7,7 @@ import { postWarnings } from "./post-warnings";
 import type { PostFacts } from "./post-warnings";
 import { refusalOf } from "./posting";
 import type { PostableReview, Refusal } from "./posting";
-import { postQuestion } from "./posting-said";
+import { postQuestion, repliesAlone } from "./posting-said";
 
 // What's asked before the review's posted, with what would be, and what else matters then, by a key that
 // any of it that changes changes.
@@ -17,6 +17,8 @@ export interface PostQuestion {
   warnings: string[];
   verdict: Verdict;
   review: PostableReview;
+  // What posts the replies alone, by what its button says, where the comments are an agent's first.
+  alone: { label: string; review: PostableReview } | undefined;
 }
 
 export type ToAsk = PostQuestion | Exclude<Askable, object>;
@@ -45,6 +47,27 @@ export function refusalIn(whose: Whose, state: PostState, verdict: Verdict): Ref
   }
 
   return isLockedOut(whose.read) ? "locked" : undefined;
+}
+
+// The replies alone, of a review of the viewer's own pull request that has comments too, with the message,
+// where that's for the pull request.
+function aloneOf(
+  { kind, pullRequest: { number } }: Read,
+  review: PostableReview,
+  messageTo: PostedFrom["messageTo"],
+): PostQuestion["alone"] {
+  const { comments, replies } = review;
+
+  if (kind !== "own" || comments.length === 0 || replies.length === 0) {
+    return undefined;
+  }
+
+  const message = messageTo === number ? review.message : "";
+
+  return {
+    label: repliesAlone(replies.length, message),
+    review: { ...review, comments: [], left: [], message },
+  };
 }
 
 // What asking to post the review with the verdict asks. What's `written` and not yet saved, as an edit of
@@ -82,7 +105,16 @@ export function toAsk(
     warnings: postWarnings(all),
     verdict,
     review,
+    alone: aloneOf(whose, review, facts.messageTo),
   };
+}
+
+// What answering it posts: all of it, or the replies alone, where that's offered.
+export function answerOf(
+  { review, alone }: Pick<PostQuestion, "review" | "alone">,
+  which?: "alone",
+): PostableReview {
+  return which === undefined || alone === undefined ? review : alone.review;
 }
 
 // The question that shows, if one does, by its key.

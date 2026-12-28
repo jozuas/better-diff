@@ -80,8 +80,8 @@ interface Submitting {
   // Does as the first does, or the second, or answers what's asked. With focus where the user writes, or
   // chooses the verdict, it `stays` there.
   submit: (command: CommandIn<"review">, stays: boolean) => void;
-  // Asks before it's posted, or answers that.
-  post: (stays: boolean) => void;
+  // Asks before it's posted, or answers that, with all of it, or its replies alone.
+  post: (which?: "alone", stays?: boolean) => void;
   // Asks which agent it goes to.
   chooseAgent: () => void;
   // Whether what's asked takes focus, and what moves it back to where it was then.
@@ -107,10 +107,10 @@ function useSubmitting({ view, asking, sent, questions, focus }: SubmittingProps
     }
   }
 
-  function post(stays: boolean): void {
+  function post(which?: "alone", stays = false): void {
     questions.cancel();
     (asking.asked === undefined ? ask : answer)(stays);
-    asking.press();
+    asking.press(which);
   }
 
   function chooseAgent(): void {
@@ -122,7 +122,7 @@ function useSubmitting({ view, asking, sent, questions, focus }: SubmittingProps
     submit: (command, stays) => {
       submitReview(command, view, asking.asked, {
         onPost: () => {
-          post(stays);
+          post(undefined, stays);
         },
         onAgent: chooseAgent,
       });
@@ -170,10 +170,6 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
         onClose();
       });
     }
-  }
-
-  function post(): void {
-    submitting.post(false);
   }
 
   // What's typed goes into the message, and answers nothing.
@@ -298,13 +294,15 @@ export function ReviewDialog(props: ReviewDialogProps): ReactElement {
             post={{
               label: view.postSays,
               disabled: view.asks === "never",
-              onPress: post,
+              onPress: () => {
+                submitting.post();
+              },
             }}
             question={{
               asked,
               isReadable: asking.isReadable,
               takesFocus: submitting.takesFocus,
-              onAnswer: post,
+              onAnswer: submitting.post,
               onCancel: () => {
                 cancelPosting();
               },

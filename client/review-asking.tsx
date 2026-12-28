@@ -6,7 +6,7 @@ import { useReadable } from "./answering";
 import { askedNow, askPressed, isToAsk, questionShown } from "./asking";
 import type { Asking } from "./asking";
 import { LeftBehindContext } from "./left-behind";
-import { questionOf } from "./post-question";
+import { answerOf, questionOf } from "./post-question";
 import type { PostQuestion, ToAsk } from "./post-question";
 import { PullApartContext } from "./pull-apart";
 import { PullReadContext, PullReadingContext, PullThreadsContext } from "./pull-context";
@@ -27,8 +27,8 @@ export interface PostAsking {
   isReadable: boolean;
   // Whether it's to ask once the pull request has been read again, and it's known what it would post.
   isFinding: boolean;
-  // Asks, or answers the question that shows.
-  press: () => void;
+  // Asks, or answers the question that shows, or posts only the replies, where that's offered.
+  press: (which?: "alone") => void;
   // Takes the question back, if one's asked, and says whether one was.
   cancel: () => boolean;
   // Which button asks before it deletes something, if one does.
@@ -40,7 +40,7 @@ export interface PostAsking {
 // the pull request couldn't be read, it says why instead.
 function usePostAsking(
   toAsk: ToAsk,
-  onPost: (question: PostQuestion) => void,
+  onPost: Posting["onPost"],
   onUnread: (failure: GitHubFailure) => void,
 ): Omit<PostAsking, "armed"> {
   const [asking, setAsking] = useState<Asking>("nothing");
@@ -95,13 +95,13 @@ function usePostAsking(
     asked,
     isReadable,
     isFinding: isToAsk(now),
-    press: () => {
+    press: (which) => {
       const { asking: next, posts } = askPressed(now, toAsk, isReadable);
 
       setAsking(next);
 
       if (posts && asked !== undefined) {
-        onPost(asked);
+        onPost(asked.verdict, answerOf(asked, which));
       }
     },
     cancel,
@@ -157,17 +157,11 @@ export function ReviewAsking({ posting, children, ...props }: ReviewAskingProps)
 
   const { pullRequest } = view;
 
-  const asking = usePostAsking(
-    view.asks,
-    ({ verdict, review }) => {
-      posting.onPost(verdict, review);
-    },
-    (failure) => {
-      if (pullRequest !== undefined) {
-        props.attempts.tell(unreadSaid(failure, pullRequest));
-      }
-    },
-  );
+  const asking = usePostAsking(view.asks, posting.onPost, (failure) => {
+    if (pullRequest !== undefined) {
+      props.attempts.tell(unreadSaid(failure, pullRequest));
+    }
+  });
 
   const armed = useArmed(props.questions, asking.cancel);
 

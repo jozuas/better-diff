@@ -109,7 +109,7 @@ test("on the viewer's own pull request, a comment on a line that isn't pushed sa
   await app.openPanel();
   await expect(line(page, "BRAVO")).toBeVisible();
   await startComment(page, "BRAVO");
-  await expect(page.getByText("Sent with your review", { exact: true })).toBeVisible();
+  await expect(page.getByText("Goes to an agent with your review", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await startComment(page, "delta");
 
@@ -125,6 +125,31 @@ test("on the viewer's own pull request, a comment on a line that isn't pushed sa
 
   await expect(said).toHaveCount(2);
   await expect(page.getByText(why, { exact: true })).toHaveCount(0);
+});
+
+test("on the viewer's own pull request, a comment keeps saying that it goes to an agent once its line is pushed", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+
+  const pull = await onPull(page, { read: threadsRead({ threads: [], isOwn: true }), placeOf });
+
+  await app.openPanel();
+  await comment(page, "delta", "Not needed");
+  await expect(pending(page, "Not needed")).toContainText("To post it, push its line");
+  pull.change({
+    placeOf: () => ({
+      kind: "postable",
+      place: { path: "a.txt", line: 5, side: "RIGHT" },
+      isWhole: true,
+    }),
+  });
+  await page.reload();
+  await expect(pending(page, "Not needed")).toContainText(
+    /Not needed\s*Goes to an agent with your review$/u,
+  );
 });
 
 test("a comment on a branch without a pull request says nothing of posting it", async ({

@@ -1,8 +1,18 @@
-import { threadsRead } from "../test/pull-threads";
+import { pullThread, threadComment, threadsRead } from "../test/pull-threads";
 import { commitTwice } from "./commits";
 import { expect, test, withoutOtherAgents } from "./fixtures";
+import { hint } from "./keyboard";
 import { confirmButton, onPull, openEmptyReview, postAs, postQuestion, postTo12 } from "./posting";
-import { agentItem, agentMenu, comment, messageBox, openReview, sendButton } from "./review";
+import {
+  agentItem,
+  agentMenu,
+  comment,
+  messageBox,
+  openReview,
+  pending,
+  sendButton,
+} from "./review";
+import { onLine, reply } from "./threads";
 
 test("a review of someone else's pull request goes to an agent by its own button alone", async ({
   agents,
@@ -152,4 +162,40 @@ test.describe("on a host without agents", () => {
     ).toBeVisible();
     expect(pull.posts).toHaveLength(1);
   });
+});
+
+test("on the viewer's own pull request, with comments and replies pending, the question also posts only the replies, and the comments stay, as does a message to an agent", async ({
+  app,
+  page,
+  repository,
+}) => {
+  commitTwice(repository);
+
+  const pull = await onPull(page, {
+    read: threadsRead({
+      threads: [pullThread({ comments: [threadComment({ author: "grace" })] })],
+      isOwn: true,
+    }),
+    threadPlaces: [["t1", onLine(3)]],
+  });
+
+  await app.openPanel();
+  await reply(page, "grace", "Renamed it");
+  await comment(page, "delta", "Is it needed?");
+
+  const opened = await openReview(page, 2);
+
+  await messageBox(opened).fill("Look into this");
+  await postTo12(opened).click();
+  await expect(postQuestion(opened)).toContainText("Post 1 comment, 1 reply and the message");
+  await expect(confirmButton(opened)).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(hint(page, "Enter", "Only the reply")).toBeVisible();
+  await page.keyboard.press("Enter");
+
+  await expect(opened).toHaveCount(0);
+  expect(pull.posts).toMatchObject([
+    { verdict: "COMMENT", comments: [], replies: [{ body: "Renamed it" }], message: "" },
+  ]);
+  await expect(pending(page, "Is it needed?")).toBeVisible();
 });
