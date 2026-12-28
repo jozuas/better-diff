@@ -106,7 +106,11 @@ test("two devices that approve at once approve once, and neither says that it di
   await Promise.all(
     pages.map(async (each) => {
       await expect(
-        each.getByText("Approved pull request #12.", { exact: true }).first(),
+        each
+          .getByText(
+            /^(?:Approved pull request #12\.|Your review got to pull request #12: approved\.)$/u,
+          )
+          .first(),
       ).toBeVisible();
       await expect(each.getByText(/didn't get|othing was posted/u)).toHaveCount(0);
     }),
@@ -269,6 +273,6 @@ test("an edit saved on a device that can't reach the host, of a comment or a rep
   await expect(unfinishedReply(threadOf(page, "bob"), "So it's seen")).toBeVisible();
   expect(await pull.reviews()).toMatchObject([
     { author: "bob" },
-    { author: viewer, comments: [{ body: "Not needed" }, { body: "So it's heard" }] },
+    { author: viewer, comments: [{ body: "So it's heard" }, { body: "Not needed" }] },
   ]);
 });

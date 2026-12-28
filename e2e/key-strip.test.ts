@@ -185,6 +185,7 @@ test("the strip names no key that does nothing where focus is: E on a hunk with 
 
   await app.openPanel();
   await expect(button(page, "a.txt")).toBeFocused();
+  await expect(hunkBar(page, "a.txt")).toBeVisible();
   await page.keyboard.press("ArrowRight");
   await expect(hunkBar(page, "a.txt")).toBeFocused();
 
@@ -302,6 +303,7 @@ test("side by side, the strip names each arrow by where it goes from lines selec
   await page.setViewportSize({ width: 2300, height: 900 });
   await app.openPanel();
   await expect(button(page, "a.txt")).toBeFocused();
+  await expect(hunkBar(page, "a.txt")).toBeVisible();
   await page.keyboard.press("ArrowRight");
   await expect(hunkBar(page, "a.txt")).toBeFocused();
   await page.keyboard.press("ArrowRight");
