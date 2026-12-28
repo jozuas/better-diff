@@ -160,7 +160,7 @@ test("a file shown without hunks has its file bar to move focus to, where Enter 
 
   await app.openPanel();
   await openFile(page, "UNTRACKED FILES (1)", "a.bin");
-  await expect(page.getByText("Binary file", { exact: true })).toBeVisible();
+  await expect(page.getByText("Binary file, new", { exact: true })).toBeVisible();
   await page.keyboard.press("ArrowRight");
 
   await expect(fileBar(page, "UNTRACKED a.bin")).toBeFocused();

@@ -6,7 +6,7 @@ test.each([
   ["unchanged", "No changes"],
   ["renamed", "Renamed"],
   ["symlink", "Symlink"],
-  ["binary", "Binary file"],
+  ["binary", "Binary file, changed"],
   ["unmerged", "Merge conflicts"],
   ["whitespace", "Only whitespace changes"],
   ["submodule", "Submodule"],
@@ -14,6 +14,13 @@ test.each([
   ["repository", "Git repository"],
 ] as const)("labels a diff of kind %s %j instead of showing it", (kind, label) => {
   expect(labelOf({ kind, hunks: [] })).toBe(label);
+});
+
+test.each([
+  ["new", "Binary file, new"],
+  ["deleted", "Binary file, deleted"],
+] as const)("labels a %s binary file's diff %j", (whole, label) => {
+  expect(labelOf({ kind: "binary", hunks: [], whole })).toBe(label);
 });
 
 test("shows a mode change on its own without a label, as its bar shows it", () => {

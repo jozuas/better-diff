@@ -85,6 +85,9 @@ export const diff = z.object({
   // The path the file had before the side's changes, if they rename it. On the unstaged side,
   // that's a deleted file git pairs with an untracked one, which isn't then listed as untracked.
   renamedFrom: z.string().optional(),
+  // Whether the side's changes add the file, or delete it, whole. Neither for a file that became a
+  // symlink, or stopped being one.
+  whole: z.enum(["new", "deleted"]).optional(),
   // The file's mode before and after the side's changes, if they change it, as git prints them,
   // such as 100644 and 100755 for a file made executable.
   mode: z.object({ old: z.string(), new: z.string() }).optional(),

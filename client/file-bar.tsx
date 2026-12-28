@@ -17,7 +17,7 @@ import {
 } from "./bar-commands";
 import type { Folded } from "./bar-commands";
 import { useBarFocus } from "./bar-focus";
-import { barLabel, countsOf } from "./counts";
+import { barLabel, countsOf, wholeSaid } from "./counts";
 import { diffHintsIn } from "./diff-hints";
 import { fileBar, KeyboardFocusContext } from "./focus";
 import { useMovesOnInView } from "./focus-return";
@@ -79,6 +79,7 @@ function useStyles(theme: PluginTheme) {
         },
         status: { fontSize: fonts.label, fontWeight: "700", color: theme.colors.foregroundMuted },
         barPath: { flexShrink: 1, fontSize: fonts.text, color: theme.colors.foreground },
+        whole: { fontSize: fonts.small, color: theme.colors.foregroundMuted },
         counts: { fontSize: fonts.small, fontWeight: "600" },
         // On the bar's right, as tall as a button without any, as while the file's diff is read, so
         // the bar is as tall then as once they show, and as tall as its hunks' bars.
@@ -194,6 +195,15 @@ function BarPath({ file, diff, styles }: BarPathProps): ReactElement {
   );
 }
 
+interface WholeProps extends Pick<BarPathProps, "styles"> {
+  // That its changes add the file, or delete it, if they do.
+  whole: string | undefined;
+}
+
+function Whole({ whole, styles }: WholeProps): ReactElement | null {
+  return whole === undefined ? null : <Text style={styles.whole}>{whole}</Text>;
+}
+
 interface FileActionsProps extends Pick<
   FileBarProps,
   "reviewed" | "onReviewed" | "folded" | "controls" | "theme"
@@ -275,7 +285,8 @@ export function FileBar(props: FileBarProps): ReactElement {
   );
 
   const status = statusOf(file.group, useContext(SinceReviewContext) !== undefined);
-  const label = barLabel(status, file.path, diff);
+  const whole = wholeSaid(file.group, diff);
+  const label = barLabel(status, file.path, diff, whole);
 
   return (
     <View
@@ -315,6 +326,7 @@ export function FileBar(props: FileBarProps): ReactElement {
       >
         <Text style={styles.status}>{status}</Text>
         <BarPath file={file} diff={diff} styles={styles} />
+        <Whole whole={whole} styles={styles} />
         <LineCounts diff={diff} styles={styles} />
         <View style={styles.controls}>
           <FileActions

@@ -153,8 +153,8 @@ test("a commit without a parent, selected in RECENT COMMITS, shows all its files
   await showTab(page, "Commits");
   await commitRow(page, "RECENT COMMITS", "Start").click();
 
-  await expect(fileBar(page, "COMMITTED a.txt +1 −0")).toBeVisible();
-  await expect(fileBar(page, "COMMITTED b.txt +1 −0")).toBeVisible();
+  await expect(fileBar(page, "COMMITTED a.txt new +1 −0")).toBeVisible();
+  await expect(fileBar(page, "COMMITTED b.txt new +1 −0")).toBeVisible();
 
   await showTab(page, "Files");
 
@@ -176,7 +176,7 @@ test("the heading of NEW ON BASE shows all the base has done since the merge bas
   await showTab(page, "Commits");
   await heading(page, "NEW ON BASE (2)").click();
 
-  await expect(fileBar(page, "COMMITTED other.txt +1 −0")).toBeVisible();
+  await expect(fileBar(page, "COMMITTED other.txt new +1 −0")).toBeVisible();
 
   await showTab(page, "Files");
 

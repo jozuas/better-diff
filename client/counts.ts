@@ -2,6 +2,7 @@ import type { RpcOutput } from "@getpaseo/plugin";
 
 import type { committedCountsRpc } from "../shared/comparison";
 import type { diffRpc } from "../shared/diff";
+import type { GroupName } from "./groups";
 
 type Diff = RpcOutput<typeof diffRpc>;
 
@@ -58,19 +59,30 @@ export function changedBadge(files = 0): string | undefined {
   return files > 1 ? numbers.format(files) : undefined;
 }
 
+// What a file's bar says after its path, once its diff is read: that its changes add the file, or
+// delete it, if they do. Not that an untracked file is new, as its status says it.
+export function wholeSaid(
+  group: GroupName,
+  diff: Pick<Diff, "whole"> | undefined,
+): string | undefined {
+  return group === "untracked" ? undefined : diff?.whole;
+}
+
 // How a file's bar reads: the file's status, its path after the one it was renamed from, if it was,
-// and, once its diff is read, how many lines a text diff adds and removes.
+// what's said of the whole file, if anything, and, once its diff is read, how many lines a text diff
+// adds and removes.
 export function barLabel(
   status: string,
   path: string,
   diff:
     | Pick<Diff, "kind" | "hunks" | "collapsed" | "added" | "removed" | "renamedFrom">
     | undefined,
+  whole?: string,
 ): string {
   const counts = diff === undefined ? undefined : countsOf(diff);
   const renamed = diff?.renamedFrom === undefined ? undefined : `${diff.renamedFrom} →`;
 
-  return [status, renamed, path, counts?.added, counts?.removed]
+  return [status, renamed, path, whole, counts?.added, counts?.removed]
     .filter((part) => part !== undefined)
     .join(" ");
 }

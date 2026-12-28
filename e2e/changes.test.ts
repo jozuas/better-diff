@@ -297,15 +297,6 @@ test("once the open file leaves its group, the view moves on to the next file in
   await expect(line(page, "next")).toBeVisible();
 });
 
-test('a binary file shows "Binary file" instead of its diff', async ({ app, page, repository }) => {
-  writeFile(repository, "a.bin", Buffer.from([0, 1, 2]));
-
-  await app.openPanel();
-  await openFile(page, "UNTRACKED FILES (1)", "a.bin");
-
-  await expect(page.getByText("Binary file", { exact: true })).toBeVisible();
-});
-
 test('a symlink shows "Symlink" instead of its diff', async ({ app, page, repository }) => {
   writeSymlink(repository, "link", "target");
 

@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import type { diffRpc } from "../shared/diff";
 import { filePath } from "../test/file-names";
-import { barLabel, changedBadge, countsOf, totalsOf } from "./counts";
+import { barLabel, changedBadge, countsOf, totalsOf, wholeSaid } from "./counts";
 
 type Hunks = RpcOutput<typeof diffRpc>["hunks"];
 
@@ -83,6 +83,23 @@ test.each([
   expect(barLabel(status, path, diff)).toBe(label);
 });
 
+test.each([
+  ["modified", { whole: "new" }, "new"],
+  ["modified", { whole: "deleted" }, "deleted"],
+  ["staged", { whole: "new" }, "new"],
+  ["staged", { whole: "deleted" }, "deleted"],
+  ["committed", { whole: "new" }, "new"],
+  ["committed", { whole: "deleted" }, "deleted"],
+  ["committed", {}, undefined],
+  ["committed", undefined, undefined],
+  ["untracked", { whole: "new" }, undefined],
+] as const)(
+  "the bar of a file in %s whose diff is read as %o says %s after its path",
+  (group, read, said) => {
+    expect(wholeSaid(group, read)).toBe(said);
+  },
+);
+
 const status = fc.constantFrom("MODIFIED", "UNTRACKED", "STAGED");
 
 const count = fc.nat({ max: 100_000 });
@@ -124,6 +141,20 @@ test("a bar of a diff without lines or a rename, or of a file whose diff isn't r
       fc.option(withoutLines, { nil: undefined }),
       (shown, path, read) => {
         expect(barLabel(shown, path, read)).toBe(`${shown} ${path}`);
+      },
+    ),
+  );
+});
+
+test("a new or deleted file's bar reads as a bar of its path, and that it's new or deleted, whatever the path", () => {
+  fc.assert(
+    fc.property(
+      status,
+      filePath,
+      fc.constantFrom("new", "deleted"),
+      diff,
+      (shown, path, whole, read) => {
+        expect(barLabel(shown, path, read, whole)).toBe(barLabel(shown, `${path} ${whole}`, read));
       },
     ),
   );

@@ -18,7 +18,7 @@ import {
   parseDiff,
   reverse,
 } from "./patch";
-import type { FileDiff } from "./patch";
+import type { FileDiff, Header } from "./patch";
 import { reviewedChanges } from "./reviewed";
 import { sameChanges } from "./same-changes";
 import { beyondSymlinks } from "./symlinks";
@@ -71,6 +71,19 @@ function kindShown({ diff, withoutWhitespace, repository }: Changes, shown: Kind
     : kind;
 }
 
+// Whether the diff adds the file, or deletes it. That of a file that changed type, as to a symlink,
+// deletes it as it was and adds it as it is, so it does neither.
+function wholeOf(header: Header): "new" | "deleted" | undefined {
+  const isNew = header["new file mode"] !== undefined;
+  const isDeleted = header["deleted file mode"] !== undefined;
+
+  if (isNew === isDeleted) {
+    return undefined;
+  }
+
+  return isNew ? "new" : "deleted";
+}
+
 function text(content: Buffer): string {
   return content.toString("utf8");
 }
@@ -84,6 +97,7 @@ export function diffOf(changes: Changes): UnhighlightedDiff {
     version: versionOfChanges(changes),
     kind: kindShown(changes, shownKind),
     renamedFrom: changes.renamedFrom,
+    whole: wholeOf(header),
     mode: modeOf(header),
     added: changed.filter(({ kind }) => kind === "added").length,
     removed: changed.filter(({ kind }) => kind === "removed").length,

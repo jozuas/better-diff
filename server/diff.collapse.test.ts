@@ -164,6 +164,7 @@ test("reads a collapsed diff's hunks and contents when asked to expand it, and i
       version: collapsed.version,
       kind: "text",
       renamedFrom: undefined,
+      whole: undefined,
       mode: undefined,
       added: 1,
       removed: 1,

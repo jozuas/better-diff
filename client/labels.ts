@@ -6,11 +6,10 @@ import type { RunShown } from "./lines";
 type Diff = RpcOutput<typeof diffRpc>;
 
 // A mode change on its own has none: its bar shows it, as Magit shows it.
-const labels: Record<Exclude<Diff["kind"], "text">, string | undefined> = {
+const labels: Record<Exclude<Diff["kind"], "text" | "binary">, string | undefined> = {
   unchanged: "No changes",
   renamed: "Renamed",
   symlink: "Symlink",
-  binary: "Binary file",
   mode: undefined,
   unmerged: "Merge conflicts",
   whitespace: "Only whitespace changes",
@@ -24,19 +23,21 @@ const collapsedLabels: Record<NonNullable<Diff["collapsed"]>, string> = {
   large: "Large diff",
 };
 
+type Labelled = Pick<Diff, "kind" | "hunks" | "collapsed" | "whole">;
+
 // What's shown instead of a diff without lines: one of a kind that has none, a new or deleted empty
 // file's, or a collapsed one's. Undefined for a diff with lines, or a mode change on its own.
-export function labelOf({
-  kind,
-  hunks,
-  collapsed,
-}: Pick<Diff, "kind" | "hunks" | "collapsed">): string | undefined {
+export function labelOf({ kind, hunks, collapsed, whole }: Labelled): string | undefined {
   if (collapsed !== undefined) {
     return collapsedLabels[collapsed];
   }
 
   if (kind === "text") {
     return hunks.length > 0 ? undefined : "Empty file";
+  }
+
+  if (kind === "binary") {
+    return `Binary file, ${whole ?? "changed"}`;
   }
 
   return labels[kind];

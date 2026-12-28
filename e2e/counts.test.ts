@@ -27,7 +27,7 @@ test("a file's bar shows how many lines its diff adds and removes after its path
 
   await openFile(page, "UNTRACKED FILES (2)", "b.bin");
 
-  await expect(page.getByText("Binary file", { exact: true })).toBeVisible();
+  await expect(page.getByText("Binary file, new", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "UNTRACKED b.bin" })).not.toContainText("−");
 
   await openFile(page, "UNTRACKED FILES (2)", "c.txt");

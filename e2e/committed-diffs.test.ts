@@ -156,7 +156,7 @@ test("a deleted, a new, an empty and a binary committed file show as they do unc
   deleteFile(repository, "gone.txt");
   writeFile(repository, "empty.txt", "");
   writeFile(repository, "image.bin", Buffer.from([0x89, 0x50, 0x00, 0x47]));
-  writeFile(repository, "new.txt", "new\n");
+  writeFile(repository, "new.txt", "added\n");
   commit(repository, "Four kinds");
 
   await app.openPanel();
@@ -170,11 +170,13 @@ test("a deleted, a new, an empty and a binary committed file show as they do unc
   ]);
   await expect(committedBars(page)).toHaveCount(4);
   await expect(page.getByText("Empty file", { exact: true })).toBeVisible();
-  await expect(page.getByText("Binary file", { exact: true })).toBeVisible();
-  await expect(fileBar(page, "COMMITTED gone.txt +0 −1")).toBeVisible();
-  await expect(fileBar(page, "COMMITTED new.txt +1 −0")).toBeVisible();
+  await expect(page.getByText("Binary file, new", { exact: true })).toBeVisible();
+  await expect(fileBar(page, "COMMITTED empty.txt new")).toBeVisible();
+  await expect(fileBar(page, "COMMITTED gone.txt deleted +0 −1")).toBeVisible();
+  await expect(fileBar(page, "COMMITTED image.bin new")).toBeVisible();
+  await expect(fileBar(page, "COMMITTED new.txt new +1 −0")).toBeVisible();
   await expect(line(page, "gone")).toBeVisible();
-  await expect(line(page, "new")).toBeVisible();
+  await expect(line(page, "added")).toBeVisible();
 });
 
 test("a committed file is collapsed where the worktree's attributes say it's generated, until Show diff shows its diff", async ({
