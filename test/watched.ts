@@ -114,6 +114,10 @@ export function thing(
         check.failed = true;
         check.ended = now();
         check.endedOrder = nextInOrder();
+        // Once git status has been killed.
+        setTimeout(() => {
+          tellRan(now() - check.started);
+        }, 1);
       });
       checks.push(check);
       await new Promise((resolve) => {

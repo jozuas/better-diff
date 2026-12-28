@@ -57,12 +57,12 @@ const longest = 60_000;
 // When the next check is due, from the end of the last one, which rests ten times as long as git
 // status ran for it. How long the check took says less of the next one: it waits for what else the
 // plugin does too, as while several panels open. One for a subscriber not yet told a version, as
-// one that subscribed since the last check started, waits no more than a second. One a change calls for, or, where nothing tells of changes,
-// the next of the checks made every second, waits at least a second, and longer after a slow check,
-// so that git status runs about a tenth of the time at most, however many subscribe. So does the
-// one after a check that failed, which may not fail again. Where something tells of changes, a
-// check every half a minute or so finds those it misses, such as one to a file outside the
-// repository that git reads, as core.excludesFile.
+// one that subscribed since the last check started, waits no more than a second. One a change calls
+// for, or, where nothing tells of changes, the next of the checks made every second, waits at least
+// a second, and longer after a slow check, so that git status runs about a tenth of the time at
+// most, however many subscribe. So does the one after a check that failed, which may not fail
+// again. Where something tells of changes, a check every half a minute or so finds those it misses,
+// such as one to a file outside the repository that git reads, as core.excludesFile.
 function dueOf(watch: Watch, { works, changed }: Listening): number {
   const rest = 10 * watch.ran;
   const interval = Math.max(1000, rest);
@@ -102,7 +102,8 @@ async function stoppedBy(signal: AbortSignal): Promise<never> {
 async function check(watch: Watch, watched: Watched): Promise<void> {
   const subscribed = [...watch.subscribers];
   const stopping = new AbortController();
-  let ran = 0;
+  // As for the last, where this one's stopped, which says nothing of how long the next runs.
+  let { ran } = watch;
 
   const limit = setTimeout(() => {
     stopping.abort();
@@ -131,11 +132,7 @@ async function check(watch: Watch, watched: Watched): Promise<void> {
 
   clearTimeout(limit);
   watch.ended = performance.now();
-
-  // One stopped says nothing of how long the next takes.
-  if (!stopping.signal.aborted) {
-    watch.ran = ran;
-  }
+  watch.ran = ran;
 }
 
 function fail(watch: Watch, listening: Listening): void {

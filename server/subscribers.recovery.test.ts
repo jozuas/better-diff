@@ -36,6 +36,20 @@ test("stops a check that takes a minute, and checks again a second after, as aft
   expect(watched.starts()).toStrictEqual([0, 1010, 2020, 63_020]);
 });
 
+test("after a check that's stopped, waits ten times as long as git status ran for the one before it", async () => {
+  const watched = thing(200);
+
+  watched.subscribe();
+  await pass(2000);
+  watched.hangChecks(true);
+  await pass(60_200);
+  watched.hangChecks(false);
+  await pass(2200);
+
+  expect(watched.checks.map(({ stopped }) => stopped)).toStrictEqual([false, true, false]);
+  expect(watched.starts()).toStrictEqual([0, 2200, 64_200]);
+});
+
 // Nothing tells of the change made at 5000ms, which the check half a minute after the last, at
 // 31_020ms, finds.
 test("listens anew once a check finds a change it wasn't told of", async () => {
