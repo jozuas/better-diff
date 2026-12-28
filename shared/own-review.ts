@@ -8,7 +8,7 @@ export interface OwnReview extends PullReview {
 // only replies, as GitHub makes of each reply, which says nothing of what's changed since the review
 // before it. GitHub doesn't say which comments a review has, so one that says nothing itself, and
 // neither approves nor requests changes, has those the viewer started threads with since the one before.
-function ownReviews({
+export function ownReviews({
   viewer,
   reviews,
   threads,

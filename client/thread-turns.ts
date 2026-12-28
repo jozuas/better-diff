@@ -1,4 +1,5 @@
-import type { PullReview, PullThread, ThreadComment, ThreadsRead } from "../shared/pull-threads";
+import { ownReviews } from "../shared/own-review";
+import type { PullThread, ThreadComment, ThreadsRead } from "../shared/pull-threads";
 import type { SeenThread } from "../shared/review";
 import { mentions } from "./mentions";
 
@@ -77,26 +78,22 @@ export function isWaiting(
   );
 }
 
-// When the viewer last wrote on the pull request, in a review of theirs or a thread, in milliseconds
-// since 1970, if they have.
-export function lastWordOf({
-  viewer,
-  threads,
-  reviews,
-}: Pick<ThreadsRead, "viewer" | "threads" | "reviews">): number | undefined {
-  const words = [
-    ...reviews.map(({ author, submitted }: PullReview) => ({ author, at: submitted })),
-    ...threads.flatMap(({ comments }) =>
-      comments.map(({ author, written }) => ({ author, at: written })),
-    ),
-  ].filter(({ author }) => author === viewer);
+// When the viewer last had a word on all of the pull request, in milliseconds since 1970, if they've
+// written on it: in the last review of theirs that says something of it, or before one does, as they
+// first wrote in a thread, since an answer in one says nothing of the others.
+export function lastWordOf(
+  read: Pick<ThreadsRead, "viewer" | "threads" | "reviews">,
+): number | undefined {
+  const answers = read.threads
+    .flatMap(({ comments }) => comments)
+    .flatMap(({ author, written }) => (author === read.viewer ? [written] : []));
 
-  return words.length === 0 ? undefined : Math.max(...words.map(({ at }) => at));
+  return ownReviews(read).at(-1)?.submitted ?? answers.toSorted((one, other) => one - other)[0];
 }
 
-// The comments someone else has written in the thread since the viewer's last word on the pull request, if
-// they've had one. In a thread the viewer resolved, any but its first can be since they did, whether
-// they've had one or not.
+// The comments someone else has written in the thread since the viewer's last word in it, and on all of
+// the pull request, if they've had one. In a thread the viewer resolved, any but its first can be since
+// they did, whether they've had one or not.
 export function newIn(
   { comments, isResolved, resolvedBy }: Pick<PullThread, "comments" | "isResolved" | "resolvedBy">,
   viewer: string,
@@ -104,10 +101,10 @@ export function newIn(
 ): ThreadComment[] {
   const isSettled = isResolved && resolvedBy === viewer;
   const since = lastWord ?? (isSettled ? -Infinity : Infinity);
+  const answered = comments.findLastIndex(({ author }) => author === viewer);
+  const after = Math.max(answered, isSettled ? 0 : -1) + 1;
 
-  return said({ comments: isSettled ? comments.slice(1) : comments }).filter(
-    ({ author, written }) => author !== viewer && written > since,
-  );
+  return said({ comments: comments.slice(after) }).filter(({ written }) => written > since);
 }
 
 // Whether someone else resolved a thread the viewer started, with nothing said since the viewer's last

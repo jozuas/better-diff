@@ -1,8 +1,8 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 
-import type { PullThread, ThreadComment } from "../shared/pull-threads";
-import { pullReview, pullReviews } from "../test/pull-reviews";
+import type { PullReview, PullThread, ThreadComment } from "../shared/pull-threads";
+import { pullReview } from "../test/pull-reviews";
 import { pullThread, pullThreads, threadComment } from "../test/pull-threads";
 import {
   isHidden,
@@ -177,31 +177,56 @@ test("a thread GitHub hides all of is neither unresolved nor waiting for anyone,
   ).toStrictEqual([true, false, false]);
 });
 
-test("the viewer's last word on the pull request is their latest review or comment, if they've written any", () => {
+test("the viewer's last word on all of the pull request is their latest review that approves it, or asks for changes, or has a message, or a thread of theirs, and not one that's only replies", () => {
+  const comments = [threadComment({ author: viewer, written: 400 })];
+  const threads = [threadBy(["grace", "ada"]), pullThread({ comments })];
+  const own = { author: viewer, verdict: "commented", body: "" } as const;
+  const replied = pullReview({ ...own, submitted: 9000 });
+  const started = pullReview({ ...own, submitted: 500 });
+
+  const lastWords = [
+    { submitted: 5000, verdict: "approved" as const },
+    { submitted: 5000, body: "Looks good" },
+    { submitted: 5000, author: "grace", body: "Not yet" },
+  ].map((given) =>
+    lastWordOf({ viewer, threads, reviews: [started, pullReview({ ...own, ...given }), replied] }),
+  );
+
+  expect(lastWords).toStrictEqual([5000, 5000, 500]);
+});
+
+test("until the viewer's reviewed the pull request, their word on all of it is the first they wrote, if they've written any", () => {
   fc.assert(
-    fc.property(pullThreads, pullReviews, (threads, reviews) => {
-      const written = threads
+    fc.property(pullThreads, (threads) => {
+      const words = threads
         .flatMap(({ comments }) => comments)
         .filter(({ author }) => author === viewer)
-        .map((comment) => comment.written);
+        .map(({ written }) => written);
 
-      const submitted = reviews
-        .filter(({ author }) => author === viewer)
-        .map((review) => review.submitted);
+      const [first] = words.toSorted((one, other) => one - other);
 
-      const words = [...written, ...submitted].toSorted((one, other) => one - other);
-
-      expect(lastWordOf({ viewer, threads, reviews })).toBe(words.at(-1));
+      expect(lastWordOf({ viewer, threads, reviews: [pullReview({ author: "grace" })] })).toBe(
+        first,
+      );
     }),
   );
 });
 
-test("a review of the viewer's is their last word as much as a comment is, and nobody else's is", () => {
-  const threads = [threadBy(["ada", "grace"])];
-  const theirs = pullReview({ submitted: 9000 });
+test("the viewer's answer in one thread leaves what's new in the others, until they've reviewed the pull request again", () => {
+  const answered = threadBy(["grace", "bob", "ada"]);
+  const other = threadBy(["bob", "grace"]);
+  const own = pullReview({ author: viewer, verdict: "changesRequested", submitted: 500 });
+  const replied = pullReview({ author: viewer, verdict: "commented", body: "", submitted: 2000 });
 
-  expect(lastWordOf({ viewer, threads, reviews: [theirs] })).toBe(0);
-  expect(lastWordOf({ viewer, threads, reviews: [{ ...theirs, author: viewer }] })).toBe(9000);
+  function news(reviews: PullReview[]): boolean[] {
+    const lastWord = lastWordOf({ viewer, threads: [answered, other], reviews });
+
+    return [answered, other].map((thread) => isNew(thread, viewer, lastWord));
+  }
+
+  expect(news([own])).toStrictEqual([false, true]);
+  expect(news([own, replied])).toStrictEqual([false, true]);
+  expect(news([own, { ...own, submitted: 3000 }])).toStrictEqual([false, false]);
 });
 
 test("a thread's new once someone else has written in it since the viewer's last word anywhere on the pull request, if they've had one", () => {
@@ -216,28 +241,34 @@ test("a thread's new once someone else has written in it since the viewer's last
   expect(isNew(hiding(thread), viewer, 0)).toBe(false);
 });
 
-test("the new ones in a thread are those someone else has written since the viewer's last word, but for those GitHub hides", () => {
+test("the new ones in a thread are those written since the viewer's last word in it, and on all of the pull request, but for those GitHub hides", () => {
   const thread = threadBy(["grace", "bob", "ada", "bob", "grace"]);
-  const { comments } = hiding(thread, 3);
+  const { comments } = hiding(threadBy(["grace", "bob", "dennis"]), 2);
 
   expect(newIn({ ...thread, comments }, viewer, -1)).toStrictEqual(comments.slice(0, 2));
+  expect(newIn(thread, viewer, -1)).toStrictEqual(thread.comments.slice(3));
   expect(newIn(thread, viewer, thread.comments[3]?.written)).toStrictEqual(
     thread.comments.slice(4),
   );
 });
 
 test("in a thread the viewer resolved, all that someone else has written after its first comment is new, since the viewer's last word if they've had one, and in one someone else did, as in any other", () => {
-  const thread = threadBy(["grace", "bob", "ada", "grace"], {
+  const thread = threadBy(["grace", "bob", "dennis", "grace"], {
     isResolved: true,
     resolvedBy: "ada",
   });
 
-  const [first, second, , last] = thread.comments;
+  const [first, second, third, last] = thread.comments;
 
   expect(
     [undefined, -1, 1000, 3000].map((lastWord) => newIn(thread, viewer, lastWord)),
-  ).toStrictEqual([[second, last], [second, last], [last], []]);
-  expect(newIn({ ...thread, resolvedBy: "bob" }, viewer, -1)).toStrictEqual([first, second, last]);
+  ).toStrictEqual([[second, third, last], [second, third, last], [third, last], []]);
+  expect(newIn({ ...thread, resolvedBy: "bob" }, viewer, -1)).toStrictEqual([
+    first,
+    second,
+    third,
+    last,
+  ]);
   expect(newIn({ ...thread, resolvedBy: "bob" }, viewer)).toStrictEqual([]);
   expect(newIn({ ...thread, isResolved: false }, viewer)).toStrictEqual([]);
   expect(newIn(threadBy(["grace"], { isResolved: true, resolvedBy: "ada" }), viewer)).toStrictEqual(
