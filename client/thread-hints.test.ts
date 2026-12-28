@@ -13,6 +13,7 @@ const unresolved = {
   hasMore: false,
   hasFolded: false,
   hasUnfolded: false,
+  isOnFile: false,
   list: "files",
   mark: "Reviewed",
   files: bothWays,
@@ -31,6 +32,11 @@ test("a thread has the keys that reply to it, resolve it, send it to an agent an
     "O: GitHub",
     ...withoutSwap(elsewhere),
   ]);
+});
+
+test("a thread on its file as a whole, which has no lines, has the key that moves back to the file's bar", () => {
+  expect(said(threadHints(unresolved, false))).toContain("Esc: Lines");
+  expect(said(threadHints({ ...unresolved, isOnFile: true }, false))).toContain("Esc: File bar");
 });
 
 test("the keys that move focus on from an unresolved thread say there has to be another, and from a resolved one, any", () => {

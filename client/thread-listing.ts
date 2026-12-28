@@ -17,9 +17,12 @@ import {
 } from "./thread-said";
 import { isUnanswered } from "./thread-turns";
 
+// That a thread's on its file as a whole, rather than on a line of it.
+export const onFileSaid = "On the file";
+
 // Why a thread shows under no line here.
 const unplaced = {
-  file: "On the file",
+  file: onFileSaid,
   gone: "Its line is gone",
   noFile: "The file isn't here",
   missing: "Its commit couldn't be fetched",

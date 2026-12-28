@@ -28,6 +28,7 @@ import {
   hasChanged,
   listedThreads,
   threadKey,
+  threadsOnFiles,
   threadsOnLines,
   visitableThreads,
 } from "./pull-threads";
@@ -243,6 +244,7 @@ export function PlacedThreads({ children, ...props }: PlacedThreadsProps): React
       ...changes,
       listed,
       onLines: threadsOnLines(listed, new Set([...held, ...replied])),
+      onFiles: threadsOnFiles(listed),
       folded: foldedOf(listed, folds, replied),
       unfolded,
       onGone,

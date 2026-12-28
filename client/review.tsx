@@ -146,8 +146,7 @@ function useWriting(
   useFollowedBox(drafts, place, open);
   useSetAside(
     drafts,
-    (isShown) =>
-      isNowhere(draft, { ...place, isShown, commentsIn, onLines: shown.threads.onLines }),
+    (isShown) => isNowhere(draft, { ...place, isShown, commentsIn, threads: shown.threads }),
     setAside,
   );
 

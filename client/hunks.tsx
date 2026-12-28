@@ -1,6 +1,6 @@
 import type { PluginTheme, RpcOutput } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
-import { useContext, useMemo, useRef } from "react";
+import { Fragment, useContext, useMemo, useRef } from "react";
 
 import type { diffRpc } from "../shared/diff";
 import type { Controls } from "./actions";
@@ -64,6 +64,11 @@ export interface HunksProps {
   onReviewed?: (() => void) | undefined;
   controls: Controls;
   theme: PluginTheme;
+}
+
+interface HunksUnderProps extends HunksProps {
+  // What shows over them all, as the pull request's threads on the file as a whole.
+  over: ReactElement | null;
 }
 
 // What a diff's hunks' bars do, with their hunk's index, and how tall they are.
@@ -231,9 +236,10 @@ function HunksShown({
   onFileRun,
   onReviewed,
   controls,
+  over,
   theme,
   shown: around,
-}: HunksProps & { shown: UnchangedShown }): ReactElement {
+}: HunksUnderProps & { shown: UnchangedShown }): ReactElement {
   const { shownDiff, file: commented, shown: runs, window, showAround, unchanged, known } = around;
   const pointed = useMemo(() => pointedHunk(), []);
   const requests = useMemo(() => barRequests(), []);
@@ -334,21 +340,23 @@ function HunksShown({
   });
 
   const shown = [
-    <LinesBefore
-      key="before"
-      run={around.runs[0] ?? emptyRun}
-      onUnfold={bars.onUnfold}
-      open={file}
-      file={commented}
-      view={view}
-      fileIndex={fileIndex}
-      requests={requests}
-      focus={focus}
-      window={window}
-      ceiling={ceiling}
-      controls={controls}
-      theme={theme}
-    />,
+    <Fragment key="before">
+      {over}
+      <LinesBefore
+        run={around.runs[0] ?? emptyRun}
+        onUnfold={bars.onUnfold}
+        open={file}
+        file={commented}
+        view={view}
+        fileIndex={fileIndex}
+        requests={requests}
+        focus={focus}
+        window={window}
+        ceiling={ceiling}
+        controls={controls}
+        theme={theme}
+      />
+    </Fragment>,
     ...hunks,
     <EndBar key="end" path={file.path} below={around.below} onPress={bars.onAfter} theme={theme} />,
   ];
@@ -368,7 +376,7 @@ function HunksShown({
 
 // The diff's hunks, with those of the unchanged lines around them that show, and those with a line
 // commented on, whether or not they're asked to show.
-export function Hunks(props: HunksProps): ReactElement {
+export function Hunks(props: HunksUnderProps): ReactElement {
   return (
     <UnchangedLinesShown diff={props.diff} query={props.entireQuery} file={props.file}>
       {(shown) => <HunksShown {...props} shown={shown} />}

@@ -1,3 +1,6 @@
+import type { RpcOutput } from "@getpaseo/plugin";
+
+import type { diffRpc } from "../shared/diff";
 import type { FileChanged, PlaceBetween, PullThread, ThreadPlace } from "../shared/pull-threads";
 import type { CommentTarget } from "./comments";
 import type { Between } from "./committed-files";
@@ -10,7 +13,7 @@ import type { Visitable } from "./review-keys";
 import type { Opens } from "./review-list";
 import { isUnresolved } from "./thread-turns";
 import { startedAt } from "./under-line";
-import type { LinesPlace, ThreadOnLines } from "./under-line";
+import type { LinesPlace, ThreadOnFile, ThreadOnLines } from "./under-line";
 
 // The commits, or the range of them, selected in Commits, and where the diffs of those have each of
 // the threads whose line they have, by its ID.
@@ -85,10 +88,10 @@ function fileOf(
 // The same, of the diffs of what's selected in Commits now, if one of those has the thread: of the
 // branch's, which has HEAD's lines, and those of the merge base it goes from, of the changes since the
 // last review, which has the worktree's, or of the commits selected, where the thread's on a line of
-// theirs.
+// theirs, or on a file of any of them as a whole.
 function fileNow(
   targets: readonly CommentTarget[],
-  inCommits: PlaceBetween | undefined,
+  inCommits: Pick<PlaceBetween, "path"> | undefined,
   { now, from }: Opens,
 ): FileInto | undefined {
   if (now === undefined) {
@@ -179,6 +182,25 @@ function fileChanged(
   return file && isUncommitted ? { ...file, shows: "uncommitted" } : file;
 }
 
+// Whether a thread's on a file as a whole, and the path the file has here, if it's here.
+function wholeFileOf(place: ThreadPlace | undefined): { path: string | null } | undefined {
+  return place?.kind === "nowhere" && place.why === "file" ? { path: place.path } : undefined;
+}
+
+// The files whose diffs show a thread on a file as a whole, the one to open first: as what's selected in
+// Commits lists it, but where uncommitted changes have changed it since an agent was sent the thread,
+// and then as a group does.
+function wholeFiles(place: ThreadPlace | undefined, opens: Opens): (FileInto | undefined)[] {
+  const path = wholeFileOf(place)?.path ?? undefined;
+
+  return path === undefined
+    ? []
+    : [
+        place?.file === "uncommitted" ? undefined : fileNow([], { path }, opens),
+        fileOf({ path, side: "new", line: 1 }, opens),
+      ];
+}
+
 function listedAt(
   thread: PullThread,
   place: ThreadPlace | undefined,
@@ -198,6 +220,7 @@ function listedAt(
           fileChanged(thread.id, place, opens, shown),
           fileNow(targets, inCommits, opens),
           ...targets.map((each) => fileOf(each, opens)),
+          ...wholeFiles(place, opens),
         ].flatMap((file) => file ?? []);
 
   return {
@@ -215,8 +238,13 @@ function byText(one: string, other: string): number {
 }
 
 // Where the thread is among those of its file: by where it is among the worktree's lines, or else the
-// line it's listed at, and after them all where it's on none.
+// line it's listed at, before them all where it's on the file as a whole, and after them where it's on
+// none.
 function lineOf({ place, target }: ListedThread): number {
+  if (wholeFileOf(place) !== undefined) {
+    return 0;
+  }
+
   const order = place?.kind === "lines" ? place.order : undefined;
 
   return order ?? target?.line ?? Number.MAX_SAFE_INTEGER;
@@ -230,7 +258,7 @@ export function placeOf(listed: ListedThread): FilePlace {
 // The pull request's threads, as the sidebar lists them, by where each is here, by its ID, and the
 // files the groups list, once they are, and where it is in the commits selected in Commits, and in what's
 // changed since the last review: by file, by its path, and in the order of the file's lines, those on
-// none last, and on one line in the order they were started.
+// the file as a whole first and those on none last, and on one line in the order they were started.
 export function listedThreads(
   threads: readonly PullThread[],
   places: ReadonlyMap<string, ThreadPlace>,
@@ -302,6 +330,27 @@ export function threadsOnLines(
         }))
       : [],
   );
+}
+
+// The threads on files here as a whole, in the order they're listed.
+export function threadsOnFiles(listed: readonly ListedThread[]): ThreadOnFile[] {
+  return listed.flatMap(({ thread, place }) => {
+    const path = wholeFileOf(place)?.path ?? undefined;
+
+    return place === undefined || path === undefined ? [] : [{ thread, place, path }];
+  });
+}
+
+// Those of the threads on the file whose diff it is, which its group lists at the path: at the one the
+// uncommitted changes have it at, once that's read, though a commit has it at another.
+export function threadsOnFile(
+  path: string,
+  { review }: Pick<RpcOutput<typeof diffRpc>, "review">,
+  threads: readonly ThreadOnFile[] = [],
+): ThreadOnFile[] {
+  const at = review?.path ?? path;
+
+  return threads.filter((each) => each.path === at);
 }
 
 // Whether one of the threads has the unchanged lines it's on show in the file at the path.

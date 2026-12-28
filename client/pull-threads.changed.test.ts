@@ -76,10 +76,12 @@ test("threads are listed in the order of the worktree's lines, those on lines it
     second: { kind: "lines", on: [inWorktree(2)] },
     later: { kind: "lines", on: [inHead(20)], order: 7.5 },
     earlier: { kind: "lines", on: [inHead(19)], order: 7.5 },
-    nowhere: { kind: "nowhere", why: "file", path: null },
+    nowhere: { kind: "nowhere", why: "gone", path: null },
+    whole: { kind: "nowhere", why: "file", path: null },
   });
 
   expect(listed.map(({ thread }) => thread.id)).toStrictEqual([
+    "whole",
     "second",
     "between",
     "third",
@@ -88,6 +90,7 @@ test("threads are listed in the order of the worktree's lines, those on lines it
     "nowhere",
   ]);
   expect(listed.map(placeOf).map(({ line }) => line)).toStrictEqual([
+    0,
     2,
     2.5,
     3,
@@ -296,10 +299,31 @@ test("a thread whose file has changed since it was sent stays in the uncommitted
 });
 
 test("a thread on none of its file's lines opens nowhere, though the file has changed since it was sent", () => {
-  const whole: ThreadPlace = { kind: "nowhere", why: "file", path: "a.txt", file: "uncommitted" };
+  const gone: ThreadPlace = { kind: "nowhere", why: "gone", path: "a.txt", file: "uncommitted" };
 
-  expect(opensIn(whole, "uncommitted", {})).toBeUndefined();
+  expect(opensIn(gone, "uncommitted", {})).toBeUndefined();
 });
+
+test.each<[Selecting, FileInto]>([
+  ["uncommitted", { group: "modified", path: "a.txt" }],
+  ["commits", { group: "committed", path: "a.txt", shows: "commits" }],
+  ["sinceReview", { group: "committed", path: "a.txt", shows: "sinceReview" }],
+  ["commit", { group: "committed", path: "a.txt", shows: commit }],
+])(
+  "with %s selected, a thread on a file as a whole opens the file's diff there, but where uncommitted changes have changed it since it was sent, in those, and where it's not there, where it is",
+  (selected, there) => {
+    const whole: ThreadPlace = { kind: "nowhere", why: "file", path: "a.txt" };
+    const untracked = { ...files, modified: [], untracked: ["c.txt"] };
+
+    expect(opensIn(whole, selected, {})).toStrictEqual(there);
+    expect(opensIn({ ...whole, file: "unpushed" }, selected, {})).toStrictEqual(there);
+    expect(opensIn({ ...whole, file: "uncommitted" }, selected, {})).toStrictEqual(uncommitted);
+    expect(opensIn({ ...whole, path: "c.txt" }, selected, {}, untracked)).toStrictEqual({
+      group: "untracked",
+      path: "c.txt",
+    });
+  },
+);
 
 test("a thread on a line that hasn't changed, or that only commits on GitHub change, stays where it shows", () => {
   const since = having(true);

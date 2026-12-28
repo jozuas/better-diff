@@ -167,7 +167,8 @@ function ShownThread({
 }: ShownThreadProps): ReactElement {
   const styles = useCommentStyles(theme);
   const id = useId();
-  const shown = { review, isRemoved, onLines, linesOn, quotes, theme };
+  const shown = { review, quotes, theme };
+  const ofComment = { ...shown, isRemoved, onLines, linesOn };
 
   usePageMenu(id);
 
@@ -179,10 +180,23 @@ function ShownThread({
     >
       <LineAboveContext value={line}>
         {thread.pullThreads.map((on) => (
-          <PullThreadCard key={on.thread.id} on={on} {...shown} />
+          <PullThreadCard
+            key={on.thread.id}
+            on={on}
+            onLines={() => {
+              onLines?.(on.target);
+            }}
+            lines={linesOn?.(on.target)}
+            {...shown}
+          />
         ))}
         {thread.comments.map((comment) => (
-          <ThreadComment key={comment.id} comment={comment} editing={thread.editing} {...shown} />
+          <ThreadComment
+            key={comment.id}
+            comment={comment}
+            editing={thread.editing}
+            {...ofComment}
+          />
         ))}
       </LineAboveContext>
       <NewComment

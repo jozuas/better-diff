@@ -1,25 +1,22 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { ReactElement } from "react";
 import { useCallback, useContext, useId, useMemo, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import type { View } from "react-native";
 
 import type { PullThread } from "../shared/pull-threads";
 import type { Reply } from "../shared/replies";
 import { deleteReply } from "./actions";
 import { Description } from "./announcements";
-import { useCommentStyles } from "./comment-styles";
-import type { LineComments } from "./commenting";
-import type { CommentTarget } from "./comments";
 import { KeyboardFocusContext } from "./focus";
 import { foldsOf } from "./folds";
 import { followLink } from "./follow-link";
 import { ListShownContext } from "./hint-store";
 import { allOf, commentsShown, withOne } from "./long-threads";
+import type { LinesOn } from "./marked-lines";
 import { OriginalLines } from "./original-lines";
-import { PendingCard, RangeLabel } from "./pending-card";
+import { PendingCard } from "./pending-card";
 import { PendingReplies } from "./pending-replies";
 import { replyDescribed, threadDescribed } from "./pending-said";
-import { PullApartContext, isBehind } from "./pull-apart";
 import { PullThreadsContext } from "./pull-context";
 import type { PullThreads } from "./pull-context";
 import { threadKey } from "./pull-threads";
@@ -37,8 +34,9 @@ import { threadHints } from "./thread-hints";
 import { threadCommand } from "./thread-keys";
 import { ThreadLink } from "./thread-link";
 import { threadName } from "./thread-listing";
-import { markOf } from "./thread-said";
-import type { ThreadOnLines } from "./under-line";
+import { Marks } from "./thread-marks";
+import type { MarksProps } from "./thread-marks";
+import type { ShownOn } from "./under-line";
 import { UnderLineBox } from "./under-line-box";
 import { pendingMark } from "./unfinished";
 import { describedBy } from "./unsent";
@@ -47,11 +45,12 @@ import { WithFolds } from "./with-folds";
 import type { FoldedTexts } from "./with-folds";
 
 interface CardProps {
-  on: ThreadOnLines;
+  on: ShownOn;
   review: Review;
-  // Moves focus back to the lines it's on.
-  onLines: ((target: CommentTarget) => void) | undefined;
-  linesOn: LineComments["linesOn"];
+  // Moves focus back to the lines it's on, or where it's on the file, to its bar.
+  onLines: () => void;
+  // The lines it's on, to mark them.
+  lines: LinesOn | undefined;
   // Which of the lines it was on, as they were, show with it.
   quotes: Quotes;
   theme: PluginTheme;
@@ -72,7 +71,7 @@ interface RepliesShownProps extends ShownProps {
 // The replies pending to the thread, whose key that deletes one moves focus to the thread, and one
 // being written.
 function RepliesShown({
-  on: { thread, target },
+  on: { thread },
   onLines,
   threads,
   replies,
@@ -110,9 +109,7 @@ function RepliesShown({
           note={replies.noteOf(reply)}
           face={deleteReply}
           review={review}
-          onLines={() => {
-            onLines?.(target);
-          }}
+          onLines={onLines}
           onEdit={() => {
             replies.onEdit(reply, "line");
           }}
@@ -125,26 +122,6 @@ function RepliesShown({
         />
       )}
     </PendingReplies>
-  );
-}
-
-interface MarksProps extends Pick<ShownProps, "on" | "theme"> {
-  // The ID of what the link to the thread is in.
-  link: string;
-}
-
-// Which lines the thread's on, where they're several, how they've changed since, where they have, and a
-// link to it on GitHub.
-function Marks({ on: { thread, place, target }, link, theme }: MarksProps): ReactElement {
-  const styles = useCommentStyles(theme);
-  const mark = markOf(thread, place, isBehind(useContext(PullApartContext)));
-
-  return (
-    <>
-      <RangeLabel target={target} theme={theme} />
-      {mark === undefined ? null : <Text style={styles.outdated}>{mark}</Text>}
-      <ThreadLink id={link} thread={thread} theme={theme} />
-    </>
   );
 }
 
@@ -212,11 +189,11 @@ function useUnfolding(thread: PullThread, { unfolded, onUnfold }: PullThreads): 
   };
 }
 
-// A thread of the pull request, under its line: with focus on it, keys reply to it, resolve it,
-// send it to an agent, fold it, show all of it, open it on GitHub, and move focus to the threads after it and
-// before it, and back to its lines.
+// A thread of the pull request, under its line, or over its file's: with focus on it, keys reply to it,
+// resolve it, send it to an agent, fold it, show all of it, open it on GitHub, and move focus to the
+// threads after it and before it, and back to its lines, or its file's bar.
 function ShownThread(props: ShownProps): ReactElement {
-  const { on, onLines, linesOn, threads, replies, folding, theme } = props;
+  const { on, onLines, lines, threads, replies, folding, theme } = props;
   const { thread, target } = on;
   const box = useRef<View>(null);
   const link = useId();
@@ -231,10 +208,6 @@ function ShownThread(props: ShownProps): ReactElement {
 
   function toThread(): void {
     box.current?.focus();
-  }
-
-  function toLines(): void {
-    onLines?.(target);
   }
 
   function send(): void {
@@ -263,14 +236,14 @@ function ShownThread(props: ShownProps): ReactElement {
       describedBy={[description, describedBy(sends, thread, sentTo)].join(" ")}
       box={box}
       visits={threads}
-      on={linesOn?.(target)}
+      on={lines}
       place="thread"
       onCommand={(command, own) =>
         threadCommand(command, own, {
           ...thread,
           isFolded: folded,
           onStep: threads.onStep,
-          onLines: toLines,
+          onLines,
           onRow: () => toListed(threadKey(thread)),
           onReply: reply,
           onResolve: resolve,
@@ -287,9 +260,21 @@ function ShownThread(props: ShownProps): ReactElement {
           },
         })
       }
-      onGone={toLines}
+      onGone={onLines}
       hints={(file) =>
-        threadHints({ ...thread, ...folding, ...file, onAgent, folded, hasMore, list }, onMac())
+        threadHints(
+          {
+            ...thread,
+            ...folding,
+            ...file,
+            onAgent,
+            folded,
+            hasMore,
+            list,
+            isOnFile: target === undefined,
+          },
+          onMac(),
+        )
       }
       theme={theme}
     >
@@ -325,7 +310,7 @@ function ShownThread(props: ShownProps): ReactElement {
   );
 }
 
-// A thread of the pull request, under its line, while it's read.
+// A thread of the pull request, under its line, or over its file's, while it's read.
 export function PullThreadCard(props: CardProps): ReactElement | null {
   const threads = useContext(PullThreadsContext);
   const replies = useContext(RepliesContext);

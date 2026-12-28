@@ -13,10 +13,12 @@ import type { BarKeys, Hint, ItsFileKeys, ThreadActions } from "./key-hints";
 
 // What a thread's keys act on under its line: whether it's folded, where it's resolved, as only a
 // resolved one can be, whether it's long, and leaves some of it out, what its comments have folded, and
-// which of the sidebar's tabs shows, if it has them.
+// which of the sidebar's tabs shows, if it has them, and whether it's on its file as a whole, and so on
+// none of its lines.
 interface ThreadKeys extends ThreadActions, BarKeys, ItsFileKeys, FoldedNow {
   folded: boolean;
   hasMore: boolean;
+  isOnFile: boolean;
 }
 
 // The key that unfolds a thread that's folded, or shows all of a long one, and what its comments have folded.
@@ -55,7 +57,7 @@ export function threadHints(thread: ThreadKeys, mac: boolean): Hint[] {
     ...needing(others, hinted("thread", ["nextThread", "previousThread"], "Move", mac)),
     ...withoutSwap(reviewing(mac, { threads: others })),
     ...onItsFile(thread, mac),
-    ...hinted("thread", ["toLines"], "Lines", mac),
+    ...hinted("thread", ["toLines"], thread.isOnFile ? "File bar" : "Lines", mac),
     ...hinted("thread", ["onGitHub"], "GitHub", mac),
     ...withoutSwap(elsewhere(mac)),
   ];

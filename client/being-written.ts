@@ -3,10 +3,11 @@ import type { CommentTarget, Editing, ReviewComment } from "./comments";
 import { losesWords } from "./drafts";
 import type { FileInto } from "./focus-into";
 import { isSameLine } from "./numbering";
+import type { PullThreads } from "./pull-context";
 import type { ListedThread } from "./pull-threads";
 import type { Replying } from "./replying";
 import type { Opens } from "./review-list";
-import type { FileComments, ThreadOnLines } from "./under-line";
+import type { FileComments } from "./under-line";
 
 // What's being written, one at a time: a comment, or a reply to a thread of the pull request, or an
 // edit of either.
@@ -200,8 +201,8 @@ interface ShownBy {
   isListed: boolean;
   // What's being written on a line of the file at the path, as its diffs show it.
   commentsIn: (path: string) => Pick<FileComments, "editing">;
-  // The pull request's threads that show under lines, and whether its tab lists one, by its ID.
-  onLines: readonly ThreadOnLines[];
+  // The pull request's threads that show in diffs, and whether its tab lists one, by its ID.
+  threads: Pick<PullThreads, "onLines" | "onFiles">;
   isInTab: (thread: string) => boolean;
   // The file whose diff shows what's written, if one that's listed does, and whether it's still being
   // read which does.
@@ -214,7 +215,7 @@ interface ShownBy {
 // shows it. Not while it's still being read whether one does.
 export function isNowhere(
   { writing }: HeldDraft,
-  { isShown, isListed, commentsIn, onLines, isInTab, isReading, fileOf }: ShownBy,
+  { isShown, isListed, commentsIn, threads, isInTab, isReading, fileOf }: ShownBy,
 ): boolean {
   if (writing === undefined || isShown) {
     return false;
@@ -230,7 +231,8 @@ export function isNowhere(
     );
   }
 
-  const isOnLine = !isUnlisted && onLines.some(({ thread }) => thread.id === writing.thread);
+  const inDiffs = [...threads.onLines, ...threads.onFiles];
+  const isInDiff = !isUnlisted && inDiffs.some(({ thread }) => thread.id === writing.thread);
 
-  return isKnown && !(writing.where === "line" ? isOnLine : isInTab(writing.thread));
+  return isKnown && !(writing.where === "line" ? isInDiff : isInTab(writing.thread));
 }

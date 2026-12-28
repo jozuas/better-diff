@@ -9,7 +9,7 @@ import type { ThreadsKnown } from "./pull-queries";
 import type { ListedThread } from "./pull-threads";
 import { asAsked } from "./resolving";
 import type { AskedOf, Resolving } from "./resolving";
-import type { ThreadOnLines } from "./under-line";
+import type { ThreadOnFile, ThreadOnLines } from "./under-line";
 import type { Revealing, Visiting } from "./visiting";
 
 // The pull request of the branch checked out, as the panel reads it from GitHub.
@@ -82,6 +82,8 @@ export interface PullThreads extends Visiting {
   listed: readonly ListedThread[];
   // On each of the lines they show under.
   onLines: readonly ThreadOnLines[];
+  // On each of the files whose diffs they show over the lines of.
+  onFiles: readonly ThreadOnFile[];
   // The IDs of the resolved ones that are folded, and what folds one, or unfolds it.
   folded: ReadonlySet<string>;
   onFold: (thread: string, isFolded: boolean) => void;

@@ -69,10 +69,18 @@ const placed = pullThreads.chain((threads) =>
 
 type Listed = ReturnType<typeof listedThreads>;
 
-// What a thread is listed by, before those it's listed before: its path, and its line, or that it has
-// none, and when it was started.
-function rankOf({ thread, path: on, target: at }: Listed[number]) {
-  return [on, at === undefined ? 1 : 0, at?.line ?? 0, thread.comments[0]?.written ?? 0];
+// What a thread is listed by, before those it's listed before: its path, whether it's on the file as a
+// whole, and its line, or that it has none, and when it was started.
+function rankOf({ thread, place: its, path: on, target: at }: Listed[number]) {
+  const why = its?.kind === "nowhere" ? its.why : undefined;
+
+  return [
+    on,
+    why === "file" ? 0 : 1,
+    at === undefined ? 1 : 0,
+    at?.line ?? 0,
+    thread.comments[0]?.written ?? 0,
+  ];
 }
 
 // Whether the one rank comes no later than the other, by the first part they differ in.
@@ -91,7 +99,7 @@ function outOfTurn(listed: Listed): Listed {
   });
 }
 
-test("every thread's listed once, by its file, by path, and by its line, those on none after them, and on one line, in the order they were started", () => {
+test("every thread's listed once, by its file, by path, and by its line, those on the file as a whole before them, and those on none after, and on one line, in the order they were started", () => {
   fc.assert(
     fc.property(placed, ({ threads, places }) => {
       const listed = listedThreads(threads, places, files);

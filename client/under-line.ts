@@ -23,6 +23,21 @@ export interface ThreadOnLines {
   original?: ThreadChange["was"];
 }
 
+// A thread of the pull request on a file as a whole, which the file's diffs show over their lines: the
+// thread, where it is, and the path the uncommitted changes have the file at.
+export interface ThreadOnFile {
+  thread: PullThread;
+  place: ThreadPlace;
+  path: string;
+}
+
+// A thread as a diff shows it: under the lines it's on, or on none, over them all, where it's on the file
+// as a whole.
+export interface ShownOn extends Pick<ThreadOnLines, "thread" | "original"> {
+  place: ThreadPlace;
+  target?: CommentTarget;
+}
+
 // The lines the thread was on, where the diff shows it on others, in their place, or on the last of
 // several that have changed, but for those only uncommitted changes have, which the diff of those has,
 // and HEAD, and for where it's on the merge base's, which a diff has them beside.
