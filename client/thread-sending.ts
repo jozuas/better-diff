@@ -111,6 +111,40 @@ export function goesOnSaid(
     : `${before}${others.length + 1} agents, which go on with ${them}`;
 }
 
+// How far an agent has got with a thread, as said of what it knows.
+const gotWith: Partial<Record<HandedNote["standing"], string>> = {
+  queued: "has",
+  with: "has",
+  permission: "has",
+  finished: "finished",
+  failed: "failed at",
+  dropped: "didn't start",
+};
+
+// The agent that knows what's sent, by its ID, and what's said of it for that.
+export interface Knowing {
+  agent: string;
+  says: string;
+}
+
+// The one agent that all of the threads were last sent to, by what each says of that, if there's one.
+export function knowingOf(
+  { threads }: Pick<ThreadsToSend, "threads">,
+  notes: ReadonlyMap<string, HandedNote>,
+): Knowing | undefined {
+  const last = threads.map(({ thread }) => notes.get(thread.id));
+  const [agent, ...others] = new Set(last.map((note) => note?.agent));
+
+  if (agent === undefined || others.length > 0) {
+    return undefined;
+  }
+
+  const [got, ...more] = new Set(last.map((note) => note && gotWith[note.standing]));
+  const says = more.length === 0 ? got : "had";
+
+  return { agent, says: `${says} ${threads.length === 1 ? "it" : "them"}` };
+}
+
 // What threads are sent with: what the user adds, whether what changes from now on is what's changed
 // since, as startsAnew says, and those sent before.
 interface SentWith {

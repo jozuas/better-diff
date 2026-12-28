@@ -1,3 +1,4 @@
+import type { AgentItem } from "./agent-items";
 import type { CommandIn } from "./keymap";
 import { sectionsShown } from "./menu";
 import type { MenuItem, Position, Rect, Size } from "./menu";
@@ -32,13 +33,14 @@ interface Choice {
   choose: (() => void) | undefined;
 }
 
-// What Enter chooses: the item moved to, or as the menu opens, the first that can be chosen, if any
-// can.
+// What Enter chooses: the item moved to, or as the menu opens, the agent that knows what's sent, or else
+// the first that can be chosen, if any can.
 export function choiceOf(
-  items: readonly Pick<MenuItem, "disabled" | "onPress">[],
+  items: readonly Pick<AgentItem, "disabled" | "onPress" | "knows">[],
   moved: number | undefined,
 ): Choice {
-  const highlighted = moved ?? choosable(items)[0];
+  const all = choosable(items);
+  const highlighted = moved ?? all.find((at) => items[at]?.knows === true) ?? all[0];
 
   return { highlighted, choose: items[highlighted ?? -1]?.onPress };
 }

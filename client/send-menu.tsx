@@ -7,6 +7,7 @@ import { Text, View } from "react-native";
 
 import { bodyOf } from "../shared/review";
 import { agentItems } from "./agent-items";
+import type { AgentItem } from "./agent-items";
 import { useCaretAtEnd } from "./caret";
 import { editorKey } from "./comments";
 import { agentsIn, agentsNotice } from "./feedback";
@@ -14,13 +15,14 @@ import type { AgentServer, Destination } from "./feedback";
 import { caretAtEnd, handled, heard } from "./key-events";
 import { Hinted } from "./key-strip";
 import { useKeys, useTabRound } from "./keyboard";
-import type { MenuItem, Rect } from "./menu";
+import type { Rect } from "./menu";
 import { Popup } from "./popup";
 import { pullHintsIn } from "./pull-hints";
 import { besidePosition, choiceOf, nextChoice, pointedChoice } from "./send-choice";
 import { Agents } from "./send-menu-agents";
 import { useSendMenuStyles } from "./send-menu-styles";
 import type { SendMenuStyles } from "./send-menu-styles";
+import type { Knowing } from "./thread-sending";
 import { ignoreTypedOn } from "./typed-keys";
 import { onMac, useLatest } from "./web";
 
@@ -100,7 +102,7 @@ interface Highlighted {
 // they would in a note of several lines. The pointer highlights one too.
 function useHighlighted(
   menu: string,
-  items: readonly MenuItem[],
+  items: readonly AgentItem[],
   onEnter: { readonly current: () => void },
 ): Highlighted {
   const [moved, setMoved] = useState<number>();
@@ -177,6 +179,8 @@ interface SendMenuProps {
   of: Rect;
   // Which agents still have it, and go on with it, if any does.
   goesOn: string | undefined;
+  // The agent that knows it, if there's one, which is the one highlighted at first.
+  knowing?: Knowing | undefined;
   // What it leaves as it's sent, where that's to be said.
   leaves?: string | undefined;
   // When it was opened, in milliseconds since 1970.
@@ -194,7 +198,9 @@ interface SendMenuProps {
 
 // What's in the menu.
 function Choosing(props: Omit<SendMenuProps, "of" | "onClose">): ReactElement {
-  const { what, goesOn, leaves, at, server, workspace, note, onNote, onSend, theme } = props;
+  const { what, goesOn, knowing, leaves, at, server, workspace, note, onNote, onSend, theme } =
+    props;
+
   const styles = useSendMenuStyles(theme);
   const menu = useId();
   const agents = useId();
@@ -203,10 +209,10 @@ function Choosing(props: Omit<SendMenuProps, "of" | "onClose">): ReactElement {
 
   const items = useMemo(
     () =>
-      agentItems({ agents: listed, now: at }, (to) => {
+      agentItems({ agents: listed, now: at, knowing }, (to) => {
         latest.current(to);
       }),
-    [listed, at, latest],
+    [listed, at, knowing, latest],
   );
 
   // Whoever takes Enter for the end of a paragraph of the note types on.
@@ -252,7 +258,7 @@ function Choosing(props: Omit<SendMenuProps, "of" | "onClose">): ReactElement {
 
 // Asks which of the workspace's agents, as they are now, to send what to, with a note from the user
 // to it, over them. The note has focus once the menu opens, while the agents are still listed, so
-// nothing typed is lost, and the first agent is highlighted: Enter, or a press, sends to one.
+// nothing typed is lost, and the agent that knows what's sent is highlighted, or else the first: Enter, or a press, sends to one.
 export function SendMenu({ of, onClose, ...choosing }: SendMenuProps): ReactElement {
   const { what, theme } = choosing;
 

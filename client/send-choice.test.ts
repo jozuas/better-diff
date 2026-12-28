@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
 
-import type { MenuItem } from "./menu";
+import type { AgentItem } from "./agent-items";
 import {
   besidePosition,
   choiceOf,
@@ -12,8 +12,15 @@ import {
   sendMenuWidth,
 } from "./send-choice";
 
-function itemOf(given: Partial<MenuItem> = {}): MenuItem {
-  return { label: "Docs pass", icon: "Bot", onPress: () => {}, disabled: false, ...given };
+function itemOf(given: Partial<AgentItem> = {}): AgentItem {
+  return {
+    label: "Docs pass",
+    icon: "Bot",
+    onPress: () => {},
+    disabled: false,
+    knows: false,
+    ...given,
+  };
 }
 
 // Some items, and the places of those that can be chosen.
@@ -51,6 +58,17 @@ test("the first agent that can be chosen is highlighted as the menu opens, and c
 
   expect(choiceOf(all, 2).highlighted).toBe(2);
   expect(pressed.map(({ mock }) => mock.calls.length)).toStrictEqual([0, 1, 1]);
+});
+
+test("the agent that knows what's sent is highlighted as the menu opens, wherever it's listed, unless it can't be chosen, and else the one moved to", () => {
+  const all = [false, true, false].map((knows) => itemOf({ knows }));
+
+  expect(choiceOf(all, nothing).highlighted).toBe(1);
+  expect(choiceOf(all, 0).highlighted).toBe(0);
+  expect(
+    choiceOf([itemOf(), itemOf({ knows: true, disabled: true }), itemOf()], nothing).highlighted,
+  ).toBe(0);
+  expect(nextChoice(all, choiceOf(all, nothing).highlighted, "down")).toBe(2);
 });
 
 test("nothing's highlighted, nor chosen, where nothing can be", () => {

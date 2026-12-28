@@ -48,10 +48,12 @@ import {
   sentAlone,
   startsAnew,
   goesOnSaid,
+  knowingOf,
   threadsSaid,
   threadsTo,
   toSend,
 } from "./thread-sending";
+import type { Knowing } from "./thread-sending";
 import { failedBut, failedToSend, unsentOf } from "./unsent";
 import type { Failed } from "./unsent";
 import { rectOf, useLatest } from "./web";
@@ -212,18 +214,20 @@ function useHanded(
 interface Asked extends ToSend {
   at: number;
   of: Rect;
+  // The agent that knew them then, if there was one.
+  knowing: Knowing | undefined;
 }
 
 // What asks which agent to send threads to, and what's asked, with the note to it, which stays as
 // it's written until those threads are sent, though the menu's closed.
 function useAsking(
-  { sending, replies }: Pick<ReturnType<typeof useHanded>, "sending" | "replies">,
+  { sending, replies, notes }: Pick<ReturnType<typeof useHanded>, "sending" | "replies" | "notes">,
   panel: string,
 ) {
   const [asked, setAsked] = useState<Asked>();
   const written = useRef(new Map<string, string>());
   const [note, setNote] = useState("");
-  const latest = useLatest({ pull: useContext(PullReadContext), sending, replies });
+  const latest = useLatest({ pull: useContext(PullReadContext), sending, replies, notes });
   const { keep } = useFocusReturn(asked !== undefined, panel);
 
   const onAsk = useCallback(
@@ -233,7 +237,13 @@ function useAsking(
       if (sent !== undefined) {
         keep();
         setNote(written.current.get(noteKey(sent)) ?? "");
-        setAsked({ sent, isOfAll, at: Date.now(), of });
+        setAsked({
+          sent,
+          isOfAll,
+          at: Date.now(),
+          of,
+          knowing: knowingOf(sent, latest.current.notes),
+        });
       }
 
       return sent !== undefined;
@@ -320,6 +330,7 @@ export function ThreadSending(props: SendingThreadsProps): ReactElement {
         <SendMenu
           what={threadsSaid(asked.sent)}
           goesOn={goesOnSaid(asked.sent, notes)}
+          knowing={asked.knowing}
           of={asked.of}
           at={asked.at}
           server={server}

@@ -71,6 +71,28 @@ test("a menu of agents lists those not at work, those at work, and those it can'
   expect(agentItems({ agents: listed, now }, () => {})).toHaveLength(3);
 });
 
+test("the agent that knows what's sent says so after what it's doing, where it's listed all the same, and no other does", () => {
+  const agents = { recipients, template };
+
+  function saidOf(agent: string): unknown[] {
+    return agentItems({ agents, now, knowing: { agent, says: "has it" } }, () => {})
+      .flat()
+      .map(({ label, detail, knows }) => [label, detail, knows]);
+  }
+
+  const reviewer = ["Reviewer", "1m ago", false];
+  const busy = ["Busy", "Working", false];
+
+  const others = [
+    ["Gone", "Unavailable", false],
+    ["New agent", "claude/opus", false],
+  ];
+
+  expect(saidOf("a1")).toStrictEqual([reviewer, ["Busy", "Working · has it", true], ...others]);
+  expect(saidOf("a2")).toStrictEqual([["Reviewer", "1m ago · has it", true], busy, ...others]);
+  expect(saidOf("gone since")).toStrictEqual([reviewer, busy, ...others]);
+});
+
 test("the agent chosen is the one pressed, or a new one as the template says", () => {
   const onChoose = vi.fn<(to: Destination) => void>();
 
