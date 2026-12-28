@@ -63,8 +63,8 @@ test("the button that saves a new comment or reply, or finishes one, says what i
   ).toStrictEqual(["Add reply", "Save"]);
 });
 
-const resolving = { command: "saveAndResolve", save: () => {} } as const;
-const unresolving = { command: "saveUnresolving", save: () => {} } as const;
+const resolving = { resolves: true, save: () => {} } as const;
+const unresolving = { resolves: false, save: () => {} } as const;
 
 // The button that saves a reply otherwise, by what it said as it was kept, where it's an edit.
 function says(
@@ -103,11 +103,11 @@ function saves(otherwise: SavesOtherwise | undefined, saveable = true): unknown[
 
 const nothing = { save: undefined };
 
-test("a draft's saved by Enter with what's chosen of its thread, and by Ctrl+Enter, or Ctrl+Shift+Enter, otherwise, where that's the other way, and Shift+Enter types", () => {
+test("a draft's saved by Enter, or Ctrl+Enter, with what's chosen of its thread, and by Ctrl+Shift+Enter otherwise, where there's another way, and Shift+Enter types", () => {
   const plain = { save: plainly };
 
   expect(saves(none)).toStrictEqual([plain, plain, nothing, undefined]);
-  expect(saves(resolving)).toStrictEqual([plain, { save: resolving.save }, nothing, undefined]);
+  expect(saves(resolving)).toStrictEqual([plain, plain, { save: resolving.save }, undefined]);
   expect(saves(unresolving)).toStrictEqual([plain, plain, { save: unresolving.save }, undefined]);
 });
 

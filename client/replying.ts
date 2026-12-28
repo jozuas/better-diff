@@ -236,7 +236,7 @@ export function repliesOf(
 
   function savesOtherwise(): SavesOtherwise | undefined {
     if (isToResolve(edited, pull)) {
-      return { command: "saveUnresolving", save };
+      return { resolves: false, save };
     }
 
     const thread = threadOf(replying?.thread);
@@ -248,7 +248,7 @@ export function repliesOf(
     const seen = thread.comments.map(({ id }) => id);
 
     return {
-      command: "saveAndResolve",
+      resolves: true,
       save: (text) => {
         save(text, seen);
       },

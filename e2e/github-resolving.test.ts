@@ -15,7 +15,7 @@ async function replyAndResolve(page: Page, said: string, body: string): Promise<
 
   await buttonIn(thread, "Reply to thread").click();
   await replyEditor(page).fill(body);
-  await page.keyboard.press("ControlOrMeta+Enter");
+  await page.keyboard.press("ControlOrMeta+Shift+Enter");
   await expect(pendingReply(thread, body)).toContainText("Resolves once posted");
 }
 

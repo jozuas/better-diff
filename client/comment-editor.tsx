@@ -149,7 +149,7 @@ function SaveButtons({
           onPress={() => {
             onSave(otherwise.save);
           }}
-          shortcut={shortcutText(chordOf("reply", otherwise.command, onMac()), onMac())}
+          shortcut={shortcutText(chordOf("reply", "saveOtherwise", onMac()), onMac())}
           theme={theme}
         />
       )}

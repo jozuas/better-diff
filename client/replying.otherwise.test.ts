@@ -28,18 +28,18 @@ const plain = replyOf({ id: 1 });
 const resolving = replyOf({ id: 2, resolves: ["c1", "c2"] });
 const stale = replyOf({ id: 3, resolves: ["c1"] });
 
-// The command that saves otherwise what's being written, if any does, as the pull request's read.
+// Whether what's being written resolves its thread, saved otherwise, if it can be, as the pull request's read.
 function otherwise(
   replying: Replying | undefined,
   pull: typeof read | undefined,
-): string | undefined {
+): boolean | undefined {
   return repliesOf({ replies: [plain, resolving, stale], onChange: () => {} }, pull, {
     replying,
     box: { written: () => "", onWrite: () => {}, asks: false, onCancel: () => {} },
     focus: { toListed: () => true },
     onStart: () => {},
     onEnd: () => {},
-  }).otherwise?.command;
+  }).otherwise?.resolves;
 }
 
 test("a reply can be saved to resolve its thread too, where that can be resolved, whatever others to it do, and an edit of one that won't any more as someone has written since", () => {
@@ -47,11 +47,11 @@ test("a reply can be saved to resolve its thread too, where that can be resolved
     [writing("t1"), writing("t1", plain.id), writing("t1", stale.id)].map((each) =>
       otherwise(each, read),
     ),
-  ).toStrictEqual(["saveAndResolve", "saveAndResolve", "saveAndResolve"]);
+  ).toStrictEqual([true, true, true]);
 });
 
 test("an edit of a reply that's to resolve its thread can be saved so that it doesn't", () => {
-  expect(otherwise(writing("t1", resolving.id), read)).toBe("saveUnresolving");
+  expect(otherwise(writing("t1", resolving.id), read)).toBe(false);
 });
 
 test("a reply to a thread that's resolved, or gone, or one written while the pull request isn't read, can be saved only as it is", () => {

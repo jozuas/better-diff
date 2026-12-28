@@ -36,7 +36,7 @@ async function writeReply(page: Page, author: string, body: string): Promise<voi
   await replyEditor(page).fill(body);
 }
 
-test("a reply saved with Reply and resolve, or ⌘Enter, says that it resolves its thread once it's posted, under the thread, in its row and in the review", async ({
+test("a reply saved with Reply and resolve, or ⇧⌘Enter, says that it resolves its thread once it's posted, under the thread, in its row and in the review", async ({
   app,
   page,
   repository,
@@ -53,7 +53,7 @@ test("a reply saved with Reply and resolve, or ⌘Enter, says that it resolves i
   await writeReply(page, "grace", "Renamed it");
 
   await expect(hint(page, "↩|Enter", "Add reply")).toBeVisible();
-  await expect(hint(page, "⌘↩|Ctrl\\+Enter", "Reply and resolve")).toBeVisible();
+  await expect(hint(page, "⇧⌘↩|Ctrl\\+Shift\\+Enter", "Reply and resolve")).toBeVisible();
 
   await buttonIn(threadOf(page, "grace"), "Reply and resolve").click();
 
@@ -93,7 +93,7 @@ test("an edit of a reply saved with Save, or Enter, keeps whether it resolves it
 
   await app.openPanel();
   await writeReply(page, "grace", "Renamed it");
-  await page.keyboard.press("ControlOrMeta+Enter");
+  await page.keyboard.press("ControlOrMeta+Shift+Enter");
   await buttonIn(pendingReply(page, "Renamed it"), "Edit reply").click();
   await replyEditor(page).fill("Renamed both");
 
@@ -113,14 +113,13 @@ test("an edit of a reply saved with Save, or Enter, keeps whether it resolves it
   await expect(edited).not.toContainText(resolves);
 
   await buttonIn(edited, "Edit reply").click();
-  await page.keyboard.press("ControlOrMeta+Shift+Enter");
-  await expect(replyEditor(page)).toBeFocused();
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+Enter");
 
+  await expect(replyEditor(page)).toHaveCount(0);
   await expect(edited).not.toContainText(resolves);
 
   await buttonIn(edited, "Edit reply").click();
-  await page.keyboard.press("ControlOrMeta+Enter");
+  await page.keyboard.press("ControlOrMeta+Shift+Enter");
 
   await expect(edited).toContainText(resolves);
 
@@ -133,7 +132,7 @@ test("an edit of a reply saved with Save, or Enter, keeps whether it resolves it
     .toStrictEqual([false, true, false, false, true, false]);
 });
 
-test("a reply to a thread the viewer can't resolve, or that's resolved, has no Reply and resolve, and ⌘Enter saves it as Enter does", async ({
+test("a reply to a thread the viewer can't resolve, or that's resolved, has no Reply and resolve, whose key does nothing, and ⌘Enter saves it as Enter does", async ({
   app,
   page,
   repository,
@@ -153,6 +152,8 @@ test("a reply to a thread the viewer can't resolve, or that's resolved, has no R
   await expect(button(page, "Save reply")).toBeVisible();
   await expect(button(page, "Reply and resolve")).toHaveCount(0);
 
+  await page.keyboard.press("ControlOrMeta+Shift+Enter");
+  await expect(replyEditor(page)).toBeFocused();
   await page.keyboard.press("ControlOrMeta+Enter");
 
   await expect(pendingReply(page, "Renamed it")).toBeVisible();
@@ -192,7 +193,7 @@ test("a review whose replies resolve threads asks how many, and says how many it
 
   await app.openPanel();
   await writeReply(page, "grace", "Renamed it");
-  await page.keyboard.press("ControlOrMeta+Enter");
+  await page.keyboard.press("ControlOrMeta+Shift+Enter");
   await postAs(
     await openReview(page, 1),
     "Comment",
@@ -220,7 +221,7 @@ test("a reply says that it won't resolve its thread once someone else has writte
 
   await app.openPanel();
   await writeReply(page, "grace", "Renamed it");
-  await page.keyboard.press("ControlOrMeta+Enter");
+  await page.keyboard.press("ControlOrMeta+Shift+Enter");
 
   const shown = pendingReply(threadOf(page, "grace"), "Renamed it");
 
@@ -273,7 +274,7 @@ test("a thread that wasn't resolved with its reply is said to be, with why, and 
   await app.openPanel();
   await reply(page, "grace", "Thanks");
   await buttonIn(pendingReply(page, "Thanks"), "Edit reply").click();
-  await page.keyboard.press("ControlOrMeta+Enter");
+  await page.keyboard.press("ControlOrMeta+Shift+Enter");
   await postAs(await openReview(page, 1), "Comment", "and resolve 1 thread, as ada?");
 
   const said = notice(
@@ -325,7 +326,7 @@ test("once a reply that resolves its thread is posted, focus that was on it in t
 }) => {
   await openAsked({ app, page, repository }, pullRequest);
   await writeReply(page, "bob", "Renamed it");
-  await page.keyboard.press("ControlOrMeta+Enter");
+  await page.keyboard.press("ControlOrMeta+Shift+Enter");
   await showPull(page);
   await postFrom(page, pendingReply(listedThread(page, "bob"), "Renamed it"));
 

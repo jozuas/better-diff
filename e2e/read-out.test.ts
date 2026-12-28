@@ -178,7 +178,7 @@ test("a screen reader reads out that a reply's saved, and says of it whose threa
   await expect(replyEditor(page)).toHaveAccessibleDescription("To grace, line 2 of a.txt");
 
   await page.keyboard.type("Renamed it");
-  await page.keyboard.press("ControlOrMeta+Enter");
+  await page.keyboard.press("ControlOrMeta+Shift+Enter");
 
   await expect(readOut(page, "Reply saved, resolves once posted")).toBeAttached();
   await expect(pendingReply(page, "Renamed it")).toHaveAccessibleDescription(

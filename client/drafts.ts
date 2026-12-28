@@ -3,7 +3,7 @@ import type { TextLook } from "./actions";
 import { editorKey, isComposing } from "./comments";
 import type { TypedKey } from "./comments";
 import { commandOf } from "./keymap";
-import type { CommandIn, Keys } from "./keymap";
+import type { Keys } from "./keymap";
 import type { EditorSaid } from "./review-text";
 
 // What's being written of a comment or a reply: what it said as it was kept, where it's one that's
@@ -54,9 +54,9 @@ export function leavingDraft(
 type Save = (text: string) => void;
 
 // Another way to save a reply than with what's chosen of its thread already: so that it resolves that
-// once it's posted, or doesn't any more, as the key's command does it.
+// once it's posted, or doesn't any more.
 export interface SavesOtherwise {
-  command: CommandIn<"reply">;
+  resolves: boolean;
   save: Save;
 }
 
@@ -90,8 +90,7 @@ interface Saves {
 }
 
 // The key pressed while a draft's written, if it's one of those that save it, and what it has do that,
-// if anything: the other way for that one's own, and else what plainly does, but for the key that has a
-// reply not resolve its thread any more, which does nothing to any other.
+// if anything: what plainly does, or for the key of the other way, that, where there is one.
 export function savedBy(
   typed: TypedKey & Keys,
   mac: boolean,
@@ -103,26 +102,23 @@ export function savedBy(
     return undefined;
   }
 
-  const save = command === "saveUnresolving" ? undefined : plainly;
-  const saves = command !== undefined && command === otherwise?.command ? otherwise.save : save;
+  const save = command === undefined ? plainly : otherwise?.save;
 
-  return { save: saveable ? saves : undefined };
+  return { save: saveable ? save : undefined };
 }
 
 // Whether what's saved by that is a reply that resolves its thread once it's posted: the other way, where
 // it's to, or plainly, where only the other way isn't to.
 export function resolvesOnce(save: Save, otherwise: SavesOtherwise | undefined): boolean {
-  return (
-    otherwise !== undefined &&
-    (save === otherwise.save) === (otherwise.command === "saveAndResolve")
-  );
+  return otherwise?.resolves === (save === otherwise?.save);
 }
 
 // What the button says that saves a reply so, a new one, or an edit.
-const otherwiseSaid: Record<SavesOtherwise["command"], (isNew: boolean) => string> = {
-  saveAndResolve: (isNew) => (isNew ? "Reply and resolve" : "Save and resolve"),
-  saveUnresolving: () => "Save, don't resolve",
-};
+function otherwiseSaid({ resolves }: SavesOtherwise, isNew: boolean): string {
+  const resolving = isNew ? "Reply and resolve" : "Save and resolve";
+
+  return resolves ? resolving : "Save, don't resolve";
+}
 
 export function draftSaid(
   said: EditorSaid,
@@ -134,7 +130,7 @@ export function draftSaid(
 
   return {
     saves: isNew ? said.button : "Save",
-    otherwise: otherwise && { ...otherwise, does: otherwiseSaid[otherwise.command](isNew) },
+    otherwise: otherwise && { ...otherwise, does: otherwiseSaid(otherwise, isNew) },
     leaves: leavesSaid(asks, { label: "Cancel", name: said.cancel, look: "plain" }),
   };
 }

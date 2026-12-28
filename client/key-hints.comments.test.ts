@@ -79,12 +79,12 @@ test("where a comment's written, the keys save it, start a new line and leave it
 });
 
 test("where a reply that can be saved another way is written, that one's key does, after the one that saves it", () => {
-  const resolving = { command: "saveAndResolve", does: "Reply and resolve" } as const;
-  const unresolving = { command: "saveUnresolving", does: "Save, don't resolve" } as const;
+  const resolving = { does: "Reply and resolve" } as const;
+  const unresolving = { does: "Save, don't resolve" } as const;
 
   expect(said(hintsIn.editor("Reply", false, true, resolving))).toStrictEqual([
     "↩: Reply",
-    "⌘↩: Reply and resolve",
+    "⇧⌘↩: Reply and resolve",
     "⇧↩: New line",
     "Esc: Cancel",
   ]);

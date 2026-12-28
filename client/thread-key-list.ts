@@ -21,13 +21,8 @@ export const threadKeyLines: readonly KeyLine[] = [
   { place: "thread", commands: ["reply", "comment"], does: "Reply to the thread" },
   {
     place: "reply",
-    commands: ["saveAndResolve"],
-    does: "Save the reply being written, and have it resolve its thread once it's posted",
-  },
-  {
-    place: "reply",
-    commands: ["saveUnresolving"],
-    does: "Save an edit of a reply that's to resolve its thread, and have it not do that",
+    commands: ["saveOtherwise"],
+    does: "Save the reply being written, and have it resolve its thread once it's posted, or an edit of one that's to do that, and have it not",
   },
   { place: "thread", commands: ["resolve"], does: "Resolve the thread, or unresolve it" },
   { place: "thread", commands: ["send"], does: "Send the thread to an agent" },
