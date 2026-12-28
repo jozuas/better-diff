@@ -12,6 +12,7 @@ import {
   pullTitle,
   readingSaid,
   resolveRefused,
+  toSeePull,
 } from "./pull-said";
 import type { FailureSaid } from "./pull-said";
 
@@ -182,4 +183,18 @@ test("a thread GitHub doesn't resolve, or unresolve, is said to show as it did, 
     "The thread wasn't resolved: GitHub had an error. Try again later",
     "The thread wasn't resolved: GitHub couldn't be reached. Try again",
   ]);
+});
+
+test("what has a branch's pull request show is the command that signs in to its host, or where there's no gh, the page to get it from", () => {
+  const { said, command } = toSeePull({ kind: "signedOut", host: "github.example.com" });
+  const missing = toSeePull({ kind: "missing", host: "github.com" });
+
+  expect([said, command]).toStrictEqual([
+    "Sign in to `gh` where Paseo's daemon runs to see this branch's pull request here:",
+    "gh auth login --hostname github.example.com",
+  ]);
+  expect(missing).toStrictEqual({
+    said: "Install `gh`, GitHub's CLI, where Paseo's daemon runs, to see this branch's pull request here:",
+    page: "https://cli.github.com",
+  });
 });

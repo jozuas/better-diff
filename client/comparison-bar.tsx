@@ -20,6 +20,7 @@ import type { KeptBase, Picking } from "./picker";
 import { Popup } from "./popup";
 import { Failed } from "./queried";
 import { nameTip } from "./shortcuts";
+import { SignInHint } from "./sign-in-hint";
 import { onMac, pointUnder } from "./web";
 
 function useStyles(theme: PluginTheme) {
@@ -336,7 +337,10 @@ function ComparisonBar(picking: PickingProps): ReactElement {
       </View>
     </View>
   ) : (
-    <TwoNames base={base} head={head} unrelated={unrelated} styles={styles} {...picking} />
+    <>
+      <TwoNames base={base} head={head} unrelated={unrelated} styles={styles} {...picking} />
+      <SignInHint theme={picking.theme} />
+    </>
   );
 }
 

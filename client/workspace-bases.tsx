@@ -11,6 +11,7 @@ import type { PullRequest } from "../shared/pull-request";
 import type { GivenBases, Picked } from "./comparison";
 import { isTold, onceTold } from "./keeping-base";
 import type { Keeping } from "./keeping-base";
+import { UnaskedContext } from "./pull-context";
 import {
   isPullRequestKept,
   isPullRequestKnown,
@@ -19,6 +20,7 @@ import {
   pullRequestQuery,
   pullRequestsBefore,
   readOn,
+  unaskedIn,
 } from "./pull-request";
 
 // Changes what a tab picked, from what it has picked then.
@@ -89,7 +91,7 @@ export function WorkspaceBases({
   }, [data, bases, reset]);
 
   return (
-    <>
+    <UnaskedContext value={unaskedIn(pullRequest)}>
       {children({
         given: { bases, pullRequest: pullRequestAsked(pullRequest) },
         isPullRequestKnown: isPullRequestKnown(pullRequest),
@@ -100,6 +102,6 @@ export function WorkspaceBases({
           mutate({ keeping, onPicked });
         },
       })}
-    </>
+    </UnaskedContext>
   );
 }

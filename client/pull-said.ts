@@ -1,5 +1,5 @@
 import type { GitHubFailure } from "../shared/github";
-import type { PullRequest } from "../shared/pull-request";
+import type { PullRequest, Unasked } from "../shared/pull-request";
 import type { ThreadsRead } from "../shared/pull-threads";
 import type { PullRead } from "./pull-context";
 
@@ -76,13 +76,38 @@ export interface FailureSaid {
   reason?: string;
 }
 
+const cliPage = "https://cli.github.com";
+
+function signingIn(host: string): string {
+  return `gh auth login --hostname ${host}`;
+}
+
+// What to do for the pull request of a branch to show, that's on GitHub, where `gh` can't ask for it: a
+// command to run, or without one, the page to get `gh` from.
+export function toSeePull({ kind, host }: Unasked): {
+  said: string;
+  command?: string;
+  page: string;
+} {
+  return kind === "missing"
+    ? {
+        said: "Install `gh`, GitHub's CLI, where Paseo's daemon runs, to see this branch's pull request here:",
+        page: cliPage,
+      }
+    : {
+        said: "Sign in to `gh` where Paseo's daemon runs to see this branch's pull request here:",
+        command: signingIn(host),
+        page: cliPage,
+      };
+}
+
 // The same, by what GitHub's reached with, or answers.
 export function failureSaid({ number, host }: Named, failure: GitHubFailure): FailureSaid {
   if (failure.kind === "missing") {
     return {
       said: "GitHub's CLI isn't installed",
       advice: "Pull requests are read with `gh`. Install it where Paseo's daemon runs.",
-      page: { name: "https://cli.github.com", url: "https://cli.github.com" },
+      page: { name: cliPage, url: cliPage },
     };
   }
 
@@ -90,7 +115,7 @@ export function failureSaid({ number, host }: Named, failure: GitHubFailure): Fa
     return {
       said: `Signed out of ${host}`,
       advice: "Sign in with GitHub's CLI where Paseo's daemon runs:",
-      command: `gh auth login --hostname ${host}`,
+      command: signingIn(host),
     };
   }
 

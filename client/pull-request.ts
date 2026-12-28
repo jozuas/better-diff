@@ -1,7 +1,7 @@
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
 
 import { isPullOf } from "../shared/pull-request";
-import type { PullRequest, pullRequestRpc } from "../shared/pull-request";
+import type { PullRequest, pullRequestRpc, Unasked } from "../shared/pull-request";
 
 type Read = RpcOutput<typeof pullRequestRpc>;
 
@@ -97,6 +97,11 @@ const none: readonly PullRequest[] = [];
 // The others that the workspace's branches have had, as they were last known.
 export function pullRequestsBefore({ data }: { data: Read | undefined }): readonly PullRequest[] {
   return data?.before ?? none;
+}
+
+// What it takes for Paseo to say which it is, where it has none to give, as it can't ask GitHub.
+export function unaskedIn({ data }: { data: Read | undefined }): Unasked | undefined {
+  return data?.unasked;
 }
 
 // Whether it's the viewer's, as it was last read of GitHub, before this client has read it: undefined

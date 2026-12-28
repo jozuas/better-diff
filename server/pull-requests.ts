@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 
 import type { RpcInput, RpcOutput } from "@getpaseo/plugin";
+import { z } from "zod";
 
 import { keepingOwn, ownIn } from "../shared/kept-own";
 import { comingToHave, keepingPulls, pullsIn } from "../shared/kept-pulls";
@@ -12,6 +13,7 @@ import { dataOf, pullVariables, readOrFailure } from "./github";
 import { standing } from "./open-from";
 import { madeForPull } from "./paseo-worktree";
 import { remotesConfigured, remotesFetched } from "./remotes";
+import { unaskedOf } from "./unasked";
 import type { InTurn, MetadataPatch } from "./workspace-metadata";
 
 // What of a workspace, as Paseo's API gives it, says which pull request its branch has. It has
@@ -99,10 +101,31 @@ function isUnasked({ githubRuntime }: WorkspaceRead): boolean {
   );
 }
 
+// A workspace with a branch checked out, whose host Paseo isn't signed in to.
+const signedOut = z.object({
+  workspaceDirectory: z.string(),
+  gitRuntime: z.object({ currentBranch: z.string() }),
+  githubRuntime: z.object({ featuresEnabled: z.literal(false) }),
+});
+
+// What it takes for Paseo to say which pull request the branch has, where it gives none as it isn't
+// signed in to GitHub.
+async function neededFor(read: WorkspaceRead): Promise<Pick<Read, "unasked">> {
+  const { success, data } = signedOut.safeParse(read);
+
+  const unasked = success
+    ? await unaskedOf(data.workspaceDirectory, data.gitRuntime.currentBranch)
+    : undefined;
+
+  return unasked === undefined ? {} : { unasked };
+}
+
+type Read = RpcOutput<typeof pullRequestRpc>;
+
 type ReadPullRequest = (
   input: RpcInput<typeof pullRequestRpc>,
   context: { paseo: Host },
-) => Promise<RpcOutput<typeof pullRequestRpc>>;
+) => Promise<Read>;
 
 // How long GitHub has to say whether the pull request a branch had is still open, and how long what it
 // says of that holds, in milliseconds.
@@ -270,7 +293,7 @@ export function pullRequestsRead(inTurn: InTurn, isOwnRead: IsOwnRead): ReadPull
         pullRequest: now,
         isKept,
         before: pulls.filter((each) => each !== now),
-        ...(now && (await ownOf(at, read, now, isOwnRead))),
+        ...(now ? await ownOf(at, read, now, isOwnRead) : await neededFor(read)),
       };
     });
 

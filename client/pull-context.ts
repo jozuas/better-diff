@@ -1,7 +1,7 @@
 import { createContext } from "react";
 
 import type { GitHubFailure } from "../shared/github";
-import type { PullRequest } from "../shared/pull-request";
+import type { PullRequest, Unasked } from "../shared/pull-request";
 import type { PullThread, ThreadsRead } from "../shared/pull-threads";
 import type { ReviewComment } from "./comments";
 import type { CommentKey } from "./focus-into";
@@ -105,6 +105,9 @@ export interface PullThreads extends Visiting {
 
 // The panel's, around its sidebar, its diffs and its review: undefined outside it.
 export const PullThreadsContext = createContext<PullThreads | undefined>(undefined);
+
+// What it takes for the branch's pull request to show, in a panel, while it's unknown for want of `gh`.
+export const UnaskedContext = createContext<Unasked | undefined>(undefined);
 
 // What shows the pull request's overview, in a panel.
 export const ShowsOverviewContext = createContext<() => void>(() => {});

@@ -42,6 +42,12 @@ export function pullPage({
   return `https://${host}/${repository}/pull/${number}`;
 }
 
+// Why it isn't known which pull request a branch has that's been pushed to GitHub: that GitHub's CLI isn't
+// there, or isn't signed in to the host.
+const unasked = z.object({ kind: z.enum(["missing", "signedOut"]), host: z.string() });
+
+export type Unasked = z.infer<typeof unasked>;
+
 export const pullRequestRpc = defineRpc({
   name: "pull-request.read",
   input: z.object({ workspace: z.string() }),
@@ -59,5 +65,7 @@ export const pullRequestRpc = defineRpc({
     // Whether it's the viewer's, where it's been read of GitHub, by any client, and it's the last one
     // the workspace had that was.
     isOwn: z.boolean().exactOptional(),
+    // What it takes for Paseo to say which it is, where there's none, as it can't ask GitHub.
+    unasked: unasked.exactOptional(),
   }),
 });

@@ -11,6 +11,7 @@ import {
   pullRequestQuery,
   pullRequestsBefore,
   readOn,
+  unaskedIn,
 } from "./pull-request";
 
 type Read = RpcOutput<typeof pullRequestRpc>;
@@ -159,4 +160,13 @@ test("whether the pull request is the viewer's is known once it's been read of G
       isPullRequestOwn({ data }),
     ),
   ).toStrictEqual([true, false, undefined, undefined]);
+});
+
+test("what it takes to know the pull request is what's read with there being none", () => {
+  const needed = { kind: "signedOut", host: "github.com" } as const;
+  const data = { ...found, pullRequest: null, unasked: needed };
+
+  expect(unaskedIn({ data })).toBe(needed);
+  expect(unaskedIn({ data: found })).toBeUndefined();
+  expect(unaskedIn({ data: undefined })).toBeUndefined();
 });
