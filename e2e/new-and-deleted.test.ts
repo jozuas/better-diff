@@ -47,7 +47,7 @@ test("a binary file shows whether it was changed, is new or was deleted instead 
   commitAll(repository);
   writeFile(repository, "changed.bin", Buffer.from([0, 1, 3]));
   deleteFile(repository, "gone.bin");
-  writeFile(repository, "new.bin", Buffer.from([0, 1, 2]));
+  writeFile(repository, "new.bin", Buffer.from([0, 7, 8, 9]));
 
   await app.openPanel();
   await openFile(page, "MODIFIED FILES (2)", "changed.bin");
