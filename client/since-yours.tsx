@@ -8,6 +8,7 @@ import { KeyboardFocusContext } from "./focus";
 import { Hoverable } from "./hoverable";
 import { PullApartContext } from "./pull-apart";
 import { sinceYoursSaid } from "./selecting";
+import { ShowsOverview } from "./shows-overview";
 import { LastSinceContext, SinceYoursContext } from "./since-review";
 import type { SinceYours } from "./since-review";
 import type { Selected } from "./tab-state";
@@ -22,7 +23,7 @@ interface TellsSinceYoursProps {
 }
 
 // Has what's in it know what to say on the pull request of what's changed since the viewer's review of
-// it, which shows that.
+// it, which shows that, and able to show its overview.
 export function TellsSinceYours({ count, onSelect, children }: TellsSinceYoursProps): ReactElement {
   const said = sinceYoursSaid(count, useContext(LastSinceContext), useContext(PullApartContext));
   const focus = useContext(KeyboardFocusContext);
@@ -46,7 +47,11 @@ export function TellsSinceYours({ count, onSelect, children }: TellsSinceYoursPr
     [said, latest, focus],
   );
 
-  return <SinceYoursContext value={since}>{children}</SinceYoursContext>;
+  return (
+    <ShowsOverview onSelect={onSelect}>
+      <SinceYoursContext value={since}>{children}</SinceYoursContext>
+    </ShowsOverview>
+  );
 }
 
 // The same, after what's said of the reviews in the pull request's overview, while there's any.

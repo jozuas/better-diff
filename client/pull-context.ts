@@ -105,3 +105,6 @@ export interface PullThreads extends Visiting {
 
 // The panel's, around its sidebar, its diffs and its review: undefined outside it.
 export const PullThreadsContext = createContext<PullThreads | undefined>(undefined);
+
+// What shows the pull request's overview, in a panel.
+export const ShowsOverviewContext = createContext<() => void>(() => {});

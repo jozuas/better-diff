@@ -332,3 +332,22 @@ test("Commits says how many of the pull request's commits on GitHub aren't here,
   await expect(sinceReviewRow(page)).toHaveCount(0);
   expect(runGit(repository, ["rev-parse", "HEAD~1"])).toBe(head);
 });
+
+test("the pull request's line over a file opened on its own shows its overview, over all the branch's diffs", async ({
+  app,
+  page,
+  pullRequest,
+  repository,
+}) => {
+  const pull = await openPullOf(repository, pullRequest, { title: "Fix it" });
+
+  await app.openPanel(pull.found);
+  await openFile(page, "COMMITTED FILES (2)", "b.txt");
+
+  await expect(committedBars(page)).toHaveCount(1);
+
+  await button(page, "Show overview of #12 Fix it \u00B7 ada").click();
+
+  await expect(fact(pullBar(page), "Author")).toBeVisible();
+  await expect(committedBars(page)).toHaveCount(2);
+});

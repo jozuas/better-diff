@@ -187,10 +187,12 @@ function standsSaid(
   return read.state === "open" ? (decided(counted(read)) ?? become) : become;
 }
 
-// The pull request on one line: its name, which can be cut short, and what's said after it, which can't.
+// The pull request on one line: its name, which can be cut short, and what's said after it, which can't,
+// and what it's called, as it shows the overview once pressed.
 interface LineSaid {
   name: string;
   rest: string;
+  label: string;
 }
 
 // What a pull request says over a file of its own.
@@ -201,10 +203,10 @@ export function lineSaid(
   const stands = standsSaid(read);
   const said = [read.isOwn ? "you" : authorOf(read), ...(stands === undefined ? [] : [stands])];
 
-  return {
-    name: pullNamed(pullRequest, read).whole,
-    rest: said.map((each) => ` \u00B7 ${each}`).join(""),
-  };
+  const name = pullNamed(pullRequest, read).whole;
+  const rest = said.map((each) => ` \u00B7 ${each}`).join("");
+
+  return { name, rest, label: `Show overview of ${name}${rest}` };
 }
 
 // The reviews whose messages say something still: not one that its reviewer has given a verdict since.

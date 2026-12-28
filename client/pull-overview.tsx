@@ -11,6 +11,7 @@ import { RangeBar } from "./commit-bar";
 import { useBarStyles } from "./commit-bar-styles";
 import { KeyboardFocusContext } from "./focus";
 import { overDiffs } from "./focus-stops";
+import { Hoverable, TintLayer } from "./hoverable";
 import { Changed, Facts } from "./overview-facts";
 import type { ChangedProps } from "./overview-facts";
 import { OverviewPart } from "./overview-part";
@@ -28,7 +29,7 @@ import {
 import { useOverviewStyles } from "./overview-styles";
 import { PartBox } from "./part-box";
 import { behindSaid, PullApartContext } from "./pull-apart";
-import { PullReadContext } from "./pull-context";
+import { PullReadContext, ShowsOverviewContext } from "./pull-context";
 import { pullNamed, readingSaid } from "./pull-said";
 import { verdictSaid } from "./reviewers";
 import { ShowMore } from "./show-more";
@@ -211,7 +212,8 @@ function ReadingPull({ pullRequest, ...changed }: ReadingProps): ReactElement {
 }
 
 // Which pull request it is on one line, over files opened on their own, its title cut short for whose it
-// is, where it stands, and what's said of its commits that aren't here, while there are some.
+// is, where it stands, and what's said of its commits that aren't here, while there are some. Pressed, it
+// shows the overview.
 function OnOneLine({
   pullRequest,
   read,
@@ -219,23 +221,36 @@ function OnOneLine({
 }: Pick<OverviewProps, "pullRequest" | "read" | "theme">): ReactElement {
   const styles = useBarStyles(theme);
   const behind = behindSaid(useContext(PullApartContext));
-  const { name, rest } = lineSaid(pullRequest, read);
+  const onShow = useContext(ShowsOverviewContext);
+  const { name, rest, label } = lineSaid(pullRequest, read);
 
   return (
-    <View
-      role="group"
-      accessibilityLabel={overviewLabel(pullRequest)}
-      style={[styles.bar, styles.oneLine]}
-    >
-      <View style={styles.pull}>
-        <Text selectable numberOfLines={1} style={[styles.range, styles.cut]}>
-          {name}
-        </Text>
-        <Text selectable style={[styles.range, styles.whole]}>
-          {rest}
-        </Text>
-      </View>
-      {behind === undefined ? null : <Text style={styles.behind}>{behind}</Text>}
+    <View role="group" accessibilityLabel={overviewLabel(pullRequest)}>
+      <Hoverable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={[styles.bar, styles.oneLine]}
+        onPress={onShow}
+      >
+        {({ hovered, pressed }) => (
+          <>
+            <TintLayer color={theme.colors.foreground} hovered={hovered} pressed={pressed} />
+            <View style={styles.pull}>
+              <Text selectable={false} numberOfLines={1} style={[styles.range, styles.cut]}>
+                {name}
+              </Text>
+              <Text selectable={false} style={[styles.range, styles.whole]}>
+                {rest}
+              </Text>
+            </View>
+            {behind === undefined ? null : (
+              <Text selectable={false} style={styles.behind}>
+                {behind}
+              </Text>
+            )}
+          </>
+        )}
+      </Hoverable>
     </View>
   );
 }

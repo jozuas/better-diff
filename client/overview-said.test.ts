@@ -195,9 +195,11 @@ test("over a file of its own, a pull request says where it stands: what's become
     { reviews: [approval], state: "closed" as const },
     { author: "ada", isOwn: true, reviews: [] },
   ].map((given) => {
-    const { name, rest } = lineSaid({ number: 12 }, threadsRead({ author: null, ...given }));
+    const each = lineSaid({ number: 12 }, threadsRead({ author: null, ...given }));
 
-    return `${name}|${rest}`;
+    expect(each.label).toBe(`Show overview of ${each.name}${each.rest}`);
+
+    return `${each.name}|${each.rest}`;
   });
 
   expect(lines).toStrictEqual([
